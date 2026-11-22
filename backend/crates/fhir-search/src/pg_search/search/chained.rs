@@ -12,6 +12,19 @@
 //!           AND (<final clause against c0 / ct0>))
 //! ```
 //!
+//! A repeating reference is not a column of the row holding it. Its rows in
+//! the shared reference table are joined to the level's row:
+//!
+//! ```sql
+//! EXISTS (SELECT 1 FROM r4_param_reference_idx r0
+//!         JOIN r4_resource_idx c0 ON c0.resource_id = r0.target_id JOIN ...
+//!         WHERE c0.tenant = sr.tenant AND c0.project = sr.project
+//!           AND c0.resource_type = 'Practitioner'
+//!           AND r0.res_key = sr.res_key AND r0.param_identity = $1
+//!           AND r0.target_resource_type = 'Practitioner'
+//!           AND (<final clause against c0 / ct0>))
+//! ```
+//!
 //! `EXISTS`, rather than fetching the inner ids first, lets the planner pick
 //! the join order from statistics and never needs a capped id list, which
 //! would silently drop matches. On 2M Observations over 200k Patients a
@@ -35,8 +48,7 @@ use crate::{
 use super::{
     ClauseRow, SearchScope, clause_target,
     clauses::{
-        ANCHOR_TABLE_ALIAS, SqlClause, SqlParam, rebase_placeholders, reference_exprs,
-        target_params, wrap_predicate,
+        ANCHOR_TABLE_ALIAS, ClauseTarget, SqlClause, SqlParam, rebase_placeholders, reference_exprs,
     },
     parameter_to_sql_clause, resolve_parameter,
 };
@@ -93,20 +105,14 @@ pub(super) async fn chained_clause<ParameterResolver: SearchParameterResolve>(
         let alias = format!("c{level}");
 
         // The reference, read on the row holding it, names this level's row.
-        // Ids are unique only within a type, so the type must match as well.
-        // It is compared to a literal: correlating it to `{alias}.resource_type`
-        // is not sargable and turns the seek into a sequential scan.
         let reference_target = clause_target(scope, &row, &reference);
-        let (type_column, id_column) = reference_exprs(&reference_target)?;
-        let correlation = wrap_predicate(
+        let (from, correlation_sql) = level_rows(
             &reference_target,
-            false,
-            &format!("{id_column} = {alias}.resource_id AND {type_column} = '{target}'"),
-            target_params(&reference_target),
-        );
-        let correlation_sql =
-            rebase_placeholders(&correlation.sql, correlation.params.len(), params.len());
-        params.extend(correlation.params);
+            &anchor_table,
+            (level, &alias),
+            target,
+            &mut params,
+        )?;
 
         // The type table holds the level's singular parameters.
         let schema = scope.registry.schemas.get(target);
@@ -128,7 +134,7 @@ pub(super) async fn chained_clause<ParameterResolver: SearchParameterResolve>(
         // reach another tenant's resources.
         let _ = write!(
             sql,
-            "EXISTS (SELECT 1 FROM {anchor_table} {alias}{type_join} \
+            "EXISTS (SELECT 1 FROM {from}{type_join} \
              WHERE {alias}.tenant = {ANCHOR_TABLE_ALIAS}.tenant \
              AND {alias}.project = {ANCHOR_TABLE_ALIAS}.project \
              AND {alias}.resource_type = '{target}' \
@@ -164,6 +170,55 @@ pub(super) async fn chained_clause<ParameterResolver: SearchParameterResolve>(
     sql.push_str(&"))".repeat(depth));
 
     Ok(SqlClause { sql, params })
+}
+
+/// A level's `FROM` and the condition that `reference` names its row: the
+/// anchor row `alias`, of type `target`. A repeating reference binds its
+/// identity in `params`.
+///
+/// Ids are unique only within a type, so the type must match as well. It is
+/// compared to a literal: correlating it to `{alias}.resource_type` is not
+/// sargable and turns the seek into a sequential scan.
+fn level_rows(
+    reference: &ClauseTarget,
+    anchor_table: &str,
+    (level, alias): (usize, &str),
+    target: &str,
+    params: &mut Vec<SqlParam>,
+) -> Result<(String, String), QueryBuildError> {
+    Ok(match reference {
+        // The reference's shared-table rows are joined to the level's row. An
+        // `EXISTS` of their own would read two rows outside it, the level's
+        // and the one holding the reference; such a subquery is never planned
+        // as a join and runs once for every pair of them.
+        ClauseTarget::Dynamic {
+            table,
+            param_identity,
+            correlate,
+        } => {
+            params.push(SqlParam::Int64(*param_identity));
+            let held = format!("r{level}");
+            (
+                format!(
+                    "{table} {held} JOIN {anchor_table} {alias} \
+                     ON {alias}.resource_id = {held}.target_id"
+                ),
+                format!(
+                    "{held}.res_key = {correlate}.res_key \
+                     AND {held}.param_identity = ${bind} \
+                     AND {held}.target_resource_type = '{target}'",
+                    bind = params.len(),
+                ),
+            )
+        }
+        ClauseTarget::DirectColumn { .. } => {
+            let (type_column, id_column) = reference_exprs(reference)?;
+            (
+                format!("{anchor_table} {alias}"),
+                format!("({id_column} = {alias}.resource_id AND {type_column} = '{target}')"),
+            )
+        }
+    })
 }
 
 /// The type a reference is followed into: its `:Type` modifier, or its only
