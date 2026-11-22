@@ -49,10 +49,17 @@ pub struct ServerConfig {
 pub struct TerminologyConfig {
     /// Most concepts one expansion holds, nested `contains` counted.
     pub max_expansion_concepts: usize,
+    /// Most bytes the concepts of one expansion take as JSON. A concept can
+    /// be large, and one included twice is copied twice.
+    pub max_expansion_bytes: usize,
     /// Most value sets one expansion resolves through
     /// `compose.include.valueSet`, one resolved twice counted twice. Each can
     /// be a search.
     pub max_included_value_sets: usize,
+    /// Most code systems one expansion resolves through
+    /// `compose.include.system`, one included twice counted once. Each can be
+    /// a search.
+    pub max_included_code_systems: usize,
     /// Longest chain of `compose.include.valueSet` references one expansion
     /// follows.
     pub max_value_set_depth: usize,
@@ -63,7 +70,9 @@ impl TerminologyConfig {
     pub fn expansion_limits(&self) -> haste_fhir_terminology::client::ExpansionLimits {
         haste_fhir_terminology::client::ExpansionLimits {
             max_expansion_concepts: self.max_expansion_concepts,
+            max_expansion_bytes: self.max_expansion_bytes,
             max_included_value_sets: self.max_included_value_sets,
+            max_included_code_systems: self.max_included_code_systems,
             max_value_set_depth: self.max_value_set_depth,
         }
     }
@@ -74,7 +83,9 @@ impl Default for TerminologyConfig {
         let limits = haste_fhir_terminology::client::ExpansionLimits::default();
         Self {
             max_expansion_concepts: limits.max_expansion_concepts,
+            max_expansion_bytes: limits.max_expansion_bytes,
             max_included_value_sets: limits.max_included_value_sets,
+            max_included_code_systems: limits.max_included_code_systems,
             max_value_set_depth: limits.max_value_set_depth,
         }
     }
