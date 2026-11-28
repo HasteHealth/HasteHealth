@@ -31,6 +31,8 @@ pub enum AuthError {
     MfaCredentialNotFound,
     #[error(code = "exception", diagnostic = "User MFA credential ID is missing.")]
     MfaCredentialMissingId,
+    #[error(code = "exception", diagnostic = "User MFA credential has no secret.")]
+    MfaCredentialMissingSecret,
     #[error(
         code = "not-found",
         diagnostic = "The specified identity provider was not found."

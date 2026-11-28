@@ -2775,9 +2775,12 @@ dependencies = [
 name = "haste-migrations"
 version = "0.130.16"
 dependencies = [
+ "haste-encryption",
  "haste-fhir-model",
  "haste-fhir-operation-error",
+ "haste-jwt",
  "haste-repository",
+ "haste-server",
  "sqlx",
  "tokio",
  "tracing",

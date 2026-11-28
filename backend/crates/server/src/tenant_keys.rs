@@ -343,7 +343,7 @@ pub(crate) mod tests {
     }
 
     /// Platform keys by name, in memory.
-    struct StaticSecrets;
+    pub(crate) struct StaticSecrets;
 
     impl SecretsProvider for StaticSecrets {
         fn get_secret<'a>(
@@ -364,7 +364,7 @@ pub(crate) mod tests {
         }
     }
 
-    fn wrapper(secret_name: &str) -> Arc<dyn KeyWrapper> {
+    pub(crate) fn wrapper(secret_name: &str) -> Arc<dyn KeyWrapper> {
         Arc::new(LocalKeyWrapper::new(
             Arc::new(StaticSecrets),
             secret_name.to_string(),

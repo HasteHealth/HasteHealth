@@ -38,6 +38,79 @@ fn label(tenant: &TenantId, kind: TenantSecretKind, owner: &str) -> Vec<u8> {
     label
 }
 
+/// Encrypts `secret` under the active key of `tenant`, as the `kind` secret
+/// of `owner`. The result is what [`TenantSecrets::put`] stores for them.
+///
+/// # Errors
+///
+/// Fails when the secret cannot be encrypted under the tenant's key (see
+/// [`TenantKeys::encrypt`]).
+pub async fn encrypt<KeyStore>(
+    tenant_keys: &TenantKeys<KeyStore>,
+    tenant: &TenantId,
+    kind: TenantSecretKind,
+    owner: &str,
+    secret: &[u8],
+) -> Result<TenantSecret, OperationOutcomeError>
+where
+    KeyStore: TenantKeyProvider + Send + Sync + 'static,
+{
+    let TenantEncryptionResult {
+        key_version,
+        encrypted,
+    } = tenant_keys
+        .encrypt(tenant, secret, &label(tenant, kind, owner))
+        .await?;
+
+    Ok(TenantSecret {
+        key_version,
+        nonce: encrypted.nonce,
+        ciphertext: encrypted.ciphertext,
+    })
+}
+
+/// Decrypts `stored`, which the store holds as the `kind` secret of `owner`.
+///
+/// # Errors
+///
+/// Fails when the tenant's key is not available (see
+/// [`TenantKeys::decrypt`]), or when `stored` was altered or was stored for
+/// another tenant, kind or owner.
+pub async fn decrypt<KeyStore>(
+    tenant_keys: &TenantKeys<KeyStore>,
+    tenant: &TenantId,
+    kind: TenantSecretKind,
+    owner: &str,
+    stored: TenantSecret,
+) -> Result<Secret, OperationOutcomeError>
+where
+    KeyStore: TenantKeyProvider + Send + Sync + 'static,
+{
+    let key_version = stored.key_version;
+    let secret = tenant_keys
+        .decrypt(
+            tenant,
+            key_version,
+            &EncryptionResult {
+                nonce: stored.nonce,
+                ciphertext: stored.ciphertext,
+            },
+            &label(tenant, kind, owner),
+        )
+        .await
+        .inspect_err(|_| {
+            tracing::error!(
+                tenant = %tenant,
+                kind = kind.as_str(),
+                owner,
+                key_version,
+                "A stored tenant secret could not be decrypted"
+            );
+        })?;
+
+    Ok(Secret::new(secret))
+}
+
 /// Stores, reads and removes the secrets of tenants.
 ///
 /// Secrets are read and written through `secret_store`. When that is a
@@ -67,8 +140,8 @@ where
     ///
     /// # Errors
     ///
-    /// Fails when the secret cannot be encrypted under the tenant's key (see
-    /// [`TenantKeys::encrypt`]) or cannot be stored.
+    /// Fails when the secret cannot be encrypted (see [`encrypt`]) or cannot
+    /// be stored.
     pub async fn put(
         &self,
         tenant: &TenantId,
@@ -76,25 +149,10 @@ where
         owner: &str,
         secret: &[u8],
     ) -> Result<(), OperationOutcomeError> {
-        let TenantEncryptionResult {
-            key_version,
-            encrypted,
-        } = self
-            .tenant_keys
-            .encrypt(tenant, secret, &label(tenant, kind, owner))
-            .await?;
+        let encrypted = encrypt(self.tenant_keys, tenant, kind, owner, secret).await?;
 
         self.secret_store
-            .put_tenant_secret(
-                tenant,
-                kind,
-                owner,
-                &TenantSecret {
-                    key_version,
-                    nonce: encrypted.nonce,
-                    ciphertext: encrypted.ciphertext,
-                },
-            )
+            .put_tenant_secret(tenant, kind, owner, &encrypted)
             .await
     }
 
@@ -102,9 +160,8 @@ where
     ///
     /// # Errors
     ///
-    /// Fails when the secret cannot be read, or when it does not decrypt: the
-    /// tenant's key is not available (see [`TenantKeys::decrypt`]), or what
-    /// is stored was altered or was stored for another tenant, kind or owner.
+    /// Fails when the secret cannot be read, or when it does not decrypt (see
+    /// [`decrypt`]).
     pub async fn get(
         &self,
         tenant: &TenantId,
@@ -115,30 +172,9 @@ where
             return Ok(None);
         };
 
-        let key_version = stored.key_version;
-        let secret = self
-            .tenant_keys
-            .decrypt(
-                tenant,
-                key_version,
-                &EncryptionResult {
-                    nonce: stored.nonce,
-                    ciphertext: stored.ciphertext,
-                },
-                &label(tenant, kind, owner),
-            )
+        decrypt(self.tenant_keys, tenant, kind, owner, stored)
             .await
-            .inspect_err(|_| {
-                tracing::error!(
-                    tenant = %tenant,
-                    kind = kind.as_str(),
-                    owner,
-                    key_version,
-                    "A stored tenant secret could not be decrypted"
-                );
-            })?;
-
-        Ok(Some(Secret::new(secret)))
+            .map(Some)
     }
 
     /// Removes the `kind` secret of `owner`. `false` when it had none.
@@ -448,6 +484,48 @@ mod tests {
         assert_eq!(
             get(&secrets, &acme, MfaTotp, "after").await.unwrap(),
             b"new-secret"
+        );
+    }
+
+    /// A secret encrypted or decrypted apart from the store, as a migration
+    /// does it, is a secret of the store.
+    #[tokio::test]
+    async fn a_secret_encrypted_apart_from_the_store_is_one_of_the_store() {
+        let (keys, secret_store) = (
+            tenant_keys(&Arc::new(MemoryStore::default())),
+            MemorySecretStore::default(),
+        );
+        let secrets = TenantSecrets::new(&keys, &secret_store);
+        let acme = tenant("acme");
+
+        let encrypted = encrypt(&keys, &acme, MfaTotp, "credential-1", b"totp-secret")
+            .await
+            .unwrap();
+        secret_store.store(&acme, MfaTotp, "credential-1", encrypted.clone());
+
+        assert_eq!(
+            get(&secrets, &acme, MfaTotp, "credential-1").await.unwrap(),
+            b"totp-secret"
+        );
+
+        secrets
+            .put(&acme, MfaTotp, "credential-2", b"other-secret")
+            .await
+            .unwrap();
+        let stored = secret_store.stored(&acme, MfaTotp, "credential-2");
+
+        assert_eq!(
+            decrypt(&keys, &acme, MfaTotp, "credential-2", stored)
+                .await
+                .unwrap()
+                .expose_bytes(),
+            b"other-secret"
+        );
+        // Not as the secret of another owner.
+        assert!(
+            decrypt(&keys, &acme, MfaTotp, "credential-2", encrypted)
+                .await
+                .is_err()
         );
     }
 

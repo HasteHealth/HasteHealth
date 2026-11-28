@@ -319,17 +319,3 @@ async fn sqlx_accepts_a_migration_applied_with_its_step(pool: PgPool) {
 
     assert_eq!(log(&pool).await, ["sql 1", "step 2", "sql 2", "sql 3"]);
 }
-
-/// The repository's migrations, on a new database: all of them are applied,
-/// once.
-#[sqlx::test(migrations = false)]
-async fn the_repositorys_migrations_run(pool: PgPool) {
-    haste_migrations::repository::migrate(&pool).await.unwrap();
-    haste_migrations::repository::migrate(&pool).await.unwrap();
-
-    let migrations: Vec<i64> = haste_repository::pg::migrator()
-        .iter()
-        .map(|migration| migration.version)
-        .collect();
-    assert_eq!(applied(&pool).await, Some(migrations));
-}

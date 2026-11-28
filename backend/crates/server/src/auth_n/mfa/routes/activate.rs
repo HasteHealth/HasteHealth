@@ -73,13 +73,7 @@ pub async fn activate_html<
     csrf_token: &str,
     mfa_activation_post_route: &str,
 ) -> Result<PreEscaped<String>, OperationOutcomeError> {
-    let totp = user_mfa_to_totp(
-        state.secret_provider.as_ref(),
-        &state.config,
-        user,
-        user_mfa_credential.clone(),
-    )
-    .await?;
+    let totp = user_mfa_to_totp(state, user, user_mfa_credential.clone()).await?;
 
     let qr_code = totp.to_qr_base64().map_err(|e| {
         tracing::error!(error = ?e);
@@ -186,8 +180,7 @@ pub async fn activate_post<
     };
 
     let totp = user_mfa_to_totp(
-        state.secret_provider.as_ref(),
-        &state.config,
+        state.as_ref(),
         &get_auth_state.user,
         user_mfa_credential.clone(),
     )

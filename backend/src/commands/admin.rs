@@ -214,7 +214,14 @@ pub(crate) enum UserCommands {
 }
 
 async fn migrate_repo(config: Arc<ServerConfig>) -> Result<(), OperationOutcomeError> {
-    haste_migrations::repository::migrate(services::get_pool(&config).await).await?;
+    let services = services::create_services(config.clone()).await?;
+    // Some of the repository's migrations encrypt with the server's keys.
+    let context = haste_migrations::repository::Context {
+        tenant_keys: services.tenant_keys.clone(),
+        secret_provider: services.secret_provider.clone(),
+        aes_key: config.security.aes_key.clone(),
+    };
+    haste_migrations::repository::migrate(services::get_pool(&config).await, &context).await?;
     document_storage::migrate(&config).await?;
     Ok(())
 }
