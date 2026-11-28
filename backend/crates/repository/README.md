@@ -20,7 +20,6 @@ cargo add haste-repository
 
 ```rust
 use haste_fhir_model::r4::generated::resources::ResourceType;
-use haste_repository::admin::Migrate;
 use haste_repository::config::{PostgresRepoConfig, RepoConfig, create_repo};
 use haste_repository::fhir::FHIRRepository;
 
@@ -29,8 +28,6 @@ let repo = create_repo(&RepoConfig::Postgres(PostgresRepoConfig {
     max_connections: 20,
 }))
 .await?;
-
-repo.migrate().await?;
 
 // Every FHIR call is scoped to a tenant and project and attributed to the caller's token claims.
 let created = repo.create(&tenant, &project, &claims, &fhir_version, resource).await?;
@@ -42,6 +39,8 @@ tx.update(&tenant, &project, &claims, &fhir_version, changed, &id).await?;
 tx.commit().await?;
 ```
 
+The schema is the sqlx migrations of `pg-migrations`, which `haste_repository::pg::migrator()` returns. Haste Health applies them with `admin migrate repo`, which also runs the Rust code some migrations have. Applied without it, such a migration is recorded without that code's work, which is right for a new, empty database only.
+
 `RepoConfig` is the `[repo]` section of the server configuration (`HASTE_REPO.database_url` and friends). `transaction(register)` opens a database transaction; `true` registers it with the sequence guard so the indexer never skips a write that is still committing. `claims` is a `haste_jwt::claims::UserTokenClaims` and `fhir_version` a `haste_jwt::SupportedFHIRVersions`.
 
 ## API
@@ -50,7 +49,7 @@ tx.commit().await?;
 | ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `fhir::FHIRRepository`                                 | `create`, `update`, `delete`, `read_latest`, `read_latest_many`, `read_by_version_ids`, `history`, and `transaction`, `commit`, `rollback`                           |
 | `admin::TenantModelAdmin`, `admin::ProjectModelAdmin`  | Create, read, update, delete and search for tenants, users, projects, authorization codes and MFA credentials (tenant scope), memberships and scopes (project scope) |
-| `admin::Login`, `admin::Migrate`, `admin::SystemAdmin` | Email and password or OIDC login, schema migrations, cross-tenant user search                                                                                        |
+| `admin::Login`, `admin::SystemAdmin`                   | Email and password or OIDC login, cross-tenant user search                                                                                                           |
 | `sequence::ResourceSequential`                         | `max_safe_sequence` and `get_sequence`: the ordered, gap-free feed of writes the search indexer consumes                                                             |
 | `async_job::AsyncJobProvider`                          | Queue, claim, lease and complete jobs for the FHIR Asynchronous Request Pattern                                                                                      |
 | `failed_indexing::FailedIndexingProvider`              | Record and list resources that failed search indexing                                                                                                                |

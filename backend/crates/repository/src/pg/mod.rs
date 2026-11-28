@@ -6,6 +6,7 @@ use tokio::sync::Mutex;
 
 use crate::Repository;
 
+pub use migrate::migrator;
 pub use pending::PendingRows;
 pub use version_cache::VersionCache;
 

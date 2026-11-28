@@ -39,6 +39,7 @@ members = [
     "crates/hl7v2",
     "crates/jwt",
     "crates/macro-loads",
+    "crates/migrations",
     "crates/openapi-schema-generator",
     "crates/operation-executor",
     "crates/pointer",
@@ -196,6 +197,7 @@ haste-fhir-serialization-json = { path = "./crates/fhir-serialization-json" }
 haste-fhirpath = { path = "./crates/fhirpath" }
 haste-hl7v2 = { path = "./crates/hl7v2" }
 haste-jwt = { path = "./crates/jwt" }
+haste-migrations = { path = "./crates/migrations" }
 haste-repository = { path = "./crates/repository" }
 haste-server = { path = "./crates/server" }
 haste-subscription = { path = "./crates/subscription" }

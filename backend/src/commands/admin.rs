@@ -19,7 +19,7 @@ use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_search::SearchEngine;
 use haste_jwt::{ProjectId, TenantId, claims::SubscriptionTier};
 use haste_repository::{
-    admin::{Migrate, TenantModelAdmin},
+    admin::TenantModelAdmin,
     pg::PGConnection,
     types::user::{AuthMethod, CreateUser, UserSearchClauses},
 };
@@ -214,8 +214,7 @@ pub(crate) enum UserCommands {
 }
 
 async fn migrate_repo(config: Arc<ServerConfig>) -> Result<(), OperationOutcomeError> {
-    let services = services::create_services(config.clone()).await?;
-    services.repo.migrate().await?;
+    haste_migrations::repository::migrate(services::get_pool(&config).await).await?;
     document_storage::migrate(&config).await?;
     Ok(())
 }

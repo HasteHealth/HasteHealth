@@ -11,10 +11,6 @@ pub trait Login {
     ) -> impl Future<Output = Result<LoginResult, OperationOutcomeError>> + Send;
 }
 
-pub trait Migrate {
-    fn migrate(&self) -> impl Future<Output = Result<(), OperationOutcomeError>> + Send;
-}
-
 pub trait SystemAdmin<S, SearchClauses> {
     fn search(
         &self,

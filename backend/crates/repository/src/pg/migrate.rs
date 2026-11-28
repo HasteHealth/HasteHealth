@@ -1,25 +1,15 @@
-use haste_fhir_model::r4::generated::terminology::IssueType;
-use haste_fhir_operation_error::OperationOutcomeError;
-use sqlx;
+//! The repository's schema, as sqlx migrations.
 
-use crate::admin::Migrate;
+use sqlx::migrate::Migrator;
 
-impl Migrate for super::PGConnection {
-    async fn migrate(&self) -> Result<(), OperationOutcomeError> {
-        match self {
-            super::PGConnection::Pool(pool, _) => sqlx::migrate!("./pg-migrations")
-                .run(pool)
-                .await
-                .map_err(|e| {
-                    OperationOutcomeError::fatal(
-                        IssueType::exception(),
-                        format!("Failed to migrate repository schema: {e}"),
-                    )
-                }),
-            super::PGConnection::Transaction(_, _, _) => Err(OperationOutcomeError::fatal(
-                IssueType::exception(),
-                "Cannot run migrations in a transaction.".to_string(),
-            )),
-        }
-    }
+/// The repository's migrations: the `.sql` files of `pg-migrations`, which
+/// the build embeds.
+///
+/// Haste Health applies them with `admin migrate repo`, which also runs the
+/// Rust code some migrations have (the `haste-migrations` crate). Applied by
+/// themselves, such migrations are recorded without that code's work, which
+/// is right for a new, empty database only.
+#[must_use]
+pub fn migrator() -> Migrator {
+    sqlx::migrate!("./pg-migrations")
 }

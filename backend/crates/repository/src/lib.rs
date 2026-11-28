@@ -1,5 +1,5 @@
 use crate::{
-    admin::{Login, Migrate, ProjectModelAdmin, SystemAdmin, TenantModelAdmin},
+    admin::{Login, ProjectModelAdmin, SystemAdmin, TenantModelAdmin},
     async_job::AsyncJobProvider,
     client_assertion::ClientAssertionReplayProvider,
     failed_indexing::FailedIndexingProvider,
@@ -70,6 +70,5 @@ pub trait Repository:
     + TenantSecretProvider
     + Login
     + ResourceSequential
-    + Migrate
 {
 }

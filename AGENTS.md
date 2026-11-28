@@ -165,6 +165,13 @@ in an issue, a comment, a pull request or a file in the repository.
 
 - Cargo.toml and package.json files manage dependencies.
 - Code in backend/crates/repository and backend/crates/fhir-search have high performance requirements.
+- Database migrations are sqlx migrations: the repository's under backend/crates/repository/pg-migrations,
+  the PG search index's under backend/crates/fhir-search/pg-migrations. A migration whose work needs Rust
+  code (to encrypt or hash what is stored, say) is still a `.sql` file there; its code is a step in
+  backend/crates/migrations (`haste-migrations`, not published), a module named after the migration with
+  an `m` in front (`src/repository/m<version>_<name>.rs`), listed in that folder's `STEPS`. The step runs in
+  the transaction that applies and records its migration, so it runs once. `admin migrate repo` runs them.
+  Do not add a step of its own to `admin migrate` for such work. See backend/crates/migrations/src/lib.rs.
 - Editing artifacts/ affects both stacks: regenerate the Rust and TypeScript types
   and operations (see Code generation above) and the package .index.json files.
 - Docker builds use the repository root as context, and the images keep artifacts/

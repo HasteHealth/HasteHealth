@@ -62,6 +62,7 @@ jobs:
           -p haste-hl7v2 \
           -p haste-jwt \
           -p haste-macro-loads \
+          -p haste-migrations \
           -p haste-openapi-schema-generator \
           -p haste-operation-executor \
           -p haste-pointer \
