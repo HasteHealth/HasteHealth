@@ -11,6 +11,7 @@ homepage = { workspace = true }
 haste-fhir-model = { path = "../fhir-model", version = "0.*" }
 haste-fhir-operation-error = { path = "../fhir-operation-error", version = "0.*" }
 haste-repository = { path = "../repository", version = "0.*" }
+haste-server = { path = "../server", version = "0.*" }
 
 sqlx = { workspace = true, features = ["runtime-tokio", "postgres"] }
 tracing = { workspace = true }

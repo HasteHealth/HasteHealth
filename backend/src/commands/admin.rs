@@ -214,7 +214,10 @@ pub(crate) enum UserCommands {
 }
 
 async fn migrate_repo(config: Arc<ServerConfig>) -> Result<(), OperationOutcomeError> {
-    haste_migrations::repository::migrate(services::get_pool(&config).await).await?;
+    let context = haste_migrations::repository::Context {
+        config: config.clone(),
+    };
+    haste_migrations::repository::migrate(services::get_pool(&config).await, &context).await?;
     document_storage::migrate(&config).await?;
     Ok(())
 }

@@ -2,24 +2,41 @@
 //! `crates/repository/pg-migrations`, with the steps of those that have code.
 //!
 //! The step of a migration is a module of this one, named after the
-//! migration with an `m` in front, and is listed in `STEPS`. No migration
-//! has one yet.
+//! migration with an `m` in front, and is listed in `STEPS`.
+//! `m20261126130000_example_step` is an example.
+
+use std::sync::Arc;
 
 use haste_fhir_operation_error::OperationOutcomeError;
+use haste_server::config::ServerConfig;
 use sqlx::PgPool;
 
 use crate::Step;
 
-/// The steps of the repository's migrations.
-const STEPS: &[Step<()>] = &[];
+mod m20261126130000_example_step;
 
-/// Applies the repository's migrations that the database of `pool` lacks.
+/// What the steps of the repository's migrations are given: what `admin
+/// migrate repo` has of the server.
+pub struct Context {
+    /// The server's configuration.
+    pub config: Arc<ServerConfig>,
+}
+
+/// The steps of the repository's migrations.
+#[allow(clippy::unreadable_literal)] // A version as its file name has it.
+const STEPS: &[Step<Context>] = &[Step {
+    version: 20261126130000,
+    run: m20261126130000_example_step::run,
+}];
+
+/// Applies the repository's migrations that the database of `pool` lacks,
+/// their steps given `context`.
 ///
 /// # Errors
 ///
 /// Returns an error if a migration or its step fails (see [`crate::run`]).
-pub async fn migrate(pool: &PgPool) -> Result<(), OperationOutcomeError> {
-    crate::run(haste_repository::pg::migrator(), pool, STEPS, &()).await
+pub async fn migrate(pool: &PgPool, context: &Context) -> Result<(), OperationOutcomeError> {
+    crate::run(haste_repository::pg::migrator(), pool, STEPS, context).await
 }
 
 #[cfg(test)]

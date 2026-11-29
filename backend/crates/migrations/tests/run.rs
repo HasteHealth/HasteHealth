@@ -10,12 +10,16 @@
 
 use std::{
     borrow::Cow,
-    sync::atomic::{AtomicBool, AtomicUsize, Ordering},
+    sync::{
+        Arc,
+        atomic::{AtomicBool, AtomicUsize, Ordering},
+    },
 };
 
 use haste_fhir_model::r4::generated::terminology::IssueType;
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_migrations::{Step, StepFuture};
+use haste_server::config::ServerConfig;
 use sqlx::{
     PgConnection, PgPool, SqlSafeStr,
     migrate::{Migration, MigrationType, Migrator},
@@ -324,8 +328,15 @@ async fn sqlx_accepts_a_migration_applied_with_its_step(pool: PgPool) {
 /// once.
 #[sqlx::test(migrations = false)]
 async fn the_repositorys_migrations_run(pool: PgPool) {
-    haste_migrations::repository::migrate(&pool).await.unwrap();
-    haste_migrations::repository::migrate(&pool).await.unwrap();
+    let context = haste_migrations::repository::Context {
+        config: Arc::new(ServerConfig::default()),
+    };
+    haste_migrations::repository::migrate(&pool, &context)
+        .await
+        .unwrap();
+    haste_migrations::repository::migrate(&pool, &context)
+        .await
+        .unwrap();
 
     let migrations: Vec<i64> = haste_repository::pg::migrator()
         .iter()
