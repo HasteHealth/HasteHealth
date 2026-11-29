@@ -4,10 +4,64 @@ import {
   Extension,
   StateEffect,
 } from "@codemirror/state";
+import { oneDark } from "@codemirror/theme-one-dark";
 import { EditorView, ViewUpdate } from "@codemirror/view";
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 const SyncAnnotation = Annotation.define();
+
+/**
+ * An editor in the dark theme: One Dark for the syntax and the editor's own
+ * widgets, with the frame on the theme's roles. The background stays clear so
+ * that the editor shows the surface it sits on, as it does in the light theme.
+ */
+export const editorDarkTheme: Extension = [
+  EditorView.theme(
+    {
+      "&": { color: "var(--hh-color-ink)", backgroundColor: "transparent" },
+      ".cm-gutters": {
+        backgroundColor: "transparent",
+        color: "var(--hh-color-ink-subtle)",
+        borderRight: "1px solid var(--hh-color-line)",
+      },
+      ".cm-activeLineGutter": {
+        backgroundColor: "var(--hh-color-surface-muted)",
+      },
+    },
+    { dark: true },
+  ),
+  oneDark,
+];
+
+/**
+ * Whether `element` is in the dark theme. The nearest `data-theme` decides, as
+ * it does for the stylesheet, and the answer follows the attribute.
+ */
+export function useIsDarkTheme(
+  element: React.RefObject<HTMLElement | null>,
+): boolean {
+  const [isDark, setIsDark] = useState(false);
+
+  // Before paint, so that an editor is created in the right theme.
+  useLayoutEffect(() => {
+    const read = () =>
+      setIsDark(
+        element.current?.closest("[data-theme]")?.getAttribute("data-theme") ===
+          "dark",
+      );
+    read();
+    // Any ancestor can carry the attribute, so the whole document is watched.
+    const observer = new MutationObserver(read);
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["data-theme"],
+      subtree: true,
+    });
+    return () => observer.disconnect();
+  }, [element]);
+
+  return isDark;
+}
 
 function getIsSyncUpdate(viewUpdate: ViewUpdate) {
   const transactions = viewUpdate.transactions;
@@ -69,17 +123,21 @@ function createExtensions({
   readOnly,
   extensions,
   theme,
+  isDark,
   onChange,
 }: {
   readOnly: boolean;
   extensions?: Extension[];
   theme?: Parameters<typeof EditorView.theme>[0];
+  isDark: boolean;
   onChange: CodeMirrorProps["onChange"];
 }) {
   const extensionsToUse: Extension[] = [...(extensions || [])];
   if (theme) extensionsToUse?.push(EditorView.theme(theme));
   if (onChange) extensionsToUse?.push(createUpdateListener(onChange));
   if (readOnly) extensionsToUse?.push(EditorView.editable.of(false));
+  // Last, so that the caller's extensions and theme take precedence over it.
+  if (isDark) extensionsToUse?.push(editorDarkTheme);
 
   return extensionsToUse;
 }
@@ -95,6 +153,7 @@ export const CodeMirror = ({
   const [view, setView] = useState<EditorView>();
   const [, setState] = useState<EditorState>();
   const root = useRef<HTMLDivElement | null>(null);
+  const isDark = useIsDarkTheme(root);
 
   // Initial view set up.
   useEffect(() => {
@@ -107,6 +166,7 @@ export const CodeMirror = ({
           readOnly,
           extensions,
           theme,
+          isDark,
           onChange,
         }),
       });
@@ -137,12 +197,13 @@ export const CodeMirror = ({
             readOnly,
             extensions,
             theme,
+            isDark,
             onChange,
           }),
         ),
       });
     }
-  }, [view, extensions, theme, onChange, readOnly]);
+  }, [view, extensions, theme, isDark, onChange, readOnly]);
 
   return <div className="flex grow" ref={root} />;
 };

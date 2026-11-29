@@ -16,7 +16,7 @@ const ModalContent = ({ setOpen }: { setOpen: (v: boolean) => void }) => {
   return (
     <>
       <div className="mt-2">
-        <p className="text-sm text-gray-500">Modal content</p>
+        <p className="text-sm text-ink-muted">Modal content</p>
       </div>
 
       <div className="mt-4">

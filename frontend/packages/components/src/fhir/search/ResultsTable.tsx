@@ -104,13 +104,13 @@ export function FHIRResultsTable({
             id: code,
             content: (
               <button
-                className="flex w-full items-center gap-1 text-left hover:text-brand-600"
+                className="flex w-full items-center gap-1 text-left hover:text-primary"
                 onClick={() => onSortChange(nextSort(code, sort))}
                 type="button"
                 title={`Sort by ${code}`}
               >
-                <span>{code}</span>
-                <span className="text-xs text-slate-400">
+                <span className="font-mono">{code}</span>
+                <span className="text-xs text-ink-subtle">
                   {sortLabel(code, sort)}
                 </span>
               </button>
@@ -130,13 +130,13 @@ export function FHIRResultsTable({
   return (
     <div className="flex h-full w-full flex-col">
       <div className="mb-2 flex items-center justify-between gap-2">
-        <span className="flex items-center gap-2 text-xs text-slate-500">
+        <span className="flex items-center gap-2 text-xs text-ink-muted">
           <span>
             {resultSummary(resources.length, offset, total)}
           </span>
           {elapsedMs !== undefined && (
             <span
-              className="rounded-sm bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] text-slate-600"
+              className="rounded-sm bg-surface-muted ring-1 ring-inset ring-line px-1.5 py-0.5 font-mono text-[11px] text-ink-body"
               title="Round trip time as the browser measured it"
             >
               {elapsedMs} ms
@@ -152,10 +152,10 @@ export function FHIRResultsTable({
 
       {/* An empty table renders as nothing, which reads as a broken page. */}
       {!loading && resources.length === 0 ? (
-        <div className="flex flex-1 flex-col items-center justify-center gap-2 rounded-md border border-dashed border-slate-200 py-12 text-center">
-          <MagnifyingGlassIcon className="h-8 w-8 text-slate-300" />
-          <p className="text-sm font-medium text-slate-600">No matches</p>
-          <p className="max-w-sm text-xs text-slate-400">
+        <div className="flex flex-1 flex-col items-center justify-center gap-2 rounded-md border border-dashed border-line py-12 text-center">
+          <MagnifyingGlassIcon className="h-8 w-8 text-ink-subtle" />
+          <p className="text-sm font-medium text-ink-body">No matches</p>
+          <p className="max-w-sm text-xs text-ink-subtle">
             {offset > 0
               ? "There is nothing on this page. Go back to the first page to see earlier results."
               : "The search ran and returned no resources. Try removing a parameter, or loosening one with a modifier such as :contains."}
@@ -224,7 +224,7 @@ function ColumnPicker({
   return (
     <div className="relative" ref={container}>
       <button
-        className="inline-flex items-center gap-1 rounded-md border border-slate-200 px-2 py-1 text-xs text-slate-600 hover:bg-slate-50"
+        className="inline-flex items-center gap-1 rounded-md border border-line px-2 py-1 text-xs text-ink-body hover:bg-surface-muted"
         onClick={() => setOpen((isOpen) => !isOpen)}
         type="button"
       >
@@ -233,21 +233,21 @@ function ColumnPicker({
         <ChevronUpDownIcon className="h-4 w-4" />
       </button>
       {open && (
-        <div className="absolute right-0 z-20 mt-1 max-h-80 w-64 overflow-auto rounded-md border border-slate-200 bg-white py-1 shadow-lg">
+        <div className="absolute right-0 z-20 mt-1 max-h-80 w-64 overflow-auto rounded-md border border-line bg-surface py-1 shadow-lg">
           {parameters.map((parameter) => {
             const code = parameter.code as string;
             return (
               <label
                 key={code}
-                className="flex cursor-pointer items-center gap-2 px-3 py-1.5 text-sm hover:bg-slate-100"
+                className="flex cursor-pointer items-center gap-2 px-3 py-1.5 text-sm hover:bg-surface-muted"
               >
                 <input
                   type="checkbox"
                   checked={visible.includes(code)}
                   onChange={() => toggle(code)}
                 />
-                <span className="flex-1 truncate">{code}</span>
-                <span className="text-xs text-slate-400">
+                <span className="flex-1 truncate font-mono">{code}</span>
+                <span className="text-xs text-ink-subtle">
                   {parameter.type as string}
                 </span>
               </label>
