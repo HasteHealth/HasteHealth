@@ -296,8 +296,8 @@ function ScopeControls({
   isRunning: boolean;
 }>) {
   return (
-    <details className="border-b border-slate-200 px-4 py-2 text-xs text-slate-600">
-      <summary className="cursor-pointer select-none font-medium text-slate-700">
+    <details className="border-b border-line px-4 py-2 text-xs text-ink-body">
+      <summary className="cursor-pointer select-none font-medium text-ink-body">
         Scope &amp; output options
       </summary>
       <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -305,7 +305,7 @@ function ScopeControls({
           <span>Patient reference</span>
           <input
             type="text"
-            className="rounded-sm border border-slate-300 bg-white px-2 py-1 text-xs"
+            className="rounded-sm border border-line-strong bg-surface px-2 py-1 font-mono text-xs"
             placeholder="Patient/123"
             value={patientReference}
             onChange={(event) => setPatientReference(event.target.value)}
@@ -316,7 +316,7 @@ function ScopeControls({
           <span>Group reference(s)</span>
           <input
             type="text"
-            className="rounded-sm border border-slate-300 bg-white px-2 py-1 text-xs"
+            className="rounded-sm border border-line-strong bg-surface px-2 py-1 font-mono text-xs"
             placeholder="Group/1, Group/2"
             value={groupReferences}
             onChange={(event) => setGroupReferences(event.target.value)}
@@ -328,7 +328,7 @@ function ScopeControls({
           <input
             type="number"
             min={0}
-            className="rounded-sm border border-slate-300 bg-white px-2 py-1 text-xs"
+            className="rounded-sm border border-line-strong bg-surface px-2 py-1 text-xs"
             placeholder="No limit"
             value={limit}
             onChange={(event) => setLimit(event.target.value)}
@@ -345,7 +345,7 @@ function ScopeControls({
           <span>Include CSV header</span>
         </label>
       </div>
-      <p className="mt-2 text-[11px] text-slate-500">
+      <p className="mt-2 text-[11px] text-ink-muted">
         Restricting to a patient or group only applies when the ViewDefinition's
         resource type is part of the Patient compartment (e.g. Observation,
         Condition) or is Patient itself.
@@ -390,16 +390,16 @@ function EditorPane({
   isRunning: boolean;
 }) {
   return (
-    <section className="flex min-h-[24rem] flex-1 flex-col rounded-sm border border-slate-200 bg-white">
-      <header className="flex items-center justify-between border-b border-slate-200 px-4 py-3">
-        <h3 className="text-sm font-semibold text-slate-800">
+    <section className="flex min-h-[24rem] flex-1 flex-col rounded-sm border border-line bg-surface">
+      <header className="flex items-center justify-between border-b border-line px-4 py-3">
+        <h3 className="text-sm font-semibold text-ink">
           ViewDefinition Editor
         </h3>
         <div className="flex items-center gap-3">
-          <div className="flex items-center gap-2 text-xs text-slate-600">
+          <div className="flex items-center gap-2 text-xs text-ink-body">
             <span>Format</span>
             <select
-              className="rounded-sm border border-slate-300 bg-white px-2 py-1 text-xs"
+              className="rounded-sm border border-line-strong bg-surface px-2 py-1 text-xs"
               value={exportFormat}
               onChange={(event) =>
                 setExportFormat(event.target.value as ExportFormat)
@@ -445,7 +445,7 @@ function EditorPane({
         isRunning={isRunning}
       />
       <div className="flex flex-1 overflow-hidden p-3">
-        <div className="h-full w-full overflow-hidden rounded-sm border border-slate-200">
+        <div className="h-full w-full overflow-hidden rounded-sm border border-line">
           <CodeMirror
             extensions={extensions}
             value={JSON.stringify(viewDefinition, null, 2)}
@@ -482,13 +482,13 @@ function ResultsTable({
   const rowKeys = contentKeys(rows);
   return (
     <div className="flex-1 overflow-auto">
-      <table className="w-full min-w-[42rem] text-left text-xs text-slate-700">
-        <thead className="sticky top-0 bg-slate-50">
+      <table className="w-full min-w-[42rem] text-left text-xs text-ink-body">
+        <thead className="sticky top-0 bg-surface-muted">
           <tr>
             {headers.map((header) => (
               <th
                 key={header}
-                className="border-b border-slate-200 px-3 py-2 font-semibold text-slate-900"
+                className="border-b border-line px-3 py-2 font-mono font-semibold text-ink"
               >
                 {header}
               </th>
@@ -499,12 +499,12 @@ function ResultsTable({
           {rows.map((row, rowIndex) => (
             <tr
               key={rowKeys[rowIndex]}
-              className="odd:bg-white even:bg-slate-50/40"
+              className="odd:bg-surface even:bg-surface-muted/40"
             >
               {row.map((value, colIndex) => (
                 <td
                   key={`cell-${rowIndex}-${colIndex}`}
-                  className="border-b border-slate-100 px-3 py-2 align-top text-slate-700"
+                  className="border-b border-line px-3 py-2 align-top font-mono text-ink-body"
                 >
                   {value || "-"}
                 </td>
@@ -545,10 +545,10 @@ function ResultsPane({
   }, [currentPage, pageSize, results.rows]);
 
   return (
-    <section className="flex min-h-[24rem] flex-1 flex-col rounded-sm border border-slate-200 bg-white">
-      <header className="flex items-center justify-between border-b border-slate-200 px-4 py-3">
-        <h3 className="text-sm font-semibold text-slate-800">Results</h3>
-        <div className="text-xs text-slate-500">{totalRows} rows</div>
+    <section className="flex min-h-[24rem] flex-1 flex-col rounded-sm border border-line bg-surface">
+      <header className="flex items-center justify-between border-b border-line px-4 py-3">
+        <h3 className="text-sm font-semibold text-ink">Results</h3>
+        <div className="text-xs text-ink-muted">{totalRows} rows</div>
       </header>
 
       {isRunning && (
@@ -558,13 +558,13 @@ function ResultsPane({
       )}
 
       {!isRunning && error && (
-        <div className="m-4 rounded-sm border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+        <div className="m-4 rounded-sm border border-error-line bg-error-soft px-3 py-2 text-xs text-error">
           {error}
         </div>
       )}
 
       {!isRunning && !error && results.headers.length === 0 && (
-        <div className="flex flex-1 items-center justify-center px-4 text-sm text-slate-500">
+        <div className="flex flex-1 items-center justify-center px-4 text-sm text-ink-muted">
           Run a ViewDefinition to preview tabular output.
         </div>
       )}
@@ -572,11 +572,11 @@ function ResultsPane({
       {!isRunning && !error && results.headers.length > 0 && (
         <>
           <ResultsTable headers={results.headers} rows={pagedRows} />
-          <footer className="flex items-center justify-between border-t border-slate-200 px-4 py-3">
-            <div className="flex items-center gap-2 text-xs text-slate-600">
+          <footer className="flex items-center justify-between border-t border-line px-4 py-3">
+            <div className="flex items-center gap-2 text-xs text-ink-body">
               <span>Rows per page</span>
               <select
-                className="rounded-sm border border-slate-300 bg-white px-2 py-1 text-xs"
+                className="rounded-sm border border-line-strong bg-surface px-2 py-1 text-xs"
                 value={pageSize}
                 onChange={(event) => {
                   setPageSize(Number(event.target.value));
@@ -857,7 +857,7 @@ export function ViewDefinitionSqlRunner({
       title: "Raw Output",
       content: (
         <textarea
-          className="min-h-[24rem] w-full flex-1 rounded-sm border border-slate-200 bg-white p-3 text-xs text-slate-700"
+          className="min-h-[24rem] w-full flex-1 rounded-sm border border-line bg-surface p-3 font-mono text-xs text-ink-body"
           value={rawOutput}
           readOnly
         />

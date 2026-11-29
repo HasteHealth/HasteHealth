@@ -10,23 +10,22 @@ export const inputClassNames = ({
 }) =>
   classNames(
     "min-h-8",
-    "flex relative px-2 py-1 group-aria-disabled:bg-gray-50",
-    "placeholder-slate-400 disabled:bg-slate-50 disabled:text-slate-500 disabled:border-slate-200",
-    "focus:outline-hidden focus:border-sky-500 focus:ring-sky-500 block w-full rounded-md sm:text-sm ",
-    "invalid:border-red-500 invalid:text-red-600 focus:invalid:border-red-500 focus:invalid:ring-red-500 disabled:shadow-none",
+    "flex relative px-2 py-1 group-aria-disabled:bg-surface-muted",
+    "placeholder-ink-subtle disabled:bg-surface-muted disabled:text-ink-muted disabled:border-line",
+    "focus:outline-hidden focus:border-primary focus:ring-primary block w-full rounded-md sm:text-sm ",
+    "invalid:border-error invalid:text-error focus:invalid:border-error focus:invalid:ring-error disabled:shadow-none",
     {
       border: !hideBorder,
       "focus:ring-1": !hideBorder,
-      "border-slate-300": issues.length === 0 ? true : false,
-      "text-red-500": issues.length !== 0 ? true : false,
-      "border-red-500": issues.length !== 0 ? true : false,
+      "border-line-strong": issues.length === 0,
+      "border-error text-error": issues.length !== 0,
     },
   );
 
 export const DisplayIssues = ({ issues }: { issues: string[] }) => {
   return (
     issues.length !== 0 && (
-      <div className="text-sm mt-1 text-red-600">{issues.join(".\n")}</div>
+      <div className="text-sm mt-1 text-error">{issues.join(".\n")}</div>
     )
   );
 };
@@ -83,9 +82,9 @@ export const InputContainer = ({
       required={required}
       className={classNames(
         {
-          "mb-0.5 block text-xs font-medium leading-4 text-slate-700":
+          "mb-0.5 block text-xs font-medium leading-4 text-ink-body":
             !inlineLabel,
-          "mr-2 text-xs font-medium leading-4 text-slate-700": inlineLabel,
+          "mr-2 text-xs font-medium leading-4 text-ink-body": inlineLabel,
         },
         labelProps?.className,
       )}

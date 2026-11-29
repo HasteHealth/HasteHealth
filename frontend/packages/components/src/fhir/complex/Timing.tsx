@@ -38,7 +38,7 @@ export const FHIRTimingEditable = ({
             />
             <button
               type="button"
-              className=" rounded-xs p-0.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600"
+              className="rounded-xs p-0.5 text-ink-subtle transition-colors hover:bg-surface-muted hover:text-ink-body"
               onClick={() => {
                 onEventRemove(idx);
                 const events = value?.event

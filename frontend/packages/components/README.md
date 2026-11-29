@@ -115,7 +115,9 @@ The `primary` roles are derived from the brand palette, so overriding the palett
 
 Set `data-theme="dark"` on `<html>` to select the dark values. That also sets `color-scheme`, so scrollbars and native controls follow, and it is what Tailwind's `dark:` variant matches. `data-theme="light"` sets `color-scheme` to light; a page with no `data-theme` keeps the colour scheme it already had. The library never reads the operating system's setting; the host decides, as the admin app's `ThemeProvider` does from a saved preference. Set on an element other than `<html>`, the attribute makes that part of the page dark.
 
-The components do not use the roles yet: they are styled with fixed palette colours, so `data-theme="dark"` does not give a dark interface today. The dark values are here for the components to move onto.
+The components are styled with the roles, so `data-theme="dark"` gives a dark interface. They colour their own surfaces but not the page: put `bg-background text-ink-body` on `<body>`, or on the element that carries `data-theme`, as the sign-in pages do. Text that a component leaves uncoloured, such as what is typed into a field, inherits that colour.
+
+Where no role fits, a component keeps a palette colour and gives it a `dark:` variant: the coloured `Tag`s, the status chips and the warning messages. The code editors (`CodeMirror`, `FHIRSearchInput`) follow the nearest `data-theme` and use One Dark for syntax in the dark theme.
 
 ### In your own Tailwind build
 
