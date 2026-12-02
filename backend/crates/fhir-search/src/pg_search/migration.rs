@@ -1,11 +1,12 @@
-//! The PG search schema, as sqlx migrations.
+//! What the PG search schema needs of a database, as SQL.
 //!
 //! [`super::schema`] decides which table and column hold each search
 //! parameter, and indexing and search rely on that, so the database has to
-//! match. The migrations under `pg-migrations/` are what a database runs.
-//! After running them, [`run_migration`] reads the catalog and refuses a
-//! database that still lacks something the schema needs; `generate
-//! search-migration` writes the migration creating it instead. A change to an
+//! match. What a database runs are sqlx migrations, which `haste-migrations`
+//! holds (`backend/crates/migrations/sql/search`) and applies. After they
+//! have run, [`check`] reads the catalog and refuses a database that still
+//! lacks something the schema needs; [`pending_migration`] is the migration
+//! creating it, which `generate search-migration` writes. A change to an
 //! existing object (a column's type, an index's definition) is written by
 //! hand: drop it, then create it.
 
@@ -13,7 +14,7 @@ use std::collections::HashSet;
 
 use haste_fhir_model::r4::generated::terminology::IssueType;
 use haste_fhir_operation_error::OperationOutcomeError;
-use sqlx::{Pool, Postgres, migrate::Migrator};
+use sqlx::{Pool, Postgres};
 
 use super::PgSearchError;
 use super::schema::{
@@ -21,30 +22,16 @@ use super::schema::{
     shared_table_name, shared_value_columns, sql_type, string_prefix_expr,
 };
 
-/// Records which search migrations ran. Not sqlx's default table, which the
-/// repository's migrations use: the search index may share their database.
-const MIGRATIONS_TABLE: &str = "_sqlx_search_migrations";
-
-fn migrator() -> Migrator {
-    let mut migrator = sqlx::migrate!("./pg-migrations");
-    migrator.dangerous_set_table_name(MIGRATIONS_TABLE);
-    migrator
-}
-
-/// Runs the search migrations that have not run yet (sqlx holds an advisory
-/// lock for the duration, so servers starting together take turns), then
-/// checks the database has everything the schema needs.
+/// Checks the database of `pool`, its search migrations applied, has
+/// everything the schema needs.
 ///
 /// # Errors
 ///
-/// Returns an error if a migration fails, or if the database still lacks a
-/// table, column or index the schema needs: a missing column would otherwise
-/// surface as a failed write or search later on.
-pub async fn run_migration(
-    pool: &Pool<Postgres>,
-    registry: &SchemaRegistry,
-) -> Result<(), OperationOutcomeError> {
-    let missing = migrate_and_diff(pool, registry).await?;
+/// Returns an error if the database lacks a table, column or index the schema
+/// needs (a missing column would otherwise surface as a failed write or
+/// search later on), or if the catalog cannot be read.
+pub async fn check(pool: &Pool<Postgres>) -> Result<(), OperationOutcomeError> {
+    let missing = missing(pool, &super::R4_SCHEMA_REGISTRY).await?;
     if let Some(first) = missing.first() {
         return Err(OperationOutcomeError::fatal(
             IssueType::exception(),
@@ -57,24 +44,19 @@ pub async fn run_migration(
             ),
         ));
     }
-
-    tracing::info!(
-        "PG search index tables migrated ({} resource type tables).",
-        registry.schemas.len()
-    );
     Ok(())
 }
 
-/// Migrates `pool`, then returns the migration creating what the schema still
-/// lacks, or `None` when it lacks nothing.
+/// The migration creating what the database of `pool`, its search migrations
+/// applied, still lacks of the schema, or `None` when it lacks nothing.
 ///
 /// # Errors
 ///
-/// Returns an error if a migration fails or the catalog cannot be read.
+/// Returns an error if the catalog cannot be read.
 pub async fn pending_migration(
     pool: &Pool<Postgres>,
 ) -> Result<Option<String>, OperationOutcomeError> {
-    let statements = migrate_and_diff(pool, &super::R4_SCHEMA_REGISTRY).await?;
+    let statements = missing(pool, &super::R4_SCHEMA_REGISTRY).await?;
     Ok((!statements.is_empty()).then(|| HEADER.to_string() + &statements.concat()))
 }
 
@@ -83,19 +65,11 @@ const HEADER: &str = "\
 -- schema needs that the database lacked. Do not edit once it has run anywhere.
 ";
 
-/// Runs the migrations, then returns the statements creating the schema
-/// objects the database still lacks.
-async fn migrate_and_diff(
+/// The statements creating the schema objects the database lacks.
+async fn missing(
     pool: &Pool<Postgres>,
     registry: &SchemaRegistry,
 ) -> Result<Vec<String>, OperationOutcomeError> {
-    migrator().run(pool).await.map_err(|e| {
-        OperationOutcomeError::fatal(
-            IssueType::exception(),
-            format!("Failed to migrate the PG search schema: {e}"),
-        )
-    })?;
-
     let existing = existing_objects(pool).await?;
     Ok(schema(registry)
         .into_iter()

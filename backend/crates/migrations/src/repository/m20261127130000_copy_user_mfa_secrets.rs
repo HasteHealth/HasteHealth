@@ -140,6 +140,8 @@ async fn old_key(context: &Context) -> Result<AesGcmEncryptor, OperationOutcomeE
         |reason: String| -> OperationOutcomeError { CopyError::KeyNotAvailable(reason).into() };
 
     let name = context
+        .config
+        .security
         .aes_key
         .as_deref()
         .ok_or_else(|| not_available("`security.aes_key` is not set".to_string()))?;

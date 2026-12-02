@@ -16,7 +16,7 @@ use haste_fhir_model::r4::generated::{
     types::{FHIRString, FHIRUri, Reference},
 };
 use haste_fhir_operation_error::OperationOutcomeError;
-use haste_fhir_search::SearchEngine;
+use haste_fhir_search::{SearchEngine, config::SearchConfig, pg_search::create_pg_search_pool};
 use haste_jwt::{ProjectId, TenantId, claims::SubscriptionTier};
 use haste_repository::{
     admin::TenantModelAdmin,
@@ -217,22 +217,34 @@ async fn migrate_repo(config: Arc<ServerConfig>) -> Result<(), OperationOutcomeE
     let services = services::create_services(config.clone()).await?;
     // Some of the repository's migrations encrypt with the server's keys.
     let context = haste_migrations::repository::Context {
+        config: config.clone(),
         tenant_keys: services.tenant_keys.clone(),
         secret_provider: services.secret_provider.clone(),
-        aes_key: config.security.aes_key.clone(),
     };
     haste_migrations::repository::migrate(services::get_pool(&config).await, &context).await?;
-    document_storage::migrate(&config).await?;
+    // After the repository's: in its database, a document refers to its project.
+    if let Some(pool) = document_storage::migration_pool(&config).await? {
+        haste_migrations::document_storage::migrate(&pool).await?;
+    }
     Ok(())
 }
 
 async fn migrate_search(config: Arc<ServerConfig>) -> Result<(), OperationOutcomeError> {
-    let services = services::create_services(config).await?;
-    services
-        .search
-        .migrate(&haste_repository::types::SupportedFHIRVersions::R4)
-        .await?;
-    Ok(())
+    match &config.search {
+        SearchConfig::Postgres(search) => {
+            let pool =
+                create_pg_search_pool(&search.database_url, haste_migrations::CONNECTIONS).await?;
+            haste_migrations::search::migrate(&pool).await
+        }
+        // No SQL to run: the engine brings the index's mappings up to date.
+        SearchConfig::Elasticsearch(_) => {
+            let services = services::create_services(config).await?;
+            services
+                .search
+                .migrate(&haste_repository::types::SupportedFHIRVersions::R4)
+                .await
+        }
+    }
 }
 
 async fn migrate_artifacts(config: Arc<ServerConfig>) -> Result<(), OperationOutcomeError> {

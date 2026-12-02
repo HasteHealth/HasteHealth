@@ -1,5 +1,5 @@
 //! Integration tests for the `tenant_secret` table and `TenantSecretProvider`
-//! (see `pg-migrations/20261126120000_tenant_secret.sql`).
+//! (see `../migrations/sql/repository/20261126120000_tenant_secret.sql`).
 //!
 //! Requires a reachable Postgres instance, e.g. `docker-services-compose.yml`'s
 //! `postgres` service, with `DATABASE_URL` set to an admin-capable connection
@@ -77,7 +77,7 @@ async fn secret_count(pool: &PgPool, tenant: &str) -> sqlx::Result<i64> {
         .await
 }
 
-#[sqlx::test(migrations = "./pg-migrations")]
+#[sqlx::test(migrations = "../migrations/sql/repository")]
 async fn an_owner_starts_without_a_secret(pool: PgPool) -> sqlx::Result<()> {
     create_tenant(&pool, "acme").await?;
     let repo = PGConnection::pool(pool);
@@ -97,7 +97,7 @@ async fn an_owner_starts_without_a_secret(pool: PgPool) -> sqlx::Result<()> {
     Ok(())
 }
 
-#[sqlx::test(migrations = "./pg-migrations")]
+#[sqlx::test(migrations = "../migrations/sql/repository")]
 async fn a_stored_secret_is_read_back(pool: PgPool) -> sqlx::Result<()> {
     create_tenant(&pool, "acme").await?;
     let repo = PGConnection::pool(pool);
@@ -117,7 +117,7 @@ async fn a_stored_secret_is_read_back(pool: PgPool) -> sqlx::Result<()> {
 }
 
 /// Every kind the code knows is one the table accepts.
-#[sqlx::test(migrations = "./pg-migrations")]
+#[sqlx::test(migrations = "../migrations/sql/repository")]
 async fn every_kind_is_stored(pool: PgPool) -> sqlx::Result<()> {
     create_tenant(&pool, "acme").await?;
     let repo = PGConnection::pool(pool.clone());
@@ -138,7 +138,7 @@ async fn every_kind_is_stored(pool: PgPool) -> sqlx::Result<()> {
 
 /// A second put replaces the secret, under the key version it came with, and
 /// records when.
-#[sqlx::test(migrations = "./pg-migrations")]
+#[sqlx::test(migrations = "../migrations/sql/repository")]
 async fn a_put_replaces_the_secret(pool: PgPool) -> sqlx::Result<()> {
     create_tenant(&pool, "acme").await?;
     let repo = PGConnection::pool(pool.clone());
@@ -180,7 +180,7 @@ async fn a_put_replaces_the_secret(pool: PgPool) -> sqlx::Result<()> {
 }
 
 /// The tenant, the kind and the owner each tell secrets apart.
-#[sqlx::test(migrations = "./pg-migrations")]
+#[sqlx::test(migrations = "../migrations/sql/repository")]
 async fn secrets_are_kept_apart_by_tenant_kind_and_owner(pool: PgPool) -> sqlx::Result<()> {
     create_tenant(&pool, "acme").await?;
     create_tenant(&pool, "globex").await?;
@@ -234,7 +234,7 @@ async fn secrets_are_kept_apart_by_tenant_kind_and_owner(pool: PgPool) -> sqlx::
 }
 
 /// A secret is stored under a key version its own tenant has.
-#[sqlx::test(migrations = "./pg-migrations")]
+#[sqlx::test(migrations = "../migrations/sql/repository")]
 async fn a_secret_needs_a_key_version_of_its_tenant(pool: PgPool) -> sqlx::Result<()> {
     create_tenant(&pool, "acme").await?;
     create_tenant(&pool, "globex").await?;
@@ -266,7 +266,7 @@ async fn a_secret_needs_a_key_version_of_its_tenant(pool: PgPool) -> sqlx::Resul
 }
 
 /// A key version stays for as long as a secret is encrypted under it.
-#[sqlx::test(migrations = "./pg-migrations")]
+#[sqlx::test(migrations = "../migrations/sql/repository")]
 async fn a_key_version_in_use_is_not_removed(pool: PgPool) -> sqlx::Result<()> {
     create_tenant(&pool, "acme").await?;
     let repo = PGConnection::pool(pool.clone());
@@ -301,7 +301,7 @@ async fn a_key_version_in_use_is_not_removed(pool: PgPool) -> sqlx::Result<()> {
     Ok(())
 }
 
-#[sqlx::test(migrations = "./pg-migrations")]
+#[sqlx::test(migrations = "../migrations/sql/repository")]
 async fn deleting_a_tenant_deletes_its_secrets(pool: PgPool) -> sqlx::Result<()> {
     create_tenant(&pool, "acme").await?;
     create_tenant(&pool, "globex").await?;
@@ -323,7 +323,7 @@ async fn deleting_a_tenant_deletes_its_secrets(pool: PgPool) -> sqlx::Result<()>
     Ok(())
 }
 
-#[sqlx::test(migrations = "./pg-migrations")]
+#[sqlx::test(migrations = "../migrations/sql/repository")]
 async fn an_unknown_kind_is_refused(pool: PgPool) -> sqlx::Result<()> {
     create_tenant(&pool, "acme").await?;
 
@@ -343,7 +343,7 @@ async fn an_unknown_kind_is_refused(pool: PgPool) -> sqlx::Result<()> {
 
 /// Inside a transaction a secret is stored, replaced and removed with the
 /// rest of the transaction.
-#[sqlx::test(migrations = "./pg-migrations")]
+#[sqlx::test(migrations = "../migrations/sql/repository")]
 async fn a_transaction_commits_or_rolls_back_its_secrets(pool: PgPool) -> sqlx::Result<()> {
     create_tenant(&pool, "acme").await?;
     let repo = PGConnection::pool(pool.clone());
@@ -403,7 +403,7 @@ async fn a_transaction_commits_or_rolls_back_its_secrets(pool: PgPool) -> sqlx::
 /// A tenant's first key is created outside of the transaction that needs it
 /// (see `create_first_tenant_key`), so after the transaction began. A secret
 /// stored in that transaction can still be under that key.
-#[sqlx::test(migrations = "./pg-migrations")]
+#[sqlx::test(migrations = "../migrations/sql/repository")]
 async fn a_transaction_stores_under_a_key_created_after_it_began(pool: PgPool) -> sqlx::Result<()> {
     sqlx::query("INSERT INTO tenants (id) VALUES ('acme')")
         .execute(&pool)

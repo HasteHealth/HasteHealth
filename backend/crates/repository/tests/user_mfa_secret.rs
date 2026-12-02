@@ -1,5 +1,5 @@
 //! Integration tests for where a TOTP credential's secret is stored
-//! (see `pg-migrations/20261127120000_user_mfa_secret_store.sql`): the
+//! (see `../migrations/sql/repository/20261127120000_user_mfa_secret_store.sql`): the
 //! trigger that removes it with the credential.
 //!
 //! Requires a reachable Postgres instance, e.g. `docker-services-compose.yml`'s
@@ -130,7 +130,7 @@ async fn row_counts(pool: &PgPool) -> sqlx::Result<(i64, i64, i64)> {
     .await
 }
 
-#[sqlx::test(migrations = "./pg-migrations")]
+#[sqlx::test(migrations = "../migrations/sql/repository")]
 async fn a_new_credential_holds_no_secret_in_its_row(pool: PgPool) -> sqlx::Result<()> {
     create_tenant(&pool, "acme", &["ann"]).await?;
     let repo = PGConnection::pool(pool);
@@ -157,7 +157,7 @@ async fn a_new_credential_holds_no_secret_in_its_row(pool: PgPool) -> sqlx::Resu
 
 /// A credential created before the secret store is still read, with the
 /// secret its row holds.
-#[sqlx::test(migrations = "./pg-migrations")]
+#[sqlx::test(migrations = "../migrations/sql/repository")]
 async fn a_credential_with_its_own_secret_is_still_read(pool: PgPool) -> sqlx::Result<()> {
     create_tenant(&pool, "acme", &["ann"]).await?;
     let id = create_credential_with_own_secret(&pool, "acme", "ann", b"old-ciphertext").await?;
@@ -182,7 +182,7 @@ async fn a_credential_with_its_own_secret_is_still_read(pool: PgPool) -> sqlx::R
 }
 
 /// The row holds the whole of a secret or none of it.
-#[sqlx::test(migrations = "./pg-migrations")]
+#[sqlx::test(migrations = "../migrations/sql/repository")]
 async fn a_row_holds_a_whole_secret_or_none(pool: PgPool) -> sqlx::Result<()> {
     create_tenant(&pool, "acme", &["ann"]).await?;
     create_credential_with_own_secret(&pool, "acme", "ann", b"old-ciphertext").await?;
@@ -210,7 +210,7 @@ async fn a_row_holds_a_whole_secret_or_none(pool: PgPool) -> sqlx::Result<()> {
 
 /// Only the deleted credential's own secret goes: not another credential's,
 /// and not a secret of another kind or tenant that has the same owner.
-#[sqlx::test(migrations = "./pg-migrations")]
+#[sqlx::test(migrations = "../migrations/sql/repository")]
 async fn deleting_a_credential_deletes_its_secret(pool: PgPool) -> sqlx::Result<()> {
     create_tenant(&pool, "acme", &["ann"]).await?;
     create_tenant(&pool, "globex", &[]).await?;
@@ -237,7 +237,7 @@ async fn deleting_a_credential_deletes_its_secret(pool: PgPool) -> sqlx::Result<
 
 /// No code deletes these credentials: the database removes them with the
 /// user, and their secrets have to go too.
-#[sqlx::test(migrations = "./pg-migrations")]
+#[sqlx::test(migrations = "../migrations/sql/repository")]
 async fn deleting_a_user_deletes_the_secrets_of_their_credentials(
     pool: PgPool,
 ) -> sqlx::Result<()> {
@@ -262,7 +262,7 @@ async fn deleting_a_user_deletes_the_secrets_of_their_credentials(
 
 /// A tenant's users, credentials, secrets and keys are all removed with it,
 /// and the trigger does not get in the way of that.
-#[sqlx::test(migrations = "./pg-migrations")]
+#[sqlx::test(migrations = "../migrations/sql/repository")]
 async fn deleting_a_tenant_deletes_credentials_and_secrets(pool: PgPool) -> sqlx::Result<()> {
     create_tenant(&pool, "acme", &["ann"]).await?;
     create_tenant(&pool, "globex", &["ann"]).await?;

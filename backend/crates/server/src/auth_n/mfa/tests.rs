@@ -196,7 +196,7 @@ impl Server {
     }
 }
 
-#[sqlx::test(migrations = "../repository/pg-migrations")]
+#[sqlx::test(migrations = "../migrations/sql/repository")]
 async fn a_new_credential_keeps_its_secret_in_the_store(pool: PgPool) -> sqlx::Result<()> {
     let server = Server::new(pool).await?;
 
@@ -231,7 +231,7 @@ async fn a_new_credential_keeps_its_secret_in_the_store(pool: PgPool) -> sqlx::R
 }
 
 /// Each credential has its own secret, also the same user's in two tenants.
-#[sqlx::test(migrations = "../repository/pg-migrations")]
+#[sqlx::test(migrations = "../migrations/sql/repository")]
 async fn each_credential_has_its_own_secret(pool: PgPool) -> sqlx::Result<()> {
     let server = Server::new(pool).await?;
     let mut credentials = Vec::new();
@@ -252,7 +252,7 @@ async fn each_credential_has_its_own_secret(pool: PgPool) -> sqlx::Result<()> {
 
 /// Without a secret a credential would be of no use, so it is not left behind
 /// when the secret cannot be stored.
-#[sqlx::test(migrations = "../repository/pg-migrations")]
+#[sqlx::test(migrations = "../migrations/sql/repository")]
 async fn a_credential_is_not_created_without_its_secret(pool: PgPool) -> sqlx::Result<()> {
     let server = Server::with_aes_key(pool, None).await?;
 
@@ -268,7 +268,7 @@ async fn a_credential_is_not_created_without_its_secret(pool: PgPool) -> sqlx::R
     Ok(())
 }
 
-#[sqlx::test(migrations = "../repository/pg-migrations")]
+#[sqlx::test(migrations = "../migrations/sql/repository")]
 async fn a_deleted_credential_leaves_no_secret(pool: PgPool) -> sqlx::Result<()> {
     let server = Server::new(pool).await?;
     let deleted = server
@@ -301,7 +301,7 @@ async fn a_deleted_credential_leaves_no_secret(pool: PgPool) -> sqlx::Result<()>
 }
 
 /// A credential created before the secret store works as it did.
-#[sqlx::test(migrations = "../repository/pg-migrations")]
+#[sqlx::test(migrations = "../migrations/sql/repository")]
 async fn a_secret_in_the_credentials_own_row_is_still_read(pool: PgPool) -> sqlx::Result<()> {
     let server = Server::new(pool).await?;
     let id = server
@@ -317,7 +317,7 @@ async fn a_secret_in_the_credentials_own_row_is_still_read(pool: PgPool) -> sqlx
 }
 
 /// Once a secret is in the store, that is the one the server uses.
-#[sqlx::test(migrations = "../repository/pg-migrations")]
+#[sqlx::test(migrations = "../migrations/sql/repository")]
 async fn the_store_is_read_before_the_credentials_own_row(pool: PgPool) -> sqlx::Result<()> {
     let server = Server::new(pool).await?;
     let id = server
@@ -336,7 +336,7 @@ async fn the_store_is_read_before_the_credentials_own_row(pool: PgPool) -> sqlx:
     Ok(())
 }
 
-#[sqlx::test(migrations = "../repository/pg-migrations")]
+#[sqlx::test(migrations = "../migrations/sql/repository")]
 async fn a_credential_without_a_secret_is_an_error(pool: PgPool) -> sqlx::Result<()> {
     let server = Server::new(pool).await?;
     let id = server

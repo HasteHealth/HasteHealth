@@ -140,7 +140,7 @@ function SearchColumnModalBody({
   } = useRowKeys(value.value.length);
 
   return (
-    <div className="space-y-4 text-slate-600">
+    <div className="space-y-4 text-ink-body">
       <fieldset className="text-sm">
         <legend className="mb-1">Modifiers</legend>
         <div>
@@ -194,7 +194,7 @@ function SearchColumnModalBody({
           })}
           <button
             type="button"
-            className="cursor-pointer mt-1 text-xs hover:text-brand-500 text-slate-400"
+            className="cursor-pointer mt-1 text-xs hover:text-primary text-ink-subtle"
             onClick={() => {
               onRowAdd();
               props.onChange({
@@ -267,12 +267,12 @@ function SearchColumnModal(props: Readonly<SearchColumnModalProps>) {
           <span className="font-semibold text-base">
             {props.searchParameter.name}
           </span>
-          <span className="ml-2 text-slate-400 text-sm">
+          <span className="ml-2 text-ink-subtle text-sm">
             {props.searchParameter.type}
           </span>
         </div>
         <div className="mt-1 text-xs text-nowrap truncate">
-          <span className="ml-2 text-slate-400 ">
+          <span className="ml-2 font-mono text-ink-subtle">
             {props.searchParameter.expression}
           </span>
         </div>
@@ -573,7 +573,7 @@ function SearchParameterSortControl({
       return (
         <ArrowUpIcon
           className={classNames(
-            "cursor-pointer w-4 h-4 hover:text-brand-400 text-brand-400",
+            "cursor-pointer w-4 h-4 hover:text-primary text-primary",
           )}
           onClick={() => {
             const values = [
@@ -598,8 +598,8 @@ function SearchParameterSortControl({
     default: {
       return (
         <ArrowDownIcon
-          className={classNames("cursor-pointer w-4 h-4 hover:text-brand-400", {
-            "text-brand-400": (sortParam?.value ?? []).includes(
+          className={classNames("cursor-pointer w-4 h-4 hover:text-primary", {
+            "text-primary": (sortParam?.value ?? []).includes(
               `-${searchParameter.code}`,
             ),
           })}
@@ -733,8 +733,10 @@ export function FHIRGenerativeSearchTableDisplay<Version extends FHIR_VERSION>({
                             openParamModal(true);
                           }}
                         >
-                          <div className="mr-2">{searchParameter.code}</div>
-                          <FunnelIcon className="hover:text-brand-400 cursor-pointer w-4 h-4" />
+                          <div className="mr-2 font-mono">
+                            {searchParameter.code}
+                          </div>
+                          <FunnelIcon className="hover:text-primary cursor-pointer w-4 h-4" />
                         </button>
                         <div className="flex justify-end">
                           <SearchParameterSortControl
@@ -766,7 +768,7 @@ export function FHIRGenerativeSearchTableDisplay<Version extends FHIR_VERSION>({
           <div className="mt-1 flex flex-col">
             <div className="flex items-center">
               <div className="flex flex-1 ">
-                <span className="text-xs text-slate-500 mr-2 text-ellipsis">
+                <span className="text-xs text-ink-muted mr-2 text-ellipsis">
                   {Number.parseInt(
                     (
                       parameters.find((p) => p.name === "_offset")?.value[0] ??
@@ -809,7 +811,7 @@ export function FHIRGenerativeSearchTableDisplay<Version extends FHIR_VERSION>({
               </div>
             </div>
             <div className="flex items-center justify-end">
-              <span className="text-xs text-slate-500 text-ellipsis">
+              <span className="text-xs text-ink-muted text-ellipsis">
                 {data.total ?? 0} total rows
               </span>
             </div>

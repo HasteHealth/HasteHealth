@@ -29,11 +29,11 @@ const StatefulQuestionnaire = ({ schema, value }: StoryStateProps) => {
         value={current}
         onChange={setCurrent}
       />
-      <div className="rounded-sm border border-slate-200 bg-slate-50 p-3">
-        <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-600">
+      <div className="rounded-sm border border-line bg-surface-muted p-3">
+        <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-ink-body">
           QuestionnaireResponse Preview
         </div>
-        <pre className="max-h-80 overflow-auto text-xs text-slate-800">
+        <pre className="max-h-80 overflow-auto text-xs text-ink">
           {JSON.stringify(current, null, 2)}
         </pre>
       </div>

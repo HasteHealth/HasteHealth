@@ -265,10 +265,13 @@ impl<SearchParameterResolver: SearchParameterResolve> SearchEngine
         .await
     }
 
+    /// The engine changes nothing: the PG search schema is sqlx migrations,
+    /// which `haste-migrations` holds and `admin migrate search` applies.
+    /// This checks the database has what they create.
     async fn migrate(
         &self,
         _fhir_version: &SupportedFHIRVersions,
     ) -> Result<(), OperationOutcomeError> {
-        migration::run_migration(&self.pool, &self.schema_registry).await
+        migration::check(&self.pool).await
     }
 }

@@ -14,9 +14,13 @@ use haste_encryption::{
 };
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_jwt::TenantId;
-use haste_migrations::repository::{Context, migrate};
+use haste_migrations::repository::{Context, migrate, migrator};
 use haste_repository::{pg::PGConnection, tenant_secret::TenantSecretKind::MfaTotp};
-use haste_server::{tenant_keys::TenantKeys, tenant_secrets::TenantSecrets};
+use haste_server::{
+    config::{SecurityConfig, ServerConfig},
+    tenant_keys::TenantKeys,
+    tenant_secrets::TenantSecrets,
+};
 use sqlx::PgPool;
 
 /// The key name `security.aes_key` holds: the key that encrypted MFA secrets
@@ -54,12 +58,18 @@ fn context(pool: &PgPool, aes_key: Option<&str>) -> Context {
         )) as Arc<dyn haste_encryption::KeyWrapper>
     });
     Context {
+        config: Arc::new(ServerConfig {
+            security: SecurityConfig {
+                aes_key: aes_key.map(str::to_string),
+                ..SecurityConfig::default()
+            },
+            ..ServerConfig::default()
+        }),
         tenant_keys: Arc::new(TenantKeys::new(
             Arc::new(PGConnection::pool(pool.clone())),
             wrapper,
         )),
         secret_provider,
-        aes_key: aes_key.map(str::to_string),
     }
 }
 
@@ -69,7 +79,7 @@ fn tenant(id: &str) -> TenantId {
 
 /// The version of the migration whose step copies the secrets.
 fn copy() -> i64 {
-    haste_repository::pg::migrator()
+    migrator()
         .iter()
         .find(|migration| migration.description == "copy user mfa secrets")
         .expect("the repository has the migration")
@@ -80,10 +90,7 @@ fn copy() -> i64 {
 /// of a server from before the secret store. Adds the tenants `acme` and
 /// `globex`, each with a user `ann`.
 async fn migrate_to_before_the_copy(pool: &PgPool) {
-    haste_repository::pg::migrator()
-        .run_to(copy() - 1, pool)
-        .await
-        .unwrap();
+    migrator().run_to(copy() - 1, pool).await.unwrap();
     sqlx::query("INSERT INTO tenants (id) VALUES ('acme'), ('globex')")
         .execute(pool)
         .await
@@ -293,7 +300,7 @@ async fn a_new_database_migrates_without_the_key(pool: PgPool) {
             .fetch_all(&pool)
             .await
             .unwrap();
-    let all: Vec<i64> = haste_repository::pg::migrator()
+    let all: Vec<i64> = migrator()
         .iter()
         .map(|migration| migration.version)
         .collect();

@@ -1,17 +1,21 @@
-//! Runs Haste Health's database migrations, with the Rust code some of them
-//! have.
+//! Haste Health's database migrations, with the Rust code some of them have,
+//! and what runs them.
 //!
-//! A migration is a `.sql` file in the migrations folder of the crate whose
-//! tables it changes. sqlx applies the files in version order and records each
-//! in its migrations table. Some work is more than SQL can do: putting a
-//! stored secret under another key takes the server's keys. A migration with
-//! such work is still a `.sql` file in that folder, and its code is a step in
-//! this crate: a module named after the migration, with an `m` in front since
-//! a module name cannot start with a digit.
+//! A migration is a `.sql` file in a folder of `sql/`, one folder for each set
+//! of tables: `sql/repository`, `sql/search` (the PG search index) and
+//! `sql/document-storage`. sqlx applies the files of a folder in version order
+//! and records each in the folder's migrations table. The crates that read and
+//! write the tables hold no migrations of their own.
+//!
+//! Some work is more than SQL can do: putting a stored secret under another
+//! key takes the server's keys. A migration with such work is still a `.sql`
+//! file in its folder, and its code is a step: a module named after the
+//! migration, with an `m` in front since a module name cannot start with a
+//! digit, in the module of its folder.
 //!
 //! ```text
-//! crates/repository/pg-migrations/20270101120000_reencrypt_values.sql
-//! crates/migrations/src/repository/m20270101120000_reencrypt_values.rs
+//! sql/repository/20270101120000_reencrypt_values.sql
+//! src/repository/m20270101120000_reencrypt_values.rs
 //! ```
 //!
 //! [`run`] runs a step when it comes to the step's migration: after every
@@ -20,10 +24,9 @@
 //! not at all, so a step runs once for a database, and a step that fails
 //! leaves nothing behind but its migration, still to run.
 //!
-//! This crate depends on the crates whose migrations it runs, and on whatever
-//! their steps need. Nothing depends on it but the `haste-health` binary,
-//! whose `admin migrate` runs the migrations. See [`repository`] for the
-//! repository's.
+//! This crate depends on whatever the steps need, the server included, so
+//! nothing depends on it but the `haste-health` binary, whose `admin migrate`
+//! runs the migrations: [`repository`], [`search`] and [`document_storage`].
 //!
 //! When writing a step:
 //!
@@ -47,7 +50,9 @@ use sqlx::{
     migrate::{Migrate as _, Migration, Migrator},
 };
 
+pub mod document_storage;
 pub mod repository;
+pub mod search;
 
 /// What the code of a step returns.
 pub type StepFuture<'c> =
@@ -62,6 +67,9 @@ pub struct Step<Context> {
     pub run: for<'c> fn(&'c mut PgConnection, &'c Context) -> StepFuture<'c>,
 }
 
+/// The connections [`run`] needs its pool to allow.
+pub const CONNECTIONS: u32 = 2;
+
 fn failed(what: impl Display, error: impl Display) -> OperationOutcomeError {
     OperationOutcomeError::fatal(IssueType::exception(), format!("{what}: {error}"))
 }
@@ -71,7 +79,9 @@ fn failed(what: impl Display, error: impl Display) -> OperationOutcomeError {
 /// steps are given.
 ///
 /// The run holds sqlx's migration lock for the database from start to end, so
-/// runs that start together take turns, steps included.
+/// runs that start together take turns, steps included. It holds the lock on
+/// one connection and applies on another, so `pool` has to allow
+/// [`CONNECTIONS`].
 ///
 /// # Errors
 ///

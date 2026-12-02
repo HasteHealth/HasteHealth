@@ -1,5 +1,5 @@
 //! Integration tests for `register_sequence_transaction` and `max_safe_seq`
-//! (see `pg-migrations/20260911202548_sequence_fn_improvements.sql`).
+//! (see `../migrations/sql/repository/20260911202548_sequence_fn_improvements.sql`).
 //!
 //! Requires a reachable Postgres instance, e.g. `docker-services-compose.yml`'s
 //! `postgres` service, with `DATABASE_URL` set to an admin-capable connection
@@ -15,7 +15,7 @@ use sqlx::PgPool;
 /// `pg_sequence_last_value(...) = NULL`. Registering against it must not
 /// error, and must report position 0 rather than propagating the NULL into
 /// `pg_advisory_xact_lock_shared`, which would silently take no lock.
-#[sqlx::test(migrations = "./pg-migrations")]
+#[sqlx::test(migrations = "../migrations/sql/repository")]
 async fn register_on_unused_sequence_returns_zero_without_error(pool: PgPool) -> sqlx::Result<()> {
     let mut conn = pool.acquire().await?;
 
@@ -32,7 +32,7 @@ async fn register_on_unused_sequence_returns_zero_without_error(pool: PgPool) ->
 
 /// Basic contract sanity: after the sequence has advanced, registering
 /// reports the current last_value, matching the pre-existing behavior.
-#[sqlx::test(migrations = "./pg-migrations")]
+#[sqlx::test(migrations = "../migrations/sql/repository")]
 async fn register_returns_current_last_value(pool: PgPool) -> sqlx::Result<()> {
     sqlx::query("CREATE SEQUENCE test_basic_seq")
         .execute(&pool)
@@ -58,7 +58,7 @@ async fn register_returns_current_last_value(pool: PgPool) -> sqlx::Result<()> {
 /// Both functions resolve the sequence name via a `regclass` cast, so a
 /// nonexistent name must still fail loudly (just via Postgres's native
 /// undefined_table error rather than the old hand-rolled RAISE).
-#[sqlx::test(migrations = "./pg-migrations")]
+#[sqlx::test(migrations = "../migrations/sql/repository")]
 async fn missing_sequence_raises_error(pool: PgPool) -> sqlx::Result<()> {
     let register_err = sqlx::query("SELECT register_sequence_transaction('does_not_exist_seq')")
         .execute(&pool)
@@ -79,7 +79,7 @@ async fn missing_sequence_raises_error(pool: PgPool) -> sqlx::Result<()> {
 /// committed must stay excluded from `max_safe_seq` even though the raw
 /// sequence value has already moved past it, and the watermark must catch
 /// up once that writer commits (releasing its advisory locks).
-#[sqlx::test(migrations = "./pg-migrations")]
+#[sqlx::test(migrations = "../migrations/sql/repository")]
 async fn max_safe_seq_excludes_uncommitted_writer_then_catches_up_after_commit(
     pool: PgPool,
 ) -> sqlx::Result<()> {
@@ -126,7 +126,7 @@ async fn max_safe_seq_excludes_uncommitted_writer_then_catches_up_after_commit(
 
 /// With multiple concurrent registrants, `max_safe_seq` must report the
 /// lowest (oldest) still-open registration, not just any of them.
-#[sqlx::test(migrations = "./pg-migrations")]
+#[sqlx::test(migrations = "../migrations/sql/repository")]
 async fn max_safe_seq_reports_minimum_across_concurrent_registrants(
     pool: PgPool,
 ) -> sqlx::Result<()> {
@@ -196,7 +196,7 @@ async fn max_safe_seq_reports_minimum_across_concurrent_registrants(
 /// `pg_advisory_xact_lock(hashtext(key))` -- has the identical
 /// (locktype='advisory', objsubid=1) shape and must be excluded via the
 /// `mode = 'ShareLock'` filter, or it would corrupt the MIN computation.
-#[sqlx::test(migrations = "./pg-migrations")]
+#[sqlx::test(migrations = "../migrations/sql/repository")]
 async fn max_safe_seq_ignores_exclusive_advisory_locks_on_same_backend(
     pool: PgPool,
 ) -> sqlx::Result<()> {
@@ -236,7 +236,7 @@ async fn max_safe_seq_ignores_exclusive_advisory_locks_on_same_backend(
 /// which only held while the registered value stayed under 2^32. The fixed
 /// query reconstructs the full 64-bit key from `classid`/`objid`, so it
 /// must correctly recover values past that boundary.
-#[sqlx::test(migrations = "./pg-migrations")]
+#[sqlx::test(migrations = "../migrations/sql/repository")]
 async fn max_safe_seq_reconstructs_values_past_2_32(pool: PgPool) -> sqlx::Result<()> {
     sqlx::query("CREATE SEQUENCE test_overflow_seq")
         .execute(&pool)

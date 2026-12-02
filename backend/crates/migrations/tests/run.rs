@@ -319,3 +319,62 @@ async fn sqlx_accepts_a_migration_applied_with_its_step(pool: PgPool) {
 
     assert_eq!(log(&pool).await, ["sql 1", "step 2", "sql 2", "sql 3"]);
 }
+
+/// The search migrations, on a new database: they create everything the
+/// search schema needs, and a second run finds nothing to do.
+#[sqlx::test(migrations = false)]
+async fn the_search_migrations_create_what_the_schema_needs(pool: PgPool) {
+    haste_migrations::search::migrate(&pool).await.unwrap();
+    haste_migrations::search::migrate(&pool).await.unwrap();
+
+    assert_eq!(
+        haste_migrations::search::pending_migration(&pool)
+            .await
+            .unwrap(),
+        None
+    );
+}
+
+/// Whether `document_storage` exists, and whether its rows refer to a project.
+async fn document_storage_table(pool: &PgPool) -> (bool, bool) {
+    sqlx::query_as(
+        "SELECT to_regclass('document_storage') IS NOT NULL,
+                EXISTS (SELECT FROM pg_constraint WHERE conname = 'document_storage_project_fkey')",
+    )
+    .fetch_one(pool)
+    .await
+    .unwrap()
+}
+
+/// The document storage migrations, in a database of their own: there is no
+/// project for a document to refer to.
+#[sqlx::test(migrations = false)]
+async fn the_document_storage_migrations_run(pool: PgPool) {
+    haste_migrations::document_storage::migrate(&pool)
+        .await
+        .unwrap();
+    haste_migrations::document_storage::migrate(&pool)
+        .await
+        .unwrap();
+
+    assert_eq!(document_storage_table(&pool).await, (true, false));
+}
+
+/// The document storage migrations after the repository's, in its database:
+/// they are recorded apart from the repository's, and a document refers to
+/// its project.
+#[sqlx::test(migrations = false)]
+async fn the_document_storage_migrations_share_the_repositorys_database(pool: PgPool) {
+    haste_migrations::repository::migrator()
+        .run(&pool)
+        .await
+        .unwrap();
+    let repositorys = applied(&pool).await;
+
+    haste_migrations::document_storage::migrate(&pool)
+        .await
+        .unwrap();
+
+    assert_eq!(applied(&pool).await, repositorys);
+    assert_eq!(document_storage_table(&pool).await, (true, true));
+}
