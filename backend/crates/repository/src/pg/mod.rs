@@ -6,7 +6,6 @@ use tokio::sync::Mutex;
 
 use crate::Repository;
 
-pub use migrate::migrator;
 pub use pending::PendingRows;
 pub use version_cache::VersionCache;
 
@@ -14,7 +13,6 @@ mod async_job;
 mod binary_data;
 mod client_assertion;
 mod failed_indexing;
-mod migrate;
 mod models;
 mod pending;
 mod rate_limit;

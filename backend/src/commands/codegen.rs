@@ -6,10 +6,8 @@ use figment::{
 use haste_codegen::{search_param_cardinality, testscript_gen, type_gen};
 use haste_fhir_model::r4::generated::terminology::IssueType;
 use haste_fhir_operation_error::OperationOutcomeError;
-use haste_fhir_search::{
-    config::SearchConfig,
-    pg_search::{create_pg_search_pool, migration::pending_migration},
-};
+use haste_fhir_search::{config::SearchConfig, pg_search::create_pg_search_pool};
+use haste_migrations::search::pending_migration;
 use haste_server::config::ServerConfig;
 use quote::quote;
 use std::{io::Write, path::Path, process::Stdio};
@@ -120,7 +118,7 @@ async fn search_migration(directory: &Path, name: &str) -> Result<(), OperationO
             "The configured search backend is not PostgreSQL (HASTE_SEARCH.backend).".to_string(),
         ));
     };
-    let pool = create_pg_search_pool(&search.database_url, 1).await?;
+    let pool = create_pg_search_pool(&search.database_url, haste_migrations::CONNECTIONS).await?;
 
     match pending_migration(&pool).await? {
         None => println!("PG search migrations are up to date."),

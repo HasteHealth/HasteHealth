@@ -1,5 +1,5 @@
-//! The repository's migrations: the `.sql` files of
-//! `crates/repository/pg-migrations`, with the steps of those that have code.
+//! The repository's migrations: the `.sql` files of `sql/repository`, with
+//! the steps of those that have code.
 //!
 //! The step of a migration is a module of this one, named after the
 //! migration with an `m` in front, and is listed in `STEPS`.
@@ -9,7 +9,7 @@ use std::sync::Arc;
 
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_server::config::ServerConfig;
-use sqlx::PgPool;
+use sqlx::{PgPool, migrate::Migrator};
 
 use crate::Step;
 
@@ -29,6 +29,16 @@ const STEPS: &[Step<Context>] = &[Step {
     run: m20261126130000_example_step::run,
 }];
 
+/// The repository's migrations, which the build embeds.
+///
+/// [`migrate`] applies them with their steps. Applied by themselves, those
+/// with a step are recorded without its work, which is right for a new, empty
+/// database only.
+#[must_use]
+pub fn migrator() -> Migrator {
+    sqlx::migrate!("./sql/repository")
+}
+
 /// Applies the repository's migrations that the database of `pool` lacks,
 /// their steps given `context`.
 ///
@@ -36,20 +46,20 @@ const STEPS: &[Step<Context>] = &[Step {
 ///
 /// Returns an error if a migration or its step fails (see [`crate::run`]).
 pub async fn migrate(pool: &PgPool, context: &Context) -> Result<(), OperationOutcomeError> {
-    crate::run(haste_repository::pg::migrator(), pool, STEPS, context).await
+    crate::run(migrator(), pool, STEPS, context).await
 }
 
 #[cfg(test)]
 mod tests {
     use std::path::Path;
 
-    use super::STEPS;
+    use super::{STEPS, migrator};
 
     /// Every module of this folder but `mod.rs` is the step of the migration
     /// it is named after, and is listed in [`STEPS`].
     #[test]
     fn each_step_is_named_after_its_migration_and_listed() {
-        let migrator = haste_repository::pg::migrator();
+        let migrator = migrator();
         let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/repository");
 
         let mut named: Vec<i64> = std::fs::read_dir(folder)

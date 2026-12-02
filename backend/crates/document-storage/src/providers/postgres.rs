@@ -7,12 +7,13 @@
 //! directions, as the Binary content layer handles it anyway; one Postgres
 //! value holds less than 1 GiB.
 //!
-//! The table comes from this crate's migrations, run with
-//! [`PostgresDocumentStorage::migrate`]. Their bookkeeping table is
-//! `_document_storage_migrations`, so they can share a database with another
-//! application's sqlx migrations. In the Haste Health repository database the
-//! migration also ties a document to its project, so deleting the project
-//! deletes its documents.
+//! The table comes from the sqlx migrations `haste-migrations` holds
+//! (`backend/crates/migrations/sql/document-storage`), which `admin migrate
+//! repo` applies on [`PostgresDocumentStorage::pool`]. Their bookkeeping table
+//! is `_document_storage_migrations`, so they can share a database with
+//! another application's sqlx migrations. In the Haste Health repository
+//! database the migration also ties a document to its project, so deleting
+//! the project deletes its documents.
 
 use std::{
     collections::BTreeMap,
@@ -37,7 +38,6 @@ const MAX_BODY_BYTES: u64 = 1 << 30;
 /// Documents per listing page when the request names no size, and the most
 /// one page holds.
 const MAX_PAGE_SIZE: i64 = 1000;
-const MIGRATIONS_TABLE: &str = "_document_storage_migrations";
 /// SQLSTATE `undefined_table`.
 const UNDEFINED_TABLE: &str = "42P01";
 
@@ -107,7 +107,7 @@ type ReadRow = (
 
 impl PostgresDocumentStorage {
     /// Opens a connection pool. The table need not exist yet, so this also
-    /// serves to run [`Self::migrate`].
+    /// serves to migrate the database (see [`Self::pool`]).
     ///
     /// # Errors
     ///
@@ -131,17 +131,11 @@ impl PostgresDocumentStorage {
         Ok(Self { pool })
     }
 
-    /// Creates or updates the table.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`StorageError::Database`] when a migration fails.
-    pub async fn migrate(&self) -> Result<(), StorageError> {
-        let mut migrator = sqlx::migrate!("./pg-migrations");
-        migrator.dangerous_set_table_name(MIGRATIONS_TABLE);
-        migrator.run(&self.pool).await.map_err(|error| {
-            StorageError::Database(format!("document storage migration failed: {error}"))
-        })
+    /// The connection pool, for the migrations that create or update the
+    /// table.
+    #[must_use]
+    pub const fn pool(&self) -> &PgPool {
+        &self.pool
     }
 }
 

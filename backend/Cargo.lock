@@ -2777,7 +2777,7 @@ version = "0.130.16"
 dependencies = [
  "haste-fhir-model",
  "haste-fhir-operation-error",
- "haste-repository",
+ "haste-fhir-search",
  "haste-server",
  "sqlx",
  "tokio",

@@ -760,7 +760,7 @@ mod tests {
     /// Every project comes back once, in key order, whether the last page is
     /// short, exactly full or the only one. The worker used to read only the
     /// newest page, so projects past the first page were never indexed.
-    #[sqlx::test(migrations = "../repository/pg-migrations")]
+    #[sqlx::test(migrations = "../migrations/sql/repository")]
     async fn project_pages_return_every_project_once(pool: PgPool) -> sqlx::Result<()> {
         sqlx::query("INSERT INTO tenants (id) VALUES ('tenant-a'), ('tenant-b')")
             .execute(&pool)
@@ -806,7 +806,7 @@ mod tests {
     /// A page is read only once the one before has been handed out, so a
     /// project created mid-pass after the pages read so far is still polled
     /// in that pass.
-    #[sqlx::test(migrations = "../repository/pg-migrations")]
+    #[sqlx::test(migrations = "../migrations/sql/repository")]
     async fn project_pages_read_each_page_when_needed(pool: PgPool) -> sqlx::Result<()> {
         sqlx::query("INSERT INTO tenants (id) VALUES ('tenant-a'), ('tenant-b')")
             .execute(&pool)

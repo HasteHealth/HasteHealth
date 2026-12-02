@@ -1,5 +1,5 @@
 //! Integration tests for the `tenant_key` table and `TenantKeyProvider`
-//! (see `pg-migrations/20261125120000_tenant_key.sql`).
+//! (see `../migrations/sql/repository/20261125120000_tenant_key.sql`).
 //!
 //! Requires a reachable Postgres instance, e.g. `docker-services-compose.yml`'s
 //! `postgres` service, with `DATABASE_URL` set to an admin-capable connection
@@ -61,7 +61,7 @@ async fn key_count(pool: &PgPool, tenant: &str) -> sqlx::Result<i64> {
         .await
 }
 
-#[sqlx::test(migrations = "./pg-migrations")]
+#[sqlx::test(migrations = "../migrations/sql/repository")]
 async fn a_tenant_starts_without_a_key(pool: PgPool) -> sqlx::Result<()> {
     create_tenant(&pool, "acme").await?;
     let repo = PGConnection::pool(pool);
@@ -71,7 +71,7 @@ async fn a_tenant_starts_without_a_key(pool: PgPool) -> sqlx::Result<()> {
     Ok(())
 }
 
-#[sqlx::test(migrations = "./pg-migrations")]
+#[sqlx::test(migrations = "../migrations/sql/repository")]
 async fn the_first_key_is_version_one_and_active(pool: PgPool) -> sqlx::Result<()> {
     create_tenant(&pool, "acme").await?;
     let repo = PGConnection::pool(pool);
@@ -99,7 +99,7 @@ async fn the_first_key_is_version_one_and_active(pool: PgPool) -> sqlx::Result<(
 }
 
 /// The second caller gets the key the first one stored, not its own.
-#[sqlx::test(migrations = "./pg-migrations")]
+#[sqlx::test(migrations = "../migrations/sql/repository")]
 async fn a_tenant_with_a_key_keeps_it(pool: PgPool) -> sqlx::Result<()> {
     create_tenant(&pool, "acme").await?;
     let repo = PGConnection::pool(pool.clone());
@@ -120,7 +120,7 @@ async fn a_tenant_with_a_key_keeps_it(pool: PgPool) -> sqlx::Result<()> {
 }
 
 /// Servers that need a tenant's first key at once all end up with one key.
-#[sqlx::test(migrations = "./pg-migrations")]
+#[sqlx::test(migrations = "../migrations/sql/repository")]
 async fn concurrent_first_keys_agree(pool: PgPool) -> sqlx::Result<()> {
     create_tenant(&pool, "acme").await?;
     let repo = PGConnection::pool(pool.clone());
@@ -144,7 +144,7 @@ async fn concurrent_first_keys_agree(pool: PgPool) -> sqlx::Result<()> {
     Ok(())
 }
 
-#[sqlx::test(migrations = "./pg-migrations")]
+#[sqlx::test(migrations = "../migrations/sql/repository")]
 async fn each_tenant_has_its_own_key(pool: PgPool) -> sqlx::Result<()> {
     create_tenant(&pool, "acme").await?;
     create_tenant(&pool, "globex").await?;
@@ -176,7 +176,7 @@ async fn each_tenant_has_its_own_key(pool: PgPool) -> sqlx::Result<()> {
 }
 
 /// After a rotation the new version encrypts and the old one is still read.
-#[sqlx::test(migrations = "./pg-migrations")]
+#[sqlx::test(migrations = "../migrations/sql/repository")]
 async fn a_retired_key_is_read_by_version_and_is_not_active(pool: PgPool) -> sqlx::Result<()> {
     create_tenant(&pool, "acme").await?;
     let repo = PGConnection::pool(pool.clone());
@@ -212,7 +212,7 @@ async fn a_retired_key_is_read_by_version_and_is_not_active(pool: PgPool) -> sql
 
 /// A key created inside a transaction would vanish on rollback while the
 /// caller went on encrypting with it.
-#[sqlx::test(migrations = "./pg-migrations")]
+#[sqlx::test(migrations = "../migrations/sql/repository")]
 async fn a_transaction_does_not_create_a_key(pool: PgPool) -> sqlx::Result<()> {
     create_tenant(&pool, "acme").await?;
     let repo = PGConnection::pool(pool.clone());
@@ -253,7 +253,7 @@ async fn a_transaction_does_not_create_a_key(pool: PgPool) -> sqlx::Result<()> {
     Ok(())
 }
 
-#[sqlx::test(migrations = "./pg-migrations")]
+#[sqlx::test(migrations = "../migrations/sql/repository")]
 async fn a_tenant_has_one_active_key(pool: PgPool) -> sqlx::Result<()> {
     create_tenant(&pool, "acme").await?;
     let repo = PGConnection::pool(pool.clone());
@@ -274,7 +274,7 @@ async fn a_tenant_has_one_active_key(pool: PgPool) -> sqlx::Result<()> {
 
 /// The retirement time is the record of a rotation: a retired key has one
 /// and an active key does not.
-#[sqlx::test(migrations = "./pg-migrations")]
+#[sqlx::test(migrations = "../migrations/sql/repository")]
 async fn only_a_retired_key_has_a_retirement_time(pool: PgPool) -> sqlx::Result<()> {
     create_tenant(&pool, "acme").await?;
     let repo = PGConnection::pool(pool.clone());
@@ -295,7 +295,7 @@ async fn only_a_retired_key_has_a_retirement_time(pool: PgPool) -> sqlx::Result<
     Ok(())
 }
 
-#[sqlx::test(migrations = "./pg-migrations")]
+#[sqlx::test(migrations = "../migrations/sql/repository")]
 async fn deleting_a_tenant_deletes_its_keys(pool: PgPool) -> sqlx::Result<()> {
     create_tenant(&pool, "acme").await?;
     create_tenant(&pool, "globex").await?;

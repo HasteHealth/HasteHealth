@@ -80,7 +80,7 @@ fn identity(resource: &Resource) -> (ResourceType, Option<String>) {
 
 /// A version is read as a version of one resource: its type and id have to
 /// be that resource's, in the tenant and project it is stored in.
-#[sqlx::test(migrations = "./pg-migrations")]
+#[sqlx::test(migrations = "../migrations/sql/repository")]
 async fn a_version_is_read_only_as_its_own_resource(pool: PgPool) -> sqlx::Result<()> {
     create_project(&pool, "tenant-a", "project-a").await?;
     create_project(&pool, "tenant-a", "project-b").await?;
@@ -135,7 +135,7 @@ async fn a_version_is_read_only_as_its_own_resource(pool: PgPool) -> sqlx::Resul
 
 /// A version cached for one tenant and project is found there again, and
 /// nowhere else.
-#[sqlx::test(migrations = "./pg-migrations")]
+#[sqlx::test(migrations = "../migrations/sql/repository")]
 async fn a_cached_version_stays_in_its_tenant_and_project(pool: PgPool) -> sqlx::Result<()> {
     create_project(&pool, "tenant-a", "project-a").await?;
     create_project(&pool, "tenant-a", "project-b").await?;
