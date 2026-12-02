@@ -13,11 +13,14 @@ use crate::{
     pg::StoreError,
     types::{FHIRMethod, SupportedFHIRVersions},
 };
-use haste_fhir_model::r4::{generated::resources::Resource, sqlx::FHIRJsonRef};
+use haste_fhir_model::r4::{
+    generated::resources::{Resource, ResourceType},
+    sqlx::FHIRJsonRef,
+};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_jwt::{AuthorId, AuthorKind, ProjectId, TenantId, claims::UserTokenClaims};
 use sqlx::{PgExecutor, Postgres, QueryBuilder};
-use std::sync::Arc;
+use std::{collections::HashSet, sync::Arc};
 use tokio::sync::Mutex;
 
 /// Common field access for anything that can be written as a `resources`
@@ -163,7 +166,17 @@ where
 /// shares the same underlying buffer, which matters when a nested
 /// `transaction()` call reuses its parent's queue.
 #[derive(Debug, Clone, Default)]
-pub struct PendingRows(Arc<Mutex<Vec<PendingResourceRow>>>);
+pub struct PendingRows(Arc<Mutex<Buffer>>);
+
+type RowKey = (TenantId, ProjectId, ResourceType, String);
+
+/// Buffered rows plus the keys they write, so a read can tell whether it
+/// needs them flushed.
+#[derive(Debug, Default)]
+struct Buffer {
+    rows: Vec<PendingResourceRow>,
+    keys: HashSet<RowKey>,
+}
 
 impl PendingRows {
     #[must_use]
@@ -185,7 +198,16 @@ impl PendingRows {
         request_method: &'static str,
         fhir_method: FHIRMethod,
     ) {
-        self.0.lock().await.push(PendingResourceRow {
+        let mut buffer = self.0.lock().await;
+        if let Some(id) = resource.id() {
+            buffer.keys.insert((
+                tenant.clone(),
+                project.clone(),
+                resource.resource_type(),
+                id.clone(),
+            ));
+        }
+        buffer.rows.push(PendingResourceRow {
             tenant: tenant.clone(),
             project: project.clone(),
             author_id: author.sub.clone(),
@@ -196,6 +218,25 @@ impl PendingRows {
             request_method,
             fhir_method,
         });
+    }
+
+    /// Whether a buffered row writes `resource_type/id`. A read of any other
+    /// resource does not need the buffer flushed.
+    pub async fn holds(
+        &self,
+        tenant: &TenantId,
+        project: &ProjectId,
+        resource_type: &ResourceType,
+        id: &str,
+    ) -> bool {
+        let buffer = self.0.lock().await;
+        !buffer.keys.is_empty()
+            && buffer.keys.contains(&(
+                tenant.clone(),
+                project.clone(),
+                *resource_type,
+                id.to_string(),
+            ))
     }
 
     /// Drains and inserts every buffered row, so a subsequent read on the
@@ -213,7 +254,8 @@ impl PendingRows {
     ) -> Result<(), OperationOutcomeError> {
         let rows = {
             let mut guard = self.0.lock().await;
-            std::mem::take(&mut *guard)
+            guard.keys.clear();
+            std::mem::take(&mut guard.rows)
         };
 
         if rows.is_empty() {
@@ -262,4 +304,56 @@ where
         .map_err(StoreError::from)?;
 
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn holds_tracks_buffered_keys_until_flush() {
+        let rows = PendingRows::new();
+        let (tenant, project) = (
+            TenantId::new("t".to_string()).unwrap(),
+            ProjectId::new("p".to_string()).unwrap(),
+        );
+        let claims: UserTokenClaims = serde_json::from_value(serde_json::json!({
+            "sub": "u", "exp": 0, "aud": "a", "scope": "system/*.*",
+            "https://haste.health/tenant": "t",
+            "https://haste.health/subscription_tier": "unlimited",
+            "https://haste.health/project": "p",
+            "https://haste.health/user_role": "owner",
+            "https://haste.health/user_id": "u",
+            "https://haste.health/resource_type": "ClientApplication",
+            "https://haste.health/access_policies": [],
+            "https://haste.health/membership": null,
+            "https://haste.health/fhir_version": "r4"
+        }))
+        .unwrap();
+        for id in ["A", "B"] {
+            let resource = ResourceType::Observation
+                .deserialize(
+                    format!(r#"{{"resourceType":"Observation","id":"{id}","status":"final","code":{{"text":"x"}}}}"#)
+                        .as_bytes(),
+                )
+                .unwrap();
+            rows.push(
+                &tenant,
+                &project,
+                &claims,
+                &SupportedFHIRVersions::R4,
+                resource,
+                false,
+                "PUT",
+                FHIRMethod::Update,
+            )
+            .await;
+        }
+        let ty = ResourceType::Observation;
+        assert!(!rows.holds(&tenant, &project, &ty, "C").await);
+        assert!(rows.holds(&tenant, &project, &ty, "A").await);
+        rows.0.lock().await.rows.clear(); // skip the DB insert
+        rows.0.lock().await.keys.clear();
+        assert!(!rows.holds(&tenant, &project, &ty, "A").await);
+    }
 }

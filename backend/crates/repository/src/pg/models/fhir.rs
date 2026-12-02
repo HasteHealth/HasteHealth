@@ -249,9 +249,13 @@ impl FHIRRepository for PGConnection {
                 Ok(res)
             }
             PGConnection::Transaction(tx, _, pending) => {
-                pending.flush(tx).await?;
+                if pending
+                    .holds(tenant_id, project_id, resource_type, resource_id.as_ref())
+                    .await
+                {
+                    pending.flush(tx).await?;
+                }
                 let mut conn = tx.lock().await;
-                // Handle PgConnection connection
                 read_latest(
                     &mut **conn,
                     tenant_id,
