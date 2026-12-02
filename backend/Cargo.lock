@@ -2372,10 +2372,14 @@ dependencies = [
 name = "haste-artifacts"
 version = "0.130.16"
 dependencies = [
+ "haste-fhir-client",
  "haste-fhir-model",
+ "haste-fhir-operation-error",
+ "haste-fhir-profiling",
  "haste-jwt",
  "rust-embed",
  "serde_json",
+ "tokio",
 ]
 
 [[package]]
