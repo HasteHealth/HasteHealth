@@ -21,7 +21,6 @@ fn union_branches(expression: &str) -> Vec<&str> {
                 bytes.next();
             }
             (Some(q), _) if byte == q => quote = None,
-            (Some(_), _) => {}
             (None, b'\'' | b'"' | b'`') => quote = Some(byte),
             (None, b'(' | b'[' | b'{') => depth += 1,
             (None, b')' | b']' | b'}') => depth = depth.saturating_sub(1),
