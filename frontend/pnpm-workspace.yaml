@@ -58,6 +58,11 @@ overrides:
   # Babel 8 runs the TypeScript presets in the package Babel configs; these pin @babel/core 7.
   '@storybook/addon-webpack5-compiler-babel>@babel/core': ^8.1.2
   'jest-config>@babel/core': ^8.1.2
+  cross-spawn@>=7.0.0 <7.1.0: ^7.1.0
+  http-proxy-middleware@>=0.8.0 <2.0.12: ^2.0.12
+  websocket-driver@<0.8.0: ^0.8.0
+  websocket-driver@<0.8.1: ^0.8.1
+  ws@>=8.0.0 <8.23.0: ^8.23.0
 allowBuilds:
   '@parcel/watcher': false
   '@swc/core': false
@@ -137,3 +142,7 @@ minimumReleaseAgeExclude:
   - handlebars@4.7.10
   - storybook@10.6.2
   - follow-redirects@1.16.2
+  - cross-spawn@7.1.0
+  - websocket-driver@0.8.0 || 0.8.1
+  - ws@8.23.0
+  - http-proxy-middleware@2.0.12
