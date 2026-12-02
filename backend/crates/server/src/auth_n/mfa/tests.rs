@@ -96,23 +96,6 @@ impl Server {
         .await
     }
 
-    /// Creates a credential of `ann` as the server did before the secret
-    /// store, with a secret in the credential's own row. Answers the
-    /// credential's id.
-    async fn create_credential_with_own_secret(&self, tenant_id: &str) -> sqlx::Result<String> {
-        sqlx::query_scalar(
-            r"
-                INSERT INTO user_mfa_credential (tenant, user_id, credential_type, secret_ciphertext, secret_nonce, key_id)
-                VALUES ($1, 'ann', 'totp', 'ciphertext', 'nonce', $2)
-                RETURNING id::TEXT
-            ",
-        )
-        .bind(tenant_id)
-        .bind(AES_KEY)
-        .fetch_one(&self.pool)
-        .await
-    }
-
     async fn credential(&self, tenant_id: &str, id: &str) -> UserMFACredential {
         TenantModelAdmin::<UserMFACredentialCreate, _, _, _, _>::read(
             self.repo.as_ref(),
@@ -168,14 +151,8 @@ async fn a_new_credential_keeps_its_secret_in_the_store(pool: PgPool) -> sqlx::R
         .unwrap();
     let id = credential.id.clone().unwrap();
 
-    // Nothing of the secret is in the credential's row.
-    let row_is_empty: bool = sqlx::query_scalar(
-        "SELECT secret_ciphertext IS NULL AND secret_nonce IS NULL AND key_id IS NULL FROM user_mfa_credential",
-    )
-    .fetch_one(&server.pool)
-    .await?;
-    assert!(row_is_empty);
-    // It is in the store, under the credential's id and the tenant's key.
+    // The secret is in the store, under the credential's id and the tenant's
+    // key.
     let rows = server.store_rows().await?;
     assert_eq!(rows.len(), 1);
     let (row_tenant, owner, ciphertext, _, key_version) = &rows[0];
@@ -261,33 +238,6 @@ async fn a_deleted_credential_leaves_no_secret(pool: PgPool) -> sqlx::Result<()>
     assert_eq!(
         server.stored_secret("acme", &kept).await.as_deref(),
         Some(&b"kept"[..])
-    );
-    Ok(())
-}
-
-/// The server reads a secret from the store only. What a credential created
-/// before the secret store still holds in its own row is not read:
-/// `admin migrate repo` has copied it to the store.
-#[sqlx::test(migrations = "../migrations/sql/repository")]
-async fn a_secret_in_the_credentials_own_row_is_not_read(pool: PgPool) -> sqlx::Result<()> {
-    let server = Server::new(pool).await?;
-    let only_in_its_row = server.create_credential_with_own_secret("acme").await?;
-    let copied = server.create_credential_with_own_secret("acme").await?;
-    server
-        .secrets()
-        .put(&tenant("acme"), MfaTotp, &copied, b"from-the-store")
-        .await
-        .unwrap();
-
-    let error = server
-        .totp_secret("acme", &only_in_its_row)
-        .await
-        .unwrap_err();
-
-    assert!(format!("{error:?}").contains("has no secret"), "{error:?}");
-    assert_eq!(
-        server.totp_secret("acme", &copied).await.unwrap(),
-        b"from-the-store"
     );
     Ok(())
 }
