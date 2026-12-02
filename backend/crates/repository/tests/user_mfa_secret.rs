@@ -133,7 +133,7 @@ async fn row_counts(pool: &PgPool) -> sqlx::Result<(i64, i64, i64)> {
 #[sqlx::test(migrations = "../migrations/sql/repository")]
 async fn a_new_credential_holds_no_secret_in_its_row(pool: PgPool) -> sqlx::Result<()> {
     create_tenant(&pool, "acme", &["ann"]).await?;
-    let repo = PGConnection::pool(pool);
+    let repo = PGConnection::pool(pool.clone());
 
     let created = create_credential(&repo, "acme", "ann").await;
     let read = TenantModelAdmin::<UserMFACredentialCreate, _, _, _, _>::read(
@@ -146,19 +146,22 @@ async fn a_new_credential_holds_no_secret_in_its_row(pool: PgPool) -> sqlx::Resu
     .unwrap();
 
     for credential in [created, read] {
-        assert_eq!(credential.secret_ciphertext, None);
-        assert_eq!(credential.secret_nonce, None);
-        assert_eq!(credential.key_id, None);
         assert_eq!(credential.credential_type, "totp");
         assert!(!credential.is_active);
     }
+    let row_is_empty: bool = sqlx::query_scalar(
+        "SELECT secret_ciphertext IS NULL AND secret_nonce IS NULL AND key_id IS NULL FROM user_mfa_credential",
+    )
+    .fetch_one(&pool)
+    .await?;
+    assert!(row_is_empty);
     Ok(())
 }
 
-/// A credential created before the secret store is still read, with the
-/// secret its row holds.
+/// A credential created before the secret store is still read. The secret
+/// its row holds is no part of what is read.
 #[sqlx::test(migrations = "../migrations/sql/repository")]
-async fn a_credential_with_its_own_secret_is_still_read(pool: PgPool) -> sqlx::Result<()> {
+async fn a_credential_with_a_secret_in_its_row_is_still_read(pool: PgPool) -> sqlx::Result<()> {
     create_tenant(&pool, "acme", &["ann"]).await?;
     let id = create_credential_with_own_secret(&pool, "acme", "ann", b"old-ciphertext").await?;
     let repo = PGConnection::pool(pool);
@@ -166,18 +169,15 @@ async fn a_credential_with_its_own_secret_is_still_read(pool: PgPool) -> sqlx::R
     let credential = TenantModelAdmin::<UserMFACredentialCreate, _, _, _, _>::read(
         &repo,
         &tenant("acme"),
-        &MFAKey::new(UserId::new("ann".to_string()), id),
+        &MFAKey::new(UserId::new("ann".to_string()), id.clone()),
     )
     .await
     .unwrap()
     .unwrap();
 
-    assert_eq!(
-        credential.secret_ciphertext.as_deref(),
-        Some(&b"old-ciphertext"[..])
-    );
-    assert_eq!(credential.secret_nonce.as_deref(), Some(&b"nonce"[..]));
-    assert_eq!(credential.key_id.as_deref(), Some("AES_KEY"));
+    assert_eq!(credential.id, Some(id));
+    assert_eq!(credential.user_id, "ann");
+    assert_eq!(credential.credential_type, "totp");
     Ok(())
 }
 

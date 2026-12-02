@@ -1,9 +1,6 @@
 use crate::{
-    auth_n::error::AuthError, config::ServerConfig, services::ServerState, tenant_keys::TenantKeys,
+    auth_n::error::AuthError, services::ServerState, tenant_keys::TenantKeys,
     tenant_secrets::TenantSecrets,
-};
-use haste_encryption::{
-    Encryptor as _, SecretsProvider, encryption::aes::AesGcmEncryptor, traits::EncryptionResult,
 };
 use haste_fhir_model::r4::generated::terminology::IssueType;
 use haste_fhir_operation_error::OperationOutcomeError;
@@ -38,30 +35,6 @@ fn parse_totp_algorithm(algorithm: &str) -> Result<totp_rs::Algorithm, Operation
             ))
         }
     }
-}
-
-fn get_aes_key(config: &ServerConfig) -> Result<&str, OperationOutcomeError> {
-    let Some(aes_key_id) = config.security.aes_key.as_ref() else {
-        return Err(OperationOutcomeError::error(
-            IssueType::exception(),
-            "AES key is not configured for MFA encryption".to_string(),
-        ));
-    };
-
-    Ok(aes_key_id)
-}
-
-/// The key `security.aes_key` names, which encrypted the secret of every
-/// credential before each tenant had a key of its own. It only reads the
-/// secrets that are still in a credential's own row.
-pub async fn get_aes_encryptor(
-    secret_provider: &dyn SecretsProvider,
-    config: &ServerConfig,
-) -> Result<AesGcmEncryptor, OperationOutcomeError> {
-    let aes_key_id = get_aes_key(config)?;
-    let aes_secret = secret_provider.get_secret(aes_key_id).await?;
-    let aes_encryptor = AesGcmEncryptor::new(aes_secret.expose_bytes())?;
-    Ok(aes_encryptor)
 }
 
 /// Creates a credential whose secret is `secret`.
@@ -102,17 +75,10 @@ where
     Ok(credential)
 }
 
-/// The secret of a credential.
-///
-/// It is the `mfa_totp` secret of the credential's id in the secret store. A
-/// credential created before secrets were stored there holds its secret in
-/// its own row, encrypted with the key `security.aes_key` names, until
-/// `admin migrate repo` has copied it to the store. The row is read when the
-/// store has no secret for the credential.
+/// The secret of a credential: the `mfa_totp` secret of the credential's id
+/// in the secret store.
 pub async fn totp_secret<KeyStore, SecretStore>(
     secrets: &TenantSecrets<'_, KeyStore, SecretStore>,
-    secret_provider: &dyn SecretsProvider,
-    config: &ServerConfig,
     credential: &UserMFACredential,
 ) -> Result<Vec<u8>, OperationOutcomeError>
 where
@@ -124,14 +90,9 @@ where
         .as_deref()
         .ok_or(AuthError::MfaCredentialMissingId)?;
 
-    if let Some(secret) = secrets
+    let Some(secret) = secrets
         .get(&credential.tenant, TenantSecretKind::MfaTotp, credential_id)
         .await?
-    {
-        return Ok(secret.expose_bytes().to_vec());
-    }
-
-    let (Some(ciphertext), Some(nonce)) = (&credential.secret_ciphertext, &credential.secret_nonce)
     else {
         tracing::error!(
             tenant = %credential.tenant,
@@ -141,12 +102,7 @@ where
         return Err(AuthError::MfaCredentialMissingSecret.into());
     };
 
-    get_aes_encryptor(secret_provider, config)
-        .await?
-        .decrypt(&EncryptionResult {
-            nonce: nonce.clone(),
-            ciphertext: ciphertext.clone(),
-        })
+    Ok(secret.expose_bytes().to_vec())
 }
 
 pub async fn user_mfa_to_totp<
@@ -158,13 +114,7 @@ pub async fn user_mfa_to_totp<
     user: &User,
     user_mfa_credential: UserMFACredential,
 ) -> Result<totp_rs::Totp, OperationOutcomeError> {
-    let secret = totp_secret(
-        &state.tenant_secrets(),
-        state.secret_provider.as_ref(),
-        &state.config,
-        &user_mfa_credential,
-    )
-    .await?;
+    let secret = totp_secret(&state.tenant_secrets(), &user_mfa_credential).await?;
 
     let totp = totp_rs::Builder::new()
         .with_algorithm(parse_totp_algorithm(&user_mfa_credential.totp_algorithm)?)
