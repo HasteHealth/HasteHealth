@@ -1,6 +1,7 @@
 //! Integration tests for where a TOTP credential's secret is stored
-//! (see `../migrations/sql/repository/20261127120000_user_mfa_secret_store.sql`): the
-//! trigger that removes it with the credential.
+//! (see `../migrations/sql/repository/20261127120000_user_mfa_secret_store.sql`
+//! and `20261202130000_drop_user_mfa_secret_columns.sql`): not in the
+//! credential's row, and the trigger that removes it with the credential.
 //!
 //! Requires a reachable Postgres instance, e.g. `docker-services-compose.yml`'s
 //! `postgres` service, with `DATABASE_URL` set to an admin-capable connection
@@ -82,28 +83,6 @@ async fn store_secret(repo: &PGConnection, tenant_id: &str, kind: TenantSecretKi
         .unwrap();
 }
 
-/// A credential as it was created before the secret store: the secret is in
-/// its own row. Answers its id.
-async fn create_credential_with_own_secret(
-    pool: &PgPool,
-    tenant_id: &str,
-    user: &str,
-    ciphertext: &[u8],
-) -> sqlx::Result<String> {
-    sqlx::query_scalar(
-        r"
-            INSERT INTO user_mfa_credential (tenant, user_id, credential_type, secret_ciphertext, secret_nonce, key_id)
-            VALUES ($1, $2, 'totp', $3, 'nonce', 'AES_KEY')
-            RETURNING id::TEXT
-        ",
-    )
-    .bind(tenant_id)
-    .bind(user)
-    .bind(ciphertext)
-    .fetch_one(pool)
-    .await
-}
-
 async fn has_secret(
     repo: &PGConnection,
     tenant_id: &str,
@@ -130,8 +109,9 @@ async fn row_counts(pool: &PgPool) -> sqlx::Result<(i64, i64, i64)> {
     .await
 }
 
+/// A credential's row has no place for a secret.
 #[sqlx::test(migrations = "../migrations/sql/repository")]
-async fn a_new_credential_holds_no_secret_in_its_row(pool: PgPool) -> sqlx::Result<()> {
+async fn a_credential_holds_no_secret_in_its_row(pool: PgPool) -> sqlx::Result<()> {
     create_tenant(&pool, "acme", &["ann"]).await?;
     let repo = PGConnection::pool(pool.clone());
 
@@ -149,62 +129,16 @@ async fn a_new_credential_holds_no_secret_in_its_row(pool: PgPool) -> sqlx::Resu
         assert_eq!(credential.credential_type, "totp");
         assert!(!credential.is_active);
     }
-    let row_is_empty: bool = sqlx::query_scalar(
-        "SELECT secret_ciphertext IS NULL AND secret_nonce IS NULL AND key_id IS NULL FROM user_mfa_credential",
+    let columns: Vec<String> = sqlx::query_scalar(
+        r"
+            SELECT column_name::text FROM information_schema.columns
+            WHERE table_name = 'user_mfa_credential'
+                AND (column_name LIKE '%secret%' OR column_name LIKE '%key%' OR column_name LIKE '%nonce%')
+        ",
     )
-    .fetch_one(&pool)
+    .fetch_all(&pool)
     .await?;
-    assert!(row_is_empty);
-    Ok(())
-}
-
-/// A credential created before the secret store is still read. The secret
-/// its row holds is no part of what is read.
-#[sqlx::test(migrations = "../migrations/sql/repository")]
-async fn a_credential_with_a_secret_in_its_row_is_still_read(pool: PgPool) -> sqlx::Result<()> {
-    create_tenant(&pool, "acme", &["ann"]).await?;
-    let id = create_credential_with_own_secret(&pool, "acme", "ann", b"old-ciphertext").await?;
-    let repo = PGConnection::pool(pool);
-
-    let credential = TenantModelAdmin::<UserMFACredentialCreate, _, _, _, _>::read(
-        &repo,
-        &tenant("acme"),
-        &MFAKey::new(UserId::new("ann".to_string()), id.clone()),
-    )
-    .await
-    .unwrap()
-    .unwrap();
-
-    assert_eq!(credential.id, Some(id));
-    assert_eq!(credential.user_id, "ann");
-    assert_eq!(credential.credential_type, "totp");
-    Ok(())
-}
-
-/// The row holds the whole of a secret or none of it.
-#[sqlx::test(migrations = "../migrations/sql/repository")]
-async fn a_row_holds_a_whole_secret_or_none(pool: PgPool) -> sqlx::Result<()> {
-    create_tenant(&pool, "acme", &["ann"]).await?;
-    create_credential_with_own_secret(&pool, "acme", "ann", b"old-ciphertext").await?;
-
-    for update in [
-        "UPDATE user_mfa_credential SET secret_ciphertext = NULL",
-        "UPDATE user_mfa_credential SET secret_nonce = NULL",
-        "UPDATE user_mfa_credential SET key_id = NULL",
-    ] {
-        let refused = sqlx::query(update).execute(&pool).await.unwrap_err();
-        assert!(
-            refused
-                .to_string()
-                .contains("user_mfa_credential_own_secret"),
-            "{update}: {refused}"
-        );
-    }
-    sqlx::query(
-        "UPDATE user_mfa_credential SET secret_ciphertext = NULL, secret_nonce = NULL, key_id = NULL",
-    )
-    .execute(&pool)
-    .await?;
+    assert!(columns.is_empty(), "{columns:?}");
     Ok(())
 }
 
@@ -268,9 +202,9 @@ async fn deleting_a_tenant_deletes_credentials_and_secrets(pool: PgPool) -> sqlx
     create_tenant(&pool, "globex", &["ann"]).await?;
     let repo = PGConnection::pool(pool.clone());
     create_credential(&repo, "acme", "ann").await;
-    create_credential_with_own_secret(&pool, "acme", "ann", b"old-ciphertext").await?;
+    create_credential(&repo, "acme", "ann").await;
     let of_globex = create_credential(&repo, "globex", "ann").await.id.unwrap();
-    assert_eq!(row_counts(&pool).await?, (3, 2, 2));
+    assert_eq!(row_counts(&pool).await?, (3, 3, 2));
 
     sqlx::query("DELETE FROM tenants WHERE id = 'acme'")
         .execute(&pool)
