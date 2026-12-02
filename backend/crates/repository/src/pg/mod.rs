@@ -12,6 +12,7 @@ pub use version_cache::VersionCache;
 mod async_job;
 mod binary_data;
 mod client_assertion;
+mod client_secret_hash;
 mod failed_indexing;
 mod models;
 mod pending;

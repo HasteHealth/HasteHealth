@@ -2,6 +2,7 @@ use crate::{
     admin::{Login, ProjectModelAdmin, SystemAdmin, TenantModelAdmin},
     async_job::AsyncJobProvider,
     client_assertion::ClientAssertionReplayProvider,
+    client_secret_hash::ClientSecretHashProvider,
     failed_indexing::FailedIndexingProvider,
     fhir::FHIRRepository,
     sequence::ResourceSequential,
@@ -26,6 +27,7 @@ use crate::{
 pub mod admin;
 pub mod async_job;
 pub mod client_assertion;
+pub mod client_secret_hash;
 pub mod config;
 pub mod failed_indexing;
 pub mod fhir;
@@ -66,6 +68,7 @@ pub trait Repository:
     + FailedIndexingProvider
     + AsyncJobProvider
     + ClientAssertionReplayProvider
+    + ClientSecretHashProvider
     + TenantKeyProvider
     + TenantSecretProvider
     + Login
