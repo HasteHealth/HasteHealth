@@ -171,7 +171,7 @@ pub(crate) struct ResourceSearchIndex {
 pub(crate) async fn resource_to_search_index(
     fp_engine: Arc<FPEngine>,
     parameters: &[ResolvedParameter],
-    expressions: &[Option<String>],
+    expressions: &[Option<Arc<str>>],
     resource: &Resource,
     resource_type: &str,
 ) -> Result<ResourceSearchIndex, OperationOutcomeError> {

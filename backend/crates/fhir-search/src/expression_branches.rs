@@ -5,7 +5,49 @@
 //! (`Condition.code | Observation.code | ...`). A branch rooted at another type
 //! always selects nothing, but evaluating it still costs, so indexing drops it.
 
+use std::{
+    collections::HashMap,
+    sync::{Arc, LazyLock, PoisonError, RwLock},
+};
+
 use haste_fhir_model::r4::generated::resources::ResourceType;
+
+/// What [`for_resource_type`] answered for a system parameter's expression, by
+/// resource type and then by expression.
+///
+/// System parameters are compiled in, so this holds a fixed number of entries
+/// and none is ever dropped. A project's own expression is text from a request
+/// and must not be put here.
+type Pruned = HashMap<String, HashMap<String, Option<Arc<str>>>>;
+
+static SYSTEM: LazyLock<RwLock<Pruned>> = LazyLock::new(RwLock::default);
+
+/// [`for_resource_type`] for a system parameter's expression. The expression
+/// is split the first time it is asked about for a resource type, and answered
+/// from memory after that.
+pub(crate) fn for_system_parameter(expression: &str, resource_type: &str) -> Option<Arc<str>> {
+    let cached = SYSTEM
+        .read()
+        .unwrap_or_else(PoisonError::into_inner)
+        .get(resource_type)
+        .and_then(|by_expression| by_expression.get(expression))
+        .cloned();
+    if let Some(pruned) = cached {
+        return pruned;
+    }
+
+    // Two callers can prune one expression at the same time; both get the same
+    // answer.
+    let pruned: Option<Arc<str>> = for_resource_type(expression, resource_type).map(Arc::from);
+    SYSTEM
+        .write()
+        .unwrap_or_else(PoisonError::into_inner)
+        .entry(resource_type.to_string())
+        .or_default()
+        .insert(expression.to_string(), pruned.clone());
+
+    pruned
+}
 
 /// `expression` split at its top-level `|`: outside `()`, `[]`, `{}`, quoted
 /// strings and backtick identifiers.
@@ -145,6 +187,31 @@ mod tests {
             .as_deref(),
             Some("((Observation.value as dateTime)).distinct()")
         );
+    }
+
+    #[test]
+    fn system_parameter_is_pruned_once() {
+        // An expression no other test asks about, so the first call here prunes it.
+        let expr = "Condition.note | Observation.note | Procedure.note";
+
+        let first = for_system_parameter(expr, "Observation");
+        assert_eq!(
+            first.as_deref(),
+            for_resource_type(expr, "Observation").as_deref()
+        );
+        let second = for_system_parameter(expr, "Observation");
+        assert!(Arc::ptr_eq(
+            first.as_ref().unwrap(),
+            second.as_ref().unwrap()
+        ));
+
+        // Each resource type has its own answer, including "selects nothing".
+        assert_eq!(
+            for_system_parameter(expr, "Procedure").as_deref(),
+            Some("(Procedure.note).distinct()")
+        );
+        assert_eq!(for_system_parameter(expr, "Patient"), None);
+        assert_eq!(for_system_parameter(expr, "Patient"), None);
     }
 
     #[test]

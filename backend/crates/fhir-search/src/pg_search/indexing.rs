@@ -204,7 +204,7 @@ struct ParameterSet {
     parameters: Vec<ResolvedParameter>,
     /// Aligned with `parameters`: the expression to evaluate for the group's
     /// type, `None` when it selects nothing.
-    expressions: Vec<Option<String>>,
+    expressions: Vec<Option<Arc<str>>>,
     url_by_code: HashMap<String, String>,
 }
 
@@ -269,11 +269,13 @@ fn parameter_set(
         .iter()
         .map(|p| {
             let expression = p.search_parameter.expression.as_ref()?.value.as_ref()?;
+            // Only a system parameter is pruned, and its pruned expression is
+            // kept for the life of the process.
             match p.level {
                 ParameterLevel::System => {
-                    expression_branches::for_resource_type(expression, resource_type)
+                    expression_branches::for_system_parameter(expression, resource_type)
                 }
-                ParameterLevel::Project => Some(expression.clone()),
+                ParameterLevel::Project => Some(Arc::from(expression.as_str())),
             }
         })
         .collect();
