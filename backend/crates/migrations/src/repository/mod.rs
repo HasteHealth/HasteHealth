@@ -17,6 +17,7 @@ use crate::Step;
 
 mod m20261126130000_example_step;
 mod m20261127130000_copy_user_mfa_secrets;
+mod m20261202120000_copy_user_mfa_secrets_again;
 
 /// What the steps of the repository's migrations are given: the server's
 /// configuration and the keys it names.
@@ -59,6 +60,10 @@ const STEPS: &[Step<Context>] = &[
     Step {
         version: 20261127130000,
         run: m20261127130000_copy_user_mfa_secrets::run,
+    },
+    Step {
+        version: 20261202120000,
+        run: m20261202120000_copy_user_mfa_secrets_again::run,
     },
 ];
 
