@@ -1,0 +1,20 @@
+[package]
+name = "haste-migrations"
+publish = false
+description = "Haste Health's database migrations, with the Rust code some of them have, and what runs them."
+version = { workspace = true }
+edition = { workspace = true }
+license = { workspace = true }
+homepage = { workspace = true }
+
+[dependencies]
+haste-fhir-model = { path = "../fhir-model", version = "0.*" }
+haste-fhir-operation-error = { path = "../fhir-operation-error", version = "0.*" }
+haste-fhir-search = { path = "../fhir-search", version = "0.*" }
+haste-server = { path = "../server", version = "0.*" }
+
+sqlx = { workspace = true, features = ["runtime-tokio", "postgres"] }
+tracing = { workspace = true }
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["rt", "macros", "rt-multi-thread"] }

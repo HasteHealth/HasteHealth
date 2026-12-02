@@ -2703,6 +2703,7 @@ dependencies = [
  "haste-fhirpath",
  "haste-hl7v2",
  "haste-jwt",
+ "haste-migrations",
  "haste-repository",
  "haste-server",
  "haste-subscription",
@@ -2768,6 +2769,19 @@ dependencies = [
  "quote",
  "syn 3.0.10",
  "walkdir",
+]
+
+[[package]]
+name = "haste-migrations"
+version = "0.130.16"
+dependencies = [
+ "haste-fhir-model",
+ "haste-fhir-operation-error",
+ "haste-fhir-search",
+ "haste-server",
+ "sqlx",
+ "tokio",
+ "tracing",
 ]
 
 [[package]]

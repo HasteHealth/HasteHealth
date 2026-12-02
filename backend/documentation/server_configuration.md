@@ -83,7 +83,7 @@ connection pooler that rejects the `options` startup parameter (PgBouncer, unles
 `ALTER ROLE <search role> SET plan_cache_mode = force_custom_plan`.
 
 `admin migrate search` (also part of `admin migrate all`) runs the sqlx migrations
-in `backend/crates/fhir-search/pg-migrations` that have not run yet, recorded in
+in `backend/crates/migrations/sql/search` that have not run yet, recorded in
 the `_sqlx_search_migrations` table, and then fails if the database still lacks a
 table, column or index the search parameters need.
 
