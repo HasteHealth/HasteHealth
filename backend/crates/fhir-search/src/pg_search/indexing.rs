@@ -26,7 +26,8 @@ use super::{
     },
 };
 use crate::{
-    IndexFailure, IndexOutcome, IndexResource, ResolvedParameter, SearchParameterResolve,
+    IndexFailure, IndexOutcome, IndexResource, ParameterLevel, ResolvedParameter,
+    SearchParameterResolve, expression_branches,
     indexing_conversion::{
         DateRange, DynamicParameterEntry, InsertableIndex, QuantityRange, ReferenceIndex,
         TokenIndex,
@@ -201,6 +202,9 @@ fn group_key(resource: &IndexResource) -> GroupKey {
 /// values to the shared tables.
 struct ParameterSet {
     parameters: Vec<ResolvedParameter>,
+    /// Aligned with `parameters`: the expression to evaluate for the group's
+    /// type, `None` when it selects nothing.
+    expressions: Vec<Option<String>>,
     url_by_code: HashMap<String, String>,
 }
 
@@ -260,8 +264,23 @@ fn parameter_set(
         })
         .collect();
 
+    let resource_type = resource.resource_type.as_ref();
+    let expressions = parameters
+        .iter()
+        .map(|p| {
+            let expression = p.search_parameter.expression.as_ref()?.value.as_ref()?;
+            match p.level {
+                ParameterLevel::System => {
+                    expression_branches::for_resource_type(expression, resource_type)
+                }
+                ParameterLevel::Project => Some(expression.clone()),
+            }
+        })
+        .collect();
+
     Ok(ParameterSet {
         parameters,
+        expressions,
         url_by_code,
     })
 }
@@ -374,6 +393,7 @@ async fn convert_write(
     let index = resource_to_search_index(
         fp_engine.clone(),
         &set.parameters,
+        &set.expressions,
         &resource.resource,
         resource.resource_type.as_ref(),
     )

@@ -171,25 +171,34 @@ pub(crate) struct ResourceSearchIndex {
 pub(crate) async fn resource_to_search_index(
     fp_engine: Arc<FPEngine>,
     parameters: &[ResolvedParameter],
+    expressions: &[Option<String>],
     resource: &Resource,
     resource_type: &str,
 ) -> Result<ResourceSearchIndex, OperationOutcomeError> {
     let mut index = ResourceSearchIndex::default();
 
-    for (param, expression, url) in parameters.iter().filter_map(indexable) {
-        let evaluated = fp_engine
-            .evaluate(expression, vec![resource])
-            .await
-            .map_err(|e| {
-                tracing::error!(
-                    "Failed to evaluate FHIRPath expression: '{}' for resource.",
-                    expression,
-                );
-                PgSearchError::from(e)
-            })?;
-
-        let insertable =
-            indexing_conversion::to_insertable_index(param, &evaluated.iter().collect::<Vec<_>>())?;
+    for ((param, url), expression) in parameters
+        .iter()
+        .zip(expressions)
+        .filter_map(|(param, expression)| Some((indexable(param)?, expression)))
+    {
+        // `None`: the expression selects nothing, but the parameter still gets
+        // its empty entry.
+        let insertable = if let Some(expression) = expression {
+            let evaluated = fp_engine
+                .evaluate(expression, vec![resource])
+                .await
+                .map_err(|e| {
+                    tracing::error!(
+                        "Failed to evaluate FHIRPath expression: '{}' for resource.",
+                        expression,
+                    );
+                    PgSearchError::from(e)
+                })?;
+            indexing_conversion::to_insertable_index(param, &evaluated.iter().collect::<Vec<_>>())?
+        } else {
+            indexing_conversion::to_insertable_index(param, &[])?
+        };
 
         // Cardinality, not level, decides the destination: a column only
         // exists where a second value is impossible.
@@ -210,14 +219,14 @@ pub(crate) async fn resource_to_search_index(
     Ok(index)
 }
 
-/// `(parameter, expression, url)` for a parameter that can be stored: it has
-/// both, and a mapped type (not composite or special).
-fn indexable(param: &ResolvedParameter) -> Option<(&ResolvedParameter, &String, &String)> {
+/// `(parameter, url)` for a parameter that can be stored: it has an
+/// expression and a URL, and a mapped type (not composite or special).
+fn indexable(param: &ResolvedParameter) -> Option<(&ResolvedParameter, &String)> {
     let search_parameter = &param.search_parameter;
-    let expression = search_parameter.expression.as_ref()?.value.as_ref()?;
+    search_parameter.expression.as_ref()?.value.as_ref()?;
     let url = search_parameter.url.value.as_ref()?;
 
-    is_mapped_search_parameter_type(&search_parameter.type_).then_some((param, expression, url))
+    is_mapped_search_parameter_type(&search_parameter.type_).then_some((param, url))
 }
 
 impl<SearchParameterResolver: SearchParameterResolve> SearchEngine

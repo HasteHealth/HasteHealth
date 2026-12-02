@@ -9,6 +9,8 @@ use serde::Deserialize;
 
 pub mod config;
 pub mod elastic_search;
+#[doc(hidden)]
+pub mod expression_branches;
 pub mod indexing_conversion;
 pub mod memory;
 pub mod pg_search;
