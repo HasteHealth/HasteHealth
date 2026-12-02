@@ -10,7 +10,7 @@ use haste_fhir_operation_error::{OperationOutcomeError, derive::OperationOutcome
 use haste_fhir_search::SearchEngine;
 use haste_fhir_terminology::{FHIRTerminology, client::FHIRCanonicalTerminology};
 use haste_repository::config::RepoConfig;
-use haste_repository::{Repository, pg::PGConnection};
+use haste_repository::{Repository, pg::PGConnection, tenant_key::TenantKeyProvider};
 use sqlx::{Pool, Postgres};
 use sqlx_postgres::PgPoolOptions;
 use std::{env::VarError, sync::Arc};
@@ -142,6 +142,44 @@ impl<
 
 pub use haste_fhir_search::config::SearchEngineBackend;
 
+/// Where the keys the configuration names are read from.
+///
+/// # Errors
+///
+/// Returns an error if the configuration names a provider the server does not
+/// read from yet.
+pub fn secret_provider(
+    config: &ServerConfig,
+) -> Result<Arc<dyn haste_encryption::SecretsProvider + Send + Sync>, OperationOutcomeError> {
+    match &config.security.encryption {
+        SecretProviderConfig::Environment { prefix } => Ok(haste_encryption::get_secrets_provider(
+            haste_encryption::SecretsProviderKind::Environment {
+                prefix: prefix.clone(),
+            },
+        )),
+        _ => Err(OperationOutcomeError::fatal(
+            IssueType::exception(),
+            "Only environment encryption is supported for now.".to_string(),
+        )),
+    }
+}
+
+/// Encryption under each tenant's own key, the keys kept in `repo`.
+///
+/// Tenant keys are wrapped by the key `security.aes_key` names. Without one
+/// the server runs, and whatever needs a tenant key fails.
+#[must_use]
+pub fn tenant_keys<Repo: TenantKeyProvider + Send + Sync + 'static>(
+    config: &ServerConfig,
+    secret_provider: &Arc<dyn haste_encryption::SecretsProvider + Send + Sync>,
+    repo: Arc<Repo>,
+) -> Arc<TenantKeys<Repo>> {
+    let key_wrapper = config.security.aes_key.clone().map(|secret_name| {
+        Arc::new(LocalKeyWrapper::new(secret_provider.clone(), secret_name)) as Arc<dyn KeyWrapper>
+    });
+    Arc::new(TenantKeys::new(repo, key_wrapper))
+}
+
 /// The services of the HTTP server. Owns the search index's shape: this is the
 /// one place that may migrate it.
 pub async fn create_services(
@@ -214,31 +252,13 @@ async fn build_services(
         .with_binary_storage(binary_storage.clone()),
     ));
 
-    let secret_provider = match &config.security.encryption {
-        SecretProviderConfig::Environment { prefix } => haste_encryption::get_secrets_provider(
-            haste_encryption::SecretsProviderKind::Environment {
-                prefix: prefix.clone(),
-            },
-        ),
-        _ => {
-            return Err(OperationOutcomeError::fatal(
-                IssueType::exception(),
-                "Only environment encryption is supported for now.".to_string(),
-            ));
-        }
-    };
-
-    // Tenant keys are wrapped by the key `security.aes_key` names. Without
-    // one the server runs, and whatever needs a tenant key fails.
-    let key_wrapper = config.security.aes_key.clone().map(|secret_name| {
-        Arc::new(LocalKeyWrapper::new(secret_provider.clone(), secret_name)) as Arc<dyn KeyWrapper>
-    });
+    let secret_provider = secret_provider(&config)?;
 
     let shared_state = Arc::new(ServerState {
         config: config.clone(),
         binary_storage,
         rate_limit: pool.clone(),
-        tenant_keys: Arc::new(TenantKeys::new(pool.clone(), key_wrapper)),
+        tenant_keys: tenant_keys(&config, &secret_provider, pool.clone()),
         repo: pool,
         terminology,
         search: search_engine,

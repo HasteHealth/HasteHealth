@@ -26,8 +26,8 @@ where
 
     let user_mfa_credential = sqlx::query_as::<_, UserMFACredential>(
         r"
-            INSERT INTO user_mfa_credential (tenant, user_id, credential_type, secret_ciphertext, secret_nonce, key_id, totp_algorithm, totp_digits, totp_period, totp_skew)
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+            INSERT INTO user_mfa_credential (tenant, user_id, credential_type, totp_algorithm, totp_digits, totp_period, totp_skew)
+            VALUES ($1, $2, $3, $4, $5, $6, $7)
             RETURNING
                 id::TEXT,
                 tenant,
@@ -47,9 +47,6 @@ where
     .bind(tenant.as_ref())
     .bind(new_mfa_credentials.user_id.as_ref())
     .bind(type_)
-    .bind(new_mfa_credentials.secret_ciphertext)
-    .bind(new_mfa_credentials.secret_nonce)
-    .bind(new_mfa_credentials.key_id)
     .bind(totp_algorithm)
     .bind(new_mfa_credentials.totp_digits.unwrap_or(6))
     .bind(new_mfa_credentials.totp_period.unwrap_or(30))

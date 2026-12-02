@@ -184,7 +184,7 @@ Set `signup.enabled = false` on a deployment where visitors must not create tena
 | Key | Env var | Default |
 | --- | --- | --- |
 | `security.publicize_fhir_metadata` | `HASTE_SECURITY.publicize_fhir_metadata` | **`true`** — exposes `/fhir/{version}/metadata` without authentication. Set to `false` to require auth on the capability statement. |
-| `security.aes_key` | `HASTE_SECURITY.aes_key` | unset | **Not the raw key** — the *name* of a secret resolved through `security.encryption` (below). Used to encrypt/decrypt stored MFA TOTP secrets; MFA setup fails without it configured. |
+| `security.aes_key` | `HASTE_SECURITY.aes_key` | unset | **Not the raw key** — the *name* of a secret resolved through `security.encryption` (below). The key it names wraps each tenant's encryption key, which encrypts the tenant's stored MFA TOTP secrets; MFA setup fails without it configured. It also decrypts the TOTP secrets of credentials created before tenants had their own keys. `admin migrate repo` copies those to the tenant's key, and fails without this key while there are any to copy. |
 | `security.certification_key` | `HASTE_SECURITY.certification_key` | unset | Defined but currently **unused** anywhere in the server. |
 
 #### `[security.mfa]`

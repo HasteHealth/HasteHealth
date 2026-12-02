@@ -5,7 +5,6 @@ use axum::{
     response::{IntoResponse as _, Response},
 };
 use axum_extra::{extract::Cached, routing::TypedPath};
-use haste_encryption::Encryptor as _;
 use haste_fhir_model::r4::generated::terminology::IssueType;
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_search::SearchEngine;
@@ -14,7 +13,7 @@ use haste_repository::{
     Repository,
     admin::TenantModelAdmin,
     types::{
-        mfa::{UserMFACredentialCreate, UserMFASearchClaims},
+        mfa::{MFACredentialType, UserMFACredentialCreate, UserMFASearchClaims},
         scope::UserId,
     },
 };
@@ -27,7 +26,7 @@ use crate::{
         constant_time,
         mfa::{
             routes::activate::{activate_html, mfa_activation_post_route},
-            utilities::{get_aes_encryptor, get_aes_key},
+            utilities::create_credential,
         },
         session,
     },
@@ -92,24 +91,19 @@ pub async fn create_post<
 
     let secret = totp_rs::Secret::generate().as_bytes().to_vec();
 
-    let aes_key_id = get_aes_key(&state.config)?;
-    let aes_encryptor = get_aes_encryptor(state.secret_provider.as_ref(), &state.config).await?;
-    let aes_encrypted_secret = aes_encryptor.encrypt(&secret)?;
-
-    let user_mfa_credential = TenantModelAdmin::<UserMFACredentialCreate, _, _, _, _>::create(
+    let user_mfa_credential = create_credential(
         state.repo.as_ref(),
+        &state.tenant_keys,
         &context.tenant,
         UserMFACredentialCreate {
             user_id: UserId::new(get_auth_state.user.id.clone()),
-            credential_type: haste_repository::types::mfa::MFACredentialType::TOTP,
-            secret_ciphertext: aes_encrypted_secret.ciphertext,
-            secret_nonce: aes_encrypted_secret.nonce,
-            key_id: aes_key_id.to_string(),
+            credential_type: MFACredentialType::TOTP,
             totp_algorithm: Some(totp_rs::Algorithm::SHA1.to_string()),
             totp_digits: Some(6_i16),
             totp_period: Some(30_i16),
             totp_skew: Some(1_i16),
         },
+        &secret,
     )
     .await?;
 

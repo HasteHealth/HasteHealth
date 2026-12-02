@@ -7,27 +7,60 @@
 
 use std::sync::Arc;
 
+use haste_encryption::SecretsProvider;
 use haste_fhir_operation_error::OperationOutcomeError;
-use haste_server::config::ServerConfig;
+use haste_repository::pg::PGConnection;
+use haste_server::{config::ServerConfig, services, tenant_keys::TenantKeys};
 use sqlx::{PgPool, migrate::Migrator};
 
 use crate::Step;
 
 mod m20261126130000_example_step;
+mod m20261127130000_copy_user_mfa_secrets;
 
-/// What the steps of the repository's migrations are given: what `admin
-/// migrate repo` has of the server.
+/// What the steps of the repository's migrations are given: the server's
+/// configuration and the keys it names.
 pub struct Context {
     /// The server's configuration.
     pub config: Arc<ServerConfig>,
+    /// Where the keys the configuration names are read from.
+    pub secret_provider: Arc<dyn SecretsProvider + Send + Sync>,
+    /// Encryption under each tenant's own key.
+    pub tenant_keys: Arc<TenantKeys<PGConnection>>,
+}
+
+impl Context {
+    /// What the steps are given for the server `config` describes, whose
+    /// repository is the database of `pool`: its keys, as the server itself
+    /// gets them.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the configuration names a secret provider the
+    /// server does not read from.
+    pub fn new(config: Arc<ServerConfig>, pool: &PgPool) -> Result<Self, OperationOutcomeError> {
+        let secret_provider = services::secret_provider(&config)?;
+        let repository = Arc::new(PGConnection::pool(pool.clone()));
+        Ok(Self {
+            tenant_keys: services::tenant_keys(&config, &secret_provider, repository),
+            secret_provider,
+            config,
+        })
+    }
 }
 
 /// The steps of the repository's migrations.
 #[allow(clippy::unreadable_literal)] // A version as its file name has it.
-const STEPS: &[Step<Context>] = &[Step {
-    version: 20261126130000,
-    run: m20261126130000_example_step::run,
-}];
+const STEPS: &[Step<Context>] = &[
+    Step {
+        version: 20261126130000,
+        run: m20261126130000_example_step::run,
+    },
+    Step {
+        version: 20261127130000,
+        run: m20261127130000_copy_user_mfa_secrets::run,
+    },
+];
 
 /// The repository's migrations, which the build embeds.
 ///

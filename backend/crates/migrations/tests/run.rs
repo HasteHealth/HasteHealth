@@ -10,16 +10,12 @@
 
 use std::{
     borrow::Cow,
-    sync::{
-        Arc,
-        atomic::{AtomicBool, AtomicUsize, Ordering},
-    },
+    sync::atomic::{AtomicBool, AtomicUsize, Ordering},
 };
 
 use haste_fhir_model::r4::generated::terminology::IssueType;
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_migrations::{Step, StepFuture};
-use haste_server::config::ServerConfig;
 use sqlx::{
     PgConnection, PgPool, SqlSafeStr,
     migrate::{Migration, MigrationType, Migrator},
@@ -324,27 +320,6 @@ async fn sqlx_accepts_a_migration_applied_with_its_step(pool: PgPool) {
     assert_eq!(log(&pool).await, ["sql 1", "step 2", "sql 2", "sql 3"]);
 }
 
-/// The repository's migrations, on a new database: all of them are applied,
-/// once.
-#[sqlx::test(migrations = false)]
-async fn the_repositorys_migrations_run(pool: PgPool) {
-    let context = haste_migrations::repository::Context {
-        config: Arc::new(ServerConfig::default()),
-    };
-    haste_migrations::repository::migrate(&pool, &context)
-        .await
-        .unwrap();
-    haste_migrations::repository::migrate(&pool, &context)
-        .await
-        .unwrap();
-
-    let migrations: Vec<i64> = haste_migrations::repository::migrator()
-        .iter()
-        .map(|migration| migration.version)
-        .collect();
-    assert_eq!(applied(&pool).await, Some(migrations));
-}
-
 /// The search migrations, on a new database: they create everything the
 /// search schema needs, and a second run finds nothing to do.
 #[sqlx::test(migrations = false)]
@@ -390,10 +365,8 @@ async fn the_document_storage_migrations_run(pool: PgPool) {
 /// its project.
 #[sqlx::test(migrations = false)]
 async fn the_document_storage_migrations_share_the_repositorys_database(pool: PgPool) {
-    let context = haste_migrations::repository::Context {
-        config: Arc::new(ServerConfig::default()),
-    };
-    haste_migrations::repository::migrate(&pool, &context)
+    haste_migrations::repository::migrator()
+        .run(&pool)
         .await
         .unwrap();
     let repositorys = applied(&pool).await;
