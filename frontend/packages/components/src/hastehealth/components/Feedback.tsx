@@ -17,14 +17,12 @@ export const Feedback = ({
 }) => (
   <Container logo={logo} title={title}>
     {header && (
-      <h1 className="text-xl font-bold leading-tight tracking-tight text-gray-900 md:text-2xl dark:text-white">
+      <h1 className="text-xl font-bold leading-tight tracking-tight text-ink md:text-2xl">
         {header}
       </h1>
     )}
 
-    <p className="mb-2 text-sm font-medium text-gray-900 dark:text-white">
-      {content}
-    </p>
+    <p className="mb-2 text-sm font-medium text-ink">{content}</p>
 
     {children}
   </Container>

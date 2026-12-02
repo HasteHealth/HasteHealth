@@ -101,7 +101,7 @@ function EntryEditor({
 }: EntryEditorProps) {
   if (isPartParameter(definition)) {
     return (
-      <div className="border-l-2 border-slate-200 pl-3">
+      <div className="border-l-2 border-line pl-3">
         <ParameterFields
           {...client}
           definitions={partDefinitions(definition)}
@@ -172,7 +172,7 @@ function RepeatingParameterField({
           <button
             type="button"
             aria-label={`Remove ${definition.name} ${index + 1}`}
-            className="mt-1.5 text-slate-400 hover:text-red-600"
+            className="mt-1.5 text-ink-subtle hover:text-error"
             onClick={() => {
               onRemove(index);
               onEntries(entries.filter((_, i) => i !== index));
@@ -222,7 +222,7 @@ function ParameterField({
           !isEmptyEntry(entry) && (
             <button
               type="button"
-              className="text-xs text-slate-500 hover:text-slate-800"
+              className="text-xs text-ink-muted hover:text-ink"
               onClick={() => onEntries(rest)}
             >
               Clear
@@ -288,7 +288,7 @@ export function OperationParametersEditor({
     );
   } else if (definitions.length === 0) {
     body = (
-      <p className="text-sm text-slate-500">
+      <p className="text-sm text-ink-muted">
         This operation declares no {use === "in" ? "input" : "output"}{" "}
         parameters.
       </p>
@@ -308,7 +308,7 @@ export function OperationParametersEditor({
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-center gap-2">
-        <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+        <span className="text-xs font-semibold uppercase tracking-wide text-ink-muted">
           {title}
         </span>
         <div className="flex-1" />
@@ -326,7 +326,7 @@ export function OperationParametersEditor({
       {body}
 
       {undeclared.length > 0 && (
-        <p className="rounded-md border border-amber-200 bg-amber-50 px-2 py-1.5 text-xs text-amber-800">
+        <p className="rounded-md border border-amber-200 bg-amber-50 px-2 py-1.5 text-xs text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300">
           Not declared by the operation, sent as written in the JSON view:{" "}
           <span className="font-mono">{undeclared.join(", ")}</span>
         </p>

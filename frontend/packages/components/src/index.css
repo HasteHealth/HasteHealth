@@ -18,7 +18,7 @@
 
   input::placeholder,
   textarea::placeholder {
-    color: var(--color-gray-400);
+    color: var(--hh-color-ink-subtle);
   }
 
   button:not(:disabled),
@@ -35,25 +35,19 @@
 @layer base {
   .required:after {
     content: " *";
-    @apply text-red-500;
+    @apply text-error;
   }
 }
 
 @layer components {
-  .text-error {
-    @apply text-red-500;
-  }
-  .border-error {
-    @apply border-red-500 focus:border-red-500 focus:outline-hidden;
-  }
   .btn {
-    @apply px-4 py-2 rounded-md inline-block cursor-pointer shadow-xs border border-slate-700/10 disabled:bg-gray-100 disabled:hover:bg-gray-100 disabled:cursor-not-allowed disabled:border-slate-700/10 disabled:text-gray-400;
+    @apply px-4 py-2 rounded-md inline-block cursor-pointer shadow-xs border border-slate-700/10 disabled:bg-surface-muted disabled:hover:bg-surface-muted disabled:cursor-not-allowed disabled:border-slate-700/10 disabled:text-ink-subtle dark:border-white/10 dark:disabled:border-white/10;
   }
   .btn-primary {
-    @apply text-white bg-brand-600 hover:bg-brand-700;
+    @apply text-on-primary bg-primary hover:bg-primary-hover;
   }
   .btn-secondary {
-    @apply hover:text-slate-800 text-slate-700 hover:bg-gray-50;
+    @apply hover:text-ink text-ink-body hover:bg-surface-muted;
   }
   .btn-error {
     @apply text-white bg-red-500 hover:bg-red-600;

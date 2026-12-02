@@ -11,7 +11,7 @@ export const FHIRHumanNameReadOnly = ({
 }: Readonly<FHIRHumanNameReadOnlyProps>) => {
   if (value?.text) {
     return (
-      <span className="whitespace-nowrap text-slate-700">{value.text}</span>
+      <span className="whitespace-nowrap text-ink-body">{value.text}</span>
     );
   }
 
@@ -21,12 +21,12 @@ export const FHIRHumanNameReadOnly = ({
 
   return (
     <span className="inline-flex items-baseline gap-1 whitespace-nowrap">
-      {lead && <span className="text-slate-700">{lead}</span>}
+      {lead && <span className="text-ink-body">{lead}</span>}
       {value?.family && (
-        <span className="font-semibold text-slate-800">{value.family}</span>
+        <span className="font-semibold text-ink">{value.family}</span>
       )}
       {value?.suffix && (
-        <span className="text-slate-500">{value.suffix.join(" ")}</span>
+        <span className="text-ink-muted">{value.suffix.join(" ")}</span>
       )}
     </span>
   );
