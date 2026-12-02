@@ -40,4 +40,9 @@ sqlx-postgres = { workspace = true }
 tokio = { workspace = true, features = ["sync"] }
 
 [dev-dependencies]
+criterion = { workspace = true, features = ["async_tokio"] }
 tokio = { workspace = true, features = ["rt", "macros", "rt-multi-thread"] }
+
+[[bench]]
+name = "transaction_put_bench"
+harness = false
