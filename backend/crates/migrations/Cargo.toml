@@ -10,9 +10,7 @@ homepage = { workspace = true }
 [dependencies]
 haste-encryption = { path = "../encryption", version = "0.*" }
 haste-fhir-model = { path = "../fhir-model", version = "0.*" }
-haste-fhir-operation-error = { path = "../fhir-operation-error", version = "0.*", features = [
-    "derive",
-] }
+haste-fhir-operation-error = { path = "../fhir-operation-error", version = "0.*" }
 haste-fhir-search = { path = "../fhir-search", version = "0.*" }
 haste-jwt = { path = "../jwt", version = "0.*", features = ["sqlx"] }
 haste-repository = { path = "../repository", version = "0.*" }

@@ -214,14 +214,10 @@ pub(crate) enum UserCommands {
 }
 
 async fn migrate_repo(config: Arc<ServerConfig>) -> Result<(), OperationOutcomeError> {
-    let services = services::create_services(config.clone()).await?;
+    let pool = services::get_pool(&config).await;
     // Some of the repository's migrations encrypt with the server's keys.
-    let context = haste_migrations::repository::Context {
-        config: config.clone(),
-        tenant_keys: services.tenant_keys.clone(),
-        secret_provider: services.secret_provider.clone(),
-    };
-    haste_migrations::repository::migrate(services::get_pool(&config).await, &context).await?;
+    let context = haste_migrations::repository::Context::new(config.clone(), pool)?;
+    haste_migrations::repository::migrate(pool, &context).await?;
     // After the repository's: in its database, a document refers to its project.
     if let Some(pool) = document_storage::migration_pool(&config).await? {
         haste_migrations::document_storage::migrate(&pool).await?;

@@ -8,17 +8,14 @@
 
 use std::{future::Future, pin::Pin, sync::Arc};
 
-use haste_encryption::{
-    Encryptor as _, Secret, SecretsProvider, encryption::aes::AesGcmEncryptor,
-    key_wrapper::local::LocalKeyWrapper,
-};
+use haste_encryption::{Encryptor as _, Secret, SecretsProvider, encryption::aes::AesGcmEncryptor};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_jwt::TenantId;
 use haste_migrations::repository::{Context, migrate, migrator};
 use haste_repository::{pg::PGConnection, tenant_secret::TenantSecretKind::MfaTotp};
 use haste_server::{
     config::{SecurityConfig, ServerConfig},
-    tenant_keys::TenantKeys,
+    services,
     tenant_secrets::TenantSecrets,
 };
 use sqlx::PgPool;
@@ -48,28 +45,24 @@ impl SecretsProvider for StaticSecrets {
 }
 
 /// What `admin migrate repo` gives the steps, with `security.aes_key` set to
-/// `aes_key`.
+/// `aes_key` and the keys read from [`StaticSecrets`].
 fn context(pool: &PgPool, aes_key: Option<&str>) -> Context {
-    let secret_provider: Arc<dyn SecretsProvider + Send + Sync> = Arc::new(StaticSecrets);
-    let wrapper = aes_key.map(|name| {
-        Arc::new(LocalKeyWrapper::new(
-            secret_provider.clone(),
-            name.to_string(),
-        )) as Arc<dyn haste_encryption::KeyWrapper>
+    let config = Arc::new(ServerConfig {
+        security: SecurityConfig {
+            aes_key: aes_key.map(str::to_string),
+            ..SecurityConfig::default()
+        },
+        ..ServerConfig::default()
     });
+    let secret_provider: Arc<dyn SecretsProvider + Send + Sync> = Arc::new(StaticSecrets);
     Context {
-        config: Arc::new(ServerConfig {
-            security: SecurityConfig {
-                aes_key: aes_key.map(str::to_string),
-                ..SecurityConfig::default()
-            },
-            ..ServerConfig::default()
-        }),
-        tenant_keys: Arc::new(TenantKeys::new(
+        tenant_keys: services::tenant_keys(
+            &config,
+            &secret_provider,
             Arc::new(PGConnection::pool(pool.clone())),
-            wrapper,
-        )),
+        ),
         secret_provider,
+        config,
     }
 }
 
@@ -289,11 +282,13 @@ async fn a_credential_deleted_as_the_copy_starts_leaves_no_secret(pool: PgPool) 
 }
 
 /// A new database has nothing to copy: all of the repository's migrations
-/// run, once, without the key.
+/// run, once, without the key. The context is the one `admin migrate repo`
+/// builds, for a configuration that sets no `security.aes_key`.
 #[sqlx::test(migrations = false)]
 async fn a_new_database_migrates_without_the_key(pool: PgPool) {
-    migrate(&pool, &context(&pool, None)).await.unwrap();
-    migrate(&pool, &context(&pool, None)).await.unwrap();
+    let context = Context::new(Arc::new(ServerConfig::default()), &pool).unwrap();
+    migrate(&pool, &context).await.unwrap();
+    migrate(&pool, &context).await.unwrap();
 
     let applied: Vec<i64> =
         sqlx::query_scalar("SELECT version FROM _sqlx_migrations WHERE success ORDER BY version")

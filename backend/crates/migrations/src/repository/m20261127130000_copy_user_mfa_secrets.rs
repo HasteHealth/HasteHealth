@@ -3,39 +3,28 @@
 //! (`tenant_secret`), encrypted under the key of the credential's tenant.
 //!
 //! Before the secret store, a credential's secret was in its row, encrypted
-//! with the key `security.aes_key` names. The row keeps its copy, which a
-//! server from before the secret store goes on reading. A secret that key
-//! does not decrypt is logged and left in its row: nothing else can read it
-//! either. Nothing is asked of the key when there is nothing to copy, as on a
-//! new database.
+//! with the key `security.aes_key` names, so that key is what reads it here.
+//! The row keeps its copy, which a server from before the secret store goes
+//! on reading. A secret that key does not decrypt is logged and left in its
+//! row: nothing else can read it either. Nothing is asked of the key when
+//! there is nothing to copy, as on a new database.
 
 use haste_encryption::{
     Encryptor as _, encryption::aes::AesGcmEncryptor, traits::EncryptionResult,
 };
-use haste_fhir_operation_error::{OperationOutcomeError, derive::OperationOutcomeError};
+use haste_fhir_operation_error::OperationOutcomeError;
 use haste_jwt::TenantId;
 use haste_repository::tenant_secret::TenantSecretKind;
 use haste_server::tenant_secrets;
 use sqlx::PgConnection;
 
 use super::Context;
-use crate::StepFuture;
+use crate::{StepFuture, failed};
 
 const KIND: TenantSecretKind = TenantSecretKind::MfaTotp;
 
-#[derive(OperationOutcomeError, Debug)]
-enum CopyError {
-    #[fatal(
-        code = "exception",
-        diagnostic = "Failed to copy MFA secrets to the secret store: {arg0}"
-    )]
-    Database(#[from] sqlx::Error),
-    #[fatal(
-        code = "exception",
-        diagnostic = "MFA secrets are to be copied to the secret store, and the key `security.aes_key` names, which decrypts them, is not available: {arg0}"
-    )]
-    KeyNotAvailable(String),
-}
+const COPY_FAILED: &str = "Failed to copy MFA secrets to the secret store";
+const KEY_NOT_AVAILABLE: &str = "MFA secrets are to be copied to the secret store, and the key `security.aes_key` names, which decrypts them, is not available";
 
 /// A credential whose secret is in its own row only.
 #[derive(sqlx::FromRow)]
@@ -84,45 +73,45 @@ async fn copy_secrets(
         .bind(KIND.as_str())
         .fetch_all(&mut *connection)
         .await
-        .map_err(CopyError::from)?;
+        .map_err(|error| failed(COPY_FAILED, error))?;
     if credentials.is_empty() {
         return Ok(());
     }
 
     let old_key = old_key(context).await?;
     let (mut copied, mut unreadable) = (0_usize, 0_usize);
-    for Credential {
-        tenant,
-        id,
-        secret_nonce,
-        secret_ciphertext,
-    } in credentials
-    {
+    for credential in credentials {
         let Ok(secret) = old_key.decrypt(&EncryptionResult {
-            nonce: secret_nonce,
-            ciphertext: secret_ciphertext,
+            nonce: credential.secret_nonce,
+            ciphertext: credential.secret_ciphertext,
         }) else {
             unreadable += 1;
             tracing::warn!(
-                tenant = %tenant,
-                credential = %id,
+                tenant = %credential.tenant,
+                credential = %credential.id,
                 "The key `security.aes_key` names does not decrypt an MFA secret. It stays in its credential's row."
             );
             continue;
         };
 
-        let stored =
-            tenant_secrets::encrypt(&context.tenant_keys, &tenant, KIND, &id, &secret).await?;
+        let stored = tenant_secrets::encrypt(
+            &context.tenant_keys,
+            &credential.tenant,
+            KIND,
+            &credential.id,
+            &secret,
+        )
+        .await?;
         sqlx::query(STORE)
-            .bind(tenant.as_ref())
+            .bind(credential.tenant.as_ref())
             .bind(KIND.as_str())
-            .bind(&id)
+            .bind(&credential.id)
             .bind(stored.ciphertext)
             .bind(stored.nonce)
             .bind(stored.key_version)
             .execute(&mut *connection)
             .await
-            .map_err(CopyError::from)?;
+            .map_err(|error| failed(COPY_FAILED, error))?;
         copied += 1;
     }
 
@@ -136,19 +125,13 @@ async fn copy_secrets(
 
 /// The key `security.aes_key` names, which encrypted the secrets in the rows.
 async fn old_key(context: &Context) -> Result<AesGcmEncryptor, OperationOutcomeError> {
-    let not_available =
-        |reason: String| -> OperationOutcomeError { CopyError::KeyNotAvailable(reason).into() };
-
-    let name = context
-        .config
-        .security
-        .aes_key
-        .as_deref()
-        .ok_or_else(|| not_available("`security.aes_key` is not set".to_string()))?;
+    let Some(name) = context.config.security.aes_key.as_deref() else {
+        return Err(failed(KEY_NOT_AVAILABLE, "`security.aes_key` is not set"));
+    };
     let key = context
         .secret_provider
         .get_secret(name)
         .await
-        .map_err(|error| not_available(error.to_string()))?;
-    AesGcmEncryptor::new(key.expose_bytes()).map_err(|error| not_available(error.to_string()))
+        .map_err(|error| failed(KEY_NOT_AVAILABLE, error))?;
+    AesGcmEncryptor::new(key.expose_bytes()).map_err(|error| failed(KEY_NOT_AVAILABLE, error))
 }
