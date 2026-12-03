@@ -27,6 +27,23 @@ runtime (which is how the Docker image is configured without a rebuild). The
 client id defaults to `admin-app`, the OIDC client the server registers for this
 app; its redirect target is the server's `admin_app_redirect_uri` setting.
 
+## Theme
+
+The app is light until the user chooses otherwise: the toggle in the header
+switches between light and dark, and **Settings → Appearance** also offers
+"System", which follows the operating system. The preference is kept in
+`localStorage` under `hastehealth-theme-preference` by
+[`src/theme/ThemeProvider.tsx`](./src/theme/ThemeProvider.tsx), which sets
+`data-theme` on `<html>`. A script in [`index.html`](./index.html) sets the same
+attribute before the first paint, so a reload does not flash the other theme;
+keep its key and default in step with the provider.
+
+The views are styled with the colour roles of `@haste-health/components`
+(`bg-surface`, `text-ink-muted`, `border-line`; see that package's README), so
+they follow the theme and any override of the `--hh-color-*` properties. Where no
+role fits (status colours, warnings) a view keeps a palette colour and gives it
+a `dark:` variant.
+
 ## Deployment
 
 The app is served from Cloudflare Workers as static assets ([`wrangler.jsonc`](./wrangler.jsonc),
