@@ -1,0 +1,411 @@
+{
+    "id": "access-control-policy-matrix-enforcement",
+    "url": "https://haste.health/fhir/TestScript/access-control-policy-matrix-enforcement",
+    "name": "Access Control Policy Matrix Enforcement",
+    "title": "Policy matrix: what the member may do",
+    "status": "active",
+    "description": "Run as the policy-matrix member. Observation create, read, search and update are permitted and so are Patient read and history; delete, a type the policy does not name and a search across all types are forbidden.",
+    "resourceType": "TestScript",
+    "contained": [
+        {
+            "id": "pm-new-observation",
+            "resourceType": "Observation",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "policy-matrix"
+                    }
+                ]
+            },
+            "status": "final",
+            "code": {
+                "text": "Created by the policy matrix test"
+            }
+        },
+        {
+            "id": "pm-new-patient",
+            "resourceType": "Patient",
+            "name": [
+                {
+                    "family": "Denied",
+                    "given": [
+                        "Create"
+                    ]
+                }
+            ]
+        },
+        {
+            "id": "pm-patient",
+            "resourceType": "Patient",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "policy-matrix"
+                    }
+                ]
+            }
+        },
+        {
+            "id": "pm-observation",
+            "resourceType": "Observation",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "policy-matrix"
+                    }
+                ]
+            },
+            "status": "final",
+            "code": {
+                "text": "Policy matrix"
+            }
+        },
+        {
+            "id": "pm-observation-delete",
+            "resourceType": "Observation",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "policy-matrix"
+                    }
+                ]
+            },
+            "status": "final",
+            "code": {
+                "text": "Policy matrix delete target"
+            }
+        },
+        {
+            "id": "pm-basic",
+            "resourceType": "Basic",
+            "code": {
+                "text": "Policy matrix unconfigured type"
+            }
+        }
+    ],
+    "fixture": [
+        {
+            "id": "fixture-pm-new-observation",
+            "resource": {
+                "reference": "#pm-new-observation"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-pm-new-patient",
+            "resource": {
+                "reference": "#pm-new-patient"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-pm-patient",
+            "resource": {
+                "reference": "#pm-patient"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-pm-observation",
+            "resource": {
+                "reference": "#pm-observation"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-pm-observation-delete",
+            "resource": {
+                "reference": "#pm-observation-delete"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-pm-basic",
+            "resource": {
+                "reference": "#pm-basic"
+            },
+            "autocreate": false,
+            "autodelete": false
+        }
+    ],
+    "test": [
+        {
+            "id": "01-create-observation-allowed",
+            "name": "Observation create is granted by the matrix",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "create"
+                        },
+                        "resource": "Observation",
+                        "sourceId": "fixture-pm-new-observation",
+                        "encodeRequestUrl": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "The created Observation is returned",
+                        "resource": "Observation",
+                        "warningOnly": false
+                    }
+                }
+            ]
+        },
+        {
+            "id": "02-read-observation-allowed",
+            "name": "Observation read is granted by the matrix",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "read"
+                        },
+                        "resource": "Observation",
+                        "targetId": "fixture-pm-observation",
+                        "encodeRequestUrl": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "Observation/pm-observation is returned",
+                        "expression": "Observation.id = 'pm-observation'",
+                        "value": "true",
+                        "warningOnly": false
+                    }
+                }
+            ]
+        },
+        {
+            "id": "03-search-observation-allowed",
+            "name": "Observation search is granted by the matrix",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "search"
+                        },
+                        "resource": "Observation",
+                        "params": "_tag=policy-matrix",
+                        "encodeRequestUrl": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "The search returns at least one Observation",
+                        "expression": "Bundle.entry.resource.ofType(Observation).exists()",
+                        "value": "true",
+                        "warningOnly": false
+                    }
+                }
+            ]
+        },
+        {
+            "id": "04-update-observation-allowed",
+            "name": "Observation update is granted by the matrix",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "update"
+                        },
+                        "resource": "Observation",
+                        "targetId": "fixture-pm-observation",
+                        "sourceId": "fixture-pm-observation",
+                        "encodeRequestUrl": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "The updated Observation is returned",
+                        "resource": "Observation",
+                        "warningOnly": false
+                    }
+                }
+            ]
+        },
+        {
+            "id": "05-delete-observation-denied",
+            "name": "Observation delete is not granted by the matrix",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "delete"
+                        },
+                        "resource": "Observation",
+                        "targetId": "fixture-pm-observation-delete",
+                        "encodeRequestUrl": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "The delete is forbidden",
+                        "expression": "OperationOutcome.issue.where(code = 'forbidden').exists()",
+                        "value": "true",
+                        "warningOnly": false
+                    }
+                }
+            ]
+        },
+        {
+            "id": "06-read-basic-denied",
+            "name": "An unconfigured type is forbidden",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "read"
+                        },
+                        "resource": "Basic",
+                        "targetId": "fixture-pm-basic",
+                        "encodeRequestUrl": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "The Basic read is forbidden",
+                        "expression": "OperationOutcome.issue.where(code = 'forbidden').exists()",
+                        "value": "true",
+                        "warningOnly": false
+                    }
+                }
+            ]
+        },
+        {
+            "id": "07-create-patient-denied",
+            "name": "Patient write is not granted by the matrix",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "create"
+                        },
+                        "resource": "Patient",
+                        "sourceId": "fixture-pm-new-patient",
+                        "encodeRequestUrl": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "The create is forbidden",
+                        "expression": "OperationOutcome.issue.where(code = 'forbidden').exists()",
+                        "value": "true",
+                        "warningOnly": false
+                    }
+                }
+            ]
+        },
+        {
+            "id": "08-read-patient-allowed",
+            "name": "Patient read is granted by the matrix",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "read"
+                        },
+                        "resource": "Patient",
+                        "targetId": "fixture-pm-patient",
+                        "encodeRequestUrl": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "Patient/pm-patient is returned",
+                        "expression": "Patient.id = 'pm-patient'",
+                        "value": "true",
+                        "warningOnly": false
+                    }
+                }
+            ]
+        },
+        {
+            "id": "09-history-patient-allowed",
+            "name": "Patient history is granted by the matrix's read",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "history"
+                        },
+                        "resource": "Patient",
+                        "targetId": "fixture-pm-patient",
+                        "encodeRequestUrl": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "The history of Patient/pm-patient is returned",
+                        "expression": "Bundle.type = 'history'",
+                        "value": "true",
+                        "warningOnly": false
+                    }
+                }
+            ]
+        },
+        {
+            "id": "10-history-basic-denied",
+            "name": "History of an unconfigured type is forbidden",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "history"
+                        },
+                        "resource": "Basic",
+                        "targetId": "fixture-pm-basic",
+                        "encodeRequestUrl": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "The Basic history is forbidden",
+                        "expression": "OperationOutcome.issue.where(code = 'forbidden').exists()",
+                        "value": "true",
+                        "warningOnly": false
+                    }
+                }
+            ]
+        },
+        {
+            "id": "11-system-search-denied",
+            "name": "A search across all types is not granted by the matrix",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "search"
+                        },
+                        "params": "_id=pm-patient",
+                        "encodeRequestUrl": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "The search is forbidden",
+                        "expression": "OperationOutcome.issue.where(code = 'forbidden').exists()",
+                        "value": "true",
+                        "warningOnly": false
+                    }
+                }
+            ]
+        }
+    ]
+}

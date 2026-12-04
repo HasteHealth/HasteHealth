@@ -3,7 +3,7 @@
  * than the required elements.
  *
  * Without a template the create form starts from the type's StructureDefinition,
- * which is right for most types but leaves these two with nothing to show.
+ * which is right for most types but leaves these with nothing to show.
  */
 import {
   OperationDefinition,
@@ -11,6 +11,7 @@ import {
 } from "@haste-health/fhir-types/r4/types";
 
 import { withCode } from "./OperationDefinition";
+import { RULE_ENGINE } from "./AccessPolicyV2/matrix";
 
 const DEFAULT_OPERATION_CODE = `interface Context {
   request: {
@@ -102,8 +103,18 @@ function newViewDefinition(): Resource {
   } as unknown as Resource;
 }
 
+/** A new policy: run by the rule engine, with no rules yet. */
+function newAccessPolicy(): Resource {
+  return {
+    resourceType: "AccessPolicyV2",
+    name: "New access policy",
+    engine: RULE_ENGINE,
+  } as unknown as Resource;
+}
+
 /** Templates by resource type. Add an entry to give a type a starting point. */
 const TEMPLATES: Record<string, () => Resource> = {
+  AccessPolicyV2: newAccessPolicy,
   OperationDefinition: newOperation,
   ViewDefinition: newViewDefinition,
 };
