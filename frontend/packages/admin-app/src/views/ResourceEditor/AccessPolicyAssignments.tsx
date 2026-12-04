@@ -91,7 +91,7 @@ function AssignmentTarget({
     <div className="flex min-w-0 flex-col gap-0.5">
       {resourceType && resourceId ? (
         <Link
-          className="truncate font-medium text-brand-600 hover:text-brand-700 hover:underline"
+          className="truncate font-medium text-brand-600 dark:text-brand-400 hover:text-brand-700 dark:hover:text-brand-300 hover:underline"
           to={generatePath("/r/:resourceType/:id", {
             resourceType,
             id: resourceId,
@@ -105,7 +105,7 @@ function AssignmentTarget({
       )}
       {name && (
         <span
-          className="truncate text-xs text-slate-500"
+          className="truncate text-xs text-ink-muted"
           title={reference.reference}
         >
           {reference.reference}
@@ -114,7 +114,7 @@ function AssignmentTarget({
       {reference.reference &&
         reference.reference in resolved &&
         target === undefined && (
-          <span className="text-xs text-red-600">Not found</span>
+          <span className="text-xs text-error">Not found</span>
         )}
     </div>
   );
@@ -129,7 +129,7 @@ function AddAssignment({
   const [link, setLink] = useState<Reference | undefined>();
 
   return (
-    <div className="flex flex-wrap items-end gap-2 rounded-md border border-slate-200 p-3">
+    <div className="flex flex-wrap items-end gap-2 rounded-md border border-line p-3">
       <div className="flex-1 min-w-48">
         <FHIRReferenceEditable
           label="Assign to (Membership, ClientApplication or OperationDefinition)"
@@ -414,7 +414,7 @@ export default function AccessPolicyAssignments({
 
   if (!policyReference) {
     return (
-      <div className="rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-600">
+      <div className="rounded-md border border-line bg-surface-muted px-3 py-2 text-sm text-ink-body">
         Create the access policy first, then assign it here.
       </div>
     );
@@ -422,7 +422,7 @@ export default function AccessPolicyAssignments({
 
   return (
     <div className="space-y-3">
-      <div className="rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-600">
+      <div className="rounded-md border border-line bg-surface-muted px-3 py-2 text-sm text-ink-body">
         This policy applies to the memberships, client applications and
         operations below. Each is an{" "}
         <span className="font-mono">AccessPolicyV2Assignment</span>; changes
@@ -432,7 +432,7 @@ export default function AccessPolicyAssignments({
       <AddAssignment onAdd={addAssignment} />
 
       {syncing && (
-        <div className="flex items-center gap-2 text-xs text-slate-500">
+        <div className="flex items-center gap-2 text-xs text-ink-muted">
           <Loading className="w-4 h-4" />
           <span>Updating list…</span>
         </div>
@@ -444,7 +444,7 @@ export default function AccessPolicyAssignments({
         </div>
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full border-collapse text-left text-sm text-slate-600">
+          <table className="w-full border-collapse text-left text-sm text-ink-body">
             <thead className="border-b text-xs font-medium">
               <tr>
                 <th className="whitespace-nowrap px-4 py-2">Type</th>
@@ -458,7 +458,7 @@ export default function AccessPolicyAssignments({
                 <tr>
                   <td
                     colSpan={4}
-                    className="px-4 py-6 text-center text-slate-500"
+                    className="px-4 py-6 text-center text-ink-muted"
                   >
                     Not assigned to anything yet.
                   </td>
@@ -498,7 +498,7 @@ export default function AccessPolicyAssignments({
                     <Button
                       buttonType="secondary"
                       buttonSize="small"
-                      className="!text-red-600"
+                      className="!text-error"
                       onClick={(e) => {
                         e.preventDefault();
                         removeAssignment(assignment);
@@ -512,7 +512,7 @@ export default function AccessPolicyAssignments({
               {legacyTargets.map((target, index) => (
                 <tr
                   key={`legacy-${target.link.reference}-${index}`}
-                  className="border-b bg-yellow-50"
+                  className="border-b bg-yellow-50 dark:bg-yellow-500/10"
                 >
                   <td className="px-4 py-3 align-middle">
                     <AssignmentType reference={target.link} />
@@ -528,7 +528,7 @@ export default function AccessPolicyAssignments({
                       </Tag>
                     </div>
                   </td>
-                  <td className="px-4 py-3 text-xs text-slate-500 align-middle">
+                  <td className="px-4 py-3 text-xs text-ink-muted align-middle">
                     Set in <span className="font-mono">target.link</span> on the
                     policy.
                   </td>

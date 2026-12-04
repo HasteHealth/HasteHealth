@@ -1,12 +1,16 @@
 import {
   CheckCircleIcon,
   ClipboardDocumentIcon,
+  ComputerDesktopIcon,
   ExclamationTriangleIcon,
   LockClosedIcon,
+  MoonIcon,
   ShieldCheckIcon,
+  SunIcon,
   UserCircleIcon,
   XMarkIcon,
 } from "@heroicons/react/24/outline";
+import classNames from "classnames";
 import { useAtomValue } from "jotai";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 
@@ -39,6 +43,7 @@ import { IDTokenPayload } from "@haste-health/jwt/types";
 import { VITE_FHIR_BASE_URL } from "../../config";
 import { getClient } from "../../db/client";
 import { getEndpointMetadata } from "../../db/endpointMeta";
+import { ThemePreference, useTheme } from "../../theme/ThemeProvider";
 import { getErrorMessage } from "../../utilities";
 
 type SettingsProps = {
@@ -79,13 +84,13 @@ function MetricCard({
   icon: React.ReactNode;
 }>) {
   return (
-    <div className="rounded-lg border border-slate-200 bg-white p-4 shadow-xs">
-      <div className="flex items-center justify-between text-slate-500">
+    <div className="rounded-lg border border-line bg-surface p-4 shadow-xs">
+      <div className="flex items-center justify-between text-ink-muted">
         <span className="text-sm font-medium">{title}</span>
         <span className="h-5 w-5">{icon}</span>
       </div>
-      <div className="mt-2 text-2xl font-semibold text-slate-900">{value}</div>
-      <div className="mt-1 text-xs text-slate-500">{detail}</div>
+      <div className="mt-2 text-2xl font-semibold text-ink">{value}</div>
+      <div className="mt-1 text-xs text-ink-muted">{detail}</div>
     </div>
   );
 }
@@ -102,16 +107,61 @@ function SectionCard({
   action?: React.ReactNode;
 }>) {
   return (
-    <section className="rounded-lg border border-slate-200 bg-white p-5 shadow-xs">
+    <section className="rounded-lg border border-line bg-surface p-5 shadow-xs">
       <div className="mb-4 flex items-start justify-between gap-3">
         <div>
-          <h2 className="text-lg font-semibold text-slate-900">{title}</h2>
-          <p className="mt-1 text-sm text-slate-500">{description}</p>
+          <h2 className="text-lg font-semibold text-ink">{title}</h2>
+          <p className="mt-1 text-sm text-ink-muted">{description}</p>
         </div>
         {action}
       </div>
       {children}
     </section>
+  );
+}
+
+const THEME_OPTIONS: {
+  value: ThemePreference;
+  label: string;
+  Icon: typeof SunIcon;
+}[] = [
+  { value: "light", label: "Light", Icon: SunIcon },
+  { value: "dark", label: "Dark", Icon: MoonIcon },
+  { value: "system", label: "System", Icon: ComputerDesktopIcon },
+];
+
+/**
+ * The theme preference. The toggle in the header switches between light and
+ * dark; this is also where "System" (follow the operating system) is chosen.
+ */
+function Appearance() {
+  const { preference, setThemePreference } = useTheme();
+
+  return (
+    <SectionCard
+      title="Appearance"
+      description="The theme this browser shows the app in. System follows your operating system."
+    >
+      <div className="flex flex-wrap gap-2">
+        {THEME_OPTIONS.map(({ value, label, Icon }) => (
+          <button
+            key={value}
+            aria-pressed={preference === value}
+            className={classNames(
+              "inline-flex items-center gap-2 rounded-md border px-3 py-1.5 text-sm font-medium",
+              preference === value
+                ? "border-primary bg-primary-soft text-brand-800 dark:text-brand-200"
+                : "border-line-strong text-ink-body hover:bg-surface-muted",
+            )}
+            onClick={() => setThemePreference(value)}
+            type="button"
+          >
+            <Icon className="h-4 w-4" aria-hidden="true" />
+            {label}
+          </button>
+        ))}
+      </div>
+    </SectionCard>
   );
 }
 
@@ -124,19 +174,19 @@ function CopyField({
 }>) {
   return (
     <div className="space-y-1 w-full ">
-      <label className="text-xs font-medium uppercase tracking-wide text-slate-500">
+      <label className="text-xs font-medium uppercase tracking-wide text-ink-muted">
         {label}
       </label>
       <button
-        className="flex  w-full items-center justify-between gap-3 rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-left hover:bg-slate-100"
+        className="flex  w-full items-center justify-between gap-3 rounded-md border border-line bg-surface-muted px-3 py-2 text-left hover:bg-slate-100 dark:hover:bg-line-strong"
         onClick={() => {
           copyToClipboard(value);
         }}
       >
-        <span className="block truncate text-sm text-slate-800">
+        <span className="block truncate text-sm text-ink">
           {value ?? "Not available"}
         </span>
-        <ClipboardDocumentIcon className="h-4 w-4 shrink-0 text-slate-500" />
+        <ClipboardDocumentIcon className="h-4 w-4 shrink-0 text-ink-muted" />
       </button>
     </div>
   );
@@ -305,7 +355,7 @@ function TenantBranding({ isOwner }: Readonly<{ isOwner: boolean }>) {
       }
     >
       {loadingBranding ? (
-        <div className="flex items-center gap-2 py-4 text-sm text-slate-500">
+        <div className="flex items-center gap-2 py-4 text-sm text-ink-muted">
           <Loading />
           <span>Loading tenant branding...</span>
         </div>
@@ -313,7 +363,7 @@ function TenantBranding({ isOwner }: Readonly<{ isOwner: boolean }>) {
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
           <div className="flex flex-col items-center gap-2">
             <div className="relative h-24 w-24">
-              <div className="flex h-24 w-24 items-center justify-center overflow-hidden rounded-md border border-slate-200 bg-slate-50">
+              <div className="flex h-24 w-24 items-center justify-center overflow-hidden rounded-md border border-line bg-surface-muted">
                 {displayedLogoUrl && (
                   <img
                     src={displayedLogoUrl}
@@ -326,14 +376,14 @@ function TenantBranding({ isOwner }: Readonly<{ isOwner: boolean }>) {
                 <button
                   type="button"
                   aria-label="Clear logo"
-                  className="absolute -top-2 -right-2 flex h-6 w-6 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-500 shadow-xs hover:text-slate-700"
+                  className="absolute -top-2 -right-2 flex h-6 w-6 items-center justify-center rounded-full border border-line bg-surface text-ink-muted shadow-xs hover:text-ink-body"
                   onClick={clearLogo}
                 >
                   <XMarkIcon className="h-4 w-4" />
                 </button>
               )}
             </div>
-            <span className="text-xs text-slate-500">{logoStatusLabel}</span>
+            <span className="text-xs text-ink-muted">{logoStatusLabel}</span>
           </div>
 
           {isOwner ? (
@@ -348,7 +398,7 @@ function TenantBranding({ isOwner }: Readonly<{ isOwner: boolean }>) {
                     <button
                       type="button"
                       aria-label="Clear display name"
-                      className="text-slate-400 hover:text-slate-600"
+                      className="text-ink-subtle hover:text-ink-body"
                       onClick={clearName}
                     >
                       <XMarkIcon className="h-4 w-4" />
@@ -365,7 +415,7 @@ function TenantBranding({ isOwner }: Readonly<{ isOwner: boolean }>) {
                 issues={logoIssues}
                 onChange={(e) => selectLogoFile(e.target.files?.[0])}
               />
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-ink-muted">
                 Logo must be a square PNG image; it will be resized to 150x150.
               </p>
 
@@ -381,10 +431,10 @@ function TenantBranding({ isOwner }: Readonly<{ isOwner: boolean }>) {
             </div>
           ) : (
             <div className="flex flex-1 flex-col gap-1">
-              <span className="text-sm font-medium text-slate-700">
+              <span className="text-sm font-medium text-ink-body">
                 {tenantName || "No display name set"}
               </span>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-ink-muted">
                 Only tenant owners can update branding.
               </p>
             </div>
@@ -538,11 +588,12 @@ function SettingsContent({ user, scope }: Readonly<SettingsProps>) {
 
   return (
     <div className="flex w-full flex-col gap-6 overflow-y-auto">
-      <header className="rounded-lg border border-slate-200 bg-white p-5 shadow-xs">
+      <header className="rounded-lg border border-line bg-surface p-5 shadow-xs">
         <div className="space-y-1">
-          <h1 className="text-2xl font-semibold text-slate-900">Settings</h1>
-          <p className="text-sm text-slate-500">
-            Manage identity, endpoints, app authorizations, and active sessions.
+          <h1 className="text-2xl font-semibold text-ink">Settings</h1>
+          <p className="text-sm text-ink-muted">
+            Manage identity, endpoints, app authorizations, active sessions, and
+            appearance.
           </p>
         </div>
       </header>
@@ -615,7 +666,7 @@ function SettingsContent({ user, scope }: Readonly<SettingsProps>) {
             target="_blank"
             rel="noreferrer"
             aria-disabled={!mfaAdminUrl}
-            className="inline-flex items-center gap-2 rounded-md border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 aria-disabled:pointer-events-none aria-disabled:opacity-50"
+            className="inline-flex items-center gap-2 rounded-md border border-line-strong px-3 py-1.5 text-sm font-medium text-ink-body hover:bg-surface-muted aria-disabled:pointer-events-none aria-disabled:opacity-50"
           >
             <LockClosedIcon className="h-4 w-4" />
             Manage MFA
@@ -659,7 +710,7 @@ function SettingsContent({ user, scope }: Readonly<SettingsProps>) {
           description="Apps currently authorized to access this project."
           action={
             <button
-              className="rounded-md border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+              className="rounded-md border border-line-strong px-3 py-1.5 text-xs font-medium text-ink-body hover:bg-surface-muted"
               onClick={loadScopes}
             >
               Refresh
@@ -667,7 +718,7 @@ function SettingsContent({ user, scope }: Readonly<SettingsProps>) {
           }
         >
           {loadingScopes ? (
-            <div className="flex items-center gap-2 py-4 text-sm text-slate-500">
+            <div className="flex items-center gap-2 py-4 text-sm text-ink-muted">
               <Loading />
               <span>Loading authorized apps...</span>
             </div>
@@ -701,7 +752,7 @@ function SettingsContent({ user, scope }: Readonly<SettingsProps>) {
                     const scope = data[0] as ScopeRecord;
                     return (
                       <button
-                        className="font-semibold text-red-600 hover:text-red-700"
+                        className="font-semibold text-error hover:text-red-700 dark:hover:text-red-300"
                         onClick={() => {
                           revokeScope(scope.client_id);
                         }}
@@ -723,7 +774,7 @@ function SettingsContent({ user, scope }: Readonly<SettingsProps>) {
         description="Refresh tokens currently issued to clients. Revoke sessions that should no longer have access."
         action={
           <button
-            className="rounded-md border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+            className="rounded-md border border-line-strong px-3 py-1.5 text-xs font-medium text-ink-body hover:bg-surface-muted"
             onClick={loadRefreshTokens}
           >
             Refresh
@@ -731,7 +782,7 @@ function SettingsContent({ user, scope }: Readonly<SettingsProps>) {
         }
       >
         {loadingRefreshTokens ? (
-          <div className="flex items-center gap-2 py-4 text-sm text-slate-500">
+          <div className="flex items-center gap-2 py-4 text-sm text-ink-muted">
             <Loading />
             <span>Loading active sessions...</span>
           </div>
@@ -765,7 +816,7 @@ function SettingsContent({ user, scope }: Readonly<SettingsProps>) {
                   const refreshToken = data[0] as RefreshTokenRecord;
                   return (
                     <button
-                      className="font-semibold text-red-600 hover:text-red-700"
+                      className="font-semibold text-error hover:text-red-700 dark:hover:text-red-300"
                       onClick={() => {
                         revokeRefreshToken(
                           refreshToken.client_id,
@@ -783,6 +834,8 @@ function SettingsContent({ user, scope }: Readonly<SettingsProps>) {
           />
         )}
       </SectionCard>
+
+      <Appearance />
     </div>
   );
 }

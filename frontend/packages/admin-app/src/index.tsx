@@ -57,6 +57,8 @@ import SystemResources from "./views/System";
 import { ProjectInformation } from "@haste-health/generated-ops/r4";
 import { R4 } from "@haste-health/fhir-types/versions";
 import { AppLogo } from "./components/AppLogo";
+import { ThemeToggle } from "./components/ThemeToggle";
+import { ThemeProvider } from "./theme/ThemeProvider";
 
 import "@haste-health/components/dist/index.css";
 import "./index.css";
@@ -76,7 +78,7 @@ function LoginWrapper() {
       ) : hasteHealth.error ? (
         <div className="h-screen flex">
           <div className="flex-1 flex items-center justify-center">
-            <div className="p-4 bg-red-100 text-red-800 border border-red-400 rounded-md space-y-2">
+            <div className="p-4 bg-red-100 dark:bg-red-500/15 text-red-800 dark:text-red-300 border border-red-400 dark:border-red-500/30 rounded-md space-y-2">
               <div className="font-bold">
                 {hasteHealth.error.code.split("_").map(capitalize).join(" ")}
               </div>
@@ -183,7 +185,7 @@ function SystemBar() {
   return (
     <div className="flex w-full flex-col overflow-y-auto z-10">
       {/* Quiet, so it does not compete with the create call to action. */}
-      <nav className="mb-6 flex shrink-0 gap-6 border-b border-slate-200">
+      <nav className="mb-6 flex shrink-0 gap-6 border-b border-line">
         {SYSTEM_TABS.map(({ type, label }) => (
           <Link
             key={type}
@@ -191,9 +193,9 @@ function SystemBar() {
             className={classNames(
               "-mb-px border-b-2 px-1 pb-3 text-sm transition-colors",
               {
-                ["border-brand-600 font-semibold text-brand-700"]:
+                ["border-brand-600 font-semibold text-brand-700 dark:text-brand-400"]:
                   params.resourceType === type,
-                ["border-transparent text-slate-500 hover:border-slate-300 hover:text-slate-800"]:
+                ["border-transparent text-ink-muted hover:border-line-strong hover:text-ink"]:
                   params.resourceType !== type,
               },
             )}
@@ -220,12 +222,15 @@ const router =
               element: <EmptyWorkspace />,
             },
             {
-              path: "/",
-              element: <ServiceSetup />,
+              // Outside the service setup, as in the project console below:
+              // the setup renders nothing until sign-in has finished, which
+              // would hide this wrapper's loading screen.
+              id: "login",
+              element: <LoginWrapper />,
               children: [
                 {
-                  id: "login",
-                  element: <LoginWrapper />,
+                  path: "/",
+                  element: <ServiceSetup />,
                   children: [
                     {
                       id: "system-root",
@@ -345,7 +350,7 @@ function Navbar({ showLogo = true }: Readonly<{ showLogo?: boolean }>) {
   const navigate = useNavigate();
 
   return (
-    <div className="px-4 sticky top-0 bg-white border-b z-20 text-sm">
+    <div className="px-4 sticky top-0 bg-surface border-b z-20 text-sm">
       <div className={`flex items-center ${APP_HEADER_HEIGHT_CLASS}`}>
         {showLogo && (
           <AppLogo
@@ -362,11 +367,12 @@ function Navbar({ showLogo = true }: Readonly<{ showLogo?: boolean }>) {
           </div>
           <a
             target="_blank"
-            className="cursor text-slate-500 hover:text-slate-600 hover:underline"
+            className="cursor text-ink-muted hover:text-ink-body hover:underline"
             href="https://haste.health"
           >
             Documentation
           </a>
+          <ThemeToggle />
           <ProfileDropdown
             user={{
               email: hasteHealth.user?.email,
@@ -377,7 +383,7 @@ function Navbar({ showLogo = true }: Readonly<{ showLogo?: boolean }>) {
             <div>
               <div className="mt-2">
                 <button
-                  className="block w-full cursor-pointer px-4 py-2 text-left text-sm hover:bg-brand-200 hover:text-brand-800"
+                  className="block w-full cursor-pointer px-4 py-2 text-left text-sm hover:bg-brand-200 dark:hover:bg-primary-soft hover:text-brand-800 dark:hover:text-brand-200"
                   onClick={() => {
                     navigate(generatePath("/settings", {}));
                   }}
@@ -386,7 +392,7 @@ function Navbar({ showLogo = true }: Readonly<{ showLogo?: boolean }>) {
                   Settings
                 </button>
                 <button
-                  className="block w-full cursor-pointer px-4 py-2 text-left text-sm text-slate-800 hover:bg-brand-200 hover:text-brand-800"
+                  className="block w-full cursor-pointer px-4 py-2 text-left text-sm text-ink hover:bg-brand-200 dark:hover:bg-primary-soft hover:text-brand-800 dark:hover:text-brand-200"
                   onClick={() => {
                     hasteHealth.logout(window.location.origin);
                   }}
@@ -597,11 +603,11 @@ function ProjectRoot() {
     // `w-full` and `min-w-0` because the shell is a flex item inside the
     // login wrapper: without them it is sized by its content and leaves the
     // right of the screen empty.
-    <div className="flex h-screen w-full min-w-0 flex-col overflow-hidden bg-slate-100">
-      <header className="flex h-12 shrink-0 items-center gap-2 border-b border-slate-200 bg-white px-3">
+    <div className="flex h-screen w-full min-w-0 flex-col overflow-hidden bg-background">
+      <header className="flex h-12 shrink-0 items-center gap-2 border-b border-line bg-surface px-3">
         {/* Below `lg` the sidebar is a drawer rather than a column. */}
         <button
-          className="rounded-sm p-1 text-slate-500 hover:bg-slate-100 lg:hidden"
+          className="rounded-sm p-1 text-ink-muted hover:bg-surface-muted lg:hidden"
           onClick={() => setSidebarOpen((open) => !open)}
           title="Toggle navigation"
           type="button"
@@ -614,13 +620,13 @@ function ProjectRoot() {
           onClick={() => go("/")}
         />
         <button
-          className="min-w-0 truncate text-left text-sm font-semibold text-slate-800 hover:underline"
+          className="min-w-0 truncate text-left text-sm font-semibold text-ink hover:underline"
           onClick={() => go("/")}
           type="button"
         >
           {tenantDisplayName}
           {project?.name && (
-            <span className="ml-1 font-normal text-slate-400">
+            <span className="ml-1 font-normal text-ink-subtle">
               / {project.name}
             </span>
           )}
@@ -628,13 +634,14 @@ function ProjectRoot() {
 
         <div className="flex flex-1 justify-end items-center gap-4">
           <a
-            className="hidden text-xs text-slate-500 hover:text-slate-700 hover:underline sm:block"
+            className="hidden text-xs text-ink-muted hover:text-ink-body hover:underline sm:block"
             href="https://haste.health"
             rel="noreferrer"
             target="_blank"
           >
             Docs
           </a>
+          <ThemeToggle />
           <ProfileDropdown
             user={{
               email: hasteHealth.user?.email,
@@ -643,14 +650,14 @@ function ProjectRoot() {
           >
             <div className="mt-2">
               <button
-                className="block w-full cursor-pointer px-4 py-2 text-left text-sm hover:bg-brand-200 hover:text-brand-800"
+                className="block w-full cursor-pointer px-4 py-2 text-left text-sm hover:bg-brand-200 dark:hover:bg-primary-soft hover:text-brand-800 dark:hover:text-brand-200"
                 onClick={() => go("/settings")}
                 type="button"
               >
                 Settings
               </button>
               <button
-                className="block w-full cursor-pointer px-4 py-2 text-left text-sm text-slate-800 hover:bg-brand-200 hover:text-brand-800"
+                className="block w-full cursor-pointer px-4 py-2 text-left text-sm text-ink hover:bg-brand-200 dark:hover:bg-primary-soft hover:text-brand-800 dark:hover:text-brand-200"
                 onClick={() => hasteHealth.logout(window.location.origin)}
                 type="button"
               >
@@ -667,7 +674,7 @@ function ProjectRoot() {
         {sidebarOpen && (
           <div className="fixed inset-0 z-40 flex lg:hidden">
             <div
-              className="absolute inset-0 bg-slate-900/30"
+              className="absolute inset-0 bg-slate-900/30 dark:bg-black/60"
               onClick={() => setSidebarOpen(false)}
             />
             <div className="relative h-full">{sidebar}</div>
@@ -699,7 +706,11 @@ function ProjectRoot() {
 }
 
 function App() {
-  return <RouterProvider router={router} />;
+  return (
+    <ThemeProvider>
+      <RouterProvider router={router} />
+    </ThemeProvider>
+  );
 }
 
 const legacyUrl = legacyHostnameRedirectUrl();

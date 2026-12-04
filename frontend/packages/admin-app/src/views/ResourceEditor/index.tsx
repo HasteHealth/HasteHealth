@@ -107,7 +107,7 @@ function ResourceEditorTabs({
       ? [
           {
             key: "Delete",
-            className: "!text-red-600 hover:bg-red-600 hover:!text-white",
+            className: "!text-error hover:bg-red-600 hover:!text-white",
             label: "Delete",
             onClick: () => {
               const deletePromise = client.delete_instance(
@@ -269,53 +269,53 @@ export default function ResourceEditor() {
 
   return (
     <div className="flex flex-1 flex-col gap-6 overflow-auto">
-      <header className="rounded-lg border border-slate-200 bg-white p-5 shadow-xs">
-        <div className="mb-3 flex flex-wrap items-center gap-1 text-sm text-slate-500">
+      <header className="rounded-lg border border-line bg-surface p-5 shadow-xs">
+        <div className="mb-3 flex flex-wrap items-center gap-1 text-sm text-ink-muted">
           <button
-            className="inline-flex items-center gap-1 rounded-sm px-1 py-0.5 hover:bg-slate-100 hover:text-slate-700"
+            className="inline-flex items-center gap-1 rounded-sm px-1 py-0.5 hover:bg-surface-muted hover:text-ink-body"
             onClick={() => navigate(generatePath("/", {}))}
             type="button"
           >
             <HomeIcon className="h-4 w-4" />
             Home
           </button>
-          <ChevronRightIcon className="h-4 w-4 text-slate-400" />
+          <ChevronRightIcon className="h-4 w-4 text-ink-subtle" />
           <button
-            className="inline-flex items-center gap-1 rounded-sm px-1 py-0.5 hover:bg-slate-100 hover:text-slate-700"
+            className="inline-flex items-center gap-1 rounded-sm px-1 py-0.5 hover:bg-surface-muted hover:text-ink-body"
             onClick={() => navigate("/")}
             type="button"
           >
             Resources
           </button>
-          <ChevronRightIcon className="h-4 w-4 text-slate-400" />
+          <ChevronRightIcon className="h-4 w-4 text-ink-subtle" />
           <button
-            className="rounded-sm px-1 py-0.5 hover:bg-slate-100 hover:text-slate-700"
+            className="rounded-sm px-1 py-0.5 hover:bg-surface-muted hover:text-ink-body"
             onClick={() => navigate(resourceListPath(displayResourceType))}
             type="button"
           >
             {displayResourceType}
           </button>
-          <ChevronRightIcon className="h-4 w-4 text-slate-400" />
-          <span className="rounded-sm bg-slate-100 px-2 py-0.5 font-mono text-xs text-slate-700">
+          <ChevronRightIcon className="h-4 w-4 text-ink-subtle" />
+          <span className="rounded-sm bg-surface-muted px-2 py-0.5 font-mono text-xs text-ink-body ring-1 ring-inset ring-line">
             {displayId}
           </span>
         </div>
 
         <div className="flex items-start justify-between gap-4">
           <div className="space-y-1">
-            <h1 className="text-2xl font-semibold text-slate-900">
+            <h1 className="text-2xl font-semibold text-ink">
               {displayResourceType} Editor
             </h1>
-            <p className="text-sm text-slate-500">
+            <p className="text-sm text-ink-muted">
               {displayId === "new"
                 ? `Create a new ${displayResourceType} and save it to your project.`
                 : `Review and update ${displayResourceType}/${displayId}.`}
             </p>
             <div className="mt-2 flex flex-wrap items-center gap-2">
-              <span className="rounded-md border border-slate-200 bg-slate-50 px-2 py-1 text-xs font-medium text-slate-700">
+              <span className="rounded-md border border-line bg-surface-muted px-2 py-1 text-xs font-medium text-ink-body">
                 Status: {structureDefinition?.status ?? "unknown"}
               </span>
-              <span className="rounded-md border border-slate-200 bg-slate-50 px-2 py-1 text-xs font-medium text-slate-700">
+              <span className="rounded-md border border-line bg-surface-muted px-2 py-1 text-xs font-medium text-ink-body">
                 Version: {structureDefinition?.version ?? "n/a"}
               </span>
             </div>
@@ -340,7 +340,7 @@ export default function ResourceEditor() {
         </div>
       </header>
 
-      <section className="rounded-lg border border-slate-200 bg-white p-4 shadow-xs">
+      <section className="rounded-lg border border-line bg-surface p-4 shadow-xs">
         <ResourceEditorTabs
           onStructureDefinitionChange={setStructureDefinition}
         />

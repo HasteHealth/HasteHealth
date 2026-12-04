@@ -79,7 +79,7 @@ function AppChoices({
   }
   if (!apps.data?.length) {
     return (
-      <p className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
+      <p className="rounded-md border border-amber-200 dark:border-amber-500/30 bg-amber-50 dark:bg-amber-500/10 px-3 py-2 text-sm text-amber-800 dark:text-amber-300">
         No client application has a launch URL. Set <code>launchUri</code> on a
         ClientApplication, and include <code>launch</code> in its scope, to
         launch it from here.
@@ -87,7 +87,7 @@ function AppChoices({
     );
   }
   return (
-    <ul className="max-h-72 divide-y divide-slate-200 overflow-auto rounded-md border border-slate-200">
+    <ul className="max-h-72 divide-y divide-line overflow-auto rounded-md border border-line">
       {apps.data.map((app) => (
         <li key={app.id}>
           <button
@@ -96,16 +96,14 @@ function AppChoices({
             className={classNames(
               "flex w-full flex-col items-start px-3 py-2 text-left",
               {
-                "bg-brand-50": selected === app.id,
-                "hover:bg-slate-50": selected !== app.id,
+                "bg-primary-soft": selected === app.id,
+                "hover:bg-surface-muted": selected !== app.id,
               },
             )}
             onClick={() => onSelect(app.id)}
           >
-            <span className="text-sm font-medium text-slate-900">
-              {app.name}
-            </span>
-            <span className="font-mono text-xs text-slate-500">
+            <span className="text-sm font-medium text-ink">{app.name}</span>
+            <span className="font-mono text-xs text-ink-muted">
               {app.launchUri}
             </span>
           </button>
@@ -179,14 +177,14 @@ function LaunchDialog({
   };
 
   if (typeof subject === "string") {
-    return <p className="text-sm text-slate-600">{subject}</p>;
+    return <p className="text-sm text-ink-body">{subject}</p>;
   }
 
   const chosen = apps.data?.find((app) => app.id === selected);
 
   return (
     <div className="space-y-3">
-      <p className="text-sm text-slate-600">
+      <p className="text-sm text-ink-body">
         Opens the app in a new tab for{" "}
         <span className="font-mono">{subject.patient}</span>
         {subject.encounter && (

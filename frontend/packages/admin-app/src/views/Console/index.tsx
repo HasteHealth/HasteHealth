@@ -66,7 +66,7 @@ function RecentPanel({
     return (
       <aside className="hidden shrink-0 xl:flex">
         <button
-          className="flex flex-col items-center gap-2 rounded-lg border border-slate-200 bg-white px-2 py-3 text-slate-400 hover:bg-slate-50 hover:text-slate-600"
+          className="flex flex-col items-center gap-2 rounded-lg border border-line bg-surface px-2 py-3 text-ink-subtle hover:bg-surface-muted hover:text-ink-body"
           onClick={() => onOpenChange(true)}
           title={`Recent commands${count}`}
           type="button"
@@ -79,15 +79,13 @@ function RecentPanel({
   }
 
   return (
-    <aside className="hidden w-64 shrink-0 flex-col rounded-lg border border-slate-200 bg-white xl:flex">
-      <header className="flex items-center gap-2 border-b border-slate-200 px-3 py-2">
-        <ClockIcon className="h-4 w-4 text-slate-400" />
-        <span className="flex-1 text-sm font-medium text-slate-700">
-          Recent
-        </span>
+    <aside className="hidden w-64 shrink-0 flex-col rounded-lg border border-line bg-surface xl:flex">
+      <header className="flex items-center gap-2 border-b border-line px-3 py-2">
+        <ClockIcon className="h-4 w-4 text-ink-subtle" />
+        <span className="flex-1 text-sm font-medium text-ink-body">Recent</span>
         {entries.length > 0 && (
           <button
-            className="rounded-sm p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+            className="rounded-sm p-1 text-ink-subtle hover:bg-surface-muted hover:text-ink-body"
             onClick={onClear}
             title="Clear"
             type="button"
@@ -96,7 +94,7 @@ function RecentPanel({
           </button>
         )}
         <button
-          className="rounded-sm p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+          className="rounded-sm p-1 text-ink-subtle hover:bg-surface-muted hover:text-ink-body"
           onClick={() => onOpenChange(false)}
           title="Hide"
           type="button"
@@ -105,7 +103,7 @@ function RecentPanel({
         </button>
       </header>
       {entries.length === 0 ? (
-        <p className="px-3 py-4 text-xs text-slate-400">
+        <p className="px-3 py-4 text-xs text-ink-subtle">
           Commands you run appear here.
         </p>
       ) : (
@@ -119,7 +117,7 @@ function RecentPanel({
                 <div
                   className={classNames(
                     "group flex items-center gap-1 px-2 py-1.5 text-xs",
-                    active ? "bg-brand-50" : "hover:bg-slate-50",
+                    active ? "bg-primary-soft" : "hover:bg-surface-muted",
                   )}
                 >
                   <button
@@ -131,17 +129,19 @@ function RecentPanel({
                     <div
                       className={classNames(
                         "truncate font-mono",
-                        active ? "text-brand-800" : "text-slate-700",
+                        active
+                          ? "text-brand-800 dark:text-brand-200"
+                          : "text-ink-body",
                       )}
                     >
                       {label}
                     </div>
-                    <div className="text-[11px] text-slate-400">
+                    <div className="text-[11px] text-ink-subtle">
                       {age(entry.at)}
                     </div>
                   </button>
                   <button
-                    className="invisible rounded-sm p-1 text-slate-400 hover:bg-slate-200 group-hover:visible"
+                    className="invisible rounded-sm p-1 text-ink-subtle hover:bg-line group-hover:visible dark:hover:bg-line-strong"
                     onClick={() => onRemove(entry.command)}
                     title="Remove"
                     type="button"
@@ -163,18 +163,18 @@ function Welcome({
   resourceTypeCount,
 }: Readonly<{ resourceTypeCount: number }>) {
   return (
-    <div className="rounded-lg border border-dashed border-slate-300 bg-white p-6 text-sm text-slate-600">
-      <p className="font-medium text-slate-800">
+    <div className="rounded-lg border border-dashed border-line-strong bg-surface p-6 text-sm text-ink-body">
+      <p className="font-medium text-ink">
         Type a FHIR path above and press Enter.
       </p>
-      <ul className="mt-3 space-y-1 font-mono text-xs text-slate-500">
+      <ul className="mt-3 space-y-1 font-mono text-xs text-ink-muted">
         <li>Patient?name=Smith</li>
         <li>Patient/123</li>
         <li>Observation?subject:Patient.name=Smith</li>
         <li>Patient/_history</li>
         <li>DELETE Patient/123</li>
       </ul>
-      <p className="mt-3 text-xs text-slate-400">
+      <p className="mt-3 text-xs text-ink-subtle">
         {resourceTypeCount} resource types available. Pick a verb on the left of
         the bar to write instead of read.
       </p>
@@ -355,7 +355,7 @@ export default function Console() {
     }
 
     return (
-      <div className="rounded-lg border border-slate-200 bg-white p-4 text-sm text-slate-600">
+      <div className="rounded-lg border border-line bg-surface p-4 text-sm text-ink-body">
         System level operations are not runnable from here yet.
       </div>
     );
@@ -377,7 +377,7 @@ export default function Console() {
       />
 
       <div className="flex min-h-0 w-full flex-1 gap-3">
-        <section className="flex min-w-0 flex-1 flex-col overflow-auto rounded-lg border border-slate-200 bg-white p-3">
+        <section className="flex min-w-0 flex-1 flex-col overflow-auto rounded-lg border border-line bg-surface p-3">
           {body}
         </section>
 

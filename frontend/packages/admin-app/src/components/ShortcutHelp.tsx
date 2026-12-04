@@ -45,34 +45,34 @@ export function ShortcutHelp({
     <dialog
       ref={dialog}
       aria-label="Keyboard shortcuts"
-      className="max-h-[80vh] w-full max-w-md rounded-lg border border-slate-200 bg-white p-0 shadow-xl backdrop:bg-slate-900/30"
+      className="m-auto max-h-[80vh] w-full max-w-md rounded-lg border border-line bg-surface p-0 text-ink-body shadow-xl backdrop:bg-slate-900/30 dark:backdrop:bg-black/60"
       // `onClose` fires for Esc and for `close()`, so the one handler covers
       // every way the dialog goes away.
       onClose={onClose}
     >
       <div className="max-h-[80vh] overflow-auto">
-        <header className="flex items-center border-b border-slate-200 px-4 py-2">
-          <h2 className="flex-1 text-sm font-medium text-slate-800">
+        <header className="flex items-center border-b border-line px-4 py-2">
+          <h2 className="flex-1 text-sm font-medium text-ink">
             Keyboard shortcuts
           </h2>
           <button
-            className="rounded-sm px-2 py-1 text-xs text-slate-500 hover:bg-slate-100"
+            className="rounded-sm px-2 py-1 text-xs text-ink-muted hover:bg-surface-muted"
             onClick={onClose}
             type="button"
           >
             Esc
           </button>
         </header>
-        <ul className="divide-y divide-slate-100">
+        <ul className="divide-y divide-line">
           {shortcuts.map((shortcut) => (
             <li
               key={`${shortcut.key}-${shortcut.mod}-${shortcut.shift}`}
               className="flex items-center gap-3 px-4 py-2"
             >
-              <span className="flex-1 text-sm text-slate-700">
+              <span className="flex-1 text-sm text-ink-body">
                 {shortcut.description}
               </span>
-              <kbd className="shrink-0 rounded-sm border border-slate-300 bg-slate-50 px-1.5 py-0.5 font-mono text-xs text-slate-600">
+              <kbd className="shrink-0 rounded-sm border border-line-strong bg-surface-muted px-1.5 py-0.5 font-mono text-xs text-ink-body">
                 {chord(shortcut)}
               </kbd>
             </li>
