@@ -14,6 +14,7 @@ import {
   MagnifyingGlassIcon,
   PuzzlePieceIcon,
   QuestionMarkCircleIcon,
+  ShieldCheckIcon,
   Squares2X2Icon,
   StarIcon,
   TableCellsIcon,
@@ -58,6 +59,13 @@ const OPERATE_LINKS = [
     path: "/r/OperationDefinition",
     label: "Custom operations",
     Icon: CommandLineIcon,
+  },
+  // Access is granted by AccessPolicyV2 resources, whose own views say what
+  // each permits and who it is assigned to.
+  {
+    path: "/r/AccessPolicyV2",
+    label: "Access policies",
+    Icon: ShieldCheckIcon,
   },
   { path: "/settings", label: "Settings", Icon: Cog6ToothIcon },
 ];

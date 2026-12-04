@@ -1,5 +1,5 @@
 use haste_fhir_client::request::{
-    DeleteRequest, FHIRRequest, InvocationRequest, SearchRequest, UpdateRequest,
+    DeleteRequest, FHIRRequest, HistoryRequest, InvocationRequest, SearchRequest, UpdateRequest,
 };
 use haste_reflect::MetaValue;
 
@@ -62,6 +62,9 @@ impl From<RequestReflection> for FHIRRequest {
     }
 }
 
+/// The resource type a request names, as `%request.resource_type`: absent for a
+/// request made of the whole system (a search or a history across all types, a
+/// batch) and for an operation.
 fn request_resource_type_string(fhir_request: &FHIRRequest) -> Option<String> {
     match fhir_request {
         FHIRRequest::Create(fhircreate_request) => {
@@ -98,6 +101,15 @@ fn request_resource_type_string(fhir_request: &FHIRRequest) -> Option<String> {
             SearchRequest::Type(type_search_request) => {
                 Some(type_search_request.resource_type.as_ref().to_string())
             }
+        },
+        FHIRRequest::History(history_request) => match history_request {
+            HistoryRequest::Instance(instance_history) => {
+                Some(instance_history.resource_type.as_ref().to_string())
+            }
+            HistoryRequest::Type(type_history) => {
+                Some(type_history.resource_type.as_ref().to_string())
+            }
+            HistoryRequest::System(_) => None,
         },
         FHIRRequest::Compartment(compartment_request) => {
             request_resource_type_string(&compartment_request.request)
@@ -159,9 +171,9 @@ fn request_to_level(request: &FHIRRequest) -> &'static str {
             DeleteRequest::System(_) => "system",
         },
         FHIRRequest::History(hl) => match hl {
-            haste_fhir_client::request::HistoryRequest::Instance(_) => "instance",
-            haste_fhir_client::request::HistoryRequest::Type(_) => "type",
-            haste_fhir_client::request::HistoryRequest::System(_) => "system",
+            HistoryRequest::Instance(_) => "instance",
+            HistoryRequest::Type(_) => "type",
+            HistoryRequest::System(_) => "system",
         },
         FHIRRequest::Invocation(invocation_request) => match invocation_request {
             InvocationRequest::Instance(_) => "instance",
@@ -281,5 +293,46 @@ impl MetaValue for RequestReflection {
 
     fn is_many(&self) -> bool {
         false
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use haste_fhir_client::{
+        request::{FHIRHistoryInstanceRequest, FHIRHistorySystemRequest, FHIRHistoryTypeRequest},
+        url::ParsedParameters,
+    };
+    use haste_fhir_model::r4::generated::resources::ResourceType;
+
+    fn resource_type(request: HistoryRequest) -> Option<String> {
+        RequestReflection::from(FHIRRequest::History(request))
+            .1
+            .resource_type
+    }
+
+    #[test]
+    fn the_history_of_an_instance_or_a_type_names_its_resource_type() {
+        let instance = HistoryRequest::Instance(FHIRHistoryInstanceRequest {
+            resource_type: ResourceType::Patient,
+            id: "p1".to_string(),
+            parameters: ParsedParameters::new(vec![]),
+        });
+        let type_ = HistoryRequest::Type(FHIRHistoryTypeRequest {
+            resource_type: ResourceType::Observation,
+            parameters: ParsedParameters::new(vec![]),
+        });
+
+        assert_eq!(resource_type(instance).as_deref(), Some("Patient"));
+        assert_eq!(resource_type(type_).as_deref(), Some("Observation"));
+    }
+
+    #[test]
+    fn the_history_of_the_whole_system_names_no_resource_type() {
+        let system = HistoryRequest::System(FHIRHistorySystemRequest {
+            parameters: ParsedParameters::new(vec![]),
+        });
+
+        assert_eq!(resource_type(system), None);
     }
 }
