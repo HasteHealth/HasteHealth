@@ -46,10 +46,13 @@ pub struct ServerConfig {
 #[serde(default)]
 pub struct AccessControlConfig {
     /// How long, in seconds, a server keeps which access policies apply to a
-    /// principal and each policy's current version before reading them again.
-    /// A policy edited or deleted, or an assignment removed, applies to
-    /// requests within this time without a new token; a new assignment once it
-    /// is also indexed. 0 reads them for every request.
+    /// principal, each policy's current version, the practitioner the
+    /// principal's membership links and the values of its principal-scope
+    /// attributes before looking them up again. A policy edited or deleted, an
+    /// assignment removed, or a change to what an attribute finds (a care team
+    /// joined or left) applies to requests within this time without a new
+    /// token; a new assignment once it is also indexed. 0 looks them up for
+    /// every request.
     pub policy_cache_seconds: u64,
 }
 

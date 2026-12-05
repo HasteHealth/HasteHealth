@@ -210,7 +210,7 @@ Which access policies apply to a caller is looked up for its requests, not fixed
 
 | Key | Env var | Default | Notes |
 | --- | --- | --- | --- |
-| `access_control.policy_cache_seconds` | `HASTE_ACCESS_CONTROL.policy_cache_seconds` | `30` | How long a server keeps which policies apply to a caller, and each policy's current version, before looking them up again. A policy edited or deleted, or an assignment removed, applies within this time on every server; a new assignment once the search index also has it. `0` looks them up for every request. |
+| `access_control.policy_cache_seconds` | `HASTE_ACCESS_CONTROL.policy_cache_seconds` | `30` | How long a server keeps which policies apply to a caller, each policy's current version, and the values of the caller's `AccessPolicyV3` principal-scope attributes, before looking them up again. A policy edited or deleted, an assignment removed, or a change to what an attribute finds (a care team the caller joins or leaves, say) applies within this time on every server; a new assignment once the search index also has it. `0` looks them up for every request. |
 
 ### `[packages]`
 
