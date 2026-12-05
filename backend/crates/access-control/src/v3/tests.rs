@@ -326,7 +326,7 @@ async fn an_attribute_without_a_value_makes_the_rules_reading_it_indeterminate()
     let (decision, _) = decide_as(
         &principal,
         &read(ResourceType::Patient),
-        &[reads_it.clone()],
+        std::slice::from_ref(&reads_it),
     )
     .await;
     assert_eq!(decision, Decision::Indeterminate);

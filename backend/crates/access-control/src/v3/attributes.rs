@@ -25,7 +25,10 @@ use haste_fhir_model::r4::{
     conversion::downcast_string,
     generated::{
         resources::{AccessPolicyV3, AccessPolicyV3Attribute, BundleEntry, Resource, ResourceType},
-        terminology::{IssueType, SearchEntryMode},
+        terminology::{
+            AccessPolicyAttributeOperationTypes, Accesspolicyv3attributescope, IssueType,
+            SearchEntryMode,
+        },
         types::Reference,
     },
 };
@@ -74,7 +77,7 @@ fn policy_key(policy: &AccessPolicyV3) -> &str {
 }
 
 fn is_principal_scope(attribute: &AccessPolicyV3Attribute) -> bool {
-    attribute.scope.as_str() == Some("principal")
+    attribute.scope == Accesspolicyv3attributescope::principal()
 }
 
 /// The ids of every principal-scope attribute `policy` declares.
@@ -97,7 +100,7 @@ pub fn principal_attributes(
         .iter()
         .flatten()
         .flat_map(|entry| &entry.attribute)
-        .filter(|attribute| attribute.scope.as_str() == Some("principal"))
+        .filter(|attribute| attribute.scope == Accesspolicyv3attributescope::principal())
         .filter_map(|attribute| attribute.attributeId.value.as_deref())
         .collect();
 
@@ -174,54 +177,54 @@ impl AttributeQuery {
             attributes: None,
         };
 
-        match operation.type_.as_str() {
-            Some("read") => {
-                let targets = expand_item(parameters.trim(), &values, false, false)
-                    .map_err(|m| fail(m.as_str()))?;
-                let target = match targets.as_slice() {
-                    [] => return Ok(None),
-                    [target] => target,
-                    _ => return Err(fail("a read names more than one resource")),
-                };
-                let (named_type, read_id) = match target.split_once('/') {
-                    Some((named_type, read_id)) => (Some(named_type), read_id),
-                    None => (None, target.as_str()),
-                };
-                let resource_type = match (resource_type, named_type) {
-                    (Some(declared), Some(named)) if declared.as_ref() != named => {
-                        return Err(fail(&format!(
-                            "the read names a {named}, not a {}",
-                            declared.as_ref()
-                        )));
-                    }
-                    (Some(declared), _) => declared,
-                    (None, Some(named)) => ResourceType::try_from(named)
-                        .map_err(|_| fail(&format!("unknown resource type '{named}'")))?,
-                    (None, None) => {
-                        return Err(fail("a read of a bare id needs a resourceType"));
-                    }
-                };
-                Ok(Some(Self::Read {
-                    resource_type,
-                    id: read_id.to_string(),
-                }))
-            }
-            Some("search-type") => {
-                let resource_type =
-                    resource_type.ok_or_else(|| fail("a search-type needs a resourceType"))?;
-                Ok(substitute_pairs(parameters, &values)
-                    .map_err(|m| fail(m.as_str()))?
-                    .map(|parameters| Self::SearchType {
-                        resource_type,
-                        parameters,
-                    }))
-            }
-            Some("search-system") => Ok(substitute_pairs(parameters, &values)
+        let operation_type = &operation.type_;
+        if *operation_type == AccessPolicyAttributeOperationTypes::read() {
+            let targets = expand_item(parameters.trim(), &values, false, false)
+                .map_err(|m| fail(m.as_str()))?;
+            let target = match targets.as_slice() {
+                [] => return Ok(None),
+                [target] => target,
+                _ => return Err(fail("a read names more than one resource")),
+            };
+            let (named_type, read_id) = match target.split_once('/') {
+                Some((named_type, read_id)) => (Some(named_type), read_id),
+                None => (None, target.as_str()),
+            };
+            let resource_type = match (resource_type, named_type) {
+                (Some(declared), Some(named)) if declared.as_ref() != named => {
+                    return Err(fail(&format!(
+                        "the read names a {named}, not a {}",
+                        declared.as_ref()
+                    )));
+                }
+                (Some(declared), _) => declared,
+                (None, Some(named)) => ResourceType::try_from(named)
+                    .map_err(|_| fail(&format!("unknown resource type '{named}'")))?,
+                (None, None) => {
+                    return Err(fail("a read of a bare id needs a resourceType"));
+                }
+            };
+            Ok(Some(Self::Read {
+                resource_type,
+                id: read_id.to_string(),
+            }))
+        } else if *operation_type == AccessPolicyAttributeOperationTypes::search_type() {
+            let resource_type =
+                resource_type.ok_or_else(|| fail("a search-type needs a resourceType"))?;
+            Ok(substitute_pairs(parameters, &values)
                 .map_err(|m| fail(m.as_str()))?
-                .map(|parameters| Self::SearchSystem { parameters })),
-            _ => Err(fail(
+                .map(|parameters| Self::SearchType {
+                    resource_type,
+                    parameters,
+                }))
+        } else if *operation_type == AccessPolicyAttributeOperationTypes::search_system() {
+            Ok(substitute_pairs(parameters, &values)
+                .map_err(|m| fail(m.as_str()))?
+                .map(|parameters| Self::SearchSystem { parameters }))
+        } else {
+            Err(fail(
                 "its operation type is not read, search-type or search-system",
-            )),
+            ))
         }
     }
 }
@@ -298,11 +301,12 @@ fn is_match(entry: &BundleEntry) -> bool {
 /// the principal's built-in fields and FHIR environment variables substituted, as the
 /// parameters to search with.
 ///
-/// A resource substitutes as `Type/id`, or as its id in `_id`; `%<attributeId>.element`
-/// (or `%principal.<attributeId>.element`) as the element's values, a reference as its
-/// reference. Several values make the parameter match any of them. `None` when a
-/// parameter is left without a value, as a principal with no care teams leaves
-/// `_in=%principal.careTeams`: the search reaches nothing.
+/// A resource substitutes as `Type/id`, the reference a reference parameter matches on
+/// type and id, or as its id in `_id` and `_list`, which take ids;
+/// `%<attributeId>.element` (or `%principal.<attributeId>.element`) as the element's
+/// values, a reference as its reference. Several values make the parameter match any of
+/// them. `None` when a parameter is left without a value, as a principal with no care
+/// teams leaves `care-team=%principal.careTeams`: the search reaches nothing.
 ///
 /// # Errors
 ///
@@ -449,7 +453,9 @@ fn substitute_pairs(
         let (name, value) = pair
             .split_once('=')
             .ok_or_else(|| format!("'{pair}' is not name=value"))?;
-        let ids = name == "_id" || name.starts_with("_id:");
+        // `_id` and `_list` take ids; any other parameter a resource is put in is a
+        // reference.
+        let ids = matches!(name, "_id" | "_list") || name.starts_with("_id:");
 
         let mut expanded = Vec::new();
         for item in items(value) {
@@ -584,9 +590,8 @@ mod tests {
     use haste_fhir_model::r4::generated::{
         resources::{
             AccessPolicyV3AttributeOperation, AccessPolicyV3Manifest,
-            AccessPolicyV3ManifestAttribute, CareTeam,
+            AccessPolicyV3ManifestAttribute, CareTeam, List,
         },
-        terminology::{AccessPolicyAttributeOperationTypes, Accesspolicyv3attributescope},
         types::{FHIRCode, FHIRId, FHIRString},
     };
 
@@ -786,18 +791,32 @@ mod tests {
 
     #[test]
     fn a_constraint_substitutes_principal_attributes() {
-        let (policy, principal) = with_care_teams(vec![
+        let (policy, mut principal) = with_care_teams(vec![
             care_team("ct-1", "Patient/a"),
             care_team("ct-2", "Patient/b"),
         ]);
+        let list = Resource::List(List {
+            id: Some("l-1".to_string()),
+            ..Default::default()
+        });
+        principal
+            .attributes
+            .insert(&policy, "lists", Arc::new(vec![list]));
         let substitute = |search: &str| {
             substitute_search(search, &policy, &principal)
                 .unwrap()
                 .unwrap()
         };
 
-        let groups = substitute("_in=%principal.careTeams");
-        assert_eq!(values(&groups, "_in"), ["CareTeam/ct-1", "CareTeam/ct-2"]);
+        // A reference parameter matches type and id.
+        let plans = substitute("care-team=%principal.careTeams");
+        assert_eq!(
+            values(&plans, "care-team"),
+            ["CareTeam/ct-1", "CareTeam/ct-2"]
+        );
+        // `_list` takes List ids.
+        let listed = substitute("_list=%lists");
+        assert_eq!(values(&listed, "_list"), ["l-1"]);
 
         let patients = substitute("patient=%principal.careTeams.subject&status=final");
         assert_eq!(values(&patients, "patient"), ["Patient/a", "Patient/b"]);
@@ -817,7 +836,7 @@ mod tests {
     fn a_constraint_on_an_empty_attribute_reaches_nothing() {
         let (policy, principal) = with_care_teams(vec![]);
 
-        let substituted = substitute_search("_in=%principal.careTeams", &policy, &principal);
+        let substituted = substitute_search("care-team=%principal.careTeams", &policy, &principal);
         assert!(substituted.unwrap().is_none());
     }
 
@@ -829,7 +848,7 @@ mod tests {
         };
         let principal = principal(Some("Practitioner/p-1"));
 
-        assert!(substitute_search("_in=%principal.careTeams", &policy, &principal).is_err());
+        assert!(substitute_search("care-team=%principal.careTeams", &policy, &principal).is_err());
         assert!(substitute_search("_id=%request.id", &policy, &principal).is_err());
     }
 
