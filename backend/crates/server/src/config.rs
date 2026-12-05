@@ -38,6 +38,34 @@ pub struct ServerConfig {
     pub packages: PackagesConfig,
     pub sql_on_fhir: SqlOnFhirConfig,
     pub terminology: TerminologyConfig,
+    pub access_control: AccessControlConfig,
+}
+
+/// Access policies.
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(default)]
+pub struct AccessControlConfig {
+    /// How long, in seconds, a server keeps which access policies apply to a
+    /// principal and each policy's current version before reading them again.
+    /// A policy edited or deleted, or an assignment removed, applies to
+    /// requests within this time without a new token; a new assignment once it
+    /// is also indexed. 0 reads them for every request.
+    pub policy_cache_seconds: u64,
+}
+
+impl AccessControlConfig {
+    #[must_use]
+    pub fn policy_cache_lifetime(&self) -> Duration {
+        Duration::from_secs(self.policy_cache_seconds)
+    }
+}
+
+impl Default for AccessControlConfig {
+    fn default() -> Self {
+        Self {
+            policy_cache_seconds: 30,
+        }
+    }
 }
 
 /// Terminology. `ValueSet/$expand` and `$validate-code` build the whole
@@ -390,6 +418,7 @@ impl Default for ServerConfig {
             packages: PackagesConfig::default(),
             sql_on_fhir: SqlOnFhirConfig::default(),
             terminology: TerminologyConfig::default(),
+            access_control: AccessControlConfig::default(),
         }
     }
 }

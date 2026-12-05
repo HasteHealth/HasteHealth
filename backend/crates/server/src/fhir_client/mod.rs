@@ -71,7 +71,9 @@ mod resolver;
 mod subscription_limits;
 mod utilities;
 
-pub use middleware::{Backend, operations::operation_definition};
+pub use middleware::{
+    Backend, auth_z::policy_cache::ServerPolicyCache, operations::operation_definition,
+};
 
 #[derive(OperationOutcomeError, Debug)]
 pub enum StorageError {
@@ -252,6 +254,9 @@ pub struct ClientState<B: Backend> {
     deno_pool: Arc<DenoPool>,
     /// Document storage for large `Binary.data`; `None` when it is off.
     binary_storage: Option<Arc<dyn DocumentStorage>>,
+    /// Which access policies apply to a caller, shared by every client of the
+    /// server.
+    policy_cache: Arc<ServerPolicyCache<B::Repo, B::Search>>,
 }
 
 impl<B: Backend> ClientState<B> {
@@ -265,6 +270,7 @@ impl<B: Backend> ClientState<B> {
             config: self.config.clone(),
             deno_pool: self.deno_pool.clone(),
             binary_storage: self.binary_storage.clone(),
+            policy_cache: self.policy_cache.clone(),
         }
     }
 }
@@ -464,6 +470,7 @@ pub struct ServerClientConfig<
     pub deno_pool: Arc<DenoPool>,
     /// Document storage for large `Binary.data`; `None` when it is off.
     pub binary_storage: Option<Arc<dyn DocumentStorage>>,
+    pub policy_cache: Arc<ServerPolicyCache<Repo, Search>>,
 }
 
 impl<
@@ -478,6 +485,7 @@ impl<
         terminology: Arc<Terminology>,
         config: Arc<ServerConfig>,
         deno_pool: Arc<DenoPool>,
+        policy_cache: Arc<ServerPolicyCache<Repo, Search>>,
     ) -> Self {
         ServerClientConfig {
             repo,
@@ -488,6 +496,7 @@ impl<
             config,
             deno_pool,
             binary_storage: None,
+            policy_cache,
         }
     }
 
@@ -601,6 +610,7 @@ impl<
                 config: config.config,
                 deno_pool: config.deno_pool,
                 binary_storage: config.binary_storage,
+                policy_cache: config.policy_cache,
             },
             pipeline: Pipeline::new(
                 vec![
@@ -625,6 +635,12 @@ impl<
     /// worker threads.
     pub fn deno_pool(&self) -> Arc<DenoPool> {
         self.state.deno_pool.clone()
+    }
+
+    /// The server's access policy cache, for a client derived from this one.
+    #[must_use]
+    pub fn policy_cache(&self) -> Arc<ServerPolicyCache<Repo, Search>> {
+        self.state.policy_cache.clone()
     }
 
     /// Runs `request` through the pipeline.

@@ -106,7 +106,12 @@ pub struct UserTokenClaims {
     #[serde(rename = "https://haste.health/resource_type")]
     #[derivative(Debug = "ignore")]
     pub resource_type: AuthorKind,
-    #[serde(rename = "https://haste.health/access_policies")]
+    /// The access policy versions that applied when the token was issued.
+    /// Servers no longer read it: they look up a caller's policies for each
+    /// request. Still issued so servers of the previous release keep working
+    /// during a rolling deploy, and no longer required, so tokens without it
+    /// are accepted when it stops being issued.
+    #[serde(rename = "https://haste.health/access_policies", default)]
     #[derivative(Debug = "ignore")]
     pub access_policy_version_ids: Vec<VersionId>,
     #[serde(rename = "https://haste.health/membership")]
@@ -148,4 +153,49 @@ pub struct IdTokenClaims {
     pub project: ProjectId,
     #[serde(rename = "https://haste.health/user_role")]
     pub user_role: UserRole,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn claims() -> UserTokenClaims {
+        UserTokenClaims {
+            sub: AuthorId::new("user".to_string()),
+            exp: 0,
+            aud: "audience".to_string(),
+            scope: Scopes(vec![]),
+            fhir_user: None,
+            patient: None,
+            encounter: None,
+            client_id: None,
+            tenant: TenantId::new("tenant".to_string()).unwrap(),
+            subscription_tier: SubscriptionTier::Free,
+            project: Some(ProjectId::new("project".to_string()).unwrap()),
+            user_role: UserRole::Member,
+            user_id: AuthorId::new("user".to_string()),
+            resource_type: AuthorKind::Membership,
+            access_policy_version_ids: vec![VersionId::new("1".to_string())],
+            membership: Some("membership".to_string()),
+            fhir_version: SupportedFHIRVersions::R4,
+        }
+    }
+
+    /// The claim is still issued, and tokens that no longer carry it are
+    /// accepted.
+    #[test]
+    fn access_policies_are_issued_and_optional() {
+        let mut token = serde_json::to_value(claims()).unwrap();
+        assert_eq!(
+            token["https://haste.health/access_policies"],
+            serde_json::json!(["1"])
+        );
+
+        token
+            .as_object_mut()
+            .unwrap()
+            .remove("https://haste.health/access_policies");
+        let parsed: UserTokenClaims = serde_json::from_value(token).unwrap();
+        assert!(parsed.access_policy_version_ids.is_empty());
+    }
 }

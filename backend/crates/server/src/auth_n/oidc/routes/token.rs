@@ -877,11 +877,14 @@ async fn search_version_ids<Search: SearchEngine>(
 
 /// Version ids of the access policies that apply to `user_type/user_id`.
 ///
+/// Only for the token's `access_policies` claim, which servers no longer read
+/// (the access control middleware looks policies up for each request); it goes
+/// when the claim does.
+///
 /// Policies are assigned through `AccessPolicyV2Assignment` and
-/// `AccessPolicyV3Assignment` resources; the token carries both kinds, and the
-/// access control middleware sorts them by engine. Policies that still name the
-/// user in the deprecated `AccessPolicyV2.target` are included too, so existing
-/// policies keep applying until they are migrated.
+/// `AccessPolicyV3Assignment` resources; the token carries both kinds. Policies
+/// that still name the user in the deprecated `AccessPolicyV2.target` are
+/// included too.
 async fn find_users_access_policy_version_ids<Repo: Repository, Search: SearchEngine>(
     repo: &Repo,
     search: &Search,

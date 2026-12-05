@@ -17,8 +17,7 @@ use haste_fhir_model::r4::generated::resources::{
     AccessPolicyV3RuleObligation, BundleEntry, Resource,
 };
 use haste_fhir_operation_error::OperationOutcomeError;
-use haste_jwt::{ProjectId, TenantId, UserRole};
-use haste_repository::fhir::FHIRRepository;
+use haste_jwt::{ProjectId, TenantId, UserRole, VersionId};
 use std::sync::Arc;
 
 /// Reusable pieces for evaluating extra policy checks without re-deriving
@@ -146,6 +145,8 @@ pub(crate) struct RequestPolicy<
 > {
     auth: IncludeAuthContext<Client>,
     policies: AssignedPolicies,
+    /// The version of each policy, to record what decided the request.
+    version_ids: Vec<VersionId>,
 }
 
 impl<B: Backend> RequestPolicy<B> {
@@ -165,23 +166,13 @@ impl<B: Backend> RequestPolicy<B> {
         state: &ClientState<B>,
         ctx: &ServerCTX<B>,
     ) -> Result<Self, OperationOutcomeError> {
-        // The token names the version of every policy the caller's
-        // assignments reached when it was issued, V2 and V3 alike.
-        let policies: AssignedPolicies = state
-            .repo
-            .read_by_version_ids(
-                &ctx.tenant,
-                &ctx.project,
-                &ctx.user
-                    .claims
-                    .access_policy_version_ids
-                    .iter()
-                    .collect::<Vec<_>>(),
-                haste_repository::fhir::CachePolicy::Cache,
-            )
-            .await?
-            .into_iter()
-            .collect();
+        // Looked up for the request rather than read from the token, so a
+        // change to the caller's policies or assignments applies within the
+        // policy cache's lifetime.
+        let resolved = state
+            .policy_cache
+            .resolve(&ctx.tenant, &ctx.project, &ctx.user.claims)
+            .await?;
 
         // Use System context for policy evaluation.
         let system_ctx = Arc::new(ServerCTX::system(
@@ -202,7 +193,11 @@ impl<B: Backend> RequestPolicy<B> {
             principal: v3::Principal { user: user_id },
         };
 
-        Ok(RequestPolicy { auth, policies })
+        Ok(RequestPolicy {
+            auth,
+            policies: resolved.policies,
+            version_ids: resolved.version_ids,
+        })
     }
 }
 
@@ -211,7 +206,13 @@ impl<Client: FHIRClient<Arc<ServerCTX<Client>>, OperationOutcomeError> + 'static
 {
     /// `Err` (forbidden) unless the caller's policies permit `request`.
     pub(crate) async fn check(&self, request: &FHIRRequest) -> Result<(), OperationOutcomeError> {
-        evaluate_request_policy(&self.auth, request, &self.policies).await
+        let decision = evaluate_request_policy(&self.auth, request, &self.policies).await;
+        tracing::debug!(
+            access_policy_versions = ?self.version_ids,
+            permitted = decision.is_ok(),
+            "access policies decided the request"
+        );
+        decision
     }
 }
 
@@ -629,6 +630,7 @@ mod tests {
         let policy = RequestPolicy {
             auth: member_auth(HashMap::new(), "auth-patient"),
             policies: v2_only(read_only),
+            version_ids: vec![],
         };
 
         let read = FHIRRequest::Read(FHIRReadRequest {
@@ -791,6 +793,7 @@ mod tests {
         RequestPolicy {
             auth: member_auth(HashMap::new(), "auth-patient"),
             policies,
+            version_ids: vec![],
         }
     }
 
