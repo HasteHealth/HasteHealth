@@ -121,9 +121,11 @@ async fn evaluate_v2<B: Backend>(
 
 /// The policy's decision and, on a permit, the obligations that come with it.
 async fn evaluate_v3(policy: &AccessPolicyV3, request: FHIRRequest, user_id: String) -> String {
+    let request = RequestReflection::new(request, Channel::Rest);
+    let principal = v3::Principal { user: user_id };
     let environment = v3::Environment {
-        request: RequestReflection::new(request, Channel::Rest),
-        principal: v3::Principal { user: user_id },
+        request: &request,
+        principal: &principal,
     };
     let (decision, obligations) = v3::evaluate(&environment, policy).await;
 

@@ -1,11 +1,12 @@
 use crate::context::PermissionLevel;
 use haste_fhir_client::FHIRClient;
 use haste_fhir_model::r4::generated::{
-    resources::AccessPolicyV2,
-    terminology::{AccessPolicyv2Engine, IssueType},
+    resources::{AccessPolicyV2, AccessPolicyV3, Resource},
+    terminology::AccessPolicyv2Engine,
 };
 use haste_fhir_operation_error::OperationOutcomeError;
 use std::sync::Arc;
+use v3::Decision;
 
 pub mod context;
 mod engine;
@@ -48,46 +49,79 @@ pub async fn evaluate_policy<
     }
 }
 
-/// Evaluates a list of access policies and returns the updated policy context
-/// when access is granted.
+/// The access policies a principal's assignments reach, by the engine that evaluates
+/// them.
+#[derive(Clone, Debug, Default)]
+pub struct AssignedPolicies {
+    pub v2: Vec<Arc<AccessPolicyV2>>,
+    pub v3: Vec<Arc<AccessPolicyV3>>,
+}
+
+/// Sorts the policies among `resources` by engine; anything else is skipped.
+impl FromIterator<Resource> for AssignedPolicies {
+    fn from_iter<I: IntoIterator<Item = Resource>>(resources: I) -> Self {
+        let mut policies = Self::default();
+        for resource in resources {
+            match resource {
+                Resource::AccessPolicyV2(policy) => policies.v2.push(Arc::new(policy)),
+                Resource::AccessPolicyV3(policy) => policies.v3.push(Arc::new(policy)),
+                _ => {}
+            }
+        }
+        policies
+    }
+}
+
+/// Decides the request in `context` over every policy a principal's assignments reach.
 ///
-/// Policies are evaluated in order. The first policy returning
-/// [`PermissionLevel::Allow`] grants access.
+/// The `AccessPolicyV3` policies combine deny-overrides ([`v3::evaluate_set`]), as do
+/// the two engines: the `AccessPolicyV2` policies are evaluated by their own engine,
+/// where any policy that allows permits and nothing else decides, so that engine
+/// permits or does not apply and a deny from a V3 policy always wins over it. It is
+/// evaluated only when the V3 policies do not apply, the one result it can change.
 ///
-/// # Errors
-///
-/// Returns [`OperationOutcomeError`] when:
-/// - no policy grants access,
-/// - the evaluated policy returns an evaluation error,
-/// - the policy context cannot be recovered after granting access.
+/// Only a [`Decision::Permit`] grants the request, and it comes with the obligations of
+/// every V3 rule that permitted, which the caller must enforce or refuse. Not applicable
+/// means no policy granted the request.
 pub async fn evaluate_policies<
+    'p,
     CTX: Send + Sync + Clone + 'static,
     Client: FHIRClient<CTX, OperationOutcomeError> + Send + Sync + 'static,
 >(
     context: context::PolicyContext<CTX, Client>,
-    policies: &Vec<Arc<AccessPolicyV2>>,
-) -> Result<context::PolicyContext<CTX, Client>, OperationOutcomeError> {
-    let mut outcomes = vec![];
-    let context = Arc::new(context);
-
-    for policy in policies {
-        let result = evaluate_policy(context.clone(), policy.clone()).await;
-        if let Ok(permission) = result {
-            if permission == PermissionLevel::Allow {
-                return Arc::into_inner(context).ok_or_else(|| {
-                    OperationOutcomeError::error(
-                        IssueType::forbidden(),
-                        "Failed to retrieve policy context.".to_string(),
-                    )
-                });
-            }
-        } else if let Err(e) = result {
-            outcomes.push(e);
-        }
+    principal: &v3::Principal,
+    policies: &'p AssignedPolicies,
+) -> v3::Evaluation<'p> {
+    let environment = v3::Environment {
+        request: &context.environment.request,
+        principal,
+    };
+    let evaluation = v3::evaluate_set(&environment, policies.v3.iter().map(AsRef::as_ref)).await;
+    if evaluation.0 != Decision::NotApplicable || policies.v2.is_empty() {
+        return evaluation;
     }
 
-    Err(OperationOutcomeError::error(
-        IssueType::forbidden(),
-        "No policy has granted access to your request.".to_string(),
-    ))
+    (
+        evaluate_v2_policies(context, &policies.v2).await,
+        Vec::new(),
+    )
+}
+
+/// The V2 engine's decision over a principal's V2 policies, evaluated in order: the
+/// first that allows permits, and otherwise the engine does not apply. A V2 policy that
+/// denies or fails does not decide for the others.
+async fn evaluate_v2_policies<
+    CTX: Send + Sync + Clone + 'static,
+    Client: FHIRClient<CTX, OperationOutcomeError> + Send + Sync + 'static,
+>(
+    context: context::PolicyContext<CTX, Client>,
+    policies: &[Arc<AccessPolicyV2>],
+) -> Decision {
+    let context = Arc::new(context);
+    for policy in policies {
+        if let Ok(PermissionLevel::Allow) = evaluate_policy(context.clone(), policy.clone()).await {
+            return Decision::Permit;
+        }
+    }
+    Decision::NotApplicable
 }

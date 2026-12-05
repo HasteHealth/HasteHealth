@@ -1,0 +1,6 @@
+{
+    "description": "A client signing in on its own with every system scope, so only its access policies limit it. Three AccessPolicyV3 assignments (one permits Patient, Observation and Basic, a guardrail denies Observation writes, one has a rule that fails on every Basic request) and one AccessPolicyV2 assignment (Encounter read, Observation writes) combine deny-overrides.",
+    "grantType": "client_credentials",
+    "clientId": "ps-agent",
+    "scope": "system/*.*"
+}

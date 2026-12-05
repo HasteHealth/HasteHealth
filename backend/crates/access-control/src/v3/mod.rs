@@ -1,11 +1,14 @@
-//! Tri-state evaluation of one `AccessPolicyV3`.
+//! Tri-state evaluation of `AccessPolicyV3`.
 //!
 //! A rule is permit, deny or not applicable; a rule whose expression fails is
 //! indeterminate, which every combining algorithm counts as a deny. The policy's rules
 //! combine under its algorithm and nested rules under their parent's, so a rule means
-//! the same thing at any depth.
+//! the same thing at any depth. The policies a principal's assignments reach combine
+//! deny-overrides, whatever each one's own algorithm is ([`evaluate_set`]).
 
 mod combining;
+#[cfg(test)]
+mod tests;
 
 use crate::request_reflection::RequestReflection;
 use combining::{finish, step};
@@ -56,32 +59,82 @@ pub struct Principal {
 }
 
 /// What a policy's expressions can see: `%request` and `%principal`.
-pub struct Environment {
-    pub request: RequestReflection,
-    pub principal: Principal,
+pub struct Environment<'a> {
+    pub request: &'a RequestReflection,
+    pub principal: &'a Principal,
 }
 
 /// A decision and, when it is a permit, the obligations of every rule that permitted.
 pub type Evaluation<'p> = (Decision, Vec<&'p AccessPolicyV3RuleObligation>);
 
 /// Evaluates one policy against the request in `environment`.
-pub async fn evaluate<'p>(environment: &Environment, policy: &'p AccessPolicyV3) -> Evaluation<'p> {
-    let variables: HashMap<String, &dyn MetaValue> = HashMap::from([
-        (
-            "request".to_string(),
-            &environment.request as &dyn MetaValue,
-        ),
+pub async fn evaluate<'p>(
+    environment: &Environment<'_>,
+    policy: &'p AccessPolicyV3,
+) -> Evaluation<'p> {
+    evaluate_with(&config(environment), policy).await
+}
+
+/// Evaluates the policies a principal's assignments reach and combines their decisions
+/// deny-overrides, whatever each policy's own combining is: a deny in one policy wins
+/// over a permit in any other, so a guardrail policy cannot be bypassed by a more
+/// permissive assignment. A policy that cannot be evaluated is indeterminate, which
+/// counts as a deny from that policy; the policies after it are still evaluated, and
+/// a deny settles the result without them.
+///
+/// On a permit the obligations are those of every rule that permitted, across all
+/// the policies. A result of not applicable means no policy granted the request, which
+/// the caller refuses like a deny.
+pub async fn evaluate_set<'p>(
+    environment: &Environment<'_>,
+    policies: impl IntoIterator<Item = &'p AccessPolicyV3>,
+) -> Evaluation<'p> {
+    let config = config(environment);
+    let deny_overrides = Accesspolicyv3combining::deny_overrides();
+
+    let mut result = Decision::NotApplicable;
+    let mut obligations = Vec::new();
+    for policy in policies {
+        // A policy returns obligations only when it permits.
+        let (decision, permitted) = evaluate_with(&config, policy).await;
+        match step(&deny_overrides, result, decision) {
+            ControlFlow::Continue(next) => result = next,
+            ControlFlow::Break(settled) => {
+                result = settled;
+                break;
+            }
+        }
+        obligations.extend(permitted);
+    }
+
+    let decision = finish(&deny_overrides, result);
+    if decision != Decision::Permit {
+        obligations.clear();
+    }
+    (decision, obligations)
+}
+
+/// The `FHIRPath` configuration resolving `%request` and `%principal`, shared by every
+/// policy evaluated against one environment.
+fn config<'e>(environment: &Environment<'e>) -> Arc<Config<'e>> {
+    let variables: HashMap<String, &'e dyn MetaValue> = HashMap::from([
+        ("request".to_string(), environment.request as &dyn MetaValue),
         (
             "principal".to_string(),
-            &environment.principal as &dyn MetaValue,
+            environment.principal as &dyn MetaValue,
         ),
     ]);
+    Arc::new(
+        Config::builder()
+            .with_variable_resolver(ExternalConstantResolver::Variable(Arc::new(variables))),
+    )
+}
+
+/// One policy's decision, its expressions resolved through `config`.
+async fn evaluate_with<'p>(config: &Arc<Config<'_>>, policy: &'p AccessPolicyV3) -> Evaluation<'p> {
     let cx = Cx {
         engine: FPEngine::new(),
-        config: Arc::new(
-            Config::builder()
-                .with_variable_resolver(ExternalConstantResolver::Variable(Arc::new(variables))),
-        ),
+        config: config.clone(),
         policy: policy.id.as_deref().unwrap_or_default(),
     };
 
@@ -174,6 +227,7 @@ async fn evaluate_rule<'p>(
                 tracing::warn!(
                     policy = cx.policy,
                     rule = %path,
+                    rule_name = rule.name.as_ref().and_then(|name| name.value.as_deref()),
                     expression,
                     error = %fault,
                     "AccessPolicyV3 rule is indeterminate"

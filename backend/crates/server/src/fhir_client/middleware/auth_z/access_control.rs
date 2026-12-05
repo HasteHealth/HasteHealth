@@ -1,14 +1,21 @@
+use super::forbidden;
 use crate::fhir_client::{
     ClientState, ServerCTX,
     middleware::{Backend, Middleware, Next, Output},
     utilities::{is_search_match, map_search_entries},
 };
-use haste_access_control::context::{PolicyContext, PolicyEnvironment, UserInfo};
+use haste_access_control::{
+    AssignedPolicies,
+    context::{PolicyContext, PolicyEnvironment, UserInfo},
+    v3::{self, Decision},
+};
 use haste_fhir_client::{
     FHIRClient,
     request::{FHIRReadRequest, FHIRRequest},
 };
-use haste_fhir_model::r4::generated::resources::{AccessPolicyV2, BundleEntry, Resource};
+use haste_fhir_model::r4::generated::resources::{
+    AccessPolicyV3RuleObligation, BundleEntry, Resource,
+};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_jwt::{ProjectId, TenantId, UserRole};
 use haste_repository::fhir::FHIRRepository;
@@ -24,9 +31,12 @@ struct IncludeAuthContext<
     tenant: TenantId,
     project: ProjectId,
     user_info: Arc<UserInfo>,
+    /// The caller as `AccessPolicyV3` expressions see it, `%principal`.
+    principal: v3::Principal,
 }
 
-/// Evaluates `policies` against `request`; `Err` means denied.
+/// Decides `request` under `policies`; `Err` (forbidden) unless they permit
+/// it and every obligation of the permit is enforced.
 ///
 /// Shared by the primary per-request check and the per-resource include
 /// check, so the two can't drift apart.
@@ -40,9 +50,9 @@ async fn evaluate_request_policy<
 >(
     auth: &IncludeAuthContext<Client>,
     request: &FHIRRequest,
-    policies: &Vec<Arc<AccessPolicyV2>>,
+    policies: &AssignedPolicies,
 ) -> Result<(), OperationOutcomeError> {
-    haste_access_control::evaluate_policies(
+    let (decision, obligations) = haste_access_control::evaluate_policies(
         PolicyContext::new(
             auth.client.clone(),
             auth.system_ctx.clone(),
@@ -53,11 +63,31 @@ async fn evaluate_request_policy<
                 auth.user_info.clone(),
             ),
         ),
+        &auth.principal,
         policies,
     )
-    .await?;
+    .await;
 
-    Ok(())
+    match decision {
+        Decision::Permit => enforce(&obligations),
+        Decision::NotApplicable => Err(forbidden("No policy has granted access to your request.")),
+        Decision::Deny | Decision::Indeterminate => {
+            Err(forbidden("An access policy denies your request."))
+        }
+    }
+}
+
+/// A permit stands only when every obligation that comes with it is enforced
+/// on the request. None is enforced yet, so a permit carrying one is refused
+/// rather than granted without it.
+fn enforce(obligations: &[&AccessPolicyV3RuleObligation]) -> Result<(), OperationOutcomeError> {
+    match obligations.first() {
+        None => Ok(()),
+        Some(obligation) => Err(forbidden(format!(
+            "The access policy's '{}' obligation cannot be enforced on this request.",
+            obligation.code.as_str().unwrap_or_default()
+        ))),
+    }
 }
 
 /// Whether `policies` permit a direct `Read` of `resource`.
@@ -66,7 +96,7 @@ async fn resource_is_readable<
 >(
     resource: &Resource,
     auth: &IncludeAuthContext<Client>,
-    policies: &Vec<Arc<AccessPolicyV2>>,
+    policies: &AssignedPolicies,
 ) -> bool {
     let Some(id) = resource.id().clone() else {
         return false;
@@ -89,7 +119,7 @@ async fn filter_unauthorized_includes<
 >(
     entries: Vec<BundleEntry>,
     auth: &IncludeAuthContext<Client>,
-    policies: &Vec<Arc<AccessPolicyV2>>,
+    policies: &AssignedPolicies,
 ) -> Vec<BundleEntry> {
     let mut kept = Vec::with_capacity(entries.len());
 
@@ -115,7 +145,7 @@ pub(crate) struct RequestPolicy<
     Client: FHIRClient<Arc<ServerCTX<Client>>, OperationOutcomeError> + 'static,
 > {
     auth: IncludeAuthContext<Client>,
-    policies: Vec<Arc<AccessPolicyV2>>,
+    policies: AssignedPolicies,
 }
 
 impl<B: Backend> RequestPolicy<B> {
@@ -135,7 +165,9 @@ impl<B: Backend> RequestPolicy<B> {
         state: &ClientState<B>,
         ctx: &ServerCTX<B>,
     ) -> Result<Self, OperationOutcomeError> {
-        let policies: Vec<Arc<AccessPolicyV2>> = state
+        // The token names the version of every policy the caller's
+        // assignments reached when it was issued, V2 and V3 alike.
+        let policies: AssignedPolicies = state
             .repo
             .read_by_version_ids(
                 &ctx.tenant,
@@ -149,10 +181,6 @@ impl<B: Backend> RequestPolicy<B> {
             )
             .await?
             .into_iter()
-            .filter_map(|v| match v {
-                Resource::AccessPolicyV2(policy) => Some(Arc::new(policy)),
-                _ => None,
-            })
             .collect();
 
         // Use System context for policy evaluation.
@@ -162,15 +190,16 @@ impl<B: Backend> RequestPolicy<B> {
             ctx.client.clone(),
             ctx.rate_limit.clone(),
         ));
-        let user_info = Arc::new(UserInfo {
-            id: ctx.user.claims.user_id.as_ref().to_string(),
-        });
+        let user_id = ctx.user.claims.user_id.as_ref().to_string();
         let auth = IncludeAuthContext {
             client: ctx.client.clone(),
             system_ctx,
             tenant: ctx.tenant.clone(),
             project: ctx.project.clone(),
-            user_info,
+            user_info: Arc::new(UserInfo {
+                id: user_id.clone(),
+            }),
+            principal: v3::Principal { user: user_id },
         };
 
         Ok(RequestPolicy { auth, policies })
@@ -180,7 +209,7 @@ impl<B: Backend> RequestPolicy<B> {
 impl<Client: FHIRClient<Arc<ServerCTX<Client>>, OperationOutcomeError> + 'static>
     RequestPolicy<Client>
 {
-    /// `Err` (forbidden) when no policy grants `request`.
+    /// `Err` (forbidden) unless the caller's policies permit `request`.
     pub(crate) async fn check(&self, request: &FHIRRequest) -> Result<(), OperationOutcomeError> {
         evaluate_request_policy(&self.auth, request, &self.policies).await
     }
@@ -220,19 +249,22 @@ impl<B: Backend> Middleware<B> for AccessControl {
 mod tests {
     use super::*;
     use crate::auth_n::middleware::jwt::User;
+    use haste_fhir_client::request::FHIRCreateRequest;
     use haste_fhir_client::{
         request::{FHIRRequest, FHIRResponse, FHIRSearchTypeRequest, SearchRequest},
         url::ParsedParameters,
     };
     use haste_fhir_model::r4::generated::{
         resources::{
-            AccessPolicyV2Attribute, AccessPolicyV2AttributeOperation, AccessPolicyV2Rule,
-            AccessPolicyV2RuleCondition, Bundle, BundleEntrySearch, CapabilityStatement,
-            Observation, Parameters, ResourceType,
+            AccessPolicyV2, AccessPolicyV2Attribute, AccessPolicyV2AttributeOperation,
+            AccessPolicyV2Rule, AccessPolicyV2RuleCondition, AccessPolicyV3, AccessPolicyV3Rule,
+            AccessPolicyV3RuleTarget, Bundle, BundleEntrySearch, CapabilityStatement, Observation,
+            Parameters, ResourceType,
         },
         terminology::{
-            AccessPolicyAttributeOperationTypes, AccessPolicyv2Engine, ObservationStatus,
-            SearchEntryMode,
+            AccessPolicyAttributeOperationTypes, AccessPolicyv2Engine, Accesspolicyv3combining,
+            Accesspolicyv3obligation, Accesspolicyv3rulekind, Accesspolicyv3ruletype, IssueType,
+            ObservationStatus, SearchEntryMode,
         },
         types::{CodeableConcept, Expression, FHIRCode, FHIRId, FHIRString, Reference},
     };
@@ -537,6 +569,16 @@ mod tests {
             user_info: Arc::new(UserInfo {
                 id: user_id.to_string(),
             }),
+            principal: v3::Principal {
+                user: user_id.to_string(),
+            },
+        }
+    }
+
+    fn v2_only(policy: AccessPolicyV2) -> AssignedPolicies {
+        AssignedPolicies {
+            v2: vec![Arc::new(policy)],
+            ..Default::default()
         }
     }
 
@@ -559,7 +601,7 @@ mod tests {
             }]),
             ..Default::default()
         };
-        let policies = vec![Arc::new(policy)];
+        let policies = v2_only(policy);
         let read_request = FHIRRequest::Read(FHIRReadRequest {
             resource_type: ResourceType::Observation,
             id: "whatever".to_string(),
@@ -586,7 +628,7 @@ mod tests {
         };
         let policy = RequestPolicy {
             auth: member_auth(HashMap::new(), "auth-patient"),
-            policies: vec![Arc::new(read_only)],
+            policies: v2_only(read_only),
         };
 
         let read = FHIRRequest::Read(FHIRReadRequest {
@@ -611,7 +653,7 @@ mod tests {
             observation("auth-obs", "auth-patient"),
         );
         let auth = member_auth(resources, "auth-patient");
-        let policies = vec![Arc::new(compartment_policy())];
+        let policies = v2_only(compartment_policy());
 
         let target = observation("auth-obs", "auth-patient");
         assert!(resource_is_readable(&target, &auth, &policies).await);
@@ -625,7 +667,7 @@ mod tests {
             observation("other-obs", "other-patient"),
         );
         let auth = member_auth(resources, "auth-patient");
-        let policies = vec![Arc::new(compartment_policy())];
+        let policies = v2_only(compartment_policy());
 
         let target = observation("other-obs", "other-patient");
         assert!(!resource_is_readable(&target, &auth, &policies).await);
@@ -643,7 +685,7 @@ mod tests {
             observation("other-obs", "other-patient"),
         );
         let auth = member_auth(resources, "auth-patient");
-        let policies = vec![Arc::new(compartment_policy())];
+        let policies = v2_only(compartment_policy());
 
         let match_entry = BundleEntry {
             resource: Some(Box::new(observation("match-obs", "irrelevant"))),
@@ -690,5 +732,187 @@ mod tests {
         assert!(ids.contains(&"match-obs".to_string()));
         assert!(ids.contains(&"auth-obs".to_string()));
         assert!(!ids.contains(&"other-obs".to_string()));
+    }
+
+    /// A V3 policy with one decision rule of `type_` whose target is `target`.
+    fn v3_policy(id: &str, type_: &str, target: &str) -> AccessPolicyV3 {
+        AccessPolicyV3 {
+            id: Some(id.to_string()),
+            combining: Accesspolicyv3combining::deny_overrides(),
+            rule: Some(vec![AccessPolicyV3Rule {
+                kind: Accesspolicyv3rulekind::decision(),
+                type_: if type_ == "permit" {
+                    Accesspolicyv3ruletype::permit()
+                } else {
+                    Accesspolicyv3ruletype::deny()
+                },
+                target: Some(AccessPolicyV3RuleTarget {
+                    expression: Box::new(FHIRString::from(target.to_string())),
+                }),
+                ..Default::default()
+            }]),
+            ..Default::default()
+        }
+    }
+
+    /// Denies writing an Observation.
+    fn guardrail() -> AccessPolicyV3 {
+        v3_policy(
+            "guardrail",
+            "deny",
+            "%request.resource_type = 'Observation' and %request.type in ('create' | 'update' | 'patch' | 'delete')",
+        )
+    }
+
+    /// V2's full access: any request.
+    fn full_access() -> AccessPolicyV2 {
+        AccessPolicyV2 {
+            name: Box::new(FHIRString::from("full access".to_string())),
+            engine: AccessPolicyv2Engine::full_access(),
+            ..Default::default()
+        }
+    }
+
+    fn create_observation() -> FHIRRequest {
+        FHIRRequest::Create(FHIRCreateRequest {
+            resource_type: ResourceType::Observation,
+            resource: observation("new-obs", "auth-patient"),
+        })
+    }
+
+    fn read(resource_type: ResourceType) -> FHIRRequest {
+        FHIRRequest::Read(FHIRReadRequest {
+            resource_type,
+            id: "whatever".to_string(),
+        })
+    }
+
+    fn request_policy(policies: AssignedPolicies) -> RequestPolicy<FakeClient> {
+        RequestPolicy {
+            auth: member_auth(HashMap::new(), "auth-patient"),
+            policies,
+        }
+    }
+
+    fn diagnostics(error: &OperationOutcomeError) -> String {
+        error.outcome().issue[0]
+            .diagnostics
+            .as_ref()
+            .and_then(|d| d.value.clone())
+            .unwrap_or_default()
+    }
+
+    /// A guardrail assigned to the caller holds against a V2 policy that
+    /// grants everything: the two engines combine deny-overrides.
+    #[tokio::test]
+    async fn a_v3_deny_wins_over_a_v2_permit() {
+        let policy = request_policy(AssignedPolicies {
+            v2: vec![Arc::new(full_access())],
+            v3: vec![Arc::new(guardrail())],
+        });
+
+        let error = policy.check(&create_observation()).await.unwrap_err();
+        assert_eq!(error.outcome().issue[0].code, IssueType::forbidden());
+        assert_eq!(diagnostics(&error), "An access policy denies your request.");
+        assert!(policy.check(&read(ResourceType::Observation)).await.is_ok());
+    }
+
+    #[tokio::test]
+    async fn a_v3_deny_wins_over_a_v3_permit() {
+        let policy = request_policy(AssignedPolicies {
+            v3: vec![
+                Arc::new(v3_policy("any", "permit", "true")),
+                Arc::new(guardrail()),
+            ],
+            ..Default::default()
+        });
+
+        assert!(policy.check(&create_observation()).await.is_err());
+        assert!(policy.check(&read(ResourceType::Patient)).await.is_ok());
+    }
+
+    #[tokio::test]
+    async fn no_applicable_rule_is_forbidden() {
+        let policy = request_policy(AssignedPolicies {
+            v3: vec![
+                Arc::new(v3_policy(
+                    "patients",
+                    "permit",
+                    "%request.resource_type = 'Patient'",
+                )),
+                Arc::new(guardrail()),
+            ],
+            ..Default::default()
+        });
+
+        let error = policy
+            .check(&read(ResourceType::Practitioner))
+            .await
+            .unwrap_err();
+        assert_eq!(error.outcome().issue[0].code, IssueType::forbidden());
+        assert_eq!(
+            diagnostics(&error),
+            "No policy has granted access to your request."
+        );
+    }
+
+    #[tokio::test]
+    async fn no_policy_at_all_is_forbidden() {
+        let policy = request_policy(AssignedPolicies::default());
+
+        assert!(policy.check(&read(ResourceType::Patient)).await.is_err());
+    }
+
+    /// No obligation is enforced yet, so a permit that carries one does not
+    /// grant the request.
+    #[tokio::test]
+    async fn a_permit_with_an_obligation_is_refused() {
+        let mut capped = v3_policy("capped", "permit", "true");
+        capped.rule.as_mut().unwrap()[0].obligation = Some(vec![AccessPolicyV3RuleObligation {
+            code: Accesspolicyv3obligation::max_results(),
+            value: Some(Box::new(FHIRString::from("50".to_string()))),
+        }]);
+        let policy = request_policy(AssignedPolicies {
+            v3: vec![Arc::new(capped)],
+            ..Default::default()
+        });
+
+        let error = policy
+            .check(&read(ResourceType::Patient))
+            .await
+            .unwrap_err();
+        assert_eq!(
+            diagnostics(&error),
+            "The access policy's 'max-results' obligation cannot be enforced on this request."
+        );
+    }
+
+    /// V2 policies keep granting what no V3 policy reaches.
+    #[tokio::test]
+    async fn a_v2_permit_grants_what_no_v3_policy_reaches() {
+        let read_only = AccessPolicyV2 {
+            name: Box::new(FHIRString::from("read only".to_string())),
+            engine: AccessPolicyv2Engine::rule_engine(),
+            rule: Some(vec![AccessPolicyV2Rule {
+                name: Box::new(FHIRString::from("r".to_string())),
+                condition: Some(AccessPolicyV2RuleCondition {
+                    expression: text_fhirpath("%request.type = 'read'"),
+                }),
+                ..Default::default()
+            }]),
+            ..Default::default()
+        };
+        let policy = request_policy(AssignedPolicies {
+            v2: vec![Arc::new(read_only)],
+            v3: vec![Arc::new(guardrail())],
+        });
+
+        assert!(
+            policy
+                .check(&read(ResourceType::Practitioner))
+                .await
+                .is_ok()
+        );
+        assert!(policy.check(&create_observation()).await.is_err());
     }
 }
