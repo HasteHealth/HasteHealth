@@ -877,9 +877,11 @@ async fn search_version_ids<Search: SearchEngine>(
 
 /// Version ids of the access policies that apply to `user_type/user_id`.
 ///
-/// Policies are assigned through `AccessPolicyV2Assignment` resources. Policies
-/// that still name the user in the deprecated `AccessPolicyV2.target` are
-/// included too, so existing policies keep applying until they are migrated.
+/// Policies are assigned through `AccessPolicyV2Assignment` and
+/// `AccessPolicyV3Assignment` resources; the token carries both kinds, and the
+/// access control middleware sorts them by engine. Policies that still name the
+/// user in the deprecated `AccessPolicyV2.target` are included too, so existing
+/// policies keep applying until they are migrated.
 async fn find_users_access_policy_version_ids<Repo: Repository, Search: SearchEngine>(
     repo: &Repo,
     search: &Search,
@@ -890,59 +892,30 @@ async fn find_users_access_policy_version_ids<Repo: Repository, Search: SearchEn
 ) -> Result<Vec<VersionId>, OIDCError> {
     let user_reference = format!("{}/{}", user_type.as_ref(), user_id);
 
-    let assignment_version_ids = search_version_ids(
-        search,
-        tenant,
-        project,
-        ResourceType::AccessPolicyV2Assignment,
-        "link",
-        vec![user_reference.clone()],
-    )
-    .await?;
-
-    let assigned_policy_ids = repo
-        .read_by_version_ids(
-            tenant,
-            project,
-            &assignment_version_ids.iter().collect::<Vec<_>>(),
-            haste_repository::fhir::CachePolicy::NoCache,
-        )
-        .await
-        .map_err(|_e| {
-            OIDCError::new(
-                OIDCErrorCode::ServerError,
-                Some("Failed to read user's access policy assignments.".to_string()),
-                None,
-            )
-        })?
-        .into_iter()
-        .filter_map(|resource| match resource {
-            Resource::AccessPolicyV2Assignment(assignment) => assignment
-                .accessPolicy
-                .reference
-                .and_then(|reference| reference.value)
-                .and_then(|reference| {
-                    reference
-                        .strip_prefix("AccessPolicyV2/")
-                        .map(ToString::to_string)
-                }),
-            _ => None,
-        })
-        .collect::<Vec<_>>();
-
-    let mut version_ids = if assigned_policy_ids.is_empty() {
-        vec![]
-    } else {
-        search_version_ids(
-            search,
-            tenant,
-            project,
+    let mut version_ids = Vec::new();
+    for (assignment_type, policy_type) in [
+        (
+            ResourceType::AccessPolicyV2Assignment,
             ResourceType::AccessPolicyV2,
-            "_id",
-            assigned_policy_ids,
-        )
-        .await?
-    };
+        ),
+        (
+            ResourceType::AccessPolicyV3Assignment,
+            ResourceType::AccessPolicyV3,
+        ),
+    ] {
+        version_ids.extend(
+            assigned_policy_version_ids(
+                repo,
+                search,
+                tenant,
+                project,
+                &user_reference,
+                assignment_type,
+                policy_type,
+            )
+            .await?,
+        );
+    }
 
     // Deprecated: AccessPolicyV2.target.link.
     version_ids.extend(
@@ -961,6 +934,74 @@ async fn find_users_access_policy_version_ids<Repo: Repository, Search: SearchEn
     version_ids.retain(|version_id| seen.insert(version_id.clone()));
 
     Ok(version_ids)
+}
+
+/// Version ids of the `policy_type` policies that `assignment_type`
+/// assignments linking `user_reference` grant.
+async fn assigned_policy_version_ids<Repo: Repository, Search: SearchEngine>(
+    repo: &Repo,
+    search: &Search,
+    tenant: &TenantId,
+    project: &ProjectId,
+    user_reference: &str,
+    assignment_type: ResourceType,
+    policy_type: ResourceType,
+) -> Result<Vec<VersionId>, OIDCError> {
+    let assignment_version_ids = search_version_ids(
+        search,
+        tenant,
+        project,
+        assignment_type,
+        "link",
+        vec![user_reference.to_string()],
+    )
+    .await?;
+    if assignment_version_ids.is_empty() {
+        return Ok(vec![]);
+    }
+
+    let policy_prefix = format!("{}/", policy_type.as_ref());
+    let assigned_policy_ids = repo
+        .read_by_version_ids(
+            tenant,
+            project,
+            &assignment_version_ids.iter().collect::<Vec<_>>(),
+            haste_repository::fhir::CachePolicy::NoCache,
+        )
+        .await
+        .map_err(|_e| {
+            OIDCError::new(
+                OIDCErrorCode::ServerError,
+                Some("Failed to read user's access policy assignments.".to_string()),
+                None,
+            )
+        })?
+        .into_iter()
+        .filter_map(|resource| match resource {
+            Resource::AccessPolicyV2Assignment(assignment) => Some(assignment.accessPolicy),
+            Resource::AccessPolicyV3Assignment(assignment) => Some(assignment.accessPolicy),
+            _ => None,
+        })
+        .filter_map(|policy| policy.reference.and_then(|reference| reference.value))
+        .filter_map(|reference| {
+            reference
+                .strip_prefix(&policy_prefix)
+                .map(ToString::to_string)
+        })
+        .collect::<Vec<_>>();
+
+    if assigned_policy_ids.is_empty() {
+        return Ok(vec![]);
+    }
+    search_version_ids(
+        search,
+        tenant,
+        project,
+        policy_type,
+        "_id",
+        assigned_policy_ids,
+    )
+    .await
 }
 
 /// The resource the membership links to (`Patient/123`), if any.
