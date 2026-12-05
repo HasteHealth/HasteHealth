@@ -260,7 +260,11 @@ pub struct AccessPolicyV3AttributeOperation {
     #[doc = "The resource type the operation targets."]
     pub resourceType: Option<Box<FHIRCode>>,
     #[primitive]
-    #[doc = "Search string with %principal.* substitutions."]
+    #[doc = "The search parameters, as x-fhir-query: name=value pairs joined by &. A value may hold {{ `FHIRPath`"]
+    #[doc = "}} expressions, which read %principal's built-in fields (user, practitioner) and FHIR environment"]
+    #[doc = "variables, and in a request-scope attribute %request as well; never another attribute. Each value an"]
+    #[doc = "expression yields is one value of its parameter, escaped; a parameter left with no value matches"]
+    #[doc = "nothing."]
     pub parameters: Option<Box<FHIRString>>,
 }
 #[derive(
@@ -332,7 +336,11 @@ pub struct AccessPolicyV3RuleData {
     #[doc = "The resource type constrained."]
     pub resourceType: Box<FHIRCode>,
     #[primitive]
-    #[doc = "Search string with %principal.* substitutions."]
+    #[doc = "The search, as x-fhir-query, the constrained resources must match: name=value pairs joined by &. A"]
+    #[doc = "value may hold {{ `FHIRPath` }} expressions over %principal, its principal-scope attributes and FHIR"]
+    #[doc = "environment variables, for example patient={{%principal.careTeams.subject.reference}}. Each value an"]
+    #[doc = "expression yields is one value of its parameter, escaped; a parameter left with no value matches"]
+    #[doc = "nothing."]
     pub search: Box<FHIRString>,
 }
 #[derive(

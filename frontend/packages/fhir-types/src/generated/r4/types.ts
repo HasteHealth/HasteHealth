@@ -4347,11 +4347,11 @@ export interface AccessPolicyV3AttributeOperation {
    */
   _resourceType?: Element
   /** 
-   * Search string with %principal.* substitutions.
+   * Search parameters as x-fhir-query.
    */
   parameters?: string;
   /** 
-   * Search string with %principal.* substitutions.
+   * Search parameters as x-fhir-query.
    */
   _parameters?: Element
 }
@@ -4407,11 +4407,11 @@ export interface AccessPolicyV3RuleData {
    */
   _resourceType?: Element
   /** 
-   * Search string with %principal.* substitutions.
+   * Search as x-fhir-query.
    */
   search: string;
   /** 
-   * Search string with %principal.* substitutions.
+   * Search as x-fhir-query.
    */
   _search?: Element
 }

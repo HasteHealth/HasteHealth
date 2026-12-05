@@ -18,7 +18,7 @@
                     "operation": {
                         "type": "search-type",
                         "resourceType": "CareTeam",
-                        "parameters": "participant=%principal.practitioner&status=active&_elements=subject"
+                        "parameters": "participant={{%principal.practitioner}}&status=active&_elements=subject"
                     }
                 }
             ],
@@ -29,15 +29,15 @@
                     "data": [
                         {
                             "resourceType": "Patient",
-                            "search": "_id=%principal.careTeamPatients"
+                            "search": "_id={{%principal.careTeamPatients.subject.getReferenceKey(Patient)}}"
                         },
                         {
                             "resourceType": "Observation",
-                            "search": "patient=%principal.careTeamPatients"
+                            "search": "patient={{%principal.careTeamPatients.subject.reference}}"
                         },
                         {
                             "resourceType": "Condition",
-                            "search": "patient=%principal.careTeamPatients"
+                            "search": "patient={{%principal.careTeamPatients.subject.reference}}"
                         }
                     ]
                 },
@@ -107,7 +107,7 @@
                     "operation": {
                         "type": "search-type",
                         "resourceType": "Encounter",
-                        "parameters": "patient=%request.id"
+                        "parameters": "patient={{%request.id}}"
                     }
                 }
             ],
@@ -142,7 +142,7 @@
                     "operation": {
                         "type": "search-type",
                         "resourceType": "CareTeam",
-                        "parameters": "participant=%principal.practitioner&status=active&_elements=subject"
+                        "parameters": "participant={{%principal.practitioner}}&status=active&_elements=subject"
                     }
                 }
             ],
@@ -246,7 +246,7 @@
                     "operation": {
                         "type": "search-type",
                         "resourceType": "Encounter",
-                        "parameters": "patient=%request.id"
+                        "parameters": "patient={{%request.id}}"
                     }
                 }
             ],
@@ -299,7 +299,7 @@
                     "data": [
                         {
                             "resourceType": "Observation",
-                            "search": "patient=%target.id"
+                            "search": "patient={{%target.id}}"
                         }
                     ]
                 }
@@ -323,7 +323,7 @@
                     "data": [
                         {
                             "resourceType": "Patient",
-                            "search": "_id=%request.id"
+                            "search": "_id={{%request.id}}"
                         }
                     ]
                 }
@@ -347,7 +347,7 @@
                     "operation": {
                         "type": "search-type",
                         "resourceType": "Encounter",
-                        "parameters": "patient=%request.id"
+                        "parameters": "patient={{%request.id}}"
                     }
                 },
                 {
@@ -356,7 +356,7 @@
                     "operation": {
                         "type": "search-type",
                         "resourceType": "Encounter",
-                        "parameters": "patient=%request.id"
+                        "parameters": "patient={{%request.id}}"
                     }
                 },
                 {
@@ -365,7 +365,7 @@
                     "operation": {
                         "type": "search-type",
                         "resourceType": "Encounter",
-                        "parameters": "patient=%request.id"
+                        "parameters": "patient={{%request.id}}"
                     }
                 },
                 {
@@ -374,7 +374,7 @@
                     "operation": {
                         "type": "search-type",
                         "resourceType": "Encounter",
-                        "parameters": "patient=%request.id"
+                        "parameters": "patient={{%request.id}}"
                     }
                 },
                 {
@@ -383,7 +383,7 @@
                     "operation": {
                         "type": "search-type",
                         "resourceType": "Encounter",
-                        "parameters": "patient=%request.id"
+                        "parameters": "patient={{%request.id}}"
                     }
                 }
             ],
@@ -415,7 +415,7 @@
                     "operation": {
                         "type": "search-type",
                         "resourceType": "CareTeam",
-                        "parameters": "participant=%principal.practitioner&status=active&_elements=subject"
+                        "parameters": "participant={{%principal.practitioner}}&status=active&_elements=subject"
                     }
                 },
                 {
@@ -424,7 +424,7 @@
                     "operation": {
                         "type": "search-type",
                         "resourceType": "Observation",
-                        "parameters": "patient=%principal.careTeamPatients"
+                        "parameters": "patient={{%principal.careTeamPatients.subject.reference}}"
                     }
                 }
             ],
@@ -456,7 +456,7 @@
                     "operation": {
                         "type": "search-type",
                         "resourceType": "Patient",
-                        "parameters": "_id=%request.id"
+                        "parameters": "_id={{%request.id}}"
                     }
                 }
             ],
@@ -515,6 +515,65 @@
                     "condition": {
                         "expression": "%request.type ="
                     }
+                }
+            ],
+            "meta": {
+                "tag": [
+                    {
+                        "code": "access-policy-v3-manifest"
+                    }
+                ]
+            }
+        },
+        {
+            "resourceType": "AccessPolicyV3",
+            "id": "unclosed-expression",
+            "combining": "deny-overrides",
+            "rule": [
+                {
+                    "kind": "constraint",
+                    "type": "permit",
+                    "data": [
+                        {
+                            "resourceType": "Patient",
+                            "search": "_id={{%principal.user"
+                        }
+                    ]
+                }
+            ],
+            "meta": {
+                "tag": [
+                    {
+                        "code": "access-policy-v3-manifest"
+                    }
+                ]
+            }
+        },
+        {
+            "resourceType": "AccessPolicyV3",
+            "id": "substitution-outside-expression",
+            "combining": "deny-overrides",
+            "attribute": [
+                {
+                    "attributeId": "careTeamPatients",
+                    "scope": "principal",
+                    "operation": {
+                        "type": "search-type",
+                        "resourceType": "CareTeam",
+                        "parameters": "participant={{%principal.practitioner}}&status=active&_elements=subject"
+                    }
+                }
+            ],
+            "rule": [
+                {
+                    "kind": "constraint",
+                    "type": "permit",
+                    "data": [
+                        {
+                            "resourceType": "Observation",
+                            "search": "patient=%principal.careTeamPatients"
+                        }
+                    ]
                 }
             ],
             "meta": {
@@ -651,6 +710,22 @@
             "id": "fixture-invalid-fhirpath",
             "resource": {
                 "reference": "#invalid-fhirpath"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-unclosed-expression",
+            "resource": {
+                "reference": "#unclosed-expression"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-substitution-outside-expression",
+            "resource": {
+                "reference": "#substitution-outside-expression"
             },
             "autocreate": false,
             "autodelete": false
@@ -1171,6 +1246,72 @@
                     "assert": {
                         "description": "Refused with an OperationOutcome",
                         "expression": "OperationOutcome.issue.exists()",
+                        "value": "true",
+                        "warningOnly": false
+                    }
+                }
+            ]
+        },
+        {
+            "id": "17-unclosed-expression",
+            "name": "A search whose {{ is not closed is rejected",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "code": "create"
+                        },
+                        "resource": "AccessPolicyV3",
+                        "sourceId": "fixture-unclosed-expression",
+                        "responseId": "r-unclosed-expression",
+                        "encodeRequestUrl": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "Refused with an OperationOutcome",
+                        "expression": "OperationOutcome.issue.exists()",
+                        "value": "true",
+                        "warningOnly": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "Naming the problem",
+                        "expression": "OperationOutcome.issue.diagnostics.contains('is not closed')",
+                        "value": "true",
+                        "warningOnly": false
+                    }
+                }
+            ]
+        },
+        {
+            "id": "18-substitution-outside-expression",
+            "name": "A %principal reference outside {{ }} is rejected, not searched for as text",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "code": "create"
+                        },
+                        "resource": "AccessPolicyV3",
+                        "sourceId": "fixture-substitution-outside-expression",
+                        "responseId": "r-substitution-outside-expression",
+                        "encodeRequestUrl": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "Refused with an OperationOutcome",
+                        "expression": "OperationOutcome.issue.exists()",
+                        "value": "true",
+                        "warningOnly": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "Naming the problem",
+                        "expression": "OperationOutcome.issue.diagnostics.contains('to substitute it')",
                         "value": "true",
                         "warningOnly": false
                     }

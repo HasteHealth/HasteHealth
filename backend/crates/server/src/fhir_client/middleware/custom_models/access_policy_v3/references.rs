@@ -12,6 +12,7 @@ use haste_fhir_model::r4::generated::{
 };
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhirpath::{ExternalConstant, external_constants, fhir_environment_variable};
+use haste_x_fhir_query::Template;
 use std::collections::HashMap;
 
 /// The fields of `%request` (`RequestReflection` in haste-access-control).
@@ -152,9 +153,10 @@ fn declared_attributes(policy: &AccessPolicyV3) -> Result<Declared<'_>, Operatio
             .and_then(|p| p.value.as_deref())
         {
             let site = Site::Operation(declared[id]);
-            for reference in substitutions(parameters) {
+            let element = format!("{path}.parameters");
+            for reference in query_references(parameters, &element)? {
                 check(&reference, site, &declared, parameters)
-                    .map_err(|message| invalid(&format!("{path}.parameters"), &message))?;
+                    .map_err(|message| invalid(&element, &message))?;
             }
         }
     }
@@ -202,7 +204,7 @@ fn walk_rules<'p>(
         for (data_index, data) in rule.data.iter().flatten().enumerate() {
             let search = data.search.value.as_deref().unwrap_or_default();
             let element = format!("AccessPolicyV3.{path}.data[{data_index}].search");
-            let references: Vec<_> = substitutions(search).collect();
+            let references = query_references(search, &element)?;
             collect(
                 &references,
                 Site::Data,
@@ -349,33 +351,62 @@ const fn site_name(site: Site) -> &'static str {
     }
 }
 
-/// The `%principal.x` and `%x` substitutions of a search string, in order. A `%` not
-/// followed by an identifier is left alone.
-fn substitutions(search: &str) -> impl Iterator<Item = ExternalConstant> + '_ {
-    search.match_indices('%').filter_map(move |(at, _)| {
-        let rest = &search[at + 1..];
-        let name = identifier(rest)?;
-        let member = rest[name.len()..]
-            .strip_prefix('.')
-            .and_then(identifier)
-            .map(str::to_string);
-        Some(ExternalConstant {
-            name: name.to_string(),
-            member,
-        })
+/// The `%name` and `%name.member` references of the `{{ }}` expressions in the
+/// x-fhir-query `query`, the search of a constraint or an attribute's operation.
+///
+/// Text outside `{{ }}` is literal, so a `%name` there would be searched for as
+/// written rather than substituted; it is refused instead.
+fn query_references(
+    query: &str,
+    element: &str,
+) -> Result<Vec<ExternalConstant>, OperationOutcomeError> {
+    let template = Template::parse(query)
+        .map_err(|error| invalid(element, &format!("invalid x-fhir-query '{query}': {error}")))?;
+    if let Some(name) = literal_text(query).find_map(variable_in) {
+        return Err(invalid(
+            element,
+            &format!(
+                "'%{name}' is outside '{{{{ }}}}' in '{query}', so it would be searched for as \
+                 written; write '{{{{%{name}}}}}' to substitute it"
+            ),
+        ));
+    }
+    let mut references = Vec::new();
+    for expression in template.expressions() {
+        references.extend(external_constants(expression).map_err(|error| {
+            invalid(
+                element,
+                &format!("invalid FHIRPath '{expression}' in '{query}': {error}"),
+            )
+        })?);
+    }
+    Ok(references)
+}
+
+/// The text of `query` outside its `{{ }}` expressions, which
+/// [`Template::parse`] has found balanced.
+fn literal_text(query: &str) -> impl Iterator<Item = &str> {
+    query.split("{{").enumerate().map(|(index, piece)| {
+        if index == 0 {
+            piece
+        } else {
+            piece.split_once("}}").map_or("", |(_, after)| after)
+        }
     })
 }
 
-/// The identifier `text` starts with, if any.
-fn identifier(text: &str) -> Option<&str> {
-    let starts = |c: char| c.is_ascii_alphabetic() || c == '_';
-    let continues = |c: char| c.is_ascii_alphanumeric() || c == '_';
-    let end = text
-        .char_indices()
-        .take_while(|&(i, c)| if i == 0 { starts(c) } else { continues(c) })
-        .last()
-        .map(|(i, c)| i + c.len_utf8())?;
-    Some(&text[..end])
+/// The first variable `text` names as `%name`, with its members. A `%` not
+/// followed by a letter or `_`, as in `%25`, is not one.
+fn variable_in(text: &str) -> Option<&str> {
+    text.match_indices('%').find_map(|(at, _)| {
+        let rest = &text[at + 1..];
+        let end = rest
+            .find(|c: char| !(c.is_ascii_alphanumeric() || c == '_' || c == '.'))
+            .unwrap_or(rest.len());
+        let name = rest[..end].trim_end_matches('.');
+        name.starts_with(|c: char| c.is_ascii_alphabetic() || c == '_')
+            .then_some(name)
+    })
 }
 
 fn manifest_entry(rule: &str, attributes: &[Attribute<'_>]) -> AccessPolicyV3Manifest {
@@ -397,5 +428,157 @@ fn manifest_entry(rule: &str, attributes: &[Attribute<'_>]) -> AccessPolicyV3Man
                 },
             })
             .collect(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use haste_fhir_model::r4::generated::{
+        resources::{
+            AccessPolicyV3Attribute, AccessPolicyV3AttributeOperation, AccessPolicyV3RuleData,
+        },
+        terminology::{
+            AccessPolicyAttributeOperationTypes, Accesspolicyv3combining, Accesspolicyv3rulekind,
+            Accesspolicyv3ruletype,
+        },
+        types::FHIRCode,
+    };
+
+    fn string(value: &str) -> Box<FHIRString> {
+        Box::new(FHIRString {
+            value: Some(value.to_string()),
+            ..Default::default()
+        })
+    }
+
+    fn code(value: &str) -> Box<FHIRCode> {
+        Box::new(FHIRCode {
+            value: Some(value.to_string()),
+            ..Default::default()
+        })
+    }
+
+    /// A principal-scope attribute holding the caller's care teams, found with
+    /// `parameters`, and a constraint on Observations for each of `searches`.
+    fn care_team_policy(parameters: &str, searches: &[&str]) -> AccessPolicyV3 {
+        AccessPolicyV3 {
+            combining: Accesspolicyv3combining::deny_overrides(),
+            attribute: Some(vec![AccessPolicyV3Attribute {
+                attributeId: Box::new(FHIRId {
+                    value: Some("careTeams".to_string()),
+                    ..Default::default()
+                }),
+                scope: Accesspolicyv3attributescope::principal(),
+                operation: Some(AccessPolicyV3AttributeOperation {
+                    type_: AccessPolicyAttributeOperationTypes::search_type(),
+                    resourceType: Some(code("CareTeam")),
+                    parameters: Some(string(parameters)),
+                }),
+            }]),
+            rule: Some(vec![AccessPolicyV3Rule {
+                kind: Accesspolicyv3rulekind::constraint(),
+                type_: Accesspolicyv3ruletype::permit(),
+                data: Some(
+                    searches
+                        .iter()
+                        .map(|search| AccessPolicyV3RuleData {
+                            resourceType: code("Observation"),
+                            search: string(search),
+                        })
+                        .collect(),
+                ),
+                ..Default::default()
+            }]),
+            ..Default::default()
+        }
+    }
+
+    const CARE_TEAMS: &str = "participant={{%principal.practitioner}}&status=active";
+
+    /// Why `policy` is refused.
+    fn refusal(policy: &AccessPolicyV3) -> String {
+        let error = manifest(policy).unwrap_err();
+        error.outcome().issue[0]
+            .diagnostics
+            .as_ref()
+            .and_then(|d| d.value.clone())
+            .unwrap_or_default()
+    }
+
+    #[test]
+    fn a_constraint_reads_principal_attributes_in_expressions() {
+        let policy = care_team_policy(
+            CARE_TEAMS,
+            &[
+                "patient={{%principal.careTeams.subject.reference}}",
+                "subject=Patient/{{%principal.careTeams.subject.getReferenceKey(Patient)}}&status=final",
+            ],
+        );
+
+        let manifest = manifest(&policy).unwrap();
+
+        assert_eq!(manifest.len(), 1);
+        assert_eq!(manifest[0].rule.value.as_deref(), Some("rule[0]"));
+        let attributes: Vec<_> = manifest[0]
+            .attribute
+            .iter()
+            .map(|attribute| {
+                (
+                    attribute.attributeId.value.as_deref(),
+                    attribute.scope.as_str(),
+                )
+            })
+            .collect();
+        assert_eq!(attributes, [(Some("careTeams"), Some("principal"))]);
+    }
+
+    #[test]
+    fn a_percent_in_text_is_literal() {
+        let policy = care_team_policy(CARE_TEAMS, &["code:text=100%25"]);
+        assert!(manifest(&policy).unwrap().is_empty());
+    }
+
+    #[test]
+    fn a_reference_outside_an_expression_is_refused() {
+        let policy = care_team_policy(CARE_TEAMS, &["patient=%principal.careTeams"]);
+        assert_eq!(
+            refusal(&policy),
+            "AccessPolicyV3.rule[0].data[0].search: '%principal.careTeams' is outside '{{ }}' in \
+             'patient=%principal.careTeams', so it would be searched for as written; write \
+             '{{%principal.careTeams}}' to substitute it."
+        );
+
+        let policy = care_team_policy("participant=%principal.practitioner", &[]);
+        assert!(refusal(&policy).starts_with("AccessPolicyV3.attribute[0].operation.parameters: "));
+    }
+
+    #[test]
+    fn a_malformed_query_is_refused() {
+        let policy = care_team_policy(CARE_TEAMS, &["patient={{%principal.careTeams"]);
+        assert_eq!(
+            refusal(&policy),
+            "AccessPolicyV3.rule[0].data[0].search: invalid x-fhir-query \
+             'patient={{%principal.careTeams': a '{{' is not closed by '}}'."
+        );
+
+        let policy = care_team_policy(CARE_TEAMS, &["patient={{%principal.careTeams.where(}}"]);
+        assert!(refusal(&policy).contains("invalid FHIRPath '%principal.careTeams.where('"));
+    }
+
+    #[test]
+    fn an_expression_is_checked_like_a_condition() {
+        // A principal-scope attribute is looked up before any request.
+        let policy = care_team_policy("_id={{%request.id}}", &[]);
+        assert!(refusal(&policy).contains("a principal-scope attribute cannot use %request"));
+
+        let policy = care_team_policy(CARE_TEAMS, &["patient={{%principal.unknown}}"]);
+        assert!(refusal(&policy).contains("unknown attribute 'unknown'"));
+
+        let policy = care_team_policy(CARE_TEAMS, &["_id={{%request.id}}"]);
+        assert!(
+            refusal(&policy)
+                .contains("a constraint can only substitute %principal values, not %request")
+        );
     }
 }

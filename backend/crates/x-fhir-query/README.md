@@ -37,6 +37,22 @@ assert_eq!(query, "Observation?subject=Patient/example");
 
 Errors are `OperationOutcomeError`s from [`haste-fhir-operation-error`](https://crates.io/crates/haste-fhir-operation-error): an empty expression, a FHIRPath evaluation failure, or a result that has no string form. They convert directly into a FHIR `OperationOutcome` response.
 
+### Search parameters
+
+When you run the search yourself, `Template` gives you its parameters rather than a string. It reads the query as `name=value` pairs first, and expressions stand only in values, so each value an expression yields is one value of its parameter, escaped, whatever it holds. Parse it once and evaluate it for each set of values:
+
+```rust
+use haste_x_fhir_query::Template;
+
+let template = Template::parse("subject=Patient/{{$this.id}}&status=final")?;
+// `None` when a parameter is left with no value: the search matches nothing.
+let parameters = template
+    .evaluate(vec![&patient], Arc::new(Config::default()))
+    .await?;
+```
+
+`Template::expressions` lists the FHIRPath expressions without evaluating them, for checking a template when it is saved. Access policy V3 writes its attribute lookups and constraint searches this way.
+
 ## Links
 
 - [API reference](https://rust.haste.health/haste_x_fhir_query/)
