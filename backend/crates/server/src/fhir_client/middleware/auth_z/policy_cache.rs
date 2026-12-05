@@ -621,7 +621,6 @@ mod tests {
             client_id: None,
             user_id: AuthorId::new(user_id.to_string()),
             resource_type: kind,
-            access_policy_version_ids: vec![],
             membership: membership.map(ToString::to_string),
             fhir_version: SupportedFHIRVersions::R4,
         }

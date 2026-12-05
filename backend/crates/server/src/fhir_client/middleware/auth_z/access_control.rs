@@ -547,7 +547,6 @@ mod tests {
                 client_id: None,
                 user_id: AuthorId::new(user_id.to_string()),
                 resource_type: AuthorKind::Membership,
-                access_policy_version_ids: vec![],
                 membership: None,
                 fhir_version: SupportedFHIRVersions::R4,
             },
