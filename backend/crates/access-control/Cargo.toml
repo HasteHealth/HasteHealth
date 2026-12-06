@@ -7,6 +7,9 @@ license = { workspace = true }
 homepage = { workspace = true }
 
 [dependencies]
+futures-util = { version = "0.3.34", default-features = false, features = [
+    "alloc",
+] }
 haste-fhir-client = { path = "../fhir-client", version = "0.*" }
 haste-fhir-model = { path = "../fhir-model", version = "0.*", features = [
     "sqlx",
@@ -19,6 +22,7 @@ haste-jwt = { path = "../jwt", version = "0.*", features = ["reflect"] }
 haste-pointer = { path = "../pointer", version = "0.*" }
 haste-reflect = { path = "../reflect", version = "0.*", features = ["derive"] }
 haste-x-fhir-query = { path = "../x-fhir-query", version = "0.*" }
+tokio = { workspace = true, features = ["time"] }
 tracing = { workspace = true }
 
 [dev-dependencies]

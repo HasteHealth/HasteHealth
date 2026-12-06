@@ -3,6 +3,7 @@ use haste_fhir_client::{
     FHIRClient,
     request::{FHIRRequest, FHIRResponse},
 };
+use haste_fhir_model::r4::generated::resources::Resource;
 use haste_fhir_operation_error::{OperationOutcomeError, derive::OperationOutcomeError};
 use haste_fhirpath::FPEngine;
 use haste_jwt::{ProjectId, TenantId};
@@ -60,6 +61,9 @@ pub struct PolicyEnvironment {
     pub project: ProjectId,
     pub request: Arc<RequestReflection>,
     pub user: Arc<UserInfo>,
+    /// The instance the request reads, when the caller already holds it: `%target`
+    /// rather than a lookup of its own.
+    pub target: Option<Arc<Resource>>,
 }
 
 impl PolicyEnvironment {
@@ -75,7 +79,15 @@ impl PolicyEnvironment {
             project,
             request: Arc::new(RequestReflection::from(request)),
             user,
+            target: None,
         }
+    }
+
+    /// The environment with `target` as the instance the request reads.
+    #[must_use]
+    pub fn with_target(mut self, target: Option<Resource>) -> Self {
+        self.target = target.map(Arc::new);
+        self
     }
 }
 

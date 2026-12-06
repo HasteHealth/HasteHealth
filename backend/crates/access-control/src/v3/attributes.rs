@@ -31,7 +31,7 @@ use haste_fhir_model::r4::generated::{
     },
 };
 use haste_fhir_operation_error::OperationOutcomeError;
-use haste_fhirpath::{external_constants, fhir_environment_variable};
+use haste_fhirpath::{Config, external_constants, fhir_environment_variable};
 use haste_x_fhir_query::{ReadTemplate, SearchTemplate};
 use std::{
     collections::{HashMap, HashSet},
@@ -147,6 +147,19 @@ impl AttributeQuery {
         attribute: &AccessPolicyV3Attribute,
         principal: &Principal,
     ) -> Result<Option<Self>, OperationOutcomeError> {
+        // An attribute's own operation reads built-in fields only.
+        let principal = PolicyPrincipal::built_in(principal);
+        Self::with(attribute, &config(None, &principal), Reads::default()).await
+    }
+
+    /// What `attribute`'s operation asks, its expressions evaluated with `config`'s
+    /// variables and reading nothing but what `reads` allows besides `%principal`'s
+    /// built-in fields and FHIR environment variables. See [`AttributeQuery::of`].
+    pub(super) async fn with(
+        attribute: &AccessPolicyV3Attribute,
+        config: &Arc<Config<'_>>,
+        reads: Reads<'_>,
+    ) -> Result<Option<Self>, OperationOutcomeError> {
         let id = attribute.attributeId.value.as_deref().unwrap_or_default();
         let fail = |message: &str| invalid(&format!("Attribute '{id}': {message}."));
 
@@ -168,16 +181,14 @@ impl AttributeQuery {
             .as_ref()
             .and_then(|parameters| parameters.value.as_deref())
             .unwrap_or_default();
-        // An attribute's own operation reads built-in fields only.
-        let principal = PolicyPrincipal::built_in(principal);
 
         let operation_type = &operation.type_;
         if *operation_type == AccessPolicyAttributeOperationTypes::read() {
             let template =
                 ReadTemplate::parse(parameters).map_err(|error| fail(&error.to_string()))?;
-            check_reads(template.expressions(), None).map_err(|message| fail(&message))?;
+            check_reads(template.expressions(), reads).map_err(|message| fail(&message))?;
             let Some(target) = template
-                .evaluate(vec![], config(None, &principal))
+                .evaluate(vec![], config.clone())
                 .await
                 .map_err(|error| fail(&diagnostics(&error)))?
             else {
@@ -203,7 +214,7 @@ impl AttributeQuery {
         } else if *operation_type == AccessPolicyAttributeOperationTypes::search_type() {
             let resource_type =
                 resource_type.ok_or_else(|| fail("a search-type needs a resourceType"))?;
-            Ok(evaluate_search(parameters, &principal, None)
+            Ok(evaluate_search(parameters, config, reads)
                 .await
                 .map_err(|message| fail(&message))?
                 .map(|parameters| Self::SearchType {
@@ -211,7 +222,7 @@ impl AttributeQuery {
                     parameters: pairs(&parameters),
                 }))
         } else if *operation_type == AccessPolicyAttributeOperationTypes::search_system() {
-            Ok(evaluate_search(parameters, &principal, None)
+            Ok(evaluate_search(parameters, config, reads)
                 .await
                 .map_err(|message| fail(&message))?
                 .map(|parameters| Self::SearchSystem {
@@ -240,6 +251,20 @@ pub async fn run_attribute_query<CTX, Client>(
 where
     Client: FHIRClient<CTX, OperationOutcomeError>,
 {
+    run_bounded(client, ctx, query, MAX_ATTRIBUTE_RESOURCES).await
+}
+
+/// Looks `query` up as [`run_attribute_query`] does, a search matching at most `limit`
+/// resources.
+pub(super) async fn run_bounded<CTX, Client>(
+    client: &Client,
+    ctx: CTX,
+    query: &AttributeQuery,
+    limit: usize,
+) -> Result<Vec<Resource>, OperationOutcomeError>
+where
+    Client: FHIRClient<CTX, OperationOutcomeError>,
+{
     let bundle = match query {
         AttributeQuery::Read { resource_type, id } => {
             return Ok(client
@@ -253,18 +278,20 @@ where
             parameters,
         } => {
             client
-                .search_type(ctx, *resource_type, bounded(parameters)?)
+                .search_type(ctx, *resource_type, bounded(parameters, limit)?)
                 .await?
         }
         AttributeQuery::SearchSystem { parameters } => {
-            client.search_system(ctx, bounded(parameters)?).await?
+            client
+                .search_system(ctx, bounded(parameters, limit)?)
+                .await?
         }
     };
 
     let entries = bundle.entry.unwrap_or_default();
-    if entries.iter().filter(|entry| is_match(entry)).count() > MAX_ATTRIBUTE_RESOURCES {
+    if entries.iter().filter(|entry| is_match(entry)).count() > limit {
         return Err(invalid(&format!(
-            "A principal-scope attribute's search matches more than {MAX_ATTRIBUTE_RESOURCES} resources."
+            "An attribute's search matches more than {limit} resources."
         )));
     }
     Ok(entries
@@ -273,15 +300,19 @@ where
         .collect())
 }
 
-/// `parameters` asking for one match more than an attribute may hold, so a result that
-/// holds that many is known to be cut short. Any `_count` of the policy's is replaced.
-fn bounded(parameters: &[(String, String)]) -> Result<ParsedParameters, OperationOutcomeError> {
+/// `parameters` asking for one match more than the `limit` an attribute may hold, so a
+/// result that holds that many is known to be cut short. Any `_count` of the policy's is
+/// replaced.
+fn bounded(
+    parameters: &[(String, String)],
+    limit: usize,
+) -> Result<ParsedParameters, OperationOutcomeError> {
     let mut pairs: Vec<(&str, String)> = parameters
         .iter()
         .filter(|(name, _)| name != "_count")
         .map(|(name, value)| (name.as_str(), value.clone()))
         .collect();
-    pairs.push(("_count", (MAX_ATTRIBUTE_RESOURCES + 1).to_string()));
+    pairs.push(("_count", (limit + 1).to_string()));
     Ok(ParsedParameters::try_from(pairs.as_slice())?)
 }
 
@@ -313,34 +344,48 @@ pub async fn substitute_search(
     principal: &Principal,
 ) -> Result<Option<ParsedParameters>, OperationOutcomeError> {
     let principal = PolicyPrincipal::of(principal, policy);
-    evaluate_search(search, &principal, Some(&principal.attributes))
+    let reads = Reads {
+        request: false,
+        attributes: Some(&principal.attributes),
+    };
+    evaluate_search(search, &config(None, &principal), reads)
         .await
         .map_err(|message| invalid(&format!("'{search}': {message}.")))
 }
 
-/// `query`, a search as x-fhir-query, evaluated with `principal`; its expressions may read
-/// the attributes in `attributes` and no others (see [`check_reads`]).
+/// What a substitution's expressions may read besides `%principal`'s built-in fields and
+/// FHIR environment variables.
+#[derive(Clone, Copy, Default)]
+pub(super) struct Reads<'a> {
+    /// `%request`, which a request-scope attribute's operation reads.
+    pub request: bool,
+    /// The attributes it may read, those with a value; `None` reads none.
+    pub attributes: Option<&'a HashMap<String, AttributeValue>>,
+}
+
+/// `query`, a search as x-fhir-query, evaluated with `config`'s variables; its
+/// expressions may read what `reads` allows and nothing else (see [`check_reads`]).
 async fn evaluate_search(
     query: &str,
-    principal: &PolicyPrincipal,
-    attributes: Option<&HashMap<String, AttributeValue>>,
+    config: &Arc<Config<'_>>,
+    reads: Reads<'_>,
 ) -> Result<Option<ParsedParameters>, String> {
     let template = SearchTemplate::parse(query).map_err(|error| error.to_string())?;
-    check_reads(template.expressions(), attributes)?;
+    check_reads(template.expressions(), reads)?;
     template
-        .evaluate(vec![], config(None, principal))
+        .evaluate(vec![], config.clone())
         .await
         .map_err(|error| diagnostics(&error))
 }
 
-/// Refuses an expression that reads what a substitution may not: `%request`, or a
-/// principal-scope attribute missing from `attributes`. `None` is an attribute's own
-/// operation, which reads no attribute; in a constraint an attribute without a value is
-/// refused rather than read as an empty list. `%principal`'s built-in fields and FHIR
-/// environment variables are always there.
+/// Refuses an expression that reads what a substitution may not: `%request` unless
+/// `reads` allows it, or an attribute missing from its attributes. `None` is a
+/// principal-scope attribute's own operation, which reads no attribute; in a constraint
+/// an attribute without a value is refused rather than read as an empty list.
+/// `%principal`'s built-in fields and FHIR environment variables are always there.
 fn check_reads<'e>(
     expressions: impl Iterator<Item = &'e str>,
-    attributes: Option<&HashMap<String, AttributeValue>>,
+    reads: Reads<'_>,
 ) -> Result<(), String> {
     for expression in expressions {
         let constants = external_constants(expression)
@@ -351,6 +396,7 @@ fn check_reads<'e>(
                     member
                 }
                 ("principal", _) => continue,
+                ("request", _) if reads.request => continue,
                 ("request", _) => {
                     return Err(format!(
                         "'{expression}' reads %request, which a search cannot"
@@ -359,7 +405,7 @@ fn check_reads<'e>(
                 (name, _) if fhir_environment_variable(name).is_some() => continue,
                 (name, _) => name.to_string(),
             };
-            match attributes {
+            match reads.attributes {
                 None => {
                     return Err(format!(
                         "'{expression}' reads '{attribute}', but an attribute's operation reads \

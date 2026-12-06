@@ -122,17 +122,19 @@ async fn evaluate_v2<B: Backend>(
 /// The policy's decision and, on a permit, the obligations that come with it.
 ///
 /// The principal is a user, not a member of the project, so it has no
-/// practitioner and no principal-scope attributes are looked up: a rule that
-/// reads one is indeterminate here.
+/// practitioner, and no attributes are looked up, principal- or request-scope: a
+/// rule that reads one is indeterminate here.
 async fn evaluate_v3(policy: &AccessPolicyV3, request: FHIRRequest, user_id: String) -> String {
     let request = RequestReflection::new(request, Channel::Rest);
     let principal = v3::Principal {
         user: user_id,
         ..Default::default()
     };
+    let request_attributes = v3::RequestAttributes::default();
     let environment = v3::Environment {
         request: &request,
         principal: &principal,
+        request_attributes: &request_attributes,
     };
     let (decision, obligations) = v3::evaluate(&environment, policy).await;
 

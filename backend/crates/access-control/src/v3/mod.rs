@@ -9,11 +9,14 @@
 //! Expressions see `%request` and `%principal`. In one policy's expressions
 //! `%principal` also holds the principal-scope attributes that policy declares, each
 //! a list readable as `%principal.<attributeId>` or `%<attributeId>`; they are looked
-//! up before evaluation ([`principal_attributes`], [`run_attribute_query`]). A rule that
-//! reads one without a value is indeterminate.
+//! up before evaluation ([`principal_attributes`], [`run_attribute_query`]). A
+//! condition also sees the request-scope attributes, `%target` among them, as
+//! `%<attributeId>`, looked up for the request before any rule ([`request_attributes`]).
+//! A rule that reads an attribute without a value is indeterminate.
 
 mod attributes;
 mod combining;
+mod request_attributes;
 #[cfg(test)]
 mod tests;
 
@@ -47,6 +50,9 @@ pub use crate::request_reflection::Channel;
 pub use attributes::{
     AttributeQuery, AttributeValue, MAX_ATTRIBUTE_RESOURCES, PrincipalAttributes,
     principal_attributes, run_attribute_query, substitute_search,
+};
+pub use request_attributes::{
+    MAX_REQUEST_ATTRIBUTE_RESOURCES, REQUEST_SEARCH_TIMEOUT, RequestAttributes, request_attributes,
 };
 
 /// What a rule, or a whole policy, decides.
@@ -156,10 +162,13 @@ impl MetaValue for PolicyPrincipal {
     }
 }
 
-/// What a policy's expressions can see: `%request` and `%principal`.
+/// What a policy's expressions can see: `%request`, `%principal` and the request-scope
+/// attributes.
 pub struct Environment<'a> {
     pub request: &'a RequestReflection,
     pub principal: &'a Principal,
+    /// The request-scope attributes looked up for `request` ([`request_attributes`]).
+    pub request_attributes: &'a RequestAttributes,
 }
 
 /// A decision and, when it is a permit, the obligations of every rule that permitted.
@@ -220,9 +229,20 @@ fn config<'e>(
     request: Option<&'e RequestReflection>,
     principal: &'e PolicyPrincipal,
 ) -> Arc<Config<'e>> {
+    config_with(request, principal, None)
+}
+
+/// [`config`], with the request-scope attributes in `request_attributes` as variables by
+/// their ids as well.
+fn config_with<'e>(
+    request: Option<&'e RequestReflection>,
+    principal: &'e PolicyPrincipal,
+    request_attributes: Option<&'e HashMap<String, AttributeValue>>,
+) -> Arc<Config<'e>> {
     let mut variables: HashMap<String, &'e dyn MetaValue> = principal
         .attributes
         .iter()
+        .chain(request_attributes.into_iter().flatten())
         .map(|(id, value)| (id.clone(), value.as_ref() as &dyn MetaValue))
         .collect();
     if let Some(request) = request {
@@ -241,13 +261,18 @@ async fn evaluate_with<'p>(
     policy: &'p AccessPolicyV3,
 ) -> Evaluation<'p> {
     let principal = PolicyPrincipal::of(environment.principal, policy);
+    let request_values = environment.request_attributes.of(policy);
     let unresolved = attributes::declared_principal_attributes(policy)
         .filter(|id| !principal.attributes.contains_key(*id))
+        .chain(
+            request_attributes::referenced(policy)
+                .filter(|id| !request_values.is_some_and(|values| values.contains_key(*id))),
+        )
         .map(str::to_string)
         .collect();
     let cx = Cx {
         engine: FPEngine::new(),
-        config: config(Some(environment.request), &principal),
+        config: config_with(Some(environment.request), &principal, request_values),
         policy: policy.id.as_deref().unwrap_or_default(),
         unresolved,
     };
@@ -270,8 +295,8 @@ struct Cx<'e> {
     config: Arc<Config<'e>>,
     /// Names the policy in the log entry of an indeterminate rule.
     policy: &'e str,
-    /// The policy's principal-scope attributes without a value: their lookup failed,
-    /// or nobody looked them up.
+    /// The policy's attributes without a value: principal-scope ones and the
+    /// request-scope ones its rules reference, whose lookup failed or never ran.
     unresolved: HashSet<String>,
 }
 
@@ -305,8 +330,8 @@ enum Fault {
     NoValue(String),
 }
 
-/// A principal-scope attribute `expression` reads that has no value, if any. Reading it
-/// as an empty list instead could leave a deny rule unmatched.
+/// An attribute `expression` reads that has no value, if any. Reading it as an empty
+/// list instead could leave a deny rule unmatched.
 fn unresolved_attribute(cx: &Cx<'_>, expression: &str) -> Option<String> {
     if cx.unresolved.is_empty() {
         return None;
