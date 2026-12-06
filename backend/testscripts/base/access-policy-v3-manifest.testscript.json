@@ -583,6 +583,76 @@
                     }
                 ]
             }
+        },
+        {
+            "resourceType": "AccessPolicyV3",
+            "id": "read-attribute",
+            "combining": "deny-overrides",
+            "attribute": [
+                {
+                    "attributeId": "practitionerRecord",
+                    "scope": "principal",
+                    "operation": {
+                        "type": "read",
+                        "resourceType": "Practitioner",
+                        "parameters": "{{%principal.practitioner}}"
+                    }
+                }
+            ],
+            "rule": [
+                {
+                    "kind": "decision",
+                    "type": "permit",
+                    "target": {
+                        "expression": "%request.type = 'read'"
+                    },
+                    "condition": {
+                        "expression": "%principal.practitionerRecord.active = true"
+                    }
+                }
+            ],
+            "meta": {
+                "tag": [
+                    {
+                        "code": "access-policy-v3-manifest"
+                    }
+                ]
+            }
+        },
+        {
+            "resourceType": "AccessPolicyV3",
+            "id": "read-another-type",
+            "combining": "deny-overrides",
+            "attribute": [
+                {
+                    "attributeId": "practitionerRecord",
+                    "scope": "principal",
+                    "operation": {
+                        "type": "read",
+                        "resourceType": "Practitioner",
+                        "parameters": "Patient/{{%principal.user}}"
+                    }
+                }
+            ],
+            "rule": [
+                {
+                    "kind": "decision",
+                    "type": "permit",
+                    "target": {
+                        "expression": "%request.type = 'read'"
+                    },
+                    "condition": {
+                        "expression": "%principal.practitionerRecord.active = true"
+                    }
+                }
+            ],
+            "meta": {
+                "tag": [
+                    {
+                        "code": "access-policy-v3-manifest"
+                    }
+                ]
+            }
         }
     ],
     "fixture": [
@@ -726,6 +796,22 @@
             "id": "fixture-substitution-outside-expression",
             "resource": {
                 "reference": "#substitution-outside-expression"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-read-attribute",
+            "resource": {
+                "reference": "#read-attribute"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-read-another-type",
+            "resource": {
+                "reference": "#read-another-type"
             },
             "autocreate": false,
             "autodelete": false
@@ -1312,6 +1398,82 @@
                     "assert": {
                         "description": "Naming the problem",
                         "expression": "OperationOutcome.issue.diagnostics.contains('to substitute it')",
+                        "value": "true",
+                        "warningOnly": false
+                    }
+                }
+            ]
+        },
+        {
+            "id": "19-read-attribute",
+            "name": "A read attribute names the resource it reads in x-fhir-query",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "code": "create"
+                        },
+                        "resource": "AccessPolicyV3",
+                        "sourceId": "fixture-read-attribute",
+                        "responseId": "r-read-attribute",
+                        "encodeRequestUrl": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "Created",
+                        "expression": "AccessPolicyV3.id.exists()",
+                        "value": "true",
+                        "warningOnly": false
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "code": "read"
+                        },
+                        "targetId": "r-read-attribute",
+                        "responseId": "read-read-attribute",
+                        "encodeRequestUrl": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "It is listed for rule[0] as principal-scope",
+                        "expression": "AccessPolicyV3.manifest.where(rule = 'rule[0]').attribute.where(attributeId = 'practitionerRecord').scope = 'principal'",
+                        "value": "true",
+                        "warningOnly": false
+                    }
+                }
+            ]
+        },
+        {
+            "id": "20-read-another-type",
+            "name": "A read that names a type other than its resourceType is rejected",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "code": "create"
+                        },
+                        "resource": "AccessPolicyV3",
+                        "sourceId": "fixture-read-another-type",
+                        "responseId": "r-read-another-type",
+                        "encodeRequestUrl": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "Refused with an OperationOutcome",
+                        "expression": "OperationOutcome.issue.exists()",
+                        "value": "true",
+                        "warningOnly": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "Naming the problem",
+                        "expression": "OperationOutcome.issue.diagnostics.contains('the read names a Patient')",
                         "value": "true",
                         "warningOnly": false
                     }

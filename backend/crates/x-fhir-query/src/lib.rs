@@ -10,7 +10,7 @@ use crate::conversion::stringify_meta_value;
 pub mod conversion;
 pub mod template;
 
-pub use template::{Template, TemplateError};
+pub use template::{ReadTarget, ReadTemplate, SearchTemplate, TemplateError};
 
 static FP_EXPRESSION_REGEX: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"\{\{([^}]*)\}\}").expect("Failed to compile regex"));

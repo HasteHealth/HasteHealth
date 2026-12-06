@@ -5,14 +5,15 @@
 
 use haste_fhir_model::r4::generated::{
     resources::{
-        AccessPolicyV3, AccessPolicyV3Manifest, AccessPolicyV3ManifestAttribute, AccessPolicyV3Rule,
+        AccessPolicyV3, AccessPolicyV3AttributeOperation, AccessPolicyV3Manifest,
+        AccessPolicyV3ManifestAttribute, AccessPolicyV3Rule,
     },
     terminology::{Accesspolicyv3attributescope, IssueType},
     types::{FHIRId, FHIRString},
 };
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhirpath::{ExternalConstant, external_constants, fhir_environment_variable};
-use haste_x_fhir_query::Template;
+use haste_x_fhir_query::{ReadTemplate, SearchTemplate};
 use std::collections::HashMap;
 
 /// The fields of `%request` (`RequestReflection` in haste-access-control).
@@ -154,13 +155,46 @@ fn declared_attributes(policy: &AccessPolicyV3) -> Result<Declared<'_>, Operatio
         {
             let site = Site::Operation(declared[id]);
             let element = format!("{path}.parameters");
-            for reference in query_references(parameters, &element)? {
+            let read = operation.type_.as_str() == Some("read");
+            let form = if read { Form::Read } else { Form::Search };
+            for reference in query_references(parameters, &element, form)? {
                 check(&reference, site, &declared, parameters)
                     .map_err(|message| invalid(&element, &message))?;
+            }
+            if read {
+                check_read_type(operation, parameters, &element)?;
             }
         }
     }
     Ok(declared)
+}
+
+/// A read whose target is written `Type/...` must name the operation's
+/// `resourceType`, when it has one.
+fn check_read_type(
+    operation: &AccessPolicyV3AttributeOperation,
+    target: &str,
+    element: &str,
+) -> Result<(), OperationOutcomeError> {
+    let declared = operation
+        .resourceType
+        .as_ref()
+        .and_then(|code| code.value.as_deref());
+    let named = ReadTemplate::parse(target)
+        .ok()
+        .and_then(|template| template.resource_type());
+    if let (Some(declared), Some(named)) = (declared, named)
+        && declared != named.as_ref()
+    {
+        return Err(invalid(
+            element,
+            &format!(
+                "the read names a {}, not the operation's resourceType {declared}",
+                named.as_ref()
+            ),
+        ));
+    }
+    Ok(())
 }
 
 /// Appends a manifest entry for every rule under `path` that references attributes.
@@ -204,7 +238,7 @@ fn walk_rules<'p>(
         for (data_index, data) in rule.data.iter().flatten().enumerate() {
             let search = data.search.value.as_deref().unwrap_or_default();
             let element = format!("AccessPolicyV3.{path}.data[{data_index}].search");
-            let references = query_references(search, &element)?;
+            let references = query_references(search, &element, Form::Search)?;
             collect(
                 &references,
                 Site::Data,
@@ -351,28 +385,44 @@ const fn site_name(site: Site) -> &'static str {
     }
 }
 
+/// How an x-fhir-query is written: search parameters, or the resource a read
+/// names.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Form {
+    Search,
+    Read,
+}
+
 /// The `%name` and `%name.member` references of the `{{ }}` expressions in the
-/// x-fhir-query `query`, the search of a constraint or an attribute's operation.
+/// x-fhir-query `query`: a constraint's search, or an attribute operation's
+/// parameters, which for a read name the resource to read.
 ///
-/// Text outside `{{ }}` is literal, so a `%name` there would be searched for as
+/// Text outside `{{ }}` is literal, so a `%name` there would be taken as
 /// written rather than substituted; it is refused instead.
 fn query_references(
     query: &str,
     element: &str,
+    form: Form,
 ) -> Result<Vec<ExternalConstant>, OperationOutcomeError> {
-    let template = Template::parse(query)
-        .map_err(|error| invalid(element, &format!("invalid x-fhir-query '{query}': {error}")))?;
     if let Some(name) = literal_text(query).find_map(variable_in) {
         return Err(invalid(
             element,
             &format!(
-                "'%{name}' is outside '{{{{ }}}}' in '{query}', so it would be searched for as \
-                 written; write '{{{{%{name}}}}}' to substitute it"
+                "'%{name}' is outside '{{{{ }}}}' in '{query}', so it would be taken as written; \
+                 write '{{{{%{name}}}}}' to substitute it"
             ),
         ));
     }
+    let expressions: Vec<String> = match form {
+        Form::Search => SearchTemplate::parse(query)
+            .map(|template| template.expressions().map(str::to_string).collect()),
+        Form::Read => ReadTemplate::parse(query)
+            .map(|template| template.expressions().map(str::to_string).collect()),
+    }
+    .map_err(|error| invalid(element, &format!("invalid x-fhir-query '{query}': {error}")))?;
+
     let mut references = Vec::new();
-    for expression in template.expressions() {
+    for expression in &expressions {
         references.extend(external_constants(expression).map_err(|error| {
             invalid(
                 element,
@@ -383,8 +433,8 @@ fn query_references(
     Ok(references)
 }
 
-/// The text of `query` outside its `{{ }}` expressions, which
-/// [`Template::parse`] has found balanced.
+/// The text of `query` outside its `{{ }}` expressions. Unbalanced braces are
+/// left to parsing to report.
 fn literal_text(query: &str) -> impl Iterator<Item = &str> {
     query.split("{{").enumerate().map(|(index, piece)| {
         if index == 0 {
@@ -545,7 +595,7 @@ mod tests {
         assert_eq!(
             refusal(&policy),
             "AccessPolicyV3.rule[0].data[0].search: '%principal.careTeams' is outside '{{ }}' in \
-             'patient=%principal.careTeams', so it would be searched for as written; write \
+             'patient=%principal.careTeams', so it would be taken as written; write \
              '{{%principal.careTeams}}' to substitute it."
         );
 
@@ -580,5 +630,57 @@ mod tests {
             refusal(&policy)
                 .contains("a constraint can only substitute %principal values, not %request")
         );
+    }
+
+    /// The care-team policy with its attribute a read of `target`.
+    fn read_policy(resource_type: Option<&str>, target: &str) -> AccessPolicyV3 {
+        let mut policy = care_team_policy(CARE_TEAMS, &[]);
+        let attributes = policy.attribute.as_mut().unwrap();
+        let operation = attributes[0].operation.as_mut().unwrap();
+        operation.type_ = AccessPolicyAttributeOperationTypes::read();
+        operation.resourceType = resource_type.map(code);
+        operation.parameters = Some(string(target));
+        policy
+    }
+
+    #[test]
+    fn a_read_names_its_resource_in_x_fhir_query() {
+        for (resource_type, target) in [
+            (Some("Practitioner"), "{{%principal.practitioner}}"),
+            (Some("Practitioner"), "Practitioner/{{%principal.user}}"),
+            (Some("Practitioner"), "{{%principal.user}}"),
+            (None, "Patient/example"),
+        ] {
+            assert!(
+                manifest(&read_policy(resource_type, target)).is_ok(),
+                "{target}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_read_target_is_type_and_id() {
+        let policy = read_policy(Some("CareTeam"), "participant={{%principal.practitioner}}");
+        assert_eq!(
+            refusal(&policy),
+            "AccessPolicyV3.attribute[0].operation.parameters: invalid x-fhir-query \
+             'participant={{%principal.practitioner}}': a read names Type/id or an id, not \
+             'participant={{%principal.practitioner}}'."
+        );
+
+        let policy = read_policy(Some("Practitioner"), "Patient/{{%principal.user}}");
+        assert_eq!(
+            refusal(&policy),
+            "AccessPolicyV3.attribute[0].operation.parameters: the read names a Patient, not \
+             the operation's resourceType Practitioner."
+        );
+
+        let policy = read_policy(Some("Practitioner"), "%principal.practitioner");
+        assert!(
+            refusal(&policy).ends_with("write '{{%principal.practitioner}}' to substitute it.")
+        );
+
+        let policy = read_policy(Some("Practitioner"), "{{%request.id}}");
+        assert!(refusal(&policy).contains("a principal-scope attribute cannot use %request"));
     }
 }

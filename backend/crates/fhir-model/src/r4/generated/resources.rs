@@ -260,11 +260,13 @@ pub struct AccessPolicyV3AttributeOperation {
     #[doc = "The resource type the operation targets."]
     pub resourceType: Option<Box<FHIRCode>>,
     #[primitive]
-    #[doc = "The search parameters, as x-fhir-query: name=value pairs joined by &. A value may hold {{ `FHIRPath`"]
-    #[doc = "}} expressions, which read %principal's built-in fields (user, practitioner) and FHIR environment"]
-    #[doc = "variables, and in a request-scope attribute %request as well; never another attribute. Each value an"]
-    #[doc = "expression yields is one value of its parameter, escaped; a parameter left with no value matches"]
-    #[doc = "nothing."]
+    #[doc = "As x-fhir-query, with {{ `FHIRPath` }} expressions that read %principal's built-in fields (user,"]
+    #[doc = "practitioner) and FHIR environment variables, and in a request-scope attribute %request as well;"]
+    #[doc = "never another attribute. For a read, the resource to read: Type/id, or an id of resourceType, such"]
+    #[doc = "as {{%principal.practitioner}} or Practitioner/{{%principal.user}}, each expression yielding one"]
+    #[doc = "value; nothing is read when one yields none. For a search, name=value pairs joined by &: each value"]
+    #[doc = "an expression yields is one value of its parameter, escaped, and a parameter left with no value"]
+    #[doc = "matches nothing."]
     pub parameters: Option<Box<FHIRString>>,
 }
 #[derive(

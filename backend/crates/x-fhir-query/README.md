@@ -39,19 +39,35 @@ Errors are `OperationOutcomeError`s from [`haste-fhir-operation-error`](https://
 
 ### Search parameters
 
-When you run the search yourself, `Template` gives you its parameters rather than a string. It reads the query as `name=value` pairs first, and expressions stand only in values, so each value an expression yields is one value of its parameter, escaped, whatever it holds. Parse it once and evaluate it for each set of values:
+When you run the search yourself, `SearchTemplate` gives you its parameters rather than a string. It reads the query as `name=value` pairs first, and expressions stand only in values, so each value an expression yields is one value of its parameter, escaped, whatever it holds. Parse it once and evaluate it for each set of values:
 
 ```rust
-use haste_x_fhir_query::Template;
+use haste_x_fhir_query::SearchTemplate;
 
-let template = Template::parse("subject=Patient/{{$this.id}}&status=final")?;
+let template = SearchTemplate::parse("subject=Patient/{{$this.id}}&status=final")?;
 // `None` when a parameter is left with no value: the search matches nothing.
 let parameters = template
     .evaluate(vec![&patient], Arc::new(Config::default()))
     .await?;
 ```
 
-`Template::expressions` lists the FHIRPath expressions without evaluating them, for checking a template when it is saved. Access policy V3 writes its attribute lookups and constraint searches this way.
+`SearchTemplate::expressions` lists the FHIRPath expressions without evaluating them, for checking a template when it is saved.
+
+### A read's target
+
+`ReadTemplate` is the resource a read names: `Type/id`, or an id alone, such as `Practitioner/{{$this.id}}` or `{{%reference}}`. Each expression must yield one value, and the substituted whole must still be a resource type and a FHIR id, so a value cannot name a path of its own:
+
+```rust
+use haste_x_fhir_query::ReadTemplate;
+
+let template = ReadTemplate::parse("Practitioner/{{$this.generalPractitioner.getReferenceKey(Practitioner)}}")?;
+// `None` when an expression yields nothing: there is nothing to read.
+if let Some(target) = template.evaluate(vec![&patient], Arc::new(Config::default())).await? {
+    // target.resource_type: Some(ResourceType::Practitioner), target.id: the id
+}
+```
+
+Access policy V3 writes its attribute lookups (a read's target or a search's parameters) and constraint searches with these.
 
 ## Links
 

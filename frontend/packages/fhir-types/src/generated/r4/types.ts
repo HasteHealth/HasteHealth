@@ -4347,11 +4347,11 @@ export interface AccessPolicyV3AttributeOperation {
    */
   _resourceType?: Element
   /** 
-   * Search parameters as x-fhir-query.
+   * The resource to read, or the search parameters, as x-fhir-query.
    */
   parameters?: string;
   /** 
-   * Search parameters as x-fhir-query.
+   * The resource to read, or the search parameters, as x-fhir-query.
    */
   _parameters?: Element
 }
