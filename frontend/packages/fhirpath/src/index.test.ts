@@ -7,6 +7,7 @@ import {
   Patient,
   Practitioner,
   Questionnaire,
+  code,
   uri,
 } from "@haste-health/fhir-types/lib/generated/r4/types";
 import { R4 } from "@haste-health/fhir-types/lib/versions";
@@ -115,10 +116,6 @@ test("Test all operations", async () => {
 });
 
 test("exists", async () => {
-  expect(await evaluate("$this.exists(test)", { test: [1, 2, 3] })).toEqual([
-    true,
-  ]);
-
   expect(await evaluate("$this.exists()", { test: [1, 2, 3] })).toEqual([true]);
 
   expect(await evaluate("$this.exists($this.z)", { test: [1, 2, 3] })).toEqual([
@@ -126,6 +123,49 @@ test("exists", async () => {
   ]);
 
   expect(await evaluate("$this.exists()", undefined)).toEqual([false]);
+});
+
+// exists(criteria) is where(criteria).exists(): the criteria is evaluated for
+// each item on its own, so items that do not match make it false.
+test("exists with criteria", async () => {
+  const maritalStatus = "http://terminology.hl7.org/CodeSystem/v3-MaritalStatus";
+  const patient: Patient = {
+    resourceType: "Patient",
+    name: [{ use: "official" as code }, { use: "usual" as code, given: ["Jim"] }],
+    maritalStatus: {
+      coding: [{ code: "M" as code, system: maritalStatus as uri }],
+    },
+  };
+
+  const cases: [string, boolean][] = [
+    ["Patient.name.exists(use = 'nickname')", false],
+    ["Patient.name.where(use = 'nickname').exists()", false],
+    ["Patient.name.exists(use = 'usual')", true],
+    ["Patient.name.exists(given = 'Jim')", true],
+    ["Patient.name.exists(use = 'official' and given = 'Jim')", false],
+    ["Patient.maritalStatus.coding.exists(code = 'P')", false],
+    ["Patient.maritalStatus.coding.where(code = 'P').exists()", false],
+    ["Patient.maritalStatus.coding.exists(code = 'M')", true],
+    // tests-fhir-r4.xml testExists4
+    [
+      `Patient.maritalStatus.coding.exists(code = 'P' and system = '${maritalStatus}') or Patient.maritalStatus.coding.exists(code = 'A' and system = '${maritalStatus}')`,
+      false,
+    ],
+    ["Patient.telecom.exists(system = 'phone')", false],
+    ["Patient.name.exists($this.given.exists())", true],
+  ];
+  for (const [expression, expected] of cases) {
+    expect([expression, await evaluate(expression, patient)]).toEqual([
+      expression,
+      [expected],
+    ]);
+  }
+
+  // A criteria that is not a single boolean is an error, as it is for where().
+  await expect(
+    evaluate("$this.exists(test)", { test: [1, 2, 3] }),
+  ).rejects.toThrow();
+  await expect(evaluate("$this.exists(test)", { test: 1 })).rejects.toThrow();
 });
 
 test("empty", async () => {
