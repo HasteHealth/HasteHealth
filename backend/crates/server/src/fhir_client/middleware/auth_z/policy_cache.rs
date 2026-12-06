@@ -9,7 +9,9 @@
 //!
 //! - a principal to the policies its assignments name and the practitioner its
 //!   membership links (`%principal.practitioner`);
-//! - a policy to its current version, or to there being none;
+//! - a policy to its current version, or to there being none. An
+//!   `AccessPolicyV3`'s constraint rules are compiled when its version is read
+//!   and kept with it, so requests share one compiled form per version;
 //! - a principal-scope attribute's lookup, its substitutions made, to the
 //!   resources it returned. Principals and policies whose lookups are the same
 //!   share one entry. A change to those resources, a care team the practitioner
@@ -26,7 +28,7 @@
 
 use haste_access_control::{
     AssignedPolicies,
-    v3::{AttributeQuery, AttributeValue},
+    v3::{AttributeQuery, AttributeValue, PolicyConstraints},
 };
 use haste_fhir_client::request::{FHIRSearchTypeRequest, SearchRequest};
 use haste_fhir_model::r4::generated::{
@@ -79,7 +81,8 @@ struct PolicyKey {
 #[derive(Clone)]
 enum CachedPolicy {
     V2(VersionId, Arc<AccessPolicyV2>),
-    V3(VersionId, Arc<AccessPolicyV3>),
+    /// With its constraint rules, compiled once for this version.
+    V3(VersionId, Arc<AccessPolicyV3>, Arc<PolicyConstraints>),
     Absent,
 }
 
@@ -89,6 +92,9 @@ pub struct ResolvedPolicies {
     pub policies: AssignedPolicies,
     /// The version of each policy, to record what decided the request.
     pub version_ids: Vec<VersionId>,
+    /// Each `AccessPolicyV3`'s constraint rules, compiled once per version and
+    /// aligned with `policies.v3`.
+    pub constraints: Vec<Arc<PolicyConstraints>>,
     /// `Practitioner/<id>`, when the caller's membership links a Practitioner.
     pub practitioner: Option<String>,
 }
@@ -102,9 +108,10 @@ impl FromIterator<CachedPolicy> for ResolvedPolicies {
                     resolved.version_ids.push(version_id);
                     resolved.policies.v2.push(policy);
                 }
-                CachedPolicy::V3(version_id, policy) => {
+                CachedPolicy::V3(version_id, policy, constraints) => {
                     resolved.version_ids.push(version_id);
                     resolved.policies.v3.push(policy);
+                    resolved.constraints.push(constraints);
                 }
                 CachedPolicy::Absent => {}
             }
@@ -505,9 +512,10 @@ fn cached_policy(resource: Resource) -> Option<((ResourceType, String), CachedPo
         Resource::AccessPolicyV3(policy) => {
             let id = policy.id.clone()?;
             let version_id = version_id(policy.meta.as_deref());
+            let constraints = Arc::new(PolicyConstraints::compile(&policy));
             Some((
                 (ResourceType::AccessPolicyV3, id),
-                CachedPolicy::V3(version_id, Arc::new(policy)),
+                CachedPolicy::V3(version_id, Arc::new(policy), constraints),
             ))
         }
         _ => None,
@@ -825,6 +833,83 @@ mod tests {
 
         tokio::time::sleep(lifetime + Duration::from_millis(100)).await;
         assert!(resolve(&cache, &alice()).await.is_empty());
+    }
+
+    /// `AccessPolicyV3/p` at `version_id`, with one constraint rule on `search`.
+    fn constrained_policy(version_id: &str, search: &str) -> Resource {
+        use haste_fhir_model::r4::generated::{
+            resources::{AccessPolicyV3Rule, AccessPolicyV3RuleData},
+            terminology::{Accesspolicyv3rulekind, Accesspolicyv3ruletype},
+            types::FHIRCode,
+        };
+        let Resource::AccessPolicyV3(policy) = v3_policy("p", version_id) else {
+            unreachable!()
+        };
+        Resource::AccessPolicyV3(AccessPolicyV3 {
+            rule: Some(vec![AccessPolicyV3Rule {
+                kind: Accesspolicyv3rulekind::constraint(),
+                type_: Accesspolicyv3ruletype::permit(),
+                data: Some(vec![AccessPolicyV3RuleData {
+                    resourceType: Box::new(FHIRCode::from("Encounter".to_string())),
+                    search: Box::new(FHIRString::from(search.to_string())),
+                }]),
+                ..Default::default()
+            }]),
+            ..policy
+        })
+    }
+
+    /// The compiled constraint rules of the one policy that applies to `claims`.
+    async fn constraints_of(
+        cache: &PolicyCache<FakeSource>,
+        claims: &UserTokenClaims,
+    ) -> Arc<PolicyConstraints> {
+        let resolved = cache
+            .resolve(&tenant(), &project("project"), claims)
+            .await
+            .unwrap();
+        assert_eq!(resolved.constraints.len(), resolved.policies.v3.len());
+        resolved.constraints[0].clone()
+    }
+
+    fn compiled_search(constraints: &PolicyConstraints) -> &str {
+        &constraints.constraints().unwrap()[0].data[0].search
+    }
+
+    #[tokio::test]
+    async fn constraints_are_compiled_once_per_policy_version() {
+        let lifetime = Duration::from_millis(200);
+        let source = assigned_to_alice();
+        source.store(constrained_policy(
+            "1",
+            "participant={{%principal.practitioner}}",
+        ));
+        source.index(
+            "Membership/bob",
+            ResourceType::AccessPolicyV3Assignment,
+            "b",
+        );
+        source.store(v3_assignment("b", "p", "Membership/bob"));
+        let cache = PolicyCache::with_source(source, lifetime);
+        let bob = claims(Some("bob"), AuthorKind::Membership, "bob-user");
+
+        // Requests, and principals assigned the same version, share one compiled form.
+        let first = constraints_of(&cache, &alice()).await;
+        assert!(Arc::ptr_eq(&first, &constraints_of(&cache, &alice()).await));
+        assert!(Arc::ptr_eq(&first, &constraints_of(&cache, &bob).await));
+
+        // A new version is compiled once it is read.
+        cache
+            .source
+            .store(constrained_policy("2", "subject={{%principal.user}}"));
+        tokio::time::sleep(lifetime + Duration::from_millis(100)).await;
+        let edited = constraints_of(&cache, &alice()).await;
+        assert!(!Arc::ptr_eq(&first, &edited));
+        assert_eq!(
+            compiled_search(&first),
+            "participant={{%principal.practitioner}}"
+        );
+        assert_eq!(compiled_search(&edited), "subject={{%principal.user}}");
     }
 
     #[tokio::test]

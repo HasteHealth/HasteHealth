@@ -593,19 +593,29 @@ pub async fn substitute_search(
     policy: &AccessPolicyV3,
     principal: &Principal,
 ) -> Result<Option<ParsedParameters>, OperationOutcomeError> {
-    let principal = PolicyPrincipal::of(principal, policy);
     let substituted = async {
         let template = SearchTemplate::parse(search).map_err(|error| error.to_string())?;
-        let reads = constants(template.expressions())?;
-        check_reads(&reads, Reads::Principal(&principal.attributes))?;
-        template
-            .evaluate(vec![], config(None, &principal))
-            .await
-            .map_err(|error| diagnostics(&error))
+        substitute_template(&template, policy, principal).await
     };
     substituted
         .await
         .map_err(|message: String| invalid(format!("'{search}': {message}.")))
+}
+
+/// `template`, a constraint's search parsed once, evaluated for `principal` as
+/// [`substitute_search`] evaluates a search string.
+pub(super) async fn substitute_template(
+    template: &SearchTemplate,
+    policy: &AccessPolicyV3,
+    principal: &Principal,
+) -> Result<Option<ParsedParameters>, String> {
+    let principal = PolicyPrincipal::of(principal, policy);
+    let reads = constants(template.expressions())?;
+    check_reads(&reads, Reads::Principal(&principal.attributes))?;
+    template
+        .evaluate(vec![], config(None, &principal))
+        .await
+        .map_err(|error| diagnostics(&error))
 }
 
 /// What an external constant in a policy's expression stands for.
@@ -713,7 +723,7 @@ fn pairs(parameters: &ParsedParameters) -> Vec<(String, String)> {
 }
 
 /// What `error`'s issues say.
-fn diagnostics(error: &OperationOutcomeError) -> String {
+pub(super) fn diagnostics(error: &OperationOutcomeError) -> String {
     error
         .outcome()
         .issue

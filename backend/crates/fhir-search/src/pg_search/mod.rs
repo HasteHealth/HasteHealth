@@ -29,6 +29,7 @@ pub mod keys;
 pub mod migration;
 pub mod schema;
 mod search;
+pub use search::{PlannedFilter, plan_filter};
 pub mod search_parameter_resolver;
 
 #[derive(OperationOutcomeError, Debug)]

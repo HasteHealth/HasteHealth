@@ -148,14 +148,33 @@ impl SearchTemplate {
         'a: 'b,
     {
         let results = evaluate_expressions(self.expressions(), values, config).await?;
-        let results: HashMap<&str, Vec<String>> = results
-            .into_iter()
+        self.fill(&results)
+    }
+
+    /// The search parameters with each expression standing for the values
+    /// `values` gives it, as [`SearchTemplate::evaluate`] substitutes what an
+    /// expression yields: each value escaped, and every combination of them in
+    /// an item. An expression `values` has no entry for yields nothing.
+    ///
+    /// For values known without evaluating, such as stand-ins that check what
+    /// the parameters would be when a template is saved.
+    ///
+    /// # Errors
+    ///
+    /// When a parameter expands past [`MAX_VALUES`] values, or the result is
+    /// not a valid search parameter.
+    pub fn fill<S: AsRef<str>>(
+        &self,
+        values: &HashMap<&str, Vec<S>>,
+    ) -> Result<Option<ParsedParameters>, OperationOutcomeError> {
+        let results: HashMap<&str, Vec<String>> = values
+            .iter()
             .map(|(expression, strings)| {
                 let escaped = strings
                     .iter()
-                    .map(|text| escape(text).into_owned())
+                    .map(|text| escape(text.as_ref()).into_owned())
                     .collect();
-                (expression, escaped)
+                (*expression, escaped)
             })
             .collect();
 
@@ -573,6 +592,25 @@ mod tests {
             .expect("evaluates")
             .as_ref()
             .map(read)
+    }
+
+    #[test]
+    fn filling_substitutes_given_values_as_evaluation_would() {
+        let template =
+            SearchTemplate::parse("subject=Patient/{{%a}}&code={{%b}},x&status=active").unwrap();
+        let values = HashMap::from([("%a", vec!["1", "2"]), ("%b", vec!["c,d"])]);
+        assert_eq!(
+            template.fill(&values).unwrap().as_ref().map(read),
+            Some(vec![
+                pair("subject", &["Patient/1", "Patient/2"]),
+                pair("code", &["c,d", "x"]),
+                pair("status", &["active"]),
+            ])
+        );
+        // An expression without values yields nothing.
+        let none: HashMap<&str, Vec<&str>> = HashMap::from([("%a", vec!["1"])]);
+        let only_a = SearchTemplate::parse("subject={{%a}}&code={{%b}}").unwrap();
+        assert_eq!(only_a.fill(&none).unwrap().as_ref().map(read), None);
     }
 
     #[tokio::test]

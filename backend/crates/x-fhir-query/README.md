@@ -52,6 +52,7 @@ let parameters = template
 ```
 
 `SearchTemplate::expressions` lists the FHIRPath expressions without evaluating them, for checking a template when it is saved.
+`SearchTemplate::fill` substitutes values you already have for each expression, escaped as `evaluate` escapes them: stand-ins, say, to check what parameters a template gives before it is kept.
 
 ### A read's target
 

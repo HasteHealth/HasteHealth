@@ -732,6 +732,78 @@
                     }
                 ]
             }
+        },
+        {
+            "resourceType": "AccessPolicyV3",
+            "id": "constraint-unknown-parameter",
+            "combining": "deny-overrides",
+            "rule": [
+                {
+                    "kind": "constraint",
+                    "type": "permit",
+                    "data": [
+                        {
+                            "resourceType": "Encounter",
+                            "search": "nope={{%principal.practitioner}}"
+                        }
+                    ]
+                }
+            ],
+            "meta": {
+                "tag": [
+                    {
+                        "code": "access-policy-v3-manifest"
+                    }
+                ]
+            }
+        },
+        {
+            "resourceType": "AccessPolicyV3",
+            "id": "constraint-not-indexable",
+            "combining": "deny-overrides",
+            "rule": [
+                {
+                    "kind": "constraint",
+                    "type": "permit",
+                    "data": [
+                        {
+                            "resourceType": "Observation",
+                            "search": "code:in=http://example.org/vs"
+                        }
+                    ]
+                }
+            ],
+            "meta": {
+                "tag": [
+                    {
+                        "code": "access-policy-v3-manifest"
+                    }
+                ]
+            }
+        },
+        {
+            "resourceType": "AccessPolicyV3",
+            "id": "constraint-without-expression",
+            "combining": "deny-overrides",
+            "rule": [
+                {
+                    "kind": "constraint",
+                    "type": "permit",
+                    "data": [
+                        {
+                            "resourceType": "Patient",
+                            "search": "_text=smith"
+                        }
+                    ]
+                }
+            ],
+            "meta": {
+                "tag": [
+                    {
+                        "code": "access-policy-v3-manifest"
+                    }
+                ]
+            }
         }
     ],
     "fixture": [
@@ -907,6 +979,30 @@
             "id": "fixture-request-attribute-two-hops",
             "resource": {
                 "reference": "#request-attribute-two-hops"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-constraint-unknown-parameter",
+            "resource": {
+                "reference": "#constraint-unknown-parameter"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-constraint-not-indexable",
+            "resource": {
+                "reference": "#constraint-not-indexable"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-constraint-without-expression",
+            "resource": {
+                "reference": "#constraint-without-expression"
             },
             "autocreate": false,
             "autodelete": false
@@ -1645,6 +1741,105 @@
                     "assert": {
                         "description": "Naming the limit",
                         "expression": "OperationOutcome.issue.diagnostics.contains('one hop is the limit')",
+                        "value": "true",
+                        "warningOnly": false
+                    }
+                }
+            ]
+        },
+        {
+            "id": "23-constraint-unknown-parameter",
+            "name": "A constraint's parameter must be one the resource type has",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "code": "create"
+                        },
+                        "resource": "AccessPolicyV3",
+                        "sourceId": "fixture-constraint-unknown-parameter",
+                        "responseId": "r-constraint-unknown-parameter",
+                        "encodeRequestUrl": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "Refused with an OperationOutcome",
+                        "expression": "OperationOutcome.issue.exists()",
+                        "value": "true",
+                        "warningOnly": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "Naming the problem",
+                        "expression": "OperationOutcome.issue.diagnostics.contains('not found')",
+                        "value": "true",
+                        "warningOnly": false
+                    }
+                }
+            ]
+        },
+        {
+            "id": "24-constraint-not-indexable",
+            "name": "A constraint the search planner cannot index is rejected",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "code": "create"
+                        },
+                        "resource": "AccessPolicyV3",
+                        "sourceId": "fixture-constraint-not-indexable",
+                        "responseId": "r-constraint-not-indexable",
+                        "encodeRequestUrl": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "Refused with an OperationOutcome",
+                        "expression": "OperationOutcome.issue.exists()",
+                        "value": "true",
+                        "warningOnly": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "Naming the problem",
+                        "expression": "OperationOutcome.issue.diagnostics.contains('the planner can index')",
+                        "value": "true",
+                        "warningOnly": false
+                    }
+                }
+            ]
+        },
+        {
+            "id": "25-constraint-without-expression",
+            "name": "A constraint on a parameter nothing is indexed for is rejected",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "code": "create"
+                        },
+                        "resource": "AccessPolicyV3",
+                        "sourceId": "fixture-constraint-without-expression",
+                        "responseId": "r-constraint-without-expression",
+                        "encodeRequestUrl": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "Refused with an OperationOutcome",
+                        "expression": "OperationOutcome.issue.exists()",
+                        "value": "true",
+                        "warningOnly": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "Naming the problem",
+                        "expression": "OperationOutcome.issue.diagnostics.contains('nothing is indexed')",
                         "value": "true",
                         "warningOnly": false
                     }
