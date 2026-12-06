@@ -5,7 +5,14 @@
 //! combine under its algorithm and nested rules under their parent's, so a rule means
 //! the same thing at any depth. The policies a principal's assignments reach combine
 //! deny-overrides, whatever each one's own algorithm is ([`evaluate_set`]).
+//!
+//! Expressions see `%request` and `%principal`. In one policy's expressions
+//! `%principal` also holds the principal-scope attributes that policy declares, each
+//! a list readable as `%principal.<attributeId>` or `%<attributeId>`; they are looked
+//! up before evaluation ([`principal_attributes`], [`run_attribute_query`]). A rule that
+//! reads one without a value is indeterminate.
 
+mod attributes;
 mod combining;
 #[cfg(test)]
 mod tests;
@@ -22,11 +29,25 @@ use haste_fhir_model::r4::{
     },
 };
 use haste_fhir_operation_error::{OperationOutcomeError, derive::OperationOutcomeError};
-use haste_fhirpath::{Config, ExternalConstantResolver, FHIRPathError, FPEngine};
-use haste_reflect::{MetaValue, derive::Reflect};
-use std::{collections::HashMap, fmt, future::Future, ops::ControlFlow, pin::Pin, sync::Arc};
+use haste_fhirpath::{
+    Config, ExternalConstantResolver, FHIRPathError, FPEngine, external_constants,
+};
+use haste_reflect::MetaValue;
+use std::{
+    any::Any,
+    collections::{HashMap, HashSet},
+    fmt,
+    future::Future,
+    ops::ControlFlow,
+    pin::Pin,
+    sync::Arc,
+};
 
 pub use crate::request_reflection::Channel;
+pub use attributes::{
+    AttributeQuery, AttributeValue, MAX_ATTRIBUTE_RESOURCES, PrincipalAttributes,
+    principal_attributes, run_attribute_query, substitute_search,
+};
 
 /// What a rule, or a whole policy, decides.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -51,11 +72,88 @@ impl fmt::Display for Decision {
 }
 
 /// The caller, as `%principal`.
-#[derive(Debug, Reflect)]
-#[fhir_type = "BackboneElement"]
+#[derive(Clone, Debug, Default)]
 pub struct Principal {
     /// The token's subject.
     pub user: String,
+    /// `Practitioner/<id>`, when the caller's membership links a Practitioner.
+    pub practitioner: Option<String>,
+    /// The principal-scope attributes looked up for the caller.
+    pub attributes: PrincipalAttributes,
+}
+
+/// `%principal` in one policy's expressions: the built-in fields, then the
+/// principal-scope attributes that policy declares and that have a value.
+#[derive(Debug)]
+struct PolicyPrincipal {
+    user: String,
+    practitioner: Option<String>,
+    attributes: HashMap<String, AttributeValue>,
+}
+
+impl PolicyPrincipal {
+    fn of(principal: &Principal, policy: &AccessPolicyV3) -> Self {
+        PolicyPrincipal {
+            user: principal.user.clone(),
+            practitioner: principal.practitioner.clone(),
+            attributes: principal.attributes.of(policy).cloned().unwrap_or_default(),
+        }
+    }
+
+    /// `%principal` with its built-in fields alone, as an attribute's own operation sees
+    /// it.
+    fn built_in(principal: &Principal) -> Self {
+        PolicyPrincipal {
+            user: principal.user.clone(),
+            practitioner: principal.practitioner.clone(),
+            attributes: HashMap::new(),
+        }
+    }
+}
+
+impl MetaValue for PolicyPrincipal {
+    fn fields(&self) -> Vec<&'static str> {
+        vec!["user", "practitioner"]
+    }
+
+    fn get_field<'a>(&'a self, field: &str) -> Option<&'a dyn MetaValue> {
+        match field {
+            "user" => Some(&self.user),
+            "practitioner" => Some(&self.practitioner),
+            attribute => self
+                .attributes
+                .get(attribute)
+                .map(|value| value.as_ref() as &dyn MetaValue),
+        }
+    }
+
+    fn get_field_mut<'a>(&'a mut self, _field: &str) -> Option<&'a mut dyn MetaValue> {
+        None
+    }
+
+    fn get_index(&self, _index: usize) -> Option<&dyn MetaValue> {
+        None
+    }
+
+    fn get_index_mut(&mut self, _index: usize) -> Option<&mut dyn MetaValue> {
+        None
+    }
+
+    fn flatten(&self) -> Vec<&dyn MetaValue> {
+        vec![self]
+    }
+
+    fn as_any(&self) -> &dyn Any {
+        self
+    }
+
+    fn fhir_type(&self) -> &'static str {
+        "BackboneElement"
+    }
+
+    fn is_many(&self) -> bool {
+        false
+    }
 }
 
 /// What a policy's expressions can see: `%request` and `%principal`.
@@ -72,7 +170,7 @@ pub async fn evaluate<'p>(
     environment: &Environment<'_>,
     policy: &'p AccessPolicyV3,
 ) -> Evaluation<'p> {
-    evaluate_with(&config(environment), policy).await
+    evaluate_with(environment, policy).await
 }
 
 /// Evaluates the policies a principal's assignments reach and combines their decisions
@@ -89,14 +187,13 @@ pub async fn evaluate_set<'p>(
     environment: &Environment<'_>,
     policies: impl IntoIterator<Item = &'p AccessPolicyV3>,
 ) -> Evaluation<'p> {
-    let config = config(environment);
     let deny_overrides = Accesspolicyv3combining::deny_overrides();
 
     let mut result = Decision::NotApplicable;
     let mut obligations = Vec::new();
     for policy in policies {
         // A policy returns obligations only when it permits.
-        let (decision, permitted) = evaluate_with(&config, policy).await;
+        let (decision, permitted) = evaluate_with(environment, policy).await;
         match step(&deny_overrides, result, decision) {
             ControlFlow::Continue(next) => result = next,
             ControlFlow::Break(settled) => {
@@ -114,28 +211,45 @@ pub async fn evaluate_set<'p>(
     (decision, obligations)
 }
 
-/// The `FHIRPath` configuration resolving `%request` and `%principal`, shared by every
-/// policy evaluated against one environment.
-fn config<'e>(environment: &Environment<'e>) -> Arc<Config<'e>> {
-    let variables: HashMap<String, &'e dyn MetaValue> = HashMap::from([
-        ("request".to_string(), environment.request as &dyn MetaValue),
-        (
-            "principal".to_string(),
-            environment.principal as &dyn MetaValue,
-        ),
-    ]);
+/// The fields of `%principal` that are not attributes.
+const PRINCIPAL_FIELDS: &[&str] = &["user", "practitioner"];
+
+/// The `FHIRPath` configuration of one policy's expressions: `%request` when there is
+/// one, `%principal` and, by their ids, the principal-scope attributes `principal` holds.
+fn config<'e>(
+    request: Option<&'e RequestReflection>,
+    principal: &'e PolicyPrincipal,
+) -> Arc<Config<'e>> {
+    let mut variables: HashMap<String, &'e dyn MetaValue> = principal
+        .attributes
+        .iter()
+        .map(|(id, value)| (id.clone(), value.as_ref() as &dyn MetaValue))
+        .collect();
+    if let Some(request) = request {
+        variables.insert("request".to_string(), request);
+    }
+    variables.insert("principal".to_string(), principal);
     Arc::new(
         Config::builder()
             .with_variable_resolver(ExternalConstantResolver::Variable(Arc::new(variables))),
     )
 }
 
-/// One policy's decision, its expressions resolved through `config`.
-async fn evaluate_with<'p>(config: &Arc<Config<'_>>, policy: &'p AccessPolicyV3) -> Evaluation<'p> {
+/// One policy's decision against the request and principal in `environment`.
+async fn evaluate_with<'p>(
+    environment: &Environment<'_>,
+    policy: &'p AccessPolicyV3,
+) -> Evaluation<'p> {
+    let principal = PolicyPrincipal::of(environment.principal, policy);
+    let unresolved = attributes::declared_principal_attributes(policy)
+        .filter(|id| !principal.attributes.contains_key(*id))
+        .map(str::to_string)
+        .collect();
     let cx = Cx {
         engine: FPEngine::new(),
-        config: config.clone(),
+        config: config(Some(environment.request), &principal),
         policy: policy.id.as_deref().unwrap_or_default(),
+        unresolved,
     };
 
     let mut obligations = Vec::new();
@@ -156,6 +270,9 @@ struct Cx<'e> {
     config: Arc<Config<'e>>,
     /// Names the policy in the log entry of an indeterminate rule.
     policy: &'e str,
+    /// The policy's principal-scope attributes without a value: their lookup failed,
+    /// or nobody looked them up.
+    unresolved: HashSet<String>,
 }
 
 /// A rule's position, `rule[1].rule[0]`; formatted only when it is logged.
@@ -184,6 +301,26 @@ enum Fault {
     Expression(#[from] FHIRPathError),
     #[error(code = "invalid", diagnostic = "the result is not a single boolean")]
     NotBoolean,
+    #[error(code = "invalid", diagnostic = "the attribute '{arg0}' has no value")]
+    NoValue(String),
+}
+
+/// A principal-scope attribute `expression` reads that has no value, if any. Reading it
+/// as an empty list instead could leave a deny rule unmatched.
+fn unresolved_attribute(cx: &Cx<'_>, expression: &str) -> Option<String> {
+    if cx.unresolved.is_empty() {
+        return None;
+    }
+    // An expression that does not parse fails on its own.
+    let references = external_constants(expression).ok()?;
+    references.into_iter().find_map(|reference| {
+        let attribute = match (reference.name.as_str(), reference.member) {
+            ("principal", Some(member)) if !PRINCIPAL_FIELDS.contains(&member.as_str()) => member,
+            ("principal" | "request", _) => return None,
+            (name, _) => name.to_string(),
+        };
+        cx.unresolved.contains(&attribute).then_some(attribute)
+    })
 }
 
 /// Evaluates a target or condition the `FHIRPath` way: empty is false, one boolean is
@@ -220,7 +357,11 @@ async fn evaluate_rule<'p>(
         .map(|condition| &condition.expression);
     for gate in [target, condition].into_iter().flatten() {
         let expression = gate.value.as_deref().unwrap_or_default();
-        match holds(cx, expression).await {
+        let outcome = match unresolved_attribute(cx, expression) {
+            Some(attribute) => Err(Fault::NoValue(attribute).into()),
+            None => holds(cx, expression).await,
+        };
+        match outcome {
             Ok(true) => {}
             Ok(false) => return Decision::NotApplicable,
             Err(fault) => {

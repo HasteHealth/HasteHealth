@@ -1,21 +1,22 @@
 //! The policy-set decision: deny-overrides across policies, a broken policy denying
 //! only the requests its rule reaches, and obligations only on a permit.
 
-use super::{Decision, Environment, Principal, evaluate_set};
+use super::{Decision, Environment, Principal, PrincipalAttributes, evaluate_set};
 use crate::request_reflection::RequestReflection;
 use haste_fhir_client::request::{FHIRCreateRequest, FHIRReadRequest, FHIRRequest};
 use haste_fhir_model::r4::generated::{
     resources::{
-        AccessPolicyV3, AccessPolicyV3Rule, AccessPolicyV3RuleCondition,
-        AccessPolicyV3RuleObligation, AccessPolicyV3RuleTarget, Observation, Resource,
+        AccessPolicyV3, AccessPolicyV3Attribute, AccessPolicyV3Rule, AccessPolicyV3RuleCondition,
+        AccessPolicyV3RuleObligation, AccessPolicyV3RuleTarget, CareTeam, Observation, Resource,
         ResourceType,
     },
     terminology::{
-        Accesspolicyv3combining, Accesspolicyv3obligation, Accesspolicyv3rulekind,
-        Accesspolicyv3ruletype,
+        Accesspolicyv3attributescope, Accesspolicyv3combining, Accesspolicyv3obligation,
+        Accesspolicyv3rulekind, Accesspolicyv3ruletype,
     },
-    types::FHIRString,
+    types::{FHIRId, FHIRString},
 };
+use std::sync::Arc;
 
 fn string(value: &str) -> FHIRString {
     FHIRString::from(value.to_string())
@@ -113,13 +114,24 @@ async fn decide(
     request: &RequestReflection,
     policies: &[AccessPolicyV3],
 ) -> (Decision, Vec<String>) {
-    let principal = Principal {
-        user: "user-1".to_string(),
-    };
-    let environment = Environment {
+    decide_as(
+        &Principal {
+            user: "user-1".to_string(),
+            ..Default::default()
+        },
         request,
-        principal: &principal,
-    };
+        policies,
+    )
+    .await
+}
+
+/// The decision and the obligations' values, for `principal`.
+async fn decide_as(
+    principal: &Principal,
+    request: &RequestReflection,
+    policies: &[AccessPolicyV3],
+) -> (Decision, Vec<String>) {
+    let environment = Environment { request, principal };
     let (decision, obligations) = evaluate_set(&environment, policies).await;
     let values = obligations
         .iter()
@@ -234,4 +246,145 @@ async fn a_deny_drops_the_obligations_of_the_permits() {
     let (decision, obligations) = decide(&create_observation(), &[capped, guardrail()]).await;
     assert_eq!(decision, Decision::Deny);
     assert!(obligations.is_empty());
+}
+
+/// A principal-scope attribute declaration; evaluation reads only its id and scope.
+fn principal_attribute(id: &str) -> AccessPolicyV3Attribute {
+    AccessPolicyV3Attribute {
+        attributeId: Box::new(FHIRId::from(id.to_string())),
+        scope: Accesspolicyv3attributescope::principal(),
+        operation: None,
+    }
+}
+
+fn with_attributes(mut policy: AccessPolicyV3, ids: &[&str]) -> AccessPolicyV3 {
+    policy.attribute = Some(ids.iter().map(|id| principal_attribute(id)).collect());
+    policy
+}
+
+fn care_team(id: &str) -> Resource {
+    Resource::CareTeam(CareTeam {
+        id: Some(id.to_string()),
+        ..Default::default()
+    })
+}
+
+/// A principal holding `values` as `policy`'s attributes.
+fn principal_with(values: &[(&AccessPolicyV3, &str, Vec<Resource>)]) -> Principal {
+    let mut attributes = PrincipalAttributes::default();
+    for (policy, id, resources) in values {
+        attributes.insert(policy, id, Arc::new(resources.clone()));
+    }
+    Principal {
+        user: "user-1".to_string(),
+        practitioner: Some("Practitioner/p-1".to_string()),
+        attributes,
+    }
+}
+
+#[tokio::test]
+async fn a_principal_attribute_is_a_list_by_either_name() {
+    let policy = with_attributes(
+        policy(
+            "care-team",
+            vec![with_condition(
+                rule("permit", "%request.resource_type = 'Patient'"),
+                "%principal.careTeams.count() = 2 and %careTeams.where(id = 'ct-2').exists() \
+                 and %principal.practitioner = 'Practitioner/p-1'",
+            )],
+        ),
+        &["careTeams"],
+    );
+    let principal = principal_with(&[(
+        &policy,
+        "careTeams",
+        vec![care_team("ct-1"), care_team("ct-2")],
+    )]);
+
+    let (decision, _) = decide_as(&principal, &read(ResourceType::Patient), &[policy]).await;
+    assert_eq!(decision, Decision::Permit);
+}
+
+#[tokio::test]
+async fn an_attribute_without_a_value_makes_the_rules_reading_it_indeterminate() {
+    let reads_it = with_attributes(
+        policy(
+            "reads-it",
+            vec![
+                with_condition(
+                    rule("permit", "%request.resource_type = 'Patient'"),
+                    "%principal.careTeams.exists()",
+                ),
+                rule("permit", "%request.resource_type = 'Observation'"),
+            ],
+        ),
+        &["careTeams"],
+    );
+    let principal = principal_with(&[]);
+
+    // Not an empty list: the rule cannot tell.
+    let (decision, _) = decide_as(
+        &principal,
+        &read(ResourceType::Patient),
+        std::slice::from_ref(&reads_it),
+    )
+    .await;
+    assert_eq!(decision, Decision::Indeterminate);
+    // A rule that does not read it still decides.
+    let (decision, _) = decide_as(&principal, &read(ResourceType::Observation), &[reads_it]).await;
+    assert_eq!(decision, Decision::Permit);
+}
+
+#[tokio::test]
+async fn a_deny_reading_an_attribute_without_a_value_still_denies() {
+    let blocked = with_attributes(
+        policy(
+            "blocked",
+            vec![with_condition(
+                rule("deny", "%request.resource_type = 'Observation'"),
+                "%blocked.exists()",
+            )],
+        ),
+        &["blocked"],
+    );
+
+    let (decision, _) = decide_as(
+        &principal_with(&[]),
+        &read(ResourceType::Observation),
+        &[permissive(), blocked],
+    )
+    .await;
+    assert_eq!(decision, Decision::Indeterminate);
+}
+
+#[tokio::test]
+async fn each_policy_sees_its_own_attributes() {
+    let permits = with_attributes(
+        policy(
+            "permits",
+            vec![with_condition(
+                rule("permit", "%request.resource_type = 'Patient'"),
+                "%teams.exists()",
+            )],
+        ),
+        &["teams"],
+    );
+    let denies = with_attributes(
+        policy(
+            "denies",
+            vec![with_condition(
+                rule("deny", "%request.resource_type = 'Patient'"),
+                "%teams.exists()",
+            )],
+        ),
+        &["teams"],
+    );
+    let principal = principal_with(&[
+        (&permits, "teams", vec![care_team("ct-1")]),
+        (&denies, "teams", vec![]),
+    ]);
+
+    let (decision, _) =
+        decide_as(&principal, &read(ResourceType::Patient), &[permits, denies]).await;
+    assert_eq!(decision, Decision::Permit);
 }

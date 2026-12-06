@@ -1,14 +1,19 @@
-//! The access policies that apply to a principal, looked up when its requests
-//! need them instead of fixed in its token.
+//! The access policies that apply to a principal, and what they know about it,
+//! looked up when its requests need them instead of fixed in its token.
 //!
 //! A token says who the caller is. Which policies apply is read here and kept
 //! for [`AccessControlConfig::policy_cache_seconds`], so a policy edited or
 //! deleted, or an assignment removed, applies to the principal's requests within
-//! that time on every server, without a new token. Two caches keep it, both for
+//! that time on every server, without a new token. Three caches keep it, all for
 //! that time:
 //!
-//! - a principal to the policies its assignments name;
-//! - a policy to its current version, or to there being none.
+//! - a principal to the policies its assignments name and the practitioner its
+//!   membership links (`%principal.practitioner`);
+//! - a policy to its current version, or to there being none;
+//! - a principal-scope attribute's lookup, its substitutions made, to the
+//!   resources it returned. Principals and policies whose lookups are the same
+//!   share one entry. A change to those resources, a care team the practitioner
+//!   joins or leaves say, applies within that time as well.
 //!
 //! The search index finds a principal's assignments, so a new assignment applies
 //! once it is indexed. The rest is read from the repository, which the index can
@@ -19,7 +24,10 @@
 //!
 //! [`AccessControlConfig::policy_cache_seconds`]: crate::config::AccessControlConfig::policy_cache_seconds
 
-use haste_access_control::AssignedPolicies;
+use haste_access_control::{
+    AssignedPolicies,
+    v3::{AttributeQuery, AttributeValue},
+};
 use haste_fhir_client::request::{FHIRSearchTypeRequest, SearchRequest};
 use haste_fhir_model::r4::generated::{
     resources::{AccessPolicyV2, AccessPolicyV3, Resource, ResourceType},
@@ -41,9 +49,22 @@ use std::{
 const MAX_PRINCIPALS: u64 = 100_000;
 /// Most policies one server keeps.
 const MAX_POLICIES: u64 = 20_000;
+/// Most resources one server keeps as principal-scope attribute values, all
+/// lookups together.
+const MAX_ATTRIBUTE_RESOURCES: u64 = 1_000_000;
 
 /// A principal as its assignments' `link` names it, in a project.
 type PrincipalKey = (TenantId, ProjectId, String);
+
+/// A principal-scope attribute's lookup in a project.
+type AttributeKey = (TenantId, ProjectId, AttributeQuery);
+
+/// What is looked up about a principal: the policies its assignments name, and
+/// the practitioner its membership links.
+struct PrincipalFacts {
+    policies: Box<[PolicyKey]>,
+    practitioner: Option<String>,
+}
 
 /// An `AccessPolicyV2` or `AccessPolicyV3` in a project.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -68,6 +89,8 @@ pub struct ResolvedPolicies {
     pub policies: AssignedPolicies,
     /// The version of each policy, to record what decided the request.
     pub version_ids: Vec<VersionId>,
+    /// `Practitioner/<id>`, when the caller's membership links a Practitioner.
+    pub practitioner: Option<String>,
 }
 
 impl FromIterator<CachedPolicy> for ResolvedPolicies {
@@ -200,8 +223,9 @@ pub struct PolicyCache<Source> {
 }
 
 struct Caches {
-    principals: Cache<PrincipalKey, Arc<[PolicyKey]>>,
+    principals: Cache<PrincipalKey, Arc<PrincipalFacts>>,
     policies: Cache<PolicyKey, CachedPolicy>,
+    attributes: Cache<AttributeKey, AttributeValue>,
 }
 
 /// Which access policies apply to a caller, read from the repository and the
@@ -229,13 +253,25 @@ impl<Source: PolicySource> PolicyCache<Source> {
                 .max_capacity(MAX_POLICIES)
                 .time_to_live(lifetime)
                 .build(),
+            attributes: Cache::builder()
+                .max_capacity(MAX_ATTRIBUTE_RESOURCES)
+                // Weighed by the resources a value holds, so a few long lists
+                // cannot crowd out memory.
+                .weigher(|_, value: &AttributeValue| {
+                    u32::try_from(value.len())
+                        .unwrap_or(u32::MAX)
+                        .saturating_add(1)
+                })
+                .time_to_live(lifetime)
+                .build(),
         });
 
         PolicyCache { source, caches }
     }
 
     /// The policies that apply to the caller `claims` describe, in `tenant`
-    /// and `project`. None for a caller no assignment can name.
+    /// and `project`, and the practitioner its membership links. None for a
+    /// caller no assignment can name.
     pub async fn resolve(
         &self,
         tenant: &TenantId,
@@ -246,20 +282,47 @@ impl<Source: PolicySource> PolicyCache<Source> {
             return Ok(ResolvedPolicies::default());
         };
 
-        let keys = self.assigned(tenant, project, principal).await?;
-        let policies = self.current(&keys).await?;
+        let facts = self.assigned(tenant, project, principal).await?;
+        let policies = self.current(&facts.policies).await?;
 
-        Ok(policies.into_iter().collect())
+        let mut resolved: ResolvedPolicies = policies.into_iter().collect();
+        resolved.practitioner.clone_from(&facts.practitioner);
+        Ok(resolved)
     }
 
-    /// The policies `principal`'s assignments name.
+    /// The value of the principal-scope attribute whose lookup in `tenant` and
+    /// `project` is `query`: kept, or looked up by `lookup` and kept. Concurrent
+    /// misses share one lookup; a failed lookup is not kept.
+    pub async fn attribute(
+        &self,
+        tenant: &TenantId,
+        project: &ProjectId,
+        query: AttributeQuery,
+        lookup: impl Future<Output = Result<Vec<Resource>, OperationOutcomeError>>,
+    ) -> Result<AttributeValue, OperationOutcomeError> {
+        let lookup = async move { lookup.await.map(Arc::new) };
+        match &self.caches {
+            None => lookup.await,
+            Some(caches) => caches
+                .attributes
+                .try_get_with((tenant.clone(), project.clone(), query), lookup)
+                .await
+                .map_err(|error| OperationOutcomeError::new(None, error.outcome().clone())),
+        }
+    }
+
+    /// What `principal`'s assignments and membership name.
     async fn assigned(
         &self,
         tenant: &TenantId,
         project: &ProjectId,
         principal: String,
-    ) -> Result<Arc<[PolicyKey]>, OperationOutcomeError> {
-        let lookup = assigned_policies(&self.source, tenant, project, &principal);
+    ) -> Result<Arc<PrincipalFacts>, OperationOutcomeError> {
+        let lookup = async {
+            principal_facts(&self.source, tenant, project, &principal)
+                .await
+                .map(Arc::new)
+        };
         match &self.caches {
             None => lookup.await,
             // Concurrent misses for one principal share one lookup; a failed
@@ -334,13 +397,14 @@ fn principal(claims: &UserTokenClaims) -> Option<String> {
     }
 }
 
-/// The policies `principal`'s assignments name, as they are stored now.
-async fn assigned_policies<Source: PolicySource>(
+/// The policies `principal`'s assignments name, and the practitioner its
+/// membership links, as they are stored now.
+async fn principal_facts<Source: PolicySource>(
     source: &Source,
     tenant: &TenantId,
     project: &ProjectId,
     principal: &str,
-) -> Result<Arc<[PolicyKey]>, OperationOutcomeError> {
+) -> Result<PrincipalFacts, OperationOutcomeError> {
     let policy_key = |resource_type: ResourceType, id: &str| PolicyKey {
         tenant: tenant.clone(),
         project: project.clone(),
@@ -362,14 +426,31 @@ async fn assigned_policies<Source: PolicySource>(
     }
 
     // The index can lag behind writes, so the stored assignment decides
-    // whether it still links the principal, and to which policy.
-    let stored = if assignments.is_empty() {
+    // whether it still links the principal, and to which policy. A member's
+    // membership is read with them, for the practitioner it links.
+    let mut keys = assignments;
+    keys.extend(
+        principal
+            .strip_prefix("Membership/")
+            .map(|id| (ResourceType::Membership, ResourceId::new(id.to_string()))),
+    );
+    let stored = if keys.is_empty() {
         Vec::new()
     } else {
-        source.read_current(tenant, project, &assignments).await?
+        source.read_current(tenant, project, &keys).await?
     };
-    for assignment in stored {
-        let (link, access_policy, policy_type) = match &assignment {
+    let mut practitioner = None;
+    for resource in stored {
+        let (link, access_policy, policy_type) = match &resource {
+            Resource::Membership(membership) => {
+                practitioner = membership
+                    .link
+                    .as_deref()
+                    .and_then(reference)
+                    .filter(|link| link.starts_with("Practitioner/"))
+                    .map(ToString::to_string);
+                continue;
+            }
             Resource::AccessPolicyV2Assignment(assignment) => (
                 &assignment.link,
                 &assignment.accessPolicy,
@@ -396,7 +477,10 @@ async fn assigned_policies<Source: PolicySource>(
     let mut seen = HashSet::new();
     policies.retain(|key| seen.insert(key.clone()));
 
-    Ok(policies.into())
+    Ok(PrincipalFacts {
+        policies: policies.into(),
+        practitioner,
+    })
 }
 
 /// `Type/id` of a reference, as the search index matches it.
@@ -444,7 +528,7 @@ fn version_id(meta: Option<&Meta>) -> VersionId {
 mod tests {
     use super::*;
     use haste_fhir_model::r4::generated::{
-        resources::{AccessPolicyV2Assignment, AccessPolicyV3Assignment},
+        resources::{AccessPolicyV2Assignment, AccessPolicyV3Assignment, CareTeam, Membership},
         terminology::IssueType,
         types::{FHIRId, FHIRString},
     };
@@ -833,6 +917,241 @@ mod tests {
         let cache = PolicyCache::with_source(assigned_to_alice(), LIFETIME);
         assert!(resolve(&cache, &no_membership).await.is_empty());
         assert_eq!(cache.source.finds(), 0);
+    }
+
+    fn membership(id: &str, link: Option<&str>) -> Resource {
+        Resource::Membership(Membership {
+            id: Some(id.to_string()),
+            meta: Some(Box::new(meta("1"))),
+            link: link.map(|link| Box::new(to(link))),
+            user: Box::new(to("User/alice-user")),
+        })
+    }
+
+    async fn practitioner_of(
+        cache: &PolicyCache<FakeSource>,
+        claims: &UserTokenClaims,
+    ) -> Option<String> {
+        cache
+            .resolve(&tenant(), &project("project"), claims)
+            .await
+            .unwrap()
+            .practitioner
+    }
+
+    #[tokio::test]
+    async fn the_practitioner_is_the_one_the_membership_links() {
+        let source = assigned_to_alice();
+        source.store(membership("alice", Some("Practitioner/p-1")));
+        let cache = PolicyCache::with_source(source, LIFETIME);
+
+        assert_eq!(
+            practitioner_of(&cache, &alice()).await.as_deref(),
+            Some("Practitioner/p-1")
+        );
+        assert_eq!(resolve(&cache, &alice()).await, ["1"]);
+        // Read with the assignment, then the policy: no read of its own, and
+        // kept with the policies.
+        assert_eq!(cache.source.reads(), 2);
+    }
+
+    #[tokio::test]
+    async fn a_membership_without_a_practitioner_gives_none() {
+        let source = assigned_to_alice();
+        source.store(membership("alice", Some("Patient/pt-1")));
+        source.store(membership("bob", None));
+        let cache = PolicyCache::with_source(source, LIFETIME);
+        let bob = claims(Some("bob"), AuthorKind::Membership, "bob-user");
+
+        // Alice's links a Patient; Bob's links nothing.
+        assert_eq!(practitioner_of(&cache, &alice()).await, None);
+        assert_eq!(practitioner_of(&cache, &bob).await, None);
+    }
+
+    #[tokio::test]
+    async fn a_client_application_has_no_practitioner() {
+        let source = assigned_to_alice();
+        source.store(membership("agent", Some("Practitioner/p-1")));
+        let cache = PolicyCache::with_source(source, LIFETIME);
+        let agent = claims(None, AuthorKind::ClientApplication, "agent");
+
+        assert_eq!(practitioner_of(&cache, &agent).await, None);
+        // Nothing indexed for it, so nothing to read.
+        assert_eq!(cache.source.reads(), 0);
+    }
+
+    fn care_teams_of(practitioner: &str) -> AttributeQuery {
+        AttributeQuery::SearchType {
+            resource_type: ResourceType::CareTeam,
+            parameters: vec![("participant".to_string(), practitioner.to_string())],
+        }
+    }
+
+    fn care_team(id: &str) -> Resource {
+        Resource::CareTeam(CareTeam {
+            id: Some(id.to_string()),
+            ..Default::default()
+        })
+    }
+
+    /// Stands in for the system's search, counting the times it runs.
+    #[derive(Default)]
+    struct Lookups {
+        runs: AtomicUsize,
+        failures: AtomicUsize,
+        teams: Mutex<Vec<Resource>>,
+    }
+
+    impl Lookups {
+        async fn run(&self) -> Result<Vec<Resource>, OperationOutcomeError> {
+            self.runs.fetch_add(1, Ordering::SeqCst);
+            tokio::task::yield_now().await;
+            if self
+                .failures
+                .fetch_update(Ordering::SeqCst, Ordering::SeqCst, |n| n.checked_sub(1))
+                .is_ok()
+            {
+                return Err(OperationOutcomeError::error(
+                    IssueType::exception(),
+                    "The search failed.".to_string(),
+                ));
+            }
+            Ok(self.teams.lock().unwrap().clone())
+        }
+
+        fn runs(&self) -> usize {
+            self.runs.load(Ordering::SeqCst)
+        }
+    }
+
+    /// The ids of the attribute's resources.
+    async fn attribute_in(
+        cache: &PolicyCache<FakeSource>,
+        lookups: &Lookups,
+        project_id: &str,
+        query: AttributeQuery,
+    ) -> Result<Vec<String>, OperationOutcomeError> {
+        let value = cache
+            .attribute(&tenant(), &project(project_id), query, lookups.run())
+            .await?;
+        Ok(value
+            .iter()
+            .filter_map(|resource| resource.id().clone())
+            .collect())
+    }
+
+    async fn attribute(
+        cache: &PolicyCache<FakeSource>,
+        lookups: &Lookups,
+        query: AttributeQuery,
+    ) -> Vec<String> {
+        attribute_in(cache, lookups, "project", query)
+            .await
+            .unwrap()
+    }
+
+    #[tokio::test]
+    async fn an_attribute_is_looked_up_once_within_the_lifetime() {
+        let cache = PolicyCache::with_source(FakeSource::default(), LIFETIME);
+        let lookups = Lookups::default();
+        lookups.teams.lock().unwrap().push(care_team("ct-1"));
+
+        assert_eq!(
+            attribute(&cache, &lookups, care_teams_of("Practitioner/p-1")).await,
+            ["ct-1"]
+        );
+        assert_eq!(
+            attribute(&cache, &lookups, care_teams_of("Practitioner/p-1")).await,
+            ["ct-1"]
+        );
+        assert_eq!(lookups.runs(), 1);
+
+        // Another lookup, or the same one in another project, is its own.
+        attribute(&cache, &lookups, care_teams_of("Practitioner/p-2")).await;
+        attribute_in(
+            &cache,
+            &lookups,
+            "other-project",
+            care_teams_of("Practitioner/p-1"),
+        )
+        .await
+        .unwrap();
+        assert_eq!(lookups.runs(), 3);
+    }
+
+    #[tokio::test]
+    async fn concurrent_requests_share_one_attribute_lookup() {
+        let cache = PolicyCache::with_source(FakeSource::default(), LIFETIME);
+        let lookups = Lookups::default();
+
+        tokio::join!(
+            attribute(&cache, &lookups, care_teams_of("Practitioner/p-1")),
+            attribute(&cache, &lookups, care_teams_of("Practitioner/p-1")),
+        );
+
+        assert_eq!(lookups.runs(), 1);
+    }
+
+    #[tokio::test]
+    async fn a_care_team_change_applies_once_the_lifetime_passes() {
+        let lifetime = Duration::from_millis(200);
+        let cache = PolicyCache::with_source(FakeSource::default(), lifetime);
+        let lookups = Lookups::default();
+        lookups.teams.lock().unwrap().push(care_team("ct-1"));
+        assert_eq!(
+            attribute(&cache, &lookups, care_teams_of("Practitioner/p-1")).await,
+            ["ct-1"]
+        );
+
+        // The practitioner leaves the team: the kept value holds until the
+        // lifetime passes.
+        lookups.teams.lock().unwrap().clear();
+        assert_eq!(
+            attribute(&cache, &lookups, care_teams_of("Practitioner/p-1")).await,
+            ["ct-1"]
+        );
+
+        tokio::time::sleep(lifetime + Duration::from_millis(100)).await;
+        assert!(
+            attribute(&cache, &lookups, care_teams_of("Practitioner/p-1"))
+                .await
+                .is_empty()
+        );
+    }
+
+    #[tokio::test]
+    async fn a_zero_lifetime_looks_up_an_attribute_every_time() {
+        let cache = PolicyCache::with_source(FakeSource::default(), Duration::ZERO);
+        let lookups = Lookups::default();
+
+        attribute(&cache, &lookups, care_teams_of("Practitioner/p-1")).await;
+        attribute(&cache, &lookups, care_teams_of("Practitioner/p-1")).await;
+
+        assert_eq!(lookups.runs(), 2);
+    }
+
+    #[tokio::test]
+    async fn a_failed_attribute_lookup_is_not_kept() {
+        let cache = PolicyCache::with_source(FakeSource::default(), LIFETIME);
+        let lookups = Lookups::default();
+        lookups.teams.lock().unwrap().push(care_team("ct-1"));
+        lookups.failures.store(1, Ordering::SeqCst);
+
+        assert!(
+            attribute_in(
+                &cache,
+                &lookups,
+                "project",
+                care_teams_of("Practitioner/p-1")
+            )
+            .await
+            .is_err()
+        );
+        assert_eq!(
+            attribute(&cache, &lookups, care_teams_of("Practitioner/p-1")).await,
+            ["ct-1"]
+        );
+        assert_eq!(lookups.runs(), 2);
     }
 
     /// The cost of resolving a principal's policies once kept, which #1168
