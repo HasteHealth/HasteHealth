@@ -1,6 +1,6 @@
 {
 	"name": "@haste-health/website",
-	"version": "0.130.17",
+	"version": "0.130.18",
 	"private": true,
 	"scripts": {
 		"docusaurus": "docusaurus",

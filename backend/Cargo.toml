@@ -57,7 +57,7 @@ members = [
 ]
 
 [workspace.package]
-version = "0.130.17"
+version = "0.130.18"
 authors = ["Haste Health"]
 license = "Apache-2.0"
 homepage = "https://haste.health"
