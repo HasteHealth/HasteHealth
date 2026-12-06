@@ -2925,6 +2925,7 @@ dependencies = [
  "haste-sql-on-fhir",
  "haste-subscription",
  "haste-worker",
+ "haste-x-fhir-query",
  "image",
  "json-patch",
  "jsonwebtoken",
@@ -3033,6 +3034,7 @@ dependencies = [
 name = "haste-x-fhir-query"
 version = "0.130.17"
 dependencies = [
+ "haste-fhir-client",
  "haste-fhir-model",
  "haste-fhir-operation-error",
  "haste-fhirpath",

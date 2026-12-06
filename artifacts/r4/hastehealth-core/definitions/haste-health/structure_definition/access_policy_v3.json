@@ -217,8 +217,8 @@
             {
                 "id": "AccessPolicyV3.attribute.operation.parameters",
                 "path": "AccessPolicyV3.attribute.operation.parameters",
-                "definition": "Search string with %principal.* substitutions.",
-                "short": "Search string with %principal.* substitutions.",
+                "definition": "As x-fhir-query, with {{ FHIRPath }} expressions that read %principal's built-in fields (user, practitioner) and FHIR environment variables, and in a request-scope attribute %request as well; never another attribute. For a read, the resource to read: Type/id, or an id of resourceType, such as {{%principal.practitioner}} or Practitioner/{{%principal.user}}, each expression yielding one value; nothing is read when one yields none. For a search, name=value pairs joined by &: each value an expression yields is one value of its parameter, escaped, and a parameter left with no value matches nothing.",
+                "short": "The resource to read, or the search parameters, as x-fhir-query.",
                 "min": 0,
                 "max": "1",
                 "type": [
@@ -418,8 +418,8 @@
             {
                 "id": "AccessPolicyV3.rule.data.search",
                 "path": "AccessPolicyV3.rule.data.search",
-                "definition": "Search string with %principal.* substitutions.",
-                "short": "Search string with %principal.* substitutions.",
+                "definition": "The search, as x-fhir-query, the constrained resources must match: name=value pairs joined by &. A value may hold {{ FHIRPath }} expressions over %principal, its principal-scope attributes and FHIR environment variables, for example patient={{%principal.careTeams.subject.reference}}. Each value an expression yields is one value of its parameter, escaped; a parameter left with no value matches nothing.",
+                "short": "Search as x-fhir-query.",
                 "min": 1,
                 "max": "1",
                 "type": [
