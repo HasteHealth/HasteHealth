@@ -239,7 +239,7 @@ where
             v3::principal_attributes(policy).map(move |attribute| (policy.as_ref(), attribute))
         })
         .map(|(policy, attribute)| async move {
-            let value = match v3::AttributeQuery::of(attribute, principal) {
+            let value = match v3::AttributeQuery::of(attribute, principal).await {
                 // A substitution without a value: an empty list, nothing to look up.
                 Ok(None) => Ok(Arc::default()),
                 Ok(Some(query)) => {
@@ -1076,7 +1076,7 @@ mod tests {
                     type_: AccessPolicyAttributeOperationTypes::search_type(),
                     resourceType: Some(Box::new(FHIRCode::from("CareTeam".to_string()))),
                     parameters: Some(Box::new(string(
-                        "participant=%principal.practitioner&status=active",
+                        "participant={{%principal.practitioner}}&status=active",
                     ))),
                 }),
             }]),

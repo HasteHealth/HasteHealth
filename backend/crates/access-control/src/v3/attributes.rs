@@ -1,52 +1,46 @@
 //! Principal-scope attributes: what a policy knows about the caller, looked up once per
 //! principal rather than for every request.
 //!
-//! An attribute declared with scope `principal` is a read or a search whose parameters
-//! substitute the caller's built-in fields (`%principal.user`, `%principal.practitioner`)
-//! and FHIR environment variables such as `%loinc`. The server works out what to look up
-//! ([`AttributeQuery::of`]), looks it up as the system in the request's tenant and
-//! project ([`run_attribute_query`]), keeps the result for a while, and hands it to
-//! evaluation in [`PrincipalAttributes`]. Rules read the value as a list, through
-//! `%principal.<attributeId>` or `%<attributeId>`; it goes nowhere else.
+//! An attribute declared with scope `principal` is a read or a search written as
+//! x-fhir-query, whose `{{ FHIRPath }}` expressions read the caller's built-in fields
+//! (`{{%principal.user}}`, `{{%principal.practitioner}}`) and FHIR environment variables
+//! such as `%loinc`. The server works out what to look up ([`AttributeQuery::of`]), looks
+//! it up as the system in the request's tenant and project ([`run_attribute_query`]),
+//! keeps the result for a while, and hands it to evaluation in [`PrincipalAttributes`].
+//! Rules read the value as a list, through `%principal.<attributeId>` or
+//! `%<attributeId>`; it goes nowhere else.
 //!
 //! Only the attributes a policy's rules reference are looked up
 //! ([`principal_attributes`], from the manifest the server keeps on the policy). An
 //! attribute left without a value, because its lookup failed or matched too much, makes
 //! the rules that read it indeterminate, never an empty list a deny rule would miss.
 //!
-//! A constraint's search string substitutes the same values ([`substitute_search`]).
+//! A constraint's search, x-fhir-query as well, also reads the policy's principal-scope
+//! attributes ([`substitute_search`]).
 
-use super::Principal;
+use super::{PRINCIPAL_FIELDS, PolicyPrincipal, Principal, config};
 use haste_fhir_client::{
     FHIRClient,
-    url::{ParsedParameters, escape},
+    url::{ParsedParameter, ParsedParameters},
 };
-use haste_fhir_model::r4::{
-    conversion::downcast_string,
-    generated::{
-        resources::{AccessPolicyV3, AccessPolicyV3Attribute, BundleEntry, Resource, ResourceType},
-        terminology::{
-            AccessPolicyAttributeOperationTypes, Accesspolicyv3attributescope, IssueType,
-            SearchEntryMode,
-        },
-        types::Reference,
+use haste_fhir_model::r4::generated::{
+    resources::{AccessPolicyV3, AccessPolicyV3Attribute, BundleEntry, Resource, ResourceType},
+    terminology::{
+        AccessPolicyAttributeOperationTypes, Accesspolicyv3attributescope, IssueType,
+        SearchEntryMode,
     },
 };
 use haste_fhir_operation_error::OperationOutcomeError;
-use haste_fhirpath::fhir_environment_variable;
-use haste_reflect::MetaValue;
+use haste_fhirpath::{external_constants, fhir_environment_variable};
+use haste_x_fhir_query::{ReadTemplate, SearchTemplate};
 use std::{
     collections::{HashMap, HashSet},
-    fmt,
     sync::Arc,
 };
 
 /// Most resources a principal-scope search may match. A search that matches more leaves
 /// the attribute without a value: part of a list could leave a deny rule unmatched.
 pub const MAX_ATTRIBUTE_RESOURCES: usize = 1_000;
-
-/// Most values one search parameter expands to when its substitutions multiply.
-const MAX_PARAMETER_VALUES: usize = 10_000;
 
 /// The value of a principal-scope attribute: the resources its lookup returned.
 pub type AttributeValue = Arc<Vec<Resource>>;
@@ -123,30 +117,33 @@ pub enum AttributeQuery {
         resource_type: ResourceType,
         id: String,
     },
+    /// `parameters` as `name=value` pairs, values escaped.
     SearchType {
         resource_type: ResourceType,
         parameters: Vec<(String, String)>,
     },
-    SearchSystem {
-        parameters: Vec<(String, String)>,
-    },
+    /// `parameters` as `name=value` pairs, values escaped.
+    SearchSystem { parameters: Vec<(String, String)> },
 }
 
 impl AttributeQuery {
-    /// What `attribute`'s operation asks for `principal`, with the principal's built-in
-    /// fields and FHIR environment variables substituted. `None` when a substitution has
-    /// no value, a caller without a practitioner say: the attribute is then an empty list
-    /// and there is nothing to look up.
+    /// What `attribute`'s operation asks for `principal`: its x-fhir-query evaluated with
+    /// the principal's built-in fields and FHIR environment variables. `None` when an
+    /// expression yields nothing, `{{%principal.practitioner}}` for a caller without a
+    /// practitioner say: the attribute is then an empty list and there is nothing to look
+    /// up.
     ///
-    /// A read's parameters name one resource, `Type/id`, or an id of the operation's
-    /// `resourceType`.
+    /// A read's parameters name one resource, `Type/id` or an id of the operation's
+    /// `resourceType`; a search's are `name=value` pairs.
     ///
     /// # Errors
     ///
     /// The attribute has no operation, or one of an unsupported type; a search-type or a
-    /// read of a bare id has no `resourceType`; a read names more than one resource; a
-    /// substitution is not a built-in field or an environment variable.
-    pub fn of(
+    /// read of a bare id has no `resourceType`; a read names another type than its
+    /// `resourceType`, or more than one resource; the x-fhir-query does not parse, an
+    /// expression reads anything but a built-in field or an environment variable, or one
+    /// fails.
+    pub async fn of(
         attribute: &AccessPolicyV3Attribute,
         principal: &Principal,
     ) -> Result<Option<Self>, OperationOutcomeError> {
@@ -171,56 +168,55 @@ impl AttributeQuery {
             .as_ref()
             .and_then(|parameters| parameters.value.as_deref())
             .unwrap_or_default();
-        // An attribute's own operation substitutes built-in fields only.
-        let values = Values {
-            principal,
-            attributes: None,
-        };
+        // An attribute's own operation reads built-in fields only.
+        let principal = PolicyPrincipal::built_in(principal);
 
         let operation_type = &operation.type_;
         if *operation_type == AccessPolicyAttributeOperationTypes::read() {
-            let targets = expand_item(parameters.trim(), &values, false, false)
-                .map_err(|m| fail(m.as_str()))?;
-            let target = match targets.as_slice() {
-                [] => return Ok(None),
-                [target] => target,
-                _ => return Err(fail("a read names more than one resource")),
+            let template =
+                ReadTemplate::parse(parameters).map_err(|error| fail(&error.to_string()))?;
+            check_reads(template.expressions(), None).map_err(|message| fail(&message))?;
+            let Some(target) = template
+                .evaluate(vec![], config(None, &principal))
+                .await
+                .map_err(|error| fail(&diagnostics(&error)))?
+            else {
+                return Ok(None);
             };
-            let (named_type, read_id) = match target.split_once('/') {
-                Some((named_type, read_id)) => (Some(named_type), read_id),
-                None => (None, target.as_str()),
-            };
-            let resource_type = match (resource_type, named_type) {
-                (Some(declared), Some(named)) if declared.as_ref() != named => {
+            let resource_type = match (resource_type, target.resource_type) {
+                (Some(declared), Some(named)) if declared != named => {
                     return Err(fail(&format!(
-                        "the read names a {named}, not a {}",
+                        "the read names a {}, not a {}",
+                        named.as_ref(),
                         declared.as_ref()
                     )));
                 }
-                (Some(declared), _) => declared,
-                (None, Some(named)) => ResourceType::try_from(named)
-                    .map_err(|_| fail(&format!("unknown resource type '{named}'")))?,
+                (Some(resource_type), _) | (None, Some(resource_type)) => resource_type,
                 (None, None) => {
                     return Err(fail("a read of a bare id needs a resourceType"));
                 }
             };
             Ok(Some(Self::Read {
                 resource_type,
-                id: read_id.to_string(),
+                id: target.id,
             }))
         } else if *operation_type == AccessPolicyAttributeOperationTypes::search_type() {
             let resource_type =
                 resource_type.ok_or_else(|| fail("a search-type needs a resourceType"))?;
-            Ok(substitute_pairs(parameters, &values)
-                .map_err(|m| fail(m.as_str()))?
+            Ok(evaluate_search(parameters, &principal, None)
+                .await
+                .map_err(|message| fail(&message))?
                 .map(|parameters| Self::SearchType {
                     resource_type,
-                    parameters,
+                    parameters: pairs(&parameters),
                 }))
         } else if *operation_type == AccessPolicyAttributeOperationTypes::search_system() {
-            Ok(substitute_pairs(parameters, &values)
-                .map_err(|m| fail(m.as_str()))?
-                .map(|parameters| Self::SearchSystem { parameters }))
+            Ok(evaluate_search(parameters, &principal, None)
+                .await
+                .map_err(|message| fail(&message))?
+                .map(|parameters| Self::SearchSystem {
+                    parameters: pairs(&parameters),
+                }))
         } else {
             Err(fail(
                 "its operation type is not read, search-type or search-system",
@@ -297,302 +293,131 @@ fn is_match(entry: &BundleEntry) -> bool {
         .is_none_or(|mode| mode == &SearchEntryMode::match_())
 }
 
-/// `search`, a constraint's search string, with `policy`'s principal-scope attributes,
-/// the principal's built-in fields and FHIR environment variables substituted, as the
-/// parameters to search with.
+/// `search`, a constraint's search as x-fhir-query, evaluated with `policy`'s
+/// principal-scope attributes, the principal's built-in fields and FHIR environment
+/// variables, as the parameters to search with.
 ///
-/// A resource substitutes as `Type/id`, the reference a reference parameter matches on
-/// type and id, or as its id in `_id` and `_list`, which take ids;
-/// `%<attributeId>.element` (or `%principal.<attributeId>.element`) as the element's
-/// values, a reference as its reference. Several values make the parameter match any of
-/// them. `None` when a parameter is left without a value, as a principal with no care
-/// teams leaves `care-team=%principal.careTeams`: the search reaches nothing.
+/// Each value an expression yields is one value of its parameter, escaped; navigate to
+/// what the parameter takes, as in `care-team=CareTeam/{{%principal.careTeams.id}}` or
+/// `patient={{%careTeams.subject.reference}}`. `None` when a parameter is left without
+/// a value, as a principal with no care teams leaves that `care-team`: the search
+/// reaches nothing.
 ///
 /// # Errors
 ///
-/// The search string is not `name=value` pairs, or a substitution is `%request`, an
-/// attribute without a value, or anything else unknown.
-pub fn substitute_search(
+/// The search does not parse as x-fhir-query, an expression reads `%request` or an
+/// attribute without a value, or an expression fails.
+pub async fn substitute_search(
     search: &str,
     policy: &AccessPolicyV3,
     principal: &Principal,
 ) -> Result<Option<ParsedParameters>, OperationOutcomeError> {
-    let none = HashMap::new();
-    let values = Values {
-        principal,
-        attributes: Some(principal.attributes.of(policy).unwrap_or(&none)),
-    };
-    let Some(pairs) =
-        substitute_pairs(search, &values).map_err(|m| invalid(&format!("'{search}': {m}.")))?
-    else {
-        return Ok(None);
-    };
-    Ok(Some(ParsedParameters::try_from(pairs.as_slice())?))
+    let principal = PolicyPrincipal::of(principal, policy);
+    evaluate_search(search, &principal, Some(&principal.attributes))
+        .await
+        .map_err(|message| invalid(&format!("'{search}': {message}.")))
+}
+
+/// `query`, a search as x-fhir-query, evaluated with `principal`; its expressions may read
+/// the attributes in `attributes` and no others (see [`check_reads`]).
+async fn evaluate_search(
+    query: &str,
+    principal: &PolicyPrincipal,
+    attributes: Option<&HashMap<String, AttributeValue>>,
+) -> Result<Option<ParsedParameters>, String> {
+    let template = SearchTemplate::parse(query).map_err(|error| error.to_string())?;
+    check_reads(template.expressions(), attributes)?;
+    template
+        .evaluate(vec![], config(None, principal))
+        .await
+        .map_err(|error| diagnostics(&error))
+}
+
+/// Refuses an expression that reads what a substitution may not: `%request`, or a
+/// principal-scope attribute missing from `attributes`. `None` is an attribute's own
+/// operation, which reads no attribute; in a constraint an attribute without a value is
+/// refused rather than read as an empty list. `%principal`'s built-in fields and FHIR
+/// environment variables are always there.
+fn check_reads<'e>(
+    expressions: impl Iterator<Item = &'e str>,
+    attributes: Option<&HashMap<String, AttributeValue>>,
+) -> Result<(), String> {
+    for expression in expressions {
+        let constants = external_constants(expression)
+            .map_err(|error| format!("invalid FHIRPath in '{expression}': {error}"))?;
+        for constant in constants {
+            let attribute = match (constant.name.as_str(), constant.member) {
+                ("principal", Some(member)) if !PRINCIPAL_FIELDS.contains(&member.as_str()) => {
+                    member
+                }
+                ("principal", _) => continue,
+                ("request", _) => {
+                    return Err(format!(
+                        "'{expression}' reads %request, which a search cannot"
+                    ));
+                }
+                (name, _) if fhir_environment_variable(name).is_some() => continue,
+                (name, _) => name.to_string(),
+            };
+            match attributes {
+                None => {
+                    return Err(format!(
+                        "'{expression}' reads '{attribute}', but an attribute's operation reads \
+                         %principal's built-in fields only"
+                    ));
+                }
+                Some(values) if !values.contains_key(&attribute) => {
+                    return Err(format!(
+                        "'{expression}' reads '{attribute}', which is not a principal-scope \
+                         attribute with a value"
+                    ));
+                }
+                Some(_) => {}
+            }
+        }
+    }
+    Ok(())
+}
+
+/// `parameters` as `name=value` pairs, escapes intact: what a query asks, to compare and
+/// to keep.
+fn pairs(parameters: &ParsedParameters) -> Vec<(String, String)> {
+    parameters
+        .parameters()
+        .iter()
+        .map(|parameter| match parameter {
+            ParsedParameter::Result(parameter) | ParsedParameter::Resource(parameter) => {
+                (parameter.key(), parameter.value_string())
+            }
+        })
+        .collect()
+}
+
+/// What `error`'s issues say.
+fn diagnostics(error: &OperationOutcomeError) -> String {
+    error
+        .outcome()
+        .issue
+        .iter()
+        .filter_map(|issue| issue.diagnostics.as_ref()?.value.as_deref())
+        .map(|diagnostics| diagnostics.trim_end_matches('.'))
+        .collect::<Vec<_>>()
+        .join("; ")
 }
 
 fn invalid(message: &str) -> OperationOutcomeError {
     OperationOutcomeError::error(IssueType::invalid(), message.to_string())
 }
 
-/// What substitutions draw on.
-struct Values<'a> {
-    principal: &'a Principal,
-    /// One policy's attributes that have a value; `None` in an attribute's own
-    /// operation, which substitutes built-in fields only.
-    attributes: Option<&'a HashMap<String, AttributeValue>>,
-}
-
-impl Values<'_> {
-    /// The values `substitution` stands for, ids alone when `ids` is set.
-    fn of(&self, substitution: &Substitution<'_>, ids: bool) -> Result<Vec<String>, String> {
-        match (substitution.name, substitution.members.as_slice()) {
-            ("principal", ["user"]) => Ok(vec![self.principal.user.clone()]),
-            ("principal", ["practitioner"]) => Ok(self
-                .principal
-                .practitioner
-                .iter()
-                .map(|practitioner| reference_value(practitioner, ids))
-                .collect()),
-            ("principal", [attribute, element @ ..]) => self.attribute(attribute, element, ids),
-            ("principal" | "request", _) => Err(format!("{substitution} cannot be substituted")),
-            (name, element) => match (self.value(name), fhir_environment_variable(name)) {
-                (Some(_), _) => self.attribute(name, element, ids),
-                (None, Some(constant)) if element.is_empty() => Ok(vec![constant]),
-                _ => Err(format!("{substitution} is not a principal value")),
-            },
-        }
-    }
-
-    fn value(&self, attribute: &str) -> Option<&AttributeValue> {
-        self.attributes?.get(attribute)
-    }
-
-    /// The values of `attribute`, or of `element` of each of its resources.
-    fn attribute(
-        &self,
-        attribute: &str,
-        element: &[&str],
-        ids: bool,
-    ) -> Result<Vec<String>, String> {
-        let resources = self.value(attribute).ok_or_else(|| {
-            format!("'{attribute}' is not a principal-scope attribute with a value")
-        })?;
-        match element {
-            [] => Ok(resources
-                .iter()
-                .filter_map(|resource| {
-                    let id = resource.id().as_deref()?;
-                    Some(if ids {
-                        id.to_string()
-                    } else {
-                        format!("{}/{id}", resource.resource_type().as_ref())
-                    })
-                })
-                .collect()),
-            [element] => {
-                let mut values = Vec::new();
-                for resource in resources.iter() {
-                    if !resource.fields().iter().any(|field| field == element) {
-                        return Err(format!(
-                            "a {} has no element '{element}'",
-                            resource.resource_type().as_ref()
-                        ));
-                    }
-                    for value in resource
-                        .get_field(element)
-                        .map(|value| value.flatten())
-                        .unwrap_or_default()
-                    {
-                        values.push(element_value(value, ids).ok_or_else(|| {
-                            format!("'{attribute}.{element}' is neither a reference nor a string")
-                        })?);
-                    }
-                }
-                Ok(values)
-            }
-            _ => Err(format!(
-                "'{attribute}' has no nested elements to substitute"
-            )),
-        }
-    }
-}
-
-/// A reference's target, or a string element's value.
-fn element_value(value: &dyn MetaValue, ids: bool) -> Option<String> {
-    if let Some(reference) = value.as_any().downcast_ref::<Reference>() {
-        let target = reference.reference.as_ref()?.value.as_deref()?;
-        return Some(reference_value(target, ids));
-    }
-    downcast_string(value).ok()
-}
-
-/// `Type/id`, or its id alone when `ids` is set.
-fn reference_value(reference: &str, ids: bool) -> String {
-    if !ids {
-        return reference.to_string();
-    }
-    let reference = reference
-        .split_once("/_history/")
-        .map_or(reference, |(current, _)| current);
-    reference
-        .rsplit('/')
-        .next()
-        .unwrap_or(reference)
-        .to_string()
-}
-
-/// `search`'s `name=value` pairs with every substitution made. `None` when a parameter
-/// is left without any value.
-fn substitute_pairs(
-    search: &str,
-    values: &Values<'_>,
-) -> Result<Option<Vec<(String, String)>>, String> {
-    let search = search.strip_prefix('?').unwrap_or(search);
-    let mut pairs = Vec::new();
-    for pair in search.split('&').filter(|pair| !pair.is_empty()) {
-        let (name, value) = pair
-            .split_once('=')
-            .ok_or_else(|| format!("'{pair}' is not name=value"))?;
-        // `_id` and `_list` take ids; any other parameter a resource is put in is a
-        // reference.
-        let ids = matches!(name, "_id" | "_list") || name.starts_with("_id:");
-
-        let mut expanded = Vec::new();
-        for item in items(value) {
-            expanded.extend(expand_item(item, values, ids, true)?);
-            if expanded.len() > MAX_PARAMETER_VALUES {
-                return Err(format!(
-                    "'{name}' expands to more than {MAX_PARAMETER_VALUES} values"
-                ));
-            }
-        }
-        if expanded.is_empty() {
-            return Ok(None);
-        }
-        pairs.push((name.to_string(), expanded.join(",")));
-    }
-    Ok(Some(pairs))
-}
-
-/// A parameter value's comma-separated items, escaped commas kept inside their item.
-fn items(value: &str) -> Vec<&str> {
-    let mut items = Vec::new();
-    let mut start = 0;
-    let mut escaped = false;
-    for (at, c) in value.char_indices() {
-        if escaped {
-            escaped = false;
-            continue;
-        }
-        match c {
-            '\\' => escaped = true,
-            ',' => {
-                items.push(&value[start..at]);
-                start = at + 1;
-            }
-            _ => {}
-        }
-    }
-    items.push(&value[start..]);
-    items
-}
-
-/// Every text `item` stands for once each substitution in it takes each of its values:
-/// none when one of them has none. Substituted values are escaped when `escaped` is set,
-/// as text inside a search value must be.
-fn expand_item(
-    item: &str,
-    values: &Values<'_>,
-    ids: bool,
-    escaped: bool,
-) -> Result<Vec<String>, String> {
-    let mut expanded = vec![String::new()];
-    let mut rest = item;
-    while let Some((before, substitution, after)) = next_substitution(rest) {
-        let substituted = values.of(&substitution, ids)?;
-        if expanded.len().saturating_mul(substituted.len()) > MAX_PARAMETER_VALUES {
-            return Err(format!(
-                "{substitution} expands to more than {MAX_PARAMETER_VALUES} values"
-            ));
-        }
-        expanded = expanded
-            .iter()
-            .flat_map(|prefix| {
-                substituted.iter().map(move |value| {
-                    let value = if escaped { escape(value) } else { value.into() };
-                    format!("{prefix}{before}{value}")
-                })
-            })
-            .collect();
-        rest = after;
-    }
-    for text in &mut expanded {
-        text.push_str(rest);
-    }
-    Ok(expanded)
-}
-
-/// `%name`, `%name.member` or `%name.member.element` in a search string.
-struct Substitution<'s> {
-    name: &'s str,
-    members: Vec<&'s str>,
-}
-
-impl fmt::Display for Substitution<'_> {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "%{}", self.name)?;
-        for member in &self.members {
-            write!(f, ".{member}")?;
-        }
-        Ok(())
-    }
-}
-
-/// The first substitution in `text`: the text before it, it, and the text after. A `%`
-/// not followed by an identifier is text.
-fn next_substitution(text: &str) -> Option<(&str, Substitution<'_>, &str)> {
-    let mut from = 0;
-    while let Some(offset) = text[from..].find('%') {
-        let at = from + offset;
-        if let Some(name) = identifier(&text[at + 1..]) {
-            let mut end = at + 1 + name.len();
-            let mut members = Vec::new();
-            while members.len() < 2 {
-                let Some(member) = text[end..].strip_prefix('.').and_then(identifier) else {
-                    break;
-                };
-                members.push(member);
-                end += 1 + member.len();
-            }
-            return Some((&text[..at], Substitution { name, members }, &text[end..]));
-        }
-        from = at + 1;
-    }
-    None
-}
-
-/// The identifier `text` starts with, if any.
-fn identifier(text: &str) -> Option<&str> {
-    let starts = |c: char| c.is_ascii_alphabetic() || c == '_';
-    let continues = |c: char| c.is_ascii_alphanumeric() || c == '_';
-    let end = text
-        .char_indices()
-        .take_while(|&(at, c)| if at == 0 { starts(c) } else { continues(c) })
-        .last()
-        .map(|(at, c)| at + c.len_utf8())?;
-    Some(&text[..end])
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    use haste_fhir_client::url::ParsedParameter;
     use haste_fhir_model::r4::generated::{
         resources::{
             AccessPolicyV3AttributeOperation, AccessPolicyV3Manifest,
             AccessPolicyV3ManifestAttribute, CareTeam, List,
         },
-        types::{FHIRCode, FHIRId, FHIRString},
+        types::{FHIRCode, FHIRId, FHIRString, Reference},
     };
 
     fn attribute(
@@ -652,14 +477,16 @@ mod tests {
         }
     }
 
-    const CARE_TEAMS: &str = "participant=%principal.practitioner&status=active&_elements=subject";
+    const CARE_TEAMS: &str =
+        "participant={{%principal.practitioner}}&status=active&_elements=subject";
 
-    #[test]
-    fn a_search_substitutes_the_principal_practitioner() {
+    #[tokio::test]
+    async fn a_search_substitutes_the_principal_practitioner() {
         let query = AttributeQuery::of(
             &attribute("careTeams", "search-type", Some("CareTeam"), CARE_TEAMS),
             &principal(Some("Practitioner/p-1")),
         )
+        .await
         .unwrap();
 
         assert_eq!(
@@ -675,61 +502,99 @@ mod tests {
         );
     }
 
-    #[test]
-    fn a_principal_without_a_practitioner_has_nothing_to_look_up() {
+    #[tokio::test]
+    async fn a_principal_without_a_practitioner_has_nothing_to_look_up() {
         let query = AttributeQuery::of(
             &attribute("careTeams", "search-type", Some("CareTeam"), CARE_TEAMS),
             &principal(None),
         )
+        .await
         .unwrap();
 
         assert_eq!(query, None);
     }
 
-    #[test]
-    fn a_read_names_one_resource() {
+    #[tokio::test]
+    async fn a_read_names_one_resource() {
         let practitioner = principal(Some("Practitioner/p-1"));
-        let read = |resource_type: Option<&str>, parameters: &str| {
+        let read = async |resource_type: Option<&str>, parameters: &str| {
             AttributeQuery::of(
                 &attribute("self", "read", resource_type, parameters),
                 &practitioner,
             )
+            .await
         };
 
         let expected = Some(AttributeQuery::Read {
             resource_type: ResourceType::Practitioner,
             id: "p-1".to_string(),
         });
-        assert_eq!(read(None, "%principal.practitioner").unwrap(), expected);
         assert_eq!(
-            read(Some("Practitioner"), "%principal.practitioner").unwrap(),
+            read(None, "{{%principal.practitioner}}").await.unwrap(),
             expected
         );
         assert_eq!(
-            read(Some("User"), "%principal.user").unwrap(),
+            read(Some("Practitioner"), "{{%principal.practitioner}}")
+                .await
+                .unwrap(),
+            expected
+        );
+        assert_eq!(
+            read(
+                None,
+                "Practitioner/{{%principal.practitioner.substring(13)}}"
+            )
+            .await
+            .unwrap(),
+            expected
+        );
+        assert_eq!(
+            read(Some("User"), "{{%principal.user}}").await.unwrap(),
             Some(AttributeQuery::Read {
                 resource_type: ResourceType::User,
                 id: "user-1".to_string(),
             })
         );
-        assert!(read(Some("Patient"), "%principal.practitioner").is_err());
-        assert!(read(None, "%principal.user").is_err());
+        // The read names another type than its resourceType.
+        assert!(
+            read(Some("Patient"), "{{%principal.practitioner}}")
+                .await
+                .is_err()
+        );
+        // A bare id with no resourceType.
+        assert!(read(None, "{{%principal.user}}").await.is_err());
+        // Search parameters are not a read's target.
+        assert!(
+            read(Some("Practitioner"), "_id={{%principal.user}}")
+                .await
+                .is_err()
+        );
+        // A caller without a practitioner reads nothing.
+        let nobody = principal(None);
+        let read_nothing = AttributeQuery::of(
+            &attribute("self", "read", None, "{{%principal.practitioner}}"),
+            &nobody,
+        )
+        .await;
+        assert_eq!(read_nothing.unwrap(), None);
     }
 
-    #[test]
-    fn an_operation_substitutes_built_in_fields_and_constants_only() {
-        let of = |parameters: &str| {
+    #[tokio::test]
+    async fn an_operation_substitutes_built_in_fields_and_constants_only() {
+        let practitioner = principal(Some("Practitioner/p-1"));
+        let of = async |parameters: &str| {
             AttributeQuery::of(
                 &attribute("a", "search-type", Some("Observation"), parameters),
-                &principal(Some("Practitioner/p-1")),
+                &practitioner,
             )
+            .await
         };
 
-        assert!(of("patient=%principal.careTeams").is_err());
-        assert!(of("patient=%careTeams").is_err());
-        assert!(of("_id=%request.id").is_err());
+        assert!(of("patient={{%principal.careTeams}}").await.is_err());
+        assert!(of("patient={{%careTeams}}").await.is_err());
+        assert!(of("_id={{%request.id}}").await.is_err());
         assert_eq!(
-            of("code=%loinc|1234-5").unwrap(),
+            of("code={{%loinc}}|1234-5").await.unwrap(),
             Some(AttributeQuery::SearchType {
                 resource_type: ResourceType::Observation,
                 parameters: pairs(&[("code", "http://loinc.org|1234-5")]),
@@ -737,12 +602,13 @@ mod tests {
         );
     }
 
-    #[test]
-    fn a_search_type_needs_a_resource_type() {
+    #[tokio::test]
+    async fn a_search_type_needs_a_resource_type() {
         let query = AttributeQuery::of(
             &attribute("careTeams", "search-type", None, CARE_TEAMS),
             &principal(Some("Practitioner/p-1")),
-        );
+        )
+        .await;
         assert!(query.is_err());
     }
 
@@ -789,8 +655,8 @@ mod tests {
         (policy, principal)
     }
 
-    #[test]
-    fn a_constraint_substitutes_principal_attributes() {
+    #[tokio::test]
+    async fn a_constraint_substitutes_principal_attributes() {
         let (policy, mut principal) = with_care_teams(vec![
             care_team("ct-1", "Patient/a"),
             care_team("ct-2", "Patient/b"),
@@ -802,65 +668,79 @@ mod tests {
         principal
             .attributes
             .insert(&policy, "lists", Arc::new(vec![list]));
-        let substitute = |search: &str| {
+        let substitute = async |search: &str| {
             substitute_search(search, &policy, &principal)
+                .await
                 .unwrap()
                 .unwrap()
         };
 
         // A reference parameter matches type and id.
-        let plans = substitute("care-team=%principal.careTeams");
+        let plans = substitute("care-team=CareTeam/{{%principal.careTeams.id}}").await;
         assert_eq!(
             values(&plans, "care-team"),
             ["CareTeam/ct-1", "CareTeam/ct-2"]
         );
         // `_list` takes List ids.
-        let listed = substitute("_list=%lists");
+        let listed = substitute("_list={{%lists.id}}").await;
         assert_eq!(values(&listed, "_list"), ["l-1"]);
 
-        let patients = substitute("patient=%principal.careTeams.subject&status=final");
+        let patients =
+            substitute("patient={{%principal.careTeams.subject.reference}}&status=final").await;
         assert_eq!(values(&patients, "patient"), ["Patient/a", "Patient/b"]);
         assert_eq!(values(&patients, "status"), ["final"]);
 
-        let ids = substitute("_id=%careTeams.subject");
+        let ids = substitute("_id={{%careTeams.subject.getReferenceKey(Patient)}}").await;
         assert_eq!(values(&ids, "_id"), ["a", "b"]);
 
-        let mixed = substitute("participant=Practitioner/p-9,%principal.practitioner");
+        let mixed = substitute("participant=Practitioner/p-9,{{%principal.practitioner}}").await;
         assert_eq!(
             values(&mixed, "participant"),
             ["Practitioner/p-9", "Practitioner/p-1"]
         );
     }
 
-    #[test]
-    fn a_constraint_on_an_empty_attribute_reaches_nothing() {
+    #[tokio::test]
+    async fn a_constraint_on_an_empty_attribute_reaches_nothing() {
         let (policy, principal) = with_care_teams(vec![]);
 
-        let substituted = substitute_search("care-team=%principal.careTeams", &policy, &principal);
+        let substituted = substitute_search(
+            "care-team=CareTeam/{{%principal.careTeams.id}}",
+            &policy,
+            &principal,
+        )
+        .await;
         assert!(substituted.unwrap().is_none());
     }
 
-    #[test]
-    fn a_constraint_on_an_attribute_without_a_value_fails() {
+    #[tokio::test]
+    async fn a_constraint_on_an_attribute_without_a_value_fails() {
         let policy = AccessPolicyV3 {
             id: Some("nurse".to_string()),
             ..Default::default()
         };
         let principal = principal(Some("Practitioner/p-1"));
+        let substitute = async |search: &str| substitute_search(search, &policy, &principal).await;
 
-        assert!(substitute_search("care-team=%principal.careTeams", &policy, &principal).is_err());
-        assert!(substitute_search("_id=%request.id", &policy, &principal).is_err());
+        assert!(
+            substitute("care-team=CareTeam/{{%principal.careTeams.id}}")
+                .await
+                .is_err()
+        );
+        assert!(substitute("_id={{%careTeams.id}}").await.is_err());
+        assert!(substitute("_id={{%request.id}}").await.is_err());
     }
 
-    #[test]
-    fn a_substituted_value_is_one_value_of_one_parameter() {
+    #[tokio::test]
+    async fn a_substituted_value_is_one_value_of_one_parameter() {
         let policy = AccessPolicyV3::default();
         let principal = Principal {
             user: "a,b&_id=x".to_string(),
             ..Default::default()
         };
 
-        let parameters = substitute_search("subject=%principal.user", &policy, &principal)
+        let parameters = substitute_search("subject={{%principal.user}}", &policy, &principal)
+            .await
             .unwrap()
             .unwrap();
         assert_eq!(values(&parameters, "subject"), ["a,b&_id=x"]);

@@ -99,6 +99,16 @@ impl PolicyPrincipal {
             attributes: principal.attributes.of(policy).cloned().unwrap_or_default(),
         }
     }
+
+    /// `%principal` with its built-in fields alone, as an attribute's own operation sees
+    /// it.
+    fn built_in(principal: &Principal) -> Self {
+        PolicyPrincipal {
+            user: principal.user.clone(),
+            practitioner: principal.practitioner.clone(),
+            attributes: HashMap::new(),
+        }
+    }
 }
 
 impl MetaValue for PolicyPrincipal {
@@ -204,15 +214,20 @@ pub async fn evaluate_set<'p>(
 /// The fields of `%principal` that are not attributes.
 const PRINCIPAL_FIELDS: &[&str] = &["user", "practitioner"];
 
-/// The `FHIRPath` configuration of one policy's expressions: `%request`, `%principal`
-/// and, by their ids, the policy's principal-scope attributes that have a value.
-fn config<'e>(request: &'e RequestReflection, principal: &'e PolicyPrincipal) -> Arc<Config<'e>> {
+/// The `FHIRPath` configuration of one policy's expressions: `%request` when there is
+/// one, `%principal` and, by their ids, the principal-scope attributes `principal` holds.
+fn config<'e>(
+    request: Option<&'e RequestReflection>,
+    principal: &'e PolicyPrincipal,
+) -> Arc<Config<'e>> {
     let mut variables: HashMap<String, &'e dyn MetaValue> = principal
         .attributes
         .iter()
         .map(|(id, value)| (id.clone(), value.as_ref() as &dyn MetaValue))
         .collect();
-    variables.insert("request".to_string(), request);
+    if let Some(request) = request {
+        variables.insert("request".to_string(), request);
+    }
     variables.insert("principal".to_string(), principal);
     Arc::new(
         Config::builder()
@@ -232,7 +247,7 @@ async fn evaluate_with<'p>(
         .collect();
     let cx = Cx {
         engine: FPEngine::new(),
-        config: config(environment.request, &principal),
+        config: config(Some(environment.request), &principal),
         policy: policy.id.as_deref().unwrap_or_default(),
         unresolved,
     };
