@@ -22,7 +22,6 @@
     ".": "./lib/index.js"
   },
   "devDependencies": {
-    "@haste-health/fhir-types": "workspace:^",
     "@jest/globals": "^30.5.2",
     "jest": "^30.5.2",
     "ts-jest": "^29.4.15",
@@ -34,6 +33,7 @@
     "src/**"
   ],
   "dependencies": {
+    "@haste-health/fhir-types": "workspace:^",
     "@haste-health/meta-value": "workspace:^",
     "@haste-health/operation-outcomes": "workspace:^",
     "jsonpointer": "^5.0.1"

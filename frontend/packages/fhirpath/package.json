@@ -16,6 +16,7 @@
     "prepublishOnly": "pnpm build"
   },
   "dependencies": {
+    "@haste-health/fhir-types": "workspace:^",
     "@haste-health/meta-value": "workspace:^",
     "chevrotain": "^13.2.0"
   },
@@ -25,7 +26,6 @@
     "@babel/preset-typescript": "^8.0.7",
     "@chevrotain/types": "^13.2.0",
     "@haste-health/artifacts": "workspace:^",
-    "@haste-health/fhir-types": "workspace:^",
     "@haste-health/haste-health.fhir.r4.core": "workspace:^",
     "@haste-health/hl7.fhir.r4.core": "workspace:^",
     "@jest/globals": "^30.5.2",

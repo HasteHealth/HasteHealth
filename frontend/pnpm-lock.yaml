@@ -510,6 +510,9 @@ importers:
       '@haste-health/fhir-pointer':
         specifier: workspace:^
         version: link:../fhir-pointer
+      '@haste-health/fhir-types':
+        specifier: workspace:^
+        version: link:../fhir-types
       fast-json-patch:
         specifier: ^3.1.1
         version: 3.1.1
@@ -517,9 +520,6 @@ importers:
         specifier: ^11.2.10
         version: 11.2.10
     devDependencies:
-      '@haste-health/fhir-types':
-        specifier: workspace:^
-        version: link:../fhir-types
       '@jest/globals':
         specifier: ^30.5.2
         version: 30.5.2
@@ -535,6 +535,9 @@ importers:
 
   packages/fhir-pointer:
     dependencies:
+      '@haste-health/fhir-types':
+        specifier: workspace:^
+        version: link:../fhir-types
       '@haste-health/meta-value':
         specifier: workspace:^
         version: link:../meta-value
@@ -545,9 +548,6 @@ importers:
         specifier: ^5.0.1
         version: 5.0.1
     devDependencies:
-      '@haste-health/fhir-types':
-        specifier: workspace:^
-        version: link:../fhir-types
       '@jest/globals':
         specifier: ^30.5.2
         version: 30.5.2
@@ -578,6 +578,9 @@ importers:
       '@haste-health/fhir-pointer':
         specifier: workspace:^
         version: link:../fhir-pointer
+      '@haste-health/fhir-types':
+        specifier: workspace:^
+        version: link:../fhir-types
       '@haste-health/fhirpath':
         specifier: workspace:^
         version: link:../fhirpath
@@ -603,9 +606,6 @@ importers:
       '@haste-health/artifacts':
         specifier: workspace:^
         version: link:../artifacts
-      '@haste-health/fhir-types':
-        specifier: workspace:^
-        version: link:../fhir-types
       '@haste-health/haste-health.fhir.r4.core':
         specifier: workspace:^
         version: link:../../../artifacts/r4/hastehealth-core
@@ -636,6 +636,9 @@ importers:
 
   packages/fhirpath:
     dependencies:
+      '@haste-health/fhir-types':
+        specifier: workspace:^
+        version: link:../fhir-types
       '@haste-health/meta-value':
         specifier: workspace:^
         version: link:../meta-value
@@ -658,9 +661,6 @@ importers:
       '@haste-health/artifacts':
         specifier: workspace:^
         version: link:../artifacts
-      '@haste-health/fhir-types':
-        specifier: workspace:^
-        version: link:../fhir-types
       '@haste-health/haste-health.fhir.r4.core':
         specifier: workspace:^
         version: link:../../../artifacts/r4/hastehealth-core
@@ -830,6 +830,10 @@ importers:
         version: 8.20.0
 
   packages/meta-value:
+    dependencies:
+      '@haste-health/fhir-types':
+        specifier: workspace:^
+        version: link:../fhir-types
     devDependencies:
       '@babel/core':
         specifier: ^8.1.2
@@ -846,9 +850,6 @@ importers:
       '@haste-health/codegen':
         specifier: workspace:^
         version: link:../codegen
-      '@haste-health/fhir-types':
-        specifier: workspace:^
-        version: link:../fhir-types
       '@haste-health/haste-health.fhir.r4.core':
         specifier: workspace:^
         version: link:../../../artifacts/r4/hastehealth-core
