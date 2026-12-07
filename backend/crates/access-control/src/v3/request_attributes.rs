@@ -8,20 +8,27 @@
 //! writes, is one every policy has without declaring it: a read of the request's type and
 //! id, unless the caller already holds the instance.
 //!
-//! [`request_attributes`] looks them up before any rule is evaluated, and only those the
-//! decision rules reaching the request reference, by the manifest the server keeps on
-//! each policy. A rule reaches the request when its target, and the target of every rule
-//! it is nested in, holds; a target never reads a request-scope attribute. Nothing is
+//! [`request_attributes`] looks them up before any rule is evaluated, in three steps:
+//!
+//! 1. Plan. Of the attributes the manifest lists, a policy needs those its decision
+//!    rules reaching the request reference, and those these read ([`Plan`]). A rule
+//!    reaches the request when its target, and the target of every rule it is nested in,
+//!    holds; a target never reads a request-scope attribute.
+//! 2. Look up the attributes that read no other, `%target` among them.
+//! 3. Look up the attributes that read one of those, now that it has a value: one hop.
+//!
+//! The lookups of a step run together, and a lookup asking what another asks runs once,
+//! so rules and policies that read `%target` cost one read between them. Nothing is
 //! looked up for a request that is not instance-level, so a search never reads
-//! `%target`. The lookups run together, those that read another attribute after it, and
-//! a lookup asking what another asks runs once. A search asks for at most
-//! [`MAX_REQUEST_ATTRIBUTE_RESOURCES`] matches and has [`REQUEST_SEARCH_TIMEOUT`] to
-//! answer. An attribute whose lookup fails, matches more or takes longer has no value,
-//! and the rules reading it are indeterminate.
+//! `%target`. A search stays within [`Limits::REQUEST`]. An attribute whose lookup
+//! fails or goes over them has no value, and the rules reading it are indeterminate.
 
 use super::{
     PolicyPrincipal, Principal,
-    attributes::{AttributeQuery, AttributeValue, PrincipalAttributes, Reads, run_bounded},
+    attributes::{
+        AttributeQuery, AttributeValue, AttributeValues, Limits, Operation, Pending, Reads,
+        Reference, referenced, run_attribute_query, settle,
+    },
     config, config_with,
 };
 use crate::request_reflection::RequestReflection;
@@ -31,62 +38,23 @@ use haste_fhir_model::r4::{
     conversion::downcast_bool,
     generated::{
         resources::{
-            AccessPolicyV3, AccessPolicyV3Attribute, AccessPolicyV3Rule, Resource, ResourceType,
+            AccessPolicyV3, AccessPolicyV3Attribute, AccessPolicyV3Manifest, AccessPolicyV3Rule,
+            Resource, ResourceType,
         },
-        terminology::{
-            AccessPolicyAttributeOperationTypes, Accesspolicyv3attributescope,
-            Accesspolicyv3rulekind, IssueType,
-        },
+        terminology::{Accesspolicyv3attributescope, Accesspolicyv3rulekind},
     },
 };
 use haste_fhir_operation_error::OperationOutcomeError;
-use haste_fhirpath::{Config, FPEngine, external_constants};
+use haste_fhirpath::{Config, FPEngine};
 use haste_reflect::MetaValue;
-use haste_x_fhir_query::{ReadTemplate, SearchTemplate};
-use std::{collections::HashMap, sync::Arc, time::Duration};
+use std::sync::{Arc, OnceLock};
 
-/// Most resources a request-scope search may match. It asks for one more, and one that
-/// returns more leaves its attribute without a value.
-pub const MAX_REQUEST_ATTRIBUTE_RESOURCES: usize = 100;
-
-/// How long a request-scope search may take before its attribute is left without a
-/// value.
-pub const REQUEST_SEARCH_TIMEOUT: Duration = Duration::from_millis(10);
-
-/// `%target`, which every policy has without declaring it.
+/// The id of `%target`, which every policy has without declaring it.
 const TARGET: &str = "target";
-
-/// The request-scope attributes looked up for one request that have a value, by policy
-/// and attribute id.
-#[derive(Clone, Debug, Default)]
-pub struct RequestAttributes(PrincipalAttributes);
-
-impl RequestAttributes {
-    /// Records `value` as `policy`'s attribute `attribute_id`.
-    pub fn insert(&mut self, policy: &AccessPolicyV3, attribute_id: &str, value: AttributeValue) {
-        self.0.insert(policy, attribute_id, value);
-    }
-
-    /// `policy`'s request-scope attributes that have a value.
-    pub(super) fn of(&self, policy: &AccessPolicyV3) -> Option<&HashMap<String, AttributeValue>> {
-        self.0.of(policy)
-    }
-}
-
-/// The request-scope attributes `policy`'s rules reference, by its manifest.
-pub(super) fn referenced(policy: &AccessPolicyV3) -> impl Iterator<Item = &str> {
-    policy
-        .manifest
-        .iter()
-        .flatten()
-        .flat_map(|entry| &entry.attribute)
-        .filter(|attribute| attribute.scope == Accesspolicyv3attributescope::request())
-        .filter_map(|attribute| attribute.attributeId.value.as_deref())
-}
 
 /// Looks up, through `client` as `ctx`, the request-scope attributes the decision rules
 /// of `policies` that reach `request` reference, with those they read in turn; see the
-/// module documentation. `target` is the instance the request reads, when the caller
+/// module documentation. `held` is the instance the request reads, when the caller
 /// already holds it: it is then `%target` rather than read again.
 ///
 /// An attribute left without a value is logged and missing from the result.
@@ -96,94 +64,79 @@ pub async fn request_attributes<'p, CTX, Client>(
     request: &RequestReflection,
     principal: &Principal,
     policies: impl IntoIterator<Item = &'p AccessPolicyV3>,
-    target: Option<&Resource>,
-) -> RequestAttributes
+    held: Option<&Resource>,
+) -> AttributeValues
 where
     CTX: Clone,
     Client: FHIRClient<CTX, OperationOutcomeError>,
 {
-    let mut values = RequestAttributes::default();
-    let Some(instance) = Instance::of(request) else {
+    let mut values = AttributeValues::default();
+    let Some(target) = Target::of(request, held) else {
         return values;
     };
-
-    let mut plans = Vec::new();
-    for policy in policies {
-        let needed = needed(policy, request, principal).await;
-        if !needed.is_empty() {
-            plans.push((policy, needed));
-        }
-    }
+    // Most policies reference no request-scope attribute: nothing is evaluated for them.
+    let referencing = policies.into_iter().filter(|policy| {
+        referenced(policy, Accesspolicyv3attributescope::request())
+            .next()
+            .is_some()
+    });
+    let plans: Vec<Plan<'p>> =
+        join_all(referencing.map(|policy| Plan::of(policy, request, principal)))
+            .await
+            .into_iter()
+            .flatten()
+            .collect();
     if plans.is_empty() {
         return values;
     }
 
-    // Operations read `%principal`'s built-in fields, never its attributes.
+    // An operation reads `%principal`'s built-in fields, never its attributes.
     let built_in = PolicyPrincipal::built_in(principal);
-    let reads_request = Reads {
-        request: true,
-        attributes: None,
+    let lookup = |query: AttributeQuery| {
+        let ctx = ctx.clone();
+        async move {
+            run_attribute_query(client, ctx, &query, Limits::REQUEST)
+                .await
+                .map(Arc::new)
+        }
     };
 
     // First the attributes that read no other.
-    let first_config = config(Some(request), &built_in);
-    let mut first = Vec::new();
-    for (policy, needed) in &plans {
-        for item in needed.iter().filter(|item| item.depends.is_empty()) {
-            let pending = match (item.attribute, target) {
-                (None, Some(target)) => Pending::Known(Arc::new(vec![target.clone()])),
-                (None, None) => Pending::Query(AttributeQuery::Read {
-                    resource_type: instance.resource_type,
-                    id: instance.id.clone(),
-                }),
-                (Some(attribute), _) => {
-                    Pending::of(AttributeQuery::with(attribute, &first_config, reads_request).await)
-                }
-            };
-            first.push((*policy, item.id, pending));
-        }
-    }
-    look_up(client, &ctx, first, &mut values).await;
+    let reading_none = config(Some(request), &built_in);
+    let first = join_all(plans.iter().map(|plan| {
+        let allowed = Reads::Request(None);
+        plan.pending(&plan.first, &target, reading_none.clone(), allowed)
+    }))
+    .await;
+    settle(&mut values, first.into_iter().flatten(), &lookup).await;
 
-    // Then those that read one of them: one hop.
-    let mut second = Vec::new();
-    for (policy, needed) in &plans {
-        let known = values.of(policy).cloned().unwrap_or_default();
-        let config = config_with(Some(request), &built_in, Some(&known));
-        let reads = Reads {
-            request: true,
-            attributes: Some(&known),
-        };
-        for item in needed.iter().filter(|item| !item.depends.is_empty()) {
-            let one_hop = item.depends.iter().all(|depended| {
-                needed
-                    .iter()
-                    .any(|other| other.id == *depended && other.depends.is_empty())
-            });
-            let pending = match item.attribute {
-                Some(attribute) if one_hop => {
-                    Pending::of(AttributeQuery::with(attribute, &config, reads).await)
-                }
-                _ => Pending::Failed(invalid(
-                    "it reads an attribute that reads another; one hop is the limit",
-                )),
-            };
-            second.push((*policy, item.id, pending));
-        }
-    }
-    look_up(client, &ctx, second, &mut values).await;
+    // Then those that read one of them, which now has its value: one hop.
+    let reading = plans.iter().filter(|plan| !plan.second.is_empty());
+    let second = join_all(reading.map(|plan| {
+        let known = values.of(plan.policy);
+        let reading_known = config_with(Some(request), &built_in, known);
+        plan.pending(&plan.second, &target, reading_known, Reads::Request(known))
+    }))
+    .await;
+    settle(&mut values, second.into_iter().flatten(), &lookup).await;
 
     values
 }
 
-/// The instance an instance-level request reads or writes.
-struct Instance {
-    resource_type: ResourceType,
-    id: String,
+/// `%target`: the instance an instance-level request reads or writes.
+struct Target<'r> {
+    /// The request's `resource_type` and `id`.
+    resource_type: &'r str,
+    id: &'r str,
+    /// The instance, when the caller already holds it.
+    held: Option<&'r Resource>,
+    /// The held instance as an attribute's value, made when a policy first needs it.
+    value: OnceLock<AttributeValue>,
 }
 
-impl Instance {
-    fn of(request: &RequestReflection) -> Option<Self> {
+impl<'r> Target<'r> {
+    /// `request`'s target; `None` unless the request is instance-level.
+    fn of(request: &'r RequestReflection, held: Option<&'r Resource>) -> Option<Self> {
         let field = |name: &str| {
             request
                 .get_field(name)
@@ -192,290 +145,436 @@ impl Instance {
         if field("level")? != "instance" {
             return None;
         }
-        Some(Instance {
-            resource_type: ResourceType::try_from(field("resource_type")?.as_str()).ok()?,
-            id: field("id")?.clone(),
+        Some(Target {
+            resource_type: field("resource_type")?,
+            id: field("id")?,
+            held,
+            value: OnceLock::new(),
         })
+    }
+
+    /// How `%target` comes by its value: it is the instance the caller holds, or a
+    /// read of the one the request names.
+    fn pending(&self) -> Pending {
+        match (self.held, ResourceType::try_from(self.resource_type)) {
+            (Some(instance), _) => Pending::Known(
+                self.value
+                    .get_or_init(|| Arc::new(vec![instance.clone()]))
+                    .clone(),
+            ),
+            (None, Ok(resource_type)) => Pending::Query(AttributeQuery::Read {
+                resource_type,
+                id: self.id.to_string(),
+            }),
+            (None, Err(_)) => Pending::Failed(format!(
+                "Attribute '{TARGET}': unknown resource type '{}'.",
+                self.resource_type
+            )),
+        }
     }
 }
 
-/// A request-scope attribute one policy needs looked up.
-struct Needed<'p> {
-    id: &'p str,
-    /// Its declaration; `None` is the implicit `%target`.
-    attribute: Option<&'p AccessPolicyV3Attribute>,
-    /// The request-scope attributes its operation reads.
-    depends: Vec<&'p str>,
+/// What one policy needs looked up for a request, in the order to look it up.
+struct Plan<'p> {
+    policy: &'p AccessPolicyV3,
+    /// The attributes that read no other.
+    first: Vec<Needed<'p>>,
+    /// The attributes that read one of the first.
+    second: Vec<Needed<'p>>,
 }
 
-/// What `policy` needs looked up for `request`: the request-scope attributes its
-/// decision rules reaching the request reference, and those these read.
-async fn needed<'p>(
-    policy: &'p AccessPolicyV3,
-    request: &RequestReflection,
-    principal: &Principal,
-) -> Vec<Needed<'p>> {
-    let by_rule: HashMap<&str, Vec<&str>> = policy
-        .manifest
-        .iter()
-        .flatten()
-        .filter_map(|entry| {
-            let ids: Vec<&str> = entry
+impl<'p> Plan<'p> {
+    /// What `policy` needs looked up for `request`: the request-scope attributes its
+    /// decision rules reaching the request reference, and those these read. `None` when
+    /// it needs none.
+    async fn of(
+        policy: &'p AccessPolicyV3,
+        request: &RequestReflection,
+        principal: &Principal,
+    ) -> Option<Self> {
+        let request_scope = Accesspolicyv3attributescope::request();
+        // The request-scope attributes a manifest entry lists for its rule.
+        let listed = |entry: &'p AccessPolicyV3Manifest| {
+            entry
                 .attribute
                 .iter()
-                .filter(|attribute| attribute.scope == Accesspolicyv3attributescope::request())
+                .filter(|attribute| attribute.scope == request_scope)
                 .filter_map(|attribute| attribute.attributeId.value.as_deref())
-                .collect();
-            let rule = entry.rule.value.as_deref()?;
-            (!ids.is_empty()).then_some((rule, ids))
+        };
+        let entries: Vec<&'p AccessPolicyV3Manifest> = policy
+            .manifest
+            .iter()
+            .flatten()
+            .filter(|entry| listed(entry).next().is_some())
+            .collect();
+
+        let principal = PolicyPrincipal::of(principal, policy);
+        let mut reach = Reach {
+            policy,
+            engine: FPEngine::new(),
+            config: config(Some(request), &principal),
+            known: Vec::new(),
+        };
+        let mut reached: Vec<Declared<'p>> = Vec::new();
+        for entry in entries {
+            let path = entry.rule.value.as_deref().unwrap_or_default();
+            if reach.reaches(path).await {
+                reached = listed(entry)
+                    .filter_map(|id| declared(policy, id))
+                    .fold(reached, unique);
+            }
+        }
+
+        let reached: Vec<Needed<'p>> = reached
+            .into_iter()
+            .map(|attribute| Needed::new(policy, attribute))
+            .collect();
+        // What these read is needed as well, unless it reads another itself: that is a
+        // second hop, and the attribute reading it is left without a value.
+        let read = reached
+            .iter()
+            .flat_map(|needed| needed.reads.iter().copied())
+            .filter(|(id, _)| !reached.iter().any(|needed| needed.id == *id))
+            .fold(Vec::new(), unique)
+            .into_iter()
+            .map(|attribute| Needed::new(policy, attribute))
+            .filter(|needed| needed.reads.is_empty());
+
+        let (first, second): (Vec<_>, Vec<_>) = reached
+            .into_iter()
+            .chain(read)
+            .partition(|needed| needed.reads.is_empty());
+        (!first.is_empty() || !second.is_empty()).then_some(Plan {
+            policy,
+            first,
+            second,
         })
-        .collect();
-    if by_rule.is_empty() {
-        return Vec::new();
     }
 
-    let principal = PolicyPrincipal::of(principal, policy);
-    let config = config(Some(request), &principal);
-    let mut ids: Vec<&'p str> = Vec::new();
-    for rule in reaching(policy, &config).await {
-        for id in by_rule.get(rule.as_str()).into_iter().flatten() {
-            if let Some(id) = request_attribute(policy, id)
-                && !ids.contains(&id)
-            {
-                ids.push(id);
-            }
-        }
+    /// How each of `needed` comes by its value, with its policy and id; see
+    /// [`Needed::pending`].
+    async fn pending(
+        &self,
+        needed: &[Needed<'p>],
+        target: &Target<'_>,
+        config: Arc<Config<'_>>,
+        allowed: Reads<'_>,
+    ) -> Vec<(&'p AccessPolicyV3, &'p str, Pending)> {
+        let pending = join_all(
+            needed
+                .iter()
+                .map(|needed| needed.pending(target, &config, allowed)),
+        )
+        .await;
+        needed
+            .iter()
+            .zip(pending)
+            .map(|(needed, pending)| (self.policy, needed.id, pending))
+            .collect()
     }
-
-    let mut needed: Vec<Needed<'p>> = Vec::new();
-    let mut next = 0;
-    while next < ids.len() {
-        let id = ids[next];
-        next += 1;
-        let attribute = declared(policy, id);
-        // Parameters that do not parse read nothing here; the lookup fails with the reason.
-        let depends = attribute
-            .and_then(|attribute| depends_on(policy, attribute))
-            .unwrap_or_default();
-        for depended in &depends {
-            if !ids.contains(depended) {
-                ids.push(depended);
-            }
-        }
-        needed.push(Needed {
-            id,
-            attribute,
-            depends,
-        });
-    }
-    needed
 }
 
-/// The paths, as the manifest writes them (`rule[0].rule[1]`), of `policy`'s decision
-/// rules whose target, and the target of every rule they are nested in, holds.
-async fn reaching(policy: &AccessPolicyV3, config: &Arc<Config<'_>>) -> Vec<String> {
-    let engine = FPEngine::new();
-    let mut reached = Vec::new();
-    let mut pending: Vec<(&[AccessPolicyV3Rule], String)> = vec![(
-        policy.rule.as_deref().unwrap_or_default(),
-        "rule".to_string(),
-    )];
-    while let Some((rules, prefix)) = pending.pop() {
-        for (index, rule) in rules.iter().enumerate() {
-            if rule.kind == Accesspolicyv3rulekind::constraint() {
-                continue;
-            }
-            let target = rule
-                .target
-                .as_ref()
-                .and_then(|target| target.expression.value.as_deref());
-            if let Some(target) = target
-                && !holds(&engine, config, target).await
-            {
-                continue;
-            }
-            let path = format!("{prefix}[{index}]");
-            if let Some(nested) = rule.rule.as_deref() {
-                pending.push((nested, format!("{path}.rule")));
-            }
-            reached.push(path);
-        }
-    }
-    reached
-}
+/// A request-scope attribute of a policy: its id and its declaration, which the
+/// implicit `%target` has none of.
+type Declared<'p> = (&'p str, Option<&'p AccessPolicyV3Attribute>);
 
-/// Whether `expression` is true. One that fails is not: its rule is then indeterminate
-/// whatever an attribute holds.
-async fn holds(engine: &FPEngine, config: &Arc<Config<'_>>, expression: &str) -> bool {
-    let Ok(result) = engine
-        .evaluate_with_config(expression, vec![], config.clone())
-        .await
-    else {
-        return false;
-    };
-    matches!(result.values(), [value] if downcast_bool(*value).unwrap_or(false))
-}
-
-/// The attribute `policy` declares as `id`.
-fn declared<'p>(policy: &'p AccessPolicyV3, id: &str) -> Option<&'p AccessPolicyV3Attribute> {
-    policy
+/// The request-scope attribute `name` stands for in `policy`: one it declares, or the
+/// implicit `%target`.
+fn declared<'p>(policy: &'p AccessPolicyV3, name: &str) -> Option<Declared<'p>> {
+    let attribute = policy
         .attribute
         .iter()
         .flatten()
-        .find(|attribute| attribute.attributeId.value.as_deref() == Some(id))
-}
-
-/// The request-scope attribute `name` stands for in `policy`: a declared one, or the
-/// implicit `%target`.
-fn request_attribute<'p>(policy: &'p AccessPolicyV3, name: &str) -> Option<&'p str> {
-    match declared(policy, name) {
+        .find(|attribute| attribute.attributeId.value.as_deref() == Some(name));
+    match attribute {
         Some(attribute) if attribute.scope == Accesspolicyv3attributescope::request() => {
-            attribute.attributeId.value.as_deref()
+            Some((attribute.attributeId.value.as_deref()?, Some(attribute)))
         }
         Some(_) => None,
-        None => (name == TARGET).then_some(TARGET),
+        None => (name == TARGET).then_some((TARGET, None)),
     }
 }
 
-/// The request-scope attributes `attribute`'s operation reads; `None` when its
-/// parameters do not parse.
-fn depends_on<'p>(
+/// `attributes` with `attribute`, unless they hold it already.
+fn unique<'p>(mut attributes: Vec<Declared<'p>>, attribute: Declared<'p>) -> Vec<Declared<'p>> {
+    if !attributes.iter().any(|(id, _)| *id == attribute.0) {
+        attributes.push(attribute);
+    }
+    attributes
+}
+
+/// A request-scope attribute a policy needs looked up.
+struct Needed<'p> {
+    id: &'p str,
+    /// Its operation, or why it has none to ask; `None` is the implicit `%target`.
+    operation: Option<Result<Operation<'p>, String>>,
+    /// The request-scope attributes its operation reads.
+    reads: Vec<Declared<'p>>,
+}
+
+impl<'p> Needed<'p> {
+    fn new(policy: &'p AccessPolicyV3, (id, attribute): Declared<'p>) -> Self {
+        let operation = attribute.map(Operation::parse);
+        let reads = operation
+            .iter()
+            .flatten()
+            .flat_map(Operation::reads)
+            .filter_map(|constant| match Reference::of(constant) {
+                Reference::Variable(name) => declared(policy, name),
+                _ => None,
+            })
+            .fold(Vec::new(), unique);
+        Needed {
+            id,
+            operation,
+            reads,
+        }
+    }
+
+    /// How it comes by its value: `%target` as `target` has it, any other by its
+    /// operation, whose expressions are evaluated with `config`'s variables and read
+    /// nothing but what `allowed` holds.
+    async fn pending(
+        &self,
+        target: &Target<'_>,
+        config: &Arc<Config<'_>>,
+        allowed: Reads<'_>,
+    ) -> Pending {
+        match &self.operation {
+            None => target.pending(),
+            Some(Ok(operation)) => operation.query(config, allowed).await.into(),
+            Some(Err(message)) => Pending::Failed(message.clone()),
+        }
+    }
+}
+
+/// Which decision rules of a policy reach a request: those whose target, and the target
+/// of every rule they are nested in, holds.
+struct Reach<'e, 'p> {
     policy: &'p AccessPolicyV3,
-    attribute: &AccessPolicyV3Attribute,
-) -> Option<Vec<&'p str>> {
-    let operation = attribute.operation.as_ref()?;
-    let parameters = operation
-        .parameters
-        .as_ref()
-        .and_then(|parameters| parameters.value.as_deref())
-        .unwrap_or_default();
-    let expressions: Vec<String> = if operation.type_ == AccessPolicyAttributeOperationTypes::read()
-    {
-        ReadTemplate::parse(parameters)
-            .ok()?
-            .expressions()
-            .map(str::to_string)
-            .collect()
-    } else {
-        SearchTemplate::parse(parameters)
-            .ok()?
-            .expressions()
-            .map(str::to_string)
-            .collect()
-    };
+    engine: FPEngine,
+    config: Arc<Config<'e>>,
+    /// Whether the rule at each path worked out so far lets the request through. Nested
+    /// rules share the rules they are nested in, whose targets are evaluated once.
+    known: Vec<(&'p str, bool)>,
+}
 
-    let mut depends = Vec::new();
-    for expression in &expressions {
-        for constant in external_constants(expression).ok()? {
-            if let Some(id) = request_attribute(policy, &constant.name)
-                && !depends.contains(&id)
-            {
-                depends.push(id);
+impl<'p> Reach<'_, 'p> {
+    /// Whether the rule at `path`, as the manifest writes it (`rule[0].rule[1]`),
+    /// reaches the request.
+    async fn reaches(&mut self, path: &'p str) -> bool {
+        let mut rules = self.policy.rule.as_deref();
+        for (rule_path, index) in steps(path) {
+            let Some(rule) = index.and_then(|index| rules?.get(index)) else {
+                return false;
+            };
+            let known = self.known.iter().find(|(known, _)| *known == rule_path);
+            let passes = match known {
+                Some((_, passes)) => *passes,
+                None => {
+                    let passes = self.passes(rule).await;
+                    self.known.push((rule_path, passes));
+                    passes
+                }
+            };
+            if !passes {
+                return false;
             }
+            rules = rule.rule.as_deref();
         }
+        true
     }
-    Some(depends)
-}
 
-/// One attribute's value, or how it is to be had.
-enum Pending {
-    /// Known without a lookup: the instance the caller holds, or an empty list when an
-    /// expression of the operation yields nothing.
-    Known(AttributeValue),
-    Query(AttributeQuery),
-    Failed(OperationOutcomeError),
-}
-
-impl Pending {
-    fn of(query: Result<Option<AttributeQuery>, OperationOutcomeError>) -> Self {
-        match query {
-            Ok(Some(query)) => Pending::Query(query),
-            Ok(None) => Pending::Known(Arc::default()),
-            Err(error) => Pending::Failed(error),
+    /// Whether `rule` lets the request through to its condition and its nested rules:
+    /// it is a decision rule whose target, if it has one, is true. A target that fails
+    /// is not: its rule is then indeterminate whatever an attribute holds.
+    async fn passes(&self, rule: &AccessPolicyV3Rule) -> bool {
+        if rule.kind == Accesspolicyv3rulekind::constraint() {
+            return false;
         }
-    }
-}
-
-/// Settles `pending` into `values`, the lookups running together and each distinct
-/// query once.
-async fn look_up<'p, CTX, Client>(
-    client: &Client,
-    ctx: &CTX,
-    pending: Vec<(&'p AccessPolicyV3, &'p str, Pending)>,
-    values: &mut RequestAttributes,
-) where
-    CTX: Clone,
-    Client: FHIRClient<CTX, OperationOutcomeError>,
-{
-    let mut queries: Vec<AttributeQuery> = Vec::new();
-    let mut waiting = Vec::new();
-    for (policy, id, pending) in pending {
-        match pending {
-            Pending::Known(value) => values.insert(policy, id, value),
-            Pending::Failed(error) => no_value(policy, id, &error),
-            Pending::Query(query) => {
-                let asked = queries.iter().position(|known| *known == query);
-                let index = if let Some(index) = asked {
-                    index
-                } else {
-                    queries.push(query);
-                    queries.len() - 1
-                };
-                waiting.push((policy, id, index));
-            }
-        }
-    }
-    if queries.is_empty() {
-        return;
-    }
-
-    let results = join_all(queries.iter().map(|query| run(client, ctx.clone(), query))).await;
-    for (policy, id, index) in waiting {
-        match &results[index] {
-            Ok(value) => values.insert(policy, id, value.clone()),
-            Err(error) => no_value(policy, id, error),
-        }
-    }
-}
-
-/// Looks `query` up, a search bounded to [`MAX_REQUEST_ATTRIBUTE_RESOURCES`] matches and
-/// [`REQUEST_SEARCH_TIMEOUT`].
-async fn run<CTX, Client>(
-    client: &Client,
-    ctx: CTX,
-    query: &AttributeQuery,
-) -> Result<AttributeValue, OperationOutcomeError>
-where
-    Client: FHIRClient<CTX, OperationOutcomeError>,
-{
-    let lookup = run_bounded(client, ctx, query, MAX_REQUEST_ATTRIBUTE_RESOURCES);
-    let resources = if matches!(query, AttributeQuery::Read { .. }) {
-        lookup.await?
-    } else {
-        tokio::time::timeout(REQUEST_SEARCH_TIMEOUT, lookup)
+        let target = rule
+            .target
+            .as_ref()
+            .and_then(|target| target.expression.value.as_deref());
+        let Some(target) = target else {
+            return true;
+        };
+        self.engine
+            .evaluate_with_config(target, vec![], self.config.clone())
             .await
-            .map_err(|_| {
-                OperationOutcomeError::error(
-                    IssueType::timeout(),
-                    format!(
-                        "A request-scope attribute's search took longer than {} ms.",
-                        REQUEST_SEARCH_TIMEOUT.as_millis()
-                    ),
-                )
-            })??
+            .is_ok_and(|result| {
+                matches!(result.values(), [value] if downcast_bool(*value).unwrap_or(false))
+            })
+    }
+}
+
+/// The rules on the way to the one at `path`, as the manifest writes it: for
+/// `rule[0].rule[1]`, `rule[0]` then `rule[0].rule[1]`, each with its index among its
+/// siblings. The index is `None` when a step is not written `rule[<index>]`.
+fn steps(path: &str) -> impl Iterator<Item = (&str, Option<usize>)> {
+    path.match_indices('.')
+        .map(|(end, _)| end)
+        .chain([path.len()])
+        .map(move |end| {
+            let path = &path[..end];
+            let step = path.rsplit('.').next().unwrap_or(path);
+            let index = step
+                .strip_prefix("rule[")
+                .and_then(|index| index.strip_suffix(']'))
+                .and_then(|index| index.parse().ok());
+            (path, index)
+        })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use haste_fhir_client::request::{FHIRReadRequest, FHIRRequest};
+    use haste_fhir_model::r4::generated::{
+        resources::{
+            AccessPolicyV3AttributeOperation, AccessPolicyV3Manifest,
+            AccessPolicyV3ManifestAttribute, AccessPolicyV3RuleTarget,
+        },
+        terminology::{AccessPolicyAttributeOperationTypes, Accesspolicyv3ruletype},
+        types::{FHIRCode, FHIRId, FHIRString},
     };
-    Ok(Arc::new(resources))
-}
 
-fn no_value(policy: &AccessPolicyV3, attribute: &str, error: &OperationOutcomeError) {
-    tracing::warn!(
-        policy = policy.id.as_deref().unwrap_or_default(),
-        attribute,
-        %error,
-        "AccessPolicyV3 request-scope attribute has no value"
-    );
-}
+    fn string(value: &str) -> Box<FHIRString> {
+        Box::new(FHIRString::from(value.to_string()))
+    }
 
-fn invalid(message: &str) -> OperationOutcomeError {
-    OperationOutcomeError::error(IssueType::invalid(), message.to_string())
+    /// A decision rule whose target is `target`, with `nested` under it.
+    fn rule(target: &str, nested: Vec<AccessPolicyV3Rule>) -> AccessPolicyV3Rule {
+        AccessPolicyV3Rule {
+            kind: Accesspolicyv3rulekind::decision(),
+            type_: Accesspolicyv3ruletype::permit(),
+            target: Some(AccessPolicyV3RuleTarget {
+                expression: string(target),
+            }),
+            rule: (!nested.is_empty()).then_some(nested),
+            ..Default::default()
+        }
+    }
+
+    /// A request-scope read of a Patient, `parameters` naming it.
+    fn attribute(id: &str, parameters: &str) -> AccessPolicyV3Attribute {
+        AccessPolicyV3Attribute {
+            attributeId: Box::new(FHIRId::from(id.to_string())),
+            scope: Accesspolicyv3attributescope::request(),
+            operation: Some(AccessPolicyV3AttributeOperation {
+                type_: AccessPolicyAttributeOperationTypes::read(),
+                resourceType: Some(Box::new(FHIRCode::from("Patient".to_string()))),
+                parameters: Some(string(parameters)),
+            }),
+        }
+    }
+
+    /// A manifest entry: the rule at `path` references the request-scope `ids`.
+    fn entry(path: &str, ids: &[&str]) -> AccessPolicyV3Manifest {
+        AccessPolicyV3Manifest {
+            rule: string(path),
+            attribute: ids
+                .iter()
+                .map(|id| AccessPolicyV3ManifestAttribute {
+                    attributeId: Box::new(FHIRId::from((*id).to_string())),
+                    scope: Accesspolicyv3attributescope::request(),
+                })
+                .collect(),
+        }
+    }
+
+    const PATIENTS: &str = "%request.resource_type = 'Patient'";
+    const READS: &str = "%request.type = 'read'";
+    const NEVER: &str = "false";
+
+    fn ids<'p>(needed: &[Needed<'p>]) -> Vec<&'p str> {
+        needed.iter().map(|needed| needed.id).collect()
+    }
+
+    /// The ids `policy` looks up first, and second, for a read of a Patient.
+    async fn planned(policy: &AccessPolicyV3) -> Option<(Vec<&str>, Vec<&str>)> {
+        let request = RequestReflection::from(FHIRRequest::Read(FHIRReadRequest {
+            resource_type: ResourceType::Patient,
+            id: "p1".to_string(),
+        }));
+        let plan = Plan::of(policy, &request, &Principal::default()).await?;
+        Some((ids(&plan.first), ids(&plan.second)))
+    }
+
+    #[test]
+    fn a_rule_path_is_walked_from_the_top() {
+        let walked: Vec<_> = steps("rule[0].rule[12]").collect();
+        assert_eq!(
+            walked,
+            [("rule[0]", Some(0)), ("rule[0].rule[12]", Some(12))]
+        );
+        assert_eq!(steps("rule[x]").collect::<Vec<_>>(), [("rule[x]", None)]);
+        assert_eq!(steps("").collect::<Vec<_>>(), [("", None)]);
+    }
+
+    #[tokio::test]
+    async fn only_the_rules_reaching_the_request_have_their_attributes_planned() {
+        let policy = AccessPolicyV3 {
+            attribute: Some(vec![
+                attribute("mother", "{{%request.id}}"),
+                attribute("father", "{{%request.id}}"),
+            ]),
+            rule: Some(vec![
+                rule(PATIENTS, vec![rule(READS, vec![]), rule(NEVER, vec![])]),
+                rule(NEVER, vec![rule(READS, vec![])]),
+            ]),
+            manifest: Some(vec![
+                entry("rule[0].rule[0]", &["target"]),
+                entry("rule[0].rule[1]", &["mother"]),
+                // Its own target holds, the one it is nested in does not.
+                entry("rule[1].rule[0]", &["father"]),
+                entry("rule[7]", &["father"]),
+            ]),
+            ..Default::default()
+        };
+
+        assert_eq!(planned(&policy).await, Some((vec!["target"], vec![])));
+    }
+
+    #[tokio::test]
+    async fn an_attribute_is_planned_after_the_one_it_reads() {
+        let policy = AccessPolicyV3 {
+            attribute: Some(vec![
+                attribute("mother", "{{%target.link.other.reference}}"),
+                attribute("grandmother", "{{%mother.link.other.reference}}"),
+            ]),
+            rule: Some(vec![rule(PATIENTS, vec![])]),
+            manifest: Some(vec![entry("rule[0]", &["mother"])]),
+            ..Default::default()
+        };
+        // `%target` is needed for `mother`, though no rule references it.
+        assert_eq!(
+            planned(&policy).await,
+            Some((vec!["target"], vec!["mother"]))
+        );
+
+        // A second hop is not taken: `mother` is not looked up for `grandmother`, which
+        // is then left without a value.
+        let policy = AccessPolicyV3 {
+            manifest: Some(vec![entry("rule[0]", &["grandmother"])]),
+            ..policy
+        };
+        assert_eq!(planned(&policy).await, Some((vec![], vec!["grandmother"])));
+    }
+
+    #[tokio::test]
+    async fn a_policy_referencing_no_request_attribute_plans_nothing() {
+        let policy = AccessPolicyV3 {
+            rule: Some(vec![rule(PATIENTS, vec![])]),
+            ..Default::default()
+        };
+        assert!(planned(&policy).await.is_none());
+
+        let unreached = AccessPolicyV3 {
+            rule: Some(vec![rule(NEVER, vec![])]),
+            manifest: Some(vec![entry("rule[0]", &["target"])]),
+            ..Default::default()
+        };
+        assert!(planned(&unreached).await.is_none());
+    }
 }

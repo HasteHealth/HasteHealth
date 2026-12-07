@@ -7,7 +7,6 @@ use crate::fhir_client::{
     middleware::{Backend, Middleware, Next, Output},
     utilities::{is_search_match, map_search_entries},
 };
-use futures_util::future::join_all;
 use haste_access_control::{
     AssignedPolicies,
     context::{PolicyContext, PolicyEnvironment, UserInfo},
@@ -77,11 +76,11 @@ async fn evaluate_request_policy_on<
                 auth.project.clone(),
                 request.clone(),
                 auth.user_info.clone(),
-            )
-            .with_target(target.cloned()),
+            ),
         ),
         &auth.principal,
         policies,
+        target,
     )
     .await;
 
@@ -203,7 +202,7 @@ impl<B: Backend> RequestPolicy<B> {
         let mut principal = v3::Principal {
             user: user_id.clone(),
             practitioner: resolved.practitioner,
-            attributes: v3::PrincipalAttributes::default(),
+            attributes: v3::AttributeValues::default(),
         };
         principal.attributes = principal_attributes(
             state.policy_cache.as_ref(),
@@ -233,59 +232,37 @@ impl<B: Backend> RequestPolicy<B> {
 
 /// The principal-scope attributes `policies` reference, for `principal`: kept
 /// in `cache`, or looked up through `client` as `system_ctx`, the system in the
-/// request's project, the lookups running together. An attribute whose lookup
-/// fails is left without a value, which makes the rules that read it
-/// indeterminate.
+/// request's project, and kept. An attribute whose lookup fails is left without
+/// a value, which makes the rules that read it indeterminate.
 async fn principal_attributes<Source, Client>(
     cache: &PolicyCache<Source>,
     client: &Client,
     system_ctx: &Arc<ServerCTX<Client>>,
     principal: &v3::Principal,
     policies: &[Arc<AccessPolicyV3>],
-) -> v3::PrincipalAttributes
+) -> v3::AttributeValues
 where
     Source: PolicySource,
     Client: FHIRClient<Arc<ServerCTX<Client>>, OperationOutcomeError> + 'static,
 {
-    let lookups = policies
-        .iter()
-        .flat_map(|policy| {
-            v3::principal_attributes(policy).map(move |attribute| (policy.as_ref(), attribute))
-        })
-        .map(|(policy, attribute)| async move {
-            let value = match v3::AttributeQuery::of(attribute, principal).await {
-                // A substitution without a value: an empty list, nothing to look up.
-                Ok(None) => Ok(Arc::default()),
-                Ok(Some(query)) => {
-                    let lookup = v3::run_attribute_query(client, system_ctx.clone(), &query);
-                    cache
-                        .attribute(
-                            &system_ctx.tenant,
-                            &system_ctx.project,
-                            query.clone(),
-                            lookup,
-                        )
-                        .await
-                }
-                Err(error) => Err(error),
-            };
-            (policy, attribute, value)
-        });
-
-    let mut attributes = v3::PrincipalAttributes::default();
-    for (policy, attribute, value) in join_all(lookups).await {
-        let id = attribute.attributeId.value.as_deref().unwrap_or_default();
-        match value {
-            Ok(value) => attributes.insert(policy, id, value),
-            Err(error) => tracing::warn!(
-                policy = policy.id.as_deref().unwrap_or_default(),
-                attribute = id,
-                %error,
-                "AccessPolicyV3 principal-scope attribute has no value"
-            ),
-        }
-    }
-    attributes
+    let kept_or_looked_up = |query: v3::AttributeQuery| async move {
+        let lookup =
+            v3::run_attribute_query(client, system_ctx.clone(), &query, v3::Limits::PRINCIPAL);
+        cache
+            .attribute(
+                &system_ctx.tenant,
+                &system_ctx.project,
+                query.clone(),
+                lookup,
+            )
+            .await
+    };
+    v3::principal_attributes(
+        principal,
+        policies.iter().map(AsRef::as_ref),
+        kept_or_looked_up,
+    )
+    .await
 }
 
 impl<Client: FHIRClient<Arc<ServerCTX<Client>>, OperationOutcomeError> + 'static>
@@ -1158,7 +1135,7 @@ mod tests {
         cache: &PolicyCache<NoPolicies>,
         auth: &IncludeAuthContext<FakeClient>,
         policies: &[Arc<AccessPolicyV3>],
-    ) -> v3::PrincipalAttributes {
+    ) -> v3::AttributeValues {
         principal_attributes(
             cache,
             auth.client.as_ref(),
@@ -1197,7 +1174,7 @@ mod tests {
         // One more than an attribute may hold, so a full page is known to be cut short.
         assert_eq!(
             values(&searches[0], "_count"),
-            [(v3::MAX_ATTRIBUTE_RESOURCES + 1).to_string()]
+            [(v3::Limits::PRINCIPAL.resources + 1).to_string()]
         );
     }
 
@@ -1231,7 +1208,7 @@ mod tests {
 
     #[tokio::test]
     async fn a_principal_attribute_matching_too_much_denies_the_rules_that_read_it() {
-        let teams = (0..=v3::MAX_ATTRIBUTE_RESOURCES)
+        let teams = (0..=v3::Limits::PRINCIPAL.resources)
             .map(|n| care_team(&format!("ct-{n}"), "Patient/a"))
             .collect();
         let mut auth = member_auth_with(finding(teams), "nurse-user");
@@ -1503,7 +1480,7 @@ mod tests {
         let within = FakeClient {
             matches: HashMap::from([(
                 ResourceType::Encounter,
-                encounters(v3::MAX_REQUEST_ATTRIBUTE_RESOURCES),
+                encounters(v3::Limits::REQUEST.resources),
             )]),
             ..Default::default()
         };
@@ -1518,13 +1495,13 @@ mod tests {
         assert_eq!(values(&searched, "subject"), ["Patient/p1"]);
         assert_eq!(
             values(&searched, "_count"),
-            [(v3::MAX_REQUEST_ATTRIBUTE_RESOURCES + 1).to_string()]
+            [(v3::Limits::REQUEST.resources + 1).to_string()]
         );
 
         let over = FakeClient {
             matches: HashMap::from([(
                 ResourceType::Encounter,
-                encounters(v3::MAX_REQUEST_ATTRIBUTE_RESOURCES + 1),
+                encounters(v3::Limits::REQUEST.resources + 1),
             )]),
             ..Default::default()
         };
@@ -1538,7 +1515,9 @@ mod tests {
     async fn a_request_attribute_search_slower_than_its_timeout_denies() {
         let slow = FakeClient {
             matches: HashMap::from([(ResourceType::Encounter, encounters(1))]),
-            search_delay: Some(v3::REQUEST_SEARCH_TIMEOUT * 5),
+            search_delay: v3::Limits::REQUEST
+                .search_timeout
+                .map(|timeout| timeout * 5),
             ..Default::default()
         };
         let policies = v3_only(vec![with_encounters()]);

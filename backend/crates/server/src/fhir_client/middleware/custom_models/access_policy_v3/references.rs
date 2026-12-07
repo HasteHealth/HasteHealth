@@ -5,8 +5,8 @@
 
 use haste_fhir_model::r4::generated::{
     resources::{
-        AccessPolicyV3, AccessPolicyV3AttributeOperation, AccessPolicyV3Manifest,
-        AccessPolicyV3ManifestAttribute, AccessPolicyV3Rule,
+        AccessPolicyV3, AccessPolicyV3Attribute, AccessPolicyV3AttributeOperation,
+        AccessPolicyV3Manifest, AccessPolicyV3ManifestAttribute, AccessPolicyV3Rule,
     },
     terminology::{Accesspolicyv3attributescope, IssueType},
     types::{FHIRId, FHIRString},
@@ -86,7 +86,9 @@ fn invalid(path: &str, message: &str) -> OperationOutcomeError {
 pub fn manifest(
     policy: &AccessPolicyV3,
 ) -> Result<Vec<AccessPolicyV3Manifest>, OperationOutcomeError> {
-    let (declared, operations_read_target) = declared_attributes(policy)?;
+    let declared = declared_attributes(policy)?;
+    let dependencies = operation_dependencies(policy, &declared)?;
+    check_one_hop(&dependencies)?;
     let mut manifest = Vec::new();
     walk_rules(
         policy.rule.as_deref().unwrap_or_default(),
@@ -95,8 +97,11 @@ pub fn manifest(
         &mut manifest,
     )?;
 
+    // `%target` is fetched like a declared attribute once a rule or an operation reads it.
     let implicit_target = !declared.contains_key(TARGET)
-        && (operations_read_target
+        && (dependencies
+            .iter()
+            .any(|dependency| dependency.on == TARGET)
             || manifest
                 .iter()
                 .flat_map(|entry| &entry.attribute)
@@ -117,16 +122,12 @@ pub fn manifest(
     Ok(manifest)
 }
 
-/// The declared attributes by id, each with an operation of a supported type whose
-/// parameters depend on built-ins only, or for a request-scope attribute also on other
-/// request-scope attributes that depend on none: one hop. With them, whether an
-/// operation reads the implicit `%target`.
-fn declared_attributes(
-    policy: &AccessPolicyV3,
-) -> Result<(Declared<'_>, bool), OperationOutcomeError> {
-    let attributes = policy.attribute.as_deref().unwrap_or_default();
-    let declared: Declared<'_> = attributes
+/// The declared attributes by id.
+fn declared_attributes(policy: &AccessPolicyV3) -> Result<Declared<'_>, OperationOutcomeError> {
+    policy
+        .attribute
         .iter()
+        .flatten()
         .enumerate()
         .map(|(index, attribute)| {
             let id = attribute.attributeId.value.as_deref().unwrap_or_default();
@@ -142,62 +143,112 @@ fn declared_attributes(
             };
             Ok((id, scope))
         })
-        .collect::<Result<_, _>>()?;
+        .collect()
+}
 
-    // (attribute index, attribute, the request-scope attribute its operation reads)
-    let mut depends: Vec<(usize, &str, &str)> = Vec::new();
-    for (index, attribute) in attributes.iter().enumerate() {
-        let path = format!("AccessPolicyV3.attribute[{index}].operation");
-        let id = attribute.attributeId.value.as_deref().unwrap_or_default();
-        // The operation type is bound to read, search-type and search-system by its ValueSet.
-        let Some(operation) = attribute.operation.as_ref() else {
-            return Err(invalid(
-                &path,
-                &format!("attribute '{id}' needs an operation"),
-            ));
+/// An attribute whose operation reads another: `attribute`, the `index`th declared,
+/// depends on `on`.
+struct Dependency<'p> {
+    index: usize,
+    attribute: &'p str,
+    on: &'p str,
+}
+
+/// Checks the operation of every attribute ([`operation_reads`]) and returns the
+/// attributes they read.
+fn operation_dependencies<'p>(
+    policy: &'p AccessPolicyV3,
+    declared: &Declared<'p>,
+) -> Result<Vec<Dependency<'p>>, OperationOutcomeError> {
+    policy.attribute.iter().flatten().enumerate().try_fold(
+        Vec::new(),
+        |mut dependencies, (index, attribute)| {
+            let id = attribute.attributeId.value.as_deref().unwrap_or_default();
+            let reads = operation_reads(index, attribute, declared)?;
+            dependencies.extend(reads.into_iter().map(|on| Dependency {
+                index,
+                attribute: id,
+                on,
+            }));
+            Ok(dependencies)
+        },
+    )
+}
+
+/// Checks that `attribute`, the `index`th declared, has an operation of a supported type
+/// whose parameters read built-ins only, or for a request-scope attribute other
+/// request-scope attributes as well ([`check_one_hop`] says how far). Returns the
+/// attributes the parameters read.
+fn operation_reads<'p>(
+    index: usize,
+    attribute: &AccessPolicyV3Attribute,
+    declared: &Declared<'p>,
+) -> Result<Vec<&'p str>, OperationOutcomeError> {
+    let path = format!("AccessPolicyV3.attribute[{index}].operation");
+    let id = attribute.attributeId.value.as_deref().unwrap_or_default();
+    // The operation type is bound to read, search-type and search-system by its ValueSet.
+    let Some(operation) = attribute.operation.as_ref() else {
+        return Err(invalid(
+            &path,
+            &format!("attribute '{id}' needs an operation"),
+        ));
+    };
+    let Some(parameters) = operation
+        .parameters
+        .as_ref()
+        .and_then(|p| p.value.as_deref())
+    else {
+        return Ok(Vec::new());
+    };
+
+    let site = Site::Operation(declared[id]);
+    let element = format!("{path}.parameters");
+    let read = operation.type_.as_str() == Some("read");
+    let form = if read { Form::Read } else { Form::Search };
+    let resolved = query_references(parameters, &element, form)?
+        .iter()
+        .map(|reference| check(reference, site, declared, parameters))
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|message| invalid(&element, &message))?;
+    if read {
+        check_read_type(operation, parameters, &element)?;
+    }
+    Ok(resolved
+        .into_iter()
+        .filter_map(|resolved| match resolved {
+            Resolved::Attribute(id, _) => Some(id),
+            _ => None,
+        })
+        .collect())
+}
+
+/// A request-scope attribute's operation may read another attribute only when that one
+/// reads none: one hop, which also rules out an attribute reading itself.
+fn check_one_hop(dependencies: &[Dependency<'_>]) -> Result<(), OperationOutcomeError> {
+    dependencies.iter().try_for_each(|dependency| {
+        let Dependency {
+            index,
+            attribute,
+            on,
+        } = dependency;
+        let refuse = |message: &str| {
+            Err(invalid(
+                &format!("AccessPolicyV3.attribute[{index}].operation.parameters"),
+                message,
+            ))
         };
-        if let Some(parameters) = operation
-            .parameters
-            .as_ref()
-            .and_then(|p| p.value.as_deref())
-        {
-            let site = Site::Operation(declared[id]);
-            let element = format!("{path}.parameters");
-            let read = operation.type_.as_str() == Some("read");
-            let form = if read { Form::Read } else { Form::Search };
-            for reference in query_references(parameters, &element, form)? {
-                let resolved = check(&reference, site, &declared, parameters)
-                    .map_err(|message| invalid(&element, &message))?;
-                if let Resolved::Attribute(depended, _) = resolved {
-                    depends.push((index, id, depended));
-                }
-            }
-            if read {
-                check_read_type(operation, parameters, &element)?;
-            }
+        if attribute == on {
+            return refuse(&format!("attribute '{attribute}' cannot depend on itself"));
         }
-    }
-
-    for (index, id, depended) in &depends {
-        let element = format!("AccessPolicyV3.attribute[{index}].operation.parameters");
-        if id == depended {
-            return Err(invalid(
-                &element,
-                &format!("attribute '{id}' cannot depend on itself"),
-            ));
+        match dependencies.iter().find(|other| other.attribute == *on) {
+            Some(further) => refuse(&format!(
+                "attribute '{attribute}' depends on '{on}', which depends on '{}'; one hop is \
+                 the limit",
+                further.on
+            )),
+            None => Ok(()),
         }
-        if let Some((_, _, further)) = depends.iter().find(|(_, other, _)| other == depended) {
-            return Err(invalid(
-                &element,
-                &format!(
-                    "attribute '{id}' depends on '{depended}', which depends on '{further}'; \
-                     one hop is the limit"
-                ),
-            ));
-        }
-    }
-    let operations_read_target = depends.iter().any(|(_, _, depended)| *depended == TARGET);
-    Ok((declared, operations_read_target))
+    })
 }
 
 /// A read whose target is written `Type/...` must name the operation's

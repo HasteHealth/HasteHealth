@@ -81,7 +81,9 @@ impl FromIterator<Resource> for AssignedPolicies {
 /// evaluated only when the V3 policies do not apply, the one result it can change.
 ///
 /// The request-scope attributes the V3 rules reaching the request read are looked up
-/// first, through the context's client ([`v3::request_attributes`]).
+/// first, through the context's client ([`v3::request_attributes`]). `target` is the
+/// instance the request reads, when the caller already holds it: it is then `%target`
+/// without a lookup.
 ///
 /// Only a [`Decision::Permit`] grants the request, and it comes with the obligations of
 /// every V3 rule that permitted, which the caller must enforce or refuse. Not applicable
@@ -94,6 +96,7 @@ pub async fn evaluate_policies<
     context: context::PolicyContext<CTX, Client>,
     principal: &v3::Principal,
     policies: &'p AssignedPolicies,
+    target: Option<&Resource>,
 ) -> v3::Evaluation<'p> {
     let request_attributes = v3::request_attributes(
         context.client.as_ref(),
@@ -101,7 +104,7 @@ pub async fn evaluate_policies<
         &context.environment.request,
         principal,
         policies.v3.iter().map(AsRef::as_ref),
-        context.environment.target.as_deref(),
+        target,
     )
     .await;
     let environment = v3::Environment {

@@ -130,7 +130,7 @@ async fn evaluate_v3(policy: &AccessPolicyV3, request: FHIRRequest, user_id: Str
         user: user_id,
         ..Default::default()
     };
-    let request_attributes = v3::RequestAttributes::default();
+    let request_attributes = v3::AttributeValues::default();
     let environment = v3::Environment {
         request: &request,
         principal: &principal,

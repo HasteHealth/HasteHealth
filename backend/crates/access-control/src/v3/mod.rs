@@ -9,10 +9,10 @@
 //! Expressions see `%request` and `%principal`. In one policy's expressions
 //! `%principal` also holds the principal-scope attributes that policy declares, each
 //! a list readable as `%principal.<attributeId>` or `%<attributeId>`; they are looked
-//! up before evaluation ([`principal_attributes`], [`run_attribute_query`]). A
-//! condition also sees the request-scope attributes, `%target` among them, as
-//! `%<attributeId>`, looked up for the request before any rule ([`request_attributes`]).
-//! A rule that reads an attribute without a value is indeterminate.
+//! up once per principal ([`principal_attributes`]). A condition also sees the
+//! request-scope attributes, `%target` among them, as `%<attributeId>`; they are looked
+//! up for each request, before any rule ([`request_attributes()`]). A rule that reads an
+//! attribute without a value is indeterminate.
 
 mod attributes;
 mod combining;
@@ -21,13 +21,15 @@ mod request_attributes;
 mod tests;
 
 use crate::request_reflection::RequestReflection;
+use attributes::{PolicyValues, Reference};
 use combining::{finish, step};
 use haste_fhir_model::r4::{
     conversion::downcast_bool,
     generated::{
         resources::{AccessPolicyV3, AccessPolicyV3Rule, AccessPolicyV3RuleObligation},
         terminology::{
-            Accesspolicyv3combining, Accesspolicyv3rulekind, Accesspolicyv3ruletype, BoundCode,
+            Accesspolicyv3attributescope, Accesspolicyv3combining, Accesspolicyv3rulekind,
+            Accesspolicyv3ruletype, BoundCode,
         },
     },
 };
@@ -37,23 +39,15 @@ use haste_fhirpath::{
 };
 use haste_reflect::MetaValue;
 use std::{
-    any::Any,
-    collections::{HashMap, HashSet},
-    fmt,
-    future::Future,
-    ops::ControlFlow,
-    pin::Pin,
-    sync::Arc,
+    any::Any, collections::HashMap, fmt, future::Future, ops::ControlFlow, pin::Pin, sync::Arc,
 };
 
 pub use crate::request_reflection::Channel;
 pub use attributes::{
-    AttributeQuery, AttributeValue, MAX_ATTRIBUTE_RESOURCES, PrincipalAttributes,
-    principal_attributes, run_attribute_query, substitute_search,
+    AttributeQuery, AttributeValue, AttributeValues, Limits, principal_attributes,
+    run_attribute_query, substitute_search,
 };
-pub use request_attributes::{
-    MAX_REQUEST_ATTRIBUTE_RESOURCES, REQUEST_SEARCH_TIMEOUT, RequestAttributes, request_attributes,
-};
+pub use request_attributes::request_attributes;
 
 /// What a rule, or a whole policy, decides.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -84,8 +78,9 @@ pub struct Principal {
     pub user: String,
     /// `Practitioner/<id>`, when the caller's membership links a Practitioner.
     pub practitioner: Option<String>,
-    /// The principal-scope attributes looked up for the caller.
-    pub attributes: PrincipalAttributes,
+    /// The principal-scope attributes looked up for the caller
+    /// ([`principal_attributes`]).
+    pub attributes: AttributeValues,
 }
 
 /// `%principal` in one policy's expressions: the built-in fields, then the
@@ -94,7 +89,7 @@ pub struct Principal {
 struct PolicyPrincipal {
     user: String,
     practitioner: Option<String>,
-    attributes: HashMap<String, AttributeValue>,
+    attributes: PolicyValues,
 }
 
 impl PolicyPrincipal {
@@ -112,7 +107,7 @@ impl PolicyPrincipal {
         PolicyPrincipal {
             user: principal.user.clone(),
             practitioner: principal.practitioner.clone(),
-            attributes: HashMap::new(),
+            attributes: PolicyValues::new(),
         }
     }
 }
@@ -167,8 +162,8 @@ impl MetaValue for PolicyPrincipal {
 pub struct Environment<'a> {
     pub request: &'a RequestReflection,
     pub principal: &'a Principal,
-    /// The request-scope attributes looked up for `request` ([`request_attributes`]).
-    pub request_attributes: &'a RequestAttributes,
+    /// The request-scope attributes looked up for `request` ([`request_attributes()`]).
+    pub request_attributes: &'a AttributeValues,
 }
 
 /// A decision and, when it is a permit, the obligations of every rule that permitted.
@@ -237,7 +232,7 @@ fn config<'e>(
 fn config_with<'e>(
     request: Option<&'e RequestReflection>,
     principal: &'e PolicyPrincipal,
-    request_attributes: Option<&'e HashMap<String, AttributeValue>>,
+    request_attributes: Option<&'e PolicyValues>,
 ) -> Arc<Config<'e>> {
     let mut variables: HashMap<String, &'e dyn MetaValue> = principal
         .attributes
@@ -265,10 +260,9 @@ async fn evaluate_with<'p>(
     let unresolved = attributes::declared_principal_attributes(policy)
         .filter(|id| !principal.attributes.contains_key(*id))
         .chain(
-            request_attributes::referenced(policy)
+            attributes::referenced(policy, Accesspolicyv3attributescope::request())
                 .filter(|id| !request_values.is_some_and(|values| values.contains_key(*id))),
         )
-        .map(str::to_string)
         .collect();
     let cx = Cx {
         engine: FPEngine::new(),
@@ -295,9 +289,9 @@ struct Cx<'e> {
     config: Arc<Config<'e>>,
     /// Names the policy in the log entry of an indeterminate rule.
     policy: &'e str,
-    /// The policy's attributes without a value: principal-scope ones and the
-    /// request-scope ones its rules reference, whose lookup failed or never ran.
-    unresolved: HashSet<String>,
+    /// The ids of the policy's attributes without a value: the principal-scope ones and
+    /// the request-scope ones its rules reference, whose lookup failed or never ran.
+    unresolved: Vec<&'e str>,
 }
 
 /// A rule's position, `rule[1].rule[0]`; formatted only when it is logged.
@@ -337,15 +331,12 @@ fn unresolved_attribute(cx: &Cx<'_>, expression: &str) -> Option<String> {
         return None;
     }
     // An expression that does not parse fails on its own.
-    let references = external_constants(expression).ok()?;
-    references.into_iter().find_map(|reference| {
-        let attribute = match (reference.name.as_str(), reference.member) {
-            ("principal", Some(member)) if !PRINCIPAL_FIELDS.contains(&member.as_str()) => member,
-            ("principal" | "request", _) => return None,
-            (name, _) => name.to_string(),
-        };
-        cx.unresolved.contains(&attribute).then_some(attribute)
-    })
+    external_constants(expression)
+        .ok()?
+        .iter()
+        .filter_map(|constant| Reference::of(constant).attribute())
+        .find(|id| cx.unresolved.contains(id))
+        .map(str::to_string)
 }
 
 /// Evaluates a target or condition the `FHIRPath` way: empty is false, one boolean is

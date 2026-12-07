@@ -1,9 +1,7 @@
 //! The policy-set decision: deny-overrides across policies, a broken policy denying
 //! only the requests its rule reaches, and obligations only on a permit.
 
-use super::{
-    Decision, Environment, Principal, PrincipalAttributes, RequestAttributes, evaluate_set,
-};
+use super::{AttributeValues, Decision, Environment, Principal, evaluate_set};
 use crate::request_reflection::RequestReflection;
 use haste_fhir_client::request::{FHIRCreateRequest, FHIRReadRequest, FHIRRequest};
 use haste_fhir_model::r4::generated::{
@@ -134,7 +132,7 @@ async fn decide_as(
     request: &RequestReflection,
     policies: &[AccessPolicyV3],
 ) -> (Decision, Vec<String>) {
-    let request_attributes = RequestAttributes::default();
+    let request_attributes = AttributeValues::default();
     let environment = Environment {
         request,
         principal,
@@ -279,7 +277,7 @@ fn care_team(id: &str) -> Resource {
 
 /// A principal holding `values` as `policy`'s attributes.
 fn principal_with(values: &[(&AccessPolicyV3, &str, Vec<Resource>)]) -> Principal {
-    let mut attributes = PrincipalAttributes::default();
+    let mut attributes = AttributeValues::default();
     for (policy, id, resources) in values {
         attributes.insert(policy, id, Arc::new(resources.clone()));
     }
@@ -415,7 +413,7 @@ fn reading_request_attributes(mut policy: AccessPolicyV3, ids: &[&str]) -> Acces
 
 /// The decision with `request_attributes` looked up for the request.
 async fn decide_with(
-    request_attributes: &RequestAttributes,
+    request_attributes: &AttributeValues,
     request: &RequestReflection,
     policies: &[AccessPolicyV3],
 ) -> Decision {
@@ -442,13 +440,13 @@ async fn a_condition_reads_the_request_attributes_looked_up() {
     );
     let request = read(ResourceType::CareTeam);
 
-    let mut found = RequestAttributes::default();
+    let mut found = AttributeValues::default();
     found.insert(&policy, "target", Arc::new(vec![care_team("ct-1")]));
     let decision = decide_with(&found, &request, std::slice::from_ref(&policy)).await;
     assert_eq!(decision, Decision::Permit);
 
     // Not looked up, or the lookup failed: the rule cannot tell.
-    let decision = decide_with(&RequestAttributes::default(), &request, &[policy]).await;
+    let decision = decide_with(&AttributeValues::default(), &request, &[policy]).await;
     assert_eq!(decision, Decision::Indeterminate);
 }
 
@@ -467,7 +465,7 @@ async fn each_policy_sees_its_own_request_attributes() {
         )
     };
     let (looked_up, missed) = (reads("looked-up"), reads("missed"));
-    let mut found = RequestAttributes::default();
+    let mut found = AttributeValues::default();
     found.insert(&looked_up, "target", Arc::new(vec![care_team("ct-1")]));
 
     let decision = decide_with(&found, &read(ResourceType::CareTeam), &[looked_up, missed]).await;
