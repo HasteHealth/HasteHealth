@@ -16,7 +16,6 @@
 
 mod attributes;
 mod combining;
-mod constraints;
 mod request_attributes;
 #[cfg(test)]
 mod tests;
@@ -47,10 +46,6 @@ pub use crate::request_reflection::Channel;
 pub use attributes::{
     AttributeQuery, AttributeValue, AttributeValues, Limits, principal_attributes,
     run_attribute_query, substitute_search,
-};
-pub use constraints::{
-    CompiledConstraint, CompiledData, ConstraintEffect, PolicyConstraints, STAND_IN,
-    compile as compile_constraints,
 };
 pub use request_attributes::request_attributes;
 

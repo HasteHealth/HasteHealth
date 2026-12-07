@@ -12,15 +12,16 @@ use sqlx::{AssertSqlSafe, Pool, Postgres, Row, postgres::PgRow};
 use crate::{
     AnyOf, MAX_COUNT, ParameterLevel, ResolvedParameter, SearchEntry, SearchOptions,
     SearchParameterResolve, SearchReturn,
-    memory::R4_SEARCH_PARAMETERS_INDEX,
     pg_search::{
-        R4_SCHEMA_REGISTRY, keys,
+        keys,
         schema::{
             ParamColumns, ResourceTypeSchema, SchemaRegistry, resource_table_name,
             shared_table_for, shared_table_name,
         },
     },
-    query::{QueryBuildError, max_count, parse_u64, type_filter, value::Values},
+    query::{
+        QueryBuildError, max_count, parse_u64, require_expression, type_filter, value::Values,
+    },
 };
 
 use clauses::{
@@ -263,63 +264,38 @@ async fn resolve_parameter<ParameterResolver: SearchParameterResolve>(
         .by_name(scope.tenant, scope.project, resource_type, name)
         .await?
         .ok_or_else(|| QueryBuildError::MissingParameter(name.to_string()))?;
-    if scope.indexed_only
-        && parameter
-            .search_parameter
-            .expression
-            .as_ref()
-            .and_then(|expression| expression.value.as_deref())
-            .is_none()
-    {
-        return Err(QueryBuildError::UnsupportedParameter(format!(
-            "'{name}' has no expression, so nothing is indexed for it"
-        ))
-        .into());
+    if scope.indexed_only {
+        require_expression(name, &parameter)?;
     }
     Ok(parameter)
 }
 
-/// The condition a filter adds to a search, built but not run.
-#[derive(Debug)]
-pub struct PlannedFilter {
-    /// The SQL condition, its values bound as `$1`, `$2`, ...
-    pub sql: String,
-    /// How many values it binds.
-    pub binds: usize,
-}
-
 /// The condition `filter` adds to a search of `resource_type`, built as a
-/// search builds it over the system's own search parameters, but not run: no
-/// database is needed. A constraint compiles to such a filter, so
-/// planning one is how a constraint is checked before it is kept.
+/// search builds it but not run. [`SearchEngine::check_filter`] plans a filter
+/// this way to check it.
 ///
 /// Stricter than a search in one way: a parameter without an expression is
 /// refused, since nothing is indexed for it and it would match no row.
 ///
-/// # Errors
-///
-/// A parameter is not one of the system's for the type, it has no
-/// expression, or its modifier, value or chain is one the planner does not
-/// search.
-pub async fn plan_filter(
+/// [`SearchEngine::check_filter`]: crate::SearchEngine::check_filter
+pub(super) async fn plan_filter<ParameterResolver: SearchParameterResolve>(
+    parameter_resolver: &Arc<ParameterResolver>,
+    registry: &SchemaRegistry,
+    tenant: &TenantId,
+    project: &ProjectId,
     resource_type: &ResourceType,
     filter: &AnyOf,
-) -> Result<PlannedFilter, OperationOutcomeError> {
-    let registry: &SchemaRegistry = &R4_SCHEMA_REGISTRY;
+) -> Result<SqlClause, OperationOutcomeError> {
     let scope = SearchScope {
-        parameter_resolver: &R4_SEARCH_PARAMETERS_INDEX,
+        parameter_resolver,
         registry,
         schema: registry.schemas.get(resource_type.as_ref()),
-        tenant: &TenantId::System,
-        project: &ProjectId::System,
+        tenant,
+        project,
         resource_type: Some(resource_type),
         indexed_only: true,
     };
-    let clause = any_of_clause(&scope, filter).await?;
-    Ok(PlannedFilter {
-        sql: clause.sql,
-        binds: clause.params.len(),
-    })
+    any_of_clause(&scope, filter).await
 }
 
 async fn resource_clause<ParameterResolver: SearchParameterResolve>(
@@ -1092,8 +1068,25 @@ mod tests {
         AnyOf(vec![crate::AllOf(parameters)])
     }
 
-    async fn planned(resource_type: ResourceType, query: &str) -> PlannedFilter {
-        plan_filter(&resource_type, &filter(query))
+    /// `query` planned as a filter on `resource_type`, over the system's own
+    /// search parameters.
+    async fn plan(
+        resource_type: ResourceType,
+        query: &str,
+    ) -> Result<SqlClause, OperationOutcomeError> {
+        plan_filter(
+            &crate::memory::R4_SEARCH_PARAMETERS_INDEX,
+            &crate::pg_search::R4_SCHEMA_REGISTRY,
+            &TenantId::System,
+            &ProjectId::System,
+            &resource_type,
+            &filter(query),
+        )
+        .await
+    }
+
+    async fn planned(resource_type: ResourceType, query: &str) -> SqlClause {
+        plan(resource_type, query)
             .await
             .unwrap_or_else(|error| panic!("{query} plans: {error}"))
     }
@@ -1122,7 +1115,10 @@ mod tests {
                 .sql
                 .contains(" AND NOT EXISTS (SELECT 1 FROM r4_param_token_idx v")
         );
-        assert_eq!(highest_placeholder(&restricted.sql), restricted.binds);
+        assert_eq!(
+            highest_placeholder(&restricted.sql),
+            restricted.params.len()
+        );
 
         let encounters = planned(ResourceType::Encounter, "participant=Practitioner/p-1").await;
         assert_eq!(
@@ -1136,7 +1132,7 @@ mod tests {
             members.sql,
             r#"((sr."resource_id" = $1 OR sr."resource_id" = $2))"#
         );
-        assert_eq!(members.binds, 2);
+        assert_eq!(members.params.len(), 2);
 
         let listed = planned(ResourceType::Patient, "_list=l-1").await;
         assert!(
@@ -1172,9 +1168,8 @@ mod tests {
             (ResourceType::Patient, "_list=$current-allergies"),
         ] {
             assert!(
-                plan_filter(&resource_type, &filter(query)).await.is_err(),
-                "{query} on {} is refused",
-                resource_type.as_ref()
+                plan(resource_type, query).await.is_err(),
+                "{query} is refused"
             );
         }
     }

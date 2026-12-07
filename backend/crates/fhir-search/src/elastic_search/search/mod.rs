@@ -7,7 +7,7 @@ use crate::{
         DYNAMIC_PARAMETER_INDEX_FIELD, ElasticSearchResponse, SearchError,
         flatten_parameter_field_name, get_index_name,
     },
-    query::{QueryBuildError, type_filter, value::Values},
+    query::{QueryBuildError, require_expression, type_filter, value::Values},
 };
 use elasticsearch::{Elasticsearch, SearchParts};
 use haste_fhir_client::{
@@ -315,6 +315,38 @@ async fn build_resource_clause<ParameterResolver: SearchParameterResolve>(
         &parameter,
         resource_param,
     )?)
+}
+
+/// Refuses `filter` unless every parameter of it is one a search of
+/// `resource_type` can apply from the index: its clause is built as a search
+/// builds it, and nothing is sent. See [`SearchEngine::check_filter`].
+///
+/// [`SearchEngine::check_filter`]: crate::SearchEngine::check_filter
+pub async fn check_filter<ParameterResolver: SearchParameterResolve>(
+    parameter_resolver: &Arc<ParameterResolver>,
+    tenant: &TenantId,
+    project: &ProjectId,
+    resource_type: &ResourceType,
+    filter: &AnyOf,
+) -> Result<(), OperationOutcomeError> {
+    for parameter in filter.0.iter().flat_map(|branch| &branch.0) {
+        // A clause is built from a parameter's first link alone, so a chain
+        // would be applied as a different search.
+        if parameter.is_chained() {
+            return Err(QueryBuildError::UnsupportedParameter(format!(
+                "'{}' is chained, and this backend does not follow a chain",
+                parameter.key()
+            ))
+            .into());
+        }
+        let resolved = parameter_resolver
+            .by_name(tenant, project, Some(resource_type), &parameter.name)
+            .await?
+            .ok_or_else(|| QueryBuildError::MissingParameter(parameter.name.clone()))?;
+        require_expression(&parameter.name, &resolved)?;
+        parameter_to_elasticsearch_clauses(&resolved, parameter)?;
+    }
+    Ok(())
 }
 
 struct ElasticSearchQueryState {
@@ -675,6 +707,75 @@ mod tests {
                 .is_err(),
                 "{type_}:{modifier}"
             );
+        }
+    }
+
+    /// `query`'s parameters as one branch of a filter on `resource_type`,
+    /// checked over the system's own search parameters.
+    async fn checked(
+        resource_type: ResourceType,
+        query: &str,
+    ) -> Result<(), OperationOutcomeError> {
+        let parameters = ParsedParameters::try_from(query)
+            .expect("parses")
+            .owned_parameters()
+            .into_iter()
+            .map(|parameter| match parameter {
+                ParsedParameter::Resource(parameter) | ParsedParameter::Result(parameter) => {
+                    parameter
+                }
+            })
+            .collect();
+        check_filter(
+            &crate::memory::R4_SEARCH_PARAMETERS_INDEX,
+            &TenantId::System,
+            &ProjectId::System,
+            &resource_type,
+            &AnyOf(vec![crate::AllOf(parameters)]),
+        )
+        .await
+    }
+
+    #[tokio::test]
+    async fn a_filter_the_index_can_apply_is_accepted() {
+        for (resource_type, query) in [
+            (ResourceType::Encounter, "participant=Practitioner/p-1"),
+            (ResourceType::Observation, "_security:not=R&status=final"),
+            (ResourceType::Patient, "_id=a,b"),
+        ] {
+            assert!(
+                checked(resource_type, query).await.is_ok(),
+                "{query} is accepted"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn a_filter_the_index_cannot_apply_is_refused() {
+        for (resource_type, query, reason) in [
+            // Not a parameter of the type.
+            (ResourceType::Patient, "nope=1", "'nope' not found"),
+            // No expression, so nothing is indexed.
+            (ResourceType::Patient, "_text=x", "nothing is indexed"),
+            // Only the first link of a chain would be searched.
+            (ResourceType::Observation, "subject.name=smith", "chained"),
+            (
+                ResourceType::Observation,
+                "patient:Patient.organization=Organization/o-1",
+                "chained",
+            ),
+            // A modifier this backend does not search.
+            (
+                ResourceType::Patient,
+                "general-practitioner:identifier=x|1",
+                "modifier",
+            ),
+        ] {
+            let error = checked(resource_type, query)
+                .await
+                .expect_err(query)
+                .to_string();
+            assert!(error.contains(reason), "{query}: {error}");
         }
     }
 }

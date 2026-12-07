@@ -115,6 +115,19 @@ impl SearchEngine for MemorySearch {
         search(&resources, project, search_request, options).await
     }
 
+    /// A filter is checked against the R4 search parameters, as a search
+    /// here evaluates it: a chain, or a parameter without an expression, is
+    /// refused.
+    fn check_filter(
+        &self,
+        _tenant: &TenantId,
+        _project: &ProjectId,
+        resource_type: &ResourceType,
+        filter: &AnyOf,
+    ) -> impl Future<Output = Result<(), OperationOutcomeError>> + Send {
+        std::future::ready(branches(Some(resource_type), filter).map(drop))
+    }
+
     /// Adds, replaces or removes each resource by type and id. The resources
     /// are system-level, so the tenant and project aren't recorded.
     fn index(
@@ -427,4 +440,55 @@ async fn retained<T: Copy, C: Copy, E>(
         }
     }
     Ok(accepted)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::AllOf;
+
+    /// `query`'s parameters as one branch of a filter.
+    fn filter(query: &str) -> AnyOf {
+        let parameters = ParsedParameters::try_from(query)
+            .expect("parses")
+            .owned_parameters()
+            .into_iter()
+            .map(|parameter| match parameter {
+                ParsedParameter::Resource(parameter) | ParsedParameter::Result(parameter) => {
+                    parameter
+                }
+            })
+            .collect();
+        AnyOf(vec![AllOf(parameters)])
+    }
+
+    #[tokio::test]
+    async fn a_filter_is_checked_as_a_search_here_evaluates_it() {
+        let search = MemorySearch::new([]);
+        let check = async |resource_type: ResourceType, query: &str| {
+            search
+                .check_filter(
+                    &TenantId::System,
+                    &ProjectId::System,
+                    &resource_type,
+                    &filter(query),
+                )
+                .await
+        };
+
+        assert!(check(ResourceType::Patient, "active=true").await.is_ok());
+        for (resource_type, query) in [
+            // Not a parameter of the type.
+            (ResourceType::Patient, "nope=1"),
+            // No expression, so nothing to evaluate.
+            (ResourceType::Patient, "_text=x"),
+            // Following a reference needs a query.
+            (ResourceType::Observation, "subject.name=smith"),
+        ] {
+            assert!(
+                check(resource_type, query).await.is_err(),
+                "{query} is refused"
+            );
+        }
+    }
 }

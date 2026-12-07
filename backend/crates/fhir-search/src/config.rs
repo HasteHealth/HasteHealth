@@ -8,7 +8,7 @@
 
 use std::sync::Arc;
 
-use haste_fhir_model::r4::generated::terminology::IssueType;
+use haste_fhir_model::r4::generated::{resources::ResourceType, terminology::IssueType};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhirpath::FPEngine;
 use haste_repository::pg::PGConnection;
@@ -16,7 +16,7 @@ use haste_repository::types::SearchIndexBackend;
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    IndexOutcome, IndexResource, SearchEngine, SearchOptions, SearchReturn,
+    AnyOf, IndexOutcome, IndexResource, SearchEngine, SearchOptions, SearchReturn,
     elastic_search::{
         ElasticSearchEngine, create_es_client,
         search_parameter_resolver::{ElasticIndexSearch, ElasticSearchParameterResolver},
@@ -153,6 +153,23 @@ impl SearchEngine for SearchEngineBackend {
             SearchEngineBackend::Postgres(e) => {
                 e.search(fhir_version, tenant, project, search_request, options)
                     .await
+            }
+        }
+    }
+
+    async fn check_filter(
+        &self,
+        tenant: &haste_jwt::TenantId,
+        project: &haste_jwt::ProjectId,
+        resource_type: &ResourceType,
+        filter: &AnyOf,
+    ) -> Result<(), OperationOutcomeError> {
+        match self {
+            SearchEngineBackend::Elasticsearch(e) => {
+                e.check_filter(tenant, project, resource_type, filter).await
+            }
+            SearchEngineBackend::Postgres(e) => {
+                e.check_filter(tenant, project, resource_type, filter).await
             }
         }
     }

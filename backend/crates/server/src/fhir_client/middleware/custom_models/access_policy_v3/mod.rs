@@ -8,6 +8,7 @@ use haste_fhir_model::r4::generated::{
     terminology::{Accesspolicyv3rulekind, Accesspolicyv3ruletype, IssueType},
 };
 use haste_fhir_operation_error::OperationOutcomeError;
+use haste_fhir_search::SearchEngine;
 use std::sync::Arc;
 
 mod constraints;
@@ -50,12 +51,16 @@ fn validate_rules(rules: &[AccessPolicyV3Rule], parent: &str) -> Result<(), Oper
     Ok(())
 }
 
-/// Checks the policy's shape, expressions and constraints, then stores what its rules
-/// reference in place of whatever manifest the client sent.
-async fn prepare(policy: &mut AccessPolicyV3) -> Result<(), OperationOutcomeError> {
+/// Checks the policy's shape and expressions, and its constraints on `planner`'s search
+/// backend, then stores what its rules reference in place of whatever manifest the
+/// client sent.
+async fn prepare<Search: SearchEngine>(
+    planner: &constraints::Planner<'_, Search>,
+    policy: &mut AccessPolicyV3,
+) -> Result<(), OperationOutcomeError> {
     validate_rules(policy.rule.as_deref().unwrap_or_default(), "AccessPolicyV3")?;
     let manifest = references::manifest(policy)?;
-    constraints::check(policy).await?;
+    constraints::check(planner, policy).await?;
     policy.manifest = (!manifest.is_empty()).then_some(manifest);
     Ok(())
 }
@@ -81,7 +86,12 @@ impl<B: Backend> Middleware<B> for AccessPolicyV3Validation {
                 _ => None,
             };
             if let Some(Resource::AccessPolicyV3(policy)) = resource {
-                prepare(policy).await?;
+                let planner = constraints::Planner {
+                    search: state.search.as_ref(),
+                    tenant: &ctx.tenant,
+                    project: &ctx.project,
+                };
+                prepare(&planner, policy).await?;
             }
             next.run(state, ctx, request).await
         })
