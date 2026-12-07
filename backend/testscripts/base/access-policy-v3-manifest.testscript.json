@@ -653,6 +653,85 @@
                     }
                 ]
             }
+        },
+        {
+            "resourceType": "AccessPolicyV3",
+            "id": "request-attribute-one-hop",
+            "combining": "deny-overrides",
+            "attribute": [
+                {
+                    "attributeId": "linked",
+                    "scope": "request",
+                    "operation": {
+                        "type": "read",
+                        "resourceType": "Patient",
+                        "parameters": "{{%target.link.other.reference}}"
+                    }
+                }
+            ],
+            "rule": [
+                {
+                    "kind": "decision",
+                    "type": "permit",
+                    "target": {
+                        "expression": "%request.type = 'read'"
+                    },
+                    "condition": {
+                        "expression": "%linked.active = true"
+                    }
+                }
+            ],
+            "meta": {
+                "tag": [
+                    {
+                        "code": "access-policy-v3-manifest"
+                    }
+                ]
+            }
+        },
+        {
+            "resourceType": "AccessPolicyV3",
+            "id": "request-attribute-two-hops",
+            "combining": "deny-overrides",
+            "attribute": [
+                {
+                    "attributeId": "linked",
+                    "scope": "request",
+                    "operation": {
+                        "type": "read",
+                        "resourceType": "Patient",
+                        "parameters": "{{%target.link.other.reference}}"
+                    }
+                },
+                {
+                    "attributeId": "linkedAgain",
+                    "scope": "request",
+                    "operation": {
+                        "type": "read",
+                        "resourceType": "Patient",
+                        "parameters": "{{%linked.link.other.reference}}"
+                    }
+                }
+            ],
+            "rule": [
+                {
+                    "kind": "decision",
+                    "type": "permit",
+                    "target": {
+                        "expression": "%request.type = 'read'"
+                    },
+                    "condition": {
+                        "expression": "%linkedAgain.active = true"
+                    }
+                }
+            ],
+            "meta": {
+                "tag": [
+                    {
+                        "code": "access-policy-v3-manifest"
+                    }
+                ]
+            }
         }
     ],
     "fixture": [
@@ -812,6 +891,22 @@
             "id": "fixture-read-another-type",
             "resource": {
                 "reference": "#read-another-type"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-request-attribute-one-hop",
+            "resource": {
+                "reference": "#request-attribute-one-hop"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-request-attribute-two-hops",
+            "resource": {
+                "reference": "#request-attribute-two-hops"
             },
             "autocreate": false,
             "autodelete": false
@@ -1240,7 +1335,7 @@
         },
         {
             "id": "13-attribute-depends-on-attribute",
-            "name": "An attribute cannot depend on another attribute",
+            "name": "A principal-scope attribute cannot depend on another attribute",
             "action": [
                 {
                     "operation": {
@@ -1474,6 +1569,82 @@
                     "assert": {
                         "description": "Naming the problem",
                         "expression": "OperationOutcome.issue.diagnostics.contains('the read names a Patient')",
+                        "value": "true",
+                        "warningOnly": false
+                    }
+                }
+            ]
+        },
+        {
+            "id": "21-request-attribute-one-hop",
+            "name": "A request-scope attribute may read another that reads none",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "code": "create"
+                        },
+                        "resource": "AccessPolicyV3",
+                        "sourceId": "fixture-request-attribute-one-hop",
+                        "responseId": "r-request-attribute-one-hop",
+                        "encodeRequestUrl": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "Created",
+                        "expression": "AccessPolicyV3.id.exists()",
+                        "value": "true",
+                        "warningOnly": false
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "code": "read"
+                        },
+                        "targetId": "r-request-attribute-one-hop",
+                        "responseId": "read-request-attribute-one-hop",
+                        "encodeRequestUrl": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "The attribute the rule reads is listed as request-scope",
+                        "expression": "AccessPolicyV3.manifest.where(rule = 'rule[0]').attribute.where(attributeId = 'linked').scope = 'request'",
+                        "value": "true",
+                        "warningOnly": false
+                    }
+                }
+            ]
+        },
+        {
+            "id": "22-request-attribute-two-hops",
+            "name": "A request-scope attribute cannot read one that reads another",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "code": "create"
+                        },
+                        "resource": "AccessPolicyV3",
+                        "sourceId": "fixture-request-attribute-two-hops",
+                        "responseId": "r-request-attribute-two-hops",
+                        "encodeRequestUrl": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "Refused with an OperationOutcome",
+                        "expression": "OperationOutcome.issue.exists()",
+                        "value": "true",
+                        "warningOnly": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "Naming the limit",
+                        "expression": "OperationOutcome.issue.diagnostics.contains('one hop is the limit')",
                         "value": "true",
                         "warningOnly": false
                     }

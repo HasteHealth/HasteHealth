@@ -46,13 +46,14 @@ let environment = PolicyEnvironment::new(
     Arc::new(UserInfo { id: user_id.clone() }),
 );
 let context = PolicyContext::new(fhir_client, client_ctx, environment);
-let principal = Principal { user: user_id };
+let principal = Principal { user: user_id, ..Default::default() };
 
-let (decision, obligations) = evaluate_policies(context, &principal, &policies).await;
+// `None`: the instance the request reads is not at hand.
+let (decision, obligations) = evaluate_policies(context, &principal, &policies, None).await;
 // Grant the request only on Decision::Permit, and only once every obligation is enforced.
 ```
 
-`fhir_client` is an `Arc` of any `haste_fhir_client::FHIRClient<CTX, OperationOutcomeError>`; the V2 engine uses it to resolve `attribute`s, so it should carry the caller's credentials. `evaluate_policy(Arc<PolicyContext>, Arc<AccessPolicyV2>)` evaluates a single V2 policy and returns its `PermissionLevel`; `v3::evaluate(&Environment, &AccessPolicyV3)` evaluates a single V3 policy.
+`fhir_client` is an `Arc` of any `haste_fhir_client::FHIRClient<CTX, OperationOutcomeError>`; the V2 engine uses it to resolve `attribute`s, so it should carry the caller's credentials. `evaluate_policies` also looks up, through it, the request-scope attributes the V3 rules reaching the request read (`%target` among them) before evaluating any; its last argument hands it the instance when the caller already holds it, which is then `%target` without a lookup. `evaluate_policy(Arc<PolicyContext>, Arc<AccessPolicyV2>)` evaluates a single V2 policy and returns its `PermissionLevel`; `v3::evaluate(&Environment, &AccessPolicyV3)` evaluates a single V3 policy.
 
 ## Links
 

@@ -1,12 +1,13 @@
 //! The policy-set decision: deny-overrides across policies, a broken policy denying
 //! only the requests its rule reaches, and obligations only on a permit.
 
-use super::{Decision, Environment, Principal, PrincipalAttributes, evaluate_set};
+use super::{AttributeValues, Decision, Environment, Principal, evaluate_set};
 use crate::request_reflection::RequestReflection;
 use haste_fhir_client::request::{FHIRCreateRequest, FHIRReadRequest, FHIRRequest};
 use haste_fhir_model::r4::generated::{
     resources::{
-        AccessPolicyV3, AccessPolicyV3Attribute, AccessPolicyV3Rule, AccessPolicyV3RuleCondition,
+        AccessPolicyV3, AccessPolicyV3Attribute, AccessPolicyV3Manifest,
+        AccessPolicyV3ManifestAttribute, AccessPolicyV3Rule, AccessPolicyV3RuleCondition,
         AccessPolicyV3RuleObligation, AccessPolicyV3RuleTarget, CareTeam, Observation, Resource,
         ResourceType,
     },
@@ -131,7 +132,12 @@ async fn decide_as(
     request: &RequestReflection,
     policies: &[AccessPolicyV3],
 ) -> (Decision, Vec<String>) {
-    let environment = Environment { request, principal };
+    let request_attributes = AttributeValues::default();
+    let environment = Environment {
+        request,
+        principal,
+        request_attributes: &request_attributes,
+    };
     let (decision, obligations) = evaluate_set(&environment, policies).await;
     let values = obligations
         .iter()
@@ -271,7 +277,7 @@ fn care_team(id: &str) -> Resource {
 
 /// A principal holding `values` as `policy`'s attributes.
 fn principal_with(values: &[(&AccessPolicyV3, &str, Vec<Resource>)]) -> Principal {
-    let mut attributes = PrincipalAttributes::default();
+    let mut attributes = AttributeValues::default();
     for (policy, id, resources) in values {
         attributes.insert(policy, id, Arc::new(resources.clone()));
     }
@@ -387,4 +393,81 @@ async fn each_policy_sees_its_own_attributes() {
     let (decision, _) =
         decide_as(&principal, &read(ResourceType::Patient), &[permits, denies]).await;
     assert_eq!(decision, Decision::Permit);
+}
+
+/// `policy` with the manifest the server computes on save for a first rule reading the
+/// request-scope attributes `ids`.
+fn reading_request_attributes(mut policy: AccessPolicyV3, ids: &[&str]) -> AccessPolicyV3 {
+    policy.manifest = Some(vec![AccessPolicyV3Manifest {
+        rule: Box::new(string("rule[0]")),
+        attribute: ids
+            .iter()
+            .map(|id| AccessPolicyV3ManifestAttribute {
+                attributeId: Box::new(FHIRId::from((*id).to_string())),
+                scope: Accesspolicyv3attributescope::request(),
+            })
+            .collect(),
+    }]);
+    policy
+}
+
+/// The decision with `request_attributes` looked up for the request.
+async fn decide_with(
+    request_attributes: &AttributeValues,
+    request: &RequestReflection,
+    policies: &[AccessPolicyV3],
+) -> Decision {
+    let principal = principal_with(&[]);
+    let environment = Environment {
+        request,
+        principal: &principal,
+        request_attributes,
+    };
+    evaluate_set(&environment, policies).await.0
+}
+
+#[tokio::test]
+async fn a_condition_reads_the_request_attributes_looked_up() {
+    let policy = reading_request_attributes(
+        policy(
+            "own",
+            vec![with_condition(
+                rule("permit", "%request.resource_type = 'CareTeam'"),
+                "%target.id = 'ct-1'",
+            )],
+        ),
+        &["target"],
+    );
+    let request = read(ResourceType::CareTeam);
+
+    let mut found = AttributeValues::default();
+    found.insert(&policy, "target", Arc::new(vec![care_team("ct-1")]));
+    let decision = decide_with(&found, &request, std::slice::from_ref(&policy)).await;
+    assert_eq!(decision, Decision::Permit);
+
+    // Not looked up, or the lookup failed: the rule cannot tell.
+    let decision = decide_with(&AttributeValues::default(), &request, &[policy]).await;
+    assert_eq!(decision, Decision::Indeterminate);
+}
+
+#[tokio::test]
+async fn each_policy_sees_its_own_request_attributes() {
+    let reads = |id: &str| {
+        reading_request_attributes(
+            policy(
+                id,
+                vec![with_condition(
+                    rule("permit", "%request.resource_type = 'CareTeam'"),
+                    "%target.id = 'ct-1'",
+                )],
+            ),
+            &["target"],
+        )
+    };
+    let (looked_up, missed) = (reads("looked-up"), reads("missed"));
+    let mut found = AttributeValues::default();
+    found.insert(&looked_up, "target", Arc::new(vec![care_team("ct-1")]));
+
+    let decision = decide_with(&found, &read(ResourceType::CareTeam), &[looked_up, missed]).await;
+    assert_eq!(decision, Decision::Indeterminate);
 }

@@ -7,7 +7,6 @@ use crate::fhir_client::{
     middleware::{Backend, Middleware, Next, Output},
     utilities::{is_search_match, map_search_entries},
 };
-use futures_util::future::join_all;
 use haste_access_control::{
     AssignedPolicies,
     context::{PolicyContext, PolicyEnvironment, UserInfo},
@@ -55,6 +54,19 @@ async fn evaluate_request_policy<
     request: &FHIRRequest,
     policies: &AssignedPolicies,
 ) -> Result<(), OperationOutcomeError> {
+    evaluate_request_policy_on(auth, request, None, policies).await
+}
+
+/// [`evaluate_request_policy`] of a request whose instance, `target`, the
+/// caller already holds: `%target` without a lookup.
+async fn evaluate_request_policy_on<
+    Client: FHIRClient<Arc<ServerCTX<Client>>, OperationOutcomeError> + 'static,
+>(
+    auth: &IncludeAuthContext<Client>,
+    request: &FHIRRequest,
+    target: Option<&Resource>,
+    policies: &AssignedPolicies,
+) -> Result<(), OperationOutcomeError> {
     let (decision, obligations) = haste_access_control::evaluate_policies(
         PolicyContext::new(
             auth.client.clone(),
@@ -68,6 +80,7 @@ async fn evaluate_request_policy<
         ),
         &auth.principal,
         policies,
+        target,
     )
     .await;
 
@@ -110,7 +123,7 @@ async fn resource_is_readable<
         id,
     });
 
-    evaluate_request_policy(auth, &read_request, policies)
+    evaluate_request_policy_on(auth, &read_request, Some(resource), policies)
         .await
         .is_ok()
 }
@@ -189,7 +202,7 @@ impl<B: Backend> RequestPolicy<B> {
         let mut principal = v3::Principal {
             user: user_id.clone(),
             practitioner: resolved.practitioner,
-            attributes: v3::PrincipalAttributes::default(),
+            attributes: v3::AttributeValues::default(),
         };
         principal.attributes = principal_attributes(
             state.policy_cache.as_ref(),
@@ -219,59 +232,37 @@ impl<B: Backend> RequestPolicy<B> {
 
 /// The principal-scope attributes `policies` reference, for `principal`: kept
 /// in `cache`, or looked up through `client` as `system_ctx`, the system in the
-/// request's project, the lookups running together. An attribute whose lookup
-/// fails is left without a value, which makes the rules that read it
-/// indeterminate.
+/// request's project, and kept. An attribute whose lookup fails is left without
+/// a value, which makes the rules that read it indeterminate.
 async fn principal_attributes<Source, Client>(
     cache: &PolicyCache<Source>,
     client: &Client,
     system_ctx: &Arc<ServerCTX<Client>>,
     principal: &v3::Principal,
     policies: &[Arc<AccessPolicyV3>],
-) -> v3::PrincipalAttributes
+) -> v3::AttributeValues
 where
     Source: PolicySource,
     Client: FHIRClient<Arc<ServerCTX<Client>>, OperationOutcomeError> + 'static,
 {
-    let lookups = policies
-        .iter()
-        .flat_map(|policy| {
-            v3::principal_attributes(policy).map(move |attribute| (policy.as_ref(), attribute))
-        })
-        .map(|(policy, attribute)| async move {
-            let value = match v3::AttributeQuery::of(attribute, principal).await {
-                // A substitution without a value: an empty list, nothing to look up.
-                Ok(None) => Ok(Arc::default()),
-                Ok(Some(query)) => {
-                    let lookup = v3::run_attribute_query(client, system_ctx.clone(), &query);
-                    cache
-                        .attribute(
-                            &system_ctx.tenant,
-                            &system_ctx.project,
-                            query.clone(),
-                            lookup,
-                        )
-                        .await
-                }
-                Err(error) => Err(error),
-            };
-            (policy, attribute, value)
-        });
-
-    let mut attributes = v3::PrincipalAttributes::default();
-    for (policy, attribute, value) in join_all(lookups).await {
-        let id = attribute.attributeId.value.as_deref().unwrap_or_default();
-        match value {
-            Ok(value) => attributes.insert(policy, id, value),
-            Err(error) => tracing::warn!(
-                policy = policy.id.as_deref().unwrap_or_default(),
-                attribute = id,
-                %error,
-                "AccessPolicyV3 principal-scope attribute has no value"
-            ),
-        }
-    }
-    attributes
+    let kept_or_looked_up = |query: v3::AttributeQuery| async move {
+        let lookup =
+            v3::run_attribute_query(client, system_ctx.clone(), &query, v3::Limits::PRINCIPAL);
+        cache
+            .attribute(
+                &system_ctx.tenant,
+                &system_ctx.project,
+                query.clone(),
+                lookup,
+            )
+            .await
+    };
+    v3::principal_attributes(
+        principal,
+        policies.iter().map(AsRef::as_ref),
+        kept_or_looked_up,
+    )
+    .await
 }
 
 impl<Client: FHIRClient<Arc<ServerCTX<Client>>, OperationOutcomeError> + 'static>
@@ -335,7 +326,7 @@ mod tests {
             AccessPolicyV3Attribute, AccessPolicyV3AttributeOperation, AccessPolicyV3Manifest,
             AccessPolicyV3ManifestAttribute, AccessPolicyV3Rule, AccessPolicyV3RuleCondition,
             AccessPolicyV3RuleTarget, Bundle, BundleEntrySearch, CapabilityStatement, CareTeam,
-            Observation, Parameters, ResourceType,
+            Encounter, Observation, Parameters, Patient, Practitioner, ResourceType,
         },
         terminology::{
             AccessPolicyAttributeOperationTypes, AccessPolicyv2Engine,
@@ -343,7 +334,9 @@ mod tests {
             Accesspolicyv3rulekind, Accesspolicyv3ruletype, IssueType, ObservationStatus,
             SearchEntryMode,
         },
-        types::{CodeableConcept, Expression, FHIRCode, FHIRId, FHIRString, Reference},
+        types::{
+            CodeableConcept, Expression, FHIRBoolean, FHIRCode, FHIRId, FHIRString, Reference,
+        },
     };
     use haste_jwt::{
         AuthorId, AuthorKind, ProjectId, ResourceId, TenantId, UserRole,
@@ -377,6 +370,10 @@ mod tests {
         matches: HashMap<ResourceType, Vec<Resource>>,
         /// The parameters of every search, shared by the clones.
         searches: Arc<std::sync::Mutex<Vec<ParsedParameters>>>,
+        /// Every read, shared by the clones.
+        reads: Arc<std::sync::Mutex<Vec<(ResourceType, String)>>>,
+        /// How long a search takes.
+        search_delay: Option<Duration>,
     }
 
     impl FHIRClient<Arc<ServerCTX<FakeClient>>, OperationOutcomeError> for FakeClient {
@@ -386,6 +383,7 @@ mod tests {
             resource_type: ResourceType,
             id: String,
         ) -> Result<Option<Resource>, OperationOutcomeError> {
+            self.reads.lock().unwrap().push((resource_type, id.clone()));
             Ok(self.resources.get(&(resource_type, id)).cloned())
         }
 
@@ -416,6 +414,9 @@ mod tests {
             parameters: ParsedParameters,
         ) -> Result<Bundle, OperationOutcomeError> {
             self.searches.lock().unwrap().push(parameters);
+            if let Some(delay) = self.search_delay {
+                tokio::time::sleep(delay).await;
+            }
             let entries = self
                 .matches
                 .get(&resource_type)
@@ -1134,7 +1135,7 @@ mod tests {
         cache: &PolicyCache<NoPolicies>,
         auth: &IncludeAuthContext<FakeClient>,
         policies: &[Arc<AccessPolicyV3>],
-    ) -> v3::PrincipalAttributes {
+    ) -> v3::AttributeValues {
         principal_attributes(
             cache,
             auth.client.as_ref(),
@@ -1173,7 +1174,7 @@ mod tests {
         // One more than an attribute may hold, so a full page is known to be cut short.
         assert_eq!(
             values(&searches[0], "_count"),
-            [(v3::MAX_ATTRIBUTE_RESOURCES + 1).to_string()]
+            [(v3::Limits::PRINCIPAL.resources + 1).to_string()]
         );
     }
 
@@ -1207,7 +1208,7 @@ mod tests {
 
     #[tokio::test]
     async fn a_principal_attribute_matching_too_much_denies_the_rules_that_read_it() {
-        let teams = (0..=v3::MAX_ATTRIBUTE_RESOURCES)
+        let teams = (0..=v3::Limits::PRINCIPAL.resources)
             .map(|n| care_team(&format!("ct-{n}"), "Patient/a"))
             .collect();
         let mut auth = member_auth_with(finding(teams), "nurse-user");
@@ -1254,6 +1255,326 @@ mod tests {
         assert_eq!(
             diagnostics(&error),
             "No policy has granted access to your request."
+        );
+    }
+
+    fn reference(target: &str) -> Reference {
+        Reference {
+            reference: Some(Box::new(string(target))),
+            ..Default::default()
+        }
+    }
+
+    /// Patient `id`, whose general practitioner is `practitioner`.
+    fn patient(id: &str, practitioner: &str) -> Resource {
+        Resource::Patient(Patient {
+            id: Some(id.to_string()),
+            generalPractitioner: Some(vec![reference(practitioner)]),
+            ..Default::default()
+        })
+    }
+
+    /// A decision rule permitting what `target` reaches when `condition` holds.
+    fn permit_when(target: &str, condition: &str) -> AccessPolicyV3Rule {
+        AccessPolicyV3Rule {
+            kind: Accesspolicyv3rulekind::decision(),
+            type_: Accesspolicyv3ruletype::permit(),
+            target: Some(AccessPolicyV3RuleTarget {
+                expression: Box::new(string(target)),
+            }),
+            condition: Some(AccessPolicyV3RuleCondition {
+                expression: Box::new(string(condition)),
+            }),
+            ..Default::default()
+        }
+    }
+
+    /// Policy `id` with `rules`, `attributes`, and the manifest the server computes on
+    /// save, which lists `reads` for each rule: request-scope attributes.
+    fn request_scope_policy(
+        id: &str,
+        attributes: Vec<AccessPolicyV3Attribute>,
+        rules: Vec<AccessPolicyV3Rule>,
+        reads: &[&str],
+    ) -> AccessPolicyV3 {
+        let manifest = (0..rules.len())
+            .map(|index| AccessPolicyV3Manifest {
+                rule: Box::new(string(&format!("rule[{index}]"))),
+                attribute: reads
+                    .iter()
+                    .map(|attribute| AccessPolicyV3ManifestAttribute {
+                        attributeId: Box::new(FHIRId::from((*attribute).to_string())),
+                        scope: Accesspolicyv3attributescope::request(),
+                    })
+                    .collect(),
+            })
+            .collect();
+        AccessPolicyV3 {
+            id: Some(id.to_string()),
+            combining: Accesspolicyv3combining::deny_overrides(),
+            attribute: Some(attributes),
+            rule: Some(rules),
+            manifest: Some(manifest),
+            ..Default::default()
+        }
+    }
+
+    /// Permits reading a Patient whose general practitioner is the caller, by `%target`.
+    fn own_patients(id: &str) -> AccessPolicyV3 {
+        request_scope_policy(
+            id,
+            vec![],
+            vec![
+                permit_when(
+                    "%request.resource_type = 'Patient'",
+                    "%principal.practitioner in %target.generalPractitioner.reference",
+                ),
+                permit_when(
+                    "%request.resource_type = 'Patient'",
+                    "%target.generalPractitioner.reference = %principal.practitioner",
+                ),
+            ],
+            &["target"],
+        )
+    }
+
+    /// A request-scope attribute `id` whose `type_` operation on `resource_type` has
+    /// `parameters`.
+    fn request_attribute(
+        id: &str,
+        type_: haste_fhir_model::r4::generated::terminology::BoundCode<
+            AccessPolicyAttributeOperationTypes,
+        >,
+        resource_type: &str,
+        parameters: &str,
+    ) -> AccessPolicyV3Attribute {
+        AccessPolicyV3Attribute {
+            attributeId: Box::new(FHIRId::from(id.to_string())),
+            scope: Accesspolicyv3attributescope::request(),
+            operation: Some(AccessPolicyV3AttributeOperation {
+                type_,
+                resourceType: Some(Box::new(FHIRCode::from(resource_type.to_string()))),
+                parameters: Some(Box::new(string(parameters))),
+            }),
+        }
+    }
+
+    /// Permits reading a Patient that has encounters, found by a request-scope search.
+    fn with_encounters() -> AccessPolicyV3 {
+        request_scope_policy(
+            "with-encounters",
+            vec![request_attribute(
+                "encounters",
+                AccessPolicyAttributeOperationTypes::search_type(),
+                "Encounter",
+                "subject={{%request.resource_type}}/{{%request.id}}",
+            )],
+            vec![permit_when(
+                "%request.resource_type = 'Patient'",
+                "%encounters.exists()",
+            )],
+            &["encounters"],
+        )
+    }
+
+    fn encounters(count: usize) -> Vec<Resource> {
+        (0..count)
+            .map(|n| {
+                Resource::Encounter(Encounter {
+                    id: Some(format!("e-{n}")),
+                    subject: Some(Box::new(reference("Patient/p1"))),
+                    ..Default::default()
+                })
+            })
+            .collect()
+    }
+
+    fn v3_only(policies: Vec<AccessPolicyV3>) -> AssignedPolicies {
+        AssignedPolicies {
+            v2: vec![],
+            v3: policies.into_iter().map(Arc::new).collect(),
+        }
+    }
+
+    /// A nurse's context, the client holding `resources` and finding `matches`.
+    fn nurse_with(client: FakeClient) -> IncludeAuthContext<FakeClient> {
+        let mut auth = member_auth_with(client, "nurse-user");
+        auth.principal = nurse();
+        auth
+    }
+
+    #[tokio::test]
+    async fn rules_reading_target_cost_one_read() {
+        let client = FakeClient {
+            resources: HashMap::from([(
+                (ResourceType::Patient, "p1".to_string()),
+                patient("p1", "Practitioner/p-1"),
+            )]),
+            ..Default::default()
+        };
+        let reads = client.reads.clone();
+        let auth = nurse_with(client);
+        // Two rules of one policy and a rule of another all read %target.
+        let policies = v3_only(vec![own_patients("a"), own_patients("b")]);
+
+        assert!(
+            evaluate_request_policy(&auth, &read_patient("p1"), &policies)
+                .await
+                .is_ok()
+        );
+        assert_eq!(
+            *reads.lock().unwrap(),
+            [(ResourceType::Patient, "p1".to_string())]
+        );
+    }
+
+    #[tokio::test]
+    async fn a_search_reads_no_target() {
+        let client = FakeClient::default();
+        let reads = client.reads.clone();
+        let auth = nurse_with(client);
+        let policies = v3_only(vec![own_patients("a")]);
+        let search = FHIRRequest::Search(SearchRequest::Type(FHIRSearchTypeRequest {
+            resource_type: ResourceType::Patient,
+            parameters: ParsedParameters::new(vec![]),
+        }));
+
+        // The rules reach the search, and %target has no value there: they are
+        // indeterminate, so the search is denied rather than granted.
+        let error = evaluate_request_policy(&auth, &search, &policies)
+            .await
+            .unwrap_err();
+        assert_eq!(diagnostics(&error), "An access policy denies your request.");
+        assert!(reads.lock().unwrap().is_empty());
+    }
+
+    #[tokio::test]
+    async fn a_request_outside_the_rules_reads_no_target() {
+        let client = FakeClient::default();
+        let reads = client.reads.clone();
+        let auth = nurse_with(client);
+        let policies = v3_only(vec![own_patients("a")]);
+
+        assert!(
+            evaluate_request_policy(&auth, &read(ResourceType::Observation), &policies)
+                .await
+                .is_err()
+        );
+        assert!(reads.lock().unwrap().is_empty());
+    }
+
+    #[tokio::test]
+    async fn an_include_check_reads_no_target() {
+        let client = FakeClient::default();
+        let reads = client.reads.clone();
+        let auth = nurse_with(client);
+        let policies = v3_only(vec![own_patients("a")]);
+
+        assert!(resource_is_readable(&patient("p1", "Practitioner/p-1"), &auth, &policies).await);
+        assert!(!resource_is_readable(&patient("p2", "Practitioner/p-2"), &auth, &policies).await);
+        assert!(reads.lock().unwrap().is_empty());
+    }
+
+    #[tokio::test]
+    async fn a_request_attribute_search_matching_over_100_denies() {
+        let within = FakeClient {
+            matches: HashMap::from([(
+                ResourceType::Encounter,
+                encounters(v3::Limits::REQUEST.resources),
+            )]),
+            ..Default::default()
+        };
+        let searches = within.searches.clone();
+        let policies = v3_only(vec![with_encounters()]);
+        assert!(
+            evaluate_request_policy(&nurse_with(within), &read_patient("p1"), &policies)
+                .await
+                .is_ok()
+        );
+        let searched = searches.lock().unwrap()[0].clone();
+        assert_eq!(values(&searched, "subject"), ["Patient/p1"]);
+        assert_eq!(
+            values(&searched, "_count"),
+            [(v3::Limits::REQUEST.resources + 1).to_string()]
+        );
+
+        let over = FakeClient {
+            matches: HashMap::from([(
+                ResourceType::Encounter,
+                encounters(v3::Limits::REQUEST.resources + 1),
+            )]),
+            ..Default::default()
+        };
+        let error = evaluate_request_policy(&nurse_with(over), &read_patient("p1"), &policies)
+            .await
+            .unwrap_err();
+        assert_eq!(diagnostics(&error), "An access policy denies your request.");
+    }
+
+    #[tokio::test]
+    async fn a_request_attribute_search_slower_than_its_timeout_denies() {
+        let slow = FakeClient {
+            matches: HashMap::from([(ResourceType::Encounter, encounters(1))]),
+            search_delay: v3::Limits::REQUEST
+                .search_timeout
+                .map(|timeout| timeout * 5),
+            ..Default::default()
+        };
+        let policies = v3_only(vec![with_encounters()]);
+
+        let error = evaluate_request_policy(&nurse_with(slow), &read_patient("p1"), &policies)
+            .await
+            .unwrap_err();
+        assert_eq!(diagnostics(&error), "An access policy denies your request.");
+    }
+
+    #[tokio::test]
+    async fn a_request_attribute_reads_one_hop_from_target() {
+        let practitioner = Resource::Practitioner(Practitioner {
+            id: Some("p-9".to_string()),
+            active: Some(Box::new(FHIRBoolean::from(true))),
+            ..Default::default()
+        });
+        let client = FakeClient {
+            resources: HashMap::from([
+                (
+                    (ResourceType::Patient, "p1".to_string()),
+                    patient("p1", "Practitioner/p-9"),
+                ),
+                (
+                    (ResourceType::Practitioner, "p-9".to_string()),
+                    practitioner,
+                ),
+            ]),
+            ..Default::default()
+        };
+        let reads = client.reads.clone();
+        let policies = v3_only(vec![request_scope_policy(
+            "active-practitioner",
+            vec![request_attribute(
+                "practitioner",
+                AccessPolicyAttributeOperationTypes::read(),
+                "Practitioner",
+                "{{%target.generalPractitioner.reference}}",
+            )],
+            vec![permit_when(
+                "%request.resource_type = 'Patient'",
+                "%practitioner.active = true",
+            )],
+            &["practitioner"],
+        )]);
+
+        assert!(
+            evaluate_request_policy(&nurse_with(client), &read_patient("p1"), &policies)
+                .await
+                .is_ok()
+        );
+        assert_eq!(
+            *reads.lock().unwrap(),
+            [
+                (ResourceType::Patient, "p1".to_string()),
+                (ResourceType::Practitioner, "p-9".to_string()),
+            ]
         );
     }
 }
