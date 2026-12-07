@@ -4,7 +4,7 @@ use crate::fhir_client::{
 };
 use haste_fhir_client::request::{FHIRRequest, UpdateRequest};
 use haste_fhir_model::r4::generated::{
-    resources::{AccessPolicyV3, AccessPolicyV3Rule, Resource},
+    resources::{AccessPolicyV2, AccessPolicyV3, AccessPolicyV3Rule, Resource},
     terminology::{Accesspolicyv3rulekind, Accesspolicyv3ruletype, IssueType},
 };
 use haste_fhir_operation_error::OperationOutcomeError;
@@ -65,6 +65,26 @@ async fn prepare<Search: SearchEngine>(
     Ok(())
 }
 
+/// `policy` as the `AccessPolicyV3` the server evaluates in its place
+/// ([`haste_access_control::v2::translate`]), checked and given its manifest as a stored
+/// V3 policy is. A translated policy has no constraint rules, so the search backend is
+/// not asked.
+///
+/// # Errors
+///
+/// The policy does not translate, or its translation breaks a rule or limit of V3. Paths
+/// in the second kind of message are those of the translation.
+pub(crate) fn load_v2(policy: &AccessPolicyV2) -> Result<AccessPolicyV3, OperationOutcomeError> {
+    let mut translated = haste_access_control::v2::translate(policy)?;
+    validate_rules(
+        translated.rule.as_deref().unwrap_or_default(),
+        "AccessPolicyV3",
+    )?;
+    let manifest = references::manifest(&translated)?;
+    translated.manifest = (!manifest.is_empty()).then_some(manifest);
+    Ok(translated)
+}
+
 /// Validates an `AccessPolicyV3` on save and records the attributes each rule needs.
 pub struct AccessPolicyV3Validation;
 
@@ -95,5 +115,57 @@ impl<B: Backend> Middleware<B> for AccessPolicyV3Validation {
             }
             next.run(state, ctx, request).await
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::load_v2;
+    use haste_fhir_model::r4::generated::resources::AccessPolicyV2;
+    use serde_json::Value;
+    use std::path::Path;
+
+    /// Every `AccessPolicyV2` in `value`, at any depth.
+    fn v2_policies(value: &Value, found: &mut Vec<Value>) {
+        match value {
+            Value::Object(object) => {
+                if object.get("resourceType").and_then(Value::as_str) == Some("AccessPolicyV2") {
+                    found.push(value.clone());
+                }
+                object.values().for_each(|value| v2_policies(value, found));
+            }
+            Value::Array(items) => items.iter().for_each(|value| v2_policies(value, found)),
+            _ => {}
+        }
+    }
+
+    /// Every V2 policy the TestScripts write loads as the server evaluates it.
+    #[test]
+    fn every_v2_policy_in_the_testscripts_loads() {
+        let testscripts = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testscripts");
+        let mut loaded = 0;
+        for entry in walkdir::WalkDir::new(&testscripts)
+            .into_iter()
+            .filter_map(Result::ok)
+            .filter(|entry| entry.path().extension().is_some_and(|ext| ext == "json"))
+        {
+            let path = entry.path().display();
+            let json: Value =
+                serde_json::from_str(&std::fs::read_to_string(entry.path()).unwrap()).unwrap();
+            let mut found = Vec::new();
+            v2_policies(&json, &mut found);
+            for policy in found {
+                let policy: AccessPolicyV2 = serde_json::from_value(policy)
+                    .unwrap_or_else(|error| panic!("{path}: {error}"));
+                load_v2(&policy).unwrap_or_else(|error| {
+                    panic!(
+                        "{path}: AccessPolicyV2/{:?} does not load: {error}",
+                        policy.id
+                    )
+                });
+                loaded += 1;
+            }
+        }
+        assert!(loaded > 20, "only {loaded} V2 policies found");
     }
 }

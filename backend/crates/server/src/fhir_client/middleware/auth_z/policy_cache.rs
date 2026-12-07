@@ -9,7 +9,10 @@
 //!
 //! - a principal to the policies its assignments name and the practitioner its
 //!   membership links (`%principal.practitioner`);
-//! - a policy to its current version, or to there being none;
+//! - a policy to its current version, or to there being none. An
+//!   `AccessPolicyV2` is kept as the `AccessPolicyV3` evaluated in its place,
+//!   translated once per version read; one that does not translate, or breaks a
+//!   limit of V3, is logged and kept as none;
 //! - a principal-scope attribute's lookup, its substitutions made, to the
 //!   resources it returned. Principals and policies whose lookups are the same
 //!   share one entry. A change to those resources, a care team the practitioner
@@ -24,13 +27,14 @@
 //!
 //! [`AccessControlConfig::policy_cache_seconds`]: crate::config::AccessControlConfig::policy_cache_seconds
 
+use crate::fhir_client::middleware::custom_models::access_policy_v3::load_v2;
 use haste_access_control::{
     AssignedPolicies,
     v3::{AttributeQuery, AttributeValue},
 };
 use haste_fhir_client::request::{FHIRSearchTypeRequest, SearchRequest};
 use haste_fhir_model::r4::generated::{
-    resources::{AccessPolicyV2, AccessPolicyV3, Resource, ResourceType},
+    resources::{AccessPolicyV3, Resource, ResourceType},
     types::{Meta, Reference},
 };
 use haste_fhir_operation_error::OperationOutcomeError;
@@ -75,10 +79,12 @@ struct PolicyKey {
     id: String,
 }
 
-/// A policy's current version, or that it has none: deleted, or never created.
+/// A policy's current version, or that it has none: deleted, never created, or an
+/// `AccessPolicyV2` that does not load.
 #[derive(Clone)]
 enum CachedPolicy {
-    V2(VersionId, Arc<AccessPolicyV2>),
+    /// An `AccessPolicyV2`, as [`load_v2`] translates it.
+    V2(VersionId, Arc<AccessPolicyV3>),
     V3(VersionId, Arc<AccessPolicyV3>),
     Absent,
 }
@@ -367,7 +373,7 @@ impl<Source: PolicySource> PolicyCache<Source> {
             .read_current(&first.tenant, &first.project, &read_keys)
             .await?
             .into_iter()
-            .filter_map(cached_policy)
+            .filter_map(|resource| cached_policy(&first.tenant, &first.project, resource))
             .collect::<HashMap<_, _>>();
 
         for key in missing {
@@ -491,16 +497,32 @@ fn reference(reference: &Reference) -> Option<&str> {
         .and_then(|reference| reference.value.as_deref())
 }
 
-/// A stored policy, keyed by type and id.
-fn cached_policy(resource: Resource) -> Option<((ResourceType, String), CachedPolicy)> {
+/// A stored policy in `tenant` and `project`, keyed by type and id. An
+/// `AccessPolicyV2` that does not load is logged, and kept as none: it grants nothing.
+fn cached_policy(
+    tenant: &TenantId,
+    project: &ProjectId,
+    resource: Resource,
+) -> Option<((ResourceType, String), CachedPolicy)> {
     match resource {
         Resource::AccessPolicyV2(policy) => {
             let id = policy.id.clone()?;
             let version_id = version_id(policy.meta.as_deref());
-            Some((
-                (ResourceType::AccessPolicyV2, id),
-                CachedPolicy::V2(version_id, Arc::new(policy)),
-            ))
+            let loaded = match load_v2(&policy) {
+                Ok(translated) => CachedPolicy::V2(version_id, Arc::new(translated)),
+                Err(error) => {
+                    tracing::warn!(
+                        tenant = tenant.as_ref(),
+                        project = project.as_ref(),
+                        policy = id,
+                        version = version_id.as_ref(),
+                        %error,
+                        "AccessPolicyV2 does not load as AccessPolicyV3, so it grants nothing"
+                    );
+                    CachedPolicy::Absent
+                }
+            };
+            Some(((ResourceType::AccessPolicyV2, id), loaded))
         }
         Resource::AccessPolicyV3(policy) => {
             let id = policy.id.clone()?;
@@ -528,8 +550,11 @@ fn version_id(meta: Option<&Meta>) -> VersionId {
 mod tests {
     use super::*;
     use haste_fhir_model::r4::generated::{
-        resources::{AccessPolicyV2Assignment, AccessPolicyV3Assignment, CareTeam, Membership},
-        terminology::IssueType,
+        resources::{
+            AccessPolicyV2, AccessPolicyV2Assignment, AccessPolicyV3Assignment, CareTeam,
+            Membership,
+        },
+        terminology::{AccessPolicyv2Engine, IssueType},
         types::{FHIRId, FHIRString},
     };
     use haste_jwt::{AuthorId, UserRole, claims::SubscriptionTier, scopes::Scopes};
@@ -658,6 +683,7 @@ mod tests {
         Resource::AccessPolicyV2(AccessPolicyV2 {
             id: Some(id.to_string()),
             meta: Some(Box::new(meta(version_id))),
+            engine: AccessPolicyv2Engine::full_access(),
             ..Default::default()
         })
     }
@@ -773,6 +799,34 @@ mod tests {
         assert_eq!(resolved.policies.v2.len(), 2);
         assert_eq!(resolved.policies.v3.len(), 1);
         assert_eq!(resolve(&cache, &alice()).await, ["2", "3", "7"]);
+        // Each V2 policy is kept as its translation.
+        let mut ids: Vec<_> = resolved
+            .policies
+            .v2
+            .iter()
+            .filter_map(|policy| policy.id.clone())
+            .collect();
+        ids.sort();
+        assert_eq!(ids, ["AccessPolicyV2/legacy", "AccessPolicyV2/p2"]);
+    }
+
+    /// One the V2 engine refused to evaluate, or that breaks a limit of V3.
+    #[tokio::test]
+    async fn a_v2_policy_that_does_not_load_grants_nothing_and_is_kept_as_such() {
+        let source = FakeSource::default();
+        source.index(ALICE, ResourceType::AccessPolicyV2Assignment, "a2");
+        source.store(v2_assignment("a2", "p2", ALICE));
+        source.store(Resource::AccessPolicyV2(AccessPolicyV2 {
+            id: Some("p2".to_string()),
+            meta: Some(Box::new(meta("2"))),
+            ..Default::default()
+        }));
+        let cache = PolicyCache::with_source(source, LIFETIME);
+
+        assert!(resolve(&cache, &alice()).await.is_empty());
+        assert!(resolve(&cache, &alice()).await.is_empty());
+        // The assignment and the policy, read once.
+        assert_eq!(cache.source.reads(), 2);
     }
 
     #[tokio::test]
