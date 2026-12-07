@@ -369,13 +369,12 @@ impl<'p> Reach<'_, 'p> {
                 return false;
             };
             let known = self.known.iter().find(|(known, _)| *known == rule_path);
-            let passes = match known {
-                Some((_, passes)) => *passes,
-                None => {
-                    let passes = self.passes(rule).await;
-                    self.known.push((rule_path, passes));
-                    passes
-                }
+            let passes = if let Some((_, passes)) = known {
+                *passes
+            } else {
+                let passes = self.passes(rule).await;
+                self.known.push((rule_path, passes));
+                passes
             };
             if !passes {
                 return false;
