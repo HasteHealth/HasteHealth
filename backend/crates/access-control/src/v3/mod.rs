@@ -215,6 +215,23 @@ pub async fn evaluate_set<'p>(
     (decision, obligations)
 }
 
+/// Evaluates policies that combine the way `AccessPolicyV2` policies did: the first that
+/// permits grants the request, and a policy that denies or is indeterminate decides
+/// nothing. The policies after a permit are not evaluated. A result of not applicable
+/// means none permitted.
+pub async fn evaluate_any<'p>(
+    environment: &Environment<'_>,
+    policies: impl IntoIterator<Item = &'p AccessPolicyV3>,
+) -> Evaluation<'p> {
+    for policy in policies {
+        let evaluation = evaluate_with(environment, policy).await;
+        if evaluation.0 == Decision::Permit {
+            return evaluation;
+        }
+    }
+    (Decision::NotApplicable, Vec::new())
+}
+
 /// The fields of `%principal` that are not attributes.
 const PRINCIPAL_FIELDS: &[&str] = &["user", "practitioner"];
 

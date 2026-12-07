@@ -9,7 +9,7 @@ use crate::fhir_client::{
 };
 use haste_access_control::{
     AssignedPolicies,
-    context::{PolicyContext, PolicyEnvironment, UserInfo},
+    context::{PolicyContext, PolicyEnvironment},
     v3::{self, Decision},
 };
 use haste_fhir_client::{
@@ -17,7 +17,7 @@ use haste_fhir_client::{
     request::{FHIRReadRequest, FHIRRequest},
 };
 use haste_fhir_model::r4::generated::resources::{
-    AccessPolicyV3, AccessPolicyV3RuleObligation, BundleEntry, Resource,
+    AccessPolicyV3RuleObligation, BundleEntry, Resource,
 };
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_jwt::{ProjectId, TenantId, UserRole, VersionId};
@@ -32,7 +32,6 @@ struct IncludeAuthContext<
     system_ctx: Arc<ServerCTX<Client>>,
     tenant: TenantId,
     project: ProjectId,
-    user_info: Arc<UserInfo>,
     /// The caller as `AccessPolicyV3` expressions see it, `%principal`.
     principal: v3::Principal,
 }
@@ -71,12 +70,7 @@ async fn evaluate_request_policy_on<
         PolicyContext::new(
             auth.client.clone(),
             auth.system_ctx.clone(),
-            PolicyEnvironment::new(
-                auth.tenant.clone(),
-                auth.project.clone(),
-                request.clone(),
-                auth.user_info.clone(),
-            ),
+            PolicyEnvironment::new(auth.tenant.clone(), auth.project.clone(), request.clone()),
         ),
         &auth.principal,
         policies,
@@ -198,9 +192,8 @@ impl<B: Backend> RequestPolicy<B> {
             ctx.client.clone(),
             ctx.rate_limit.clone(),
         ));
-        let user_id = ctx.user.claims.user_id.as_ref().to_string();
         let mut principal = v3::Principal {
-            user: user_id.clone(),
+            user: ctx.user.claims.user_id.as_ref().to_string(),
             practitioner: resolved.practitioner,
             attributes: v3::AttributeValues::default(),
         };
@@ -209,7 +202,7 @@ impl<B: Backend> RequestPolicy<B> {
             ctx.client.as_ref(),
             &system_ctx,
             &principal,
-            &resolved.policies.v3,
+            &resolved.policies,
         )
         .await;
 
@@ -218,7 +211,6 @@ impl<B: Backend> RequestPolicy<B> {
             system_ctx,
             tenant: ctx.tenant.clone(),
             project: ctx.project.clone(),
-            user_info: Arc::new(UserInfo { id: user_id }),
             principal,
         };
 
@@ -230,16 +222,17 @@ impl<B: Backend> RequestPolicy<B> {
     }
 }
 
-/// The principal-scope attributes `policies` reference, for `principal`: kept
-/// in `cache`, or looked up through `client` as `system_ctx`, the system in the
-/// request's project, and kept. An attribute whose lookup fails is left without
-/// a value, which makes the rules that read it indeterminate.
+/// The principal-scope attributes `policies` reference, V3 and translated V2
+/// alike, for `principal`: kept in `cache`, or looked up through `client` as
+/// `system_ctx`, the system in the request's project, and kept. An attribute
+/// whose lookup fails is left without a value, which makes the rules that read
+/// it indeterminate.
 async fn principal_attributes<Source, Client>(
     cache: &PolicyCache<Source>,
     client: &Client,
     system_ctx: &Arc<ServerCTX<Client>>,
     principal: &v3::Principal,
-    policies: &[Arc<AccessPolicyV3>],
+    policies: &AssignedPolicies,
 ) -> v3::AttributeValues
 where
     Source: PolicySource,
@@ -259,7 +252,7 @@ where
     };
     v3::principal_attributes(
         principal,
-        policies.iter().map(AsRef::as_ref),
+        policies.v3.iter().chain(&policies.v2).map(AsRef::as_ref),
         kept_or_looked_up,
     )
     .await
@@ -314,7 +307,8 @@ impl<B: Backend> Middleware<B> for AccessControl {
 mod tests {
     use super::*;
     use crate::auth_n::middleware::jwt::User;
-    use haste_fhir_client::request::FHIRCreateRequest;
+    use crate::fhir_client::middleware::custom_models::access_policy_v3::load_v2;
+    use haste_fhir_client::request::{DeleteRequest, FHIRCreateRequest, FHIRDeleteInstanceRequest};
     use haste_fhir_client::{
         request::{FHIRRequest, FHIRResponse, FHIRSearchTypeRequest, SearchRequest},
         url::{ParsedParameter, ParsedParameters},
@@ -329,10 +323,10 @@ mod tests {
             Encounter, Observation, Parameters, Patient, Practitioner, ResourceType,
         },
         terminology::{
-            AccessPolicyAttributeOperationTypes, AccessPolicyv2Engine,
+            AccessPolicyAttributeOperationTypes, AccessPolicyRuleEffect, AccessPolicyv2Engine,
             Accesspolicyv3attributescope, Accesspolicyv3combining, Accesspolicyv3obligation,
-            Accesspolicyv3rulekind, Accesspolicyv3ruletype, IssueType, ObservationStatus,
-            SearchEntryMode,
+            Accesspolicyv3rulekind, Accesspolicyv3ruletype, BoundCode, IssueType,
+            ObservationStatus, SearchEntryMode,
         },
         types::{
             CodeableConcept, Expression, FHIRBoolean, FHIRCode, FHIRId, FHIRString, Reference,
@@ -673,9 +667,6 @@ mod tests {
             system_ctx,
             tenant,
             project,
-            user_info: Arc::new(UserInfo {
-                id: user_id.to_string(),
-            }),
             principal: v3::Principal {
                 user: user_id.to_string(),
                 ..Default::default()
@@ -683,9 +674,14 @@ mod tests {
         }
     }
 
+    /// `policy` as the server loads it.
+    fn v2(policy: &AccessPolicyV2) -> Arc<AccessPolicyV3> {
+        Arc::new(load_v2(policy).unwrap())
+    }
+
     fn v2_only(policy: AccessPolicyV2) -> AssignedPolicies {
         AssignedPolicies {
-            v2: vec![Arc::new(policy)],
+            v2: vec![v2(&policy)],
             ..Default::default()
         }
     }
@@ -917,7 +913,7 @@ mod tests {
     #[tokio::test]
     async fn a_v3_deny_wins_over_a_v2_permit() {
         let policy = request_policy(AssignedPolicies {
-            v2: vec![Arc::new(full_access())],
+            v2: vec![v2(&full_access())],
             v3: vec![Arc::new(guardrail())],
         });
 
@@ -1013,7 +1009,7 @@ mod tests {
             ..Default::default()
         };
         let policy = request_policy(AssignedPolicies {
-            v2: vec![Arc::new(read_only)],
+            v2: vec![v2(&read_only)],
             v3: vec![Arc::new(guardrail())],
         });
 
@@ -1024,6 +1020,103 @@ mod tests {
                 .is_ok()
         );
         assert!(policy.check(&create_observation()).await.is_err());
+    }
+
+    fn v2_rule(effect: BoundCode<AccessPolicyRuleEffect>, condition: &str) -> AccessPolicyV2Rule {
+        AccessPolicyV2Rule {
+            name: Box::new(FHIRString::from("r".to_string())),
+            effect: Some(effect),
+            condition: Some(AccessPolicyV2RuleCondition {
+                expression: text_fhirpath(condition),
+            }),
+            ..Default::default()
+        }
+    }
+
+    fn rule_engine(id: &str, rules: Vec<AccessPolicyV2Rule>) -> AccessPolicyV2 {
+        AccessPolicyV2 {
+            id: Some(id.to_string()),
+            name: Box::new(FHIRString::from(id.to_string())),
+            engine: AccessPolicyv2Engine::rule_engine(),
+            rule: Some(rules),
+            ..Default::default()
+        }
+    }
+
+    /// Among V2 policies a deny decides nothing for the others, as before the
+    /// shim; a deny rule whose condition is false no longer permits.
+    #[tokio::test]
+    async fn a_v2_deny_decides_nothing_for_another_v2_policy() {
+        let no_deletes = || {
+            rule_engine(
+                "no-deletes",
+                vec![v2_rule(
+                    AccessPolicyRuleEffect::deny(),
+                    "%request.type = 'delete'",
+                )],
+            )
+        };
+        let delete = FHIRRequest::Delete(DeleteRequest::Instance(FHIRDeleteInstanceRequest {
+            resource_type: ResourceType::Patient,
+            id: "p".to_string(),
+        }));
+
+        let alone = request_policy(v2_only(no_deletes()));
+        assert!(alone.check(&read(ResourceType::Patient)).await.is_err());
+        assert!(alone.check(&delete).await.is_err());
+
+        let beside_full_access = request_policy(AssignedPolicies {
+            v2: vec![v2(&no_deletes()), v2(&full_access())],
+            ..Default::default()
+        });
+        assert!(beside_full_access.check(&delete).await.is_ok());
+    }
+
+    /// A V2 attribute about the caller alone is principal scope: looked up for
+    /// any request, a search too, and kept.
+    #[tokio::test]
+    async fn a_v2_attribute_about_the_caller_is_looked_up_for_a_search() {
+        let client = finding(vec![care_team("ct-1", "Patient/a")]);
+        let searches = client.searches.clone();
+        let mut auth = member_auth_with(client, "nurse-user");
+        let mut policy = rule_engine(
+            "teams",
+            vec![v2_rule(
+                AccessPolicyRuleEffect::permit(),
+                "%teams.entry.resource.where(subject.reference = 'Patient/a').exists()",
+            )],
+        );
+        policy.attribute = Some(vec![AccessPolicyV2Attribute {
+            attributeId: Box::new(FHIRId::from("teams".to_string())),
+            operation: Some(AccessPolicyV2AttributeOperation {
+                type_: AccessPolicyAttributeOperationTypes::search_type(),
+                path: Some(text_fhirpath("'CareTeam'")),
+                params: Some(text_fhirpath("'participant=' + %user.id")),
+            }),
+        }]);
+        let policies = v2_only(policy);
+        let cache = PolicyCache::with_source(NoPolicies, Duration::from_secs(60));
+        auth.principal.attributes = principal_attributes(
+            &cache,
+            auth.client.as_ref(),
+            &auth.system_ctx,
+            &auth.principal,
+            &policies,
+        )
+        .await;
+
+        let search = FHIRRequest::Search(SearchRequest::Type(FHIRSearchTypeRequest {
+            resource_type: ResourceType::Patient,
+            parameters: ParsedParameters::try_from("name=a").unwrap(),
+        }));
+        assert!(
+            evaluate_request_policy(&auth, &search, &policies)
+                .await
+                .is_ok()
+        );
+        let searches = searches.lock().unwrap();
+        assert_eq!(searches.len(), 1);
+        assert_eq!(values(&searches[0], "participant"), ["nurse-user"]);
     }
 
     /// Finds no policies: the tests below hand theirs in.
@@ -1141,7 +1234,10 @@ mod tests {
             auth.client.as_ref(),
             &auth.system_ctx,
             principal,
-            policies,
+            &AssignedPolicies {
+                v3: policies.to_vec(),
+                ..Default::default()
+            },
         )
         .await
     }

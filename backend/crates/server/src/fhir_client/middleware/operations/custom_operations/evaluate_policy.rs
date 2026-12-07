@@ -1,12 +1,13 @@
 use crate::fhir_client::{
     ServerCTX,
     batch_transaction_processing::bundle_entry_to_fhir_request,
-    middleware::{Backend, operations::ServerOperationContext},
+    middleware::{
+        Backend, custom_models::access_policy_v3::load_v2, operations::ServerOperationContext,
+    },
 };
 use haste_access_control::{
-    context::{PermissionLevel, PolicyContext, PolicyEnvironment, UserInfo},
     request_reflection::{Channel, RequestReflection},
-    v3,
+    v3::{self, Decision},
 };
 use haste_fhir_client::request::{FHIRRequest, InvocationRequest};
 use haste_fhir_generated_ops::generated::HasteHealthEvaluatePolicy;
@@ -85,35 +86,54 @@ fn outcome(message: String) -> HasteHealthEvaluatePolicy::Output {
     }
 }
 
+/// `policy`'s decision as the server makes it: the `AccessPolicyV3` it loads as,
+/// with the attributes it reads looked up as the system in the project. The answer
+/// is worded as before, which the admin app's checks read.
+///
+/// # Errors
+///
+/// The policy does not load, so it grants nothing.
 async fn evaluate_v2<B: Backend>(
     context: &ServerOperationContext<B>,
     tenant: TenantId,
     project: ProjectId,
-    policy: AccessPolicyV2,
+    policy: &AccessPolicyV2,
     request: FHIRRequest,
     user_id: String,
 ) -> Result<String, OperationOutcomeError> {
-    // Use System context for policy evaluation.
+    let policy = load_v2(policy)?;
     let system_ctx = Arc::new(ServerCTX::system(
-        tenant.clone(),
-        project.clone(),
+        tenant,
+        project,
         context.ctx.client.clone(),
         context.ctx.rate_limit.clone(),
     ));
-    let environment =
-        PolicyEnvironment::new(tenant, project, request, Arc::new(UserInfo { id: user_id }));
-    let result = haste_access_control::evaluate_policy(
-        Arc::new(PolicyContext::new(
-            context.ctx.client.clone(),
-            system_ctx,
-            environment,
-        )),
-        Arc::new(policy),
-    )
-    .await?;
+    let client = context.ctx.client.as_ref();
 
-    Ok(match result {
-        PermissionLevel::Allow => "Policy approved user access.",
+    let mut principal = v3::Principal {
+        user: user_id,
+        ..Default::default()
+    };
+    principal.attributes = v3::principal_attributes(&principal, [&policy], |query| {
+        let system_ctx = system_ctx.clone();
+        async move {
+            v3::run_attribute_query(client, system_ctx, &query, v3::Limits::PRINCIPAL)
+                .await
+                .map(Arc::new)
+        }
+    })
+    .await;
+    let request = RequestReflection::new(request, Channel::Rest);
+    let request_attributes =
+        v3::request_attributes(client, system_ctx, &request, &principal, [&policy], None).await;
+    let environment = v3::Environment {
+        request: &request,
+        principal: &principal,
+        request_attributes: &request_attributes,
+    };
+
+    Ok(match v3::evaluate(&environment, &policy).await.0 {
+        Decision::Permit => "Policy approved user access.",
         _ => "Policy denied user access.",
     }
     .to_string())
@@ -202,7 +222,7 @@ pub fn evaluate_policy_op<B: Backend>() -> OperationExecutor<
 
                     let message = match policy {
                         Some(Resource::AccessPolicyV2(policy)) => {
-                            evaluate_v2(&context, tenant, project, policy, fhir_request, user_id)
+                            evaluate_v2(&context, tenant, project, &policy, fhir_request, user_id)
                                 .await?
                         }
                         Some(Resource::AccessPolicyV3(policy)) => {
