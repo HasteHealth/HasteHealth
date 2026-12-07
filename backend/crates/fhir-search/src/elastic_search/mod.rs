@@ -1,6 +1,6 @@
 use crate::{
-    IndexFailure, IndexOutcome, IndexResource, ParameterLevel, ResolvedParameter, SearchEngine,
-    SearchOptions, SearchParameterResolve, SearchReturn,
+    AnyOf, IndexFailure, IndexOutcome, IndexResource, ParameterLevel, ResolvedParameter,
+    SearchEngine, SearchOptions, SearchParameterResolve, SearchReturn,
     indexing_conversion::{self, DynamicParameterEntry, InsertableIndex},
 };
 use bytes::{Bytes, BytesMut};
@@ -745,6 +745,23 @@ impl<SearchParameterResolver: SearchParameterResolve> SearchEngine
             project,
             search_request,
             options.as_ref(),
+        )
+        .await
+    }
+
+    async fn check_filter(
+        &self,
+        tenant: &TenantId,
+        project: &ProjectId,
+        resource_type: &ResourceType,
+        filter: &AnyOf,
+    ) -> Result<(), OperationOutcomeError> {
+        search::check_filter(
+            &self.parameter_resolver,
+            tenant,
+            project,
+            resource_type,
+            filter,
         )
         .await
     }

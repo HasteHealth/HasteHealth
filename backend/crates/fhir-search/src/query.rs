@@ -3,7 +3,7 @@
 
 pub mod value;
 
-use crate::{DEFAULT_COUNT, MAX_COUNT, SearchOptions};
+use crate::{DEFAULT_COUNT, MAX_COUNT, ResolvedParameter, SearchOptions};
 use haste_fhir_client::{
     request::SearchRequest,
     url::{Parameter, ParsedParameter},
@@ -51,6 +51,26 @@ impl QueryBuildError {
     #[must_use]
     pub fn unsupported_modifier(code: &str) -> Self {
         QueryBuildError::UnsupportedModifier(code.to_string())
+    }
+}
+
+/// Refuses `parameter`, searched as `name`, when it has no expression. Nothing
+/// is indexed for such a parameter, so a search on it matches nothing; a
+/// filter checked before it is kept must be refused instead.
+///
+/// # Errors
+///
+/// The parameter has no expression.
+pub fn require_expression(
+    name: &str,
+    parameter: &ResolvedParameter,
+) -> Result<(), QueryBuildError> {
+    let expression = parameter.search_parameter.expression.as_ref();
+    match expression.and_then(|expression| expression.value.as_deref()) {
+        Some(_) => Ok(()),
+        None => Err(QueryBuildError::UnsupportedParameter(format!(
+            "'{name}' has no expression, so nothing is indexed for it"
+        ))),
     }
 }
 

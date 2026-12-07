@@ -4,7 +4,10 @@ use std::{
 };
 
 use haste_fhir_client::request::SearchRequest;
-use haste_fhir_model::r4::generated::{resources::Resource, terminology::IssueType};
+use haste_fhir_model::r4::generated::{
+    resources::{Resource, ResourceType},
+    terminology::IssueType,
+};
 use haste_fhir_operation_error::{OperationOutcomeError, derive::OperationOutcomeError};
 use haste_fhirpath::FPEngine;
 use haste_jwt::{ProjectId, TenantId};
@@ -16,8 +19,8 @@ use sqlx::{
 
 use crate::search_parameter_cardinality;
 use crate::{
-    IndexOutcome, IndexResource, ParameterLevel, ResolvedParameter, SearchEngine, SearchOptions,
-    SearchParameterResolve, SearchReturn,
+    AnyOf, IndexOutcome, IndexResource, ParameterLevel, ResolvedParameter, SearchEngine,
+    SearchOptions, SearchParameterResolve, SearchReturn,
     elastic_search::is_mapped_search_parameter_type,
     indexing_conversion::{self, InsertableIndex},
     memory::R4_SEARCH_PARAMETERS_INDEX,
@@ -250,6 +253,25 @@ impl<SearchParameterResolver: SearchParameterResolve> SearchEngine
             options.as_ref(),
         )
         .await
+    }
+
+    async fn check_filter(
+        &self,
+        tenant: &TenantId,
+        project: &ProjectId,
+        resource_type: &ResourceType,
+        filter: &AnyOf,
+    ) -> Result<(), OperationOutcomeError> {
+        search::plan_filter(
+            &self.parameter_resolver,
+            &self.schema_registry,
+            tenant,
+            project,
+            resource_type,
+            filter,
+        )
+        .await
+        .map(drop)
     }
 
     async fn index(

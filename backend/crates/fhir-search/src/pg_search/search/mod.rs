@@ -19,7 +19,9 @@ use crate::{
             shared_table_for, shared_table_name,
         },
     },
-    query::{QueryBuildError, max_count, parse_u64, type_filter, value::Values},
+    query::{
+        QueryBuildError, max_count, parse_u64, require_expression, type_filter, value::Values,
+    },
 };
 
 use clauses::{
@@ -77,6 +79,10 @@ struct SearchScope<'a, ParameterResolver> {
     tenant: &'a TenantId,
     project: &'a ProjectId,
     resource_type: Option<&'a ResourceType>,
+    /// Refuse a parameter without an expression, which nothing is indexed for.
+    /// A search lets one match nothing; a filter checked before it is kept
+    /// must not.
+    indexed_only: bool,
 }
 
 /// The statements one search runs, sharing one bind list.
@@ -126,6 +132,7 @@ pub async fn execute_search<ParameterResolver: SearchParameterResolve>(
         tenant,
         project,
         resource_type,
+        indexed_only: false,
     };
 
     let mut where_clauses = Vec::new();
@@ -252,11 +259,43 @@ async fn resolve_parameter<ParameterResolver: SearchParameterResolve>(
     resource_type: Option<&ResourceType>,
     name: &str,
 ) -> Result<ResolvedParameter, OperationOutcomeError> {
-    Ok(scope
+    let parameter = scope
         .parameter_resolver
         .by_name(scope.tenant, scope.project, resource_type, name)
         .await?
-        .ok_or_else(|| QueryBuildError::MissingParameter(name.to_string()))?)
+        .ok_or_else(|| QueryBuildError::MissingParameter(name.to_string()))?;
+    if scope.indexed_only {
+        require_expression(name, &parameter)?;
+    }
+    Ok(parameter)
+}
+
+/// The condition `filter` adds to a search of `resource_type`, built as a
+/// search builds it but not run. [`SearchEngine::check_filter`] plans a filter
+/// this way to check it.
+///
+/// Stricter than a search in one way: a parameter without an expression is
+/// refused, since nothing is indexed for it and it would match no row.
+///
+/// [`SearchEngine::check_filter`]: crate::SearchEngine::check_filter
+pub(super) async fn plan_filter<ParameterResolver: SearchParameterResolve>(
+    parameter_resolver: &Arc<ParameterResolver>,
+    registry: &SchemaRegistry,
+    tenant: &TenantId,
+    project: &ProjectId,
+    resource_type: &ResourceType,
+    filter: &AnyOf,
+) -> Result<SqlClause, OperationOutcomeError> {
+    let scope = SearchScope {
+        parameter_resolver,
+        registry,
+        schema: registry.schemas.get(resource_type.as_ref()),
+        tenant,
+        project,
+        resource_type: Some(resource_type),
+        indexed_only: true,
+    };
+    any_of_clause(&scope, filter).await
 }
 
 async fn resource_clause<ParameterResolver: SearchParameterResolve>(
@@ -1012,5 +1051,145 @@ mod tests {
     fn a_page_past_the_end_caps_the_estimate() {
         assert_eq!(refine_estimate(5_000, 0, 200, 20), 200);
         assert_eq!(refine_estimate(150, 0, 200, 20), 150);
+    }
+
+    /// `query`'s parameters as one branch.
+    fn filter(query: &str) -> AnyOf {
+        let parameters = ParsedParameters::try_from(query)
+            .expect("parses")
+            .owned_parameters()
+            .into_iter()
+            .map(|parameter| match parameter {
+                ParsedParameter::Resource(parameter) | ParsedParameter::Result(parameter) => {
+                    parameter
+                }
+            })
+            .collect();
+        AnyOf(vec![crate::AllOf(parameters)])
+    }
+
+    /// `query` planned as a filter on `resource_type`, over the system's own
+    /// search parameters.
+    async fn plan(
+        resource_type: ResourceType,
+        query: &str,
+    ) -> Result<SqlClause, OperationOutcomeError> {
+        plan_filter(
+            &crate::memory::R4_SEARCH_PARAMETERS_INDEX,
+            &crate::pg_search::R4_SCHEMA_REGISTRY,
+            &TenantId::System,
+            &ProjectId::System,
+            &resource_type,
+            &filter(query),
+        )
+        .await
+    }
+
+    async fn planned(resource_type: ResourceType, query: &str) -> SqlClause {
+        plan(resource_type, query)
+            .await
+            .unwrap_or_else(|error| panic!("{query} plans: {error}"))
+    }
+
+    #[tokio::test]
+    async fn a_filter_plans_to_the_clauses_a_search_uses() {
+        // A chain is a correlated EXISTS on the referenced row's type table;
+        // :not excludes the rows holding the token.
+        let restricted = planned(
+            ResourceType::Observation,
+            "patient:Patient.organization=Organization/o-1&_security:not=R",
+        )
+        .await;
+        assert!(
+            restricted
+                .sql
+                .starts_with("((EXISTS (SELECT 1 FROM r4_resource_idx c0 JOIN r4_patient_idx ct0")
+        );
+        assert!(
+            restricted
+                .sql
+                .contains(r#"ct0."organization_type" = $2 AND ct0."organization_id" = $3"#)
+        );
+        assert!(
+            restricted
+                .sql
+                .contains(" AND NOT EXISTS (SELECT 1 FROM r4_param_token_idx v")
+        );
+        assert_eq!(
+            highest_placeholder(&restricted.sql),
+            restricted.params.len()
+        );
+
+        let encounters = planned(ResourceType::Encounter, "participant=Practitioner/p-1").await;
+        assert_eq!(
+            encounters.sql,
+            "(EXISTS (SELECT 1 FROM r4_param_reference_idx v WHERE v.res_key = sr.res_key \
+             AND v.param_identity = $1 AND ((v.target_resource_type = $2 AND v.target_id = $3))))"
+        );
+
+        let members = planned(ResourceType::Patient, "_id=a,b").await;
+        assert_eq!(
+            members.sql,
+            r#"((sr."resource_id" = $1 OR sr."resource_id" = $2))"#
+        );
+        assert_eq!(members.params.len(), 2);
+
+        let listed = planned(ResourceType::Patient, "_list=l-1").await;
+        assert!(
+            listed
+                .sql
+                .starts_with("(EXISTS (SELECT 1 FROM r4_resource_idx l")
+        );
+    }
+
+    #[tokio::test]
+    async fn a_filter_the_planner_cannot_index_is_refused() {
+        for (resource_type, query) in [
+            // Not a parameter of the type.
+            (ResourceType::Patient, "nope=1"),
+            // No expression, so nothing is indexed.
+            (ResourceType::Patient, "_text=x"),
+            (ResourceType::Patient, "_content=x"),
+            // Modifiers the planner does not search.
+            (ResourceType::Observation, "code:in=http://example.org/vs"),
+            (ResourceType::Observation, "code:below=http://loinc.org|1"),
+            (ResourceType::Patient, "name:text=x"),
+            (ResourceType::Patient, "general-practitioner:identifier=x|1"),
+            // Chains over a non-reference, or past the depth limit.
+            (ResourceType::Patient, "name.family=x"),
+            (
+                ResourceType::Observation,
+                "subject:Patient.organization.partof.partof.name=x",
+            ),
+            // Types with no table.
+            (ResourceType::Location, "near=1|2|3|km"),
+            (ResourceType::Observation, "code-value-quantity=x$1"),
+            // A value the planner cannot read.
+            (ResourceType::Patient, "_list=$current-allergies"),
+        ] {
+            assert!(
+                plan(resource_type, query).await.is_err(),
+                "{query} is refused"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn a_search_still_reads_a_parameter_without_an_expression() {
+        let registry = registry().await;
+        let scope = SearchScope {
+            parameter_resolver: &crate::memory::R4_SEARCH_PARAMETERS_INDEX,
+            registry: &registry,
+            schema: registry.schemas.get("Patient"),
+            tenant: &TenantId::System,
+            project: &ProjectId::System,
+            resource_type: Some(&ResourceType::Patient),
+            indexed_only: false,
+        };
+        assert!(
+            resolve_parameter(&scope, Some(&ResourceType::Patient), "_text")
+                .await
+                .is_ok()
+        );
     }
 }
