@@ -889,6 +889,7 @@ fn bind_params<'q>(sql: &'q str, params: &'q [SqlParam]) -> PgQuery<'q> {
         sqlx::query(AssertSqlSafe(sql)),
         |query, param| match param {
             SqlParam::Text(v) => query.bind(v.as_str()),
+            SqlParam::TextArray(v) => query.bind(v.as_slice()),
             SqlParam::Int64(v) => query.bind(*v),
             SqlParam::Float64(v) => query.bind(*v),
         },
@@ -1233,12 +1234,10 @@ mod tests {
              AND v.param_identity = $1 AND ((v.target_resource_type = $2 AND v.target_id = $3))))"
         );
 
+        // Several values are one array bind.
         let members = planned(ResourceType::Patient, "_id=a,b").await;
-        assert_eq!(
-            members.sql,
-            r#"((sr."resource_id" = $1 OR sr."resource_id" = $2))"#
-        );
-        assert_eq!(members.params.len(), 2);
+        assert_eq!(members.sql, r#"((sr."resource_id" = ANY($1::text[])))"#);
+        assert_eq!(members.params.len(), 1);
 
         let listed = planned(ResourceType::Patient, "_list=l-1").await;
         assert!(
@@ -1435,5 +1434,40 @@ mod tests {
                 .await
                 .is_ok()
         );
+    }
+
+    /// A large set of values (a constraint over a principal's thousands of
+    /// patients) is one array bind per type, not one bind per value.
+    #[tokio::test]
+    async fn a_large_set_of_values_is_one_array_bind_per_type() {
+        let mixed = planned(
+            ResourceType::Observation,
+            "subject=Patient/a,Patient/b,Group/g,c,d",
+        )
+        .await;
+        assert_eq!(mixed.sql.matches("ANY(").count(), 2, "{}", mixed.sql);
+        assert_eq!(highest_placeholder(&mixed.sql), mixed.params.len());
+        assert!(
+            mixed
+                .params
+                .iter()
+                .any(|param| matches!(param, SqlParam::TextArray(ids) if ids == &["a", "b"]))
+        );
+
+        let patients = (0..10_000)
+            .map(|n| format!("Patient/p-{n}"))
+            .collect::<Vec<_>>()
+            .join(",");
+        let large = planned(ResourceType::Observation, &format!("subject={patients}")).await;
+        assert!(large.params.len() <= 4, "{} binds", large.params.len());
+        assert_eq!(highest_placeholder(&large.sql), large.params.len());
+
+        let codes = planned(
+            ResourceType::Observation,
+            "code=http://loinc.org|1,http://loinc.org|2,http://snomed.info/sct|3,4",
+        )
+        .await;
+        assert_eq!(codes.sql.matches("ANY(").count(), 1, "{}", codes.sql);
+        assert_eq!(highest_placeholder(&codes.sql), codes.params.len());
     }
 }

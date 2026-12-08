@@ -72,6 +72,8 @@ pub struct SqlClause {
 #[derive(Debug, Clone)]
 pub enum SqlParam {
     Text(String),
+    /// Bound as `text[]`: the values of an `= ANY($n::text[])`.
+    TextArray(Vec<String>),
     Int64(i64),
     Float64(f64),
 }
@@ -332,6 +334,30 @@ pub(super) fn equals(
         Some(value) => {
             let (params, i) = bind(params, [SqlParam::Text(value.to_string())]);
             (params, Some(format!("{column} = ${i}")))
+        }
+    }
+}
+
+/// `column` equal to one of `values`: `= $n` for one, and for several
+/// `= ANY($n::text[])`, one bind however many there are, so a large set (a
+/// constraint over a principal's thousands of patients, say) is neither
+/// thousands of binds nor a predicate the planner must read term by term.
+/// `None` for no values.
+pub(super) fn equals_any(
+    params: Vec<SqlParam>,
+    column: &str,
+    mut values: Vec<String>,
+) -> (Vec<SqlParam>, Option<String>) {
+    match values.len() {
+        0 => (params, None),
+        1 => {
+            let value = values.remove(0);
+            let (params, i) = bind(params, [SqlParam::Text(value)]);
+            (params, Some(format!("{column} = ${i}")))
+        }
+        _ => {
+            let (params, i) = bind(params, [SqlParam::TextArray(values)]);
+            (params, Some(format!("{column} = ANY(${i}::text[])")))
         }
     }
 }

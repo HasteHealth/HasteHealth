@@ -1020,4 +1020,35 @@ mod tests {
         assert!(scoped("_text=x").await.is_ok());
         assert!(scoped("patient=Patient/a").await.is_ok());
     }
+
+    /// A large set of values is one `terms` query per type, not one nested
+    /// query per value, which would pass the limit on clauses in a query.
+    #[test]
+    fn a_large_set_of_values_is_one_terms_query_per_type() {
+        let patients: Vec<String> = (0..10_000).map(|n| format!("Patient/p-{n}")).collect();
+        let values: Vec<&str> = patients.iter().map(String::as_str).collect();
+        let query = clause(ParameterLevel::System, "reference", None, &values);
+        let text = query.to_string();
+        assert_eq!(text.matches("\"nested\"").count(), 1, "one nested query");
+        assert_eq!(text.matches("\"terms\"").count(), 1, "one terms query");
+
+        let mixed = clause(
+            ParameterLevel::System,
+            "reference",
+            None,
+            &["Patient/a", "Patient/b", "Group/g", "c"],
+        );
+        let text = mixed.to_string();
+        // The untyped id, the Patients and the Group.
+        assert_eq!(text.matches("\"nested\"").count(), 3, "{text}");
+        assert_eq!(text.matches("\"terms\"").count(), 1, "{text}");
+
+        let codes = clause(
+            ParameterLevel::System,
+            "token",
+            None,
+            &["http://loinc.org|1", "http://loinc.org|2", "x"],
+        );
+        assert_eq!(codes.to_string().matches("\"terms\"").count(), 1, "{codes}");
+    }
 }
