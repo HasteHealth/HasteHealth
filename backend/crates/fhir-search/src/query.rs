@@ -74,6 +74,19 @@ pub fn require_expression(
     }
 }
 
+/// What a search answers when a filter the server added on the caller's behalf
+/// (an access policy's constraint, a scope's filter) is one this backend cannot
+/// apply as written: the search is refused rather than run without it or with
+/// something else in its place. Why is logged, not answered, since it describes
+/// the caller's access policy.
+pub(crate) fn unapplied_filter(error: &OperationOutcomeError) -> OperationOutcomeError {
+    tracing::warn!(%error, "a search filter added on the caller's behalf cannot be applied");
+    OperationOutcomeError::error(
+        IssueType::forbidden(),
+        "An access restriction on this search cannot be applied by the search backend.".to_string(),
+    )
+}
+
 /// The page size `options` allows: its limit, or the default.
 ///
 /// # Errors
