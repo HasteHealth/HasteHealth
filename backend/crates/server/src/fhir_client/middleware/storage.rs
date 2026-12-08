@@ -9,7 +9,7 @@ use crate::{
         compartment::process_compartment_request,
         middleware::{
             Backend, Handler, Output,
-            auth_z::{granular_scope, patient_scope, rows},
+            auth_z::{forbidden, granular_scope, patient_scope, rows},
             search_includes,
         },
     },
@@ -324,6 +324,38 @@ pub fn to_bundle(
     }
 }
 
+/// Refuses a write unless the caller's access policies let a search reach
+/// `resource` ([`ServerCTX::rows`]): the version stored before it, and the one
+/// it would store. A caller can then neither change what they could not find
+/// nor move a resource out of, or into, what they can.
+async fn writable<B: Backend>(
+    ctx: &ServerCTX<B>,
+    resource: &Resource,
+) -> Result<(), OperationOutcomeError> {
+    if rows::reaches(&ctx.rows, resource).await {
+        Ok(())
+    } else {
+        Err(forbidden(
+            "An access policy's constraints do not let you write this resource.",
+        ))
+    }
+}
+
+/// [`writable`] for `resource` as it would be stored under `id`: a body may
+/// leave its id to the URL.
+async fn writable_as<B: Backend>(
+    ctx: &ServerCTX<B>,
+    resource: &Resource,
+    id: &str,
+) -> Result<(), OperationOutcomeError> {
+    if ctx.rows.is_empty() || resource.id().as_deref() == Some(id) {
+        return writable(ctx, resource).await;
+    }
+    let mut stored = resource.clone();
+    haste_repository::utilities::set_resource_id(&mut stored, Some(id.to_string()))?;
+    writable(ctx, &stored).await
+}
+
 /// Deletes every match of `search`, each as its own instance delete through
 /// the client so it gets its lane's checks and sync hooks. The deletes commit
 /// together: in the lane's transaction when it opened one, else in one here.
@@ -410,6 +442,7 @@ impl<B: Backend> Handler<B> for Storage {
         Box::pin(async move {
             match request {
                 FHIRRequest::Create(create_request) => {
+                    writable(&ctx, &create_request.resource).await?;
                     Ok(FHIRResponse::Create(FHIRCreateResponse {
                         resource: FHIRRepository::create(
                             state.repo.as_ref(),
@@ -450,6 +483,7 @@ impl<B: Backend> Handler<B> for Storage {
                             format!("Resource with id '{}' not found", delete_request.id),
                         ));
                     };
+                    writable(&ctx, &resource).await?;
 
                     Ok(FHIRResponse::Delete(DeleteResponse::Instance(Box::new(
                         FHIRDeleteInstanceResponse {
@@ -583,6 +617,10 @@ impl<B: Backend> Handler<B> for Storage {
                             &ResourceId::new(update_request.id.clone()),
                         )
                         .await?;
+                    if let Some(current) = &current {
+                        writable(&ctx, current).await?;
+                    }
+                    writable_as(&ctx, &update_request.resource, &update_request.id).await?;
 
                     let resource = FHIRRepository::update(
                         state.repo.as_ref(),
@@ -656,6 +694,7 @@ impl<B: Backend> Handler<B> for Storage {
                                             .to_string(),
                                     ));
                                 }
+                                writable_as(&ctx, &update_request.resource, &id).await?;
 
                                 Ok(FHIRResponse::Update(FHIRUpdateResponse {
                                     resource: FHIRRepository::update(
@@ -670,6 +709,7 @@ impl<B: Backend> Handler<B> for Storage {
                                     .await?,
                                 }))
                             } else {
+                                writable(&ctx, &update_request.resource).await?;
                                 Ok(FHIRResponse::Create(FHIRCreateResponse {
                                     resource: FHIRRepository::create(
                                         state.repo.as_ref(),
@@ -711,6 +751,24 @@ impl<B: Backend> Handler<B> for Storage {
                                     ),
                                 ));
                             }
+
+                            // The search found it through the index, which can lag:
+                            // the stored version decides.
+                            if !ctx.rows.is_empty()
+                                && let Some(current) = state
+                                    .repo
+                                    .read_latest(
+                                        &ctx.tenant,
+                                        &ctx.project,
+                                        &search_result.resource_type,
+                                        &search_result.id,
+                                    )
+                                    .await?
+                            {
+                                writable(&ctx, &current).await?;
+                            }
+                            writable_as(&ctx, &update_request.resource, search_result.id.as_ref())
+                                .await?;
 
                             Ok(FHIRResponse::Update(FHIRUpdateResponse {
                                 resource: FHIRRepository::update(
@@ -866,13 +924,16 @@ impl<B: Backend> Handler<B> for Storage {
                     }))
                 }
                 FHIRRequest::Patch(patch_request) => {
-                    let patched_resource = apply_patch(
+                    let current = read_patch_target(
                         state.repo.as_ref(),
                         &ctx.tenant,
                         &ctx.project,
                         &patch_request,
                     )
                     .await?;
+                    writable(&ctx, &current).await?;
+                    let patched_resource = patch_resource(&current, &patch_request)?;
+                    writable(&ctx, &patched_resource).await?;
 
                     Ok(FHIRResponse::Patch(FHIRPatchResponse {
                         resource: FHIRRepository::update(

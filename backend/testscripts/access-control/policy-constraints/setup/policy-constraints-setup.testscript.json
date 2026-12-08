@@ -129,7 +129,7 @@
                 ]
             },
             "name": "Policy constraints",
-            "description": "Permits requests on Patient, Observation and Encounter, searches and histories across types, and operations such as $everything, and narrows what they reach: patient A's Observations but not those tagged pc-hidden, patient B's permitted and then denied, Patient A alone, and the Encounters the principal's practitioner took part in, which for a principal without one is none.",
+            "description": "Permits requests on Patient, Observation and Encounter, searches and histories across types, and operations such as $everything, and narrows what they reach: patient A's Observations but not those tagged pc-hidden, patient B's permitted and then denied, Patient A and the Patients Organization/pc-org-1 manages, and the Encounters the principal's practitioner took part in, which for a principal without one is none.",
             "combining": "deny-overrides",
             "rule": [
                 {
@@ -181,6 +181,17 @@
                         {
                             "resourceType": "Patient",
                             "search": "_id=pc-patient-a"
+                        }
+                    ]
+                },
+                {
+                    "name": "patients-of-org-1",
+                    "kind": "constraint",
+                    "type": "permit",
+                    "data": [
+                        {
+                            "resourceType": "Patient",
+                            "search": "organization=Organization/pc-org-1"
                         }
                     ]
                 },
