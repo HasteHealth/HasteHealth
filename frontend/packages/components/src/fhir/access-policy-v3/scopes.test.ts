@@ -1,10 +1,15 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 
+import { CompletionContext } from "@codemirror/autocomplete";
 import { ensureSyntaxTree } from "@codemirror/language";
 import { EditorState } from "@codemirror/state";
 
-import { fhirpath, fhirpathDiagnostics } from "@haste-health/lang-fp";
+import {
+  fhirpath,
+  fhirpathCompletionSource,
+  fhirpathDiagnostics,
+} from "@haste-health/lang-fp";
 import type { FHIRPathScope } from "@haste-health/lang-fp";
 import {
   xFhirQuery,
@@ -53,6 +58,24 @@ async function lintExpression(expression: string, site: AccessPolicyV3Site) {
   });
   ensureSyntaxTree(state, state.doc.length, 5000);
   return (await fhirpathDiagnostics(state)).map((d) => d.message);
+}
+
+/** What is offered at the end of `expression`: each name with its detail. */
+async function offered(expression: string, site: AccessPolicyV3Site) {
+  const scope = accessPolicyV3Scope(policy, site, ["Observation", "Patient"]);
+  const state = EditorState.create({
+    doc: expression,
+    extensions: [fhirpath({ scope })],
+  });
+  ensureSyntaxTree(state, state.doc.length, 5000);
+  const result = await fhirpathCompletionSource(
+    new CompletionContext(state, expression.length, true),
+  );
+  return (result?.options ?? []).map((option) => ({
+    shown: option.displayLabel ?? option.label,
+    detail: option.detail,
+    section: typeof option.section === "string" ? "" : option.section?.name,
+  }));
 }
 
 async function lintQuery(query: string, site: AccessPolicyV3Site) {
@@ -177,6 +200,69 @@ describe("AccessPolicyV3 scopes", () => {
         attribute: 1,
       }),
       ["An attribute cannot read itself."],
+    );
+  });
+
+  test("%request's fields are offered with the values they take", async () => {
+    const fields = (await offered("%request.", { kind: "target" })).filter(
+      (option) => option.section === "Properties",
+    );
+    assert.deepEqual(
+      fields.map((option) => [option.shown, option.detail]),
+      [
+        ["type", "'create' | 'read' | 'vread' | 'update' | …"],
+        ["level", "'system' | 'type' | 'instance'"],
+        ["resource_type", "a resource type"],
+        ["id", "String"],
+        ["channel", "'rest' | 'mcp' | 'operation' | 'bulk'"],
+        ["resource", "Resource"],
+        ["parameters", "any[]"],
+      ],
+    );
+    const values = await offered("%request.resource_type = ", {
+      kind: "target",
+    });
+    assert.deepEqual(
+      values.slice(0, 2).map((option) => option.shown),
+      ["'Observation'", "'Patient'"],
+    );
+  });
+
+  test("%principal's fields and the policy's attributes are offered", async () => {
+    const fields = (await offered("%principal.", { kind: "condition" })).filter(
+      (option) => option.section === "Properties",
+    );
+    assert.deepEqual(
+      fields.map((option) => option.shown),
+      ["user", "practitioner", "careTeams"],
+    );
+    // Where an expression starts: what it can read, before any function.
+    const start = await offered("", { kind: "condition" });
+    assert.deepEqual(
+      start.slice(0, 6).map((option) => option.shown),
+      [
+        "%request",
+        "%principal",
+        "%target",
+        "%careTeams",
+        "%encounter",
+        "%patient",
+      ],
+    );
+    assert.equal(start[6].section, "Variables");
+  });
+
+  test("a value %request never takes is flagged", async () => {
+    assert.deepEqual(
+      await lintExpression("%request.type = 'Read'", { kind: "target" }),
+      ["%request.type is never 'Read'; did you mean 'read'?"],
+    );
+    assert.deepEqual(
+      await lintExpression(
+        "%request.level in ('type' | 'instance') and %target.subject.exists()",
+        { kind: "condition" },
+      ),
+      [],
     );
   });
 

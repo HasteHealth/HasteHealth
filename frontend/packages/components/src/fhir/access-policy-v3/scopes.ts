@@ -64,6 +64,9 @@ export const REQUEST_LEVELS = ["system", "type", "instance"] as const;
 /** `%request.channel`. */
 export const REQUEST_CHANNELS = ["rest", "mcp", "operation", "bulk"] as const;
 
+/** A resource of any type: its common elements are offered, and none is flagged. */
+const RESOURCE = fhirType("Resource");
+
 /** `%request`, as the server reflects a request. */
 export function requestType(resourceTypes?: readonly string[]): FHIRPathType {
   return objectType(
@@ -71,22 +74,19 @@ export function requestType(resourceTypes?: readonly string[]): FHIRPathType {
       type: {
         type: STRING,
         values: REQUEST_TYPES,
-        documentation: `The interaction: ${REQUEST_TYPES.join(", ")}.`,
+        documentation:
+          "The interaction. An operation ($name) is 'invoke'; a request made in a compartment (Patient/1/Observation) is 'compartment'.",
       },
       level: {
         type: STRING,
         values: REQUEST_LEVELS,
-        documentation: "What the request addresses: system, type or instance.",
-      },
-      channel: {
-        type: STRING,
-        values: REQUEST_CHANNELS,
         documentation:
-          "How the request arrived: rest, mcp (an MCP tool), operation (made by an operation) or bulk.",
+          "What the request addresses: the whole system, a resource type, or one resource.",
       },
       resource_type: {
         type: STRING,
         values: resourceTypes,
+        detail: "a resource type",
         documentation:
           "The resource type the request names. Absent for a request of the whole system and for an operation.",
       },
@@ -95,8 +95,13 @@ export function requestType(resourceTypes?: readonly string[]): FHIRPathType {
         documentation:
           "The id of the resource an instance-level request names.",
       },
+      channel: {
+        type: STRING,
+        values: REQUEST_CHANNELS,
+        documentation: "How the request arrived.",
+      },
       resource: {
-        type: ANY,
+        type: RESOURCE,
         documentation:
           "The body: the resource a create or update sends, the Bundle of a batch or transaction, the Parameters of an operation.",
       },
@@ -261,7 +266,7 @@ export function accessPolicyV3Scope(
   // with its name.
   if (!declared.has(TARGET)) {
     variables[TARGET] = {
-      type: ANY,
+      type: RESOURCE,
       documentation:
         "The resource an instance-level request reads or writes, looked up for the request.",
       unavailable: requestAttributeRule(site, TARGET, policy, declared),
@@ -296,7 +301,9 @@ export function accessPolicyV3Scope(
       "The caller, with the policy's principal-scope attributes as members.",
   };
 
-  return { variables };
+  // Offered in this order: the request and the caller, then what is looked up.
+  const { request, principal, ...lookedUp } = variables;
+  return { variables: { request, principal, ...lookedUp } };
 }
 
 /**

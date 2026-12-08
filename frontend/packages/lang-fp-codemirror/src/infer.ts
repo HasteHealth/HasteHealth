@@ -431,6 +431,47 @@ export async function memberAt(
 }
 
 /**
+ * What the literal `node` is compared with, when that is read by name: `%request.type`
+ * for the string in `%request.type = 'read'`, and for each one in
+ * `%request.type in ('read' | 'search')`.
+ */
+export async function comparedWith(
+  cx: InferContext,
+  node: SyntaxNode,
+): Promise<
+  { member: FHIRPathMember; other: SyntaxNode; operator: string } | undefined
+> {
+  let operand = node;
+  let parent = operand.parent;
+  // A list of literals, `'read' | 'search'`, and the parentheses around it.
+  while (
+    parent &&
+    (parent.name === "ParenthesizedExpression" ||
+      (parent.name === "BinaryExpression" &&
+        childrenOf(parent)[1]?.name === "UnionOp"))
+  ) {
+    operand = parent;
+    parent = parent.parent;
+  }
+  if (parent?.name !== "BinaryExpression") return undefined;
+  const [left, operator, right] = childrenOf(parent);
+  if (!left || !operator || !right) return undefined;
+  const onRight = right.from === operand.from && right.to === operand.to;
+  let other: SyntaxNode | undefined;
+  if (operator.name === "EqualityOp") {
+    // A list is equal to a single value only when it holds just that one.
+    if (operand === node) other = onRight ? left : right;
+  } else if (operator.name === "in") {
+    if (onRight) other = left;
+  } else if (operator.name === "contains") {
+    if (!onRight) other = right;
+  }
+  if (!other) return undefined;
+  const member = await memberAt(cx, other, await focusAt(cx, parent));
+  return member && { member, other, operator: textOf(cx.state, operator) };
+}
+
+/**
  * The input of the function call `call`: its receiver's type, or the focus when it
  * is called on the focus (`exists()` at the top level).
  */

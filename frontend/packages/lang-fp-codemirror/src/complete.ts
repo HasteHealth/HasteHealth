@@ -8,6 +8,7 @@ import {
   Completion,
   CompletionContext,
   CompletionResult,
+  CompletionSection,
   snippetCompletion,
 } from "@codemirror/autocomplete";
 import { ensureSyntaxTree, syntaxTree } from "@codemirror/language";
@@ -18,12 +19,11 @@ import { FHIRPathFunction, signature } from "./functions.js";
 import { fhirpathLanguage } from "./language.js";
 import {
   InferContext,
-  childrenOf,
+  comparedWith,
   enclosingCall,
   fhirpathRoot,
   focusAt,
   inArguments,
-  memberAt,
   membersOf,
   typeOf,
 } from "./infer.js";
@@ -34,10 +34,40 @@ import {
   SYSTEM_TYPES,
   fhirpathScope,
   getScope,
+  membersLabel,
+  stringLiteral,
   typeLabel,
+  valuesLabel,
 } from "./scope.js";
 
 const IDENTIFIER = /^[A-Za-z_][A-Za-z0-9_]*$/;
+
+/**
+ * The groups of a completion list, in the order they are shown: what the
+ * expression can read first, what it can call after.
+ */
+export const COMPLETION_SECTIONS = {
+  values: { name: "Values", rank: 0 },
+  properties: { name: "Properties", rank: 1 },
+  variables: { name: "Variables", rank: 2 },
+  functions: { name: "Functions", rank: 3 },
+  types: { name: "Types", rank: 4 },
+  keywords: { name: "Keywords", rank: 5 },
+} as const satisfies Record<string, CompletionSection>;
+
+const SECTION = COMPLETION_SECTIONS;
+
+/**
+ * Ranks the items of a list that has an order of its own (a structure's members as
+ * they are declared, the values a member takes) in that order, where the editor
+ * would otherwise sort them by name.
+ */
+function inOrder(index: number): number {
+  return Math.max(0, 90 - index);
+}
+
+/** The longest list of values shown beside a member's name. */
+const VALUES_IN_DETAIL = 44;
 
 /** Names that are always operators where an operator can stand. */
 const OPERATOR_KEYWORDS: readonly { label: string; info: string }[] = [
@@ -88,26 +118,63 @@ function memberLabel(name: string): string {
 
 function memberDetail(member: FHIRPathMember): string {
   if (member.detail) return member.detail;
+  // The values it takes say more than `String` does.
+  const values = valuesLabel(member.values, VALUES_IN_DETAIL);
+  if (values) return values;
   const label = typeLabel(member.type);
   return member.many && label ? `${label}[]` : label;
 }
 
-function memberCompletions(
-  members: ReadonlyMap<string, FHIRPathMember> | undefined,
-): Completion[] {
+/**
+ * What the info panel says of a member: what it is, then every value it takes, or
+ * the members it has.
+ */
+function memberInfo(member: FHIRPathMember): Completion["info"] {
+  const values = valuesLabel(member.values) || membersLabel(member.type);
+  if (!values) return member.documentation;
+  return () => {
+    const dom = document.createElement("div");
+    if (member.documentation) {
+      const text = document.createElement("div");
+      text.textContent = member.documentation;
+      dom.appendChild(text);
+    }
+    const list = document.createElement("code");
+    list.className = "cm-fhirpath-values";
+    list.textContent = values;
+    dom.appendChild(list);
+    return dom;
+  };
+}
+
+/**
+ * The members of `type`: those of a structure described in the scope in the order
+ * it declares them, a FHIR type's elements by name.
+ */
+async function memberCompletions(
+  cx: InferContext,
+  type: FHIRPathType | undefined,
+): Promise<Completion[]> {
+  const members = await membersOf(cx, type);
   if (!members) return [];
+  const declared = type?.kind === "object";
   return [...members]
     .filter(([, member]) => !member.unavailable)
-    .map(([name, member]) => ({
+    .map(([name, member], index) => ({
       label: memberLabel(name),
       type: "property",
       detail: memberDetail(member),
-      info: member.documentation,
-      boost: 2,
+      info: memberInfo(member),
+      section: SECTION.properties,
+      boost: declared ? inOrder(index) : 0,
     }));
 }
 
-function variableCompletions(cx: InferContext): Completion[] {
+/**
+ * The variables. `bare` is where an expression starts and no `%` is written yet:
+ * they are then matched by their name alone, so that `req` finds `%request`.
+ */
+function variableCompletions(cx: InferContext, bare = false): Completion[] {
   const variables: [string, FHIRPathMember][] = [
     ...Object.entries(cx.scope.variables ?? {}),
     ...(cx.scope.environment
@@ -118,13 +185,20 @@ function variableCompletions(cx: InferContext): Completion[] {
   ];
   return variables
     .filter(([, member]) => !member.unavailable)
-    .map(([name, member]) => ({
-      label: variableLabel(name),
+    .map(([name, member], index) => ({
+      ...(bare
+        ? {
+            label: name,
+            displayLabel: variableLabel(name),
+            apply: variableLabel(name),
+          }
+        : { label: variableLabel(name) }),
       type: "variable",
       detail: memberDetail(member),
-      info: member.documentation,
-      // Declared variables first, the environment's after.
-      boost: cx.scope.variables?.[name] ? 1 : -1,
+      info: memberInfo(member),
+      section: SECTION.variables,
+      // Declared variables first, as they are declared; the environment's after.
+      boost: cx.scope.variables?.[name] ? Math.max(1, inOrder(index)) : -1,
     }));
 }
 
@@ -141,6 +215,7 @@ function functionCompletion(
     type: "function",
     detail: signature(fn).slice(fn.name.length),
     info: fn.documentation,
+    section: SECTION.functions,
   };
   if (hasParens) return base;
   const required = fn.parameters.filter((parameter) => !parameter.optional);
@@ -173,13 +248,20 @@ async function typeNameCompletions(
       label: name,
       type: "class",
       detail: "resource",
+      section: SECTION.types,
     })),
-    ...data.map((name) => ({ label: name, type: "type", detail: "type" })),
+    ...data.map((name) => ({
+      label: name,
+      type: "type",
+      detail: "type",
+      section: SECTION.types,
+    })),
   ];
   const system: Completion[] = SYSTEM_TYPES.map((name) => ({
     label: name,
     type: "type",
     detail: "System",
+    section: SECTION.types,
   }));
   if (qualifier === "FHIR") return fhir;
   if (qualifier === "System") return system;
@@ -188,8 +270,8 @@ async function typeNameCompletions(
   return [
     ...fhir,
     ...system.filter((completion) => !fhirNames.has(completion.label)),
-    { label: "FHIR", type: "namespace", boost: -1 },
-    { label: "System", type: "namespace", boost: -1 },
+    { label: "FHIR", type: "namespace", boost: -1, section: SECTION.types },
+    { label: "System", type: "namespace", boost: -1, section: SECTION.types },
   ];
 }
 
@@ -200,7 +282,14 @@ async function rootTypeCompletions(
 ): Promise<Completion[]> {
   if (focus?.kind === "fhir") {
     return (await cx.scope.types?.resourceTypes?.())?.includes(focus.name)
-      ? [{ label: focus.name, type: "class", detail: "resource", boost: 1 }]
+      ? [
+          {
+            label: focus.name,
+            type: "class",
+            detail: "resource",
+            section: SECTION.types,
+          },
+        ]
       : [];
   }
   if (focus !== undefined) return [];
@@ -209,7 +298,7 @@ async function rootTypeCompletions(
     label: name,
     type: "class",
     detail: "resource",
-    boost: -1,
+    section: SECTION.types,
   }));
 }
 
@@ -223,19 +312,53 @@ async function comparedValues(
   pos: number,
 ): Promise<CompletionResult | null> {
   if (node.name !== "String" || pos <= node.from || pos >= node.to) return null;
-  const comparison = node.parent;
-  if (comparison?.name !== "BinaryExpression") return null;
-  const [left, operator, right] = childrenOf(comparison);
-  if (operator?.name !== "EqualityOp" || !left || !right) return null;
-  const other = right.from === node.from ? left : right;
-  const member = await memberAt(cx, other, await focusAt(cx, comparison));
-  if (!member?.values?.length) return null;
+  const values = (await comparedWith(cx, node))?.member.values;
+  if (!values?.length) return null;
   return {
     from: node.from + 1,
     to: node.to - 1,
-    options: member.values.map((value) => ({ label: value, type: "constant" })),
+    options: values.map((value, index) => ({
+      label: value,
+      type: "constant",
+      section: SECTION.values,
+      boost: inOrder(index),
+    })),
     validFor: /^[^'\\]*$/,
   };
+}
+
+/** What a value can follow: `=`, `in`, a `|` in a list of values, and its `(`. */
+const BEFORE_A_VALUE = new Set(["EqualityOp", "in", "UnionOp", "("]);
+
+/**
+ * The values of what a string written at `at` would be compared with, each as the
+ * string to write: `'read'` after `%request.type = `. The text is read as if an
+ * empty string stood there.
+ */
+async function expectedValues(
+  state: EditorState,
+  from: number,
+  at: number,
+): Promise<Completion[]> {
+  const text = state.sliceDoc(from, at);
+  const filled = EditorState.create({
+    doc: `${text}''`,
+    extensions: [fhirpathLanguage, fhirpathScope.of(getScope(state))],
+  });
+  const tree = ensureSyntaxTree(filled, filled.doc.length, 50);
+  if (!tree) return [];
+  const string = tree.resolveInner(text.length + 1, -1);
+  if (string.name !== "String" || string.from !== text.length) return [];
+  const cx: InferContext = { state: filled, scope: getScope(filled) };
+  const values = (await comparedWith(cx, string))?.member.values ?? [];
+  return values.map((value, index) => ({
+    label: value,
+    displayLabel: stringLiteral(value),
+    apply: stringLiteral(value),
+    type: "constant",
+    section: SECTION.values,
+    boost: inOrder(index),
+  }));
 }
 
 /**
@@ -366,7 +489,20 @@ export async function fhirpathCompletionSource(
   const previous = before > root.from ? tree.resolveInner(before - 1, 1) : null;
   const previousChar = state.sliceDoc(before - 1, before);
 
-  if (!word && !context.explicit && previousChar !== ".") return null;
+  // After `=` or `in`, the values of the other side, when it has any.
+  const values =
+    previous && BEFORE_A_VALUE.has(previous.name)
+      ? await expectedValues(state, root.from, from)
+      : [];
+
+  if (
+    !word &&
+    !context.explicit &&
+    previousChar !== "." &&
+    values.length === 0
+  ) {
+    return null;
+  }
 
   const call = enclosingCall(cx, here, pos);
   const inTypeArgument =
@@ -391,20 +527,15 @@ export async function fhirpathCompletionSource(
         validFor: /^\w*$/,
       };
     }
-    let members: ReadonlyMap<string, FHIRPathMember> | undefined;
-    if (parent?.name === "MemberExpression" && receiver) {
-      const receiverType = await typeOf(
-        cx,
-        receiver,
-        await focusAt(cx, parent),
-      );
-      members = await membersOf(cx, receiverType);
-    }
+    const receiverType =
+      parent?.name === "MemberExpression" && receiver
+        ? await typeOf(cx, receiver, await focusAt(cx, parent))
+        : undefined;
     return {
       from,
       to,
       options: [
-        ...memberCompletions(members),
+        ...(await memberCompletions(cx, receiverType)),
         ...functionCompletions(cx, hasParens),
       ],
       validFor: /^\w*$/,
@@ -435,6 +566,7 @@ export async function fhirpathCompletionSource(
         label: keyword.label,
         type: "keyword",
         info: keyword.info,
+        section: SECTION.keywords,
       })),
       validFor: /^\w*$/,
     };
@@ -444,19 +576,25 @@ export async function fhirpathCompletionSource(
   // Where an expression starts: the focus's elements, functions on it, variables.
   const focus = await focusAt(cx, here);
   const options: Completion[] = [
-    ...memberCompletions(await membersOf(cx, focus)),
-    ...variableCompletions(cx),
+    ...values,
+    ...(await memberCompletions(cx, focus)),
+    ...variableCompletions(cx, true),
     ...functionCompletions(cx, hasParens),
-    { label: "$this", type: "keyword", detail: typeLabel(focus), boost: -1 },
-    { label: "true", type: "constant", boost: -2 },
-    { label: "false", type: "constant", boost: -2 },
+    {
+      label: "$this",
+      type: "keyword",
+      detail: typeLabel(focus),
+      section: SECTION.keywords,
+    },
+    { label: "true", type: "constant", section: SECTION.keywords },
+    { label: "false", type: "constant", section: SECTION.keywords },
   ];
   if (inArguments(here)) {
     options.push({
       label: "$index",
       type: "keyword",
       detail: "Integer",
-      boost: -1,
+      section: SECTION.keywords,
     });
   } else {
     options.push(...(await rootTypeCompletions(cx, focus)));

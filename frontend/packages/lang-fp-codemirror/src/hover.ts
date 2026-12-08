@@ -17,9 +17,16 @@ import {
   typeOf,
   variableName,
 } from "./infer.js";
-import { FHIRPathMember, getScope, typeLabel } from "./scope.js";
+import {
+  FHIRPathMember,
+  getScope,
+  membersLabel,
+  typeLabel,
+  valuesLabel,
+} from "./scope.js";
+import { valuesTheme } from "./theme.js";
 
-function render(heading: string, body?: string): HTMLElement {
+function render(heading: string, body?: string, values?: string): HTMLElement {
   const dom = document.createElement("div");
   dom.className = "cm-fhirpath-hover";
   const code = document.createElement("code");
@@ -31,6 +38,12 @@ function render(heading: string, body?: string): HTMLElement {
     text.className = "cm-fhirpath-hover-body";
     text.textContent = body;
     dom.appendChild(text);
+  }
+  if (values) {
+    const list = document.createElement("code");
+    list.className = "cm-fhirpath-values";
+    list.textContent = values;
+    dom.appendChild(list);
   }
   return dom;
 }
@@ -45,6 +58,7 @@ function describeMember(
   return render(
     type ? `${name}: ${type}${member.many ? "[]" : ""}` : name,
     member.documentation,
+    valuesLabel(member.values) || membersLabel(member.type),
   );
 }
 
@@ -135,4 +149,4 @@ const hoverTheme = EditorView.baseTheme({
 });
 
 /** Hover tooltips for FHIRPath. One instance, shared by every language support. */
-export const fhirpathHover: Extension = [hover, hoverTheme];
+export const fhirpathHover: Extension = [hover, hoverTheme, valuesTheme];
