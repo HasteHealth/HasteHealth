@@ -129,7 +129,7 @@
                 ]
             },
             "name": "Policy constraints",
-            "description": "Permits requests on Patient, Observation and Encounter and searches across types, and narrows what they reach: patient A's Observations but not those tagged pc-hidden, patient B's permitted and then denied, Patient A alone, and no Encounter for a principal without a practitioner.",
+            "description": "Permits requests on Patient, Observation and Encounter and searches across types, and narrows what they reach: patient A's Observations but not those tagged pc-hidden, patient B's permitted and then denied, Patient A alone, and the Encounters the principal's practitioner took part in, which for a principal without one is none.",
             "combining": "deny-overrides",
             "rule": [
                 {
@@ -191,7 +191,7 @@
                     "data": [
                         {
                             "resourceType": "Encounter",
-                            "search": "_id={{%principal.practitioner}}"
+                            "search": "participant={{%principal.practitioner}}"
                         }
                     ]
                 }
