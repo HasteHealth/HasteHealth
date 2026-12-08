@@ -154,6 +154,10 @@ impl MetaValue for PolicyPrincipal {
         self
     }
 
+    fn as_any_mut(&mut self) -> &mut dyn Any {
+        self
+    }
+
     fn fhir_type(&self) -> &'static str {
         "BackboneElement"
     }

@@ -2413,6 +2413,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "haste-deidentify"
+version = "0.130.18"
+dependencies = [
+ "chrono",
+ "criterion",
+ "haste-artifacts",
+ "haste-fhir-model",
+ "haste-fhirpath",
+ "haste-reflect",
+ "serde_json",
+ "thiserror",
+]
+
+[[package]]
 name = "haste-document-storage"
 version = "0.130.18"
 dependencies = [
@@ -2901,6 +2915,7 @@ dependencies = [
  "futures-util",
  "haste-access-control",
  "haste-artifacts",
+ "haste-deidentify",
  "haste-document-storage",
  "haste-encryption",
  "haste-fhir-client",

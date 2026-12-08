@@ -422,8 +422,11 @@ fn prebuilt_code_impl() -> TokenStream {
                 self.code.map(|i| VS::CODES[i as usize])
             }
 
+            /// The id and extensions of the code, when it has either.
             pub fn element(&self) -> Option<&Element> {
-                self.element.as_ref()
+                self.element
+                    .as_ref()
+                    .filter(|e| e.id.is_some() || e.extension.is_some())
             }
 
             pub fn element_mut(&mut self) -> &mut Element {
@@ -439,7 +442,7 @@ fn prebuilt_code_impl() -> TokenStream {
             }
 
             pub fn empty(&self) -> bool {
-                self.code.is_none() && self.element.is_none()
+                self.code.is_none() && self.element().is_none()
             }
 
             /// Serializes this bound code as a FHIR field, including its
@@ -559,9 +562,12 @@ fn prebuilt_code_traits() -> TokenStream {
                 &'a mut self,
                 field: &str,
             ) -> Option<&'a mut dyn MetaValue> {
+                // The holders, as a derived struct answers: an extension can be
+                // given to a code that has none.
                 match field {
-                    "value" => None,
-                    _ => self.element.as_mut().and_then(|e| e.get_field_mut(field)),
+                    "id" => Some(self.id_mut()),
+                    "extension" => Some(self.extension_mut()),
+                    _ => None,
                 }
             }
 
@@ -582,6 +588,16 @@ fn prebuilt_code_traits() -> TokenStream {
 
             fn as_any(&self) -> &dyn Any {
                 self
+            }
+
+            fn as_any_mut(&mut self) -> &mut dyn Any {
+                self
+            }
+
+            /// Leaves a code that is `empty`: no value, id or extension.
+            fn clear(&mut self) -> bool {
+                *self = Self::null();
+                true
             }
 
             fn fhir_type(&self) -> &'static str {

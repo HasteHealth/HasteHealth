@@ -247,6 +247,107 @@
         },
         {
             "resourceType": "DeidentificationPolicy",
+            "id": "cases",
+            "url": "http://example.org/deid/cases",
+            "version": "1.0.0",
+            "name": "cases",
+            "status": "active",
+            "default": "redact",
+            "rule": [
+                {
+                    "target": {
+                        "path": "Patient.birthDate"
+                    },
+                    "action": "generalize",
+                    "param": {
+                        "to": "year",
+                        "case": [
+                            {
+                                "when": "$this <= today() - 90 years",
+                                "to": "redact"
+                            }
+                        ]
+                    }
+                },
+                {
+                    "target": {
+                        "type": "Age"
+                    },
+                    "action": "generalize",
+                    "param": {
+                        "to": "ageBand:5"
+                    }
+                }
+            ],
+            "meta": {
+                "tag": [
+                    {
+                        "code": "deid-policy-validation"
+                    }
+                ]
+            }
+        },
+        {
+            "resourceType": "DeidentificationPolicy",
+            "id": "generalize-mismatch",
+            "url": "http://example.org/deid/generalize-mismatch",
+            "version": "1.0.0",
+            "name": "generalize-mismatch",
+            "status": "active",
+            "default": "redact",
+            "rule": [
+                {
+                    "target": {
+                        "type": "string"
+                    },
+                    "action": "generalize",
+                    "param": {
+                        "to": "year"
+                    }
+                }
+            ],
+            "meta": {
+                "tag": [
+                    {
+                        "code": "deid-policy-validation"
+                    }
+                ]
+            }
+        },
+        {
+            "resourceType": "DeidentificationPolicy",
+            "id": "bad-predicate",
+            "url": "http://example.org/deid/bad-predicate",
+            "version": "1.0.0",
+            "name": "bad-predicate",
+            "status": "active",
+            "default": "redact",
+            "rule": [
+                {
+                    "target": {
+                        "type": "date"
+                    },
+                    "action": "generalize",
+                    "param": {
+                        "case": [
+                            {
+                                "when": "$this <=",
+                                "to": "year"
+                            }
+                        ]
+                    }
+                }
+            ],
+            "meta": {
+                "tag": [
+                    {
+                        "code": "deid-policy-validation"
+                    }
+                ]
+            }
+        },
+        {
+            "resourceType": "DeidentificationPolicy",
             "id": "update",
             "url": "http://example.org/deid/valid",
             "version": "1.1.0",
@@ -331,6 +432,30 @@
             "id": "fixture-bad-version",
             "resource": {
                 "reference": "#bad-version"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-cases",
+            "resource": {
+                "reference": "#cases"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-generalize-mismatch",
+            "resource": {
+                "reference": "#generalize-mismatch"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-bad-predicate",
+            "resource": {
+                "reference": "#bad-predicate"
             },
             "autocreate": false,
             "autodelete": false
@@ -638,6 +763,141 @@
                     "assert": {
                         "description": "Refused with an OperationOutcome",
                         "expression": "OperationOutcome.issue.exists()",
+                        "value": "true",
+                        "warningOnly": false
+                    }
+                }
+            ]
+        },
+        {
+            "id": "09-generalize-cases-round-trip",
+            "name": "A generalize with cases is accepted and round-trips",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "code": "create"
+                        },
+                        "encodeRequestUrl": false,
+                        "resource": "DeidentificationPolicy",
+                        "sourceId": "fixture-cases",
+                        "responseId": "r-cases"
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "Created",
+                        "expression": "DeidentificationPolicy.id.exists()",
+                        "value": "true",
+                        "warningOnly": false
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "code": "read"
+                        },
+                        "encodeRequestUrl": false,
+                        "targetId": "r-cases",
+                        "responseId": "r-cases-read"
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "Case predicate kept",
+                        "expression": "DeidentificationPolicy.rule.where(target.path = 'Patient.birthDate').param.case.when",
+                        "value": "$this <= today() - 90 years",
+                        "warningOnly": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "Case outcome kept",
+                        "expression": "DeidentificationPolicy.rule.where(target.path = 'Patient.birthDate').param.case.to",
+                        "value": "redact",
+                        "warningOnly": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "Age band kept",
+                        "expression": "DeidentificationPolicy.rule.where(target.type = 'Age').param.to",
+                        "value": "ageBand:5",
+                        "warningOnly": false
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "code": "delete"
+                        },
+                        "encodeRequestUrl": false,
+                        "resource": "DeidentificationPolicy",
+                        "targetId": "r-cases"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "10-reject-generalize-mismatch",
+            "name": "A generalize that does not apply to its target is rejected",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "code": "create"
+                        },
+                        "encodeRequestUrl": false,
+                        "resource": "DeidentificationPolicy",
+                        "sourceId": "fixture-generalize-mismatch",
+                        "responseId": "r-generalize-mismatch"
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "Refused with an OperationOutcome",
+                        "expression": "OperationOutcome.issue.exists()",
+                        "value": "true",
+                        "warningOnly": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "Says it does not apply",
+                        "expression": "OperationOutcome.issue.first().diagnostics.contains('does not apply to string')",
+                        "value": "true",
+                        "warningOnly": false
+                    }
+                }
+            ]
+        },
+        {
+            "id": "11-reject-bad-predicate",
+            "name": "A case predicate that is not FHIRPath is rejected",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "code": "create"
+                        },
+                        "encodeRequestUrl": false,
+                        "resource": "DeidentificationPolicy",
+                        "sourceId": "fixture-bad-predicate",
+                        "responseId": "r-bad-predicate"
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "Refused with an OperationOutcome",
+                        "expression": "OperationOutcome.issue.exists()",
+                        "value": "true",
+                        "warningOnly": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "Names the predicate",
+                        "expression": "OperationOutcome.issue.first().diagnostics.contains('case predicate')",
                         "value": "true",
                         "warningOnly": false
                     }

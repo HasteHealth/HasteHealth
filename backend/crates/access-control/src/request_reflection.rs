@@ -291,6 +291,10 @@ impl MetaValue for RequestReflection {
         self
     }
 
+    fn as_any_mut(&mut self) -> &mut dyn std::any::Any {
+        self
+    }
+
     fn fhir_type(&self) -> &'static str {
         "BackboneElement"
     }
