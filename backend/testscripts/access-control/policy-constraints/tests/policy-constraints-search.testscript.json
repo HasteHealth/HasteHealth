@@ -4,7 +4,7 @@
     "name": "Access Control Policy Constraints Search",
     "title": "Policy constraints: what a search returns",
     "status": "active",
-    "description": "Run as the policy-constraints client. Its policy grants searches and its constraint rules narrow them in the query: only the rows they leave visible come back, the total counts only those, and what a search includes gets the rows of its own type, so a type with none visible includes nothing.",
+    "description": "Run as the policy-constraints client. Its policy grants searches and its constraint rules narrow them in the query: only the rows they leave visible come back, the total counts only those, and what a search includes gets the rows of its own type, so a type with none visible includes nothing. Compartment searches, version histories and Patient/$everything return only those rows too, and a hidden resource's history is empty, as a missing one's is.",
     "resourceType": "TestScript",
     "test": [
         {
@@ -158,6 +158,211 @@
                         "description": "The total counts the visible rows alone",
                         "expression": "Bundle.total = 2",
                         "value": "true",
+                        "warningOnly": false
+                    }
+                }
+            ]
+        },
+        {
+            "id": "06-compartment",
+            "name": "A compartment search returns only the visible rows of the compartment",
+            "action": [
+                {
+                    "operation": {
+                        "method": "get",
+                        "url": "Patient/pc-patient-a/Observation?_tag=policy-constraints",
+                        "requestHeader": [
+                            {
+                                "field": "Accept",
+                                "value": "application/fhir+json"
+                            }
+                        ],
+                        "encodeRequestUrl": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "Only Observation/pc-obs-a of patient A's is returned",
+                        "expression": "Bundle.entry.resource.select(id) = 'pc-obs-a'",
+                        "value": "true",
+                        "warningOnly": false
+                    }
+                },
+                {
+                    "operation": {
+                        "method": "get",
+                        "url": "Patient/pc-patient-b/Observation?_tag=policy-constraints",
+                        "requestHeader": [
+                            {
+                                "field": "Accept",
+                                "value": "application/fhir+json"
+                            }
+                        ],
+                        "encodeRequestUrl": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "None of patient B's is returned",
+                        "expression": "Bundle.entry.empty()",
+                        "value": "true",
+                        "warningOnly": false
+                    }
+                }
+            ]
+        },
+        {
+            "id": "07-instance-history",
+            "name": "A hidden resource's history is empty; a visible one's holds its versions",
+            "action": [
+                {
+                    "operation": {
+                        "method": "get",
+                        "url": "Observation/pc-obs-b/_history",
+                        "requestHeader": [
+                            {
+                                "field": "Accept",
+                                "value": "application/fhir+json"
+                            }
+                        ],
+                        "encodeRequestUrl": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "Observation/pc-obs-b's history returns nothing",
+                        "expression": "Bundle.entry.empty()",
+                        "value": "true",
+                        "warningOnly": false
+                    }
+                },
+                {
+                    "operation": {
+                        "method": "get",
+                        "url": "Observation/pc-obs-a/_history",
+                        "requestHeader": [
+                            {
+                                "field": "Accept",
+                                "value": "application/fhir+json"
+                            }
+                        ],
+                        "encodeRequestUrl": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "Observation/pc-obs-a's history returns its versions",
+                        "expression": "Bundle.entry.exists() and Bundle.entry.resource.select(id).distinct() = 'pc-obs-a'",
+                        "value": "true",
+                        "warningOnly": false
+                    }
+                }
+            ]
+        },
+        {
+            "id": "08-type-history",
+            "name": "A type's history returns only the visible rows' versions",
+            "action": [
+                {
+                    "operation": {
+                        "method": "get",
+                        "url": "Observation/_history",
+                        "requestHeader": [
+                            {
+                                "field": "Accept",
+                                "value": "application/fhir+json"
+                            }
+                        ],
+                        "encodeRequestUrl": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "Only Observation/pc-obs-a's versions are returned",
+                        "expression": "Bundle.entry.exists() and Bundle.entry.resource.select(id).distinct() = 'pc-obs-a'",
+                        "value": "true",
+                        "warningOnly": false
+                    }
+                }
+            ]
+        },
+        {
+            "id": "09-system-history",
+            "name": "The system's history leaves out the hidden rows of every type",
+            "action": [
+                {
+                    "operation": {
+                        "method": "get",
+                        "url": "_history",
+                        "requestHeader": [
+                            {
+                                "field": "Accept",
+                                "value": "application/fhir+json"
+                            }
+                        ],
+                        "encodeRequestUrl": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "No hidden Observation, Patient or Encounter is returned",
+                        "expression": "Bundle.entry.resource.where(id in ('pc-obs-b' | 'pc-obs-a-hidden' | 'pc-patient-b' | 'pc-encounter')).empty()",
+                        "value": "true",
+                        "warningOnly": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "The visible ones are",
+                        "expression": "Bundle.entry.resource.where(id = 'pc-obs-a').exists() and Bundle.entry.resource.where(id = 'pc-patient-a').exists()",
+                        "value": "true",
+                        "warningOnly": false
+                    }
+                }
+            ]
+        },
+        {
+            "id": "10-everything",
+            "name": "Patient/$everything returns only the visible rows, and a hidden Patient is not found",
+            "action": [
+                {
+                    "operation": {
+                        "method": "get",
+                        "url": "Patient/pc-patient-a/$everything",
+                        "requestHeader": [
+                            {
+                                "field": "Accept",
+                                "value": "application/fhir+json"
+                            }
+                        ],
+                        "encodeRequestUrl": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "Patient/pc-patient-a and Observation/pc-obs-a, and no Encounter or hidden Observation",
+                        "expression": "Bundle.entry.resource.ofType(Patient).select(id) = 'pc-patient-a' and Bundle.entry.resource.ofType(Observation).select(id) = 'pc-obs-a' and Bundle.entry.resource.ofType(Encounter).empty()",
+                        "value": "true",
+                        "warningOnly": false
+                    }
+                },
+                {
+                    "operation": {
+                        "method": "get",
+                        "url": "Patient/pc-patient-b/$everything",
+                        "requestHeader": [
+                            {
+                                "field": "Accept",
+                                "value": "application/fhir+json"
+                            }
+                        ],
+                        "encodeRequestUrl": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "Patient/pc-patient-b is not found, as a missing Patient is",
+                        "responseCode": "404",
                         "warningOnly": false
                     }
                 }

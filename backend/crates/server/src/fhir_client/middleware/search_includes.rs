@@ -32,9 +32,8 @@ use haste_fhir_client::{
 use haste_fhir_model::r4::generated::resources::{Resource, ResourceType};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_search::{
-    ResolvedParameter, Rows, SearchEngine, SearchOptions, SearchParameterResolve,
-    indexing_conversion,
-    memory::{R4_SEARCH_PARAMETERS_INDEX, search::satisfies},
+    ResolvedParameter, SearchEngine, SearchOptions, SearchParameterResolve, indexing_conversion,
+    memory::R4_SEARCH_PARAMETERS_INDEX,
 };
 use haste_fhirpath::FPEngine;
 use haste_jwt::{ResourceId, VersionId, scopes::SmartResourceScopePermission};
@@ -44,7 +43,7 @@ use crate::fhir_client::{
     ClientState, ServerCTX,
     middleware::{
         Backend,
-        auth_z::{granular_scope, patient_scope},
+        auth_z::{granular_scope, patient_scope, rows},
     },
 };
 
@@ -458,7 +457,7 @@ async fn find_referrers<B: Backend>(
         let Some(resource_type) = referring_type(ctx, directive).await? else {
             continue;
         };
-        if hidden(ctx, resource_type) {
+        if rows::hidden(&ctx.rows, resource_type) {
             continue;
         }
         let ids = source_ids(sources, directive);
@@ -546,38 +545,6 @@ async fn find_referrers<B: Backend>(
     Ok(found)
 }
 
-/// Whether the caller's access policies let a search of `resource_type` reach
-/// none of its rows.
-fn hidden<B: Backend>(ctx: &ServerCTX<B>, resource_type: ResourceType) -> bool {
-    Rows::of(&ctx.rows, &resource_type).is_some_and(Rows::is_none)
-}
-
-/// Whether the caller's access policies let a search reach `resource`: one of
-/// the permit branches of its type and none of the deny branches, checked as
-/// the search backends would. One that cannot be checked (a chained
-/// parameter, one of the project's own) is not reached.
-async fn visible<B: Backend>(ctx: &ServerCTX<B>, resource: &Resource) -> bool {
-    let Some(rows) = Rows::of(&ctx.rows, &resource.resource_type()) else {
-        return true;
-    };
-    let permitted = match &rows.permit {
-        None => Ok(true),
-        Some(permit) => satisfies(resource, permit).await,
-    };
-    let denied = if rows.deny.0.is_empty() {
-        Ok(false)
-    } else {
-        satisfies(resource, &rows.deny).await
-    };
-    match (permitted, denied) {
-        (Ok(permitted), Ok(denied)) => permitted && !denied,
-        (Err(e), _) | (_, Err(e)) => {
-            tracing::debug!("_include: a target's rows cannot be checked, so it is left out: {e}");
-            false
-        }
-    }
-}
-
 /// Reads `targets` in one round trip, those the caller's access policies let a
 /// search reach. Deleted or unreadable targets are dropped rather than failing
 /// the search: one dangling reference must not hide every match.
@@ -588,7 +555,7 @@ async fn read_targets<B: Backend>(
 ) -> Vec<Resource> {
     let keys: Vec<(ResourceType, ResourceId)> = targets
         .iter()
-        .filter(|target| !hidden(ctx, target.resource_type))
+        .filter(|target| !rows::hidden(&ctx.rows, target.resource_type))
         .map(|target| (target.resource_type, ResourceId::new(target.id.clone())))
         .collect();
     if keys.is_empty() {
@@ -608,16 +575,7 @@ async fn read_targets<B: Backend>(
                     keys.len()
                 );
             }
-            if ctx.rows.is_empty() {
-                return resources;
-            }
-            let mut reached = Vec::with_capacity(resources.len());
-            for resource in resources {
-                if visible(ctx, &resource).await {
-                    reached.push(resource);
-                }
-            }
-            reached
+            rows::reached(&ctx.rows, resources, |resource| resource).await
         }
         Err(e) => {
             tracing::warn!("_include: {} targets could not be read: {e}", targets.len());
