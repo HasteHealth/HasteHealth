@@ -14,6 +14,7 @@ import {
   InferContext,
   argumentsOf,
   childrenOf,
+  comparedWith,
   enclosingCall,
   focusAt,
   identifierName,
@@ -24,7 +25,13 @@ import {
   typeOf,
   variableName,
 } from "./infer.js";
-import { fhirpathScope, getScope, typeLabel } from "./scope.js";
+import {
+  fhirpathScope,
+  getScope,
+  stringLiteral,
+  typeLabel,
+  valuesLabel,
+} from "./scope.js";
 
 /** The FHIRPath roots in `state`, including those inside other languages. */
 function fhirpathRoots(state: EditorState): SyntaxNode[] {
@@ -274,6 +281,30 @@ async function semanticDiagnostics(
         break;
       }
 
+      case "String": {
+        const compared = await comparedWith(cx, node);
+        const values = compared?.member.values;
+        if (!compared || !values?.length) break;
+        const value = stringValue(textOf(cx.state, node));
+        if (values.includes(value)) break;
+        const close = values.find(
+          (other) => other.toLowerCase() === value.toLowerCase(),
+        );
+        // `~` compares without regard to case.
+        if (close && compared.operator.endsWith("~")) break;
+        diagnostics.push({
+          from: node.from,
+          to: node.to,
+          // It is valid FHIRPath; the comparison is just never true.
+          severity: "warning",
+          source: "FHIRPath",
+          message: close
+            ? `${textOf(cx.state, compared.other)} is never ${stringLiteral(value)}; did you mean ${stringLiteral(close)}?`
+            : `${textOf(cx.state, compared.other)} is never ${stringLiteral(value)}. It is one of ${valuesLabel(values, 120)}.`,
+        });
+        break;
+      }
+
       case "Identifier": {
         // A type name, not an element: `Quantity` in `ofType(Quantity)`.
         if (inTypeArgument(cx, node)) break;
@@ -315,6 +346,11 @@ async function checkMember(
     source: "FHIRPath",
     message: `'${name}' is not ${type?.kind === "object" ? "a member" : "an element"} of ${typeLabel(type)}.`,
   });
+}
+
+/** The text of a string literal, without its quotes and escapes. */
+function stringValue(literal: string): string {
+  return literal.slice(1, -1).replace(/\\(.)/g, "$1");
 }
 
 const ABSTRACT_RESOURCES = new Set(["Resource", "DomainResource"]);

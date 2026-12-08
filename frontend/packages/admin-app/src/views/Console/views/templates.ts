@@ -10,6 +10,8 @@ import {
   Resource,
 } from "@haste-health/fhir-types/r4/types";
 
+import { newAccessPolicyV3 } from "@haste-health/components";
+
 import { withCode } from "./OperationDefinition";
 import { RULE_ENGINE } from "./AccessPolicyV2/matrix";
 
@@ -115,6 +117,8 @@ function newAccessPolicy(): Resource {
 /** Templates by resource type. Add an entry to give a type a starting point. */
 const TEMPLATES: Record<string, () => Resource> = {
   AccessPolicyV2: newAccessPolicy,
+  // No rules yet, so it grants nothing; its editor offers the common shapes.
+  AccessPolicyV3: () => newAccessPolicyV3() as Resource,
   OperationDefinition: newOperation,
   ViewDefinition: newViewDefinition,
 };

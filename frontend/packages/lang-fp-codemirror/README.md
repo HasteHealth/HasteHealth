@@ -47,7 +47,7 @@ const scope = {
 };
 ```
 
-- A member's `values` are offered inside a string compared with it: `%request.type = '|'`.
+- A member's `values` are shown beside it, offered after `=`, `!=` and `in` and inside a string compared with it (`%request.type = '|'`), and a string that is none of them is flagged. A structure's members and a member's values are listed in the order the scope gives them.
 - A member marked `unavailable` exists but cannot be read there: it is not offered, and reading it is an error with that message.
 - Once any scope declares variables, a `%name` that is none of them (nor `%sct`, `%loinc`, `%ucum`, `%vs-*`, `%ext-*`) is an error, as it is on the server.
 
@@ -70,9 +70,9 @@ Completion and checks follow at once.
 
 ## What it provides
 
-- **Completion**: elements of the type before a `.` (followed through `where()`, `select()`, `ofType()`, `resolve()` to the reference's targets, `iif()` and the operators), the focus's elements, functions with their signatures, `%variables`, `$this` and `$index` inside arguments, type names after `is`/`as` and in `ofType()`, word operators after a complete expression, and known values inside a compared string.
-- **Checks**: syntax errors; unknown `%variables`, functions and special variables; the wrong number of arguments; elements a known type does not have (a warning for FHIR types, an error for structures described in the scope); members marked `unavailable`. The functions are those the Haste Health server evaluates (`FHIRPATH_FUNCTIONS`); a scope can replace the list.
-- **Hover**: a function's signature and description, an element's or variable's type and description, and what `$this` is at that point.
+- **Completion**: elements of the type before a `.` (followed through `where()`, `select()`, `ofType()`, `resolve()` to the reference's targets, `iif()` and the operators), the focus's elements, functions with their signatures, `%variables`, `$this` and `$index` inside arguments, type names after `is`/`as` and in `ofType()`, word operators after a complete expression, and the known values of what a string is compared with. The list is grouped, what the expression can read before what it can call: values, properties, variables, functions (`COMPLETION_SECTIONS`). Where an expression starts a variable is found by its name alone, so `req` offers `%request`.
+- **Checks**: syntax errors; unknown `%variables`, functions and special variables; the wrong number of arguments; elements a known type does not have (a warning for FHIR types, an error for structures described in the scope); members marked `unavailable`; a string compared with a member that never has that value (a warning). The functions are those the Haste Health server evaluates (`FHIRPATH_FUNCTIONS`); a scope can replace the list.
+- **Hover**: a function's signature and description, an element's or variable's type and description with the values it takes or the members it has, and what `$this` is at that point.
 
 Each is on by default; `fhirpath({ completion: false, lint: false, hover: false })` turns them off. `fhirpathSupport(config)` gives them without the language, for a language that embeds FHIRPath. `typeOf`, `focusAt` and `membersOf` expose the inference they share.
 

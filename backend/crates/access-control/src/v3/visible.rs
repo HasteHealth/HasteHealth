@@ -271,9 +271,9 @@ impl Walk<'_> {
                 }
                 let path = RulePath { parent, index };
                 let uncertain = match gate(&self.cx, rule, &path).await {
-                    Gate::Closed => continue,
+                    Gate::Closed(_) => continue,
                     Gate::Open => uncertain,
-                    Gate::Unknown => true,
+                    Gate::Unknown(_) => true,
                 };
                 if rule.kind == Accesspolicyv3rulekind::constraint() {
                     self.constraint(rule, &path, uncertain, reached).await;

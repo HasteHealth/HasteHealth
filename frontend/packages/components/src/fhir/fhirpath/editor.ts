@@ -128,12 +128,30 @@ export function editorTheme({
     },
     ".cm-line": bare ? {} : { padding: "0" },
     ".cm-tooltip-autocomplete": { fontFamily: MONO, fontSize: "0.8125rem" },
+    // Room for a structure's members and the values beside them without scrolling.
+    ".cm-tooltip.cm-tooltip-autocomplete > ul": { maxHeight: "16rem" },
+    // The heading of a group (Properties, Functions): a label, not code.
+    ".cm-tooltip.cm-tooltip-autocomplete > ul > completion-section": {
+      fontFamily: "var(--default-font-family, ui-sans-serif, system-ui)",
+      fontSize: "0.6875rem",
+      fontWeight: "600",
+      letterSpacing: "0.04em",
+      textTransform: "uppercase",
+      padding: "0.375rem 0.5rem 0.125rem",
+      borderBottom: "none",
+      opacity: "0.6",
+    },
     ".cm-completionDetail": {
       marginLeft: "0.75rem",
       fontStyle: "normal",
       opacity: "0.6",
     },
-    ".cm-completionInfo": { fontSize: "0.8125rem", maxWidth: "24rem" },
+    // What a completion is, in prose; the values it takes stay in code.
+    ".cm-completionInfo": {
+      fontFamily: "var(--default-font-family, ui-sans-serif, system-ui)",
+      fontSize: "0.8125rem",
+      maxWidth: "24rem",
+    },
   });
 }
 

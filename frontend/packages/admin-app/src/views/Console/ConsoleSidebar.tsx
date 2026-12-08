@@ -67,6 +67,13 @@ const OPERATE_LINKS = [
     label: "Access policies",
     Icon: ShieldCheckIcon,
   },
+  // AccessPolicyV3 has rules that nest, attributes and constraints; its editor
+  // checks a policy against requests as it is written.
+  {
+    path: "/r/AccessPolicyV3",
+    label: "Access policies (V3)",
+    Icon: ShieldCheckIcon,
+  },
   { path: "/settings", label: "Settings", Icon: Cog6ToothIcon },
 ];
 

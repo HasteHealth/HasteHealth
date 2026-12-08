@@ -210,9 +210,14 @@ describe("completion", () => {
     );
     for (const source of sources) {
       const result = (await source(context)) as {
-        options: { label: string }[];
+        options: { label: string; displayLabel?: string }[];
       } | null;
-      if (result) return result.options.map((option) => option.label);
+      // As the list shows them: a variable is matched by its name, shown as `%name`.
+      if (result) {
+        return result.options.map(
+          (option) => option.displayLabel ?? option.label,
+        );
+      }
     }
     return null;
   }

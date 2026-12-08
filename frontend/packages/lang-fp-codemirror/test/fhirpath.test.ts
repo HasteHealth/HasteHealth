@@ -17,7 +17,14 @@ import {
   typeLabel,
   typeOf,
 } from "../lib/index.js";
-import { complete, lint, principal, stateOf, types } from "./support.ts";
+import {
+  complete,
+  lint,
+  offered,
+  principal,
+  stateOf,
+  types,
+} from "./support.ts";
 
 describe("grammar", () => {
   const file = new URL("./grammar.txt", import.meta.url);
@@ -30,6 +37,22 @@ describe("grammar", () => {
 });
 
 const patient = { focus: fhirType("Patient"), types };
+
+/** `%request`, with a member whose values are known and one whose are not. */
+const requestScope = {
+  variables: {
+    request: {
+      type: objectType(
+        {
+          type: { values: ["read", "search", "history"] },
+          level: { values: ["system", "type", "instance"] },
+          id: { type: { kind: "fhir", name: "System.String" } as const },
+        },
+        "Request",
+      ),
+    },
+  },
+};
 
 describe("completion", () => {
   test("a member after a dot, from the receiver's type", async () => {
@@ -156,6 +179,122 @@ describe("completion", () => {
     assert.equal(unclosed?.from, 17);
   });
 
+  test("known values in a list a member is in", async () => {
+    const result = await complete(
+      "%request.type in ('read' | 's‸')",
+      requestScope,
+    );
+    assert.deepEqual(result?.labels, ["read", "search", "history"]);
+    const reversed = await complete(
+      "('re‸' | 'search') contains %request.type",
+      requestScope,
+    );
+    assert.deepEqual(reversed?.labels, ["read", "search", "history"]);
+  });
+
+  test("properties come before functions", async () => {
+    const result = await offered("%request.|", requestScope);
+    assert.ok(result);
+    assert.deepEqual(
+      result.slice(0, 2).map((option) => [option.shown, option.section]),
+      [
+        ["type", "Properties"],
+        ["level", "Properties"],
+      ],
+    );
+    const firstFunction = result.findIndex(
+      (option) => option.section === "Functions",
+    );
+    assert.equal(firstFunction, 3);
+    assert.ok(
+      result.slice(firstFunction).every((o) => o.section !== "Properties"),
+    );
+
+    const elements = await offered("Patient.name.w|", patient);
+    assert.equal(elements?.[0].section, "Properties");
+    assert.ok(elements?.some((option) => option.label === "where"));
+  });
+
+  test("a property shows the values it takes", async () => {
+    const result = await offered("%request.|", requestScope);
+    assert.equal(
+      result?.find((option) => option.label === "type")?.detail,
+      "'read' | 'search' | 'history'",
+    );
+    const long = await offered("%request.|", {
+      variables: {
+        request: {
+          type: objectType({
+            resource_type: { values: types.resourceTypes?.() as string[] },
+            level: { values: ["system", "type"], detail: "String" },
+          }),
+        },
+      },
+    });
+    assert.equal(
+      long?.find((option) => option.label === "resource_type")?.detail,
+      "'Observation' | 'Organization' | 'Patient' | …",
+    );
+    assert.equal(
+      long?.find((option) => option.label === "level")?.detail,
+      "String",
+    );
+  });
+
+  test("where an expression starts, variables by name and before functions", async () => {
+    const result = await offered("re|", requestScope);
+    assert.ok(result);
+    const request = result.find((option) => option.shown === "%request");
+    assert.deepEqual(
+      [request?.label, request?.apply, request?.section],
+      ["request", "%request", "Variables"],
+    );
+    assert.ok(
+      result.indexOf(request as (typeof result)[number]) <
+        result.findIndex((option) => option.label === "repeat"),
+    );
+    // With a focus, its elements come first of all.
+    const focused = await offered("|", { ...patient, ...requestScope }, true);
+    assert.deepEqual(
+      [...new Set(focused?.map((option) => option.section))],
+      ["Properties", "Variables", "Functions", "Types", "Keywords"],
+    );
+  });
+
+  test("values after = and in, quoted, before anything else", async () => {
+    // Offered as the operator is typed, without asking.
+    for (const text of [
+      "%request.type =|",
+      "%request.type = |",
+      "%request.type != |",
+      "%request.type in (|",
+      "%request.type in ('read' | ‸",
+      "%request.level = 'type' and %request.type = |",
+    ]) {
+      const result = await offered(text, requestScope);
+      assert.deepEqual(
+        result?.slice(0, 3).map((option) => [option.shown, option.apply]),
+        [
+          ["'read'", "'read'"],
+          ["'search'", "'search'"],
+          ["'history'", "'history'"],
+        ],
+        text,
+      );
+      assert.equal(result?.[3].section, "Variables", text);
+    }
+    // A word being typed is matched against the value itself.
+    const typed = await offered("%request.type = se|", requestScope);
+    assert.deepEqual(
+      [typed?.[1].label, typed?.[1].apply],
+      ["search", "'search'"],
+    );
+    // Nothing is known of the other side: nothing opens unasked.
+    assert.equal(await offered("%request.id = |", requestScope), null);
+    assert.equal(await offered("name.where(|", patient), null);
+    assert.equal(await offered("(|", requestScope), null);
+  });
+
   test("what cannot be read here is not offered", async () => {
     const scope = {
       variables: {
@@ -180,6 +319,33 @@ describe("completion", () => {
 });
 
 describe("lint", () => {
+  test("a value a member never takes", async () => {
+    assert.deepEqual(await lint("%request.type = 'reed'", requestScope), [
+      "warning: %request.type is never 'reed'. It is one of 'read' | 'search' | 'history'.",
+    ]);
+    assert.deepEqual(await lint("'Read' != %request.type", requestScope), [
+      "warning: %request.type is never 'Read'; did you mean 'read'?",
+    ]);
+    assert.deepEqual(
+      await lint("%request.type in ('read' | 'serch')", requestScope),
+      [
+        "warning: %request.type is never 'serch'. It is one of 'read' | 'search' | 'history'.",
+      ],
+    );
+    for (const fine of [
+      "%request.type = 'read'",
+      "%request.type in ('read' | 'search')",
+      // `~` compares without regard to case.
+      "%request.type ~ 'READ'",
+      // Nothing is known of what an id may be.
+      "%request.id = 'reed'",
+      // Not compared with the member itself.
+      "%request.type & 'x' = 'readx'",
+    ]) {
+      assert.deepEqual(await lint(fine, requestScope), [], fine);
+    }
+  });
+
   test("a valid expression has no diagnostics", async () => {
     assert.deepEqual(
       await lint(

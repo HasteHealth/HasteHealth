@@ -297,3 +297,38 @@ export function typeLabel(type: FHIRPathType | undefined): string {
       return "any";
   }
 }
+
+/** A string as FHIRPath writes it: `'read'`, with `\` and `'` escaped. */
+export function stringLiteral(value: string): string {
+  return `'${value.replace(/\\/g, "\\\\").replace(/'/g, "\\'")}'`;
+}
+
+/**
+ * The values of a member as a list, `'system' | 'type' | 'instance'`, cut short
+ * with `…` after `limit` characters. Empty when it has none.
+ */
+export function valuesLabel(
+  values: readonly string[] | undefined,
+  limit = Infinity,
+): string {
+  if (!values?.length) return "";
+  let label = "";
+  for (const [index, value] of values.entries()) {
+    const next = (index === 0 ? "" : " | ") + stringLiteral(value);
+    if (index > 0 && label.length + next.length > limit) return `${label} | …`;
+    label += next;
+  }
+  return label;
+}
+
+/**
+ * The members of a structure that can be read where the expression is, as a list:
+ * `type, level, id` for `%request`. Empty for any other type.
+ */
+export function membersLabel(type: FHIRPathType | undefined): string {
+  if (type?.kind !== "object") return "";
+  return Object.entries(type.members)
+    .filter(([, member]) => !member.unavailable)
+    .map(([name]) => name)
+    .join(", ");
+}

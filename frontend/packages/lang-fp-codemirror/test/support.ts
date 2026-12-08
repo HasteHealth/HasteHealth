@@ -91,14 +91,22 @@ export function stateOf(
   return state;
 }
 
-/** The completion labels at `|` in `text`. */
+/**
+ * `text` without its cursor mark, and where that was: `‸` when the text has one
+ * (it may then use `|` as the union operator), else the first `|`.
+ */
+function cursor(text: string): { doc: string; pos: number } {
+  const pos = text.indexOf(text.includes("‸") ? "‸" : "|");
+  return { doc: text.slice(0, pos) + text.slice(pos + 1), pos };
+}
+
+/** The completion labels at the cursor mark in `text`. */
 export async function complete(
   text: string,
   scope: FHIRPathScope = {},
   explicit = false,
 ): Promise<{ labels: string[]; from: number } | null> {
-  const pos = text.indexOf("|");
-  const doc = text.slice(0, pos) + text.slice(pos + 1);
+  const { doc, pos } = cursor(text);
   const state = stateOf(doc, scope);
   const result = await fhirpathCompletionSource(
     new CompletionContext(state, pos, explicit),
@@ -106,6 +114,48 @@ export async function complete(
   return result
     ? { labels: result.options.map((o) => o.label), from: result.from }
     : null;
+}
+
+/** A completion as the list shows it, with the text choosing it writes. */
+export interface Offered {
+  /** What is shown: `%request`, `'read'`. */
+  shown: string;
+  /** What typing is matched against. */
+  label: string;
+  /** What choosing it writes, when that is not the label. */
+  apply?: string;
+  detail?: string;
+  section?: string;
+  rank: number;
+}
+
+/** The completions at the cursor mark in `text`, in the order the list groups them. */
+export async function offered(
+  text: string,
+  scope: FHIRPathScope = {},
+  explicit = false,
+): Promise<Offered[] | null> {
+  const { doc, pos } = cursor(text);
+  const result = await fhirpathCompletionSource(
+    new CompletionContext(stateOf(doc, scope), pos, explicit),
+  );
+  if (!result) return null;
+  return result.options
+    .map((option): Offered => {
+      const section =
+        typeof option.section === "string"
+          ? { name: option.section }
+          : option.section;
+      return {
+        shown: option.displayLabel ?? option.label,
+        label: option.label,
+        apply: typeof option.apply === "string" ? option.apply : undefined,
+        detail: option.detail,
+        section: section?.name,
+        rank: section?.rank ?? Infinity,
+      };
+    })
+    .sort((a, b) => a.rank - b.rank);
 }
 
 /** The diagnostics for `doc`, as `severity: message` strings. */

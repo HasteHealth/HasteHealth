@@ -3,6 +3,7 @@ import { Extension } from "@codemirror/state";
 
 import { fhirpathCompletionSource } from "./complete.js";
 import { fhirpathHover } from "./hover.js";
+import { valuesTheme } from "./theme.js";
 import { fhirpathLanguage } from "./language.js";
 import { fhirpathLinter } from "./lint.js";
 import { FHIRPathScope, fhirpathScope } from "./scope.js";
@@ -28,9 +29,10 @@ export interface FHIRPathConfig {
 }
 
 /** The completion source, as language data so that it also works when nested. */
-const completion = fhirpathLanguage.data.of({
-  autocomplete: fhirpathCompletionSource,
-});
+const completion: Extension = [
+  fhirpathLanguage.data.of({ autocomplete: fhirpathCompletionSource }),
+  valuesTheme,
+];
 
 /**
  * The editor extensions for FHIRPath, without the language: completion, linting and
@@ -64,7 +66,7 @@ export function fhirpath(config: FHIRPathConfig = {}): LanguageSupport {
 
 export default fhirpath;
 
-export { fhirpathCompletionSource } from "./complete.js";
+export { COMPLETION_SECTIONS, fhirpathCompletionSource } from "./complete.js";
 export { fhirpathDiagnostics, fhirpathLinter } from "./lint.js";
 export { fhirpathHover } from "./hover.js";
 export {
@@ -75,10 +77,13 @@ export {
   fhirpathScope,
   getScope,
   isEnvironmentVariable,
+  membersLabel,
   objectType,
+  stringLiteral,
   systemType,
   typeLabel,
   unionType,
+  valuesLabel,
 } from "./scope.js";
 export type {
   FHIRPathElement,
