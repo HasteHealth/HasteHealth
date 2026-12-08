@@ -52,6 +52,14 @@ pub(crate) struct Resolved<'a> {
 }
 
 impl Resolved<'_> {
+    /// Whether the path ends on the url of an extension, which no action
+    /// applies to.
+    pub(crate) fn names_extension_url(&self) -> bool {
+        self.steps
+            .last()
+            .is_some_and(|(element, _)| &*element.path == "Extension.url")
+    }
+
     /// The types the named element can take: one, unless the path ends on a
     /// choice without picking a type.
     pub(crate) fn types(&self) -> Vec<Arc<str>> {

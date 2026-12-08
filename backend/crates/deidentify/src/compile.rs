@@ -252,6 +252,12 @@ fn rules(
                 let resolved = schema
                     .resolve(path)
                     .ok_or_else(|| invalid(&at, format!("unknown element path '{path}'")))?;
+                if resolved.names_extension_url() {
+                    return Err(invalid(
+                        &at,
+                        "the url of an extension is what tells extensions apart and stays as it is: target the extension by its url",
+                    ));
+                }
                 actions.push(fit(action, &resolved.types(), &at)?);
                 let root = rules.paths.entry(resolved.root.clone()).or_default();
                 resolved

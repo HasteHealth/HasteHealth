@@ -465,12 +465,10 @@ fn a_walk_reports_what_decided_each_element() {
         PATIENT,
     );
     let decided = |path: &str| {
-        trace
-            .0
-            .iter()
-            .find(|d| d.path == path)
-            .map(|d| (d.action, d.source))
-            .unwrap_or_else(|| panic!("{path} is not in {:#?}", trace.0))
+        trace.0.iter().find(|d| d.path == path).map_or_else(
+            || panic!("{path} is not in {:#?}", trace.0),
+            |d| (d.action, d.source),
+        )
     };
     assert_eq!(decided("Patient.birthDate"), ("generalize", Source::Path));
     assert_eq!(decided("Patient.name[1]"), ("redact", Source::Type));

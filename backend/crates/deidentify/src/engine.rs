@@ -10,6 +10,8 @@
 //! - an extension no rule names gets the policy's default wherever it is, even
 //!   under a kept element: only the extensions inside a kept extension, which
 //!   are part of it, are kept with it;
+//! - an extension a rule keeps stays wherever it is, also on a primitive whose
+//!   value goes by default, which is then left without a value;
 //! - an element left without content is removed, and a required one is left
 //!   holding the data-absent-reason `masked` instead.
 
@@ -258,7 +260,7 @@ impl<'p, O: Observer> Walk<'p, '_, O> {
                 if keep {
                     self.kept(kind, item, inherit)
                 } else {
-                    Left::Nothing
+                    self.dropped(kind, item)
                 }
             }
         }
@@ -359,14 +361,52 @@ impl<'p, O: Observer> Walk<'p, '_, O> {
                 self.leave();
                 content
             });
-        if inherit == Inherit::Nothing
-            && policy.default == DefaultAction::Redact
-            && item.get_field("id").is_some()
-            && let Some(id) = item.get_field_mut("id")
-        {
-            id.clear();
+        if item.get_field("id").is_some() {
+            let (keep, source) = match inherit {
+                Inherit::Nothing => (policy.default == DefaultAction::Keep, Source::Default),
+                Inherit::Keep | Inherit::KeepExtension => (true, Source::Inherited),
+            };
+            self.enter(Segment::Name("id"));
+            self.note(if keep { "keep" } else { "redact" }, source);
+            self.leave();
+            if !keep && let Some(id) = item.get_field_mut("id") {
+                id.clear();
+            }
         }
         left(extended || item.get_field("value").is_some())
+    }
+
+    /// A value that goes by default. The extensions of a primitive are still
+    /// matched as extensions are anywhere: one a rule keeps stays, on what is
+    /// then a primitive without a value.
+    fn dropped(&mut self, kind: Kind, item: &mut dyn MetaValue) -> Left {
+        if !matches!(kind, Kind::Primitive) || item.get_field("extension").is_none() {
+            return Left::Nothing;
+        }
+        // A code bound to a value set does not give up its value alone: with
+        // a value it goes whole, as it does where a rule redacts it.
+        if item.get_field("value").is_some() && item.get_field_mut("value").is_none() {
+            return Left::Nothing;
+        }
+        let policy = self.policy;
+        let extended = item.get_field_mut("extension").is_some_and(|extensions| {
+            self.enter(Segment::Name(&policy.extension.name));
+            let content = self.edge(&policy.extension, extensions, Inherit::Nothing);
+            self.leave();
+            content
+        });
+        if !extended {
+            return Left::Nothing;
+        }
+        for field in ["id", "value"] {
+            if let Some(field) = item.get_field_mut(field) {
+                field.clear();
+            }
+        }
+        if let Some(xhtml) = item.as_any_mut().downcast_mut::<FHIRXhtml>() {
+            xhtml.value.clear();
+        }
+        Left::Content
     }
 
     /// A resource inside the resource: contained, or the entry of a bundle.
@@ -378,21 +418,19 @@ impl<'p, O: Observer> Walk<'p, '_, O> {
     }
 
     /// Leaves a redacted element that cannot be absent with nothing but the
-    /// data-absent-reason `masked`.
+    /// data-absent-reason `masked`. What it in turn cannot be without is left
+    /// the same way, so that what remains is still an element of its type.
     fn mask(&self, edge: &Edge, item: &mut dyn MetaValue) {
         let kind = edge.slot(item).map_or(Kind::Primitive, |slot| slot.kind);
         self.blank(kind, item);
-        let extensions: Option<&mut dyn Any> = item
-            .get_field_mut("extension")
-            .map(|extensions| extensions as &mut dyn Any);
-        if let Some(extensions) =
-            extensions.and_then(|e| e.downcast_mut::<Option<Vec<Extension>>>())
-        {
+        if let Some(extensions) = extensions(item) {
             *extensions = Some(vec![masked()]);
         }
     }
 
     /// Empties `item`: whatever of it can be absent is, down to its values.
+    /// An element of it that cannot be absent is masked, and of a list that
+    /// cannot be empty one masked value stays.
     fn blank(&self, kind: Kind, item: &mut dyn MetaValue) {
         if item.clear() {
             return;
@@ -421,12 +459,34 @@ impl<'p, O: Observer> Walk<'p, '_, O> {
             Kind::Fixed => None,
         };
         for edge in node.iter().flat_map(|id| &self.policy.nodes[*id].edges) {
-            if let Some(child) = item.get_field_mut(&edge.name) {
-                let kind = edge.slot(child).map_or(Kind::Primitive, |slot| slot.kind);
-                self.blank(kind, child);
+            let Some(child) = item.get_field_mut(&edge.name) else {
+                continue;
+            };
+            if !edge.required {
+                if !child.clear() {
+                    let kind = edge.slot(child).map_or(Kind::Primitive, |slot| slot.kind);
+                    self.blank(kind, child);
+                }
+            } else if child.is_many() {
+                let mut first = true;
+                child.retain(&mut |value| {
+                    let stays = std::mem::take(&mut first);
+                    if stays {
+                        self.mask(edge, value);
+                    }
+                    stays
+                });
+            } else {
+                self.mask(edge, child);
             }
         }
     }
+}
+
+/// The extensions of an element, as the list that holds them.
+fn extensions(item: &mut dyn MetaValue) -> Option<&mut Option<Vec<Extension>>> {
+    let held: &mut dyn Any = item.get_field_mut("extension")?;
+    held.downcast_mut()
 }
 
 impl CompiledPolicy {
