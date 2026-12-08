@@ -20,7 +20,8 @@ use crate::{
         },
     },
     query::{
-        QueryBuildError, max_count, parse_u64, require_expression, type_filter, value::Values,
+        QueryBuildError, max_count, parse_u64, require_expression, type_filter, unapplied_filter,
+        value::Values,
     },
 };
 
@@ -158,23 +159,13 @@ pub async fn execute_search<ParameterResolver: SearchParameterResolve>(
     }
 
     // `ANDed` with the client's parameters like any other clause, so nothing in
-    // the URL can widen them.
-    for any_of in options
-        .map(|options| options.filters.as_slice())
-        .unwrap_or_default()
-    {
-        where_clauses.push(any_of_clause(&scope, any_of).await?);
-    }
-
-    // The rows of each type the caller may see, in the same WHERE, so totals and
-    // paging count only those.
-    for rows in options.map(|options| &*options.rows).unwrap_or_default() {
-        match resource_type {
-            Some(searched) if *searched != rows.resource_type => {}
-            Some(_) => where_clauses.extend(rows_clauses(&scope, rows).await?),
-            None => where_clauses.push(typed_rows_clause(&scope, rows).await?),
-        }
-    }
+    // the URL can widen them; in the same WHERE, so totals and paging count only
+    // the rows they leave.
+    where_clauses.extend(
+        added_clauses(&scope, options)
+            .await
+            .map_err(|error| unapplied_filter(&error))?,
+    );
 
     // `_count=0` asks only for the total.
     if state.max_count == 0 {
@@ -451,6 +442,37 @@ async fn any_of_clause<ParameterResolver: SearchParameterResolve>(
         format!("({})", branches.join(" OR "))
     };
     Ok(SqlClause { sql, params })
+}
+
+/// The clauses of what the server added to the search in `scope` on the
+/// caller's behalf: its filters, and the rows of each type the caller may see.
+/// The rows' parameters are resolved as [`plan_filter`] checks a constraint, so
+/// one a policy could not have been kept with (a parameter nothing is indexed
+/// for) is refused here too, rather than matching nothing, which would hide
+/// nothing for a deny.
+async fn added_clauses<ParameterResolver: SearchParameterResolve>(
+    scope: &SearchScope<'_, ParameterResolver>,
+    options: Option<&SearchOptions>,
+) -> Result<Vec<SqlClause>, OperationOutcomeError> {
+    let strict = SearchScope {
+        indexed_only: true,
+        ..*scope
+    };
+    let mut clauses = Vec::new();
+    for any_of in options
+        .map(|options| options.filters.as_slice())
+        .unwrap_or_default()
+    {
+        clauses.push(any_of_clause(scope, any_of).await?);
+    }
+    for rows in options.map(|options| &*options.rows).unwrap_or_default() {
+        match strict.resource_type {
+            Some(searched) if *searched != rows.resource_type => {}
+            Some(_) => clauses.extend(rows_clauses(&strict, rows).await?),
+            None => clauses.push(typed_rows_clause(&strict, rows).await?),
+        }
+    }
+    Ok(clauses)
 }
 
 /// What `rows` requires of a row of its type, read in `scope`, a scope of that
@@ -1386,5 +1408,32 @@ mod tests {
         let clause = typed_rows_clause(&scope(None), &tagged).await.unwrap();
         assert!(!clause.sql.contains("r4_observation_idx"), "{}", clause.sql);
         assert_binds(&clause);
+    }
+
+    /// What a policy could not have been kept with is refused when it narrows a
+    /// search: a parameter nothing is indexed for would match nothing, so a deny
+    /// on it would hide nothing. A chain, which this backend follows, is applied.
+    #[tokio::test]
+    async fn a_constraint_is_applied_as_strictly_as_it_was_checked() {
+        let observations = ResourceType::Observation;
+        let options = |deny: &str| SearchOptions {
+            rows: vec![Rows {
+                deny: filter(deny),
+                ..a_not_b()
+            }]
+            .into(),
+            ..Default::default()
+        };
+        let added = async |deny: &str| {
+            added_clauses(&scope(Some(&observations)), Some(&options(deny))).await
+        };
+
+        let error = added("_text=secret").await.expect_err("_text").to_string();
+        assert!(error.contains("nothing is indexed"), "{error}");
+        assert!(
+            added("patient:Patient.organization=Organization/o-1")
+                .await
+                .is_ok()
+        );
     }
 }
