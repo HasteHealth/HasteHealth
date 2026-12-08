@@ -164,7 +164,11 @@ fn request_to_level(request: &FHIRRequest) -> &'static str {
         | FHIRRequest::VersionRead(_)
         | FHIRRequest::Update(_)
         | FHIRRequest::Patch(_) => "instance",
-        FHIRRequest::Create(_) | FHIRRequest::Search(_) => "type",
+        FHIRRequest::Create(_) => "type",
+        FHIRRequest::Search(search_request) => match search_request {
+            SearchRequest::Type(_) => "type",
+            SearchRequest::System(_) => "system",
+        },
         FHIRRequest::Delete(delete_request) => match delete_request {
             DeleteRequest::Instance(_) => "instance",
             DeleteRequest::Type(_) => "type",
@@ -287,6 +291,10 @@ impl MetaValue for RequestReflection {
         self
     }
 
+    fn as_any_mut(&mut self) -> &mut dyn std::any::Any {
+        self
+    }
+
     fn fhir_type(&self) -> &'static str {
         "BackboneElement"
     }
@@ -300,7 +308,10 @@ impl MetaValue for RequestReflection {
 mod tests {
     use super::*;
     use haste_fhir_client::{
-        request::{FHIRHistoryInstanceRequest, FHIRHistorySystemRequest, FHIRHistoryTypeRequest},
+        request::{
+            CompartmentRequest, FHIRHistoryInstanceRequest, FHIRHistorySystemRequest,
+            FHIRHistoryTypeRequest, FHIRSearchSystemRequest, FHIRSearchTypeRequest,
+        },
         url::ParsedParameters,
     };
     use haste_fhir_model::r4::generated::resources::ResourceType;
@@ -334,5 +345,34 @@ mod tests {
         });
 
         assert_eq!(resource_type(system), None);
+    }
+
+    fn level(request: FHIRRequest) -> String {
+        RequestReflection::from(request).1.request_level
+    }
+
+    fn search_observations() -> SearchRequest {
+        SearchRequest::Type(FHIRSearchTypeRequest {
+            resource_type: ResourceType::Observation,
+            parameters: ParsedParameters::new(vec![]),
+        })
+    }
+
+    /// A search names its level as a history does: a search across every type is
+    /// made of the whole system, one of a type (in a compartment or not) of the type.
+    #[test]
+    fn a_search_names_its_level() {
+        let system = SearchRequest::System(FHIRSearchSystemRequest {
+            parameters: ParsedParameters::new(vec![]),
+        });
+        let compartment = FHIRRequest::Compartment(CompartmentRequest {
+            resource_type: ResourceType::Patient,
+            id: "p1".to_string(),
+            request: Box::new(FHIRRequest::Search(search_observations())),
+        });
+
+        assert_eq!(level(FHIRRequest::Search(system)), "system");
+        assert_eq!(level(FHIRRequest::Search(search_observations())), "type");
+        assert_eq!(level(compartment), "type");
     }
 }

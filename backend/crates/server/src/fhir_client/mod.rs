@@ -72,7 +72,8 @@ mod subscription_limits;
 mod utilities;
 
 pub use middleware::{
-    Backend, auth_z::policy_cache::ServerPolicyCache, operations::operation_definition,
+    Backend, auth_z::policy_cache::ServerPolicyCache,
+    custom_models::deidentification_policy::CompiledPolicies, operations::operation_definition,
 };
 
 #[derive(OperationOutcomeError, Debug)]
@@ -283,6 +284,8 @@ pub struct ClientState<B: Backend> {
     /// Which access policies apply to a caller, shared by every client of the
     /// server.
     policy_cache: Arc<ServerPolicyCache<B::Repo, B::Search>>,
+    /// What the de-identification policies in use compile to, shared likewise.
+    compiled_policies: Arc<CompiledPolicies>,
 }
 
 impl<B: Backend> ClientState<B> {
@@ -297,6 +300,7 @@ impl<B: Backend> ClientState<B> {
             deno_pool: self.deno_pool.clone(),
             binary_storage: self.binary_storage.clone(),
             policy_cache: self.policy_cache.clone(),
+            compiled_policies: self.compiled_policies.clone(),
         }
     }
 }
@@ -497,6 +501,7 @@ pub struct ServerClientConfig<
     /// Document storage for large `Binary.data`; `None` when it is off.
     pub binary_storage: Option<Arc<dyn DocumentStorage>>,
     pub policy_cache: Arc<ServerPolicyCache<Repo, Search>>,
+    pub compiled_policies: Arc<CompiledPolicies>,
 }
 
 impl<
@@ -512,6 +517,7 @@ impl<
         config: Arc<ServerConfig>,
         deno_pool: Arc<DenoPool>,
         policy_cache: Arc<ServerPolicyCache<Repo, Search>>,
+        compiled_policies: Arc<CompiledPolicies>,
     ) -> Self {
         ServerClientConfig {
             repo,
@@ -523,6 +529,7 @@ impl<
             deno_pool,
             binary_storage: None,
             policy_cache,
+            compiled_policies,
         }
     }
 
@@ -637,6 +644,7 @@ impl<
                 deno_pool: config.deno_pool,
                 binary_storage: config.binary_storage,
                 policy_cache: config.policy_cache,
+                compiled_policies: config.compiled_policies,
             },
             pipeline: Pipeline::new(
                 vec![
@@ -667,6 +675,13 @@ impl<
     #[must_use]
     pub fn policy_cache(&self) -> Arc<ServerPolicyCache<Repo, Search>> {
         self.state.policy_cache.clone()
+    }
+
+    /// The server's compiled de-identification policies, for a client derived
+    /// from this one.
+    #[must_use]
+    pub fn compiled_policies(&self) -> Arc<CompiledPolicies> {
+        self.state.compiled_policies.clone()
     }
 
     /// Runs `request` through the pipeline.

@@ -496,7 +496,12 @@ export namespace TenantEndpointInformation {
   } as fhirTypes.OperationDefinition);
 }
 export namespace HasteHealthEvaluatePolicy {
-  export type Input = { user?: fhirTypes.Reference; request: fhirTypes.Bundle };
+  export type Input = {
+    user?: fhirTypes.Reference;
+    policy?: fhirTypes.AccessPolicyV3;
+    explain?: fhirTypes.boolean;
+    request: fhirTypes.Bundle;
+  };
   export type Output = fhirTypes.OperationOutcome;
   export type IOp = IOperation<Input, Output>;
   export const Op: IOp = new Operation<Input, Output>({
@@ -509,10 +514,11 @@ export namespace HasteHealthEvaluatePolicy {
     kind: "operation",
     date: "2023-11-16T09:29:23+11:00",
     publisher: "HasteHealth",
-    description: "Evaluate an Access Policy.",
+    description:
+      "Evaluate an access policy against requests without running them: a stored policy on its instance, or a draft AccessPolicyV3 given as `policy` on the type. Nothing is read for the caller, written or stored.",
     code: "evaluate-policy",
     system: false,
-    type: false,
+    type: true,
     instance: true,
     resource: ["AccessPolicyV2", "AccessPolicyV3"],
     parameter: [
@@ -522,15 +528,34 @@ export namespace HasteHealthEvaluatePolicy {
         min: 0,
         max: "1",
         documentation:
-          "The user to evaluate the policy against. Defaults to logged in user if not present.",
+          "The User or Membership to evaluate the policy as; a Membership carries the practitioner it links. Only an admin or owner may name another. Defaults to the caller.",
         type: "Reference",
+      },
+      {
+        name: "policy",
+        use: "in",
+        min: 0,
+        max: "1",
+        documentation:
+          "A draft AccessPolicyV3 to evaluate in place of a stored one, when the operation is invoked on the type. It is checked as a save would check it, and refused the same way, and is not stored. Only an admin or owner may give one.",
+        type: "AccessPolicyV3",
+      },
+      {
+        name: "explain",
+        use: "in",
+        min: 0,
+        max: "1",
+        documentation:
+          "For an AccessPolicyV3: evaluate every request, and say for each what every rule decided and why and which attributes have a value. The issues then carry an expression that locates them: entry[0] for a request's decision, entry[0].rule[1].rule[0] for a rule, entry[0].attribute[2] for an attribute. Only an admin or owner may ask.",
+        type: "boolean",
       },
       {
         name: "request",
         use: "in",
         min: 1,
         max: "1",
-        documentation: "The requests to evaluate against the policy.",
+        documentation:
+          "The requests to evaluate against the policy, as the entries of a batch. Without explain only the first is evaluated.",
         type: "Bundle",
       },
       {
@@ -538,7 +563,8 @@ export namespace HasteHealthEvaluatePolicy {
         use: "out",
         min: 1,
         max: "1",
-        documentation: "The result of the policy evaluation.",
+        documentation:
+          "The decision: one informational issue whose diagnostics say it, or with explain one per request, rule and attribute, with the decision or state in details.text.",
         type: "OperationOutcome",
       },
     ],

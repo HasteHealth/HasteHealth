@@ -71,6 +71,13 @@ impl AttributeValues {
             .insert(attribute_id.to_string(), value);
     }
 
+    /// How many resources `policy`'s attribute `attribute_id` holds, when it has a
+    /// value.
+    #[must_use]
+    pub fn count(&self, policy: &AccessPolicyV3, attribute_id: &str) -> Option<usize> {
+        self.of(policy)?.get(attribute_id).map(|value| value.len())
+    }
+
     /// `policy`'s attributes that have a value.
     pub(super) fn of(&self, policy: &AccessPolicyV3) -> Option<&PolicyValues> {
         self.0.get(policy_key(policy))
@@ -720,7 +727,7 @@ fn pairs(parameters: &ParsedParameters) -> Vec<(String, String)> {
 }
 
 /// What `error`'s issues say.
-fn diagnostics(error: &OperationOutcomeError) -> String {
+pub(super) fn diagnostics(error: &OperationOutcomeError) -> String {
     error
         .outcome()
         .issue

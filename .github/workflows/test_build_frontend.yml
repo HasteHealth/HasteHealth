@@ -44,10 +44,21 @@ jobs:
         run: pnpm install
         working-directory: ./frontend
 
+      # Two copies of a CodeMirror package break editors without a build error.
+      - name: Check CodeMirror resolves to one version of each package
+        run: pnpm check:codemirror
+        working-directory: ./frontend
+
       - name: Build dependencies
         run: pnpm ci:build
         working-directory: ./frontend
 
       - name: Run admin app unit tests
         run: pnpm --filter @haste-health/admin-app test
+        working-directory: ./frontend
+
+      - name: Run editor unit tests
+        run: >-
+          pnpm --filter @haste-health/lang-fp --filter @haste-health/lang-x-fhir-query
+          --filter @haste-health/components test
         working-directory: ./frontend

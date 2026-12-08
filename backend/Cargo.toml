@@ -18,6 +18,7 @@ members = [
     "crates/artifacts",
     "crates/codegen",
     "crates/config",
+    "crates/deidentify",
     "crates/document-storage",
     "crates/encryption",
     "crates/fhir-client",
@@ -57,7 +58,7 @@ members = [
 ]
 
 [workspace.package]
-version = "0.130.18"
+version = "0.131.0"
 authors = ["Haste Health"]
 license = "Apache-2.0"
 homepage = "https://haste.health"

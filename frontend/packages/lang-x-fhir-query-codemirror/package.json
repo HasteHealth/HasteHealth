@@ -1,0 +1,44 @@
+{
+  "name": "@haste-health/lang-x-fhir-query",
+  "version": "0.131.0",
+  "description": "x-fhir-query language support for CodeMirror, built on @haste-health/lang-fp: FHIR searches whose values hold {{ FHIRPath }}, with the FHIRPath completed and checked in place.",
+  "scripts": {
+    "lezer": "lezer-generator src/syntax.grammar -o src/syntax.grammar.js",
+    "prepare": "pnpm lezer && rollup -c",
+    "build": "pnpm prepare",
+    "test": "pnpm build && node --experimental-strip-types --test \"test/**/*.test.ts\"",
+    "prepublishOnly": "pnpm build"
+  },
+  "type": "module",
+  "main": "lib/index.cjs",
+  "module": "lib/index.js",
+  "exports": {
+    "import": "./lib/index.js",
+    "require": "./lib/index.cjs"
+  },
+  "types": "lib/index.d.ts",
+  "sideEffects": false,
+  "publishConfig": {
+    "access": "public"
+  },
+  "dependencies": {
+    "@codemirror/autocomplete": "^6.20.4",
+    "@codemirror/language": "^6.13.1",
+    "@codemirror/lint": "^6.9.8",
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/view": "^6.44.2",
+    "@haste-health/lang-fp": "workspace:^",
+    "@lezer/common": "^1.5.7",
+    "@lezer/highlight": "^1.2.5",
+    "@lezer/lr": "^1.4.13"
+  },
+  "devDependencies": {
+    "@lezer/generator": "^1.8.1",
+    "@rollup/plugin-typescript": "^12.3.1",
+    "rollup": "^4.68.2",
+    "rollup-plugin-dts": "^6.5.1",
+    "tslib": "^2.9.1",
+    "typescript": "6.0.3"
+  },
+  "license": "MIT"
+}

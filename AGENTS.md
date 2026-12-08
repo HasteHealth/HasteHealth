@@ -176,5 +176,13 @@ in an issue, a comment, a pull request or a file in the repository.
   `admin migrate` for such work. See backend/crates/migrations/src/lib.rs.
 - Editing artifacts/ affects both stacks: regenerate the Rust and TypeScript types
   and operations (see Code generation above) and the package .index.json files.
+- CodeMirror breaks when an app holds two copies of one of its packages (it compares
+  extensions by identity). Every `@codemirror/*` and `@lezer/*` package is held to one version
+  by the overrides in frontend/pnpm-workspace.yaml, and components leaves them external (peer
+  dependencies) rather than bundling them. Upgrade them together there and in the package.json
+  files that ask for them; `pnpm check:codemirror` (from frontend/, run in CI) fails on a second
+  version. The FHIRPath and x-fhir-query editors are the CodeMirror languages
+  frontend/packages/lang-fp-codemirror (`@haste-health/lang-fp`) and lang-x-fhir-query-codemirror
+  (`@haste-health/lang-x-fhir-query`), wrapped for React in components/src/fhir/fhirpath.
 - Docker builds use the repository root as context, and the images keep artifacts/
   next to backend/ and frontend/ so the relative paths still resolve.

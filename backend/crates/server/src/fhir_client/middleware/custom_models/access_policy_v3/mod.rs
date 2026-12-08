@@ -9,6 +9,7 @@ use haste_fhir_model::r4::generated::{
 };
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_search::SearchEngine;
+use haste_jwt::{ProjectId, TenantId};
 use std::sync::Arc;
 
 mod constraints;
@@ -63,6 +64,26 @@ async fn prepare<Search: SearchEngine>(
     constraints::check(planner, policy).await?;
     policy.manifest = (!manifest.is_empty()).then_some(manifest);
     Ok(())
+}
+
+/// Checks `policy` as a save would and gives it its manifest, without storing it: what
+/// `$evaluate-policy` does to a draft before evaluating it.
+///
+/// # Errors
+///
+/// What a save of the policy would be refused for.
+pub(crate) async fn check_draft<B: Backend>(
+    state: &ClientState<B>,
+    tenant: &TenantId,
+    project: &ProjectId,
+    policy: &mut AccessPolicyV3,
+) -> Result<(), OperationOutcomeError> {
+    let planner = constraints::Planner {
+        search: state.search.as_ref(),
+        tenant,
+        project,
+    };
+    prepare(&planner, policy).await
 }
 
 /// `policy` as the `AccessPolicyV3` the server evaluates in its place

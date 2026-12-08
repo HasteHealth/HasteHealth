@@ -44,7 +44,14 @@ use haste_fhirpath::{
 };
 use haste_reflect::MetaValue;
 use std::{
-    any::Any, collections::HashMap, fmt, future::Future, ops::ControlFlow, pin::Pin, sync::Arc,
+    any::Any,
+    borrow::Cow,
+    collections::HashMap,
+    fmt,
+    future::Future,
+    ops::ControlFlow,
+    pin::Pin,
+    sync::{Arc, Mutex},
 };
 
 pub use crate::request_reflection::Channel;
@@ -154,6 +161,10 @@ impl MetaValue for PolicyPrincipal {
         self
     }
 
+    fn as_any_mut(&mut self) -> &mut dyn Any {
+        self
+    }
+
     fn fhir_type(&self) -> &'static str {
         "BackboneElement"
     }
@@ -181,6 +192,64 @@ pub async fn evaluate<'p>(
     policy: &'p AccessPolicyV3,
 ) -> Evaluation<'p> {
     evaluate_with(environment, policy).await
+}
+
+/// What one rule did in an evaluation that is explained ([`evaluate_explained`]).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RuleStep {
+    /// The rule's position in the policy: `rule[1].rule[0]`.
+    pub path: String,
+    pub decision: Decision,
+    /// Why, when it is not the rule's own type that decided: its target or condition
+    /// is false or failed, it is a constraint, or its nested rules decided.
+    pub reason: Option<String>,
+}
+
+/// What an explained evaluation says besides the decision.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Explanation {
+    /// Each rule that was evaluated, nested rules before their parent. A rule after the
+    /// one that settled its siblings' result is not evaluated, so it is not here.
+    pub rules: Vec<RuleStep>,
+    /// The attributes the policy's rules may read that have no value, by id.
+    pub unresolved: Vec<String>,
+}
+
+/// [`evaluate`], with what each rule decided and why: for showing an author how a
+/// policy reaches its decision. It evaluates as [`evaluate`] does and costs more, so
+/// requests are not decided through it.
+pub async fn evaluate_explained<'p>(
+    environment: &Environment<'_>,
+    policy: &'p AccessPolicyV3,
+) -> (Evaluation<'p>, Explanation) {
+    let principal = PolicyPrincipal::of(environment.principal, policy);
+    let mut cx = Cx::new(environment, policy, &principal);
+    cx.steps = Some(Mutex::new(Vec::new()));
+
+    let mut obligations = Vec::new();
+    let decision = combine(
+        &cx,
+        &policy.combining,
+        policy.rule.as_deref().unwrap_or_default(),
+        None,
+        &mut obligations,
+    )
+    .await;
+
+    let mut unresolved: Vec<String> = cx.unresolved.iter().map(ToString::to_string).collect();
+    unresolved.sort_unstable();
+    unresolved.dedup();
+    let rules = cx
+        .steps
+        .as_ref()
+        .and_then(|steps| {
+            steps
+                .lock()
+                .ok()
+                .map(|mut steps| std::mem::take(&mut *steps))
+        })
+        .unwrap_or_default();
+    ((decision, obligations), Explanation { rules, unresolved })
 }
 
 /// Evaluates the policies a principal's assignments reach and combines their decisions
@@ -329,6 +398,8 @@ struct Cx<'e> {
     /// The ids of the policy's attributes without a value: the principal-scope ones and
     /// the request-scope ones its rules reference, whose lookup failed or never ran.
     unresolved: Vec<&'e str>,
+    /// What each rule decided, kept only for an explained evaluation.
+    steps: Option<Mutex<Vec<RuleStep>>>,
 }
 
 impl<'e> Cx<'e> {
@@ -351,6 +422,7 @@ impl<'e> Cx<'e> {
             config: config_with(Some(environment.request), principal, request_values),
             policy: policy.id.as_deref().unwrap_or_default(),
             unresolved,
+            steps: None,
         }
     }
 }
@@ -416,14 +488,15 @@ async fn holds(cx: &Cx<'_>, expression: &str) -> Result<bool, OperationOutcomeEr
 }
 
 /// Whether a rule's target and condition let the request through to it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 enum Gate {
     /// Both hold, or the rule has neither.
     Open,
-    /// One is false or empty: the rule does not apply.
-    Closed,
-    /// One fails, which is logged: whether the rule applies is unknown.
-    Unknown,
+    /// One is false or empty, the one named: the rule does not apply.
+    Closed(&'static str),
+    /// One fails, which is logged: whether the rule applies is unknown. Why is kept
+    /// only for an explained evaluation.
+    Unknown(Option<String>),
 }
 
 /// What `rule`'s target, then its condition, say of the request.
@@ -433,7 +506,12 @@ async fn gate(cx: &Cx<'_>, rule: &AccessPolicyV3Rule, path: &RulePath<'_>) -> Ga
         .condition
         .as_ref()
         .map(|condition| &condition.expression);
-    for gate in [target, condition].into_iter().flatten() {
+    let gates = [
+        ("its target is false", "target", target),
+        ("its condition is false", "condition", condition),
+    ];
+    for (closed, name, gate) in gates {
+        let Some(gate) = gate else { continue };
         let expression = gate.value.as_deref().unwrap_or_default();
         let outcome = match unresolved_attribute(cx, expression) {
             Some(attribute) => Err(Fault::NoValue(attribute).into()),
@@ -441,7 +519,7 @@ async fn gate(cx: &Cx<'_>, rule: &AccessPolicyV3Rule, path: &RulePath<'_>) -> Ga
         };
         match outcome {
             Ok(true) => {}
-            Ok(false) => return Gate::Closed,
+            Ok(false) => return Gate::Closed(closed),
             Err(fault) => {
                 tracing::warn!(
                     policy = cx.policy,
@@ -451,7 +529,11 @@ async fn gate(cx: &Cx<'_>, rule: &AccessPolicyV3Rule, path: &RulePath<'_>) -> Ga
                     error = %fault,
                     "AccessPolicyV3 rule is indeterminate"
                 );
-                return Gate::Unknown;
+                return Gate::Unknown(
+                    cx.steps
+                        .is_some()
+                        .then(|| format!("its {name} failed: {}", attributes::diagnostics(&fault))),
+                );
             }
         }
     }
@@ -465,19 +547,44 @@ async fn evaluate_rule<'p>(
     path: &RulePath<'_>,
     obligations: &mut Vec<&'p AccessPolicyV3RuleObligation>,
 ) -> Decision {
+    let (decision, reason) = decide(cx, rule, path, obligations).await;
+    if let Some(steps) = &cx.steps
+        && let Ok(mut steps) = steps.lock()
+    {
+        steps.push(RuleStep {
+            path: path.to_string(),
+            decision,
+            reason: reason.map(Cow::into_owned),
+        });
+    }
+    decision
+}
+
+/// What `rule` decides and, when it is not its own type that decides, why.
+async fn decide<'p>(
+    cx: &Cx<'_>,
+    rule: &'p AccessPolicyV3Rule,
+    path: &RulePath<'_>,
+    obligations: &mut Vec<&'p AccessPolicyV3RuleObligation>,
+) -> (Decision, Option<Cow<'static, str>>) {
     // A constraint narrows the data a request reaches; it decides nothing.
     if rule.kind == Accesspolicyv3rulekind::constraint() {
-        return Decision::NotApplicable;
+        return (
+            Decision::NotApplicable,
+            Some(Cow::Borrowed(
+                "a constraint narrows what a request reaches; it decides nothing",
+            )),
+        );
     }
     match gate(cx, rule, path).await {
         Gate::Open => {}
-        Gate::Closed => return Decision::NotApplicable,
-        Gate::Unknown => return Decision::Indeterminate,
+        Gate::Closed(why) => return (Decision::NotApplicable, Some(Cow::Borrowed(why))),
+        Gate::Unknown(why) => return (Decision::Indeterminate, why.map(Cow::Owned)),
     }
 
-    let decision = match rule.rule.as_deref() {
+    let (decision, reason) = match rule.rule.as_deref() {
         // A parent decides by its nested rules under its own combining; its type is unused.
-        Some(nested) if !nested.is_empty() => {
+        Some(nested) if !nested.is_empty() => (
             combine(
                 cx,
                 rule.combining.as_ref().unwrap_or(&NO_COMBINING),
@@ -485,15 +592,16 @@ async fn evaluate_rule<'p>(
                 Some(path),
                 obligations,
             )
-            .await
-        }
-        _ if rule.type_ == Accesspolicyv3ruletype::permit() => Decision::Permit,
-        _ => Decision::Deny,
+            .await,
+            Some(Cow::Borrowed("its nested rules decide")),
+        ),
+        _ if rule.type_ == Accesspolicyv3ruletype::permit() => (Decision::Permit, None),
+        _ => (Decision::Deny, None),
     };
     if decision == Decision::Permit {
         obligations.extend(rule.obligation.iter().flatten());
     }
-    decision
+    (decision, reason)
 }
 
 /// Folds the rules' decisions under `combining`, stopping once the result is settled.

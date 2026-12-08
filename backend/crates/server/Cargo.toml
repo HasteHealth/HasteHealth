@@ -10,6 +10,7 @@ homepage = { workspace = true }
 [dependencies]
 haste-access-control = { path = "../access-control", version = "0.*" }
 haste-artifacts = { path = "../artifacts", version = "0.*" }
+haste-deidentify = { path = "../deidentify", version = "0.*" }
 haste-encryption = { path = "../encryption", version = "0.*" }
 haste-document-storage = { path = "../document-storage", version = "0.*", default-features = false, features = [
     "filesystem",

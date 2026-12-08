@@ -772,4 +772,45 @@ mod tests {
             "{unknown}"
         );
     }
+
+    #[test]
+    fn a_bound_code_is_emptied_and_extended_through_reflection() {
+        use crate::r4::generated::{
+            terminology::AdministrativeGender,
+            types::{Extension, ExtensionValueTypeChoice, FHIRCode},
+        };
+
+        let mut patient = Patient {
+            gender: Some(AdministrativeGender::male()),
+            ..Patient::default()
+        };
+        let gender = patient.get_field_mut("gender").unwrap();
+        // The option holding the code is reached through to the code.
+        assert!(gender.as_any_mut().is::<BoundCode<AdministrativeGender>>());
+
+        let mut code = AdministrativeGender::male();
+        *code.id_mut() = Some("g".to_string());
+        assert!(MetaValue::clear(&mut code));
+        assert!(code.empty());
+
+        // An extension can be given to a code that has none, and a code that
+        // was only asked for the place of one still serializes as nothing.
+        assert!(code.get_field_mut("value").is_none());
+        let asked = code.get_field_mut("extension").unwrap() as &mut dyn std::any::Any;
+        assert!(asked.is::<Option<Vec<Extension>>>());
+        assert!(code.empty() && code.element().is_none());
+        *code.extension_mut() = Some(vec![Extension {
+            url: "http://x/e".to_string(),
+            value: Some(ExtensionValueTypeChoice::Code(Box::new(FHIRCode {
+                value: Some("masked".to_string()),
+                ..FHIRCode::default()
+            }))),
+            ..Extension::default()
+        }]);
+        patient.gender = Some(code);
+        assert_eq!(
+            serde_json::to_string(&patient).unwrap(),
+            "{\"resourceType\":\"Patient\",\"_gender\":{\"extension\":[{\"url\":\"http://x/e\",\"valueCode\":\"masked\"}]}}"
+        );
+    }
 }
