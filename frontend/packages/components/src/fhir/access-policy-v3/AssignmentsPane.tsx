@@ -22,8 +22,15 @@ import { Choice, Field, IconButton, Note } from "./ui";
 
 type HTTPClient = ReturnType<typeof createHTTPClient>;
 
-/** What a policy can be assigned to besides a member, who is chosen by name. */
-const ASSIGNABLE: ResourceType[] = ["ClientApplication", "OperationDefinition"];
+/**
+ * What a policy can be assigned to. A member is usually chosen by name from the
+ * list above this; the search also finds one the list does not hold.
+ */
+const ASSIGNABLE: ResourceType[] = [
+  "Membership",
+  "ClientApplication",
+  "OperationDefinition",
+];
 
 // A write shows in a search once it is indexed, shortly after.
 const INDEX_POLL_MS = 500;
@@ -120,6 +127,9 @@ export function AssignmentsPane({
   const assign = (reference: string | undefined) =>
     write(async () => {
       if (!client || !policyId || !reference) return;
+      if ((assignments ?? []).some((a) => a.link?.reference === reference)) {
+        throw new Error(`The policy is already assigned to ${reference}.`);
+      }
       const created = (await client.create({}, fhirVersion, {
         resourceType: "AccessPolicyV3Assignment",
         accessPolicy: { reference: `AccessPolicyV3/${policyId}` },
@@ -218,6 +228,14 @@ export function AssignmentsPane({
         </ul>
       )}
 
+      {!readOnly && unassigned.length === 0 && (
+        <p className="text-xs text-ink-muted">
+          {members.length === 0
+            ? "No members could be listed to choose from by name; search for a membership below."
+            : "Every member listed already has this policy."}
+        </p>
+      )}
+
       {!readOnly && unassigned.length > 0 && (
         <div className="flex items-end gap-2">
           <Field label="Assign to a member" className="flex-1">
@@ -252,7 +270,7 @@ export function AssignmentsPane({
         <div className="flex flex-wrap items-end gap-2">
           <div className="min-w-48 flex-1">
             <FHIRReferenceEditable
-              label="Or to a client application or an operation"
+              label="Or search for a membership, a client application or an operation"
               resourceTypesAllowed={ASSIGNABLE}
               fhirVersion={fhirVersion}
               client={client}
