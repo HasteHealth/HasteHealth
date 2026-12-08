@@ -752,17 +752,39 @@ pub struct DeidentificationPolicyRuleTarget {
 )]
 #[fhir_type = "BackboneElement"]
 #[fhir_serialize_type = "complex"]
+#[doc = "generalize: conditions on the value; the first one that holds decides what it is reduced to."]
+pub struct DeidentificationPolicyRuleParamCase {
+    #[primitive]
+    #[doc = "`FHIRPath` predicate, evaluated on the matched element."]
+    pub when: Box<FHIRString>,
+    #[primitive]
+    #[doc = "What the value is reduced to when the predicate holds: a value of param.to, redact or keep."]
+    pub to: Box<FHIRCode>,
+}
+#[derive(
+    Clone,
+    Reflect,
+    Debug,
+    Default,
+    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
+    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
+)]
+#[fhir_type = "BackboneElement"]
+#[fhir_serialize_type = "complex"]
 #[doc = "Action-specific parameters, validated per action."]
 pub struct DeidentificationPolicyRuleParam {
     #[primitive]
     #[doc = "cryptoHash, pseudonymize: Identifier parts left unchanged."]
     pub keep: Option<Vec<FHIRCode>>,
     #[primitive]
-    #[doc = "generalize: target precision (year, month, zip3)."]
+    #[doc = "generalize: what a value is reduced to (year, yearMonth, zip3, ageBand:n, truncate:n). With case,"]
+    #[doc = "what applies when no case holds."]
     pub to: Option<Box<FHIRCode>>,
     #[primitive]
     #[doc = "generalize: only values for ages over this are generalized."]
     pub ageOver: Option<Box<FHIRUnsignedInt>>,
+    #[doc = "generalize: conditions on the value; the first one that holds decides what it is reduced to."]
+    pub case: Option<Vec<DeidentificationPolicyRuleParamCase>>,
     #[primitive]
     #[doc = "dateShift: maximum shift in days."]
     pub rangeDays: Option<Box<FHIRPositiveInt>>,

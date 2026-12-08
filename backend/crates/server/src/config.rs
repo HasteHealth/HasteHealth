@@ -39,6 +39,33 @@ pub struct ServerConfig {
     pub sql_on_fhir: SqlOnFhirConfig,
     pub terminology: TerminologyConfig,
     pub access_control: AccessControlConfig,
+    pub deidentify: DeidentifyConfig,
+}
+
+/// De-identification.
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(default)]
+pub struct DeidentifyConfig {
+    /// How long, in seconds, a server keeps what a `DeidentificationPolicy`
+    /// compiles to before reading the policy again. A policy edited without a
+    /// new version, or a policy it is based on, applies within this time. 0
+    /// compiles the policy for every use.
+    pub policy_cache_seconds: u64,
+}
+
+impl DeidentifyConfig {
+    #[must_use]
+    pub fn policy_cache_lifetime(&self) -> Duration {
+        Duration::from_secs(self.policy_cache_seconds)
+    }
+}
+
+impl Default for DeidentifyConfig {
+    fn default() -> Self {
+        Self {
+            policy_cache_seconds: 30,
+        }
+    }
 }
 
 /// Access policies.
@@ -422,6 +449,7 @@ impl Default for ServerConfig {
             sql_on_fhir: SqlOnFhirConfig::default(),
             terminology: TerminologyConfig::default(),
             access_control: AccessControlConfig::default(),
+            deidentify: DeidentifyConfig::default(),
         }
     }
 }

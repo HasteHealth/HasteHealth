@@ -45,8 +45,11 @@ impl<VS: ValueSetDef> BoundCode<VS> {
     pub fn as_str(&self) -> Option<&'static str> {
         self.code.map(|i| VS::CODES[i as usize])
     }
+    #[doc = r" The id and extensions of the code, when it has either."]
     pub fn element(&self) -> Option<&Element> {
-        self.element.as_ref()
+        self.element
+            .as_ref()
+            .filter(|e| e.id.is_some() || e.extension.is_some())
     }
     pub fn element_mut(&mut self) -> &mut Element {
         self.element.get_or_insert_with(Default::default)
@@ -58,7 +61,7 @@ impl<VS: ValueSetDef> BoundCode<VS> {
         &mut self.element_mut().id
     }
     pub fn empty(&self) -> bool {
-        self.code.is_none() && self.element.is_none()
+        self.code.is_none() && self.element().is_none()
     }
     #[doc = r" Serializes this bound code as a FHIR field, including its"]
     #[doc = r" element metadata when present."]
@@ -151,8 +154,9 @@ impl<VS: ValueSetDef> MetaValue for BoundCode<VS> {
     }
     fn get_field_mut<'a>(&'a mut self, field: &str) -> Option<&'a mut dyn MetaValue> {
         match field {
-            "value" => None,
-            _ => self.element.as_mut().and_then(|e| e.get_field_mut(field)),
+            "id" => Some(self.id_mut()),
+            "extension" => Some(self.extension_mut()),
+            _ => None,
         }
     }
     fn get_index(&self, _index: usize) -> Option<&dyn MetaValue> {
@@ -166,6 +170,14 @@ impl<VS: ValueSetDef> MetaValue for BoundCode<VS> {
     }
     fn as_any(&self) -> &dyn Any {
         self
+    }
+    fn as_any_mut(&mut self) -> &mut dyn Any {
+        self
+    }
+    #[doc = r" Leaves a code that is `empty`: no value, id or extension."]
+    fn clear(&mut self) -> bool {
+        *self = Self::null();
+        true
     }
     fn fhir_type(&self) -> &'static str {
         "code"

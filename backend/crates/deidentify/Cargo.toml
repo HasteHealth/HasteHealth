@@ -1,0 +1,25 @@
+[package]
+name = "haste-deidentify"
+description = "De-identification policy compiler and transform engine for Haste Health."
+version = { workspace = true }
+edition = { workspace = true }
+license = { workspace = true }
+homepage = { workspace = true }
+
+[dependencies]
+haste-fhir-model = { path = "../fhir-model", version = "0.*" }
+haste-fhirpath = { path = "../fhirpath", version = "0.*" }
+haste-reflect = { path = "../reflect", version = "0.*" }
+
+chrono = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+
+[dev-dependencies]
+haste-artifacts = { path = "../artifacts", version = "0.*" }
+
+criterion = { workspace = true }
+
+[[bench]]
+name = "transform_bench"
+harness = false

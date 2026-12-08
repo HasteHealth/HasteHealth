@@ -1,6 +1,8 @@
 use crate::config::{SecretProviderConfig, ServerConfig};
 use crate::document_storage;
-use crate::fhir_client::{FHIRServerClient, ServerClientConfig, ServerPolicyCache};
+use crate::fhir_client::{
+    CompiledPolicies, FHIRServerClient, ServerClientConfig, ServerPolicyCache,
+};
 use crate::tenant_keys::TenantKeys;
 use crate::tenant_secrets::TenantSecrets;
 use haste_document_storage::DocumentStorage;
@@ -119,6 +121,7 @@ impl<
                         self.config.clone(),
                         self.fhir_client.deno_pool(),
                         self.fhir_client.policy_cache(),
+                        self.fhir_client.compiled_policies(),
                     )
                     .with_binary_storage(self.binary_storage.clone()),
                 )),
@@ -252,6 +255,9 @@ async fn build_services(
             config.clone(),
             deno_pool,
             policy_cache,
+            Arc::new(CompiledPolicies::new(
+                config.deidentify.policy_cache_lifetime(),
+            )),
         )
         .with_mutate_artifacts(config.allow_artifact_mutations)
         .with_audit_repo(if config.monitoring.audit_enabled {
