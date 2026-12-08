@@ -355,12 +355,19 @@ impl<B: Backend> Middleware<B> for AccessControl {
                 // What returns rows it finds is narrowed to those the policies
                 // let it see: a search in its query and in what it includes, a
                 // history in the versions it returns, an operation in the
-                // searches and reads it makes. A compartment search is made of
-                // searches, each narrowed when it comes through here.
+                // searches and reads it makes. A write is held to them too: it
+                // may change only a resource a search could reach, and leave it
+                // reachable. A compartment search is made of searches, and a
+                // batch or transaction of requests, each narrowed when it comes
+                // through here.
                 let ctx = match &request {
                     FHIRRequest::Search(_)
                     | FHIRRequest::History(_)
-                    | FHIRRequest::Invocation(_) => {
+                    | FHIRRequest::Invocation(_)
+                    | FHIRRequest::Create(_)
+                    | FHIRRequest::Update(_)
+                    | FHIRRequest::Patch(_)
+                    | FHIRRequest::Delete(_) => {
                         let rows = policy.check_rows(&request).await?;
                         if rows.is_empty() {
                             ctx
@@ -1898,5 +1905,27 @@ mod tests {
 
         let refused = request_policy(v3_only(vec![hides_b()]));
         assert!(refused.check_search(&search).await.is_err());
+    }
+
+    /// A write is held to the rows of the types its policies constrain, as a
+    /// search is: storage checks the versions it changes against them.
+    #[tokio::test]
+    async fn a_write_gets_the_rows_of_the_constrained_types() {
+        let mut policy = v3_policy("writes", "permit", "true");
+        policy
+            .rule
+            .as_mut()
+            .unwrap()
+            .push(observation_constraint("permit", "patient=Patient/A"));
+        let rows = request_policy(v3_only(vec![policy]))
+            .check_rows(&create_observation())
+            .await
+            .unwrap();
+        assert_eq!(
+            rows.iter()
+                .map(|rows| rows.resource_type)
+                .collect::<Vec<_>>(),
+            [ResourceType::Observation]
+        );
     }
 }

@@ -1,0 +1,309 @@
+{
+    "id": "access-control-policy-constraints-writes",
+    "url": "https://haste.health/fhir/TestScript/access-control-policy-constraints-writes",
+    "name": "Access Control Policy Constraints Writes",
+    "title": "Policy constraints: what a write may change",
+    "status": "active",
+    "description": "Run as the policy-constraints client. Its policy permits writes on Patient and Observation, and its constraint rules hold them to the rows a search could reach: a resource is created only inside them, updated only from and to a version inside them, and deleted only when inside them.",
+    "resourceType": "TestScript",
+    "contained": [
+        {
+            "id": "pc-patient-org1",
+            "resourceType": "Patient",
+            "name": [
+                {
+                    "family": "Constraints org 1"
+                }
+            ],
+            "managingOrganization": {
+                "reference": "Organization/pc-org-1"
+            }
+        },
+        {
+            "id": "pc-patient-inside",
+            "resourceType": "Patient",
+            "name": [
+                {
+                    "family": "Constraints inside"
+                }
+            ],
+            "managingOrganization": {
+                "reference": "Organization/pc-org-1"
+            }
+        },
+        {
+            "id": "pc-patient-outside",
+            "resourceType": "Patient",
+            "name": [
+                {
+                    "family": "Constraints outside"
+                }
+            ],
+            "managingOrganization": {
+                "reference": "Organization/pc-org-2"
+            }
+        },
+        {
+            "id": "pc-patient-b",
+            "resourceType": "Patient",
+            "name": [
+                {
+                    "family": "Constraints B, edited"
+                }
+            ]
+        },
+        {
+            "id": "pc-obs-b",
+            "resourceType": "Observation",
+            "status": "final",
+            "code": {
+                "text": "Policy constraints"
+            }
+        },
+        {
+            "id": "pc-patch-move-out",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAicmVwbGFjZSIsICJwYXRoIjogIi9tYW5hZ2luZ09yZ2FuaXphdGlvbi9yZWZlcmVuY2UiLCAidmFsdWUiOiAiT3JnYW5pemF0aW9uL3BjLW9yZy0yIn1d"
+        },
+        {
+            "id": "pc-patch-rename",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAicmVwbGFjZSIsICJwYXRoIjogIi9uYW1lLzAvZmFtaWx5IiwgInZhbHVlIjogIkNvbnN0cmFpbnRzIG9yZyAxLCByZW5hbWVkIn1d"
+        }
+    ],
+    "fixture": [
+        {
+            "id": "fixture-pc-patient-org1",
+            "resource": {
+                "reference": "#pc-patient-org1"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-pc-patient-inside",
+            "resource": {
+                "reference": "#pc-patient-inside"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-pc-patient-outside",
+            "resource": {
+                "reference": "#pc-patient-outside"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-pc-patient-b",
+            "resource": {
+                "reference": "#pc-patient-b"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-pc-obs-b",
+            "resource": {
+                "reference": "#pc-obs-b"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-pc-patch-move-out",
+            "resource": {
+                "reference": "#pc-patch-move-out"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-pc-patch-rename",
+            "resource": {
+                "reference": "#pc-patch-rename"
+            },
+            "autocreate": false,
+            "autodelete": false
+        }
+    ],
+    "test": [
+        {
+            "id": "01-create-inside",
+            "name": "Creating a Patient inside the constraint is permitted",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "create"
+                        },
+                        "resource": "Patient",
+                        "encodeRequestUrl": false,
+                        "sourceId": "fixture-pc-patient-inside",
+                        "description": "Organization/pc-org-1 manages it."
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "The Patient is created",
+                        "expression": "Patient.managingOrganization.reference = 'Organization/pc-org-1'",
+                        "value": "true",
+                        "warningOnly": false
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "update"
+                        },
+                        "resource": "Patient",
+                        "encodeRequestUrl": false,
+                        "targetId": "fixture-pc-patient-org1",
+                        "sourceId": "fixture-pc-patient-org1",
+                        "description": "Created by update, or updated when an earlier run created it."
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "Patient/pc-patient-org1 is written",
+                        "expression": "Patient.id = 'pc-patient-org1'",
+                        "value": "true",
+                        "warningOnly": false
+                    }
+                }
+            ]
+        },
+        {
+            "id": "02-create-outside",
+            "name": "Creating a Patient outside the constraint is denied",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "create"
+                        },
+                        "resource": "Patient",
+                        "encodeRequestUrl": false,
+                        "sourceId": "fixture-pc-patient-outside",
+                        "description": "Organization/pc-org-2 manages it."
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "The create is denied",
+                        "expression": "OperationOutcome.issue.where(code = 'forbidden' and diagnostics.contains('constraints do not let you write')).exists()",
+                        "value": "true",
+                        "warningOnly": false
+                    }
+                }
+            ]
+        },
+        {
+            "id": "03-move-out",
+            "name": "Moving a visible Patient to a managing organization outside the constraint is denied; a change that keeps it inside is permitted",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "patch"
+                        },
+                        "resource": "Patient",
+                        "targetId": "fixture-pc-patient-org1",
+                        "sourceId": "fixture-pc-patch-move-out",
+                        "encodeRequestUrl": false,
+                        "description": "Patient/pc-patient-org1, managed by Organization/pc-org-2 instead."
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "The patch is denied",
+                        "expression": "OperationOutcome.issue.where(code = 'forbidden' and diagnostics.contains('constraints do not let you write')).exists()",
+                        "value": "true",
+                        "warningOnly": false
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "patch"
+                        },
+                        "resource": "Patient",
+                        "targetId": "fixture-pc-patient-org1",
+                        "sourceId": "fixture-pc-patch-rename",
+                        "encodeRequestUrl": false,
+                        "description": "Patient/pc-patient-org1 renamed, still managed by Organization/pc-org-1."
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "The patch is applied",
+                        "expression": "Patient.name.family = 'Constraints org 1, renamed' and Patient.managingOrganization.reference = 'Organization/pc-org-1'",
+                        "value": "true",
+                        "warningOnly": false
+                    }
+                }
+            ]
+        },
+        {
+            "id": "04-update-hidden",
+            "name": "Updating a hidden Patient is denied",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "update"
+                        },
+                        "resource": "Patient",
+                        "encodeRequestUrl": false,
+                        "targetId": "fixture-pc-patient-b",
+                        "sourceId": "fixture-pc-patient-b"
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "The update of Patient/pc-patient-b is denied",
+                        "expression": "OperationOutcome.issue.where(code = 'forbidden' and diagnostics.contains('constraints do not let you write')).exists()",
+                        "value": "true",
+                        "warningOnly": false
+                    }
+                }
+            ]
+        },
+        {
+            "id": "05-delete-hidden",
+            "name": "Deleting a hidden resource is denied",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "delete"
+                        },
+                        "resource": "Observation",
+                        "encodeRequestUrl": false,
+                        "targetId": "fixture-pc-obs-b",
+                        "description": "Its patient's rows are denied."
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "The delete of Observation/pc-obs-b is denied",
+                        "expression": "OperationOutcome.issue.where(code = 'forbidden' and diagnostics.contains('constraints do not let you write')).exists()",
+                        "value": "true",
+                        "warningOnly": false
+                    }
+                }
+            ]
+        }
+    ]
+}
