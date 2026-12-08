@@ -30,3 +30,14 @@ export const Primary: Story = {
     onChange: (value) => console.log(value),
   },
 };
+
+export const XFHIRQuery: Story = {
+  args: {
+    value: {
+      expression: "Observation?subject={{%patient.id}}",
+      language: "application/x-fhir-query",
+    } as Expression,
+    label: "x-fhir-query Expression",
+    onChange: (value) => console.log(value),
+  },
+};
