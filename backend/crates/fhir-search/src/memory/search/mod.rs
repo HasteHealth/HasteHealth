@@ -66,6 +66,16 @@ struct Criterion<'a> {
 struct Criteria<'a> {
     all: Vec<Criterion<'a>>,
     filters: Vec<Vec<Vec<Criterion<'a>>>>,
+    /// The rows the caller may see of each type narrowed.
+    rows: Vec<TypeRows<'a>>,
+}
+
+/// [`Rows`](crate::Rows) as criteria on its type.
+struct TypeRows<'a> {
+    resource_type: ResourceType,
+    /// `None` lets every row through.
+    permit: Option<Vec<Vec<Criterion<'a>>>>,
+    deny: Vec<Vec<Criterion<'a>>>,
 }
 
 /// The page the result parameters select. The total is always known in
@@ -222,6 +232,23 @@ async fn search(
             .flat_map(|options| &options.filters)
             .map(|any_of| branches(resource_type, any_of))
             .collect::<Result<_, _>>()?,
+        rows: options
+            .iter()
+            .flat_map(|options| options.rows.iter())
+            .filter(|rows| resource_type.is_none_or(|searched| *searched == rows.resource_type))
+            .map(|rows| {
+                let of_type = Some(&rows.resource_type);
+                Ok::<_, OperationOutcomeError>(TypeRows {
+                    resource_type: rows.resource_type,
+                    permit: rows
+                        .permit
+                        .as_ref()
+                        .map(|permit| branches(of_type, permit))
+                        .transpose()?,
+                    deny: branches(of_type, &rows.deny)?,
+                })
+            })
+            .collect::<Result<_, _>>()?,
     };
     let page = parameters
         .parameters()
@@ -368,6 +395,20 @@ async fn matched(stored: &Stored, criteria: &Criteria<'_>) -> Result<bool, Opera
             return Ok(false);
         }
     }
+    if let Some(rows) = criteria
+        .rows
+        .iter()
+        .find(|rows| rows.resource_type == stored.resource_type)
+    {
+        if let Some(permit) = &rows.permit
+            && !satisfies_any(permit, resource).await?
+        {
+            return Ok(false);
+        }
+        if satisfies_any(&rows.deny, resource).await? {
+            return Ok(false);
+        }
+    }
     Ok(true)
 }
 
@@ -490,5 +531,82 @@ mod tests {
                 "{query} is refused"
             );
         }
+    }
+
+    fn observation(id: &str, patient: &str) -> Resource {
+        use haste_fhir_model::r4::generated::{
+            resources::Observation,
+            types::{FHIRString, Reference},
+        };
+        Resource::Observation(Observation {
+            id: Some(id.to_string()),
+            subject: Some(Box::new(Reference {
+                reference: Some(Box::new(FHIRString::from(format!("Patient/{patient}")))),
+                ..Default::default()
+            })),
+            ..Default::default()
+        })
+    }
+
+    /// The ids `request` finds among Observations of patients A, B and C and one
+    /// Patient, with patient A's Observations and not B's let through.
+    async fn found(request: SearchRequest) -> Vec<String> {
+        use haste_fhir_model::r4::generated::resources::Patient;
+        let search = MemorySearch::new([
+            observation("obs-a", "A"),
+            observation("obs-b", "B"),
+            observation("obs-c", "C"),
+            Resource::Patient(Patient {
+                id: Some("A".to_string()),
+                ..Default::default()
+            }),
+        ]);
+        let rows = crate::Rows {
+            resource_type: ResourceType::Observation,
+            permit: Some(filter("patient=Patient/A,Patient/B")),
+            deny: filter("patient=Patient/B"),
+        };
+        let options = SearchOptions {
+            rows: vec![rows].into(),
+            ..Default::default()
+        };
+        let result = search
+            .search(
+                &SupportedFHIRVersions::R4,
+                &TenantId::System,
+                &ProjectId::System,
+                &request,
+                Some(options),
+            )
+            .await
+            .unwrap();
+        let mut ids: Vec<String> = result
+            .entries
+            .iter()
+            .map(|entry| entry.id.as_ref().to_string())
+            .collect();
+        ids.sort();
+        assert_eq!(
+            result.total,
+            Some(ids.len() as i64),
+            "the total counts what is returned"
+        );
+        ids
+    }
+
+    #[tokio::test]
+    async fn a_search_returns_only_the_rows_the_caller_may_see() {
+        use haste_fhir_client::request::{FHIRSearchSystemRequest, FHIRSearchTypeRequest};
+        let of_type = SearchRequest::Type(FHIRSearchTypeRequest {
+            resource_type: ResourceType::Observation,
+            parameters: ParsedParameters::new(vec![]),
+        });
+        assert_eq!(found(of_type).await, ["obs-a"]);
+
+        // Across types, other types are not narrowed.
+        let across = SearchRequest::System(FHIRSearchSystemRequest {
+            parameters: ParsedParameters::new(vec![]),
+        });
+        assert_eq!(found(across).await, ["A", "obs-a"]);
     }
 }

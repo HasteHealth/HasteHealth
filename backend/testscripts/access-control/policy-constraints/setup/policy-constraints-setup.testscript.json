@@ -1,0 +1,520 @@
+{
+    "id": "access-control-policy-constraints-setup",
+    "url": "https://haste.health/fhir/TestScript/access-control-policy-constraints-setup",
+    "name": "Access Control Policy Constraints Setup",
+    "title": "Policy constraints: data, the policy and the client",
+    "status": "active",
+    "description": "Run as admin. Writes two Patients, an Encounter and three Observations, an AccessPolicyV3 whose constraint rules narrow what the client's searches reach, its assignment, and the client-credentials client (its secret is set in the sign-in phase).",
+    "resourceType": "TestScript",
+    "contained": [
+        {
+            "id": "pc-patient-a",
+            "resourceType": "Patient",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "policy-constraints"
+                    }
+                ]
+            },
+            "name": [
+                {
+                    "family": "Constraints A"
+                }
+            ]
+        },
+        {
+            "id": "pc-patient-b",
+            "resourceType": "Patient",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "policy-constraints"
+                    }
+                ]
+            },
+            "name": [
+                {
+                    "family": "Constraints B"
+                }
+            ]
+        },
+        {
+            "id": "pc-encounter",
+            "resourceType": "Encounter",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "policy-constraints"
+                    }
+                ]
+            },
+            "status": "finished",
+            "class": {
+                "system": "http://terminology.hl7.org/CodeSystem/v3-ActCode",
+                "code": "AMB"
+            },
+            "subject": {
+                "reference": "Patient/pc-patient-a"
+            }
+        },
+        {
+            "id": "pc-obs-a",
+            "resourceType": "Observation",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "policy-constraints"
+                    }
+                ]
+            },
+            "status": "final",
+            "code": {
+                "text": "Policy constraints"
+            },
+            "subject": {
+                "reference": "Patient/pc-patient-a"
+            },
+            "encounter": {
+                "reference": "Encounter/pc-encounter"
+            }
+        },
+        {
+            "id": "pc-obs-a-hidden",
+            "resourceType": "Observation",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "policy-constraints"
+                    },
+                    {
+                        "code": "pc-hidden"
+                    }
+                ]
+            },
+            "status": "final",
+            "code": {
+                "text": "Policy constraints"
+            },
+            "subject": {
+                "reference": "Patient/pc-patient-a"
+            }
+        },
+        {
+            "id": "pc-obs-b",
+            "resourceType": "Observation",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "policy-constraints"
+                    }
+                ]
+            },
+            "status": "final",
+            "code": {
+                "text": "Policy constraints"
+            },
+            "subject": {
+                "reference": "Patient/pc-patient-b"
+            }
+        },
+        {
+            "id": "pc-policy",
+            "resourceType": "AccessPolicyV3",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "policy-constraints-setup"
+                    }
+                ]
+            },
+            "name": "Policy constraints",
+            "description": "Permits requests on Patient, Observation and Encounter and searches across types, and narrows what they reach: patient A's Observations but not those tagged pc-hidden, patient B's permitted and then denied, Patient A alone, and the Encounters the principal's practitioner took part in, which for a principal without one is none.",
+            "combining": "deny-overrides",
+            "rule": [
+                {
+                    "name": "clinical-data",
+                    "kind": "decision",
+                    "type": "permit",
+                    "target": {
+                        "expression": "%request.resource_type in ('Patient' | 'Observation' | 'Encounter') or (%request.type = 'search' and %request.resource_type.empty())"
+                    }
+                },
+                {
+                    "name": "observations-of-a-and-b",
+                    "kind": "constraint",
+                    "type": "permit",
+                    "data": [
+                        {
+                            "resourceType": "Observation",
+                            "search": "patient=Patient/pc-patient-a,Patient/pc-patient-b"
+                        }
+                    ]
+                },
+                {
+                    "name": "not-b",
+                    "kind": "constraint",
+                    "type": "deny",
+                    "data": [
+                        {
+                            "resourceType": "Observation",
+                            "search": "patient=Patient/pc-patient-b"
+                        }
+                    ]
+                },
+                {
+                    "name": "not-hidden",
+                    "kind": "constraint",
+                    "type": "deny",
+                    "data": [
+                        {
+                            "resourceType": "Observation",
+                            "search": "_tag=pc-hidden"
+                        }
+                    ]
+                },
+                {
+                    "name": "patient-a",
+                    "kind": "constraint",
+                    "type": "permit",
+                    "data": [
+                        {
+                            "resourceType": "Patient",
+                            "search": "_id=pc-patient-a"
+                        }
+                    ]
+                },
+                {
+                    "name": "own-encounters",
+                    "kind": "constraint",
+                    "type": "permit",
+                    "data": [
+                        {
+                            "resourceType": "Encounter",
+                            "search": "participant={{%principal.practitioner}}"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "id": "pc-assignment",
+            "resourceType": "AccessPolicyV3Assignment",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "policy-constraints-setup"
+                    }
+                ]
+            },
+            "accessPolicy": {
+                "reference": "AccessPolicyV3/pc-policy"
+            },
+            "link": {
+                "reference": "ClientApplication/pc-agent"
+            }
+        },
+        {
+            "id": "pc-agent",
+            "resourceType": "ClientApplication",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "policy-constraints-setup"
+                    }
+                ]
+            },
+            "name": "Access control: policy constraints agent",
+            "grantType": [
+                "client_credentials"
+            ],
+            "responseTypes": "token",
+            "scope": "system/*.*"
+        }
+    ],
+    "fixture": [
+        {
+            "id": "fixture-pc-patient-a",
+            "resource": {
+                "reference": "#pc-patient-a"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-pc-patient-b",
+            "resource": {
+                "reference": "#pc-patient-b"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-pc-encounter",
+            "resource": {
+                "reference": "#pc-encounter"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-pc-obs-a",
+            "resource": {
+                "reference": "#pc-obs-a"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-pc-obs-a-hidden",
+            "resource": {
+                "reference": "#pc-obs-a-hidden"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-pc-obs-b",
+            "resource": {
+                "reference": "#pc-obs-b"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-pc-policy",
+            "resource": {
+                "reference": "#pc-policy"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-pc-assignment",
+            "resource": {
+                "reference": "#pc-assignment"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-pc-agent",
+            "resource": {
+                "reference": "#pc-agent"
+            },
+            "autocreate": false,
+            "autodelete": false
+        }
+    ],
+    "test": [
+        {
+            "id": "01-data",
+            "name": "Patients, an Encounter and Observations",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "update"
+                        },
+                        "resource": "Patient",
+                        "targetId": "fixture-pc-patient-a",
+                        "sourceId": "fixture-pc-patient-a",
+                        "encodeRequestUrl": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "Patient/pc-patient-a is written",
+                        "resource": "Patient",
+                        "warningOnly": false
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "update"
+                        },
+                        "resource": "Patient",
+                        "targetId": "fixture-pc-patient-b",
+                        "sourceId": "fixture-pc-patient-b",
+                        "encodeRequestUrl": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "Patient/pc-patient-b is written",
+                        "resource": "Patient",
+                        "warningOnly": false
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "update"
+                        },
+                        "resource": "Encounter",
+                        "targetId": "fixture-pc-encounter",
+                        "sourceId": "fixture-pc-encounter",
+                        "encodeRequestUrl": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "Encounter/pc-encounter is written",
+                        "resource": "Encounter",
+                        "warningOnly": false
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "update"
+                        },
+                        "resource": "Observation",
+                        "targetId": "fixture-pc-obs-a",
+                        "sourceId": "fixture-pc-obs-a",
+                        "encodeRequestUrl": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "Observation/pc-obs-a is written",
+                        "resource": "Observation",
+                        "warningOnly": false
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "update"
+                        },
+                        "resource": "Observation",
+                        "targetId": "fixture-pc-obs-a-hidden",
+                        "sourceId": "fixture-pc-obs-a-hidden",
+                        "encodeRequestUrl": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "Observation/pc-obs-a-hidden is written",
+                        "resource": "Observation",
+                        "warningOnly": false
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "update"
+                        },
+                        "resource": "Observation",
+                        "targetId": "fixture-pc-obs-b",
+                        "sourceId": "fixture-pc-obs-b",
+                        "encodeRequestUrl": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "Observation/pc-obs-b is written",
+                        "resource": "Observation",
+                        "warningOnly": false
+                    }
+                }
+            ]
+        },
+        {
+            "id": "02-login",
+            "name": "The policy, its assignment and the client",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "update"
+                        },
+                        "resource": "AccessPolicyV3",
+                        "targetId": "fixture-pc-policy",
+                        "sourceId": "fixture-pc-policy",
+                        "encodeRequestUrl": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "AccessPolicyV3/pc-policy is written",
+                        "resource": "AccessPolicyV3",
+                        "warningOnly": false
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "update"
+                        },
+                        "resource": "AccessPolicyV3Assignment",
+                        "targetId": "fixture-pc-assignment",
+                        "sourceId": "fixture-pc-assignment",
+                        "encodeRequestUrl": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "AccessPolicyV3Assignment/pc-assignment is written",
+                        "resource": "AccessPolicyV3Assignment",
+                        "warningOnly": false
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "update"
+                        },
+                        "resource": "ClientApplication",
+                        "targetId": "fixture-pc-agent",
+                        "sourceId": "fixture-pc-agent",
+                        "encodeRequestUrl": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "ClientApplication/pc-agent is written",
+                        "resource": "ClientApplication",
+                        "warningOnly": false
+                    }
+                }
+            ]
+        },
+        {
+            "id": "03-indexed",
+            "name": "The assignment can be found the way the policy cache finds it",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "search"
+                        },
+                        "resource": "AccessPolicyV3Assignment",
+                        "params": "link=ClientApplication/pc-agent",
+                        "encodeRequestUrl": false,
+                        "description": "Waits for indexing: the policy cache finds assignments through search"
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "The assignment is found by its principal",
+                        "expression": "Bundle.entry.resource.where(id = 'pc-assignment').exists()",
+                        "value": "true",
+                        "warningOnly": false
+                    }
+                }
+            ]
+        }
+    ]
+}

@@ -148,6 +148,36 @@ pub async fn visible<'p>(
     Visible::new(permit, deny)
 }
 
+/// The resource types the constraint rules of `policies` name, each once, in the order
+/// they are first named. A type none names is not narrowed for anyone they grant.
+pub fn constrained_types<'p>(
+    policies: impl IntoIterator<Item = &'p AccessPolicyV3>,
+) -> Vec<ResourceType> {
+    fn named(rules: &[AccessPolicyV3Rule], types: &mut Vec<ResourceType>) {
+        for rule in rules {
+            if rule.kind == Accesspolicyv3rulekind::constraint() {
+                let codes = rule
+                    .data
+                    .iter()
+                    .flatten()
+                    .filter_map(|data| data.resourceType.value.as_deref())
+                    .filter_map(|code| ResourceType::try_from(code).ok());
+                for resource_type in codes {
+                    if !types.contains(&resource_type) {
+                        types.push(resource_type);
+                    }
+                }
+            }
+            named(rule.rule.as_deref().unwrap_or_default(), types);
+        }
+    }
+    let mut types = Vec::new();
+    for policy in policies {
+        named(policy.rule.as_deref().unwrap_or_default(), &mut types);
+    }
+    types
+}
+
 /// What one policy's applicable constraint rules say of `resource_type`.
 struct Found {
     /// What its permit constraints reach; `None` when none applies, so the policy

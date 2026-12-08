@@ -237,7 +237,8 @@ pub fn to_bundle_entry(
 /// The options a search runs with. A caller confined to a patient's
 /// compartment gets the filter that keeps every search there; one whose
 /// scopes on the type are all granular gets the filter that keeps it to the
-/// resources they reach.
+/// resources they reach; one whose access policies constrain the type, the
+/// rows they let it see.
 fn search_options<B: Backend>(
     ctx: &ServerCTX<B>,
     request: &SearchRequest,
@@ -261,6 +262,7 @@ fn search_options<B: Backend>(
     Some(SearchOptions {
         count_limit,
         filters: compartment.into_iter().chain(granular).collect(),
+        rows: ctx.rows.clone(),
     })
 }
 

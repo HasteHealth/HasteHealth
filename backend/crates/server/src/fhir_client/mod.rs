@@ -121,6 +121,12 @@ pub struct ServerCTX<Client: FHIRClient<Arc<Self>, OperationOutcomeError>> {
     /// is queued as a job and answered with `202 Accepted` instead of run in
     /// the request. Other interactions ignore it, as the pattern allows.
     pub prefer_async: bool,
+    /// The rows of each resource type the caller's access policies let a
+    /// search reach, set by the access control middleware for a search it
+    /// grants. Storage and includes narrow every search by them; a type not
+    /// listed is not narrowed.
+    #[derivative(Debug = "ignore")]
+    pub rows: Arc<[haste_fhir_search::Rows]>,
 }
 
 impl<Client: FHIRClient<Arc<Self>, OperationOutcomeError>> ServerCTX<Client> {
@@ -138,6 +144,7 @@ impl<Client: FHIRClient<Arc<Self>, OperationOutcomeError>> ServerCTX<Client> {
             tracing_id: self.tracing_id.clone(),
             compartment: self.compartment.clone(),
             prefer_async: self.prefer_async,
+            rows: self.rows.clone(),
         }
     }
 
@@ -154,6 +161,24 @@ impl<Client: FHIRClient<Arc<Self>, OperationOutcomeError>> ServerCTX<Client> {
             tracing_id: self.tracing_id.clone(),
             compartment: Some(patient_id),
             prefer_async: self.prefer_async,
+            rows: self.rows.clone(),
+        }
+    }
+
+    /// This context with searches narrowed to `rows`.
+    #[must_use]
+    pub fn with_rows(&self, rows: Arc<[haste_fhir_search::Rows]>) -> Self {
+        ServerCTX {
+            tenant: self.tenant.clone(),
+            project: self.project.clone(),
+            fhir_version: self.fhir_version.clone(),
+            user: self.user.clone(),
+            client: self.client.clone(),
+            rate_limit: self.rate_limit.clone(),
+            tracing_id: self.tracing_id.clone(),
+            compartment: self.compartment.clone(),
+            prefer_async: self.prefer_async,
+            rows,
         }
     }
 
@@ -175,6 +200,7 @@ impl<Client: FHIRClient<Arc<Self>, OperationOutcomeError>> ServerCTX<Client> {
             tracing_id: None,
             compartment: None,
             prefer_async: false,
+            rows: Arc::default(),
         }
     }
 
@@ -227,6 +253,7 @@ impl<Client: FHIRClient<Arc<Self>, OperationOutcomeError>> ServerCTX<Client> {
             tracing_id: None,
             compartment: None,
             prefer_async: false,
+            rows: Arc::default(),
         }
     }
 
