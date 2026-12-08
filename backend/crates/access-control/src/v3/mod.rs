@@ -13,12 +13,17 @@
 //! request-scope attributes, `%target` among them, as `%<attributeId>`; they are looked
 //! up for each request, before any rule ([`request_attributes()`]). A rule that reads an
 //! attribute without a value is indeterminate.
+//!
+//! Constraint rules decide nothing. For a search they say which rows of its type it may
+//! return ([`visible()`]): what the policies granting the search let it reach, less what
+//! any policy's deny constraints hide.
 
 mod attributes;
 mod combining;
 mod request_attributes;
 #[cfg(test)]
 mod tests;
+mod visible;
 
 use crate::request_reflection::RequestReflection;
 use attributes::{PolicyValues, Reference};
@@ -48,6 +53,7 @@ pub use attributes::{
     run_attribute_query, substitute_search,
 };
 pub use request_attributes::request_attributes;
+pub use visible::{Branch, Visible, visible};
 
 /// What a rule, or a whole policy, decides.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -191,6 +197,16 @@ pub async fn evaluate_set<'p>(
     environment: &Environment<'_>,
     policies: impl IntoIterator<Item = &'p AccessPolicyV3>,
 ) -> Evaluation<'p> {
+    evaluate_set_noting(environment, policies, None).await
+}
+
+/// [`evaluate_set`], noting in `granting` each policy that permits. After a deny settles
+/// the result, the policies left are not evaluated or noted.
+pub(crate) async fn evaluate_set_noting<'p>(
+    environment: &Environment<'_>,
+    policies: impl IntoIterator<Item = &'p AccessPolicyV3>,
+    mut granting: Option<&mut Vec<&'p AccessPolicyV3>>,
+) -> Evaluation<'p> {
     let deny_overrides = Accesspolicyv3combining::deny_overrides();
 
     let mut result = Decision::NotApplicable;
@@ -198,6 +214,11 @@ pub async fn evaluate_set<'p>(
     for policy in policies {
         // A policy returns obligations only when it permits.
         let (decision, permitted) = evaluate_with(environment, policy).await;
+        if decision == Decision::Permit
+            && let Some(granting) = granting.as_mut()
+        {
+            granting.push(policy);
+        }
         match step(&deny_overrides, result, decision) {
             ControlFlow::Continue(next) => result = next,
             ControlFlow::Break(settled) => {
@@ -223,9 +244,21 @@ pub async fn evaluate_any<'p>(
     environment: &Environment<'_>,
     policies: impl IntoIterator<Item = &'p AccessPolicyV3>,
 ) -> Evaluation<'p> {
+    evaluate_any_noting(environment, policies, None).await
+}
+
+/// [`evaluate_any`], noting in `granting` the policy that permits.
+pub(crate) async fn evaluate_any_noting<'p>(
+    environment: &Environment<'_>,
+    policies: impl IntoIterator<Item = &'p AccessPolicyV3>,
+    granting: Option<&mut Vec<&'p AccessPolicyV3>>,
+) -> Evaluation<'p> {
     for policy in policies {
         let evaluation = evaluate_with(environment, policy).await;
         if evaluation.0 == Decision::Permit {
+            if let Some(granting) = granting {
+                granting.push(policy);
+            }
             return evaluation;
         }
     }
@@ -273,20 +306,7 @@ async fn evaluate_with<'p>(
     policy: &'p AccessPolicyV3,
 ) -> Evaluation<'p> {
     let principal = PolicyPrincipal::of(environment.principal, policy);
-    let request_values = environment.request_attributes.of(policy);
-    let unresolved = attributes::declared_principal_attributes(policy)
-        .filter(|id| !principal.attributes.contains_key(*id))
-        .chain(
-            attributes::referenced(policy, Accesspolicyv3attributescope::request())
-                .filter(|id| !request_values.is_some_and(|values| values.contains_key(*id))),
-        )
-        .collect();
-    let cx = Cx {
-        engine: FPEngine::new(),
-        config: config_with(Some(environment.request), &principal, request_values),
-        policy: policy.id.as_deref().unwrap_or_default(),
-        unresolved,
-    };
+    let cx = Cx::new(environment, policy, &principal);
 
     let mut obligations = Vec::new();
     let decision = combine(
@@ -309,6 +329,30 @@ struct Cx<'e> {
     /// The ids of the policy's attributes without a value: the principal-scope ones and
     /// the request-scope ones its rules reference, whose lookup failed or never ran.
     unresolved: Vec<&'e str>,
+}
+
+impl<'e> Cx<'e> {
+    /// What `policy`'s rules see of `environment`, `principal` being its `%principal`.
+    fn new(
+        environment: &'e Environment<'_>,
+        policy: &'e AccessPolicyV3,
+        principal: &'e PolicyPrincipal,
+    ) -> Self {
+        let request_values = environment.request_attributes.of(policy);
+        let unresolved = attributes::declared_principal_attributes(policy)
+            .filter(|id| !principal.attributes.contains_key(*id))
+            .chain(
+                attributes::referenced(policy, Accesspolicyv3attributescope::request())
+                    .filter(|id| !request_values.is_some_and(|values| values.contains_key(*id))),
+            )
+            .collect();
+        Cx {
+            engine: FPEngine::new(),
+            config: config_with(Some(environment.request), principal, request_values),
+            policy: policy.id.as_deref().unwrap_or_default(),
+            unresolved,
+        }
+    }
 }
 
 /// A rule's position, `rule[1].rule[0]`; formatted only when it is logged.
@@ -371,18 +415,19 @@ async fn holds(cx: &Cx<'_>, expression: &str) -> Result<bool, OperationOutcomeEr
     }
 }
 
-/// One rule: its target and condition gate it, then its nested rules or its type decide.
-async fn evaluate_rule<'p>(
-    cx: &Cx<'_>,
-    rule: &'p AccessPolicyV3Rule,
-    path: &RulePath<'_>,
-    obligations: &mut Vec<&'p AccessPolicyV3RuleObligation>,
-) -> Decision {
-    // A constraint narrows the data a request reaches; it decides nothing.
-    if rule.kind == Accesspolicyv3rulekind::constraint() {
-        return Decision::NotApplicable;
-    }
+/// Whether a rule's target and condition let the request through to it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Gate {
+    /// Both hold, or the rule has neither.
+    Open,
+    /// One is false or empty: the rule does not apply.
+    Closed,
+    /// One fails, which is logged: whether the rule applies is unknown.
+    Unknown,
+}
 
+/// What `rule`'s target, then its condition, say of the request.
+async fn gate(cx: &Cx<'_>, rule: &AccessPolicyV3Rule, path: &RulePath<'_>) -> Gate {
     let target = rule.target.as_ref().map(|target| &target.expression);
     let condition = rule
         .condition
@@ -396,7 +441,7 @@ async fn evaluate_rule<'p>(
         };
         match outcome {
             Ok(true) => {}
-            Ok(false) => return Decision::NotApplicable,
+            Ok(false) => return Gate::Closed,
             Err(fault) => {
                 tracing::warn!(
                     policy = cx.policy,
@@ -406,9 +451,28 @@ async fn evaluate_rule<'p>(
                     error = %fault,
                     "AccessPolicyV3 rule is indeterminate"
                 );
-                return Decision::Indeterminate;
+                return Gate::Unknown;
             }
         }
+    }
+    Gate::Open
+}
+
+/// One rule: its target and condition gate it, then its nested rules or its type decide.
+async fn evaluate_rule<'p>(
+    cx: &Cx<'_>,
+    rule: &'p AccessPolicyV3Rule,
+    path: &RulePath<'_>,
+    obligations: &mut Vec<&'p AccessPolicyV3RuleObligation>,
+) -> Decision {
+    // A constraint narrows the data a request reaches; it decides nothing.
+    if rule.kind == Accesspolicyv3rulekind::constraint() {
+        return Decision::NotApplicable;
+    }
+    match gate(cx, rule, path).await {
+        Gate::Open => {}
+        Gate::Closed => return Decision::NotApplicable,
+        Gate::Unknown => return Decision::Indeterminate,
     }
 
     let decision = match rule.rule.as_deref() {

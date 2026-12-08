@@ -594,18 +594,25 @@ pub async fn substitute_search(
     principal: &Principal,
 ) -> Result<Option<ParsedParameters>, OperationOutcomeError> {
     let principal = PolicyPrincipal::of(principal, policy);
-    let substituted = async {
-        let template = SearchTemplate::parse(search).map_err(|error| error.to_string())?;
-        let reads = constants(template.expressions())?;
-        check_reads(&reads, Reads::Principal(&principal.attributes))?;
-        template
-            .evaluate(vec![], config(None, &principal))
-            .await
-            .map_err(|error| diagnostics(&error))
-    };
-    substituted
+    substitute(search, &principal, &config(None, &principal))
         .await
-        .map_err(|message: String| invalid(format!("'{search}': {message}.")))
+        .map_err(|message| invalid(format!("'{search}': {message}.")))
+}
+
+/// [`substitute_search`] for `principal`, already one policy's `%principal`, with
+/// `config`, its configuration without `%request`. Says why when it fails.
+pub(super) async fn substitute(
+    search: &str,
+    principal: &PolicyPrincipal,
+    config: &Arc<Config<'_>>,
+) -> Result<Option<ParsedParameters>, String> {
+    let template = SearchTemplate::parse(search).map_err(|error| error.to_string())?;
+    let reads = constants(template.expressions())?;
+    check_reads(&reads, Reads::Principal(&principal.attributes))?;
+    template
+        .evaluate(vec![], config.clone())
+        .await
+        .map_err(|error| diagnostics(&error))
 }
 
 /// What an external constant in a policy's expression stands for.

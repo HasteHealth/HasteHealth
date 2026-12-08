@@ -1,5 +1,5 @@
 use haste_fhir_client::FHIRClient;
-use haste_fhir_model::r4::generated::resources::{AccessPolicyV3, Resource};
+use haste_fhir_model::r4::generated::resources::{AccessPolicyV3, Resource, ResourceType};
 use haste_fhir_operation_error::OperationOutcomeError;
 use std::sync::Arc;
 use v3::Decision;
@@ -42,24 +42,91 @@ pub async fn evaluate_policies<
     policies: &'p AssignedPolicies,
     target: Option<&Resource>,
 ) -> v3::Evaluation<'p> {
-    let v3_attributes = request_attributes(&context, principal, &policies.v3, target).await;
+    decide(&context, principal, policies, target, None).await
+}
+
+/// [`evaluate_policies`] for a type-level search of `resource_type`, and when it is
+/// granted, the rows of the type it may return ([`v3::visible`]).
+///
+/// The policies that grant it are those that permit it: the V3 policies that do, or
+/// the V2 policy that does when no V3 policy applies. A translated V2 policy has no
+/// constraint rules, so it grants every row. The deny constraints of every V3 policy
+/// apply either way.
+///
+/// A search reads no request-scope attribute: those are looked up only for a request
+/// that names an instance.
+pub async fn evaluate_search<
+    'p,
+    CTX: Send + Sync + Clone + 'static,
+    Client: FHIRClient<CTX, OperationOutcomeError> + Send + Sync + 'static,
+>(
+    context: context::PolicyContext<CTX, Client>,
+    principal: &v3::Principal,
+    policies: &'p AssignedPolicies,
+    resource_type: ResourceType,
+) -> (v3::Evaluation<'p>, Option<v3::Visible>) {
+    let mut granting = Vec::new();
+    let evaluation = decide(&context, principal, policies, None, Some(&mut granting)).await;
+    if evaluation.0 != Decision::Permit {
+        return (evaluation, None);
+    }
+
+    let request_attributes = v3::AttributeValues::default();
+    let environment = v3::Environment {
+        request: &context.environment.request,
+        principal,
+        request_attributes: &request_attributes,
+    };
+    let visible = v3::visible(
+        &environment,
+        policies.v3.iter().map(AsRef::as_ref),
+        &granting,
+        resource_type,
+    )
+    .await;
+    (evaluation, Some(visible))
+}
+
+/// [`evaluate_policies`], noting in `granting` the policies that permit.
+async fn decide<
+    'p,
+    CTX: Send + Sync + Clone + 'static,
+    Client: FHIRClient<CTX, OperationOutcomeError> + Send + Sync + 'static,
+>(
+    context: &context::PolicyContext<CTX, Client>,
+    principal: &v3::Principal,
+    policies: &'p AssignedPolicies,
+    target: Option<&Resource>,
+    mut granting: Option<&mut Vec<&'p AccessPolicyV3>>,
+) -> v3::Evaluation<'p> {
+    let v3_attributes = request_attributes(context, principal, &policies.v3, target).await;
     let environment = v3::Environment {
         request: &context.environment.request,
         principal,
         request_attributes: &v3_attributes,
     };
-    let evaluation = v3::evaluate_set(&environment, policies.v3.iter().map(AsRef::as_ref)).await;
+    let evaluation = v3::evaluate_set_noting(
+        &environment,
+        policies.v3.iter().map(AsRef::as_ref),
+        granting.as_deref_mut(),
+    )
+    .await;
     if evaluation.0 != Decision::NotApplicable || policies.v2.is_empty() {
         return evaluation;
     }
 
-    let v2_attributes = request_attributes(&context, principal, &policies.v2, target).await;
+    let v2_attributes = request_attributes(context, principal, &policies.v2, target).await;
     let environment = v3::Environment {
         request: &context.environment.request,
         principal,
         request_attributes: &v2_attributes,
     };
-    v3::evaluate_any(&environment, policies.v2.iter().map(AsRef::as_ref)).await
+    v3::evaluate_any_noting(
+        &environment,
+        policies.v2.iter().map(AsRef::as_ref),
+        granting,
+    )
+    .await
 }
 
 /// The request-scope attributes `policies` read for the request in `context`.
