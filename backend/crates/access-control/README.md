@@ -1,10 +1,12 @@
 # haste-access-control
 
-The policy engine behind Haste Health's attribute-based access control. It evaluates `AccessPolicyV3` resources, and `AccessPolicyV2` resources translated to V3, against an incoming FHIR request and the signed-in principal. The server's authorization middleware runs every policy assigned to the caller through `evaluate_policies` before a request reaches storage, and the `$evaluate-policy` operation exposes the same engine for testing one policy against a request.
+The policy engine behind Haste Health's attribute-based access control. It evaluates `AccessPolicyV3` resources, and `AccessPolicyV2` resources translated to V3, against an incoming FHIR request and the signed-in principal. The server's authorization middleware runs every policy assigned to the caller through `evaluate_policies` before a request reaches storage, and the `$evaluate-policy` operation exposes the same engine for testing one policy against requests: a stored policy, or a draft `AccessPolicyV3` that is checked as a save would check it and not stored.
 
 ## AccessPolicyV3
 
 `v3::evaluate` decides one policy: each rule is `permit`, `deny` or not applicable (its target or condition is false or empty), and a rule whose expression fails is indeterminate, logged with the policy id, the rule and the error, and counted as a deny. Rules combine under the policy's `combining` algorithm (`deny-overrides` by default, `permit-overrides`, `deny-unless-permit`, `permit-unless-deny`, `first-applicable`), nested rules under their parent's.
+
+`v3::evaluate_explained` decides one policy the same way and also says why: what each rule that was evaluated decided, with the reason when it is not the rule's own type (its target or condition is false or failed, it is a constraint, its nested rules decided), and which attributes had no value. It is for showing an author how a policy reaches its decision, as `$evaluate-policy` does with `explain`; requests are decided through `v3::evaluate`.
 
 `v3::evaluate_set` decides the policies a principal's assignments reach, always `deny-overrides`: a deny in one policy wins over a permit in any other, so a guardrail policy cannot be bypassed by a more permissive assignment. A broken policy denies only the requests its failing rule reaches. A permit carries the obligations of every rule that permitted; a result of not applicable means no policy granted the request, and the server refuses it like a deny.
 

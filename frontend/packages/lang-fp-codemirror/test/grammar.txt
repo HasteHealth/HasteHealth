@@ -1,0 +1,78 @@
+# Navigation and function calls
+
+Patient.name.where(use = 'official').given.first()
+
+==>
+
+FHIRPath(MemberExpression(MemberExpression(MemberExpression(MemberExpression(Identifier,".",PropertyName),".",FunctionCall(FunctionName,ArgList("(",BinaryExpression(Identifier,EqualityOp,String),")"))),".",PropertyName),".",FunctionCall(FunctionName,ArgList("(",")"))))
+
+# Word operators are still element and function names
+
+ValueSet.expansion.contains.code contains 'x' and text.div.is(String)
+
+==>
+
+FHIRPath(BinaryExpression(BinaryExpression(MemberExpression(MemberExpression(MemberExpression(Identifier,".",PropertyName),".",PropertyName),".",PropertyName),contains,String),and,MemberExpression(MemberExpression(Identifier,".",PropertyName),".",FunctionCall(FunctionName,ArgList("(",Identifier,")")))))
+
+# Precedence
+
+-a.b * 2 + 1 | c > d = e in f and g or h implies i
+
+==>
+
+FHIRPath(BinaryExpression(BinaryExpression(BinaryExpression(BinaryExpression(BinaryExpression(BinaryExpression(BinaryExpression(BinaryExpression(BinaryExpression(UnaryExpression(ArithOp,MemberExpression(Identifier,".",PropertyName)),ArithOp,Number),ArithOp,Number),UnionOp,Identifier),CompareOp,Identifier),EqualityOp,Identifier),in,Identifier),and,Identifier),or,Identifier),implies,Identifier))
+
+# Type operators
+
+(value as FHIR.Quantity).unit | value is System.String
+
+==>
+
+FHIRPath(BinaryExpression(MemberExpression(ParenthesizedExpression("(",TypeExpression(Identifier,as,TypeSpecifier("."))")"),".",PropertyName),UnionOp,TypeExpression(Identifier,is,TypeSpecifier("."))))
+
+# Literals, and `|` binding tighter than `>`
+
+4 'mg' + 2 years > @2024-01-02T10:30:00Z | @T10:30 | true | {} | 1.5
+
+==>
+
+FHIRPath(BinaryExpression(BinaryExpression(Quantity(Number,String),ArithOp,Quantity(Number,CalendarUnit)),CompareOp,BinaryExpression(BinaryExpression(BinaryExpression(BinaryExpression(DateTime,UnionOp,DateTime),UnionOp,Boolean),UnionOp,Null("{","}")),UnionOp,Number)))
+
+# Variables
+
+%principal.user = %request.resource.id or %`vs-foo` = %'ext-bar' or $this.given[$index]
+
+==>
+
+FHIRPath(BinaryExpression(BinaryExpression(BinaryExpression(MemberExpression(ExternalConstant,".",PropertyName),EqualityOp,MemberExpression(MemberExpression(ExternalConstant,".",PropertyName),".",PropertyName)),or,BinaryExpression(ExternalConstant,EqualityOp,ExternalConstant)),or,IndexExpression(MemberExpression(SpecialVariable,".",PropertyName),"[",SpecialVariable,"]")))
+
+# Comments
+
+// the name
+name.given /* official */ | family
+
+==>
+
+FHIRPath(LineComment,BinaryExpression(MemberExpression(Identifier,".",PropertyName),BlockComment,UnionOp,Identifier))
+
+# Delimited identifiers
+
+`given`.`div`
+
+==>
+
+FHIRPath(MemberExpression(Identifier(DelimitedIdentifier),".",PropertyName(DelimitedIdentifier)))
+
+# Empty
+
+==>
+
+FHIRPath()
+
+# Incomplete member
+
+Patient.
+
+==>
+
+FHIRPath(MemberExpression(Identifier,".",⚠))

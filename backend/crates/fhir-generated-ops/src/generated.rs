@@ -352,17 +352,20 @@ pub mod TenantEndpointInformation {
         }
     }
 }
-#[doc = "Evaluate an Access Policy."]
+#[doc = "Evaluate an access policy against requests without running them: a stored policy on its instance, or"]
+#[doc = "a draft `AccessPolicyV3` given as `policy` on the type. Nothing is read for the caller, written or"]
+#[doc = "stored."]
 pub mod HasteHealthEvaluatePolicy {
     use haste_fhir_model::r4::generated::resources::{
-        Bundle, OperationDefinition, OperationOutcome, Parameters, ParametersParameter, Resource,
+        AccessPolicyV3, Bundle, OperationDefinition, OperationOutcome, Parameters,
+        ParametersParameter, Resource,
     };
-    use haste_fhir_model::r4::generated::types::Reference;
+    use haste_fhir_model::r4::generated::types::{FHIRBoolean, Reference};
     use haste_fhir_operation_error::OperationOutcomeError;
     use haste_fhir_ops::derive::{FromParameters, ToParameters};
     use std::sync::LazyLock;
     pub const CODE: &str = "evaluate-policy";
-    const OPERATION_DEFINITION_JSON: &str = r#"{"resourceType":"OperationDefinition","id":"haste-health-evaluate-policy","url":"https://haste.health/OperationDefinition/evaluate-policy","version":"4.0.1","name":"EvaluateAccessPolicy","status":"draft","kind":"operation","date":"2023-11-15T22:29:23+00:00","publisher":"HasteHealth","description":"Evaluate an Access Policy.","code":"evaluate-policy","resource":["AccessPolicyV2","AccessPolicyV3"],"system":false,"type":false,"instance":true,"parameter":[{"name":"user","use":"in","min":0,"max":"1","documentation":"The user to evaluate the policy against. Defaults to logged in user if not present.","type":"Reference"},{"name":"request","use":"in","min":1,"max":"1","documentation":"The requests to evaluate against the policy.","type":"Bundle"},{"name":"return","use":"out","min":1,"max":"1","documentation":"The result of the policy evaluation.","type":"OperationOutcome"}]}"#;
+    const OPERATION_DEFINITION_JSON: &str = r#"{"resourceType":"OperationDefinition","id":"haste-health-evaluate-policy","url":"https://haste.health/OperationDefinition/evaluate-policy","version":"4.0.1","name":"EvaluateAccessPolicy","status":"draft","kind":"operation","date":"2023-11-15T22:29:23+00:00","publisher":"HasteHealth","description":"Evaluate an access policy against requests without running them: a stored policy on its instance, or a draft AccessPolicyV3 given as `policy` on the type. Nothing is read for the caller, written or stored.","code":"evaluate-policy","resource":["AccessPolicyV2","AccessPolicyV3"],"system":false,"type":true,"instance":true,"parameter":[{"name":"user","use":"in","min":0,"max":"1","documentation":"The User or Membership to evaluate the policy as; a Membership carries the practitioner it links. Only an admin or owner may name another. Defaults to the caller.","type":"Reference"},{"name":"policy","use":"in","min":0,"max":"1","documentation":"A draft AccessPolicyV3 to evaluate in place of a stored one, when the operation is invoked on the type. It is checked as a save would check it, and refused the same way, and is not stored. Only an admin or owner may give one.","type":"AccessPolicyV3"},{"name":"explain","use":"in","min":0,"max":"1","documentation":"For an AccessPolicyV3: evaluate every request, and say for each what every rule decided and why and which attributes have a value. The issues then carry an expression that locates them: entry[0] for a request's decision, entry[0].rule[1].rule[0] for a rule, entry[0].attribute[2] for an attribute. Only an admin or owner may ask.","type":"boolean"},{"name":"request","use":"in","min":1,"max":"1","documentation":"The requests to evaluate against the policy, as the entries of a batch. Without explain only the first is evaluated.","type":"Bundle"},{"name":"return","use":"out","min":1,"max":"1","documentation":"The decision: one informational issue whose diagnostics say it, or with explain one per request, rule and attribute, with the decision or state in details.text.","type":"OperationOutcome"}]}"#;
     #[doc = "The `OperationDefinition` this module was generated from."]
     pub static OPERATION_DEFINITION: LazyLock<OperationDefinition> = LazyLock::new(|| {
         serde_json::from_str(OPERATION_DEFINITION_JSON)
@@ -370,9 +373,20 @@ pub mod HasteHealthEvaluatePolicy {
     });
     #[derive(Debug, FromParameters, ToParameters)]
     pub struct Input {
-        #[doc = "The user to evaluate the policy against. Defaults to logged in user if not present."]
+        #[doc = "The User or Membership to evaluate the policy as; a Membership carries the practitioner it links."]
+        #[doc = "Only an admin or owner may name another. Defaults to the caller."]
         pub user: Option<Reference>,
-        #[doc = "The requests to evaluate against the policy."]
+        #[doc = "A draft `AccessPolicyV3` to evaluate in place of a stored one, when the operation is invoked on the"]
+        #[doc = "type. It is checked as a save would check it, and refused the same way, and is not stored. Only an"]
+        #[doc = "admin or owner may give one."]
+        pub policy: Option<AccessPolicyV3>,
+        #[doc = "For an `AccessPolicyV3`: evaluate every request, and say for each what every rule decided and why"]
+        #[doc = "and which attributes have a value. The issues then carry an expression that locates them: entry\\[0\\]"]
+        #[doc = "for a request's decision, entry\\[0\\].rule\\[1\\].rule\\[0\\] for a rule, entry\\[0\\].attribute\\[2\\] for"]
+        #[doc = "an attribute. Only an admin or owner may ask."]
+        pub explain: Option<FHIRBoolean>,
+        #[doc = "The requests to evaluate against the policy, as the entries of a batch. Without explain only the"]
+        #[doc = "first is evaluated."]
         pub request: Bundle,
     }
     impl From<Input> for Resource {
@@ -386,7 +400,8 @@ pub mod HasteHealthEvaluatePolicy {
     }
     #[derive(Debug, FromParameters)]
     pub struct Output {
-        #[doc = "The result of the policy evaluation."]
+        #[doc = "The decision: one informational issue whose diagnostics say it, or with explain one per request,"]
+        #[doc = "rule and attribute, with the decision or state in details.text."]
         #[parameter_rename = "return"]
         pub return_: OperationOutcome,
     }

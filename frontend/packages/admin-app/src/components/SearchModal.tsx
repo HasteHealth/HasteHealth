@@ -84,6 +84,7 @@ const SIDEBAR_RESOURCE_TYPES: Readonly<
   AuditEvent: { label: "Audit Events", category: "Monitoring" },
   Membership: { label: "Membership", category: "Security" },
   AccessPolicyV2: { label: "Access Policies", category: "Security" },
+  AccessPolicyV3: { label: "Access Policies (V3)", category: "Security" },
   ClientApplication: { label: "Client Applications", category: "Security" },
   OperationDefinition: {
     label: "Custom Operations",

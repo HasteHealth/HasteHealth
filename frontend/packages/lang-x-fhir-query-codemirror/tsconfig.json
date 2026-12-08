@@ -1,0 +1,14 @@
+{
+  "extends": "../../config/base.tsconfig.json",
+  "exclude": [
+    "lib/*",
+    "rollup.config.js"
+  ],
+  "compilerOptions": {
+    "rootDir": "src",
+    "outDir": "lib"
+  },
+  "include": [
+    "src"
+  ]
+}
