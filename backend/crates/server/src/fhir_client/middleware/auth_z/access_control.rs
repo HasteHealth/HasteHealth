@@ -293,8 +293,19 @@ impl<Client: FHIRClient<Arc<ServerCTX<Client>>, OperationOutcomeError> + 'static
         &self,
         request: &SearchRequest,
     ) -> Result<Arc<[Rows]>, OperationOutcomeError> {
+        self.check_rows(&FHIRRequest::Search(request.clone())).await
+    }
+
+    /// [`check`](Self::check) for a request that returns rows it finds rather
+    /// than one it names (a search, a history, an operation such as
+    /// `$everything`); when the policies permit it, the rows of each type their
+    /// constraint rules let it return. A type not listed is not narrowed.
+    pub(crate) async fn check_rows(
+        &self,
+        request: &FHIRRequest,
+    ) -> Result<Arc<[Rows]>, OperationOutcomeError> {
         let (evaluation, visible) = haste_access_control::evaluate_search(
-            policy_context(&self.auth, FHIRRequest::Search(request.clone())),
+            policy_context(&self.auth, request.clone()),
             &self.auth.principal,
             &self.policies,
         )
@@ -303,7 +314,7 @@ impl<Client: FHIRClient<Arc<ServerCTX<Client>>, OperationOutcomeError> + 'static
         tracing::debug!(
             access_policy_versions = ?self.version_ids,
             permitted = decision.is_ok(),
-            "access policies decided the search"
+            "access policies decided the request and the rows it may return"
         );
         decision?;
         Ok(rows_of(visible.unwrap_or_default()))
@@ -341,11 +352,16 @@ impl<B: Backend> Middleware<B> for AccessControl {
             UserRole::Admin | UserRole::Owner => next.run(state, ctx, request),
             UserRole::Member => Box::pin(async move {
                 let policy = RequestPolicy::member(state, &ctx).await?;
-                // A search is narrowed to the rows the policies let it see, in
-                // the query and in what it includes.
+                // What returns rows it finds is narrowed to those the policies
+                // let it see: a search in its query and in what it includes, a
+                // history in the versions it returns, an operation in the
+                // searches and reads it makes. A compartment search is made of
+                // searches, each narrowed when it comes through here.
                 let ctx = match &request {
-                    FHIRRequest::Search(search) => {
-                        let rows = policy.check_search(search).await?;
+                    FHIRRequest::Search(_)
+                    | FHIRRequest::History(_)
+                    | FHIRRequest::Invocation(_) => {
+                        let rows = policy.check_rows(&request).await?;
                         if rows.is_empty() {
                             ctx
                         } else {

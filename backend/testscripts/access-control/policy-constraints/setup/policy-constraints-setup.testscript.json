@@ -129,7 +129,7 @@
                 ]
             },
             "name": "Policy constraints",
-            "description": "Permits requests on Patient, Observation and Encounter and searches across types, and narrows what they reach: patient A's Observations but not those tagged pc-hidden, patient B's permitted and then denied, Patient A alone, and the Encounters the principal's practitioner took part in, which for a principal without one is none.",
+            "description": "Permits requests on Patient, Observation and Encounter, searches and histories across types, and operations such as $everything, and narrows what they reach: patient A's Observations but not those tagged pc-hidden, patient B's permitted and then denied, Patient A alone, and the Encounters the principal's practitioner took part in, which for a principal without one is none.",
             "combining": "deny-overrides",
             "rule": [
                 {
@@ -137,7 +137,7 @@
                     "kind": "decision",
                     "type": "permit",
                     "target": {
-                        "expression": "%request.resource_type in ('Patient' | 'Observation' | 'Encounter') or (%request.type = 'search' and %request.resource_type.empty())"
+                        "expression": "%request.resource_type in ('Patient' | 'Observation' | 'Encounter') or (%request.type in ('search' | 'history') and %request.resource_type.empty()) or %request.type = 'invoke'"
                     }
                 },
                 {

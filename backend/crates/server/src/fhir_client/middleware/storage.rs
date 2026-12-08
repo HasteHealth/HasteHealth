@@ -9,7 +9,7 @@ use crate::{
         compartment::process_compartment_request,
         middleware::{
             Backend, Handler, Output,
-            auth_z::{granular_scope, patient_scope},
+            auth_z::{granular_scope, patient_scope, rows},
             search_includes,
         },
     },
@@ -526,6 +526,11 @@ impl<B: Backend> Handler<B> for Storage {
                         .repo
                         .history(&ctx.tenant, &ctx.project, &history_request)
                         .await?;
+                    // Only the versions the caller's access policies let a search
+                    // of their type reach, each checked as it was written. A
+                    // hidden resource's history is empty, as a missing one's is.
+                    let history_resources =
+                        rows::reached(&ctx.rows, history_resources, |entry| &entry.resource).await;
 
                     let fhir_api_root =
                         api_fhir_root_url(&state.config.api_uri, &ctx.tenant, &ctx.project)?;

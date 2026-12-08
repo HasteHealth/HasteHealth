@@ -13,7 +13,7 @@
 
 use crate::fhir_client::{
     ServerCTX,
-    middleware::{Backend, operations::ServerOperationContext},
+    middleware::{Backend, auth_z::rows, operations::ServerOperationContext},
 };
 use haste_artifacts::ARTIFACT_RESOURCES;
 use haste_fhir_client::{
@@ -121,7 +121,9 @@ async fn everything<Client: FHIRClient<Arc<ServerCTX<Client>>, OperationOutcomeE
     let requested_types = requested_types(input);
 
     // The Patient itself is in its own compartment but has no compartment
-    // parameter pointing at it, so it is read directly.
+    // parameter pointing at it, so it is read directly. One the caller's access
+    // policies hide from a search of Patient is not found, as a missing one is;
+    // the compartment's searches are each narrowed on their own.
     let mut entries: Vec<BundleEntry> = Vec::new();
     let mut seen: HashSet<(String, String)> = HashSet::new();
 
@@ -129,10 +131,14 @@ async fn everything<Client: FHIRClient<Arc<ServerCTX<Client>>, OperationOutcomeE
         .as_ref()
         .is_none_or(|types| types.contains(ResourceType::Patient.as_ref()))
     {
-        if let Some(patient) = fhir_client
+        let patient = fhir_client
             .read(ctx.clone(), ResourceType::Patient, patient_id.clone())
-            .await?
-        {
+            .await?;
+        let reached = match &patient {
+            Some(patient) => rows::reaches(&ctx.rows, patient).await,
+            None => false,
+        };
+        if let Some(patient) = patient.filter(|_| reached) {
             push_entry(&mut entries, &mut seen, Box::new(patient));
         } else {
             return Err(OperationOutcomeError::error(
@@ -156,13 +162,21 @@ async fn everything<Client: FHIRClient<Arc<ServerCTX<Client>>, OperationOutcomeE
 
         let parameters = search_parameters(&parameter_name, &reference, input);
 
-        let bundle = fhir_client
+        // Each search is held to the caller's authorization as their own would
+        // be. A type they may not search holds no rows they could see, so it is
+        // left out rather than failing the whole compartment.
+        let bundle = match fhir_client
             .search_type(
                 ctx.clone(),
                 resource_type,
                 ParsedParameters::new(parameters),
             )
-            .await?;
+            .await
+        {
+            Ok(bundle) => bundle,
+            Err(error) if is_forbidden(&error) => continue,
+            Err(error) => return Err(error),
+        };
 
         for entry in bundle.entry.unwrap_or_default() {
             if entries.len() >= max_entries {
@@ -190,6 +204,15 @@ async fn everything<Client: FHIRClient<Arc<ServerCTX<Client>>, OperationOutcomeE
         entry: Some(entries),
         ..Default::default()
     })
+}
+
+/// Whether `error` is the caller's authorization refusing the request.
+fn is_forbidden(error: &OperationOutcomeError) -> bool {
+    error
+        .outcome()
+        .issue
+        .iter()
+        .any(|issue| issue.code == IssueType::forbidden())
 }
 
 /// Adds a resource unless an equal `(type, id)` is already present. A resource
