@@ -45,8 +45,10 @@ pub async fn evaluate_policies<
     decide(&context, principal, policies, target, None).await
 }
 
-/// [`evaluate_policies`] for a type-level search of `resource_type`, and when it is
-/// granted, the rows of the type it may return ([`v3::visible`]).
+/// [`evaluate_policies`] for a search, and when it is granted, the rows of each resource
+/// type a constraint rule of the V3 policies names that the search, and what it
+/// includes, may return ([`v3::visible`]). A type no constraint names is not narrowed:
+/// every policy that grants the search grants all of it.
 ///
 /// The policies that grant it are those that permit it: the V3 policies that do, or
 /// the V2 policy that does when no V3 policy applies. A translated V2 policy has no
@@ -63,8 +65,7 @@ pub async fn evaluate_search<
     context: context::PolicyContext<CTX, Client>,
     principal: &v3::Principal,
     policies: &'p AssignedPolicies,
-    resource_type: ResourceType,
-) -> (v3::Evaluation<'p>, Option<v3::Visible>) {
+) -> (v3::Evaluation<'p>, Option<Vec<(ResourceType, v3::Visible)>>) {
     let mut granting = Vec::new();
     let evaluation = decide(&context, principal, policies, None, Some(&mut granting)).await;
     if evaluation.0 != Decision::Permit {
@@ -77,13 +78,18 @@ pub async fn evaluate_search<
         principal,
         request_attributes: &request_attributes,
     };
-    let visible = v3::visible(
-        &environment,
-        policies.v3.iter().map(AsRef::as_ref),
-        &granting,
-        resource_type,
-    )
-    .await;
+    let types = v3::constrained_types(policies.v3.iter().map(AsRef::as_ref));
+    let mut visible = Vec::with_capacity(types.len());
+    for resource_type in types {
+        let rows = v3::visible(
+            &environment,
+            policies.v3.iter().map(AsRef::as_ref),
+            &granting,
+            resource_type,
+        )
+        .await;
+        visible.push((resource_type, rows));
+    }
     (evaluation, Some(visible))
 }
 

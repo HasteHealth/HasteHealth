@@ -10,7 +10,7 @@ use haste_jwt::{ProjectId, TenantId};
 use sqlx::{AssertSqlSafe, Pool, Postgres, Row, postgres::PgRow};
 
 use crate::{
-    AnyOf, MAX_COUNT, ParameterLevel, ResolvedParameter, SearchEntry, SearchOptions,
+    AnyOf, MAX_COUNT, ParameterLevel, ResolvedParameter, Rows, SearchEntry, SearchOptions,
     SearchParameterResolve, SearchReturn,
     pg_search::{
         keys,
@@ -164,6 +164,16 @@ pub async fn execute_search<ParameterResolver: SearchParameterResolve>(
         .unwrap_or_default()
     {
         where_clauses.push(any_of_clause(&scope, any_of).await?);
+    }
+
+    // The rows of each type the caller may see, in the same WHERE, so totals and
+    // paging count only those.
+    for rows in options.map(|options| &*options.rows).unwrap_or_default() {
+        match resource_type {
+            Some(searched) if *searched != rows.resource_type => {}
+            Some(_) => where_clauses.extend(rows_clauses(&scope, rows).await?),
+            None => where_clauses.push(typed_rows_clause(&scope, rows).await?),
+        }
     }
 
     // `_count=0` asks only for the total.
@@ -441,6 +451,80 @@ async fn any_of_clause<ParameterResolver: SearchParameterResolve>(
         format!("({})", branches.join(" OR "))
     };
     Ok(SqlClause { sql, params })
+}
+
+/// What `rows` requires of a row of its type, read in `scope`, a scope of that
+/// type: one of the permit branches, and none of the deny branches. A deny
+/// clause that is unknown for a row (a comparison with no value) does not hide
+/// it: only a match does.
+async fn rows_clauses<ParameterResolver: SearchParameterResolve>(
+    scope: &SearchScope<'_, ParameterResolver>,
+    rows: &Rows,
+) -> Result<Vec<SqlClause>, OperationOutcomeError> {
+    let mut clauses = Vec::with_capacity(2);
+    if let Some(permit) = &rows.permit {
+        clauses.push(any_of_clause(scope, permit).await?);
+    }
+    if !rows.deny.0.is_empty() {
+        let deny = any_of_clause(scope, &rows.deny).await?;
+        clauses.push(SqlClause {
+            sql: format!("{} IS NOT TRUE", deny.sql),
+            params: deny.params,
+        });
+    }
+    Ok(clauses)
+}
+
+/// [`rows_clauses`] in a search across types, where `rows`' type is one of
+/// several: a row of another type passes, and one of this type must meet them.
+/// Its type table is not joined there, so a clause that reads it does so for
+/// the row's own entry in it.
+async fn typed_rows_clause<ParameterResolver: SearchParameterResolve>(
+    scope: &SearchScope<'_, ParameterResolver>,
+    rows: &Rows,
+) -> Result<SqlClause, OperationOutcomeError> {
+    let schema = scope.registry.schemas.get(rows.resource_type.as_ref());
+    let typed = SearchScope {
+        resource_type: Some(&rows.resource_type),
+        schema,
+        ..*scope
+    };
+
+    let mut params = vec![SqlParam::Text(rows.resource_type.as_ref().to_string())];
+    let mut conjuncts = Vec::new();
+    for clause in rows_clauses(&typed, rows).await? {
+        conjuncts.push(rebase_placeholders(
+            &clause.sql,
+            clause.params.len(),
+            params.len(),
+        ));
+        params.extend(clause.params);
+    }
+    let met = if conjuncts.is_empty() {
+        "TRUE".to_string()
+    } else {
+        conjuncts.join(" AND ")
+    };
+
+    let reads_type_table = met.contains(&format!("{RESOURCE_TABLE_ALIAS}."));
+    let met = match schema {
+        Some(schema) if reads_type_table => {
+            let scope_key = keys::scope_key(scope.tenant.as_ref(), scope.project.as_ref());
+            let (bound, i) = bind(params, [SqlParam::Int64(scope_key)]);
+            params = bound;
+            format!(
+                "EXISTS (SELECT 1 FROM {table} {RESOURCE_TABLE_ALIAS} \
+                 WHERE {RESOURCE_TABLE_ALIAS}.res_key = {ANCHOR_TABLE_ALIAS}.res_key \
+                 AND {RESOURCE_TABLE_ALIAS}.scope = ${i} AND {met})",
+                table = schema.table_name,
+            )
+        }
+        _ => format!("({met})"),
+    };
+    Ok(SqlClause {
+        sql: format!("({ANCHOR_TABLE_ALIAS}.resource_type <> $1 OR {met})"),
+        params,
+    })
 }
 
 /// A resource row clauses are read against: its anchor row, and its type
@@ -1191,5 +1275,116 @@ mod tests {
                 .await
                 .is_ok()
         );
+    }
+
+    /// The scope of a search of `resource_type`, or of every type.
+    fn scope(
+        resource_type: Option<&ResourceType>,
+    ) -> SearchScope<'_, crate::memory::SearchParametersIndex> {
+        SearchScope {
+            parameter_resolver: &crate::memory::R4_SEARCH_PARAMETERS_INDEX,
+            registry: &crate::pg_search::R4_SCHEMA_REGISTRY,
+            schema: resource_type.and_then(|resource_type| {
+                crate::pg_search::R4_SCHEMA_REGISTRY
+                    .schemas
+                    .get(resource_type.as_ref())
+            }),
+            tenant: &TenantId::System,
+            project: &ProjectId::System,
+            resource_type,
+            indexed_only: false,
+        }
+    }
+
+    /// Patient A's Observations, not patient B's.
+    fn a_not_b() -> Rows {
+        Rows {
+            resource_type: ResourceType::Observation,
+            permit: Some(filter("patient=Patient/A")),
+            deny: filter("patient=Patient/B"),
+        }
+    }
+
+    /// The `$n` placeholders `sql` uses, which must be exactly `1..=params`.
+    fn assert_binds(clause: &SqlClause) {
+        let used: std::collections::BTreeSet<usize> = clause
+            .sql
+            .split('$')
+            .skip(1)
+            .filter_map(|rest| {
+                rest.split(|c: char| !c.is_ascii_digit())
+                    .next()
+                    .and_then(|digits| digits.parse().ok())
+            })
+            .collect();
+        assert_eq!(used, (1..=clause.params.len()).collect(), "{}", clause.sql);
+    }
+
+    #[tokio::test]
+    async fn a_search_of_the_type_gets_its_rows_in_the_query() {
+        let observations = ResourceType::Observation;
+        let clauses = rows_clauses(&scope(Some(&observations)), &a_not_b())
+            .await
+            .unwrap();
+        let [permit, deny] = clauses.as_slice() else {
+            panic!("a permit and a deny clause: {clauses:?}");
+        };
+        assert!(!permit.sql.contains("IS NOT TRUE"));
+        // Only a match hides a row, not a comparison with no value.
+        assert!(deny.sql.ends_with(" IS NOT TRUE"), "{}", deny.sql);
+        assert_binds(permit);
+        assert_binds(deny);
+
+        // No permit side lets every row through; no deny side hides none.
+        let everything = Rows {
+            permit: None,
+            deny: AnyOf(vec![]),
+            ..a_not_b()
+        };
+        assert!(
+            rows_clauses(&scope(Some(&observations)), &everything)
+                .await
+                .unwrap()
+                .is_empty()
+        );
+        // An empty permit side lets none through.
+        let nothing = Rows {
+            permit: Some(AnyOf(vec![])),
+            deny: AnyOf(vec![]),
+            ..a_not_b()
+        };
+        assert!(nothing.is_none());
+        let clauses = rows_clauses(&scope(Some(&observations)), &nothing)
+            .await
+            .unwrap();
+        assert_eq!(clauses.len(), 1);
+        assert_eq!(clauses[0].sql, "FALSE");
+    }
+
+    #[tokio::test]
+    async fn a_search_across_types_narrows_only_the_rows_of_the_type() {
+        let clause = typed_rows_clause(&scope(None), &a_not_b()).await.unwrap();
+        assert!(
+            clause.sql.starts_with(
+                "(sr.resource_type <> $1 OR EXISTS (SELECT 1 FROM r4_observation_idx rt "
+            ),
+            "{}",
+            clause.sql
+        );
+        assert!(clause.sql.contains(" IS NOT TRUE"), "{}", clause.sql);
+        assert!(matches!(&clause.params[0], SqlParam::Text(t) if t == "Observation"));
+        // The scope key that keys the type table comes last.
+        assert!(matches!(clause.params.last(), Some(SqlParam::Int64(_))));
+        assert_binds(&clause);
+
+        // One whose clauses read only the shared rows joins no type table.
+        let tagged = Rows {
+            resource_type: ResourceType::Observation,
+            permit: Some(filter("_tag=a")),
+            deny: AnyOf(vec![]),
+        };
+        let clause = typed_rows_clause(&scope(None), &tagged).await.unwrap();
+        assert!(!clause.sql.contains("r4_observation_idx"), "{}", clause.sql);
+        assert_binds(&clause);
     }
 }

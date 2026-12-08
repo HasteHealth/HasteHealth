@@ -410,9 +410,12 @@ async fn resolve_one_conditional_reference<B: Backend>(
     let search = conditional_reference_search(&search_uri)?;
     let filters = scope_check::search_filters(&ctx.user.claims, &search)?;
     let search = SearchRequest::Type(search);
-    if let Some(policy) = policy {
-        policy.check(&FHIRRequest::Search(search.clone())).await?;
-    }
+    // Held to the member's policies as their own search is, rows included, so a
+    // reference cannot resolve to a resource they could not find.
+    let rows = match policy {
+        Some(policy) => policy.check_search(&search).await?,
+        None => Arc::default(),
+    };
 
     let found = state
         .search
@@ -425,6 +428,7 @@ async fn resolve_one_conditional_reference<B: Backend>(
                 // Two tell one match from several.
                 count_limit: Some(2),
                 filters,
+                rows,
             }),
         )
         .await

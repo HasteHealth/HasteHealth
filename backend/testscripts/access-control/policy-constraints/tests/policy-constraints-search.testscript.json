@@ -1,0 +1,167 @@
+{
+    "id": "access-control-policy-constraints-search",
+    "url": "https://haste.health/fhir/TestScript/access-control-policy-constraints-search",
+    "name": "Access Control Policy Constraints Search",
+    "title": "Policy constraints: what a search returns",
+    "status": "active",
+    "description": "Run as the policy-constraints client. Its policy grants searches and its constraint rules narrow them in the query: only the rows they leave visible come back, the total counts only those, and what a search includes gets the rows of its own type, so a type with none visible includes nothing.",
+    "resourceType": "TestScript",
+    "test": [
+        {
+            "id": "01-visible-rows",
+            "name": "A search returns only the visible rows, and the total counts only them",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "search"
+                        },
+                        "params": "_tag=policy-constraints&_total=accurate",
+                        "encodeRequestUrl": false,
+                        "resource": "Observation"
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "Only Observation/pc-obs-a is returned: B's are denied, and so is the one tagged pc-hidden",
+                        "expression": "Bundle.entry.resource.select(id) = 'pc-obs-a'",
+                        "value": "true",
+                        "warningOnly": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "The total counts the visible rows alone",
+                        "expression": "Bundle.total = 1",
+                        "value": "true",
+                        "warningOnly": false
+                    }
+                }
+            ]
+        },
+        {
+            "id": "02-include",
+            "name": "_include returns visible targets and nothing of a hidden type",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "search"
+                        },
+                        "params": "_tag=policy-constraints&_include=Observation:subject&_include=Observation:encounter",
+                        "encodeRequestUrl": false,
+                        "resource": "Observation"
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "Patient/pc-patient-a, which the Patient constraint leaves visible, is included",
+                        "expression": "Bundle.entry.where(search.mode = 'include').resource.ofType(Patient).select(id) = 'pc-patient-a'",
+                        "value": "true",
+                        "warningOnly": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "No Encounter is included: none is visible to this client",
+                        "expression": "Bundle.entry.resource.ofType(Encounter).empty()",
+                        "value": "true",
+                        "warningOnly": false
+                    }
+                }
+            ]
+        },
+        {
+            "id": "03-revinclude",
+            "name": "_revinclude returns only the visible referrers",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "search"
+                        },
+                        "params": "_tag=policy-constraints&_revinclude=Observation:subject",
+                        "encodeRequestUrl": false,
+                        "resource": "Patient"
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "Only Patient/pc-patient-a matches",
+                        "expression": "Bundle.entry.where(search.mode = 'match').resource.select(id) = 'pc-patient-a'",
+                        "value": "true",
+                        "warningOnly": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "Of the Observations referring to it, only the visible one is included",
+                        "expression": "Bundle.entry.where(search.mode = 'include').resource.select(id) = 'pc-obs-a'",
+                        "value": "true",
+                        "warningOnly": false
+                    }
+                }
+            ]
+        },
+        {
+            "id": "04-hidden-type",
+            "name": "A search of a type with no visible rows returns none",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "search"
+                        },
+                        "params": "_tag=policy-constraints&_total=accurate",
+                        "encodeRequestUrl": false,
+                        "resource": "Encounter"
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "No Encounter is returned and none is counted",
+                        "expression": "Bundle.entry.empty() and Bundle.total = 0",
+                        "value": "true",
+                        "warningOnly": false
+                    }
+                }
+            ]
+        },
+        {
+            "id": "05-across-types",
+            "name": "A search across types narrows each type to its own visible rows",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "search"
+                        },
+                        "params": "_tag=policy-constraints&_total=accurate",
+                        "encodeRequestUrl": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "Observation/pc-obs-a and Patient/pc-patient-a are returned, and nothing else",
+                        "expression": "Bundle.entry.count() = 2 and Bundle.entry.resource.ofType(Observation).select(id) = 'pc-obs-a' and Bundle.entry.resource.ofType(Patient).select(id) = 'pc-patient-a'",
+                        "value": "true",
+                        "warningOnly": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "The total counts the visible rows alone",
+                        "expression": "Bundle.total = 2",
+                        "value": "true",
+                        "warningOnly": false
+                    }
+                }
+            ]
+        }
+    ]
+}

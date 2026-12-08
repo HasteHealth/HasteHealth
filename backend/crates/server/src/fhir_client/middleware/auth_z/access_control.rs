@@ -14,12 +14,13 @@ use haste_access_control::{
 };
 use haste_fhir_client::{
     FHIRClient,
-    request::{FHIRReadRequest, FHIRRequest},
+    request::{FHIRReadRequest, FHIRRequest, SearchRequest},
 };
 use haste_fhir_model::r4::generated::resources::{
-    AccessPolicyV3RuleObligation, BundleEntry, Resource,
+    AccessPolicyV3RuleObligation, BundleEntry, Resource, ResourceType,
 };
 use haste_fhir_operation_error::OperationOutcomeError;
+use haste_fhir_search::{AllOf, AnyOf, Rows};
 use haste_jwt::{ProjectId, TenantId, UserRole, VersionId};
 use std::sync::Arc;
 
@@ -66,18 +67,31 @@ async fn evaluate_request_policy_on<
     target: Option<&Resource>,
     policies: &AssignedPolicies,
 ) -> Result<(), OperationOutcomeError> {
-    let (decision, obligations) = haste_access_control::evaluate_policies(
-        PolicyContext::new(
-            auth.client.clone(),
-            auth.system_ctx.clone(),
-            PolicyEnvironment::new(auth.tenant.clone(), auth.project.clone(), request.clone()),
-        ),
+    let evaluation = haste_access_control::evaluate_policies(
+        policy_context(auth, request.clone()),
         &auth.principal,
         policies,
         target,
     )
     .await;
+    verdict(evaluation)
+}
 
+/// What `request`'s evaluation sees and reads through.
+fn policy_context<Client: FHIRClient<Arc<ServerCTX<Client>>, OperationOutcomeError> + 'static>(
+    auth: &IncludeAuthContext<Client>,
+    request: FHIRRequest,
+) -> PolicyContext<Arc<ServerCTX<Client>>, Client> {
+    PolicyContext::new(
+        auth.client.clone(),
+        auth.system_ctx.clone(),
+        PolicyEnvironment::new(auth.tenant.clone(), auth.project.clone(), request),
+    )
+}
+
+/// `Err` (forbidden) unless the policies permitted the request and every
+/// obligation of the permit is enforced.
+fn verdict((decision, obligations): v3::Evaluation<'_>) -> Result<(), OperationOutcomeError> {
     match decision {
         Decision::Permit => enforce(&obligations),
         Decision::NotApplicable => Err(forbidden("No policy has granted access to your request.")),
@@ -271,6 +285,43 @@ impl<Client: FHIRClient<Arc<ServerCTX<Client>>, OperationOutcomeError> + 'static
         );
         decision
     }
+
+    /// [`check`](Self::check) for a search; when the policies permit it, the
+    /// rows of each type their constraint rules narrow it, and what it
+    /// includes, to. A type not listed is not narrowed.
+    pub(crate) async fn check_search(
+        &self,
+        request: &SearchRequest,
+    ) -> Result<Arc<[Rows]>, OperationOutcomeError> {
+        let (evaluation, visible) = haste_access_control::evaluate_search(
+            policy_context(&self.auth, FHIRRequest::Search(request.clone())),
+            &self.auth.principal,
+            &self.policies,
+        )
+        .await;
+        let decision = verdict(evaluation);
+        tracing::debug!(
+            access_policy_versions = ?self.version_ids,
+            permitted = decision.is_ok(),
+            "access policies decided the search"
+        );
+        decision?;
+        Ok(rows_of(visible.unwrap_or_default()))
+    }
+}
+
+/// The visible sets that narrow a type, as the search backends take them.
+fn rows_of(visible: Vec<(ResourceType, v3::Visible)>) -> Arc<[Rows]> {
+    let any_of = |branches: Vec<v3::Branch>| AnyOf(branches.into_iter().map(AllOf).collect());
+    visible
+        .into_iter()
+        .filter(|(_, visible)| !visible.is_everything())
+        .map(|(resource_type, visible)| Rows {
+            resource_type,
+            permit: visible.permit.map(any_of),
+            deny: any_of(visible.deny),
+        })
+        .collect()
 }
 
 /// Enforces a member's access policies: the request must be granted, and a
@@ -290,7 +341,22 @@ impl<B: Backend> Middleware<B> for AccessControl {
             UserRole::Admin | UserRole::Owner => next.run(state, ctx, request),
             UserRole::Member => Box::pin(async move {
                 let policy = RequestPolicy::member(state, &ctx).await?;
-                policy.check(&request).await?;
+                // A search is narrowed to the rows the policies let it see, in
+                // the query and in what it includes.
+                let ctx = match &request {
+                    FHIRRequest::Search(search) => {
+                        let rows = policy.check_search(search).await?;
+                        if rows.is_empty() {
+                            ctx
+                        } else {
+                            Arc::new(ctx.with_rows(rows))
+                        }
+                    }
+                    _ => {
+                        policy.check(&request).await?;
+                        ctx
+                    }
+                };
 
                 let response = next.run(state, ctx, request).await?;
 
@@ -1723,44 +1789,35 @@ mod tests {
         ]
     }
 
-    /// Of `rows`, the ids a search of Observation by `auth`'s principal may return under
-    /// `policies`, checked row by row as the in-memory backend searches.
-    async fn visible_rows(
-        auth: &IncludeAuthContext<FakeClient>,
-        policies: &AssignedPolicies,
-        rows: &[Resource],
-    ) -> Vec<String> {
-        use haste_fhir_search::{AllOf, AnyOf, memory::search::satisfies};
+    /// Of `rows`, the ids a search of Observation may return under `policies`, as
+    /// the middleware narrows it, checked row by row as the in-memory backend
+    /// searches.
+    async fn visible_rows(policies: &AssignedPolicies, rows: &[Resource]) -> Vec<String> {
+        use haste_fhir_search::memory::search::satisfies;
 
-        let search = FHIRRequest::Search(SearchRequest::Type(FHIRSearchTypeRequest {
+        let search = SearchRequest::Type(FHIRSearchTypeRequest {
             resource_type: ResourceType::Observation,
             parameters: ParsedParameters::try_from("status=final").unwrap(),
-        }));
-        let context = PolicyContext::new(
-            auth.client.clone(),
-            auth.system_ctx.clone(),
-            PolicyEnvironment::new(auth.tenant.clone(), auth.project.clone(), search),
-        );
-        let (evaluation, visible) = haste_access_control::evaluate_search(
-            context,
-            &auth.principal,
-            policies,
-            ResourceType::Observation,
-        )
-        .await;
-        assert_eq!(evaluation.0, Decision::Permit);
-        let visible = visible.unwrap();
+        });
+        let narrowed = request_policy(policies.clone())
+            .check_search(&search)
+            .await
+            .unwrap();
 
-        let any_of = |branches: &[v3::Branch]| AnyOf(branches.iter().cloned().map(AllOf).collect());
         let mut ids = Vec::new();
         for row in rows {
-            let permitted = match &visible.permit {
+            let visible = match Rows::of(&narrowed, &row.resource_type()) {
                 None => true,
-                Some(branches) => satisfies(row, &any_of(branches)).await.unwrap(),
+                Some(rows) => {
+                    let permitted = match &rows.permit {
+                        None => true,
+                        Some(permit) => satisfies(row, permit).await.unwrap(),
+                    };
+                    permitted
+                        && (rows.deny.0.is_empty() || !satisfies(row, &rows.deny).await.unwrap())
+                }
             };
-            let denied =
-                !visible.deny.is_empty() && satisfies(row, &any_of(&visible.deny)).await.unwrap();
-            if permitted && !denied {
+            if visible {
                 ids.extend(row.id().clone());
             }
         }
@@ -1771,7 +1828,6 @@ mod tests {
     /// B's.
     #[tokio::test]
     async fn a_search_returns_the_permitted_patients_rows_and_none_of_the_denied() {
-        let auth = member_auth(HashMap::new(), "auth-patient");
         let mut policy = granting("rows", "patient=Patient/A");
         policy
             .rule
@@ -1780,7 +1836,7 @@ mod tests {
             .push(observation_constraint("deny", "patient=Patient/B"));
 
         assert_eq!(
-            visible_rows(&auth, &v3_only(vec![policy]), &rows()).await,
+            visible_rows(&v3_only(vec![policy]), &rows()).await,
             ["obs-a"]
         );
     }
@@ -1789,21 +1845,42 @@ mod tests {
     /// shows, and what a V2 policy grants.
     #[tokio::test]
     async fn a_deny_constraint_hides_rows_any_policy_grants() {
-        let auth = member_auth(HashMap::new(), "auth-patient");
         let v3_grants = v3_only(vec![
             granting("a", "patient=Patient/A"),
             granting("b", "patient=Patient/B"),
             hides_b(),
         ]);
-        assert_eq!(visible_rows(&auth, &v3_grants, &rows()).await, ["obs-a"]);
+        assert_eq!(visible_rows(&v3_grants, &rows()).await, ["obs-a"]);
 
         let v2_grants = AssignedPolicies {
             v2: vec![v2(&full_access())],
             v3: vec![Arc::new(hides_b())],
         };
+        assert_eq!(visible_rows(&v2_grants, &rows()).await, ["obs-a", "obs-c"]);
+    }
+
+    /// A principal whose policies constrain nothing gets no rows: its searches are
+    /// not narrowed. One whose policies constrain a type gets that type's rows
+    /// alone, and a refused search gets none.
+    #[tokio::test]
+    async fn only_constrained_types_narrow_a_search() {
+        let search = SearchRequest::Type(FHIRSearchTypeRequest {
+            resource_type: ResourceType::Patient,
+            parameters: ParsedParameters::try_from("name=a").unwrap(),
+        });
+        let plain = request_policy(v3_only(vec![v3_policy("plain", "permit", "true")]));
+        assert!(plain.check_search(&search).await.unwrap().is_empty());
+
+        let narrowed = request_policy(v3_only(vec![granting("a", "patient=Patient/A")]));
+        let rows = narrowed.check_search(&search).await.unwrap();
         assert_eq!(
-            visible_rows(&auth, &v2_grants, &rows()).await,
-            ["obs-a", "obs-c"]
+            rows.iter()
+                .map(|rows| rows.resource_type)
+                .collect::<Vec<_>>(),
+            [ResourceType::Observation]
         );
+
+        let refused = request_policy(v3_only(vec![hides_b()]));
+        assert!(refused.check_search(&search).await.is_err());
     }
 }

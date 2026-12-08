@@ -24,7 +24,7 @@ Two decisions change, as V3 intends: a deny rule whose condition is false no lon
 
 `evaluate_policies` decides a request over an `AssignedPolicies` (the V3 policies a principal's assignments reach, and the translated V2 ones). The V3 policies combine as above. The V2 policies keep their place: they are asked only when no V3 policy applies, any that permits grants the request, and one that denies or fails decides nothing (`v3::evaluate_any`). So a V3 deny always wins over a V2 permit. The answer is a `v3::Decision` and, on a permit, the obligations the caller must enforce; anything but `Permit` is a refusal.
 
-`evaluate_search` decides a type-level search the same way and, when it is granted, also returns the `v3::Visible` rows of the type: the V3 policies that permit it grant their own, a V2 policy that grants it every row, and the deny constraints of every V3 policy subtract.
+`evaluate_search` decides a search the same way and, when it is granted, also returns the `v3::Visible` rows of each resource type a constraint rule names (`v3::constrained_types`), for the search and what it includes: the V3 policies that permit it grant their own, a V2 policy that grants it every row, and the deny constraints of every V3 policy subtract. A type no constraint names is not narrowed. The server hands these to the search backend, which applies them in the query.
 
 ## Install
 
