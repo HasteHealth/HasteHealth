@@ -11,7 +11,9 @@ use crate::{
     schema::{Element, Schema, TypeKind, is_system_type},
     transform::{Assign, replacement},
 };
-use haste_fhir_model::r4::generated::resources::DeidentificationPolicy;
+use haste_fhir_model::r4::generated::{
+    resources::DeidentificationPolicy, terminology::Deidentificationpolicydefault as DefaultCode,
+};
 use haste_reflect::MetaValue;
 use std::{
     collections::{HashMap, HashSet},
@@ -446,9 +448,9 @@ impl CompiledPolicy {
                 "must be a SemVer version such as 1.0.0",
             ));
         }
-        let default = match policy.default.as_str() {
-            Some("keep") => DefaultAction::Keep,
-            Some("redact") => DefaultAction::Redact,
+        let default = match &policy.default {
+            code if *code == DefaultCode::keep() => DefaultAction::Keep,
+            code if *code == DefaultCode::redact() => DefaultAction::Redact,
             _ => {
                 return Err(invalid(
                     "DeidentificationPolicy.default",

@@ -1,8 +1,11 @@
 //! The rules of a `DeidentificationPolicy`: how they are identified, ordered,
 //! merged over a parent policy, and what each action may be given.
 
-use haste_fhir_model::r4::generated::resources::{
-    DeidentificationPolicy, DeidentificationPolicyRule, DeidentificationPolicyRuleParam,
+use haste_fhir_model::r4::generated::{
+    resources::{
+        DeidentificationPolicy, DeidentificationPolicyRule, DeidentificationPolicyRuleParam,
+    },
+    terminology::Deidentificationpolicyaction as ActionCode,
 };
 use std::{collections::HashMap, fmt};
 
@@ -272,7 +275,7 @@ fn generalize(
 pub(crate) fn action(rule: &DeidentificationPolicyRule, at: &str) -> Result<Action, PolicyError> {
     let empty = DeidentificationPolicyRuleParam::default();
     let param = rule.param.as_ref().unwrap_or(&empty);
-    let code = rule.action.as_str().unwrap_or_default();
+    let code = &rule.action;
     let present = [
         ("keep", param.keep.as_ref().is_some_and(|k| !k.is_empty())),
         ("to", param.to.is_some()),
@@ -282,34 +285,40 @@ pub(crate) fn action(rule: &DeidentificationPolicyRule, at: &str) -> Result<Acti
         ("value", param.value.is_some()),
         ("percent", param.percent.is_some()),
     ];
-    // What the action may be given, and of that what it cannot do without:
-    // any one of the alternatives.
-    let (allowed, required): (&[&str], &[&str]) = match code {
-        "cryptoHash" | "pseudonymize" => (&["keep"], &[]),
-        "substitute" => (&["value"], &["value"]),
-        "dateShift" => (&["rangeDays"], &["rangeDays"]),
-        "generalize" => (&["to", "ageOver", "case"], &["to", "case"]),
-        "perturb" => (&["percent"], &["percent"]),
-        _ => (&[], &[]),
+    // What the action is called, what it may be given, and of that what it
+    // cannot do without: any one of the alternatives.
+    let (name, allowed, required): (&'static str, &[&str], &[&str]) = match code {
+        code if *code == ActionCode::keep() => ("keep", &[], &[]),
+        code if *code == ActionCode::redact() => ("redact", &[], &[]),
+        code if *code == ActionCode::substitute() => ("substitute", &["value"], &["value"]),
+        code if *code == ActionCode::generalize() => {
+            ("generalize", &["to", "ageOver", "case"], &["to", "case"])
+        }
+        code if *code == ActionCode::crypto_hash() => ("cryptoHash", &["keep"], &[]),
+        code if *code == ActionCode::pseudonymize() => ("pseudonymize", &["keep"], &[]),
+        code if *code == ActionCode::encrypt() => ("encrypt", &[], &[]),
+        code if *code == ActionCode::date_shift() => ("dateShift", &["rangeDays"], &["rangeDays"]),
+        code if *code == ActionCode::perturb() => ("perturb", &["percent"], &["percent"]),
+        _ => return Err(invalid(at, "an action is required")),
     };
-    if let Some((name, _)) = present
+    if let Some((given, _)) = present
         .iter()
-        .find(|(name, is_set)| *is_set && !allowed.contains(name))
+        .find(|(given, is_set)| *is_set && !allowed.contains(given))
     {
         return Err(invalid(
             at,
-            format!("param '{name}' does not apply to action '{code}'"),
+            format!("param '{given}' does not apply to action '{name}'"),
         ));
     }
     if !required.is_empty()
         && !present
             .iter()
-            .any(|(name, is_set)| *is_set && required.contains(name))
+            .any(|(given, is_set)| *is_set && required.contains(given))
     {
         return Err(invalid(
             at,
             format!(
-                "action '{code}' requires param '{}'",
+                "action '{name}' requires param '{}'",
                 required.join("' or '")
             ),
         ));
@@ -320,28 +329,25 @@ pub(crate) fn action(rule: &DeidentificationPolicyRule, at: &str) -> Result<Acti
         return Err(invalid(at, "param 'percent' must be in (0, 100]"));
     }
     Ok(match code {
-        "keep" => Action::Keep,
-        "redact" => Action::Redact,
-        "substitute" => Action::Substitute(
+        code if *code == ActionCode::keep() => Action::Keep,
+        code if *code == ActionCode::redact() => Action::Redact,
+        code if *code == ActionCode::substitute() => Action::Substitute(
             param
                 .value
                 .as_ref()
                 .and_then(|v| v.value.clone())
                 .unwrap_or_default(),
         ),
-        "generalize" => Action::Generalize(generalize(param, at)?),
-        "cryptoHash" => Action::Keyed("cryptoHash"),
-        "pseudonymize" => Action::Keyed("pseudonymize"),
-        "encrypt" => Action::Keyed("encrypt"),
-        "dateShift" => Action::Keyed("dateShift"),
-        "perturb" => Action::Keyed("perturb"),
-        other => return Err(invalid(at, format!("unknown action '{other}'"))),
+        code if *code == ActionCode::generalize() => Action::Generalize(generalize(param, at)?),
+        // The rest take a project key.
+        _ => Action::Keyed(name),
     })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use haste_fhir_model::r4::generated::terminology::BoundCode;
 
     fn policy(rules: &str) -> DeidentificationPolicy {
         serde_json::from_str(&format!(
@@ -351,14 +357,14 @@ mod tests {
         .unwrap()
     }
 
-    fn action_of<'a>(p: &'a DeidentificationPolicy, key: &TargetKey) -> &'a str {
+    fn action_of<'a>(p: &'a DeidentificationPolicy, key: &TargetKey) -> &'a BoundCode<ActionCode> {
         let rule = p
             .rule
             .iter()
             .flatten()
             .find(|r| target_key(r).as_ref() == Some(key))
             .unwrap();
-        rule.action.as_str().unwrap()
+        &rule.action
     }
 
     fn parsed(rule: &str) -> Result<Action, PolicyError> {
@@ -400,13 +406,16 @@ mod tests {
         assert_eq!(merged.rule.as_ref().unwrap().len(), 3);
         assert_eq!(
             action_of(&merged, &TargetKey::Path("Patient.birthDate".into())),
-            "generalize"
+            &ActionCode::generalize()
         );
         assert_eq!(
             action_of(&merged, &TargetKey::Type("HumanName".into())),
-            "redact"
+            &ActionCode::redact()
         );
-        assert_eq!(action_of(&merged, &TargetKey::Type("id".into())), "keep");
+        assert_eq!(
+            action_of(&merged, &TargetKey::Type("id".into())),
+            &ActionCode::keep()
+        );
         assert_eq!(merged.default, child.default);
     }
 

@@ -1,7 +1,10 @@
 //! The element tree of every resource and datatype, read once from their
 //! `StructureDefinition`s. Policies are checked and compiled against it.
 
-use haste_fhir_model::r4::generated::resources::StructureDefinition;
+use haste_fhir_model::r4::generated::{
+    resources::StructureDefinition,
+    terminology::{StructureDefinitionKind, TypeDerivationRule},
+};
 use std::{collections::HashMap, sync::Arc};
 
 /// Type codes of the values FHIR does not model as elements: a resource id, an
@@ -113,17 +116,13 @@ impl Schema {
     }
 
     fn add(&mut self, definition: &StructureDefinition) {
-        let kind = match definition.kind.as_str() {
-            Some("primitive-type") => TypeKind::Primitive,
-            Some("complex-type") => TypeKind::Complex,
-            Some("resource") => TypeKind::Resource,
+        let kind = match &definition.kind {
+            kind if *kind == StructureDefinitionKind::primitive_type() => TypeKind::Primitive,
+            kind if *kind == StructureDefinitionKind::complex_type() => TypeKind::Complex,
+            kind if *kind == StructureDefinitionKind::resource() => TypeKind::Resource,
             _ => return,
         };
-        if definition
-            .derivation
-            .as_ref()
-            .is_some_and(|derivation| derivation.as_str() == Some("constraint"))
-        {
+        if definition.derivation == Some(TypeDerivationRule::constraint()) {
             return;
         }
         let Some(name) = definition.type_.value.as_deref().map(Arc::<str>::from) else {
