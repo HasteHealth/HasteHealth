@@ -41,6 +41,14 @@ const MAX_CUSTOM_OPERATION_CODE_BYTES: usize = 256 * 1024;
 /// accepting it.
 const QUEUE_DEPTH_MULTIPLIER: usize = 4;
 
+/// The stack of a worker thread: the 8000 KiB the server gives the threads of
+/// its runtime. Each call custom code makes (`fhir.read`, `fhir.invokeType`,
+/// ...) runs the server's FHIR client on the worker's thread, on top of V8's
+/// frames, so it descends through the same middleware and storage as a
+/// request from the HTTP server. Rust's 2 MiB default is not enough for that
+/// in a debug build.
+const WORKER_STACK_BYTES: usize = 8000 * 1024;
+
 pub struct DenoPool {
     command_tx: Sender<WorkerCommand>,
     workers: Vec<JoinHandle<()>>,
@@ -308,6 +316,7 @@ fn spawn_worker(
 
     let join_handle = thread::Builder::new()
         .name(format!("deno-pool-{index}"))
+        .stack_size(WORKER_STACK_BYTES)
         .spawn(move || {
             let runtime = match tokio::runtime::Builder::new_current_thread()
                 .enable_all()
@@ -395,6 +404,27 @@ mod tests {
 
             assert_eq!(result, json!({ "n": i }));
         }
+    }
+
+    /// A call custom code makes runs the server's FHIR client on the worker's
+    /// thread, so the worker needs the stack the server's own threads have,
+    /// not Rust's 2 MiB default.
+    #[test]
+    fn a_worker_has_the_stack_of_the_servers_threads() {
+        const BEYOND_THE_DEFAULT: usize = 3 * 1024 * 1024;
+        let pool = DenoPool::new(1).expect("pool should start");
+        let (done_tx, done_rx) = mpsc::channel();
+        let task = Box::new(move |_: &Runtime, _: &mut VecDeque<deno_core::JsRuntime>| {
+            let mut frame = [0u8; BEYOND_THE_DEFAULT];
+            std::hint::black_box(&mut frame);
+            let _ = done_tx.send(frame.len());
+        }) as Box<dyn WorkerTask>;
+
+        pool.command_tx
+            .send(WorkerCommand::Run(task))
+            .expect("worker should accept the task");
+
+        assert_eq!(done_rx.recv(), Ok(BEYOND_THE_DEFAULT));
     }
 
     fn operation_definition_with_code(code: &str) -> OperationDefinition {
