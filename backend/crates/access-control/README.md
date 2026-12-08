@@ -8,6 +8,8 @@ The policy engine behind Haste Health's attribute-based access control. It evalu
 
 `v3::evaluate_set` decides the policies a principal's assignments reach, always `deny-overrides`: a deny in one policy wins over a permit in any other, so a guardrail policy cannot be bypassed by a more permissive assignment. A broken policy denies only the requests its failing rule reaches. A permit carries the obligations of every rule that permitted; a result of not applicable means no policy granted the request, and the server refuses it like a deny.
 
+Constraint rules decide nothing. For a search, `v3::visible` reads them as the rows of the searched type it may return, a `v3::Visible`: a row must match one of the `permit` branches (`None` when every row may be returned) and none of the `deny` branches, each branch the parameters of a constraint's search with the principal's values substituted. Each policy that grants the search makes visible what its applicable permit constraints reach, or every row when it has none; the applicable deny constraints of every policy subtract, so a deny hides rows any other policy grants. A constraint applies when its target and those of the rules it is nested in hold. Where one cannot be read, the result errs towards hiding rows. The predicate is normalized, and rebuilt per request from the policies and principal-scope attributes the caller keeps.
+
 ## AccessPolicyV2
 
 There is no V2 engine. `v2::translate` makes the `AccessPolicyV3` that decides as a V2 policy did, when the policy is loaded:
@@ -21,6 +23,8 @@ Two decisions change, as V3 intends: a deny rule whose condition is false no lon
 ## A principal's policies
 
 `evaluate_policies` decides a request over an `AssignedPolicies` (the V3 policies a principal's assignments reach, and the translated V2 ones). The V3 policies combine as above. The V2 policies keep their place: they are asked only when no V3 policy applies, any that permits grants the request, and one that denies or fails decides nothing (`v3::evaluate_any`). So a V3 deny always wins over a V2 permit. The answer is a `v3::Decision` and, on a permit, the obligations the caller must enforce; anything but `Permit` is a refusal.
+
+`evaluate_search` decides a type-level search the same way and, when it is granted, also returns the `v3::Visible` rows of the type: the V3 policies that permit it grant their own, a V2 policy that grants it every row, and the deny constraints of every V3 policy subtract.
 
 ## Install
 

@@ -1673,4 +1673,137 @@ mod tests {
             ]
         );
     }
+
+    /// A constraint rule of `type_` on the Observations matching `search`.
+    fn observation_constraint(type_: &str, search: &str) -> AccessPolicyV3Rule {
+        AccessPolicyV3Rule {
+            kind: Accesspolicyv3rulekind::constraint(),
+            type_: if type_ == "permit" {
+                Accesspolicyv3ruletype::permit()
+            } else {
+                Accesspolicyv3ruletype::deny()
+            },
+            data: Some(vec![
+                haste_fhir_model::r4::generated::resources::AccessPolicyV3RuleData {
+                    resourceType: Box::new(FHIRCode::from("Observation".to_string())),
+                    search: Box::new(string(search)),
+                },
+            ]),
+            ..Default::default()
+        }
+    }
+
+    /// A policy that grants searches and makes visible the Observations matching `search`.
+    fn granting(id: &str, search: &str) -> AccessPolicyV3 {
+        let mut policy = v3_policy(id, "permit", "%request.type = 'search'");
+        policy
+            .rule
+            .as_mut()
+            .unwrap()
+            .push(observation_constraint("permit", search));
+        policy
+    }
+
+    /// Grants nothing, and hides patient B's Observations.
+    fn hides_b() -> AccessPolicyV3 {
+        AccessPolicyV3 {
+            id: Some("hides-b".to_string()),
+            combining: Accesspolicyv3combining::deny_overrides(),
+            rule: Some(vec![observation_constraint("deny", "patient=Patient/B")]),
+            ..Default::default()
+        }
+    }
+
+    /// Observations of patients A, B and C.
+    fn rows() -> Vec<Resource> {
+        vec![
+            observation("obs-a", "A"),
+            observation("obs-b", "B"),
+            observation("obs-c", "C"),
+        ]
+    }
+
+    /// Of `rows`, the ids a search of Observation by `auth`'s principal may return under
+    /// `policies`, checked row by row as the in-memory backend searches.
+    async fn visible_rows(
+        auth: &IncludeAuthContext<FakeClient>,
+        policies: &AssignedPolicies,
+        rows: &[Resource],
+    ) -> Vec<String> {
+        use haste_fhir_search::{AllOf, AnyOf, memory::search::satisfies};
+
+        let search = FHIRRequest::Search(SearchRequest::Type(FHIRSearchTypeRequest {
+            resource_type: ResourceType::Observation,
+            parameters: ParsedParameters::try_from("status=final").unwrap(),
+        }));
+        let context = PolicyContext::new(
+            auth.client.clone(),
+            auth.system_ctx.clone(),
+            PolicyEnvironment::new(auth.tenant.clone(), auth.project.clone(), search),
+        );
+        let (evaluation, visible) = haste_access_control::evaluate_search(
+            context,
+            &auth.principal,
+            policies,
+            ResourceType::Observation,
+        )
+        .await;
+        assert_eq!(evaluation.0, Decision::Permit);
+        let visible = visible.unwrap();
+
+        let any_of = |branches: &[v3::Branch]| AnyOf(branches.iter().cloned().map(AllOf).collect());
+        let mut ids = Vec::new();
+        for row in rows {
+            let permitted = match &visible.permit {
+                None => true,
+                Some(branches) => satisfies(row, &any_of(branches)).await.unwrap(),
+            };
+            let denied =
+                !visible.deny.is_empty() && satisfies(row, &any_of(&visible.deny)).await.unwrap();
+            if permitted && !denied {
+                ids.extend(row.id().clone());
+            }
+        }
+        ids
+    }
+
+    /// #1173: a permit on patient A and a deny on patient B return A's rows and none of
+    /// B's.
+    #[tokio::test]
+    async fn a_search_returns_the_permitted_patients_rows_and_none_of_the_denied() {
+        let auth = member_auth(HashMap::new(), "auth-patient");
+        let mut policy = granting("rows", "patient=Patient/A");
+        policy
+            .rule
+            .as_mut()
+            .unwrap()
+            .push(observation_constraint("deny", "patient=Patient/B"));
+
+        assert_eq!(
+            visible_rows(&auth, &v3_only(vec![policy]), &rows()).await,
+            ["obs-a"]
+        );
+    }
+
+    /// Deny-overrides for rows: a deny in one policy hides what another policy's permit
+    /// shows, and what a V2 policy grants.
+    #[tokio::test]
+    async fn a_deny_constraint_hides_rows_any_policy_grants() {
+        let auth = member_auth(HashMap::new(), "auth-patient");
+        let v3_grants = v3_only(vec![
+            granting("a", "patient=Patient/A"),
+            granting("b", "patient=Patient/B"),
+            hides_b(),
+        ]);
+        assert_eq!(visible_rows(&auth, &v3_grants, &rows()).await, ["obs-a"]);
+
+        let v2_grants = AssignedPolicies {
+            v2: vec![v2(&full_access())],
+            v3: vec![Arc::new(hides_b())],
+        };
+        assert_eq!(
+            visible_rows(&auth, &v2_grants, &rows()).await,
+            ["obs-a", "obs-c"]
+        );
+    }
 }
