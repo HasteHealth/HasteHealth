@@ -3,7 +3,13 @@
 
 use super::{AttributeValues, Decision, Environment, Principal, evaluate_set};
 use crate::request_reflection::RequestReflection;
-use haste_fhir_client::request::{FHIRCreateRequest, FHIRReadRequest, FHIRRequest};
+use haste_fhir_client::{
+    request::{
+        FHIRCreateRequest, FHIRReadRequest, FHIRRequest, FHIRSearchSystemRequest,
+        FHIRSearchTypeRequest, SearchRequest,
+    },
+    url::ParsedParameters,
+};
 use haste_fhir_model::r4::generated::{
     resources::{
         AccessPolicyV3, AccessPolicyV3Attribute, AccessPolicyV3Manifest,
@@ -144,6 +150,48 @@ async fn decide_as(
         .filter_map(|obligation| obligation.value.as_ref()?.value.clone())
         .collect();
     (decision, values)
+}
+
+/// A policy that permits searches of a type and denies searches across every type,
+/// by `%request.level`.
+fn searches_by_level() -> AccessPolicyV3 {
+    policy(
+        "searches-by-level",
+        vec![
+            rule(
+                "permit",
+                "%request.type = 'search' and %request.level = 'type'",
+            ),
+            rule(
+                "deny",
+                "%request.type = 'search' and %request.level = 'system'",
+            ),
+        ],
+    )
+}
+
+#[tokio::test]
+async fn a_policy_tells_a_search_across_every_type_from_a_search_of_one() {
+    let system = RequestReflection::from(FHIRRequest::Search(SearchRequest::System(
+        FHIRSearchSystemRequest {
+            parameters: ParsedParameters::new(vec![]),
+        },
+    )));
+    let observations = RequestReflection::from(FHIRRequest::Search(SearchRequest::Type(
+        FHIRSearchTypeRequest {
+            resource_type: ResourceType::Observation,
+            parameters: ParsedParameters::new(vec![]),
+        },
+    )));
+
+    assert_eq!(
+        decide(&system, &[searches_by_level()]).await.0,
+        Decision::Deny
+    );
+    assert_eq!(
+        decide(&observations, &[searches_by_level()]).await.0,
+        Decision::Permit
+    );
 }
 
 #[tokio::test]
