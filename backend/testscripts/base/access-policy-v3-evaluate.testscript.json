@@ -5,7 +5,7 @@
     "name": "AccessPolicyV3 evaluation",
     "title": "AccessPolicyV3 evaluation",
     "status": "active",
-    "description": "$evaluate-policy on an AccessPolicyV3 reports the tri-state decision: every row of the rule state table, every combining algorithm at two nesting depths, indeterminate rules counting as denies, and the care team nurse example.",
+    "description": "$evaluate-policy on an AccessPolicyV3 reports the tri-state decision: every row of the rule state table, every combining algorithm at two nesting depths, indeterminate rules counting as denies, and the care team nurse example; and a draft evaluated on the type, explained rule by rule, or refused as a save would refuse it.",
     "contained": [
         {
             "resourceType": "Parameters",
@@ -824,6 +824,230 @@
                     }
                 ]
             }
+        },
+        {
+            "resourceType": "Parameters",
+            "id": "req-draft-explained",
+            "parameter": [
+                {
+                    "name": "policy",
+                    "resource": {
+                        "resourceType": "AccessPolicyV3",
+                        "name": "A draft",
+                        "combining": "deny-overrides",
+                        "rule": [
+                            {
+                                "name": "No deletes",
+                                "kind": "decision",
+                                "type": "deny",
+                                "target": {
+                                    "expression": "%request.type = 'delete'"
+                                }
+                            },
+                            {
+                                "name": "Reads",
+                                "kind": "decision",
+                                "type": "permit",
+                                "target": {
+                                    "expression": "%request.type = 'read'"
+                                },
+                                "rule": [
+                                    {
+                                        "name": "Patients",
+                                        "kind": "decision",
+                                        "type": "permit",
+                                        "target": {
+                                            "expression": "%request.resource_type = 'Patient'"
+                                        }
+                                    },
+                                    {
+                                        "name": "Never observations",
+                                        "kind": "decision",
+                                        "type": "deny",
+                                        "condition": {
+                                            "expression": "%request.resource_type = 'Observation'"
+                                        }
+                                    }
+                                ],
+                                "combining": "deny-overrides"
+                            }
+                        ]
+                    }
+                },
+                {
+                    "name": "explain",
+                    "valueBoolean": true
+                },
+                {
+                    "name": "request",
+                    "resource": {
+                        "resourceType": "Bundle",
+                        "type": "batch",
+                        "entry": [
+                            {
+                                "request": {
+                                    "method": "GET",
+                                    "url": "Patient/p1"
+                                }
+                            },
+                            {
+                                "request": {
+                                    "method": "DELETE",
+                                    "url": "Patient/p1"
+                                }
+                            }
+                        ]
+                    }
+                }
+            ]
+        },
+        {
+            "resourceType": "Parameters",
+            "id": "req-draft-plain",
+            "parameter": [
+                {
+                    "name": "policy",
+                    "resource": {
+                        "resourceType": "AccessPolicyV3",
+                        "name": "A draft",
+                        "combining": "deny-overrides",
+                        "rule": [
+                            {
+                                "name": "No deletes",
+                                "kind": "decision",
+                                "type": "deny",
+                                "target": {
+                                    "expression": "%request.type = 'delete'"
+                                }
+                            },
+                            {
+                                "name": "Reads",
+                                "kind": "decision",
+                                "type": "permit",
+                                "target": {
+                                    "expression": "%request.type = 'read'"
+                                },
+                                "rule": [
+                                    {
+                                        "name": "Patients",
+                                        "kind": "decision",
+                                        "type": "permit",
+                                        "target": {
+                                            "expression": "%request.resource_type = 'Patient'"
+                                        }
+                                    },
+                                    {
+                                        "name": "Never observations",
+                                        "kind": "decision",
+                                        "type": "deny",
+                                        "condition": {
+                                            "expression": "%request.resource_type = 'Observation'"
+                                        }
+                                    }
+                                ],
+                                "combining": "deny-overrides"
+                            }
+                        ]
+                    }
+                },
+                {
+                    "name": "request",
+                    "resource": {
+                        "resourceType": "Bundle",
+                        "type": "batch",
+                        "entry": [
+                            {
+                                "request": {
+                                    "method": "GET",
+                                    "url": "Patient/p1"
+                                }
+                            },
+                            {
+                                "request": {
+                                    "method": "DELETE",
+                                    "url": "Patient/p1"
+                                }
+                            }
+                        ]
+                    }
+                }
+            ]
+        },
+        {
+            "resourceType": "Parameters",
+            "id": "req-draft-refused",
+            "parameter": [
+                {
+                    "name": "policy",
+                    "resource": {
+                        "resourceType": "AccessPolicyV3",
+                        "name": "A draft",
+                        "combining": "deny-overrides",
+                        "rule": [
+                            {
+                                "name": "No deletes",
+                                "kind": "decision",
+                                "type": "deny",
+                                "target": {
+                                    "expression": "%target.exists()"
+                                }
+                            },
+                            {
+                                "name": "Reads",
+                                "kind": "decision",
+                                "type": "permit",
+                                "target": {
+                                    "expression": "%request.type = 'read'"
+                                },
+                                "rule": [
+                                    {
+                                        "name": "Patients",
+                                        "kind": "decision",
+                                        "type": "permit",
+                                        "target": {
+                                            "expression": "%request.resource_type = 'Patient'"
+                                        }
+                                    },
+                                    {
+                                        "name": "Never observations",
+                                        "kind": "decision",
+                                        "type": "deny",
+                                        "condition": {
+                                            "expression": "%request.resource_type = 'Observation'"
+                                        }
+                                    }
+                                ],
+                                "combining": "deny-overrides"
+                            }
+                        ]
+                    }
+                },
+                {
+                    "name": "explain",
+                    "valueBoolean": true
+                },
+                {
+                    "name": "request",
+                    "resource": {
+                        "resourceType": "Bundle",
+                        "type": "batch",
+                        "entry": [
+                            {
+                                "request": {
+                                    "method": "GET",
+                                    "url": "Patient/p1"
+                                }
+                            },
+                            {
+                                "request": {
+                                    "method": "DELETE",
+                                    "url": "Patient/p1"
+                                }
+                            }
+                        ]
+                    }
+                }
+            ]
         }
     ],
     "fixture": [
@@ -1055,6 +1279,30 @@
             "id": "fixture-care-team-nurse",
             "resource": {
                 "reference": "#care-team-nurse"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-req-draft-explained",
+            "resource": {
+                "reference": "#req-draft-explained"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-req-draft-plain",
+            "resource": {
+                "reference": "#req-draft-plain"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-req-draft-refused",
+            "resource": {
+                "reference": "#req-draft-refused"
             },
             "autocreate": false,
             "autodelete": false
@@ -2346,6 +2594,150 @@
                     "assert": {
                         "description": "A MedicationRequest update is denied",
                         "expression": "OperationOutcome.issue.diagnostics = 'Policy decision: deny.'",
+                        "value": "true",
+                        "warningOnly": false
+                    }
+                }
+            ]
+        },
+        {
+            "id": "28-draft-explained",
+            "name": "A draft is evaluated on the type without being stored, each request explained",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "invoke"
+                        },
+                        "url": "evaluate-policy",
+                        "resource": "AccessPolicyV3",
+                        "sourceId": "fixture-req-draft-explained",
+                        "responseId": "e-draft-explained",
+                        "encodeRequestUrl": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "The read is permitted",
+                        "expression": "OperationOutcome.issue.where(expression = 'entry[0]').details.text = 'permit'",
+                        "value": "true",
+                        "warningOnly": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "Its decision is worded as without explain",
+                        "expression": "OperationOutcome.issue.where(expression = 'entry[0]').diagnostics = 'Policy decision: permit.'",
+                        "value": "true",
+                        "warningOnly": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "The deny rule's target is false",
+                        "expression": "OperationOutcome.issue.where(expression = 'entry[0].rule[0]').diagnostics = 'its target is false'",
+                        "value": "true",
+                        "warningOnly": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "The nested permit decides",
+                        "expression": "OperationOutcome.issue.where(expression = 'entry[0].rule[1].rule[0]').details.text = 'permit'",
+                        "value": "true",
+                        "warningOnly": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "The nested deny's condition is false",
+                        "expression": "OperationOutcome.issue.where(expression = 'entry[0].rule[1].rule[1]').diagnostics = 'its condition is false'",
+                        "value": "true",
+                        "warningOnly": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "The parent permits by its nested rules",
+                        "expression": "OperationOutcome.issue.where(expression = 'entry[0].rule[1]').details.text = 'permit' and OperationOutcome.issue.where(expression = 'entry[0].rule[1]').diagnostics = 'its nested rules decide'",
+                        "value": "true",
+                        "warningOnly": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "The delete is denied",
+                        "expression": "OperationOutcome.issue.where(expression = 'entry[1]').details.text = 'deny'",
+                        "value": "true",
+                        "warningOnly": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "The deny settles deny-overrides, so the rule after it is not evaluated",
+                        "expression": "OperationOutcome.issue.where(expression = 'entry[1].rule[0]').details.text = 'deny' and OperationOutcome.issue.where(expression = 'entry[1].rule[1]').empty()",
+                        "value": "true",
+                        "warningOnly": false
+                    }
+                }
+            ]
+        },
+        {
+            "id": "29-draft-plain",
+            "name": "Without explain a draft answers for its first request, in one issue",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "invoke"
+                        },
+                        "url": "evaluate-policy",
+                        "resource": "AccessPolicyV3",
+                        "sourceId": "fixture-req-draft-plain",
+                        "responseId": "e-draft-plain",
+                        "encodeRequestUrl": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "One issue, the first request's decision",
+                        "expression": "OperationOutcome.issue.count() = 1 and OperationOutcome.issue.diagnostics = 'Policy decision: permit.'",
+                        "value": "true",
+                        "warningOnly": false
+                    }
+                }
+            ]
+        },
+        {
+            "id": "30-draft-refused",
+            "name": "A draft a save would refuse is refused the same way",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "invoke"
+                        },
+                        "url": "evaluate-policy",
+                        "resource": "AccessPolicyV3",
+                        "sourceId": "fixture-req-draft-refused",
+                        "responseId": "e-draft-refused",
+                        "encodeRequestUrl": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "Refused as invalid",
+                        "response": "bad",
+                        "warningOnly": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "With the save's message",
+                        "expression": "OperationOutcome.issue.diagnostics.contains('a rule target cannot use the request-scope attribute')",
                         "value": "true",
                         "warningOnly": false
                     }

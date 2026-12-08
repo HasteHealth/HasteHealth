@@ -1,94 +1,295 @@
+//! `$evaluate-policy`: what an access policy decides for requests, without running
+//! them.
+//!
+//! A stored policy is evaluated on its instance. A draft `AccessPolicyV3` is given on
+//! the type, checked as a save would check it and evaluated without being stored,
+//! which lets an editor show what a policy decides while it is being written. With
+//! `explain` the answer also says what each rule decided and why.
+
 use crate::fhir_client::{
     ServerCTX,
     batch_transaction_processing::bundle_entry_to_fhir_request,
     middleware::{
-        Backend, custom_models::access_policy_v3::load_v2, operations::ServerOperationContext,
+        Backend,
+        auth_z::access_control::RequestPolicy,
+        custom_models::access_policy_v3::{check_draft, load_v2},
+        operations::ServerOperationContext,
     },
 };
 use haste_access_control::{
     request_reflection::{Channel, RequestReflection},
     v3::{self, Decision},
 };
-use haste_fhir_client::request::{FHIRRequest, InvocationRequest};
+use haste_fhir_client::request::{FHIRCreateRequest, FHIRRequest, InvocationRequest};
 use haste_fhir_generated_ops::generated::HasteHealthEvaluatePolicy;
 use haste_repository::fhir::FHIRRepository;
 use std::sync::Arc;
 
 use haste_fhir_model::r4::generated::{
     resources::{
-        AccessPolicyV2, AccessPolicyV3, OperationOutcome, OperationOutcomeIssue, Resource,
+        AccessPolicyV2, AccessPolicyV3, AccessPolicyV3RuleObligation, Bundle, OperationOutcome,
+        OperationOutcomeIssue, Resource, ResourceType,
     },
-    terminology::{IssueSeverity, IssueType},
-    types::{FHIRString, Reference},
+    terminology::{Accesspolicyv3attributescope, IssueSeverity, IssueType},
+    types::{CodeableConcept, FHIRString, Reference},
 };
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_ops::OperationExecutor;
-use haste_jwt::{ProjectId, ResourceId, TenantId, UserRole};
+use haste_jwt::{ProjectId, ResourceId, TenantId};
 
-fn derive_user_id(
-    user_reference: Option<Reference>,
-) -> Result<Option<String>, OperationOutcomeError> {
-    if let Some(reference_string) = user_reference
-        .and_then(|u| u.reference)
-        .and_then(|r| r.value)
-    {
-        let reference_chunks = reference_string.split('/').collect::<Vec<_>>();
-        let [resource_type, resource_id] = reference_chunks.as_slice() else {
-            return Err(OperationOutcomeError::error(
-                IssueType::invalid(),
-                "Invalid user reference format".to_string(),
-            ));
-        };
+/// `%target`, the request-scope attribute every policy has without declaring it.
+const TARGET: &str = "target";
 
-        if *resource_type != "User" {
-            return Err(OperationOutcomeError::error(
-                IssueType::invalid(),
-                "User reference must refer to a User resource".to_string(),
-            ));
-        }
-
-        return Ok(Some(resource_id.to_string()));
-    }
-
-    Ok(None)
+fn invalid(message: &str) -> OperationOutcomeError {
+    OperationOutcomeError::error(IssueType::invalid(), message.to_string())
 }
 
-/// The user the policy is evaluated for. Only an admin or owner may name another
-/// user; anyone else is evaluated as themselves, so the operation cannot be used
-/// as an allow/deny oracle for other subjects.
-fn principal_user_id<B: Backend>(
-    ctx: &ServerCTX<B>,
+fn string(value: String) -> FHIRString {
+    FHIRString {
+        value: Some(value),
+        ..Default::default()
+    }
+}
+
+/// Whether the caller writes the project's access policies: an admin or owner, or
+/// anyone their own policies let create an `AccessPolicyV3`.
+///
+/// Only an author may name another principal, give a draft or ask for an explanation.
+/// A draft's attributes are looked up as the system, and an author could learn as
+/// much by saving the draft and evaluating it; anyone else is evaluated as themselves
+/// against stored policies, so the operation is no oracle for other subjects.
+async fn is_author<B: Backend>(
+    context: &ServerOperationContext<B>,
+) -> Result<bool, OperationOutcomeError> {
+    let Some(policies) = RequestPolicy::of_caller(&context.state, &context.ctx).await? else {
+        return Ok(true);
+    };
+    let create = FHIRRequest::Create(FHIRCreateRequest {
+        resource_type: ResourceType::AccessPolicyV3,
+        resource: Resource::AccessPolicyV3(AccessPolicyV3::default()),
+    });
+    Ok(policies.check(&create).await.is_ok())
+}
+
+/// The practitioner `membership` links, as `%principal.practitioner` has it.
+fn practitioner(membership: &Resource) -> Option<String> {
+    let Resource::Membership(membership) = membership else {
+        return None;
+    };
+    membership
+        .link
+        .as_ref()
+        .and_then(|link| link.reference.as_ref())
+        .and_then(|reference| reference.value.as_deref())
+        .filter(|reference| reference.starts_with("Practitioner/"))
+        .map(ToString::to_string)
+}
+
+async fn membership<B: Backend>(
+    context: &ServerOperationContext<B>,
+    tenant: &TenantId,
+    project: &ProjectId,
+    id: &str,
+) -> Result<Option<Resource>, OperationOutcomeError> {
+    context
+        .state
+        .repo
+        .read_latest(
+            tenant,
+            project,
+            &ResourceType::Membership,
+            &ResourceId::new(id.to_string()),
+        )
+        .await
+}
+
+/// Who the policy is evaluated as, without attributes: the `User` or `Membership`
+/// `user` names when the caller is an `author` ([`is_author`]), or the caller. A
+/// membership carries the practitioner it links.
+async fn principal<B: Backend>(
+    context: &ServerOperationContext<B>,
+    tenant: &TenantId,
+    project: &ProjectId,
     user: Option<Reference>,
-) -> Result<String, OperationOutcomeError> {
-    let caller = ctx.user.claims.user_id.as_ref().to_string();
-    if matches!(ctx.user.claims.user_role, UserRole::Admin | UserRole::Owner) {
-        Ok(derive_user_id(user)?.unwrap_or(caller))
-    } else {
-        Ok(caller)
+    author: bool,
+) -> Result<v3::Principal, OperationOutcomeError> {
+    let named = user
+        .and_then(|user| user.reference)
+        .and_then(|reference| reference.value)
+        .filter(|_| author);
+
+    let Some(reference) = named else {
+        let claims = &context.ctx.user.claims;
+        let practitioner = match &claims.membership {
+            Some(id) => membership(context, tenant, project, id)
+                .await?
+                .as_ref()
+                .and_then(practitioner),
+            None => None,
+        };
+        return Ok(v3::Principal {
+            user: claims.user_id.as_ref().to_string(),
+            practitioner,
+            ..Default::default()
+        });
+    };
+
+    match reference.split('/').collect::<Vec<_>>().as_slice() {
+        ["User", id] => Ok(v3::Principal {
+            user: (*id).to_string(),
+            ..Default::default()
+        }),
+        ["Membership", id] => {
+            let Some(found) = membership(context, tenant, project, id).await? else {
+                return Err(OperationOutcomeError::error(
+                    IssueType::not_found(),
+                    format!("Membership/{id} not found"),
+                ));
+            };
+            let user = match &found {
+                Resource::Membership(membership) => membership
+                    .user
+                    .reference
+                    .as_ref()
+                    .and_then(|reference| reference.value.as_deref())
+                    .and_then(|reference| reference.strip_prefix("User/"))
+                    .map(ToString::to_string),
+                _ => None,
+            };
+            Ok(v3::Principal {
+                user: user.ok_or_else(|| invalid("The membership names no user"))?,
+                practitioner: practitioner(&found),
+                ..Default::default()
+            })
+        }
+        _ => Err(invalid("The user must be a User or a Membership reference")),
     }
 }
 
-/// The operation's answer: one informational issue carrying `message`.
-fn outcome(message: String) -> HasteHealthEvaluatePolicy::Output {
+/// One informational issue. In an explained evaluation `expression` locates it and
+/// `state`, as `details.text`, is the decision or state it reports.
+fn issue(
+    warning: bool,
+    expression: Option<String>,
+    state: Option<String>,
+    diagnostics: Option<String>,
+) -> OperationOutcomeIssue {
+    OperationOutcomeIssue {
+        severity: if warning {
+            IssueSeverity::warning()
+        } else {
+            IssueSeverity::information()
+        },
+        code: IssueType::informational(),
+        details: state.map(|state| {
+            Box::new(CodeableConcept {
+                text: Some(Box::new(string(state))),
+                ..Default::default()
+            })
+        }),
+        diagnostics: diagnostics.map(|diagnostics| Box::new(string(diagnostics))),
+        expression: expression.map(|expression| vec![string(expression)]),
+        ..Default::default()
+    }
+}
+
+fn outcome(issue: Vec<OperationOutcomeIssue>) -> HasteHealthEvaluatePolicy::Output {
     HasteHealthEvaluatePolicy::Output {
         return_: OperationOutcome {
-            issue: vec![OperationOutcomeIssue {
-                severity: IssueSeverity::information(),
-                code: IssueType::informational(),
-                diagnostics: Some(Box::new(FHIRString {
-                    value: Some(message),
-                    ..Default::default()
-                })),
-                ..Default::default()
-            }],
+            issue,
             ..Default::default()
         },
     }
 }
 
-/// `policy`'s decision as the server makes it: the `AccessPolicyV3` it loads as,
-/// with the attributes it reads looked up as the system in the project. The answer
-/// is worded as before, which the admin app's checks read.
+/// `code=value` for each obligation, as the decision's message lists them.
+fn obligations(obligations: &[&AccessPolicyV3RuleObligation]) -> Vec<String> {
+    obligations
+        .iter()
+        .map(|obligation| {
+            let code = obligation.code.as_str().unwrap_or_default();
+            match obligation.value.as_ref().and_then(|v| v.value.as_deref()) {
+                Some(value) => format!("{code}={value}"),
+                None => code.to_string(),
+            }
+        })
+        .collect()
+}
+
+/// One request decided: the decision with its obligations and, when it was asked
+/// for, why, with the request-scope attributes that were looked up for it.
+struct Decided {
+    decision: Decision,
+    obligations: Vec<String>,
+    explanation: Option<v3::Explanation>,
+    request_attributes: v3::AttributeValues,
+}
+
+/// What `policy` decides for each of `requests` as `principal`, with the attributes
+/// its rules read looked up as the system in the project, as they are when a request
+/// is enforced. Also the principal-scope attributes that were looked up.
+async fn decide<B: Backend>(
+    context: &ServerOperationContext<B>,
+    tenant: TenantId,
+    project: ProjectId,
+    policy: &AccessPolicyV3,
+    requests: Vec<FHIRRequest>,
+    mut principal: v3::Principal,
+    explain: bool,
+) -> (v3::AttributeValues, Vec<Decided>) {
+    let system_ctx = Arc::new(ServerCTX::system(
+        tenant,
+        project,
+        context.ctx.client.clone(),
+        context.ctx.rate_limit.clone(),
+    ));
+    let client = context.ctx.client.as_ref();
+
+    principal.attributes = v3::principal_attributes(&principal, [policy], |query| {
+        let system_ctx = system_ctx.clone();
+        async move {
+            v3::run_attribute_query(client, system_ctx, &query, v3::Limits::PRINCIPAL)
+                .await
+                .map(Arc::new)
+        }
+    })
+    .await;
+
+    let mut decided = Vec::with_capacity(requests.len());
+    for request in requests {
+        let request = RequestReflection::new(request, Channel::Rest);
+        let request_attributes = v3::request_attributes(
+            client,
+            system_ctx.clone(),
+            &request,
+            &principal,
+            [policy],
+            None,
+        )
+        .await;
+        let environment = v3::Environment {
+            request: &request,
+            principal: &principal,
+            request_attributes: &request_attributes,
+        };
+        let ((decision, permitted), explanation) = if explain {
+            let (evaluation, explanation) = v3::evaluate_explained(&environment, policy).await;
+            (evaluation, Some(explanation))
+        } else {
+            (v3::evaluate(&environment, policy).await, None)
+        };
+        decided.push(Decided {
+            decision,
+            obligations: obligations(&permitted),
+            explanation,
+            request_attributes,
+        });
+    }
+    (principal.attributes, decided)
+}
+
+/// `policy`'s decision as the server makes it: the `AccessPolicyV3` it loads as. The
+/// answer is worded as before, which the admin app's checks read.
 ///
 /// # Errors
 ///
@@ -99,81 +300,318 @@ async fn evaluate_v2<B: Backend>(
     project: ProjectId,
     policy: &AccessPolicyV2,
     request: FHIRRequest,
-    user_id: String,
+    principal: v3::Principal,
 ) -> Result<String, OperationOutcomeError> {
     let policy = load_v2(policy)?;
-    let system_ctx = Arc::new(ServerCTX::system(
+    let (_, decided) = decide(
+        context,
         tenant,
         project,
-        context.ctx.client.clone(),
-        context.ctx.rate_limit.clone(),
-    ));
-    let client = context.ctx.client.as_ref();
-
-    let mut principal = v3::Principal {
-        user: user_id,
-        ..Default::default()
-    };
-    principal.attributes = v3::principal_attributes(&principal, [&policy], |query| {
-        let system_ctx = system_ctx.clone();
-        async move {
-            v3::run_attribute_query(client, system_ctx, &query, v3::Limits::PRINCIPAL)
-                .await
-                .map(Arc::new)
-        }
-    })
+        &policy,
+        vec![request],
+        principal,
+        false,
+    )
     .await;
-    let request = RequestReflection::new(request, Channel::Rest);
-    let request_attributes =
-        v3::request_attributes(client, system_ctx, &request, &principal, [&policy], None).await;
-    let environment = v3::Environment {
-        request: &request,
-        principal: &principal,
-        request_attributes: &request_attributes,
-    };
 
-    Ok(match v3::evaluate(&environment, &policy).await.0 {
-        Decision::Permit => "Policy approved user access.",
+    Ok(match decided.first().map(|decided| decided.decision) {
+        Some(Decision::Permit) => "Policy approved user access.",
         _ => "Policy denied user access.",
     }
     .to_string())
 }
 
-/// The policy's decision and, on a permit, the obligations that come with it.
-///
-/// The principal is a user, not a member of the project, so it has no
-/// practitioner, and no attributes are looked up, principal- or request-scope: a
-/// rule that reads one is indeterminate here.
-async fn evaluate_v3(policy: &AccessPolicyV3, request: FHIRRequest, user_id: String) -> String {
-    let request = RequestReflection::new(request, Channel::Rest);
-    let principal = v3::Principal {
-        user: user_id,
-        ..Default::default()
-    };
-    let request_attributes = v3::AttributeValues::default();
-    let environment = v3::Environment {
-        request: &request,
-        principal: &principal,
-        request_attributes: &request_attributes,
-    };
-    let (decision, obligations) = v3::evaluate(&environment, policy).await;
-
-    let mut message = format!("Policy decision: {decision}.");
-    if !obligations.is_empty() {
-        let obligations = obligations
-            .iter()
-            .map(|obligation| {
-                let code = obligation.code.as_str().unwrap_or_default();
-                match obligation.value.as_ref().and_then(|v| v.value.as_deref()) {
-                    Some(value) => format!("{code}={value}"),
-                    None => code.to_string(),
-                }
-            })
-            .collect::<Vec<_>>()
-            .join(", ");
-        message = format!("{message} Obligations: {obligations}.");
+/// `Policy decision: permit. Obligations: audit-purpose.`
+fn summary(decided: &Decided) -> String {
+    let mut message = format!("Policy decision: {}.", decided.decision);
+    if !decided.obligations.is_empty() {
+        message = format!("{message} Obligations: {}.", decided.obligations.join(", "));
     }
     message
+}
+
+/// Whether `policy`'s rules read the attribute `id`, by its manifest.
+fn is_read(policy: &AccessPolicyV3, id: &str) -> bool {
+    policy
+        .manifest
+        .iter()
+        .flatten()
+        .flat_map(|entry| &entry.attribute)
+        .any(|attribute| attribute.attributeId.value.as_deref() == Some(id))
+}
+
+/// The state of an attribute for one request: how much it holds, that it has no
+/// value (which makes the rules reading it indeterminate), or that no rule reads it.
+fn attribute_issue(
+    expression: String,
+    name: &str,
+    count: Option<usize>,
+    read: bool,
+    why_not: &str,
+) -> OperationOutcomeIssue {
+    match count {
+        Some(count) => issue(
+            false,
+            Some(expression),
+            Some("value".to_string()),
+            Some(format!(
+                "{name} holds {count} resource{}",
+                if count == 1 { "" } else { "s" }
+            )),
+        ),
+        None if read => issue(
+            true,
+            Some(expression),
+            Some("no-value".to_string()),
+            Some(format!("{name} has no value: {why_not}")),
+        ),
+        None => issue(
+            false,
+            Some(expression),
+            Some("unused".to_string()),
+            Some(format!("{name} is not read by any rule")),
+        ),
+    }
+}
+
+/// The issues that explain the `index`th request's decision: the decision, each rule
+/// that was evaluated, and each attribute.
+fn explain(
+    policy: &AccessPolicyV3,
+    index: usize,
+    decided: &Decided,
+    principal_attributes: &v3::AttributeValues,
+) -> Vec<OperationOutcomeIssue> {
+    let entry = format!("entry[{index}]");
+    let mut issues = vec![issue(
+        false,
+        Some(entry.clone()),
+        Some(decided.decision.to_string()),
+        Some(summary(decided)),
+    )];
+
+    for step in decided
+        .explanation
+        .iter()
+        .flat_map(|explanation| &explanation.rules)
+    {
+        issues.push(issue(
+            step.decision == Decision::Indeterminate,
+            Some(format!("{entry}.{}", step.path)),
+            Some(step.decision.to_string()),
+            step.reason.clone(),
+        ));
+    }
+
+    for (position, attribute) in policy.attribute.iter().flatten().enumerate() {
+        let Some(id) = attribute.attributeId.value.as_deref() else {
+            continue;
+        };
+        let (values, why_not) = if attribute.scope == Accesspolicyv3attributescope::principal() {
+            (
+                principal_attributes,
+                "its lookup failed or found more than an attribute may hold",
+            )
+        } else {
+            (
+                &decided.request_attributes,
+                "the request names no instance to look it up for, or its lookup failed or found more than an attribute may hold",
+            )
+        };
+        issues.push(attribute_issue(
+            format!("{entry}.attribute[{position}]"),
+            &format!("%{id}"),
+            values.count(policy, id),
+            is_read(policy, id),
+            why_not,
+        ));
+    }
+
+    // %target is declared by no policy; it is reported when a rule reads it.
+    let declares_target = policy
+        .attribute
+        .iter()
+        .flatten()
+        .any(|attribute| attribute.attributeId.value.as_deref() == Some(TARGET));
+    if !declares_target && is_read(policy, TARGET) {
+        issues.push(attribute_issue(
+            format!("{entry}.target"),
+            "%target",
+            decided.request_attributes.count(policy, TARGET),
+            true,
+            "the request names no instance, or none that exists",
+        ));
+    }
+
+    issues
+}
+
+/// A stored `AccessPolicyV3` or a draft: what it decides for the first request, or
+/// with `explained` for each request and why.
+async fn evaluate_v3<B: Backend>(
+    context: &ServerOperationContext<B>,
+    tenant: TenantId,
+    project: ProjectId,
+    policy: &AccessPolicyV3,
+    mut requests: Vec<FHIRRequest>,
+    principal: v3::Principal,
+    explained: bool,
+) -> Vec<OperationOutcomeIssue> {
+    if !explained {
+        requests.truncate(1);
+    }
+    let (principal_attributes, decided) = decide(
+        context, tenant, project, policy, requests, principal, explained,
+    )
+    .await;
+
+    if explained {
+        decided
+            .iter()
+            .enumerate()
+            .flat_map(|(index, decided)| explain(policy, index, decided, &principal_attributes))
+            .collect()
+    } else {
+        decided
+            .iter()
+            .map(|decided| issue(false, None, None, Some(summary(decided))))
+            .collect()
+    }
+}
+
+/// The requests of the batch `bundle`, which must hold one at least.
+async fn requests_of<B: Backend>(
+    context: &ServerOperationContext<B>,
+    bundle: Bundle,
+) -> Result<Vec<FHIRRequest>, OperationOutcomeError> {
+    let entries = bundle.entry.unwrap_or_default();
+    if entries.is_empty() {
+        return Err(OperationOutcomeError::fatal(
+            IssueType::invalid(),
+            "EvaluatePolicy operation requires a request entry".to_string(),
+        ));
+    }
+    let mut requests = Vec::with_capacity(entries.len());
+    for entry in entries {
+        requests.push(bundle_entry_to_fhir_request(entry, &context.ctx).await?);
+    }
+    Ok(requests)
+}
+
+/// What the stored policy `resource_type`/`id` decides.
+async fn evaluate_stored<B: Backend>(
+    context: &ServerOperationContext<B>,
+    tenant: TenantId,
+    project: ProjectId,
+    (resource_type, id): (&ResourceType, &str),
+    requests: Vec<FHIRRequest>,
+    principal: v3::Principal,
+    explained: bool,
+) -> Result<Vec<OperationOutcomeIssue>, OperationOutcomeError> {
+    let policy = context
+        .state
+        .repo
+        .read_latest(
+            &tenant,
+            &project,
+            resource_type,
+            &ResourceId::new(id.to_string()),
+        )
+        .await?;
+
+    match policy {
+        Some(Resource::AccessPolicyV2(policy)) => {
+            let Some(first) = requests.into_iter().next() else {
+                return Err(invalid("EvaluatePolicy operation requires a request entry"));
+            };
+            let message =
+                evaluate_v2(context, tenant, project, &policy, first, principal).await?;
+            Ok(vec![issue(false, None, None, Some(message))])
+        }
+        Some(Resource::AccessPolicyV3(policy)) => Ok(evaluate_v3(
+            context, tenant, project, &policy, requests, principal, explained,
+        )
+        .await),
+        Some(_) => Err(OperationOutcomeError::fatal(
+            IssueType::invalid(),
+            "EvaluatePolicy operation must be invoked on an AccessPolicyV2 or AccessPolicyV3 resource".to_string(),
+        )),
+        None => Err(OperationOutcomeError::fatal(
+            IssueType::not_found(),
+            format!("{} resource with id '{id}' not found", resource_type.as_ref()),
+        )),
+    }
+}
+
+/// The operation: a stored policy on its instance, or a draft on the type.
+async fn run<B: Backend>(
+    context: ServerOperationContext<B>,
+    tenant: TenantId,
+    project: ProjectId,
+    request: InvocationRequest,
+    input: HasteHealthEvaluatePolicy::Input,
+) -> Result<HasteHealthEvaluatePolicy::Output, OperationOutcomeError> {
+    let explained = input
+        .explain
+        .as_ref()
+        .and_then(|explain| explain.value)
+        .unwrap_or(false);
+    let author = is_author(&context).await?;
+    if (explained || input.policy.is_some()) && !author {
+        return Err(OperationOutcomeError::error(
+            IssueType::forbidden(),
+            "Only who may write the project's access policies may evaluate a draft or ask for an explanation".to_string(),
+        ));
+    }
+
+    let requests = requests_of(&context, input.request).await?;
+    let principal = principal(&context, &tenant, &project, input.user, author).await?;
+
+    let issues = match (&request, input.policy) {
+        (InvocationRequest::Instance(_), Some(_)) => {
+            return Err(invalid(
+                "A draft is evaluated on the type: AccessPolicyV3/$evaluate-policy",
+            ));
+        }
+        (InvocationRequest::Instance(invocation), None) => {
+            evaluate_stored(
+                &context,
+                tenant,
+                project,
+                (&invocation.resource_type, &invocation.id),
+                requests,
+                principal,
+                explained,
+            )
+            .await?
+        }
+        // A draft, which the type has no id for.
+        (InvocationRequest::Type(invocation), draft) => {
+            if invocation.resource_type != ResourceType::AccessPolicyV3 {
+                return Err(invalid(
+                    "Only an AccessPolicyV3 can be evaluated as a draft",
+                ));
+            }
+            let Some(mut policy) = draft else {
+                return Err(invalid(
+                    "Invoked on the type, EvaluatePolicy requires the draft as 'policy'",
+                ));
+            };
+            check_draft(&context.state, &tenant, &project, &mut policy).await?;
+            evaluate_v3(
+                &context, tenant, project, &policy, requests, principal, explained,
+            )
+            .await
+        }
+        (InvocationRequest::System(_), _) => {
+            return Err(OperationOutcomeError::fatal(
+                IssueType::exception(),
+                "EvaluatePolicy operation is invoked on a policy or, with a draft, on AccessPolicyV3".to_string(),
+            ));
+        }
+    };
+
+    Ok(outcome(issues))
 }
 
 pub fn evaluate_policy_op<B: Backend>() -> OperationExecutor<
@@ -190,64 +628,7 @@ pub fn evaluate_policy_op<B: Backend>() -> OperationExecutor<
              request: &InvocationRequest,
              input: HasteHealthEvaluatePolicy::Input| {
                 let request = request.clone();
-
-                Box::pin(async move {
-                    let InvocationRequest::Instance(invocation) = &request else {
-                        return Err(OperationOutcomeError::fatal(
-                            IssueType::exception(),
-                            "EvaluatePolicy operation only supported at Instance level".to_string(),
-                        ));
-                    };
-
-                    let Some(entry) = input.request.entry.as_ref().and_then(|e| e.first()) else {
-                        return Err(OperationOutcomeError::fatal(
-                            IssueType::invalid(),
-                            "EvaluatePolicy operation requires a request entry".to_string(),
-                        ));
-                    };
-                    let fhir_request =
-                        bundle_entry_to_fhir_request(entry.clone(), &context.ctx).await?;
-                    let user_id = principal_user_id(&context.ctx, input.user)?;
-
-                    let policy = context
-                        .state
-                        .repo
-                        .read_latest(
-                            &tenant,
-                            &project,
-                            &invocation.resource_type,
-                            &ResourceId::new(invocation.id.clone()),
-                        )
-                        .await?;
-
-                    let message = match policy {
-                        Some(Resource::AccessPolicyV2(policy)) => {
-                            evaluate_v2(&context, tenant, project, &policy, fhir_request, user_id)
-                                .await?
-                        }
-                        Some(Resource::AccessPolicyV3(policy)) => {
-                            evaluate_v3(&policy, fhir_request, user_id).await
-                        }
-                        Some(_) => {
-                            return Err(OperationOutcomeError::fatal(
-                                IssueType::invalid(),
-                                "EvaluatePolicy operation must be invoked on an AccessPolicyV2 or AccessPolicyV3 resource".to_string(),
-                            ));
-                        }
-                        None => {
-                            return Err(OperationOutcomeError::fatal(
-                                IssueType::not_found(),
-                                format!(
-                                    "{} resource with id '{}' not found",
-                                    invocation.resource_type.as_ref(),
-                                    invocation.id
-                                ),
-                            ));
-                        }
-                    };
-
-                    Ok(outcome(message))
-                })
+                Box::pin(run(context, tenant, project, request, input))
             },
         ),
     )

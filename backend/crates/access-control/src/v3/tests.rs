@@ -1,7 +1,10 @@
 //! The policy-set decision: deny-overrides across policies, a broken policy denying
 //! only the requests its rule reaches, and obligations only on a permit.
 
-use super::{AttributeValues, Decision, Environment, Principal, evaluate_set};
+use super::{
+    AttributeValues, Decision, Environment, Principal, RuleStep, evaluate, evaluate_explained,
+    evaluate_set,
+};
 use crate::request_reflection::RequestReflection;
 use haste_fhir_client::{
     request::{
@@ -518,4 +521,120 @@ async fn each_policy_sees_its_own_request_attributes() {
 
     let decision = decide_with(&found, &read(ResourceType::CareTeam), &[looked_up, missed]).await;
     assert_eq!(decision, Decision::Indeterminate);
+}
+
+fn step(path: &str, decision: Decision, reason: Option<&str>) -> RuleStep {
+    RuleStep {
+        path: path.to_string(),
+        decision,
+        reason: reason.map(ToString::to_string),
+    }
+}
+
+#[tokio::test]
+async fn an_explained_evaluation_says_what_each_rule_decided_and_why() {
+    let nested = AccessPolicyV3Rule {
+        combining: Some(Accesspolicyv3combining::deny_overrides()),
+        rule: Some(vec![
+            rule("permit", "%request.type = 'read'"),
+            with_condition(
+                rule("deny", "true"),
+                "%request.resource_type = 'Observation'",
+            ),
+        ]),
+        ..rule("permit", "%request.resource_type = 'Patient'")
+    };
+    let constraint = AccessPolicyV3Rule {
+        kind: Accesspolicyv3rulekind::constraint(),
+        ..rule("permit", "true")
+    };
+    let policy = policy(
+        "explained",
+        vec![
+            rule("deny", "%request.type = 'delete'"),
+            constraint,
+            nested,
+            with_condition(rule("permit", "true"), "(1 | 2).single() = 1"),
+        ],
+    );
+
+    let request = read(ResourceType::Patient);
+    let principal = Principal::default();
+    let request_attributes = AttributeValues::default();
+    let environment = Environment {
+        request: &request,
+        principal: &principal,
+        request_attributes: &request_attributes,
+    };
+    let ((decision, _), explanation) = evaluate_explained(&environment, &policy).await;
+
+    // The broken rule makes the policy indeterminate, which a set of policies counts
+    // as a deny.
+    assert_eq!(decision, Decision::Indeterminate);
+    assert_eq!(
+        evaluate(&environment, &policy).await.0,
+        decision,
+        "explaining does not change the decision"
+    );
+    let [first, second, permit, deny, parent, broken] = explanation.rules.as_slice() else {
+        panic!("{:?}", explanation.rules);
+    };
+    assert_eq!(
+        first,
+        &step(
+            "rule[0]",
+            Decision::NotApplicable,
+            Some("its target is false")
+        )
+    );
+    assert_eq!(second.path, "rule[1]");
+    assert_eq!(second.decision, Decision::NotApplicable);
+    assert_eq!(permit, &step("rule[2].rule[0]", Decision::Permit, None));
+    assert_eq!(
+        deny,
+        &step(
+            "rule[2].rule[1]",
+            Decision::NotApplicable,
+            Some("its condition is false")
+        )
+    );
+    assert_eq!(
+        parent,
+        &step("rule[2]", Decision::Permit, Some("its nested rules decide"))
+    );
+    assert_eq!(broken.path, "rule[3]");
+    assert_eq!(broken.decision, Decision::Indeterminate);
+    assert!(
+        broken
+            .reason
+            .as_deref()
+            .is_some_and(|reason| reason.starts_with("its condition failed: ")),
+        "{:?}",
+        broken.reason
+    );
+    assert!(explanation.unresolved.is_empty());
+}
+
+#[tokio::test]
+async fn an_explained_evaluation_names_the_attributes_without_a_value() {
+    let policy = with_attributes(
+        policy("p", vec![rule("permit", "%careTeams.exists()")]),
+        &["careTeams"],
+    );
+    let request = read(ResourceType::Patient);
+    let principal = Principal::default();
+    let request_attributes = AttributeValues::default();
+    let environment = Environment {
+        request: &request,
+        principal: &principal,
+        request_attributes: &request_attributes,
+    };
+    let ((decision, _), explanation) = evaluate_explained(&environment, &policy).await;
+
+    assert_eq!(decision, Decision::Indeterminate);
+    assert_eq!(explanation.unresolved, ["careTeams"]);
+    assert_eq!(
+        explanation.rules[0].reason.as_deref(),
+        Some("its target failed: the attribute 'careTeams' has no value")
+    );
 }

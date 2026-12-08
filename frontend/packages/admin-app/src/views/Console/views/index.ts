@@ -6,6 +6,7 @@
  * that calls `registerResourceViews`, then import it below.
  */
 import "./AccessPolicyV2";
+import "./AccessPolicyV3";
 import "./OperationDefinition";
 import "./ViewDefinition";
 
