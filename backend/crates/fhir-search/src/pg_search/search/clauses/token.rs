@@ -1,5 +1,5 @@
 use super::{
-    ClauseTarget, SqlClause, SqlParam, all_of, equals, or_predicates, target_params, token_exprs,
+    ClauseTarget, SqlClause, SqlParam, all_of, equals, equals_any, target_params, token_exprs,
     wrap_predicate,
 };
 use crate::query::{
@@ -29,11 +29,56 @@ pub fn token_clause(
     };
 
     let (system_column, code_column) = token_exprs(target)?;
-    let (predicate, params) = or_predicates(tokens, target_params(target), |token, params| {
-        Ok(token_predicate(token, &system_column, &code_column, params))
-    })?;
+    // The codes of one system together, one condition each ([`equals_any`]),
+    // however many there are; a token without a code on its own.
+    let mut codeless: Vec<&TokenValue<'_>> = Vec::new();
+    let mut by_system: Vec<(&TokenSystem<'_>, Vec<String>)> = Vec::new();
+    for token in tokens {
+        match &token.code {
+            None => codeless.push(token),
+            Some(code) => match by_system
+                .iter_mut()
+                .find(|(system, _)| **system == token.system)
+            {
+                Some((_, codes)) => codes.push(code.to_string()),
+                None => by_system.push((&token.system, vec![code.to_string()])),
+            },
+        }
+    }
 
-    Ok(wrap_predicate(target, negate, &predicate, params))
+    let mut params = target_params(target);
+    let mut fragments = Vec::with_capacity(codeless.len() + by_system.len());
+    for token in codeless {
+        let (fragment, bound) = token_predicate(token, &system_column, &code_column, params);
+        params = bound;
+        fragments.push(fragment);
+    }
+    for (system, codes) in by_system {
+        let (bound, system) = system_predicate(system, &system_column, params);
+        let (bound, codes) = equals_any(bound, &code_column, codes);
+        params = bound;
+        fragments.push(all_of([system, codes]));
+    }
+
+    Ok(wrap_predicate(
+        target,
+        negate,
+        &fragments.join(" OR "),
+        params,
+    ))
+}
+
+/// What a token says of the system.
+fn system_predicate(
+    system: &TokenSystem<'_>,
+    system_column: &str,
+    params: Vec<SqlParam>,
+) -> (Vec<SqlParam>, Option<String>) {
+    match system {
+        TokenSystem::Any => (params, None),
+        TokenSystem::Absent => (params, Some(format!("{system_column} IS NULL"))),
+        TokenSystem::Is(system) => equals(params, system_column, Some(system)),
+    }
 }
 
 /// What the token says of the system and of the code, both required; `|`
@@ -44,11 +89,7 @@ fn token_predicate(
     code_column: &str,
     params: Vec<SqlParam>,
 ) -> (String, Vec<SqlParam>) {
-    let (params, system) = match &token.system {
-        TokenSystem::Any => (params, None),
-        TokenSystem::Absent => (params, Some(format!("{system_column} IS NULL"))),
-        TokenSystem::Is(system) => equals(params, system_column, Some(system)),
-    };
+    let (params, system) = system_predicate(&token.system, system_column, params);
     let (params, code) = equals(params, code_column, token.code.as_deref());
 
     (all_of([system, code]), params)
@@ -70,7 +111,8 @@ mod tests {
             .sql
     }
 
-    /// `_id` has no system; it reads the anchor's primary key column.
+    /// `_id` has no system; it reads the anchor's primary key column, one
+    /// `= ANY` of the ids for several.
     #[test]
     fn an_id_search_reads_the_key_column() {
         let target = ClauseTarget::DirectColumn {
@@ -81,9 +123,10 @@ mod tests {
             },
         };
 
+        assert_eq!(search(&target, &["a"]), r#"(sr."resource_id" = $1)"#);
         assert_eq!(
             search(&target, &["a", "b"]),
-            r#"(sr."resource_id" = $1 OR sr."resource_id" = $2)"#
+            r#"(sr."resource_id" = ANY($1::text[]))"#
         );
     }
 
