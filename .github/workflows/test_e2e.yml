@@ -52,6 +52,9 @@ jobs:
           workspaces: "./backend -> target"
           save-if: ${{ github.ref == 'refs/heads/main' }}
 
+      - name: Restore the V8 library the cache leaves out
+        run: bash .github/scripts/rusty_v8_cache.sh backend/target/debug
+
       - name: Build
         run: cargo build --locked --bin haste-health
         working-directory: ./backend

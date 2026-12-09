@@ -8,14 +8,25 @@ on:
       - "backend/**/Cargo.toml"
       - "backend/.cargo/audit.toml"
       - ".github/workflows/audit_cargo.yml"
+  # On every pull request, not only those that change dependencies: a required
+  # check must report on each one, and an advisory published since the last
+  # run on main blocks the merge too.
+  pull_request:
+    branches: ["main"]
   schedule:
     # Catches newly published RustSec advisories against dependencies that
     # haven't changed since the last push (SOC2 continuous monitoring).
     - cron: "0 12 * * *"
+  # Also run by audit_autofix.yml on its pull request branches.
   workflow_dispatch: {}
+
+permissions:
+  contents: read
 
 jobs:
   audit:
+    # The required status check's name.
+    name: cargo audit
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

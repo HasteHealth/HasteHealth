@@ -47,6 +47,11 @@ jobs:
           workspaces: "./backend -> target"
           key: ${{ matrix.target }}
 
+      - name: Restore the V8 library the cache leaves out
+        env:
+          TARGET: ${{ matrix.target }}
+        run: bash .github/scripts/rusty_v8_cache.sh "backend/target/$TARGET/release"
+
       # The tag still has the previous release's versions.
       - name: Stamp release version
         if: github.event_name == 'release'
