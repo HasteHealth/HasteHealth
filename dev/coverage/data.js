@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796848911107,
+  "lastUpdate": 1796848967783,
   "repoUrl": "https://github.com/HasteHealth/HasteHealth",
   "entries": {
     "Coverage": [
@@ -150,6 +150,36 @@ window.BENCHMARK_DATA = {
             "value": 46,
             "unit": "%",
             "extra": "35123 of 76414 lines"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "ralph@haste.health",
+            "name": "RP",
+            "username": "confused-moniker"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "cf6901a6391042745360993fa608109436b2bf97",
+          "message": "Custom operations: scripts run without Intl and Temporal (#1588)",
+          "timestamp": "2026-12-09T14:19:04-06:00",
+          "tree_id": "c37de26145c0ee81ec106b1982659253c6b52508",
+          "url": "https://github.com/HasteHealth/HasteHealth/commit/cf6901a6391042745360993fa608109436b2bf97"
+        },
+        "date": 1796848966136,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "Unit test line coverage",
+            "value": 46,
+            "unit": "%",
+            "extra": "35194 of 76463 lines"
           }
         ]
       }
