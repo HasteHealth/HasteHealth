@@ -10,7 +10,7 @@ use crate::{
     fhir_http::{self, HTTPRequest},
 };
 use axum::http::Method;
-use futures_util::{StreamExt as _, TryStreamExt as _, stream};
+use futures_util::{StreamExt as _, TryStreamExt as _, future, stream};
 use haste_fhir_client::{
     request::{
         FHIRRequest, FHIRResponse, FHIRSearchTypeRequest, HistoryResponse, InvokeResponse,
@@ -29,7 +29,7 @@ use haste_reflect::MetaValue;
 use haste_repository::types::SupportedFHIRVersions;
 use petgraph::graph::{DiGraph, NodeIndex};
 use petgraph::{algo::toposort, visit::EdgeRef};
-use std::{collections::HashMap, pin::Pin, str::FromStr, sync::Arc};
+use std::{collections::HashMap, ptr::NonNull, str::FromStr, sync::Arc};
 
 fn convert_bundle_entry(fhir_response: Result<FHIRResponse, OperationOutcomeError>) -> BundleEntry {
     match fhir_response {
@@ -222,24 +222,35 @@ fn get_resource_from_response(response: &FHIRResponse) -> Option<&Resource> {
     }
 }
 
-struct SortedTransactionEntry {
-    entry: BundleEntry,
-    idx: usize,
-}
+/// Calls `found` with every [`Reference`] `value` holds, one held inside another
+/// before the one that holds it.
+///
+/// Each is borrowed once, after everything it holds, and the elements of a
+/// repeating value one at a time. A [`ReferenceHandle`] made in `found` is then
+/// the last the walk has to do with its reference.
+fn for_each_reference(value: &mut dyn MetaValue, found: &mut dyn FnMut(&mut Reference)) {
+    if value.is_many() {
+        // `retain` hands over each element in turn; all are kept.
+        value.retain(&mut |element| {
+            for_each_reference(element, found);
+            true
+        });
+        return;
+    }
 
-fn collect_references<'a>(value: &'a dyn MetaValue, out: &mut Vec<&'a Reference>) {
-    for field in value.fields() {
-        let Some(child_field) = value.get_field(field) else {
-            continue;
-        };
-
-        for child in child_field.flatten() {
-            if let Some(reference) = child.as_any().downcast_ref::<Reference>() {
-                out.push(reference);
-            }
-
-            collect_references(child, out);
+    let fields = value.fields();
+    // A primitive, or a field without a value: nothing to look in, and no
+    // reference itself.
+    if fields.is_empty() {
+        return;
+    }
+    for field in fields {
+        if let Some(held) = value.get_field_mut(field) {
+            for_each_reference(held, found);
         }
+    }
+    if let Some(reference) = value.as_any_mut().downcast_mut::<Reference>() {
+        found(reference);
     }
 }
 
@@ -296,35 +307,147 @@ fn conditional_reference_search(
     })
 }
 
-/// A mutable handle on a reference inside a bundle entry the graph owns.
+/// A [`Reference`] in a bundle entry of a [`SortedTransaction`], kept so that it
+/// can be pointed at a resource once that resource is known: the one another
+/// entry creates, or the one a conditional reference matches.
 ///
-/// # Safety
-///
-/// The entry must outlive the handle and stay put: each reference sits in a
-/// resource boxed on the heap, so moving the graph's nodes does not move it.
-/// No two handles may point at the same reference.
-unsafe fn mutable_reference<'a>(reference: &Reference) -> Pin<&'a mut Reference> {
-    let mut_ptr = reference as *const Reference as *mut Reference;
-    Pin::new(unsafe { mut_ptr.as_mut().unwrap() })
+/// It is a pointer and not a borrow because the transaction that owns the
+/// entries keeps the handles into them as well. It is made from the one mutable
+/// borrow [`for_each_reference`] takes of its reference, and is used once.
+struct ReferenceHandle {
+    /// The node of the entry the reference is in.
+    holder: NodeIndex,
+    reference: NonNull<Reference>,
 }
 
-pub struct SortedTransaction<'a> {
-    graph: DiGraph<Option<SortedTransactionEntry>, Option<Pin<&'a mut Reference>>>,
-    topo_sort_ordering: Vec<NodeIndex>,
+// SAFETY: a handle stands for the `&mut Reference` it was made from, kept for
+// later, and that borrow is `Send` because `Reference` is.
+unsafe impl Send for ReferenceHandle {}
+
+impl ReferenceHandle {
+    fn of(holder: NodeIndex, reference: &mut Reference) -> Self {
+        Self {
+            holder,
+            reference: NonNull::from(reference),
+        }
+    }
 }
 
 /// Every conditional reference in a bundle, by its search URI, so each
 /// distinct one is looked up once however many entries use it.
-type ConditionalReferences<'a> = HashMap<String, Vec<Pin<&'a mut Reference>>>;
+type ConditionalReferences = HashMap<String, Vec<ReferenceHandle>>;
 
-/// Points each of `references` at `literal` (`Type/id`), keeping any
-/// extensions on the element.
-fn point_at(references: Vec<Pin<&mut Reference>>, literal: &str) {
-    for reference in references {
-        if let Some(value) = Pin::into_inner(reference).reference.as_mut() {
-            value.value = Some(literal.to_string());
+/// A transaction's entries in the order to process them, with the references
+/// among them that are still to be pointed at a resource.
+///
+/// The handles on those references point into the entries. An entry stays in
+/// its node, as it was sorted, until [`process_transaction_bundle`] takes it
+/// out, and no node is filled again. Until then the entry is changed only
+/// through its handles, each of which replaces one reference's string.
+pub struct SortedTransaction {
+    /// Node `i` holds the request's `i`th entry until it is processed. An edge
+    /// runs from an entry to one that references it by `fullUrl`, and carries
+    /// the handle on that reference until it is used.
+    graph: DiGraph<Option<BundleEntry>, Option<ReferenceHandle>>,
+    /// The nodes, each after every node its entry references.
+    order: Vec<NodeIndex>,
+    /// The conditional references (`Type?search`) among the entries, until
+    /// they are resolved.
+    conditional_references: ConditionalReferences,
+}
+
+impl SortedTransaction {
+    /// Takes the handles on the references to the entry at `index`.
+    fn take_references_to(&mut self, index: NodeIndex) -> Vec<ReferenceHandle> {
+        let edges = self
+            .graph
+            .edges(index)
+            .map(|edge| edge.id())
+            .collect::<Vec<_>>();
+        edges
+            .into_iter()
+            // Taken from its edge, which stays: removing an edge moves others.
+            .filter_map(|edge| self.graph.edge_weight_mut(edge)?.take())
+            .collect()
+    }
+
+    /// Points each of `references`, handles this transaction held, at `literal`
+    /// (`Type/id`). Only the string is replaced: the element keeps its id and
+    /// extensions, so pointing one reference frees nothing another handle
+    /// points into.
+    ///
+    /// # Errors
+    ///
+    /// The entry a reference is in has already been taken out to be processed.
+    fn point_at(
+        &mut self,
+        references: Vec<ReferenceHandle>,
+        literal: &str,
+    ) -> Result<(), OperationOutcomeError> {
+        for handle in references {
+            if !matches!(self.graph.node_weight(handle.holder), Some(Some(_))) {
+                return Err(OperationOutcomeError::fatal(
+                    IssueType::exception(),
+                    "Failed to update reference - the entry that holds it was already processed."
+                        .to_string(),
+                ));
+            }
+            // SAFETY: `sort_entries` made the handle on a reference in the entry
+            // at `handle.holder` of this graph, and handles stay with their
+            // transaction. That entry is still in its node (checked above), so
+            // it is the entry the handle was made on, changed since only by
+            // other handles replacing a string: the reference is where it was,
+            // boxed or in a `Vec` inside the entry. `&mut self` keeps everything
+            // else from the entries, each reference has one handle, and this
+            // one is used up here.
+            let reference = unsafe { &mut *handle.reference.as_ptr() };
+            if let Some(value) = reference.reference.as_mut() {
+                value.value = Some(literal.to_string());
+            }
+        }
+        Ok(())
+    }
+}
+
+/// Puts `responses` in the order of the request. `responses[k]` answers the
+/// entry at node `order[k]`, and node `i` held the request's `i`th entry.
+///
+/// Each swap puts one response where it belongs, and responses already in
+/// place, all of them when the entries were processed as they came, are not
+/// moved.
+///
+/// # Errors
+///
+/// `order` does not name each response's place once.
+fn into_request_order(
+    responses: &mut [BundleEntry],
+    mut order: Vec<NodeIndex>,
+) -> Result<(), OperationOutcomeError> {
+    let out_of_order = || {
+        OperationOutcomeError::fatal(
+            IssueType::exception(),
+            "Failed to order the transaction's response entries".to_string(),
+        )
+    };
+    if responses.len() != order.len() {
+        return Err(out_of_order());
+    }
+    for at in 0..order.len() {
+        loop {
+            let to = order[at].index();
+            if to == at {
+                break;
+            }
+            // A place that is out of range, or already has its response, is
+            // named twice.
+            if order.get(to).is_none_or(|placed| placed.index() == to) {
+                return Err(out_of_order());
+            }
+            responses.swap(at, to);
+            order.swap(at, to);
         }
     }
+    Ok(())
 }
 
 /// A search the engine could not build, naming a parameter the type does not
@@ -365,11 +488,14 @@ fn too_many_conditional_references(count: usize, limit: usize) -> OperationOutco
     OperationOutcomeError::unprocessable(error.outcome().clone())
 }
 
+/// Looks up each conditional reference among `sorted_transaction`'s entries and
+/// points the references that share it at the one resource it matches.
 async fn resolve_conditional_references<B: Backend>(
     state: &ClientState<B>,
     ctx: &ServerCTX<B>,
-    conditional_references: ConditionalReferences<'_>,
+    sorted_transaction: &mut SortedTransaction,
 ) -> Result<(), OperationOutcomeError> {
+    let conditional_references = std::mem::take(&mut sorted_transaction.conditional_references);
     if conditional_references.is_empty() {
         return Ok(());
     }
@@ -387,26 +513,31 @@ async fn resolve_conditional_references<B: Backend>(
     let lookups = conditional_references
         .into_iter()
         .map(|(search_uri, references)| {
-            resolve_one_conditional_reference(state, ctx, policy.as_ref(), search_uri, references)
+            conditional_reference_match(state, ctx, policy.as_ref(), search_uri, references)
         })
         .collect::<Vec<_>>();
 
+    // The searches run together; the references are pointed here, one search's
+    // at a time, as each finishes.
     stream::iter(lookups)
         .buffer_unordered(concurrency)
-        .try_collect::<()>()
+        .try_for_each(|(references, literal)| {
+            future::ready(sorted_transaction.point_at(references, &literal))
+        })
         .await
 }
 
-/// Runs one conditional reference's search and points every reference sharing
-/// its URI at the single resource it matches. Named (not an inline `async`
-/// block) so the lookups have a concrete future type `buffer_unordered` can hold.
-async fn resolve_one_conditional_reference<B: Backend>(
+/// Runs one conditional reference's search: the single resource it matches, as
+/// `Type/id`, with the `references` that share its URI, to be pointed at it.
+/// Named (not an inline `async` block) so the lookups have a concrete future
+/// type `buffer_unordered` can hold.
+async fn conditional_reference_match<B: Backend>(
     state: &ClientState<B>,
     ctx: &ServerCTX<B>,
     policy: Option<&RequestPolicy<B>>,
     search_uri: String,
-    references: Vec<Pin<&mut Reference>>,
-) -> Result<(), OperationOutcomeError> {
+    references: Vec<ReferenceHandle>,
+) -> Result<(Vec<ReferenceHandle>, String), OperationOutcomeError> {
     let search = conditional_reference_search(&search_uri)?;
     let filters = scope_check::search_filters(&ctx.user.claims, &search)?;
     let search = SearchRequest::Type(search);
@@ -438,8 +569,7 @@ async fn resolve_one_conditional_reference<B: Backend>(
     match (entries.next(), entries.next()) {
         (Some(entry), None) => {
             let literal = format!("{}/{}", entry.resource_type.as_ref(), entry.id.as_ref());
-            point_at(references, &literal);
-            Ok(())
+            Ok((references, literal))
         }
         (None, _) => Err(OperationOutcomeError::error(
             IssueType::invalid(),
@@ -456,84 +586,73 @@ async fn resolve_one_conditional_reference<B: Backend>(
 /// short: orders the entries so each comes after those it references by
 /// `fullUrl`, and points its conditional references (`Type?search`) at the
 /// resources they match.
-pub async fn build_sorted_transaction_graph<'a, B: Backend>(
+pub async fn build_sorted_transaction_graph<B: Backend>(
     state: &ClientState<B>,
     ctx: &ServerCTX<B>,
     request_bundle_entries: Vec<BundleEntry>,
-) -> Result<SortedTransaction<'a>, OperationOutcomeError> {
-    let (sorted_transaction, conditional_references) = sort_entries(request_bundle_entries)?;
-    resolve_conditional_references(state, ctx, conditional_references).await?;
+) -> Result<SortedTransaction, OperationOutcomeError> {
+    let mut sorted_transaction = sort_entries(request_bundle_entries)?;
+    resolve_conditional_references(state, ctx, &mut sorted_transaction).await?;
 
     Ok(sorted_transaction)
 }
 
-/// The entries in dependency order, and the conditional references among them.
-fn sort_entries<'a>(
+/// The entries in dependency order, with the references among them to point at
+/// a resource: those to another entry, and the conditional ones.
+fn sort_entries(
     request_bundle_entries: Vec<BundleEntry>,
-) -> Result<(SortedTransaction<'a>, ConditionalReferences<'a>), OperationOutcomeError> {
-    let mut graph =
-        DiGraph::<Option<SortedTransactionEntry>, Option<Pin<&'a mut Reference>>>::new();
+) -> Result<SortedTransaction, OperationOutcomeError> {
+    let mut graph = DiGraph::<Option<BundleEntry>, Option<ReferenceHandle>>::new();
     // Used for index lookup when mutating.
     let mut indices_map = std::collections::HashMap::<String, NodeIndex>::new();
 
-    // Instantiate the nodes. See [https://hl7.org/fhir/R4/bundle.html#references] for handling of refernces in bundle.
+    // Instantiate the nodes, in the request's order: node `i` is its `i`th entry.
+    // See [https://hl7.org/fhir/R4/bundle.html#references] for handling of refernces in bundle.
     // References to other entries (by fullUrl) become edges. Conditional references
     // (`Type?search`) are collected to be resolved against the server.
-    request_bundle_entries
-        .into_iter()
-        .enumerate()
-        .for_each(|(idx, entry)| {
-            let full_url = entry
-                .fullUrl
-                .as_ref()
-                .and_then(|fu| fu.value.as_ref())
-                .map(|s| s.to_string());
-            let node_index = graph.add_node(Some(SortedTransactionEntry { entry, idx }));
-            if let Some(full_url) = full_url {
-                indices_map.insert(full_url, node_index);
-            }
-        });
+    for entry in request_bundle_entries {
+        let full_url = entry.fullUrl.as_ref().and_then(|fu| fu.value.clone());
+        let node_index = graph.add_node(Some(entry));
+        if let Some(full_url) = full_url {
+            indices_map.insert(full_url, node_index);
+        }
+    }
 
     let mut edges = vec![];
     let mut conditional_references = ConditionalReferences::new();
     for cur_index in graph.node_indices() {
-        if let Some(sorted_transaction_entry) = &graph[cur_index] {
-            let mut references = Vec::new();
-            collect_references(
-                &sorted_transaction_entry.entry as &dyn MetaValue,
-                &mut references,
-            );
-
-            for reference in references {
-                let Some(reference_string) =
-                    reference.reference.as_ref().and_then(|r| r.value.as_ref())
-                else {
-                    continue;
-                };
-                // Converted because they need to be mutated. Each reference is
-                // either an edge or conditional, never both, and the entries
-                // live in the graph for as long as the transaction does.
-                if let Some(reference_index) = indices_map.get(reference_string.as_str()) {
-                    edges.push((
-                        *reference_index,
-                        cur_index,
-                        Some(unsafe { mutable_reference(reference) }),
-                    ));
-                } else if conditional_reference_type(reference_string).is_some() {
-                    conditional_references
-                        .entry(reference_string.clone())
-                        .or_default()
-                        .push(unsafe { mutable_reference(reference) });
-                }
+        let Some(entry) = &mut graph[cur_index] else {
+            continue;
+        };
+        // Each reference is either an edge or conditional, never both, so it
+        // gets one handle at most. Reading its string comes before the handle
+        // is made: the handle is the last use of the borrow.
+        for_each_reference(entry, &mut |reference| {
+            let Some(reference_string) =
+                reference.reference.as_ref().and_then(|r| r.value.as_ref())
+            else {
+                return;
+            };
+            if let Some(reference_index) = indices_map.get(reference_string.as_str()) {
+                edges.push((
+                    *reference_index,
+                    cur_index,
+                    ReferenceHandle::of(cur_index, reference),
+                ));
+            } else if conditional_reference_type(reference_string).is_some() {
+                conditional_references
+                    .entry(reference_string.clone())
+                    .or_default()
+                    .push(ReferenceHandle::of(cur_index, reference));
             }
-        }
+        });
     }
 
-    for edge in edges {
-        graph.add_edge(edge.0, edge.1, edge.2);
+    for (referenced, referencing, reference) in edges {
+        graph.add_edge(referenced, referencing, Some(reference));
     }
 
-    let topo_sort_ordering = toposort(&graph, None).map_err(|e| {
+    let order = toposort(&graph, None).map_err(|e| {
         OperationOutcomeError::fatal(
             IssueType::exception(),
             format!(
@@ -543,83 +662,51 @@ fn sort_entries<'a>(
         )
     })?;
 
-    Ok((
-        SortedTransaction {
-            graph,
-            topo_sort_ordering,
-        },
+    Ok(SortedTransaction {
+        graph,
+        order,
         conditional_references,
-    ))
+    })
 }
 
 /// Process a transaction bundle, ensuring that references between entries are resolved correctly.
 /// Sorts transactions using topological sort to ensure that dependencies are processed first.
-pub async fn process_transaction_bundle<'a, Client: Backend>(
+pub async fn process_transaction_bundle<Client: Backend>(
     fhir_client: &Client,
     ctx: Arc<ServerCTX<Client>>,
-    mut sorted_transaction: SortedTransaction<'a>,
+    mut sorted_transaction: SortedTransaction,
 ) -> Result<Bundle, OperationOutcomeError> {
-    // Performance improvement over .push as we know exact size of vector based on transaction request bundle.
-    // Use spare_capacity_mut to get mutable access to uninitialized memory.
-    let mut response_entries = Vec::with_capacity(sorted_transaction.topo_sort_ordering.len());
-    let mutable_access = response_entries.spare_capacity_mut();
+    let order = std::mem::take(&mut sorted_transaction.order);
+    // One response per entry, in the order the entries are processed. The vector
+    // owns each as soon as it is made, and they are put in the request's order
+    // at the end.
+    let mut response_entries = Vec::with_capacity(order.len());
 
-    for index in sorted_transaction.topo_sort_ordering.iter() {
-        let targets = sorted_transaction
-            .graph
-            .edges(*index)
-            .map(|e| e.id())
-            .collect::<Vec<_>>();
-        let edges = targets
-            .into_iter()
-            // Do memswap as actual removal alters edge locations of graph.
-            // So next set of edges would be invalid (although could possibly go in reverse order).
-            .filter_map(|i| {
-                if let Some(edge_weight) = sorted_transaction.graph.edge_weight_mut(i) {
-                    let mut placeholder = None;
-                    std::mem::swap(&mut placeholder, edge_weight);
+    for &index in &order {
+        let references = sorted_transaction.take_references_to(index);
 
-                    placeholder
-                } else {
-                    None
-                }
-            })
-            .collect::<Vec<_>>();
-
-        let mut entry = None;
-        std::mem::swap(&mut sorted_transaction.graph[*index], &mut entry);
-
-        let sorted_transaction_entry = entry.ok_or_else(|| {
+        let entry = sorted_transaction.graph[index].take().ok_or_else(|| {
             OperationOutcomeError::fatal(
                 IssueType::exception(),
                 "Failed to get node from graph".to_string(),
             )
         })?;
 
-        let fhir_request =
-            bundle_entry_to_fhir_request(sorted_transaction_entry.entry, &ctx).await?;
+        let fhir_request = bundle_entry_to_fhir_request(entry, &ctx).await?;
         let resource_type = request_to_resource_type(&fhir_request).copied();
 
         let fhir_response = fhir_client.request(ctx.clone(), fhir_request).await?;
         let resource = get_resource_from_response(&fhir_response);
 
-        if !edges.is_empty() {
+        if !references.is_empty() {
             if let Some(resource_type) = resource_type
                 && let Some(resource) = resource
                 && let Some(id) = resource
                     .get_field("id")
                     .and_then(|mv| mv.as_any().downcast_ref::<String>())
             {
-                let ref_string = format!("{}/{}", resource_type.as_ref(), id);
-                for reference_pointer in edges.into_iter() {
-                    let reference_pointing_entry = Pin::into_inner(reference_pointer);
-                    reference_pointing_entry.reference = Some(Box::new(
-                        haste_fhir_model::r4::generated::types::FHIRString {
-                            value: Some(ref_string.clone()),
-                            ..Default::default()
-                        },
-                    ));
-                }
+                let literal = format!("{}/{}", resource_type.as_ref(), id);
+                sorted_transaction.point_at(references, &literal)?;
             } else {
                 return Err(OperationOutcomeError::fatal(
                     IssueType::exception(),
@@ -629,13 +716,10 @@ pub async fn process_transaction_bundle<'a, Client: Backend>(
             }
         }
 
-        mutable_access[sorted_transaction_entry.idx].write(convert_bundle_entry(Ok(fhir_response)));
+        response_entries.push(convert_bundle_entry(Ok(fhir_response)));
     }
 
-    // Should be safe as we set length to exact number of entries we wrote to.
-    unsafe {
-        response_entries.set_len(sorted_transaction.topo_sort_ordering.len());
-    };
+    into_request_order(&mut response_entries, order)?;
 
     Ok(Bundle {
         type_: BundleType::transaction_response(),
@@ -649,12 +733,21 @@ mod tests {
     use super::*;
     use haste_fhir_model::r4::generated::{
         resources::{Patient, PatientContact},
-        types::FHIRString,
+        types::{Extension, ExtensionValueTypeChoice, FHIRString},
     };
 
+    /// The `reference` strings of the references in `entry`, as they are found.
+    fn references_in(entry: &mut BundleEntry) -> Vec<String> {
+        let mut found = Vec::new();
+        for_each_reference(entry, &mut |reference| {
+            found.extend(reference.reference.as_ref().and_then(|s| s.value.clone()));
+        });
+        found
+    }
+
     #[test]
-    fn collect_references_finds_direct_and_nested_references() {
-        let entry = BundleEntry {
+    fn for_each_reference_finds_direct_and_nested_references() {
+        let mut entry = BundleEntry {
             resource: Some(Box::new(Resource::Patient(Patient {
                 generalPractitioner: Some(vec![Reference {
                     reference: Some(Box::new(FHIRString {
@@ -678,13 +771,7 @@ mod tests {
             ..Default::default()
         };
 
-        let mut references = Vec::new();
-        collect_references(&entry as &dyn MetaValue, &mut references);
-
-        let mut found = references
-            .iter()
-            .filter_map(|r| r.reference.as_ref().and_then(|s| s.value.clone()))
-            .collect::<Vec<_>>();
+        let mut found = references_in(&mut entry);
         found.sort();
 
         assert_eq!(found, vec!["Organization/456", "Practitioner/123"]);
@@ -698,6 +785,184 @@ mod tests {
             })),
             ..Default::default()
         }
+    }
+
+    /// A reference to `outer` whose string element carries an extension holding a
+    /// reference to `nested`.
+    fn reference_holding(outer: &str, nested: &str) -> Reference {
+        Reference {
+            reference: Some(Box::new(FHIRString {
+                value: Some(outer.to_string()),
+                extension: Some(vec![Extension {
+                    url: "http://example.com/also".to_string(),
+                    value: Some(ExtensionValueTypeChoice::Reference(Box::new(reference(
+                        nested,
+                    )))),
+                    ..Default::default()
+                }]),
+                ..Default::default()
+            })),
+            ..Default::default()
+        }
+    }
+
+    /// An entry for a Patient managed by `organization`.
+    fn managed_patient_entry(organization: Reference) -> BundleEntry {
+        BundleEntry {
+            resource: Some(Box::new(Resource::Patient(Patient {
+                managingOrganization: Some(Box::new(organization)),
+                ..Default::default()
+            }))),
+            ..Default::default()
+        }
+    }
+
+    /// The Patient's managing organization: the reference's string, and that of
+    /// the reference its string element holds in an extension, if it still
+    /// holds one.
+    fn managing_organization(entry: &BundleEntry) -> (Option<String>, Option<String>) {
+        let Some(Resource::Patient(patient)) = entry.resource.as_deref() else {
+            panic!("the entry holds a Patient");
+        };
+        let element = patient
+            .managingOrganization
+            .as_ref()
+            .and_then(|organization| organization.reference.as_ref())
+            .expect("the Patient has a managing organization");
+        let nested = element.extension.iter().flatten().find_map(|extension| {
+            match extension.value.as_ref()? {
+                ExtensionValueTypeChoice::Reference(nested) => {
+                    nested.reference.as_ref()?.value.clone()
+                }
+                _ => None,
+            }
+        });
+        (element.value.clone(), nested)
+    }
+
+    #[test]
+    fn for_each_reference_finds_a_reference_inside_another_first() {
+        let mut entry = managed_patient_entry(reference_holding("urn:uuid:b", "urn:uuid:a"));
+
+        // The one held in an extension is a choice value, and comes before
+        // the reference that holds it.
+        assert_eq!(references_in(&mut entry), vec!["urn:uuid:a", "urn:uuid:b"]);
+    }
+
+    #[test]
+    fn pointing_a_reference_keeps_the_reference_its_string_holds() {
+        let entries = vec![
+            patient_entry(Some("urn:uuid:a"), &[]),
+            patient_entry(Some("urn:uuid:b"), &[]),
+            managed_patient_entry(reference_holding("urn:uuid:b", "urn:uuid:a")),
+        ];
+        let holder = NodeIndex::new(2);
+
+        let mut sorted = sort_entries(entries).unwrap();
+        assert_eq!(sorted.graph.edge_count(), 2);
+        // `b` is processed first, so the outer reference is pointed while the
+        // handle on the one it holds is still waiting for `a`.
+        assert_eq!(
+            sorted.order,
+            vec![NodeIndex::new(1), NodeIndex::new(0), holder]
+        );
+
+        let to_b = sorted.take_references_to(NodeIndex::new(1));
+        assert_eq!(to_b.len(), 1);
+        sorted.point_at(to_b, "Patient/b-id").unwrap();
+        assert_eq!(
+            managing_organization(sorted.graph[holder].as_ref().unwrap()),
+            (
+                Some("Patient/b-id".to_string()),
+                Some("urn:uuid:a".to_string())
+            )
+        );
+
+        let to_a = sorted.take_references_to(NodeIndex::new(0));
+        assert_eq!(to_a.len(), 1);
+        sorted.point_at(to_a, "Patient/a-id").unwrap();
+        assert_eq!(
+            managing_organization(sorted.graph[holder].as_ref().unwrap()),
+            (
+                Some("Patient/b-id".to_string()),
+                Some("Patient/a-id".to_string())
+            )
+        );
+        // Each handle is taken once.
+        assert!(sorted.take_references_to(NodeIndex::new(0)).is_empty());
+    }
+
+    #[test]
+    fn a_reference_is_not_pointed_once_its_entry_has_been_taken() {
+        let entries = vec![
+            patient_entry(Some("urn:uuid:a"), &[]),
+            patient_entry(None, &["urn:uuid:a"]),
+        ];
+        let mut sorted = sort_entries(entries).unwrap();
+        let to_a = sorted.take_references_to(NodeIndex::new(0));
+        assert_eq!(to_a.len(), 1);
+
+        // The entry that holds the reference leaves the graph first.
+        let taken = sorted.graph[NodeIndex::new(1)].take().unwrap();
+
+        let refused = sorted.point_at(to_a, "Patient/a-id").unwrap_err();
+        assert_eq!(refused.http_status(), 500);
+        assert_eq!(general_practitioners(&taken), vec!["urn:uuid:a"]);
+    }
+
+    /// A response entry that says which request entry it answers.
+    fn response(answers: usize) -> BundleEntry {
+        BundleEntry {
+            id: Some(answers.to_string()),
+            ..Default::default()
+        }
+    }
+
+    /// `order` as nodes, and the responses in the order those nodes were processed.
+    fn processed(order: &[usize]) -> (Vec<BundleEntry>, Vec<NodeIndex>) {
+        (
+            order.iter().copied().map(response).collect(),
+            order.iter().copied().map(NodeIndex::new).collect(),
+        )
+    }
+
+    fn answered(responses: &[BundleEntry]) -> Vec<&str> {
+        responses
+            .iter()
+            .filter_map(|entry| entry.id.as_deref())
+            .collect()
+    }
+
+    #[test]
+    fn responses_are_put_in_the_order_of_the_request() {
+        for order in [
+            vec![],
+            vec![0],
+            vec![0, 1, 2, 3],
+            vec![3, 2, 1, 0],
+            vec![2, 0, 1],
+            vec![1, 3, 0, 4, 2],
+        ] {
+            let (mut responses, nodes) = processed(&order);
+            into_request_order(&mut responses, nodes).unwrap();
+            let expected = (0..order.len()).map(|i| i.to_string()).collect::<Vec<_>>();
+            assert_eq!(answered(&responses), expected, "{order:?}");
+        }
+    }
+
+    #[test]
+    fn an_order_that_is_not_one_place_per_response_is_refused() {
+        // A place named twice, a place past the end, and a response too few.
+        for order in [vec![1, 1], vec![0, 2, 2], vec![0, 5, 1]] {
+            let (mut responses, nodes) = processed(&order);
+            assert!(
+                into_request_order(&mut responses, nodes).is_err(),
+                "{order:?}"
+            );
+        }
+        let (mut responses, nodes) = processed(&[1, 0]);
+        responses.pop();
+        assert!(into_request_order(&mut responses, nodes).is_err());
     }
 
     fn patient_entry(full_url: Option<&str>, practitioners: &[&str]) -> BundleEntry {
@@ -773,23 +1038,21 @@ mod tests {
             patient_entry(None, &[npi]),
         ];
 
-        let (sorted, mut conditional_references) = sort_entries(entries).unwrap();
+        let mut sorted = sort_entries(entries).unwrap();
         assert_eq!(
-            conditional_references.keys().collect::<Vec<_>>(),
+            sorted.conditional_references.keys().collect::<Vec<_>>(),
             vec![&npi.to_string()]
         );
-        assert_eq!(conditional_references[npi].len(), 2);
+        assert_eq!(sorted.conditional_references[npi].len(), 2);
 
-        point_at(
-            conditional_references.remove(npi).unwrap(),
-            "Practitioner/abc",
-        );
+        let references = sorted.conditional_references.remove(npi).unwrap();
+        sorted.point_at(references, "Practitioner/abc").unwrap();
 
         let mut found = sorted
             .graph
             .node_weights()
             .flatten()
-            .map(|node| general_practitioners(&node.entry))
+            .map(general_practitioners)
             .collect::<Vec<_>>();
         found.sort();
         assert_eq!(
@@ -860,22 +1123,19 @@ mod tests {
             patient_entry(None, &["urn:uuid:1"]),
         ];
 
-        let (sorted, conditional_references) = sort_entries(entries).unwrap();
+        let sorted = sort_entries(entries).unwrap();
 
-        assert!(conditional_references.is_empty());
+        assert!(sorted.conditional_references.is_empty());
         assert_eq!(sorted.graph.edge_count(), 1);
     }
 
     #[test]
-    fn collect_references_returns_empty_when_no_references_present() {
-        let entry = BundleEntry {
+    fn for_each_reference_finds_nothing_when_no_references_present() {
+        let mut entry = BundleEntry {
             resource: Some(Box::new(Resource::Patient(Patient::default()))),
             ..Default::default()
         };
 
-        let mut references = Vec::new();
-        collect_references(&entry as &dyn MetaValue, &mut references);
-
-        assert!(references.is_empty());
+        assert!(references_in(&mut entry).is_empty());
     }
 }
