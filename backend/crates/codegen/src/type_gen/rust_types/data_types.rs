@@ -715,6 +715,12 @@ fn generate_resource_type(resource_types: &[ResourceTypeInfo]) -> TokenStream {
         }
     });
 
+    let default_arms = resource_types.iter().map(|resource_type_info| {
+        let variant = rust_resource_ident(&resource_type_info.rust_type_name);
+
+        quote! { ResourceType::#variant => Resource::#variant(#variant::default()) }
+    });
+
     let to_str_arms = resource_types.iter().map(|resource_type_info| {
         let variant = rust_resource_ident(&resource_type_info.rust_type_name);
         let resource_name = &resource_type_info.resource_type;
@@ -758,6 +764,18 @@ fn generate_resource_type(resource_types: &[ResourceTypeInfo]) -> TokenStream {
             pub fn deserialize<D: AsRef<[u8]>>(self, data: D) -> Result<Resource, haste_fhir_serialization_json::errors::DeserializeError> {
                 match self {
                     #(#deserialize_arms),*
+                }
+            }
+
+            /// A resource of this type with nothing set, as `Default` gives it.
+            ///
+            /// It stands in for a resource in memory. Its required elements are
+            /// empty too and are left out when it is written as JSON, so what it
+            /// serializes to does not read back as the type.
+            #[must_use]
+            pub fn default_resource(self) -> Resource {
+                match self {
+                    #(#default_arms),*
                 }
             }
         }

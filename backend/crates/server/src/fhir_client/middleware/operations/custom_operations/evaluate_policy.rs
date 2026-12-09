@@ -22,15 +22,15 @@ use haste_access_control::{
 };
 use haste_fhir_client::request::{FHIRCreateRequest, FHIRRequest, InvocationRequest};
 use haste_fhir_generated_ops::generated::HasteHealthEvaluatePolicy;
-use haste_repository::fhir::FHIRRepository;
+use haste_repository::{fhir::FHIRRepository, utilities::set_resource_id};
 use std::sync::Arc;
 
 use haste_fhir_model::r4::generated::{
     resources::{
-        AccessPolicyV2, AccessPolicyV3, AccessPolicyV3RuleObligation, Bundle, OperationOutcome,
-        OperationOutcomeIssue, Resource, ResourceType,
+        AccessPolicyV2, AccessPolicyV3, AccessPolicyV3RuleObligation, Bundle, BundleEntryRequest,
+        OperationOutcome, OperationOutcomeIssue, Resource, ResourceType,
     },
-    terminology::{Accesspolicyv3attributescope, IssueSeverity, IssueType},
+    terminology::{Accesspolicyv3attributescope, HttpVerb, IssueSeverity, IssueType},
     types::{CodeableConcept, FHIRString, Reference},
 };
 use haste_fhir_operation_error::OperationOutcomeError;
@@ -479,7 +479,39 @@ async fn evaluate_v3<B: Backend>(
     }
 }
 
-/// The requests of the batch `bundle`, which must hold one at least.
+/// The resource a create or update is evaluated with when its entry gives none: an
+/// empty one of the type its URL names, with the id an update of an instance names.
+/// `None` for any other request.
+///
+/// A rule reading it finds what every resource of the type has and no more: the
+/// elements the type requires exist, without a value, and no other element does.
+///
+/// A resource is read strictly, so one that is given must have every element its
+/// type requires. A caller asking only whether a policy lets a type be written has
+/// no such resource, and need not make one up.
+fn placeholder(request: &BundleEntryRequest) -> Option<Resource> {
+    let url = request.url.value.as_deref()?;
+    let path = url.split_once('?').map_or(url, |(path, _)| path);
+    let (resource_type, id) = match path.split_terminator('/').collect::<Vec<_>>()[..] {
+        [resource_type]
+            if request.method == HttpVerb::post() || request.method == HttpVerb::put() =>
+        {
+            (resource_type, None)
+        }
+        [resource_type, id] if request.method == HttpVerb::put() => (resource_type, Some(id)),
+        _ => return None,
+    };
+    let mut resource = ResourceType::try_from(resource_type)
+        .ok()?
+        .default_resource();
+    if let Some(id) = id {
+        set_resource_id(&mut resource, Some(id.to_string())).ok()?;
+    }
+    Some(resource)
+}
+
+/// The requests of the batch `bundle`, which must hold one at least. A create or
+/// update that gives no resource gets a [`placeholder`].
 async fn requests_of<B: Backend>(
     context: &ServerOperationContext<B>,
     bundle: Bundle,
@@ -492,7 +524,10 @@ async fn requests_of<B: Backend>(
         ));
     }
     let mut requests = Vec::with_capacity(entries.len());
-    for entry in entries {
+    for mut entry in entries {
+        if entry.resource.is_none() {
+            entry.resource = entry.request.as_ref().and_then(placeholder).map(Box::new);
+        }
         requests.push(bundle_entry_to_fhir_request(entry, &context.ctx).await?);
     }
     Ok(requests)
@@ -632,4 +667,67 @@ pub fn evaluate_policy_op<B: Backend>() -> OperationExecutor<
             },
         ),
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use haste_fhir_model::r4::generated::{terminology::BoundCode, types::FHIRUri};
+    use haste_reflect::MetaValue;
+
+    fn request(method: BoundCode<HttpVerb>, url: &str) -> BundleEntryRequest {
+        BundleEntryRequest {
+            method,
+            url: Box::new(FHIRUri {
+                value: Some(url.to_string()),
+                ..Default::default()
+            }),
+            ..Default::default()
+        }
+    }
+
+    /// The type and id of the placeholder for `method url`.
+    fn placeholder_of(method: BoundCode<HttpVerb>, url: &str) -> Option<(String, Option<String>)> {
+        placeholder(&request(method, url))
+            .map(|resource| (resource.fhir_type().to_string(), resource.id().clone()))
+    }
+
+    #[test]
+    fn a_create_or_update_without_a_resource_gets_an_empty_one_of_its_type() {
+        let observation =
+            |id: Option<&str>| Some(("Observation".to_string(), id.map(ToString::to_string)));
+        assert_eq!(
+            placeholder_of(HttpVerb::post(), "Observation"),
+            observation(None)
+        );
+        assert_eq!(
+            placeholder_of(HttpVerb::put(), "Observation/o1"),
+            observation(Some("o1"))
+        );
+        // A conditional update: the search decides the id.
+        assert_eq!(
+            placeholder_of(HttpVerb::put(), "Observation?identifier=a|b"),
+            observation(None)
+        );
+    }
+
+    #[test]
+    fn a_request_that_takes_no_resource_gets_no_placeholder() {
+        for (method, url) in [
+            (HttpVerb::get(), "Observation"),
+            (HttpVerb::get(), "Observation/o1"),
+            (HttpVerb::delete(), "Observation/o1"),
+            (HttpVerb::patch(), "Observation/o1"),
+            // A search and an operation take a form and Parameters.
+            (HttpVerb::post(), "Observation/_search"),
+            (HttpVerb::post(), "_search"),
+            (HttpVerb::post(), "Observation/$validate"),
+            (HttpVerb::post(), "$export"),
+            // A batch, and a type the server does not have, are left to be refused.
+            (HttpVerb::post(), ""),
+            (HttpVerb::post(), "Nothing"),
+        ] {
+            assert_eq!(placeholder_of(method, url), None, "{url}");
+        }
+    }
 }

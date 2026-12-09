@@ -56166,6 +56166,318 @@ impl ResourceType {
             }
         }
     }
+    #[doc = r" A resource of this type with nothing set, as `Default` gives it."]
+    #[doc = r""]
+    #[doc = r" It stands in for a resource in memory. Its required elements are"]
+    #[doc = r" empty too and are left out when it is written as JSON, so what it"]
+    #[doc = r" serializes to does not read back as the type."]
+    #[must_use]
+    pub fn default_resource(self) -> Resource {
+        match self {
+            ResourceType::AccessPolicyV2 => Resource::AccessPolicyV2(AccessPolicyV2::default()),
+            ResourceType::AccessPolicyV2Assignment => {
+                Resource::AccessPolicyV2Assignment(AccessPolicyV2Assignment::default())
+            }
+            ResourceType::AccessPolicyV3 => Resource::AccessPolicyV3(AccessPolicyV3::default()),
+            ResourceType::AccessPolicyV3Assignment => {
+                Resource::AccessPolicyV3Assignment(AccessPolicyV3Assignment::default())
+            }
+            ResourceType::ClientApplication => {
+                Resource::ClientApplication(ClientApplication::default())
+            }
+            ResourceType::DeidentificationPolicy => {
+                Resource::DeidentificationPolicy(DeidentificationPolicy::default())
+            }
+            ResourceType::HL7V2 => Resource::HL7V2(HL7V2::default()),
+            ResourceType::IdentityProvider => {
+                Resource::IdentityProvider(IdentityProvider::default())
+            }
+            ResourceType::Membership => Resource::Membership(Membership::default()),
+            ResourceType::Project => Resource::Project(Project::default()),
+            ResourceType::User => Resource::User(User::default()),
+            ResourceType::Account => Resource::Account(Account::default()),
+            ResourceType::ActivityDefinition => {
+                Resource::ActivityDefinition(ActivityDefinition::default())
+            }
+            ResourceType::AdverseEvent => Resource::AdverseEvent(AdverseEvent::default()),
+            ResourceType::AllergyIntolerance => {
+                Resource::AllergyIntolerance(AllergyIntolerance::default())
+            }
+            ResourceType::Appointment => Resource::Appointment(Appointment::default()),
+            ResourceType::AppointmentResponse => {
+                Resource::AppointmentResponse(AppointmentResponse::default())
+            }
+            ResourceType::AuditEvent => Resource::AuditEvent(AuditEvent::default()),
+            ResourceType::Basic => Resource::Basic(Basic::default()),
+            ResourceType::Binary => Resource::Binary(Binary::default()),
+            ResourceType::BiologicallyDerivedProduct => {
+                Resource::BiologicallyDerivedProduct(BiologicallyDerivedProduct::default())
+            }
+            ResourceType::BodyStructure => Resource::BodyStructure(BodyStructure::default()),
+            ResourceType::Bundle => Resource::Bundle(Bundle::default()),
+            ResourceType::CapabilityStatement => {
+                Resource::CapabilityStatement(CapabilityStatement::default())
+            }
+            ResourceType::CarePlan => Resource::CarePlan(CarePlan::default()),
+            ResourceType::CareTeam => Resource::CareTeam(CareTeam::default()),
+            ResourceType::CatalogEntry => Resource::CatalogEntry(CatalogEntry::default()),
+            ResourceType::ChargeItem => Resource::ChargeItem(ChargeItem::default()),
+            ResourceType::ChargeItemDefinition => {
+                Resource::ChargeItemDefinition(ChargeItemDefinition::default())
+            }
+            ResourceType::Claim => Resource::Claim(Claim::default()),
+            ResourceType::ClaimResponse => Resource::ClaimResponse(ClaimResponse::default()),
+            ResourceType::ClinicalImpression => {
+                Resource::ClinicalImpression(ClinicalImpression::default())
+            }
+            ResourceType::CodeSystem => Resource::CodeSystem(CodeSystem::default()),
+            ResourceType::Communication => Resource::Communication(Communication::default()),
+            ResourceType::CommunicationRequest => {
+                Resource::CommunicationRequest(CommunicationRequest::default())
+            }
+            ResourceType::CompartmentDefinition => {
+                Resource::CompartmentDefinition(CompartmentDefinition::default())
+            }
+            ResourceType::Composition => Resource::Composition(Composition::default()),
+            ResourceType::ConceptMap => Resource::ConceptMap(ConceptMap::default()),
+            ResourceType::Condition => Resource::Condition(Condition::default()),
+            ResourceType::Consent => Resource::Consent(Consent::default()),
+            ResourceType::Contract => Resource::Contract(Contract::default()),
+            ResourceType::Coverage => Resource::Coverage(Coverage::default()),
+            ResourceType::CoverageEligibilityRequest => {
+                Resource::CoverageEligibilityRequest(CoverageEligibilityRequest::default())
+            }
+            ResourceType::CoverageEligibilityResponse => {
+                Resource::CoverageEligibilityResponse(CoverageEligibilityResponse::default())
+            }
+            ResourceType::DetectedIssue => Resource::DetectedIssue(DetectedIssue::default()),
+            ResourceType::Device => Resource::Device(Device::default()),
+            ResourceType::DeviceDefinition => {
+                Resource::DeviceDefinition(DeviceDefinition::default())
+            }
+            ResourceType::DeviceMetric => Resource::DeviceMetric(DeviceMetric::default()),
+            ResourceType::DeviceRequest => Resource::DeviceRequest(DeviceRequest::default()),
+            ResourceType::DeviceUseStatement => {
+                Resource::DeviceUseStatement(DeviceUseStatement::default())
+            }
+            ResourceType::DiagnosticReport => {
+                Resource::DiagnosticReport(DiagnosticReport::default())
+            }
+            ResourceType::DocumentManifest => {
+                Resource::DocumentManifest(DocumentManifest::default())
+            }
+            ResourceType::DocumentReference => {
+                Resource::DocumentReference(DocumentReference::default())
+            }
+            ResourceType::EffectEvidenceSynthesis => {
+                Resource::EffectEvidenceSynthesis(EffectEvidenceSynthesis::default())
+            }
+            ResourceType::Encounter => Resource::Encounter(Encounter::default()),
+            ResourceType::Endpoint => Resource::Endpoint(Endpoint::default()),
+            ResourceType::EnrollmentRequest => {
+                Resource::EnrollmentRequest(EnrollmentRequest::default())
+            }
+            ResourceType::EnrollmentResponse => {
+                Resource::EnrollmentResponse(EnrollmentResponse::default())
+            }
+            ResourceType::EpisodeOfCare => Resource::EpisodeOfCare(EpisodeOfCare::default()),
+            ResourceType::EventDefinition => Resource::EventDefinition(EventDefinition::default()),
+            ResourceType::Evidence => Resource::Evidence(Evidence::default()),
+            ResourceType::EvidenceVariable => {
+                Resource::EvidenceVariable(EvidenceVariable::default())
+            }
+            ResourceType::ExampleScenario => Resource::ExampleScenario(ExampleScenario::default()),
+            ResourceType::ExplanationOfBenefit => {
+                Resource::ExplanationOfBenefit(ExplanationOfBenefit::default())
+            }
+            ResourceType::FamilyMemberHistory => {
+                Resource::FamilyMemberHistory(FamilyMemberHistory::default())
+            }
+            ResourceType::Flag => Resource::Flag(Flag::default()),
+            ResourceType::Goal => Resource::Goal(Goal::default()),
+            ResourceType::GraphDefinition => Resource::GraphDefinition(GraphDefinition::default()),
+            ResourceType::Group => Resource::Group(Group::default()),
+            ResourceType::GuidanceResponse => {
+                Resource::GuidanceResponse(GuidanceResponse::default())
+            }
+            ResourceType::HealthcareService => {
+                Resource::HealthcareService(HealthcareService::default())
+            }
+            ResourceType::ImagingStudy => Resource::ImagingStudy(ImagingStudy::default()),
+            ResourceType::Immunization => Resource::Immunization(Immunization::default()),
+            ResourceType::ImmunizationEvaluation => {
+                Resource::ImmunizationEvaluation(ImmunizationEvaluation::default())
+            }
+            ResourceType::ImmunizationRecommendation => {
+                Resource::ImmunizationRecommendation(ImmunizationRecommendation::default())
+            }
+            ResourceType::ImplementationGuide => {
+                Resource::ImplementationGuide(ImplementationGuide::default())
+            }
+            ResourceType::InsurancePlan => Resource::InsurancePlan(InsurancePlan::default()),
+            ResourceType::Invoice => Resource::Invoice(Invoice::default()),
+            ResourceType::Library => Resource::Library(Library::default()),
+            ResourceType::Linkage => Resource::Linkage(Linkage::default()),
+            ResourceType::List => Resource::List(List::default()),
+            ResourceType::Location => Resource::Location(Location::default()),
+            ResourceType::Measure => Resource::Measure(Measure::default()),
+            ResourceType::MeasureReport => Resource::MeasureReport(MeasureReport::default()),
+            ResourceType::Media => Resource::Media(Media::default()),
+            ResourceType::Medication => Resource::Medication(Medication::default()),
+            ResourceType::MedicationAdministration => {
+                Resource::MedicationAdministration(MedicationAdministration::default())
+            }
+            ResourceType::MedicationDispense => {
+                Resource::MedicationDispense(MedicationDispense::default())
+            }
+            ResourceType::MedicationKnowledge => {
+                Resource::MedicationKnowledge(MedicationKnowledge::default())
+            }
+            ResourceType::MedicationRequest => {
+                Resource::MedicationRequest(MedicationRequest::default())
+            }
+            ResourceType::MedicationStatement => {
+                Resource::MedicationStatement(MedicationStatement::default())
+            }
+            ResourceType::MedicinalProduct => {
+                Resource::MedicinalProduct(MedicinalProduct::default())
+            }
+            ResourceType::MedicinalProductAuthorization => {
+                Resource::MedicinalProductAuthorization(MedicinalProductAuthorization::default())
+            }
+            ResourceType::MedicinalProductContraindication => {
+                Resource::MedicinalProductContraindication(
+                    MedicinalProductContraindication::default(),
+                )
+            }
+            ResourceType::MedicinalProductIndication => {
+                Resource::MedicinalProductIndication(MedicinalProductIndication::default())
+            }
+            ResourceType::MedicinalProductIngredient => {
+                Resource::MedicinalProductIngredient(MedicinalProductIngredient::default())
+            }
+            ResourceType::MedicinalProductInteraction => {
+                Resource::MedicinalProductInteraction(MedicinalProductInteraction::default())
+            }
+            ResourceType::MedicinalProductManufactured => {
+                Resource::MedicinalProductManufactured(MedicinalProductManufactured::default())
+            }
+            ResourceType::MedicinalProductPackaged => {
+                Resource::MedicinalProductPackaged(MedicinalProductPackaged::default())
+            }
+            ResourceType::MedicinalProductPharmaceutical => {
+                Resource::MedicinalProductPharmaceutical(MedicinalProductPharmaceutical::default())
+            }
+            ResourceType::MedicinalProductUndesirableEffect => {
+                Resource::MedicinalProductUndesirableEffect(
+                    MedicinalProductUndesirableEffect::default(),
+                )
+            }
+            ResourceType::MessageDefinition => {
+                Resource::MessageDefinition(MessageDefinition::default())
+            }
+            ResourceType::MessageHeader => Resource::MessageHeader(MessageHeader::default()),
+            ResourceType::MolecularSequence => {
+                Resource::MolecularSequence(MolecularSequence::default())
+            }
+            ResourceType::NamingSystem => Resource::NamingSystem(NamingSystem::default()),
+            ResourceType::NutritionOrder => Resource::NutritionOrder(NutritionOrder::default()),
+            ResourceType::Observation => Resource::Observation(Observation::default()),
+            ResourceType::ObservationDefinition => {
+                Resource::ObservationDefinition(ObservationDefinition::default())
+            }
+            ResourceType::OperationDefinition => {
+                Resource::OperationDefinition(OperationDefinition::default())
+            }
+            ResourceType::OperationOutcome => {
+                Resource::OperationOutcome(OperationOutcome::default())
+            }
+            ResourceType::Organization => Resource::Organization(Organization::default()),
+            ResourceType::OrganizationAffiliation => {
+                Resource::OrganizationAffiliation(OrganizationAffiliation::default())
+            }
+            ResourceType::Parameters => Resource::Parameters(Parameters::default()),
+            ResourceType::Patient => Resource::Patient(Patient::default()),
+            ResourceType::PaymentNotice => Resource::PaymentNotice(PaymentNotice::default()),
+            ResourceType::PaymentReconciliation => {
+                Resource::PaymentReconciliation(PaymentReconciliation::default())
+            }
+            ResourceType::Person => Resource::Person(Person::default()),
+            ResourceType::PlanDefinition => Resource::PlanDefinition(PlanDefinition::default()),
+            ResourceType::Practitioner => Resource::Practitioner(Practitioner::default()),
+            ResourceType::PractitionerRole => {
+                Resource::PractitionerRole(PractitionerRole::default())
+            }
+            ResourceType::Procedure => Resource::Procedure(Procedure::default()),
+            ResourceType::Provenance => Resource::Provenance(Provenance::default()),
+            ResourceType::Questionnaire => Resource::Questionnaire(Questionnaire::default()),
+            ResourceType::QuestionnaireResponse => {
+                Resource::QuestionnaireResponse(QuestionnaireResponse::default())
+            }
+            ResourceType::RelatedPerson => Resource::RelatedPerson(RelatedPerson::default()),
+            ResourceType::RequestGroup => Resource::RequestGroup(RequestGroup::default()),
+            ResourceType::ResearchDefinition => {
+                Resource::ResearchDefinition(ResearchDefinition::default())
+            }
+            ResourceType::ResearchElementDefinition => {
+                Resource::ResearchElementDefinition(ResearchElementDefinition::default())
+            }
+            ResourceType::ResearchStudy => Resource::ResearchStudy(ResearchStudy::default()),
+            ResourceType::ResearchSubject => Resource::ResearchSubject(ResearchSubject::default()),
+            ResourceType::RiskAssessment => Resource::RiskAssessment(RiskAssessment::default()),
+            ResourceType::RiskEvidenceSynthesis => {
+                Resource::RiskEvidenceSynthesis(RiskEvidenceSynthesis::default())
+            }
+            ResourceType::Schedule => Resource::Schedule(Schedule::default()),
+            ResourceType::SearchParameter => Resource::SearchParameter(SearchParameter::default()),
+            ResourceType::ServiceRequest => Resource::ServiceRequest(ServiceRequest::default()),
+            ResourceType::Slot => Resource::Slot(Slot::default()),
+            ResourceType::Specimen => Resource::Specimen(Specimen::default()),
+            ResourceType::SpecimenDefinition => {
+                Resource::SpecimenDefinition(SpecimenDefinition::default())
+            }
+            ResourceType::StructureDefinition => {
+                Resource::StructureDefinition(StructureDefinition::default())
+            }
+            ResourceType::StructureMap => Resource::StructureMap(StructureMap::default()),
+            ResourceType::Subscription => Resource::Subscription(Subscription::default()),
+            ResourceType::Substance => Resource::Substance(Substance::default()),
+            ResourceType::SubstanceNucleicAcid => {
+                Resource::SubstanceNucleicAcid(SubstanceNucleicAcid::default())
+            }
+            ResourceType::SubstancePolymer => {
+                Resource::SubstancePolymer(SubstancePolymer::default())
+            }
+            ResourceType::SubstanceProtein => {
+                Resource::SubstanceProtein(SubstanceProtein::default())
+            }
+            ResourceType::SubstanceReferenceInformation => {
+                Resource::SubstanceReferenceInformation(SubstanceReferenceInformation::default())
+            }
+            ResourceType::SubstanceSourceMaterial => {
+                Resource::SubstanceSourceMaterial(SubstanceSourceMaterial::default())
+            }
+            ResourceType::SubstanceSpecification => {
+                Resource::SubstanceSpecification(SubstanceSpecification::default())
+            }
+            ResourceType::SupplyDelivery => Resource::SupplyDelivery(SupplyDelivery::default()),
+            ResourceType::SupplyRequest => Resource::SupplyRequest(SupplyRequest::default()),
+            ResourceType::Task => Resource::Task(Task::default()),
+            ResourceType::TerminologyCapabilities => {
+                Resource::TerminologyCapabilities(TerminologyCapabilities::default())
+            }
+            ResourceType::TestReport => Resource::TestReport(TestReport::default()),
+            ResourceType::TestScript => Resource::TestScript(TestScript::default()),
+            ResourceType::ValueSet => Resource::ValueSet(ValueSet::default()),
+            ResourceType::VerificationResult => {
+                Resource::VerificationResult(VerificationResult::default())
+            }
+            ResourceType::VisionPrescription => {
+                Resource::VisionPrescription(VisionPrescription::default())
+            }
+            ResourceType::ViewDefinition => Resource::ViewDefinition(ViewDefinition::default()),
+        }
+    }
 }
 impl AsRef<str> for ResourceType {
     fn as_ref(&self) -> &str {

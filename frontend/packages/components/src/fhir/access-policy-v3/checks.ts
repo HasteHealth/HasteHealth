@@ -11,9 +11,7 @@ import type {
   Bundle,
   BundleEntry,
   OperationOutcome,
-  Resource,
   code,
-  id,
   uri,
 } from "@haste-health/fhir-types/r4/types";
 
@@ -105,13 +103,16 @@ export function describeCheck(check: PolicyCheck): string {
   }
 }
 
-/** The request of `check`, as an entry of the batch `$evaluate-policy` takes. */
+/**
+ * The request of `check`, as an entry of the batch `$evaluate-policy` takes.
+ *
+ * A create or update carries no body. The server reads a body strictly, so one
+ * would need every element its type requires; given none, the server evaluates
+ * the request with an empty resource of the type.
+ */
 export function checkEntry(check: PolicyCheck): BundleEntry {
   const resourceId = check.resourceId || PROBE_ID;
   const instance = `${check.resourceType}/${resourceId}` as uri;
-  // The request is evaluated, not run, and decided by its URL: a minimal body of
-  // the type is enough.
-  const body = { resourceType: check.resourceType } as unknown as Resource;
   switch (check.interaction) {
     case "read":
       return { request: { method: "GET" as code, url: instance } };
@@ -125,13 +126,9 @@ export function checkEntry(check: PolicyCheck): BundleEntry {
     case "create":
       return {
         request: { method: "POST" as code, url: check.resourceType as uri },
-        resource: body,
       };
     case "update":
-      return {
-        request: { method: "PUT" as code, url: instance },
-        resource: { ...body, id: resourceId as id },
-      };
+      return { request: { method: "PUT" as code, url: instance } };
     case "delete":
       return { request: { method: "DELETE" as code, url: instance } };
     case "history":

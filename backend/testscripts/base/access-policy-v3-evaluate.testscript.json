@@ -5,7 +5,7 @@
     "name": "AccessPolicyV3 evaluation",
     "title": "AccessPolicyV3 evaluation",
     "status": "active",
-    "description": "$evaluate-policy on an AccessPolicyV3 reports the tri-state decision: every row of the rule state table, every combining algorithm at two nesting depths, indeterminate rules counting as denies, and the care team nurse example; and a draft evaluated on the type, explained rule by rule, or refused as a save would refuse it.",
+    "description": "$evaluate-policy on an AccessPolicyV3 reports the tri-state decision: every row of the rule state table, every combining algorithm at two nesting depths, indeterminate rules counting as denies, and the care team nurse example; and a draft evaluated on the type, explained rule by rule, with an empty resource for a create or update that gives none, or refused as a save would refuse it.",
     "contained": [
         {
             "resourceType": "Parameters",
@@ -1048,6 +1048,69 @@
                     }
                 }
             ]
+        },
+        {
+            "resourceType": "Parameters",
+            "id": "req-draft-writes-without-a-body",
+            "parameter": [
+                {
+                    "name": "policy",
+                    "resource": {
+                        "resourceType": "AccessPolicyV3",
+                        "name": "A draft",
+                        "combining": "permit-overrides",
+                        "rule": [
+                            {
+                                "name": "Creates of an Observation without a subject",
+                                "kind": "decision",
+                                "type": "permit",
+                                "target": {
+                                    "expression": "%request.type = 'create'"
+                                },
+                                "condition": {
+                                    "expression": "%request.resource is Observation and %request.resource.subject.empty()"
+                                }
+                            },
+                            {
+                                "name": "Updates of o1",
+                                "kind": "decision",
+                                "type": "permit",
+                                "target": {
+                                    "expression": "%request.type = 'update'"
+                                },
+                                "condition": {
+                                    "expression": "%request.resource.id = 'o1'"
+                                }
+                            }
+                        ]
+                    }
+                },
+                {
+                    "name": "explain",
+                    "valueBoolean": true
+                },
+                {
+                    "name": "request",
+                    "resource": {
+                        "resourceType": "Bundle",
+                        "type": "batch",
+                        "entry": [
+                            {
+                                "request": {
+                                    "method": "POST",
+                                    "url": "Observation"
+                                }
+                            },
+                            {
+                                "request": {
+                                    "method": "PUT",
+                                    "url": "Observation/o1"
+                                }
+                            }
+                        ]
+                    }
+                }
+            ]
         }
     ],
     "fixture": [
@@ -1303,6 +1366,14 @@
             "id": "fixture-req-draft-refused",
             "resource": {
                 "reference": "#req-draft-refused"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-req-draft-writes-without-a-body",
+            "resource": {
+                "reference": "#req-draft-writes-without-a-body"
             },
             "autocreate": false,
             "autodelete": false
@@ -2738,6 +2809,41 @@
                     "assert": {
                         "description": "With the save's message",
                         "expression": "OperationOutcome.issue.diagnostics.contains('a rule target cannot use the request-scope attribute')",
+                        "value": "true",
+                        "warningOnly": false
+                    }
+                }
+            ]
+        },
+        {
+            "id": "31-draft-writes-without-a-body",
+            "name": "A create or update that gives no resource is evaluated with an empty one of its type",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "invoke"
+                        },
+                        "url": "evaluate-policy",
+                        "resource": "AccessPolicyV3",
+                        "sourceId": "fixture-req-draft-writes-without-a-body",
+                        "responseId": "e-draft-writes-without-a-body",
+                        "encodeRequestUrl": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "The create is decided, its resource an Observation with nothing set",
+                        "expression": "OperationOutcome.issue.where(expression = 'entry[0]').details.text = 'permit' and OperationOutcome.issue.where(expression = 'entry[0].rule[0]').details.text = 'permit'",
+                        "value": "true",
+                        "warningOnly": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "The update is decided, its resource carrying the id of its URL",
+                        "expression": "OperationOutcome.issue.where(expression = 'entry[1]').details.text = 'permit' and OperationOutcome.issue.where(expression = 'entry[1].rule[1]').details.text = 'permit'",
                         "value": "true",
                         "warningOnly": false
                     }
