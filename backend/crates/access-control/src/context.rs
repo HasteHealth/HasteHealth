@@ -1,4 +1,4 @@
-use crate::request_reflection::RequestReflection;
+use crate::request_reflection::{Channel, RequestReflection};
 use haste_fhir_client::{FHIRClient, request::FHIRRequest};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_jwt::{ProjectId, TenantId};
@@ -12,12 +12,18 @@ pub struct PolicyEnvironment {
 }
 
 impl PolicyEnvironment {
+    /// `channel` is how `request` reached the server, `%request.channel`.
     #[must_use]
-    pub fn new(tenant: TenantId, project: ProjectId, request: FHIRRequest) -> Self {
+    pub fn new(
+        tenant: TenantId,
+        project: ProjectId,
+        request: FHIRRequest,
+        channel: Channel,
+    ) -> Self {
         Self {
             tenant,
             project,
-            request: Arc::new(RequestReflection::from(request)),
+            request: Arc::new(RequestReflection::new(request, channel)),
         }
     }
 }

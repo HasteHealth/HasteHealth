@@ -10,6 +10,7 @@ use crate::fhir_client::{
 use haste_access_control::{
     AssignedPolicies,
     context::{PolicyContext, PolicyEnvironment},
+    request_reflection::Channel,
     v3::{self, Decision},
 };
 use haste_fhir_client::{
@@ -35,6 +36,8 @@ struct IncludeAuthContext<
     project: ProjectId,
     /// The caller as `AccessPolicyV3` expressions see it, `%principal`.
     principal: v3::Principal,
+    /// How the request reached the server, `%request.channel`.
+    channel: Channel,
 }
 
 /// Decides `request` under `policies`; `Err` (forbidden) unless they permit
@@ -85,7 +88,12 @@ fn policy_context<Client: FHIRClient<Arc<ServerCTX<Client>>, OperationOutcomeErr
     PolicyContext::new(
         auth.client.clone(),
         auth.system_ctx.clone(),
-        PolicyEnvironment::new(auth.tenant.clone(), auth.project.clone(), request),
+        PolicyEnvironment::new(
+            auth.tenant.clone(),
+            auth.project.clone(),
+            request,
+            auth.channel,
+        ),
     )
 }
 
@@ -226,6 +234,7 @@ impl<B: Backend> RequestPolicy<B> {
             tenant: ctx.tenant.clone(),
             project: ctx.project.clone(),
             principal,
+            channel: ctx.channel,
         };
 
         Ok(RequestPolicy {
@@ -760,6 +769,7 @@ mod tests {
                 user: user_id.to_string(),
                 ..Default::default()
             },
+            channel: Channel::Rest,
         }
     }
 
@@ -946,6 +956,39 @@ mod tests {
                 ..Default::default()
             }]),
             ..Default::default()
+        }
+    }
+
+    /// Regression test: every request was evaluated as a REST one, so a rule
+    /// on `%request.channel` could not tell an MCP request from it.
+    #[tokio::test]
+    async fn a_policy_sees_the_channel_a_request_came_over() {
+        let over = |channel| IncludeAuthContext {
+            channel,
+            ..member_auth(HashMap::new(), "auth-patient")
+        };
+        let policies = |denied: &str| AssignedPolicies {
+            v3: vec![
+                Arc::new(v3_policy("any", "permit", "true")),
+                Arc::new(v3_policy(
+                    "not-over",
+                    "deny",
+                    &format!("%request.channel = '{denied}'"),
+                )),
+            ],
+            ..Default::default()
+        };
+        let request = read(ResourceType::Patient);
+
+        for (channel, denied, permitted) in [
+            (Channel::Rest, "mcp", true),
+            (Channel::Mcp, "mcp", false),
+            (Channel::Rest, "rest", false),
+            (Channel::Mcp, "rest", true),
+        ] {
+            let decision =
+                evaluate_request_policy(&over(channel), &request, &policies(denied)).await;
+            assert_eq!(decision.is_ok(), permitted, "{channel:?}, denying {denied}");
         }
     }
 
