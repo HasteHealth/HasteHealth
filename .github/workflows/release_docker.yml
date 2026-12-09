@@ -68,11 +68,9 @@ jobs:
             ${{ steps.vars.outputs.image_id }}:latest
           labels: |
             runnumber=${{ github.run_id }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
-          # Build the runtime stage fresh, so its OS package upgrade isn't a
-          # cached layer from an earlier release.
-          no-cache-filters: runtime
+          # No layer cache: every stage of a release image is built fresh,
+          # from this checkout, and so is the runtime stage's OS package upgrade.
+          no-cache: true
 
   admin-app:
     environment: production
@@ -112,8 +110,6 @@ jobs:
             ${{ steps.vars.outputs.image_id }}:latest
           labels: |
             runnumber=${{ github.run_id }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
-          # Build the runtime stage fresh, so its OS package upgrade isn't a
-          # cached layer from an earlier release.
-          no-cache-filters: runtime
+          # No layer cache: every stage of a release image is built fresh,
+          # from this checkout, and so is the runtime stage's OS package upgrade.
+          no-cache: true

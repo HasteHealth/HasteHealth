@@ -42,15 +42,8 @@ jobs:
           toolchain: ${{ env.RUST_VERSION }}
           targets: ${{ matrix.target }}
 
-      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
-        with:
-          workspaces: "./backend -> target"
-          key: ${{ matrix.target }}
-
-      - name: Restore the V8 library the cache leaves out
-        env:
-          TARGET: ${{ matrix.target }}
-        run: bash .github/scripts/rusty_v8_cache.sh "backend/target/$TARGET/release"
+      # No build cache here: a release binary is built from this checkout and
+      # the locked dependencies alone, not from what an earlier job left.
 
       # The tag still has the previous release's versions.
       - name: Stamp release version
