@@ -4432,6 +4432,67 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn children_and_descendants_reach_fields_rust_names_otherwise() {
+        use haste_fhir_model::r4::generated::resources::Task;
+
+        let reference = |value: &str| Reference {
+            reference: Some(Box::new(FHIRString {
+                value: Some(value.to_string()),
+                ..Default::default()
+            })),
+            ..Default::default()
+        };
+        let strings = |context: &Context<'_>| {
+            let mut strings = context
+                .values
+                .iter()
+                .filter_map(|value| value.as_any().downcast_ref::<FHIRString>()?.value.clone())
+                .collect::<Vec<_>>();
+            strings.sort();
+            strings
+        };
+        let engine = FPEngine::new();
+
+        // `Task.for` is the field `for_`.
+        let task = Task {
+            for_: Some(Box::new(reference("Patient/1"))),
+            owner: Some(Box::new(reference("Practitioner/1"))),
+            ..Default::default()
+        };
+        let result = engine
+            .evaluate("children().ofType(Reference).reference", vec![&task])
+            .await
+            .unwrap();
+        assert_eq!(strings(&result), vec!["Patient/1", "Practitioner/1"]);
+
+        // `Patient.identifier` is the field `identifier_`, and what it holds is
+        // reached through it.
+        let patient = Patient {
+            identifier_: Some(vec![Identifier {
+                assigner: Some(Box::new(reference("Organization/1"))),
+                ..Default::default()
+            }]),
+            ..Default::default()
+        };
+        let result = engine
+            .evaluate("children().count()", vec![&patient])
+            .await
+            .unwrap();
+        assert_eq!(
+            result.values[0]
+                .as_any()
+                .downcast_ref::<FHIRInteger>()
+                .and_then(|count| count.value),
+            Some(1)
+        );
+        let result = engine
+            .evaluate("descendants().ofType(Reference).reference", vec![&patient])
+            .await
+            .unwrap();
+        assert_eq!(strings(&result), vec!["Organization/1"]);
+    }
+
+    #[tokio::test]
     async fn repeat_test() {
         let engine = FPEngine::new();
         let patient = Patient {
@@ -4556,6 +4617,8 @@ mod tests {
                 "string",
                 "http://hl7.org/fhirpath/System.Boolean",
                 "Reference",
+                // `Patient.link.type`, the Rust field `type_`.
+                "code",
                 "http://hl7.org/fhirpath/System.String",
                 "string",
                 "http://hl7.org/fhirpath/System.String"
