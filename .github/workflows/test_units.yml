@@ -130,11 +130,12 @@ jobs:
         run: cargo test --locked --verbose --workspace
         working-directory: ./backend
 
-  # Line coverage of the unit tests, for SonarQube (sonar_scan_main.yml and
-  # sonar_scan_pr_analyze.yml read the coverage artifact). A job of its own:
-  # cargo-llvm-cov leaves out doc tests on stable Rust, so unit-tests above
-  # stays the job that runs every test. Coverage from the E2E suites is not
-  # collected.
+  # Line coverage of the unit tests, reported rather than enforced: a table per
+  # crate in the run's summary, the lcov report as the coverage artifact, and on
+  # main the total's history (coverage-history below). SonarQube isn't sent it
+  # (see sonar-project.properties). A job of its own: cargo-llvm-cov leaves out
+  # doc tests on stable Rust, so unit-tests above stays the job that runs every
+  # test. Coverage from the E2E suites is not collected.
   coverage:
     services:
       postgres:
@@ -153,6 +154,11 @@ jobs:
 
     runs-on: ubuntu-latest
     timeout-minutes: 60
+
+    outputs:
+      lines_percent: ${{ steps.summary.outputs.lines_percent }}
+      lines_covered: ${{ steps.summary.outputs.lines_covered }}
+      lines_total: ${{ steps.summary.outputs.lines_total }}
 
     env:
       DATABASE_URL: postgresql://postgres:postgres@localhost:5432/haste_health
@@ -184,20 +190,70 @@ jobs:
       - name: Restore the V8 library the cache leaves out
         run: bash .github/scripts/rusty_v8_cache.sh backend/target/llvm-cov-target/debug
 
-      # SonarQube matches report paths against the files it analyzes, from the
-      # repository root.
+      # Tests, benches, build scripts and generated code are not measured. The
+      # report's paths are made relative to the repository root.
       - name: Unit tests with coverage
         working-directory: ./backend
         run: |
           mkdir -p ../coverage
-          cargo llvm-cov --locked --workspace --lcov --output-path ../coverage/rust.lcov
+          cargo llvm-cov --locked --workspace --lcov --output-path ../coverage/rust.lcov \
+            --ignore-filename-regex '/(tests|benches)/|/build\.rs$|/fhir-generated-ops/src/generated\.rs$|/fhir-model/src/r4/generated/'
           sed -i "s|^SF:$GITHUB_WORKSPACE/|SF:|" ../coverage/rust.lcov
+
+      # `shell: bash` runs the step with pipefail (the default shell doesn't), so
+      # the script failing fails the step rather than passing with tee's status.
+      - name: Summarize coverage
+        id: summary
+        shell: bash
+        run: bash .github/scripts/coverage_summary.sh coverage/rust.lcov | tee -a "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: coverage
           path: coverage/rust.lcov
           retention-days: 3
+
+  # Main's line coverage over time, kept like the benchmarks (bench.yml) in the
+  # `benchmark-data` branch: `dev/coverage/data.js`, one entry per commit, with
+  # `dev/coverage/index.html`, a chart page that reads it. A job of its own so
+  # that only main's pushes get a token that can write, and it runs no
+  # repository code.
+  coverage-history:
+    needs: coverage
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # Pushes to `benchmark-data`.
+    steps:
+      # A git checkout for the store step to switch to the data branch in.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Write the result
+        env:
+          PERCENT: ${{ needs.coverage.outputs.lines_percent }}
+          COVERED: ${{ needs.coverage.outputs.lines_covered }}
+          TOTAL: ${{ needs.coverage.outputs.lines_total }}
+        run: |
+          jq -n --arg percent "$PERCENT" --arg covered "$COVERED" --arg total "$TOTAL" \
+            '[{name: "Unit test line coverage", unit: "%", value: ($percent | tonumber),
+               extra: "\($covered) of \($total) lines"}]' >"$RUNNER_TEMP/coverage.json"
+          cat "$RUNNER_TEMP/coverage.json"
+
+      # Coverage is reported, never enforced: no alert comment, no failure.
+      - name: Store results
+        uses: benchmark-action/github-action-benchmark@4322e5726e6334590d251fc4f92bec0efafc45dc # v1.22.2
+        with:
+          name: Coverage
+          tool: customBiggerIsBetter
+          output-file-path: ${{ runner.temp }}/coverage.json
+          gh-pages-branch: benchmark-data
+          benchmark-data-dir-path: dev/coverage
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          auto-push: true
+          comment-on-alert: false
+          fail-on-alert: false
 
   # The source sonar_scan_pr_analyze.yml analyzes once this workflow completes.
   # That workflow holds SONAR_TOKEN and treats this upload as data only; it
