@@ -144,9 +144,15 @@ fn check_type(resource_type: &ResourceType) -> Result<(), OperationOutcomeError>
 
 /// A chain evaluates a property of whatever a match references, which can be
 /// another patient's record (a Coverage's subscriber); `_has` runs a search
-/// the filter never sees. Neither can be bounded, so both are refused.
+/// the filter never sees; `_list` matches by what a List holds, whoever's List
+/// it is. None can be bounded, so all three are refused.
 fn check_search_parameters(parameters: &ParsedParameters) -> Result<(), OperationOutcomeError> {
     for parameter in parameters.parameters() {
+        if parameter.name() == "_list" {
+            return Err(forbidden(
+                "The _list parameter is not supported under a patient-level scope",
+            ));
+        }
         if parameter.name() == "_has" {
             return Err(forbidden(
                 "Reverse chaining (_has) is not supported under a patient-level scope",
@@ -162,4 +168,25 @@ fn check_search_parameters(parameters: &ParsedParameters) -> Result<(), Operatio
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parameters_that_look_beyond_the_matches_are_refused() {
+        for query in [
+            "_has=x",
+            "subject:Patient.name=Smith",
+            "_list=l1",
+            "code=1234-5&_list=l1",
+        ] {
+            let parameters = ParsedParameters::try_from(query).unwrap();
+            assert!(check_search_parameters(&parameters).is_err(), "{query}");
+        }
+
+        let plain = ParsedParameters::try_from("code=1234-5&_count=5").unwrap();
+        assert!(check_search_parameters(&plain).is_ok());
+    }
 }
