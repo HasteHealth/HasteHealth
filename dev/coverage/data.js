@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796849259900,
+  "lastUpdate": 1796849795704,
   "repoUrl": "https://github.com/HasteHealth/HasteHealth",
   "entries": {
     "Coverage": [
@@ -240,6 +240,36 @@ window.BENCHMARK_DATA = {
             "value": 46.2,
             "unit": "%",
             "extra": "35388 of 76618 lines"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "ralph@haste.health",
+            "name": "RP",
+            "username": "confused-moniker"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "6b085f7a6ddd503a3e5ea5a67f63e90813bd6362",
+          "message": "Deidentify: one compiled node per type and the rules reaching into it (#1591)",
+          "timestamp": "2026-12-09T14:37:06-06:00",
+          "tree_id": "6f1d2491d207ca84e3e1df06ea1e3bf94bcc4f27",
+          "url": "https://github.com/HasteHealth/HasteHealth/commit/6b085f7a6ddd503a3e5ea5a67f63e90813bd6362"
+        },
+        "date": 1796849794158,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "Unit test line coverage",
+            "value": 46.2,
+            "unit": "%",
+            "extra": "35414 of 76624 lines"
           }
         ]
       }
