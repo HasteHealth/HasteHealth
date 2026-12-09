@@ -150,3 +150,65 @@ fn a_substitute_has_to_spell_a_value_of_its_target() {
         );
     }
 }
+
+/// A type that holds itself, such as Extension in `Extension.extension`, takes a rule
+/// rooted at it of any depth: what is built under the rule ends where its path does.
+#[test]
+fn accepts_a_path_through_a_type_that_holds_itself() {
+    for path in [
+        "Extension.extension.extension",
+        "Extension.extension.extension.extension.valueString",
+        "Identifier.assigner.identifier.assigner",
+        "Reference.identifier.assigner.identifier",
+        "Questionnaire.item.item.item.item.text",
+    ] {
+        let rule = format!(r#"{{"target":{{"path":"{path}"}},"action":"redact"}}"#);
+        assert!(compile("keep", &rule).is_ok(), "{path}");
+    }
+}
+
+#[test]
+fn a_path_through_a_type_that_holds_itself_applies_at_its_depth() {
+    // The value three extensions down is redacted, at every depth it is found at;
+    // the ones above it are kept.
+    let nested = |depth: usize| {
+        let mut extension = r#"{"url":"http://x/end","valueString":"deepest"}"#.to_string();
+        for level in (0..depth).rev() {
+            extension = format!(
+                r#"{{"url":"http://x/{level}","valueString":"at {level}","extension":[{extension}]}}"#
+            );
+        }
+        format!(r#"{{"resourceType":"Patient","id":"p","extension":[{extension}]}}"#)
+    };
+    let output = common::apply(
+        "keep",
+        r#"{"target":{"path":"Extension.extension.extension.valueString"},"action":"redact"}"#,
+        &nested(4),
+    )
+    .to_string();
+
+    for kept in ["at 0", "at 1"] {
+        assert!(output.contains(kept), "{kept} is kept: {output}");
+    }
+    for redacted in ["at 2", "at 3", "deepest"] {
+        assert!(
+            !output.contains(redacted),
+            "{redacted} is redacted: {output}"
+        );
+    }
+}
+
+#[test]
+fn refuses_a_path_of_too_many_elements() {
+    let path = |elements: usize| format!("Extension{}", ".extension".repeat(elements));
+    let rule = |elements| {
+        format!(
+            r#"{{"target":{{"path":"{}"}},"action":"redact"}}"#,
+            path(elements)
+        )
+    };
+
+    assert!(compile("keep", &rule(32)).is_ok());
+    let error = refused(&rule(33));
+    assert!(error.contains("at most 32 elements"), "{error}");
+}
