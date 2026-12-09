@@ -200,8 +200,11 @@ jobs:
             --ignore-filename-regex '/(tests|benches)/|/build\.rs$|/fhir-generated-ops/src/generated\.rs$|/fhir-model/src/r4/generated/'
           sed -i "s|^SF:$GITHUB_WORKSPACE/|SF:|" ../coverage/rust.lcov
 
+      # `shell: bash` runs the step with pipefail (the default shell doesn't), so
+      # the script failing fails the step rather than passing with tee's status.
       - name: Summarize coverage
         id: summary
+        shell: bash
         run: bash .github/scripts/coverage_summary.sh coverage/rust.lcov | tee -a "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
