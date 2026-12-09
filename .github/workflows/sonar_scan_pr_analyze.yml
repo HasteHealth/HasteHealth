@@ -1,8 +1,15 @@
 name: <Sonar Scan> Analyze
 
 # Analyzes a pull request once <Test> Testing (test_units.yml) completes on it:
-# its sonar-inputs job uploads the source and pull request details, its
-# coverage job the unit tests' coverage. Runs whether or not the tests passed.
+# its sonar-inputs job uploads the source, its coverage job the unit tests'
+# coverage. Runs whether or not the tests passed.
+#
+# This job holds SONAR_TOKEN; what the pull request's run uploaded is only the
+# files to analyze:
+# - The pull request's number and branches come from GitHub's API, matched to
+#   the commit the run tested.
+# - The scanner settings are main's sonar-project.properties.
+# - The analysis doesn't build the source: no Rust toolchain, Clippy off.
 on:
   workflow_run:
     workflows: ["<Test> Testing"] # Must match test_units.yml's name exactly.
@@ -11,6 +18,7 @@ on:
 permissions:
   actions: read
   contents: read
+  pull-requests: read
 
 jobs:
   analyze:
@@ -18,7 +26,34 @@ jobs:
     if: github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion != 'cancelled'
     runs-on: ubuntu-latest
     steps:
+      # From the workflow_run event's own details, set by GitHub.
+      - name: Find the pull request
+        id: pr
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          HEAD_OWNER: ${{ github.event.workflow_run.head_repository.owner.login }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+        run: |
+          ref='^[A-Za-z0-9._/-]+$'
+          [[ $HEAD_BRANCH =~ $ref && $HEAD_OWNER =~ $ref ]] || { echo "::error::Unexpected branch name"; exit 1; }
+          found=$(gh api --method GET "repos/$REPO/pulls" -f state=open -f "head=$HEAD_OWNER:$HEAD_BRANCH" \
+            --jq ".[] | select(.head.sha == \"$HEAD_SHA\") | \"\(.number) \(.head.ref) \(.base.ref)\"")
+          read -r number head base <<<"${found%%$'\n'*}" || true
+          if [[ -z ${number:-} ]]; then
+            echo "::notice::No open pull request has $HEAD_SHA as its head; nothing to analyze."
+            exit 0
+          fi
+          [[ $number =~ ^[0-9]+$ && $head =~ $ref && $base =~ $ref ]] || { echo "::error::Unexpected pull request details"; exit 1; }
+          {
+            echo "number=$number"
+            echo "head_ref=$head"
+            echo "base_ref=$base"
+          } >> "$GITHUB_OUTPUT"
+
       - name: Download source
+        if: steps.pr.outputs.number
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
         with:
           name: sonar-source
@@ -26,16 +61,9 @@ jobs:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           path: source
 
-      - name: Download PR metadata
-        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
-        with:
-          name: pr-metadata
-          run-id: ${{ github.event.workflow_run.id }}
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          path: pr-metadata
-
       # Missing when the coverage job failed; SonarQube then reports no coverage.
       - name: Download coverage
+        if: steps.pr.outputs.number
         continue-on-error: true
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
         with:
@@ -44,17 +72,33 @@ jobs:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           path: source/coverage
 
-      # PR branch/base names come from the PR/fork and are only ever read out of
-      # the downloaded JSON file here, never interpolated into a shell command,
-      # so an attacker-controlled branch name can't inject into this script.
-      - name: Read PR metadata
-        id: pr
-        run: |
-          echo "number=$(jq -r .number pr-metadata/pr.json)" >> "$GITHUB_OUTPUT"
-          echo "head_ref=$(jq -r .headRef pr-metadata/pr.json)" >> "$GITHUB_OUTPUT"
-          echo "base_ref=$(jq -r .baseRef pr-metadata/pr.json)" >> "$GITHUB_OUTPUT"
+      # main's copy, from this repository's default branch.
+      - name: Check out main's scanner settings
+        if: steps.pr.outputs.number
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: sonar-project.properties
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+          path: trusted
 
+      - name: Use main's scanner settings and remove Rust
+        if: steps.pr.outputs.number
+        run: |
+          cp trusted/sonar-project.properties source/sonar-project.properties
+          rm -rf "$HOME/.cargo" "$HOME/.rustup"
+          for tool in cargo rustc rustup; do
+            for _ in 1 2 3 4 5; do
+              path=$(command -v "$tool") || continue 2
+              sudo rm -f "$path"
+              hash -r
+            done
+            echo "::error::Could not remove $tool"; exit 1
+          done
+
+      # The values were checked above to be a number and plain branch names.
       - name: SonarQube Scan
+        if: steps.pr.outputs.number
         uses: SonarSource/sonarqube-scan-action@d209202bc7d53ff1cc128f7f907dac145c9d6ae9 # v8.3.0
         with:
           projectBaseDir: source
@@ -62,5 +106,6 @@ jobs:
             -Dsonar.pullrequest.key=${{ steps.pr.outputs.number }}
             -Dsonar.pullrequest.branch=${{ steps.pr.outputs.head_ref }}
             -Dsonar.pullrequest.base=${{ steps.pr.outputs.base_ref }}
+            -Dsonar.rust.clippy.enabled=false
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}

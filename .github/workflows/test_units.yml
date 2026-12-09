@@ -199,10 +199,9 @@ jobs:
           path: coverage/rust.lcov
           retention-days: 3
 
-  # The source and pull request details sonar_scan_pr_analyze.yml analyzes once
-  # this workflow completes. It runs with SONAR_TOKEN in the base repository's
-  # context, so a fork's pull request is analyzed without its code ever
-  # running with that secret.
+  # The source sonar_scan_pr_analyze.yml analyzes once this workflow completes.
+  # That workflow holds SONAR_TOKEN and treats this upload as data only; it
+  # looks the pull request up itself.
   sonar-inputs:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
@@ -211,33 +210,10 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Write PR metadata
-        env:
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          PR_HEAD_REF: ${{ github.event.pull_request.head.ref }}
-          PR_BASE_REF: ${{ github.event.pull_request.base.ref }}
-        run: |
-          mkdir -p "$RUNNER_TEMP/pr-metadata"
-          jq -n \
-            --arg number "$PR_NUMBER" \
-            --arg headSha "$PR_HEAD_SHA" \
-            --arg headRef "$PR_HEAD_REF" \
-            --arg baseRef "$PR_BASE_REF" \
-            '{number: ($number | tonumber), headSha: $headSha, headRef: $headRef, baseRef: $baseRef}' \
-            > "$RUNNER_TEMP/pr-metadata/pr.json"
-
       - name: Upload source
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: sonar-source
           path: .
           include-hidden-files: true
-          retention-days: 1
-
-      - name: Upload PR metadata
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
-        with:
-          name: pr-metadata
-          path: ${{ runner.temp }}/pr-metadata/pr.json
           retention-days: 1
