@@ -17,9 +17,14 @@ use haste_fhir_model::r4::generated::{
 use haste_reflect::MetaValue;
 use std::{
     collections::{HashMap, HashSet},
-    fmt,
+    fmt, ptr,
     sync::Arc,
 };
+
+/// How many elements a rule's path names below its type. What is compiled under
+/// a path is as deep as the path, and the elements FHIR defines are far
+/// shallower.
+const MAX_PATH_ELEMENTS: usize = 32;
 
 pub(crate) type NodeId = usize;
 pub(crate) type ActionId = usize;
@@ -251,6 +256,12 @@ fn rules(
         let id = actions.len();
         match &key {
             TargetKey::Path(path) => {
+                if path.split('.').count() > MAX_PATH_ELEMENTS + 1 {
+                    return Err(invalid(
+                        &at,
+                        format!("a path names at most {MAX_PATH_ELEMENTS} elements below its type"),
+                    ));
+                }
                 let resolved = schema
                     .resolve(path)
                     .ok_or_else(|| invalid(&at, format!("unknown element path '{path}'")))?;
@@ -298,10 +309,12 @@ struct Builder<'a> {
     schema: &'a Schema,
     rules: &'a Rules,
     nodes: Vec<Node>,
-    /// The nodes no path rule reaches into, by type or backbone element. Every
-    /// element of the type shares the one node, which is also what ends the
-    /// recursion of types that hold themselves.
-    shared: HashMap<&'a str, NodeId>,
+    /// The nodes built so far, by type or backbone element and the path rules
+    /// that reach into it from the elements above. Elements with the same of
+    /// both share the one node, which is also what ends the recursion of types
+    /// that hold themselves: under a rule as well, since the rules reaching
+    /// into such a type repeat once the rule's path is used up.
+    built: HashMap<(&'a str, Vec<*const PathRules>), NodeId>,
 }
 
 impl<'a> Builder<'a> {
@@ -322,16 +335,14 @@ impl<'a> Builder<'a> {
     /// Builds the node of `key` under the path rules that reach into it from
     /// the elements above: `inherited`, most specific first.
     fn node(&mut self, key: &'a str, inherited: &[&'a PathRules]) -> NodeId {
-        if inherited.is_empty()
-            && let Some(id) = self.shared.get(key)
-        {
+        let reached_by = inherited.iter().map(|rules| ptr::from_ref(*rules));
+        let built = (key, reached_by.collect());
+        if let Some(id) = self.built.get(&built) {
             return *id;
         }
         let id = self.nodes.len();
         self.nodes.push(Node::default());
-        if inherited.is_empty() {
-            self.shared.insert(key, id);
-        }
+        self.built.insert(built, id);
         let reaching: Vec<&PathRules> = inherited.iter().copied().chain(self.rooted(key)).collect();
         let schema = self.schema;
         let edges = schema
@@ -463,7 +474,7 @@ impl CompiledPolicy {
             schema,
             rules: &rules,
             nodes: Vec::new(),
-            shared: HashMap::new(),
+            built: HashMap::new(),
         };
         let roots = schema
             .resource_types()
