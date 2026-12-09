@@ -48,6 +48,7 @@ use haste_repository::{
             AuthorizationCode, AuthorizationCodeKind, AuthorizationCodeSearchClaims,
             CreateAuthorizationCode,
         },
+        membership::{Membership, MembershipSearchClaims},
         project::CreateProject,
         scope::{ClientId, CreateScope, ScopeSearchClaims, UserId},
         tenant::CreateTenant,
@@ -841,6 +842,48 @@ async fn refresh_token_client_id<Repo: Repository>(
     .ok_or_else(invalid)
 }
 
+/// Refuses a refresh for a member whose membership is gone. A refresh token
+/// names the `Membership` it was issued for, and that one must still be the
+/// user's in the project: once it is deleted, or another has taken its place,
+/// the member signs in again.
+async fn verify_membership<Repo: Repository>(
+    repo: &Repo,
+    tenant: &TenantId,
+    project: &ProjectId,
+    user_id: &str,
+    membership: Option<&str>,
+) -> Result<(), OIDCError> {
+    let memberships: Vec<Membership> = ProjectModelAdmin::search(
+        repo,
+        tenant,
+        project,
+        &MembershipSearchClaims {
+            user_id: Some(UserId::new(user_id.to_string())),
+            role: None,
+        },
+    )
+    .await
+    .map_err(|_e| {
+        OIDCError::new(
+            OIDCErrorCode::ServerError,
+            Some("Failed to search for user membership.".to_string()),
+            None,
+        )
+    })?;
+
+    if memberships
+        .iter()
+        .any(|current| Some(current.resource_id.as_str()) == membership)
+    {
+        return Ok(());
+    }
+    Err(OIDCError::new(
+        OIDCErrorCode::InvalidGrant,
+        Some("The user is no longer a member of the project.".to_string()),
+        None,
+    ))
+}
+
 /// The resource the membership links to (`Patient/123`), if any.
 async fn membership_link<
     Repo: Repository + Send + Sync,
@@ -1111,6 +1154,18 @@ pub async fn token<
                         )
                     })?;
             let token_user = TokenUser::of(user);
+            // An admin or owner has no membership. A member needs the one the
+            // refresh token was issued for.
+            if token_user.role == UserRole::Member {
+                verify_membership(
+                    &*state.repo,
+                    &tenant,
+                    &project,
+                    &code.user_id,
+                    code.membership.as_deref(),
+                )
+                .await?;
+            }
 
             let link =
                 membership_link(&state, &tenant, &project, code.membership.as_deref()).await?;
@@ -1292,5 +1347,77 @@ pub async fn token<
 
             Ok(Json(response).into_response())
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    //! Requires a reachable Postgres instance with `DATABASE_URL` set to an
+    //! admin-capable connection string (`sqlx::test` creates and drops an
+    //! ephemeral database per test).
+
+    use super::*;
+    use haste_repository::pg::PGConnection;
+    use sqlx::PgPool;
+
+    /// A database with the tenant `acme`, its project `clinic` and the member
+    /// `ann`, whose membership there is `Membership/ann-membership`.
+    async fn repo(pool: PgPool) -> sqlx::Result<PGConnection> {
+        for statement in [
+            "INSERT INTO tenants (id) VALUES ('acme')",
+            "INSERT INTO projects (tenant, id, fhir_version) VALUES ('acme', 'clinic', 'r4')",
+            "INSERT INTO users (tenant, id, email, role) VALUES ('acme', 'ann', 'ann@example.com', 'member')",
+            "INSERT INTO memberships (tenant, project, user_id, role, resource_id)
+             VALUES ('acme', 'clinic', 'ann', 'member', 'ann-membership')",
+        ] {
+            sqlx::query(statement).execute(&pool).await?;
+        }
+        Ok(PGConnection::pool(pool))
+    }
+
+    async fn verify(repo: &PGConnection, membership: Option<&str>) -> Result<(), OIDCErrorCode> {
+        verify_membership(
+            repo,
+            &TenantId::new("acme".to_string()).unwrap(),
+            &ProjectId::new("clinic".to_string()).unwrap(),
+            "ann",
+            membership,
+        )
+        .await
+        .map_err(|error| error.error)
+    }
+
+    #[sqlx::test(migrations = "../migrations/sql/repository")]
+    async fn a_refresh_needs_the_membership_it_was_issued_for(pool: PgPool) -> sqlx::Result<()> {
+        let repo = repo(pool.clone()).await?;
+        assert_eq!(verify(&repo, Some("ann-membership")).await, Ok(()));
+
+        // A token that names another membership, or none.
+        for other in [Some("bob-membership"), None] {
+            assert_eq!(verify(&repo, other).await, Err(OIDCErrorCode::InvalidGrant));
+        }
+
+        // The membership is deleted after the token was issued.
+        sqlx::query("DELETE FROM memberships WHERE tenant = 'acme' AND user_id = 'ann'")
+            .execute(&pool)
+            .await?;
+        assert_eq!(
+            verify(&repo, Some("ann-membership")).await,
+            Err(OIDCErrorCode::InvalidGrant)
+        );
+
+        // A new membership of the same user does not bring the old token back.
+        sqlx::query(
+            "INSERT INTO memberships (tenant, project, user_id, role, resource_id)
+             VALUES ('acme', 'clinic', 'ann', 'member', 'ann-again')",
+        )
+        .execute(&pool)
+        .await?;
+        assert_eq!(
+            verify(&repo, Some("ann-membership")).await,
+            Err(OIDCErrorCode::InvalidGrant)
+        );
+        assert_eq!(verify(&repo, Some("ann-again")).await, Ok(()));
+        Ok(())
     }
 }
