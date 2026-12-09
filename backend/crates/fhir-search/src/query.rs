@@ -44,6 +44,11 @@ pub enum QueryBuildError {
     InvalidParameterValue(String),
     #[error(code = "invalid", diagnostic = "Invalid date format: '{arg0}'")]
     InvalidDateFormat(String),
+    #[error(
+        code = "invalid",
+        diagnostic = "A search sorts by at most {arg0} parameters."
+    )]
+    TooManySortParameters(usize),
 }
 
 impl QueryBuildError {

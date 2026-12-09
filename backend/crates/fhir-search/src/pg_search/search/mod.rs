@@ -65,7 +65,13 @@ struct QueryState {
     sort: Vec<SortEntry>,
 }
 
+/// How many parameters one search sorts by. Each is a term of the `ORDER BY`,
+/// and one on a repeating parameter is a lookup for every matching row.
+const MAX_SORT_KEYS: usize = 4;
+
 struct SortEntry {
+    /// The parameter, as `_sort` names it without its direction.
+    name: String,
     target: ClauseTarget,
     param_type: String,
     direction: &'static str,
@@ -664,7 +670,16 @@ async fn apply_result_parameter<ParameterResolver: SearchParameterResolve>(
         "_sort" => {
             let mut sort = state.sort;
             for value in &param.value {
-                sort.push(sort_entry(scope, value).await?);
+                let entry = sort_entry(scope, value).await?;
+                // A parameter sorts once: where it is named first decides the
+                // order, and naming it again changes nothing.
+                if sort.iter().any(|earlier| earlier.name == entry.name) {
+                    continue;
+                }
+                if sort.len() == MAX_SORT_KEYS {
+                    return Err(QueryBuildError::TooManySortParameters(MAX_SORT_KEYS).into());
+                }
+                sort.push(entry);
             }
             QueryState { sort, ..state }
         }
@@ -706,6 +721,7 @@ async fn sort_entry<ParameterResolver: SearchParameterResolve>(
     }
 
     Ok(SortEntry {
+        name: name.to_string(),
         target: clause_target(scope, &scope.root_row(), &parameter),
         param_type,
         direction,
@@ -1029,6 +1045,7 @@ mod tests {
 
     fn sort(target: ClauseTarget, param_type: &str) -> SortEntry {
         SortEntry {
+            name: param_type.to_string(),
             target,
             param_type: param_type.to_string(),
             direction: "DESC",
@@ -1315,6 +1332,83 @@ mod tests {
             resource_type,
             indexed_only: false,
         }
+    }
+
+    /// The sort a search of Observations has after its `_sort` parameters, each a
+    /// list of keys.
+    async fn sorted_by(sorts: &[&[&str]]) -> Result<Vec<(String, &'static str)>, String> {
+        let observation = ResourceType::Observation;
+        let scope = scope(Some(&observation));
+        let mut state = QueryState {
+            max_count: 20,
+            offset: 0,
+            total: None,
+            sort: Vec::new(),
+        };
+        for keys in sorts {
+            let param = Parameter {
+                name: "_sort".to_string(),
+                value: keys.iter().map(ToString::to_string).collect(),
+                modifier: None,
+                chains: Vec::new(),
+            };
+            state = apply_result_parameter(&scope, &param, state)
+                .await
+                .map_err(|error| error.to_string())?;
+        }
+        Ok(state
+            .sort
+            .into_iter()
+            .map(|entry| (entry.name, entry.direction))
+            .collect())
+    }
+
+    #[tokio::test]
+    async fn a_parameter_sorts_once_however_often_it_is_named() {
+        // Regression test: every key was a term of the ORDER BY, repeats included.
+        let repeated = ["date", "-code", "category"].repeat(8);
+        let expected = vec![
+            ("date".to_string(), "ASC"),
+            ("code".to_string(), "DESC"),
+            ("category".to_string(), "ASC"),
+        ];
+        assert_eq!(sorted_by(&[&repeated]).await.unwrap(), expected);
+
+        // Also across `_sort` parameters, and whatever its direction the second time.
+        assert_eq!(
+            sorted_by(&[&["date", "-code"], &["-date", "category", "code"]])
+                .await
+                .unwrap(),
+            expected
+        );
+    }
+
+    #[tokio::test]
+    async fn a_search_sorts_by_a_few_parameters_at_most() {
+        let keys = [
+            "date",
+            "code",
+            "category",
+            "status",
+            "identifier",
+            "value-quantity",
+        ];
+        assert!(keys.len() > MAX_SORT_KEYS);
+
+        let allowed = sorted_by(&[&keys[..MAX_SORT_KEYS]]).await.unwrap();
+        assert_eq!(allowed.len(), MAX_SORT_KEYS);
+
+        let refused = sorted_by(&[&keys]).await.unwrap_err();
+        assert!(
+            refused.contains(&format!("at most {MAX_SORT_KEYS} parameters")),
+            "{refused}"
+        );
+        // One more in a second `_sort` is refused as well.
+        assert!(
+            sorted_by(&[&keys[..MAX_SORT_KEYS], &keys[MAX_SORT_KEYS..]])
+                .await
+                .is_err()
+        );
     }
 
     /// Patient A's Observations, not patient B's.
