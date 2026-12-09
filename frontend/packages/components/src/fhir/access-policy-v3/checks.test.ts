@@ -44,10 +44,25 @@ describe("a check's request", () => {
       check({ interaction: "update", resourceId: "p1" }),
     );
     assert.deepEqual(update.request, { method: "PUT", url: "Patient/p1" });
-    assert.deepEqual(update.resource, { resourceType: "Patient", id: "p1" });
     assert.equal(
       checkEntry(check({ interaction: "history" })).request?.url,
       "Patient/access-check/_history",
+    );
+  });
+
+  test("a create or update leaves its body to the server", () => {
+    // A body would need every element its type requires: `{ resourceType }` is
+    // refused for an Observation, as it has no status.
+    for (const interaction of ["create", "update"] as const) {
+      const entry = checkEntry(
+        check({ interaction, resourceType: "Observation" }),
+      );
+      assert.equal("resource" in entry, false);
+    }
+    assert.deepEqual(
+      checkEntry(check({ interaction: "create", resourceType: "Observation" }))
+        .request,
+      { method: "POST", url: "Observation" },
     );
   });
 

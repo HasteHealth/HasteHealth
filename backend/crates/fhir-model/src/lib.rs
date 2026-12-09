@@ -813,4 +813,27 @@ mod tests {
             "{\"resourceType\":\"Patient\",\"_gender\":{\"extension\":[{\"url\":\"http://x/e\",\"valueCode\":\"masked\"}]}}"
         );
     }
+
+    #[test]
+    fn a_default_resource_is_of_its_type_and_does_not_read_back() {
+        use crate::r4::generated::resources::ResourceType;
+
+        for name in ResourceType::NAMES {
+            let resource_type = ResourceType::try_from(*name).unwrap();
+            assert_eq!(resource_type.default_resource().fhir_type(), *name);
+        }
+
+        // An Observation requires a status. It has no value, so it is not
+        // written, and what is written is not an Observation.
+        let observation = ResourceType::Observation.default_resource();
+        assert!(matches!(observation, Resource::Observation(_)));
+        let json = serde_json::to_string(&observation).unwrap();
+        assert_eq!(json, "{\"resourceType\":\"Observation\",\"code\":{}}");
+        let read = ResourceType::Observation.deserialize(&json);
+        assert!(
+            read.unwrap_err()
+                .to_string()
+                .contains("missing field `status`")
+        );
+    }
 }

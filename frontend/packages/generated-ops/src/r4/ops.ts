@@ -555,7 +555,7 @@ export namespace HasteHealthEvaluatePolicy {
         min: 1,
         max: "1",
         documentation:
-          "The requests to evaluate against the policy, as the entries of a batch. Without explain only the first is evaluated.",
+          "The requests to evaluate against the policy, as the entries of a batch. A create or update may leave its resource out, and is then evaluated with an empty resource of its type. Without explain only the first is evaluated.",
         type: "Bundle",
       },
       {
