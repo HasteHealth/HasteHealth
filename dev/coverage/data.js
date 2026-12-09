@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796837196805,
+  "lastUpdate": 1796844836282,
   "repoUrl": "https://github.com/HasteHealth/HasteHealth",
   "entries": {
     "Coverage": [
@@ -30,6 +30,36 @@ window.BENCHMARK_DATA = {
             "value": 45.7,
             "unit": "%",
             "extra": "34784 of 76115 lines"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "ralph@haste.health",
+            "name": "RP",
+            "username": "confused-moniker"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "208a5e257033cd85e99090d934d8124426425997",
+          "message": "Transaction processing through mutable walk (#1585)",
+          "timestamp": "2026-12-09T13:21:13-06:00",
+          "tree_id": "d0101468322d090efc7dd206496d2d2ea40ec883",
+          "url": "https://github.com/HasteHealth/HasteHealth/commit/208a5e257033cd85e99090d934d8124426425997"
+        },
+        "date": 1796844834191,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "Unit test line coverage",
+            "value": 45.8,
+            "unit": "%",
+            "extra": "34964 of 76269 lines"
           }
         ]
       }
