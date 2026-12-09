@@ -133,6 +133,9 @@ RFCs can be read [here](https://haste.health/docs/category/rfcs)
 
 Using `wrk` for performance testing.
 
+- [Criterion](https://hastehealth.github.io/HasteHealth/dev/bench/)
+- [Coverage](https://hastehealth.github.io/HasteHealth/dev/coverage/)
+
 ### Example
 
 ```bash
