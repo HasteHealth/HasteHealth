@@ -54,9 +54,10 @@ pub async fn apply_patch<Repo: Repository>(
     tenant: &TenantId,
     project: &ProjectId,
     fhir_patch_request: &FHIRPatchRequest,
+    max_bytes: usize,
 ) -> Result<Resource, OperationOutcomeError> {
     let resource = read_patch_target(repo, tenant, project, fhir_patch_request).await?;
-    patch_resource(&resource, fhir_patch_request)
+    patch_resource(&resource, fhir_patch_request, max_bytes)
 }
 
 /// The latest version of the resource a patch names.
@@ -115,16 +116,52 @@ fn copies_too_much() -> OperationOutcomeError {
     OperationOutcomeError::unprocessable(error.outcome().clone())
 }
 
+/// The bytes `value` takes as JSON, counted without building it.
+fn json_bytes<T: serde::Serialize>(value: &T) -> usize {
+    struct Count(usize);
+    impl std::io::Write for Count {
+        fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+            self.0 += bytes.len();
+            Ok(bytes.len())
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+    let mut count = Count(0);
+    // Counting cannot fail, and a value that does not serialize is refused as it is read back.
+    let _ = serde_json::to_writer(&mut count, value);
+    count.0
+}
+
+/// Refuses a patch that leaves a resource larger than a request may carry.
+fn result_too_large(max_bytes: usize) -> OperationOutcomeError {
+    let error = OperationOutcomeError::error(
+        IssueType::too_costly(),
+        format!(
+            "The patched resource is larger than {max_bytes} bytes, the most a request may carry."
+        ),
+    );
+
+    OperationOutcomeError::unprocessable(error.outcome().clone())
+}
+
 /// Applies the patch to `resource`, which may not change its type or `id`.
+///
+/// What a patch stores is bounded like what a request carries: its result may
+/// be at most `max_bytes` of JSON, so no number of patches grows a resource
+/// past what a client could have sent whole. A resource already past that can
+/// still be patched smaller.
 ///
 /// # Errors
 ///
 /// Returns an error when the patch does not apply, copies more than
-/// [`MAX_PATCH_COPY_BYTES`], its result is not a valid resource, or the type
-/// or `id` changed.
+/// [`MAX_PATCH_COPY_BYTES`], its result is too large or not a valid resource,
+/// or the type or `id` changed.
 pub fn patch_resource(
     resource: &Resource,
     fhir_patch_request: &FHIRPatchRequest,
+    max_bytes: usize,
 ) -> Result<Resource, OperationOutcomeError> {
     let mut json: serde_json::Value = serde_json::to_value(resource).map_err(ServerError::from)?;
 
@@ -147,6 +184,11 @@ pub fn patch_resource(
                 format!("Failed to apply JSON patch: '{e}'"),
             )
         })?;
+    }
+
+    let patched_bytes = json_bytes(&json);
+    if patched_bytes > max_bytes && patched_bytes >= json_bytes(resource) {
+        return Err(result_too_large(max_bytes));
     }
 
     let patched_resource = serde_json::from_value::<Resource>(json).map_err(|e| {
@@ -932,7 +974,11 @@ impl<B: Backend> Handler<B> for Storage {
                     )
                     .await?;
                     writable(&ctx, &current).await?;
-                    let patched_resource = patch_resource(&current, &patch_request)?;
+                    let patched_resource = patch_resource(
+                        &current,
+                        &patch_request,
+                        state.config.max_request_body_size,
+                    )?;
                     writable(&ctx, &patched_resource).await?;
 
                     Ok(FHIRResponse::Patch(FHIRPatchResponse {
@@ -994,6 +1040,9 @@ mod tests {
         );
     }
 
+    /// The most bytes a request may carry in these tests.
+    const MAX_BYTES: usize = 4 * 1024 * 1024;
+
     fn patch_patient(operations: serde_json::Value) -> Result<Resource, OperationOutcomeError> {
         let patient = serde_json::from_str(
             r#"{"resourceType":"Patient","id":"jp","name":[{"family":"Doe","given":["Jo"]}]}"#,
@@ -1007,7 +1056,62 @@ mod tests {
                 id: "jp".to_string(),
                 patch: serde_json::from_value(operations).unwrap(),
             },
+            MAX_BYTES,
         )
+    }
+
+    /// A Basic whose one extension holds `bytes` of text, and `operations` applied to it.
+    fn patch_basic(
+        bytes: usize,
+        operations: serde_json::Value,
+    ) -> Result<Resource, OperationOutcomeError> {
+        let basic = serde_json::from_value(serde_json::json!({
+            "resourceType": "Basic", "id": "big", "code": {"text": "c"},
+            "extension": [{"url": "http://example.com/e", "valueString": "x".repeat(bytes)}]
+        }))
+        .unwrap();
+
+        patch_resource(
+            &basic,
+            &FHIRPatchRequest {
+                resource_type: ResourceType::Basic,
+                id: "big".to_string(),
+                patch: serde_json::from_value(operations).unwrap(),
+            },
+            MAX_BYTES,
+        )
+    }
+
+    #[test]
+    fn a_patch_may_not_leave_a_resource_larger_than_a_request() {
+        // Regression test: each patch was bounded and its result was not, so a copy a
+        // request repeated grew a resource without end.
+        let copy =
+            serde_json::json!([{"op": "copy", "from": "/extension/0", "path": "/extension/-"}]);
+
+        // Twice 1 MiB fits; twice 3 MiB does not, though the copy itself is within its budget.
+        assert!(patch_basic(1024 * 1024, copy.clone()).is_ok());
+        let refused = patch_basic(3 * 1024 * 1024, copy).unwrap_err();
+        assert_eq!(refused.http_status(), 422);
+        assert!(
+            refused.to_string().contains("larger than 4194304 bytes"),
+            "{refused}"
+        );
+    }
+
+    #[test]
+    fn a_resource_already_too_large_can_be_patched_smaller() {
+        let add = serde_json::json!([{"op": "add", "path": "/extension/-", "value": {"url": "http://example.com/f", "valueString": "y"}}]);
+        assert_eq!(
+            patch_basic(5 * 1024 * 1024, add).unwrap_err().http_status(),
+            422
+        );
+
+        let shorter = serde_json::json!([{"op": "replace", "path": "/extension/0/valueString", "value": "short"}]);
+        assert!(patch_basic(5 * 1024 * 1024, shorter).is_ok());
+        // Still past the limit, and smaller than it was.
+        let still_large = serde_json::json!([{"op": "replace", "path": "/extension/0/valueString", "value": "x".repeat(5 * 1024 * 1024 - 1)}]);
+        assert!(patch_basic(5 * 1024 * 1024, still_large).is_ok());
     }
 
     #[test]
