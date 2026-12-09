@@ -1,5 +1,6 @@
 [package]
 name = "haste-deidentify"
+publish = false
 description = "De-identification policy compiler and transform engine for Haste Health."
 version = { workspace = true }
 edition = { workspace = true }
