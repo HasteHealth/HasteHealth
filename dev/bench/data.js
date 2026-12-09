@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796851578075,
+  "lastUpdate": 1796857144414,
   "repoUrl": "https://github.com/HasteHealth/HasteHealth",
   "entries": {
     "Criterion": [
@@ -1271,6 +1271,324 @@ window.BENCHMARK_DATA = {
             "name": "fhir-model::synthia_transaction_bundle_serde serialize",
             "value": 1496754,
             "range": "± 31798",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "ralph@haste.health",
+            "name": "RP",
+            "username": "confused-moniker"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "c7f85435c0122f86365b6db767a93f142c701df2",
+          "message": "SMART scopes: `_list` needs search on every List (#1593)",
+          "timestamp": "2026-12-09T16:13:55-06:00",
+          "tree_id": "c5790f7c4ae257f77053045b981696806f5536bf",
+          "url": "https://github.com/HasteHealth/HasteHealth/commit/c7f85435c0122f86365b6db767a93f142c701df2"
+        },
+        "date": 1796857142470,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "hl7v2::simple message",
+            "value": 39409,
+            "range": "± 230",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "hl7v2::simple message round trip",
+            "value": 39164,
+            "range": "± 236",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhir-search::decimal_range/45",
+            "value": 19,
+            "range": "± 0",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhir-search::decimal_range/45.123",
+            "value": 29,
+            "range": "± 0",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhir-search::decimal_range/-0.000123",
+            "value": 33,
+            "range": "± 0",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhir-search::decimal_range/123456789.5",
+            "value": 36,
+            "range": "± 1",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhir-search::decimal_range/1e2",
+            "value": 21,
+            "range": "± 0",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhir-search::decimal_range/1.5E-3",
+            "value": 30,
+            "range": "± 0",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhir-profiling::validate_vital_signs_1_categories",
+            "value": 1619,
+            "range": "± 51",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhir-profiling::validate_vital_signs_50_categories",
+            "value": 8888,
+            "range": "± 65",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhir-profiling::validate_vital_signs_200_categories",
+            "value": 29696,
+            "range": "± 250",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhir-profiling::corpus_us-core-7",
+            "value": 620786,
+            "range": "± 8632",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhir-profiling::corpus_carin-bb",
+            "value": 762745,
+            "range": "± 11672",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhir-search::index_conversion/synthea_patient",
+            "value": 31763,
+            "range": "± 481",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhir-search::index_conversion/observation",
+            "value": 58731,
+            "range": "± 482",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhir-search::index_conversion/encounter",
+            "value": 39740,
+            "range": "± 236",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhir-search::index_conversion_pruned/synthea_patient",
+            "value": 20971,
+            "range": "± 170",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhir-search::index_conversion_pruned/observation",
+            "value": 23660,
+            "range": "± 219",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhir-search::index_conversion_pruned/encounter",
+            "value": 11582,
+            "range": "± 71",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "deidentify::transform/observation",
+            "value": 2648,
+            "range": "± 54",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "deidentify::transform/observation_traced",
+            "value": 5534,
+            "range": "± 130",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "deidentify::transform/patient",
+            "value": 7962,
+            "range": "± 580",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "deidentify::transform/record",
+            "value": 3793719,
+            "range": "± 23772",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "deidentify::compile",
+            "value": 2099434,
+            "range": "± 24198",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhir-model::datetime_parse/date year",
+            "value": 238,
+            "range": "± 4",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhir-model::datetime_parse/date month",
+            "value": 278,
+            "range": "± 2",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhir-model::datetime_parse/date day",
+            "value": 310,
+            "range": "± 2",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhir-model::datetime_parse/dateTime day",
+            "value": 354,
+            "range": "± 5",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhir-model::datetime_parse/dateTime full",
+            "value": 586,
+            "range": "± 8",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhir-model::datetime_parse/instant",
+            "value": 93,
+            "range": "± 1",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhir-model::datetime_parse/time",
+            "value": 198,
+            "range": "± 1",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhir-model::datetime_render/date year",
+            "value": 33,
+            "range": "± 0",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhir-model::datetime_render/dateTime day",
+            "value": 89,
+            "range": "± 0",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhir-terminology::expand_synthetic_1000",
+            "value": 345827,
+            "range": "± 29728",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhir-terminology::expand_synthetic_10000",
+            "value": 5433978,
+            "range": "± 374488",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhirpath::index_synthea_patient",
+            "value": 10326,
+            "range": "± 284",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhirpath::fp_performance_simple",
+            "value": 385,
+            "range": "± 4",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhirpath::parser_test_performance",
+            "value": 1437,
+            "range": "± 21",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhirpath::parser_test_complex",
+            "value": 644,
+            "range": "± 11",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhirpath::parser_test_simple",
+            "value": 201,
+            "range": "± 5",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhir-model::raw_json_complex_patient",
+            "value": 14738,
+            "range": "± 327",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhir-model::raw_json_complex_patient_serde",
+            "value": 11490,
+            "range": "± 83",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhir-model::raw_json_complex_patient_serde serialize",
+            "value": 3497,
+            "range": "± 28",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhir-model::hl7_general_patient_example_serde",
+            "value": 18362,
+            "range": "± 230",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhir-model::hl7_general_patient_example_serialize_serde",
+            "value": 4717,
+            "range": "± 43",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhir-model::complex_patient_serde deserialize",
+            "value": 11158,
+            "range": "± 52",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhir-model::complex_patient_serde serialize",
+            "value": 3575,
+            "range": "± 15",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhir-model::synthia_transaction_bundle_serde",
+            "value": 12480561,
+            "range": "± 287687",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "fhir-model::synthia_transaction_bundle_serde serialize",
+            "value": 1991693,
+            "range": "± 55696",
             "unit": "ns/iter"
           }
         ]
