@@ -49,18 +49,21 @@ fn get_attribute_fhir_type(attrs: &[Attribute]) -> Option<String> {
     })
 }
 
+/// The name a field goes by: its `rename_field`, or else its identifier.
+/// `fields` lists it and `get_field` and `get_field_mut` answer to it, so every
+/// name a value lists is one it can be asked for.
+fn field_name(field: &Field) -> String {
+    get_attribute_rename(&field.attrs).unwrap_or_else(|| field.ident.as_ref().unwrap().to_string())
+}
+
 fn expand_struct(input: &DeriveInput, data: &syn::DataStruct) -> TokenStream {
     let fhir_type = get_attribute_fhir_type(&input.attrs);
-    let all_fields = data
-        .fields
-        .iter()
-        .map(|field| field.ident.as_ref().unwrap().to_string());
+    let all_fields = data.fields.iter().map(field_name);
 
     let name = &input.ident;
 
     let accessors = data.fields.iter().map(|field| {
-        let renamed = get_attribute_rename(&field.attrs);
-        let name = renamed.unwrap_or_else(|| field.ident.as_ref().unwrap().to_string());
+        let name = field_name(field);
 
         let accessor = field.ident.clone().unwrap();
 
@@ -80,8 +83,7 @@ fn expand_struct(input: &DeriveInput, data: &syn::DataStruct) -> TokenStream {
     });
 
     let mutable_accessor = data.fields.iter().map(|field| {
-        let renamed = get_attribute_rename(&field.attrs);
-        let name = renamed.unwrap_or_else(|| field.ident.as_ref().unwrap().to_string());
+        let name = field_name(field);
 
         let accessor = field.ident.clone().unwrap();
 

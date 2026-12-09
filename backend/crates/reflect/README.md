@@ -40,7 +40,7 @@ let second = given.get_index(1).and_then(|v| v.as_any().downcast_ref::<String>()
 assert_eq!(second, Some(&"A.".to_string()));
 ```
 
-`#[fhir_type = "..."]` sets what `fhir_type()` returns and `#[rename_field = "..."]` sets the name `get_field` answers to when the Rust field cannot carry it (`use_` for `use`). On an enum whose variants each wrap one value, such as a `Resource` or a `value[x]` choice, the derive delegates every method to the active variant.
+`#[fhir_type = "..."]` sets what `fhir_type()` returns and `#[rename_field = "..."]` sets the name `fields` lists a field by and `get_field` answers to when the Rust field cannot carry it (`use_` for `use`). On an enum whose variants each wrap one value, such as a `Resource` or a `value[x]` choice, the derive delegates every method to the active variant.
 
 ## Features
 

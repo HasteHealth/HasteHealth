@@ -123,3 +123,40 @@ pub fn fhir_to_liquid(value: &dyn MetaValue) -> Value {
     }
     Value::Object(obj)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use haste_fhir_model::r4::generated::types::{FHIRUri, Reference};
+    use liquid_core::ValueView;
+
+    /// `Reference.type` is the Rust field `type_`: the object has it under the
+    /// element's name, as it has every other element.
+    #[test]
+    fn an_object_has_the_elements_rust_names_otherwise() {
+        let reference = Reference {
+            type_: Some(Box::new(FHIRUri {
+                value: Some("Patient".to_string()),
+                ..Default::default()
+            })),
+            reference: Some(Box::new(FHIRString {
+                value: Some("Patient/1".to_string()),
+                ..Default::default()
+            })),
+            ..Default::default()
+        };
+
+        let Value::Object(object) = fhir_to_liquid(&reference) else {
+            panic!("a complex value converts to an object");
+        };
+        let mut keys = object.keys().map(ToString::to_string).collect::<Vec<_>>();
+        keys.sort();
+        assert_eq!(keys, vec!["reference", "type"]);
+        assert_eq!(
+            object["type"].to_kstr().as_str(),
+            Value::Array(vec![Value::scalar("Patient")])
+                .to_kstr()
+                .as_str()
+        );
+    }
+}
