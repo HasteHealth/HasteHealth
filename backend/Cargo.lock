@@ -2870,6 +2870,7 @@ version = "0.131.2"
 dependencies = [
  "argon2",
  "chrono",
+ "criterion",
  "haste-fhir-client",
  "haste-fhir-model",
  "haste-fhir-operation-error",
