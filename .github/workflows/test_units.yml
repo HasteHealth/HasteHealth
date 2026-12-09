@@ -123,6 +123,121 @@ jobs:
           workspaces: "./backend -> target"
           save-if: ${{ github.ref == 'refs/heads/main' }}
 
+      - name: Restore the V8 library the cache leaves out
+        run: bash .github/scripts/rusty_v8_cache.sh backend/target/debug
+
       - name: Unit tests
         run: cargo test --locked --verbose --workspace
         working-directory: ./backend
+
+  # Line coverage of the unit tests, for SonarQube (sonar_scan_main.yml and
+  # sonar_scan_pr_analyze.yml read the coverage artifact). A job of its own:
+  # cargo-llvm-cov leaves out doc tests on stable Rust, so unit-tests above
+  # stays the job that runs every test. Coverage from the E2E suites is not
+  # collected.
+  coverage:
+    services:
+      postgres:
+        image: mirror.gcr.io/library/postgres:18.1
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+        env:
+          POSTGRES_DB: haste_health
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/haste_health
+      SQLX_OFFLINE: true
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: dtolnay/rust-toolchain@7e38f4b43b4db5c8dd498af069a4f6196df1d067 # master
+        with:
+          toolchain: stable
+
+      # backend/rust-toolchain.toml picks the toolchain; add the component to it.
+      - name: Install llvm-tools
+        run: rustup component add llvm-tools-preview
+        working-directory: ./backend
+
+      - uses: taiki-e/install-action@83ac0ad63c0167e6f06796fab0fce28db1bf3db0 # v2.87.22
+        with:
+          tool: cargo-llvm-cov
+
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
+        with:
+          prefix-key: "v1-key"
+          workspaces: "./backend -> target"
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      # cargo-llvm-cov builds into target/llvm-cov-target.
+      - name: Restore the V8 library the cache leaves out
+        run: bash .github/scripts/rusty_v8_cache.sh backend/target/llvm-cov-target/debug
+
+      # SonarQube matches report paths against the files it analyzes, from the
+      # repository root.
+      - name: Unit tests with coverage
+        working-directory: ./backend
+        run: |
+          mkdir -p ../coverage
+          cargo llvm-cov --locked --workspace --lcov --output-path ../coverage/rust.lcov
+          sed -i "s|^SF:$GITHUB_WORKSPACE/|SF:|" ../coverage/rust.lcov
+
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: coverage
+          path: coverage/rust.lcov
+          retention-days: 3
+
+  # The source and pull request details sonar_scan_pr_analyze.yml analyzes once
+  # this workflow completes. It runs with SONAR_TOKEN in the base repository's
+  # context, so a fork's pull request is analyzed without its code ever
+  # running with that secret.
+  sonar-inputs:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Write PR metadata
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          PR_BASE_REF: ${{ github.event.pull_request.base.ref }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/pr-metadata"
+          jq -n \
+            --arg number "$PR_NUMBER" \
+            --arg headSha "$PR_HEAD_SHA" \
+            --arg headRef "$PR_HEAD_REF" \
+            --arg baseRef "$PR_BASE_REF" \
+            '{number: ($number | tonumber), headSha: $headSha, headRef: $headRef, baseRef: $baseRef}' \
+            > "$RUNNER_TEMP/pr-metadata/pr.json"
+
+      - name: Upload source
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: sonar-source
+          path: .
+          include-hidden-files: true
+          retention-days: 1
+
+      - name: Upload PR metadata
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: pr-metadata
+          path: ${{ runner.temp }}/pr-metadata/pr.json
+          retention-days: 1
