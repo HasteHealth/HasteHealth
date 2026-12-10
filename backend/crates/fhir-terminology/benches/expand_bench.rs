@@ -1,11 +1,11 @@
-use criterion::{Criterion, criterion_group, criterion_main};
+use criterion::{BatchSize, Criterion, criterion_group, criterion_main};
 use haste_fhir_client::canonical_resolver::CanonicalResolver;
 use haste_fhir_generated_ops::generated::ValueSetExpand;
 use haste_fhir_model::r4::generated::{
     resources::{
         CodeSystem, CodeSystemConcept, CodeSystemConceptProperty,
         CodeSystemConceptPropertyValueTypeChoice, Resource, ResourceType, ValueSet,
-        ValueSetCompose, ValueSetComposeInclude,
+        ValueSetCompose, ValueSetComposeInclude, ValueSetComposeIncludeConcept,
     },
     terminology::CodesystemContentMode,
     types::{FHIRCode, FHIRString, FHIRUri},
@@ -97,6 +97,33 @@ fn synthetic(n: usize) -> R {
     )
 }
 
+/// A value set that lists `n` concepts inline (`compose.include.concept`).
+fn inline(n: usize) -> R {
+    let concept = (0..n)
+        .map(|i| ValueSetComposeIncludeConcept {
+            code: Box::new(FHIRCode {
+                value: Some(format!("code-{i}")),
+                ..Default::default()
+            }),
+            display: Some(Box::new(string(format!("Display {i}")))),
+            ..Default::default()
+        })
+        .collect();
+    let value_set = Arc::new(Resource::ValueSet(ValueSet {
+        url: Some(Box::new(uri("http://x/vs"))),
+        compose: Some(ValueSetCompose {
+            include: vec![ValueSetComposeInclude {
+                system: Some(Box::new(uri("http://x/cs"))),
+                concept: Some(concept),
+                ..Default::default()
+            }],
+            ..Default::default()
+        }),
+        ..Default::default()
+    }));
+    R(value_set.clone(), value_set)
+}
+
 fn count(concepts: &[CodeSystemConcept]) -> usize {
     concepts
         .iter()
@@ -156,6 +183,7 @@ fn bench(c: &mut Criterion) {
         .into_iter()
         .map(|n| (format!("synthetic_{n}"), synthetic(n)))
         .collect();
+    cases.push(("inline_10000".to_string(), inline(10000)));
     if let Ok(paths) = std::env::var("HASTE_TERMINOLOGY_CODESYSTEMS") {
         cases.extend(paths.split(':').filter(|p| !p.is_empty()).map(real));
     }
@@ -170,6 +198,26 @@ fn bench(c: &mut Criterion) {
         eprintln!("{name}: top-level contains={contains}");
         c.bench_function(&format!("expand_{name}"), |b| {
             b.iter(|| rt.block_on(t.expand(r.clone(), input())).unwrap());
+        });
+    }
+    // The value set handed over in the input, as `ValueSet/{id}/$expand` does.
+    for (name, r) in [
+        ("passed_synthetic_10000", synthetic(10000)),
+        ("passed_inline_10000", inline(10000)),
+    ] {
+        let Resource::ValueSet(value_set) = &*r.1 else {
+            unreachable!()
+        };
+        c.bench_function(&format!("expand_{name}"), |b| {
+            b.iter_batched(
+                || ValueSetExpand::Input {
+                    url: None,
+                    valueSet: Some(value_set.clone()),
+                    ..input()
+                },
+                |input| rt.block_on(t.expand(r.clone(), input)).unwrap(),
+                BatchSize::LargeInput,
+            );
         });
     }
 }

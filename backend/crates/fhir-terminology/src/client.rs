@@ -14,7 +14,7 @@ use haste_fhir_model::r4::{
     },
 };
 use haste_fhir_operation_error::OperationOutcomeError;
-use std::{borrow::Cow, pin::Pin, sync::Arc};
+use std::{pin::Pin, sync::Arc};
 
 /// Bounds on one expansion. Value sets include each other by canonical, so
 /// nothing else bounds how deep or how wide an expansion gets. One that would
@@ -166,11 +166,13 @@ fn are_codes_inline(include: &ValueSetComposeInclude) -> bool {
     include.concept.is_some()
 }
 
-fn codes_inline_to_expansion(include: &ValueSetComposeInclude) -> Vec<ValueSetExpansionContains> {
+fn codes_inline_to_expansion(
+    include: &ValueSetComposeInclude,
+) -> impl Iterator<Item = ValueSetExpansionContains> {
     include
         .concept
-        .as_ref()
-        .map_or(Cow::Owned(vec![]), Cow::Borrowed)
+        .as_deref()
+        .unwrap_or_default()
         .iter()
         .map(|c| ValueSetExpansionContains {
             system: include.system.clone(),
@@ -178,7 +180,6 @@ fn codes_inline_to_expansion(include: &ValueSetComposeInclude) -> Vec<ValueSetEx
             display: c.display.clone(),
             ..Default::default()
         })
-        .collect()
 }
 
 async fn resolve_codesystem<Resolver: CanonicalResolver>(
@@ -221,50 +222,49 @@ fn count_concepts(concepts: &[CodeSystemConcept]) -> usize {
         .sum()
 }
 
-fn code_system_concept_to_valueset_expansion(
+/// Copies only what the expansion keeps, so a concept's definition and
+/// properties are never cloned.
+fn concept_to_contains(
     url: Option<&str>,
     version: Option<&str>,
-    codesystem_concept: &[CodeSystemConcept],
-) -> Vec<ValueSetExpansionContains> {
-    // Borrows the concepts and copies only what the expansion keeps, so a
-    // concept's definition and properties are never cloned.
-    codesystem_concept
-        .iter()
-        .map(|c| ValueSetExpansionContains {
-            system: url.map(|url| {
-                Box::new(FHIRUri {
-                    value: Some(url.to_string()),
-                    ..Default::default()
+    c: &CodeSystemConcept,
+) -> ValueSetExpansionContains {
+    ValueSetExpansionContains {
+        system: url.map(|url| {
+            Box::new(FHIRUri {
+                value: Some(url.to_string()),
+                ..Default::default()
+            })
+        }),
+        version: version.map(|v| {
+            Box::new(FHIRString {
+                value: Some(v.to_string()),
+                ..Default::default()
+            })
+        }),
+        code: Some(c.code.clone()),
+        display: c.display.clone(),
+        designation: c.designation.as_ref().map(|designations| {
+            designations
+                .iter()
+                .map(|d| ValueSetComposeIncludeConceptDesignation {
+                    id: d.id.clone(),
+                    extension: d.extension.clone(),
+                    modifierExtension: d.modifierExtension.clone(),
+                    language: d.language.clone(),
+                    use_: d.use_.clone(),
+                    value: d.value.clone(),
                 })
-            }),
-            version: version.map(|v| {
-                Box::new(FHIRString {
-                    value: Some(v.to_string()),
-                    ..Default::default()
-                })
-            }),
-            code: Some(c.code.clone()),
-            display: c.display.clone(),
-            designation: c.designation.as_ref().map(|designations| {
-                designations
-                    .iter()
-                    .map(|d| ValueSetComposeIncludeConceptDesignation {
-                        id: d.id.clone(),
-                        extension: d.extension.clone(),
-                        modifierExtension: d.modifierExtension.clone(),
-                        language: d.language.clone(),
-                        use_: d.use_.clone(),
-                        value: d.value.clone(),
-                    })
-                    .collect::<Vec<_>>()
-            }),
-            contains: c
-                .concept
-                .as_deref()
-                .map(|concepts| code_system_concept_to_valueset_expansion(url, version, concepts)),
-            ..Default::default()
-        })
-        .collect()
+                .collect::<Vec<_>>()
+        }),
+        contains: c.concept.as_deref().map(|concepts| {
+            concepts
+                .iter()
+                .map(|c| concept_to_contains(url, version, c))
+                .collect()
+        }),
+        ..Default::default()
+    }
 }
 
 async fn get_valueset_expansion_contains<
@@ -273,21 +273,23 @@ async fn get_valueset_expansion_contains<
     canonical_resolution: Resolver,
     include: &ValueSetComposeInclude,
     state: &mut ExpansionState,
-) -> Result<Vec<ValueSetExpansionContains>, OperationOutcomeError> {
+    contains: &mut Vec<ValueSetExpansionContains>,
+) -> Result<(), OperationOutcomeError> {
     if are_codes_inline(include) {
         state.add_concepts(include.concept.as_ref().map_or(0, Vec::len))?;
-        Ok(codes_inline_to_expansion(include))
+        contains.extend(codes_inline_to_expansion(include));
     } else if let Some(valueset_uris) = include.valueSet.as_ref() {
-        let mut contains = vec![];
         for valueset_uri in valueset_uris {
             if let Some(valueset_uri) = valueset_uri.value.as_ref() {
-                contains.extend(
-                    expand_included_valueset(canonical_resolution.clone(), valueset_uri, state)
-                        .await?,
-                );
+                expand_included_valueset(
+                    canonical_resolution.clone(),
+                    valueset_uri,
+                    state,
+                    contains,
+                )
+                .await?;
             }
         }
-        Ok(contains)
     } else if let Some(system) = include.system.as_ref()
         && let Some(uri) = system.value.as_ref()
         && let Some(resource) =
@@ -296,37 +298,36 @@ async fn get_valueset_expansion_contains<
     {
         let concepts = get_concepts(code_system)?;
         state.add_concepts(count_concepts(concepts))?;
-        Ok(code_system_concept_to_valueset_expansion(
-            code_system
-                .url
-                .as_ref()
-                .and_then(|url| url.value.as_deref()),
-            code_system
-                .version
-                .as_ref()
-                .and_then(|version| version.value.as_deref()),
-            concepts,
-        ))
-    } else {
-        Ok(vec![])
+        let url = code_system
+            .url
+            .as_ref()
+            .and_then(|url| url.value.as_deref());
+        let version = code_system
+            .version
+            .as_ref()
+            .and_then(|version| version.value.as_deref());
+        contains.extend(
+            concepts
+                .iter()
+                .map(|c| concept_to_contains(url, version, c)),
+        );
     }
+    Ok(())
 }
 
 async fn get_valueset_expansion<Resolver: CanonicalResolver + Sync + Send + Clone + 'static>(
     canonical_resolution: Resolver,
     value_set: &ValueSet,
     state: &mut ExpansionState,
-) -> Result<Vec<ValueSetExpansionContains>, OperationOutcomeError> {
-    let mut result = Vec::new();
+    contains: &mut Vec<ValueSetExpansionContains>,
+) -> Result<(), OperationOutcomeError> {
     if let Some(compose) = value_set.compose.as_ref() {
         for include in &compose.include {
-            result.extend(
-                get_valueset_expansion_contains(canonical_resolution.clone(), include, state)
-                    .await?,
-            );
+            get_valueset_expansion_contains(canonical_resolution.clone(), include, state, contains)
+                .await?;
         }
     }
-    Ok(result)
+    Ok(())
 }
 
 fn valueset_not_resolved() -> OperationOutcomeError {
@@ -342,13 +343,8 @@ fn expand_included_valueset<'a, Resolver: CanonicalResolver + Sync + Send + Clon
     canonical_resolution: Resolver,
     canonical: &'a str,
     state: &'a mut ExpansionState,
-) -> Pin<
-    Box<
-        dyn Future<Output = Result<Vec<ValueSetExpansionContains>, OperationOutcomeError>>
-            + Send
-            + 'a,
-    >,
-> {
+    contains: &'a mut Vec<ValueSetExpansionContains>,
+) -> Pin<Box<dyn Future<Output = Result<(), OperationOutcomeError>> + Send + 'a>> {
     Box::pin(async move {
         state.enter(canonical)?;
 
@@ -358,10 +354,10 @@ fn expand_included_valueset<'a, Resolver: CanonicalResolver + Sync + Send + Clon
         let Some(Resource::ValueSet(value_set)) = resolved.as_deref() else {
             return Err(valueset_not_resolved());
         };
-        let contains = get_valueset_expansion(canonical_resolution, value_set, state).await?;
+        get_valueset_expansion(canonical_resolution, value_set, state, contains).await?;
 
         state.leave();
-        Ok(contains)
+        Ok(())
     })
 }
 
@@ -380,8 +376,18 @@ async fn expand_valueset<Resolver: CanonicalResolver + Sync + Send + Clone + 'st
             value_set.url.as_ref().and_then(|url| url.value.clone()),
         );
 
-        let contains = get_valueset_expansion(canonical_resolution, value_set, &mut state).await?;
-        let mut expanded_valueset = value_set.clone();
+        let mut contains = Vec::new();
+        get_valueset_expansion(canonical_resolution, value_set, &mut state, &mut contains).await?;
+        // A value set handed over in the input is held by no one else, so it
+        // becomes the output as is; a resolved one is shared and is copied.
+        let mut expanded_valueset = match Arc::try_unwrap(resource) {
+            Ok(Resource::ValueSet(value_set)) => value_set,
+            Ok(_) => return Err(valueset_not_resolved()),
+            Err(shared) => match &*shared {
+                Resource::ValueSet(value_set) => value_set.clone(),
+                _ => return Err(valueset_not_resolved()),
+            },
+        };
 
         expanded_valueset.expansion = Some(ValueSetExpansion {
             contains: Some(contains),
@@ -1101,6 +1107,78 @@ mod tests {
         assert_too_costly(
             expand_within(limits, codes(&["a", "b", "c"]), inline).await,
             "ValueSet expands to more than 2 concepts",
+        );
+    }
+
+    async fn expanded_codes(resolver: Canonicals, input: ValueSetExpand::Input) -> Vec<String> {
+        FHIRCanonicalTerminology::new()
+            .expand(resolver, input)
+            .await
+            .unwrap()
+            .return_
+            .expansion
+            .unwrap()
+            .contains
+            .unwrap()
+            .iter()
+            .map(|c| c.code.as_ref().and_then(|c| c.value.clone()).unwrap())
+            .collect()
+    }
+
+    #[tokio::test]
+    async fn expands_a_value_set_passed_in_like_the_same_one_resolved_by_url() {
+        let url = "http://example.org/vs/inline";
+        let resource = value_set(url, vec![include_codes(&["a", "b"])]);
+        let Resource::ValueSet(passed) = resource.clone() else {
+            unreachable!()
+        };
+
+        let resolved = FHIRCanonicalTerminology::new()
+            .expand(Canonicals::new(vec![resource]), input_for(url))
+            .await
+            .unwrap()
+            .return_;
+        let by_value = FHIRCanonicalTerminology::new()
+            .expand(
+                Canonicals::default(),
+                ValueSetExpand::Input {
+                    url: None,
+                    valueSet: Some(passed),
+                    ..input()
+                },
+            )
+            .await
+            .unwrap()
+            .return_;
+
+        let json = |mut vs: ValueSet| {
+            *vs.expansion.as_mut().unwrap().timestamp = FHIRDateTime::default();
+            serde_json::to_string(&vs).unwrap()
+        };
+        assert_eq!(json(by_value), json(resolved));
+    }
+
+    #[tokio::test]
+    async fn keeps_entries_in_include_order() {
+        let url = "http://example.org/vs/ordered";
+        let resolver = Canonicals::new(vec![
+            value_set(
+                url,
+                vec![
+                    include_codes(&["a", "b"]),
+                    include_value_sets(&["http://example.org/vs/inner"]),
+                    include_codes(&["e"]),
+                ],
+            ),
+            value_set(
+                "http://example.org/vs/inner",
+                vec![include_codes(&["c", "d"])],
+            ),
+        ]);
+
+        assert_eq!(
+            expanded_codes(resolver, input_for(url)).await,
+            ["a", "b", "c", "d", "e"]
         );
     }
 }
