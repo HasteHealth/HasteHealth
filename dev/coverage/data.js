@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796868123482,
+  "lastUpdate": 1796869163328,
   "repoUrl": "https://github.com/HasteHealth/HasteHealth",
   "entries": {
     "Coverage": [
@@ -570,6 +570,36 @@ window.BENCHMARK_DATA = {
             "value": 46.4,
             "unit": "%",
             "extra": "35769 of 77007 lines"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "ralph@haste.health",
+            "name": "RP",
+            "username": "confused-moniker"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "902c32bb260bbaa478980cb20eeee49555c88137",
+          "message": "OAuth: a stored consent stays within the client's scopes as they are now (#1602)",
+          "timestamp": "2026-12-09T20:06:54-06:00",
+          "tree_id": "0897bde31c3f97a2e5aa81eaecf034ccd461eef8",
+          "url": "https://github.com/HasteHealth/HasteHealth/commit/902c32bb260bbaa478980cb20eeee49555c88137"
+        },
+        "date": 1796869161774,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "Unit test line coverage",
+            "value": 46.5,
+            "unit": "%",
+            "extra": "35839 of 77053 lines"
           }
         ]
       }
