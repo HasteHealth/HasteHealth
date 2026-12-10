@@ -6,7 +6,7 @@ use tokio::sync::Mutex;
 
 use crate::Repository;
 
-pub use pending::PendingRows;
+pub use pending::{MAX_ROWS_PER_INSERT, PendingRows};
 pub use version_cache::VersionCache;
 
 mod async_job;
