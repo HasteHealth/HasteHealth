@@ -39,7 +39,7 @@ use std::collections::HashMap;
 use std::net::SocketAddr;
 use std::sync::Arc;
 use std::time::Duration;
-use tokio::io::AsyncWriteExt;
+use tokio::io::{AsyncWriteExt, BufReader};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::{Mutex, Semaphore};
 
@@ -92,7 +92,9 @@ pub(crate) enum HL7v2Commands {
 
 /// Settings a connection task needs, resolved once at startup.
 struct ReceiverConfig {
-    template_dir: String,
+    /// The compiled templates of `--template-dir`, shared by every message. A
+    /// template changed on disk takes effect when the receiver restarts.
+    environment: haste_fhir_converter::TemplateEnvironment<'static>,
     main_template: String,
     idle_timeout: Duration,
     read_timeout: Duration,
@@ -159,7 +161,7 @@ pub(crate) async fn run(
             })?;
 
             let config = Arc::new(ReceiverConfig {
-                template_dir: template_dir.clone(),
+                environment,
                 main_template: main.clone(),
                 idle_timeout: Duration::from_secs(*idle_timeout_secs),
                 read_timeout: Duration::from_secs(*read_timeout_secs),
@@ -303,7 +305,7 @@ async fn shutdown_signal() {
 
 /// Serves one sender until it disconnects, idles out, or breaks framing.
 async fn handle_connection<Client>(
-    mut stream: TcpStream,
+    stream: TcpStream,
     peer: SocketAddr,
     fhir_client: Arc<Client>,
     config: Arc<ReceiverConfig>,
@@ -315,6 +317,12 @@ async fn handle_connection<Client>(
     if let Err(e) = stream.set_nodelay(true) {
         tracing::debug!(%peer, "Could not disable Nagle: {e}");
     }
+
+    // `read_frame` takes a byte at a time, which on the socket itself is a
+    // read syscall per byte. The buffer lasts as long as the connection: what
+    // it holds past the end of one frame is the start of the next. Writes go
+    // straight through it to the socket.
+    let mut stream = BufReader::new(stream);
 
     tracing::debug!(%peer, "MLLP connection opened");
     let mut handled: u64 = 0;
@@ -421,11 +429,9 @@ where
         Err(e) => return MessageOutcome::rejected(format!("Could not parse the message: {e}")),
     };
 
-    // Rebuilt per message rather than shared: minijinja's `Template` borrows
-    // its `Environment`, which cannot be held across an await point in a
-    // `'static` task. Startup already proved the template compiles.
-    let environment = haste_fhir_converter::create_environment(Some(&config.template_dir));
-    let Ok(template) = environment.get_template(&config.main_template) else {
+    // The environment built at startup, which already proved the template
+    // compiles.
+    let Ok(template) = config.environment.get_template(&config.main_template) else {
         return MessageOutcome::errored(format!(
             "Conversion template '{}' is no longer available",
             config.main_template
@@ -558,6 +564,8 @@ async fn send_message(
         )
     })?;
 
+    // Buffered so that the acknowledgement is not read a syscall per byte.
+    let mut stream = BufReader::new(stream);
     let frame = tokio::time::timeout(timeout, read_frame(&mut stream))
         .await
         .map_err(|_| {

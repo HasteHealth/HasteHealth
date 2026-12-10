@@ -86,14 +86,34 @@ where
     })
 }
 
+/// How a check made on the pool has to count.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Count {
+    /// One statement on the pool, which is its own transaction: one round
+    /// trip, and the key's lock is released when the statement ends on the
+    /// server. It runs at the database's default isolation level. At READ
+    /// COMMITTED, the Postgres default, it counts as exactly as
+    /// [`Count::Exact`]; above it the function reads with a snapshot taken
+    /// before it waited for the lock.
+    Approximate,
+    /// A READ COMMITTED transaction around the statement, whatever the
+    /// database's default level: three round trips.
+    Exact,
+}
+
 async fn check_rate_limit_remote(
     pg: PGConnection,
     rate_key: &str,
     max: i32,
     points: i32,
     window_in_seconds: i32,
+    count: Count,
 ) -> Result<RemoteCheck, String> {
     match &pg {
+        PGConnection::Pool(pool, _) if count == Count::Approximate => {
+            check_rate_limit_remote_with_executor(pool, rate_key, max, points, window_in_seconds)
+                .await
+        }
         PGConnection::Pool(_pool, _) => {
             let tx = create_transaction(&pg, false)
                 .await
@@ -151,6 +171,7 @@ async fn check_rate_limit(
                 max,
                 points,
                 window_in_seconds,
+                Count::Approximate,
             )
             .await
             {
@@ -176,9 +197,16 @@ async fn check_rate_limit(
             Ok(current_score)
         }
     } else {
-        let remote = check_rate_limit_remote(connection, rate_key, max, points, window_in_seconds)
-            .await
-            .map_err(RateLimitError::Error)?;
+        let remote = check_rate_limit_remote(
+            connection,
+            rate_key,
+            max,
+            points,
+            window_in_seconds,
+            Count::Approximate,
+        )
+        .await
+        .map_err(RateLimitError::Error)?;
 
         MEMORY.insert(rate_key.to_string(), remote.state).await;
 
@@ -189,6 +217,9 @@ async fn check_rate_limit(
 impl RateLimit for PGConnection {
     /// Returns the current points after the operation.
     /// Note use of box and pin so can satisfy dynamic dispatch requirements.
+    ///
+    /// Answers from `MEMORY` when it can, so the count is approximate under a
+    /// burst; what it asks Postgres is one statement (`Count::Approximate`).
     fn check<'a>(
         &'a self,
         rate_key: &'a str,
@@ -210,7 +241,7 @@ impl RateLimit for PGConnection {
     /// concurrent callers are counted one at a time with no lost increments.
     /// The in-memory cache is what makes [`RateLimit::check`] fast but
     /// imprecise under a burst; this trades that for an exact count on every
-    /// call.
+    /// call, in a READ COMMITTED transaction of its own (`Count::Exact`).
     fn check_uncached<'a>(
         &'a self,
         rate_key: &'a str,
@@ -221,10 +252,17 @@ impl RateLimit for PGConnection {
     {
         let connection = self.clone();
         Box::pin(async move {
-            check_rate_limit_remote(connection, rate_key, max, points, window_in_seconds)
-                .await
-                .map_err(RateLimitError::Error)?
-                .into_result()
+            check_rate_limit_remote(
+                connection,
+                rate_key,
+                max,
+                points,
+                window_in_seconds,
+                Count::Exact,
+            )
+            .await
+            .map_err(RateLimitError::Error)?
+            .into_result()
         })
     }
 }

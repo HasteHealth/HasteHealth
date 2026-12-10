@@ -229,6 +229,26 @@ pub enum InsertableIndex {
     DynamicParameters(Vec<DynamicParameterEntry>),
 }
 
+impl InsertableIndex {
+    /// Whether the parameter evaluated to no value at all.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        match self {
+            InsertableIndex::Meta(_) => false,
+            InsertableIndex::String(values)
+            | InsertableIndex::URI(values)
+            | InsertableIndex::Composite(values)
+            | InsertableIndex::Special(values) => values.is_empty(),
+            InsertableIndex::Number(values) => values.is_empty(),
+            InsertableIndex::Token(values) => values.is_empty(),
+            InsertableIndex::Date(values) => values.is_empty(),
+            InsertableIndex::Reference(values) => values.is_empty(),
+            InsertableIndex::Quantity(values) => values.is_empty(),
+            InsertableIndex::DynamicParameters(values) => values.is_empty(),
+        }
+    }
+}
+
 #[derive(OperationOutcomeError, Debug)]
 pub enum InsertableIndexError {
     #[fatal(
