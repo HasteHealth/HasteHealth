@@ -543,8 +543,8 @@ fn prebuilt_code_traits() -> TokenStream {
         impl<VS: ValueSetDef> Eq for BoundCode<VS> {}
 
         impl<VS: ValueSetDef> MetaValue for BoundCode<VS> {
-            fn fields(&self) -> Vec<&'static str> {
-                vec!["value", "id", "extension"]
+            fn fields(&self) -> &'static [&'static str] {
+                &["value", "id", "extension"]
             }
 
             fn get_field<'a>(&'a self, field: &str) -> Option<&'a dyn MetaValue> {
@@ -584,6 +584,10 @@ fn prebuilt_code_traits() -> TokenStream {
 
             fn flatten(&self) -> Vec<&dyn MetaValue> {
                 vec![self]
+            }
+
+            fn flatten_into<'a>(&'a self, out: &mut Vec<&'a dyn MetaValue>) {
+                out.push(self);
             }
 
             fn as_any(&self) -> &dyn Any {

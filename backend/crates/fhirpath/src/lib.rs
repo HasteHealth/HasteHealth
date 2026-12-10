@@ -5367,8 +5367,8 @@ mod tests {
     }
 
     impl MetaValue for Owner {
-        fn fields(&self) -> Vec<&'static str> {
-            vec![]
+        fn fields(&self) -> &'static [&'static str] {
+            &[]
         }
         fn get_field<'a>(&'a self, _field: &str) -> Option<&'a dyn MetaValue> {
             None
@@ -5384,6 +5384,10 @@ mod tests {
         }
         fn flatten(&self) -> Vec<&dyn MetaValue> {
             vec![self]
+        }
+
+        fn flatten_into<'a>(&'a self, out: &mut Vec<&'a dyn MetaValue>) {
+            out.push(self);
         }
         fn as_any(&self) -> &dyn std::any::Any {
             self
