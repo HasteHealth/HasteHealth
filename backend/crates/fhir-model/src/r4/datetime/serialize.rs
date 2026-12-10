@@ -18,7 +18,8 @@ impl serde::Serialize for DateTime {
     where
         S: serde::Serializer,
     {
-        self.to_string().serialize(serializer)
+        // Writes the `Display` text into the serializer, with no `String` between.
+        serializer.collect_str(self)
     }
 }
 
@@ -37,7 +38,7 @@ impl serde::Serialize for Date {
     where
         S: serde::Serializer,
     {
-        self.to_string().serialize(serializer)
+        serializer.collect_str(self)
     }
 }
 
@@ -46,7 +47,7 @@ impl serde::Serialize for Time {
     where
         S: serde::Serializer,
     {
-        self.to_string().serialize(serializer)
+        serializer.collect_str(self)
     }
 }
 
@@ -65,7 +66,7 @@ impl serde::Serialize for Instant {
     where
         S: serde::Serializer,
     {
-        self.to_string().serialize(serializer)
+        serializer.collect_str(self)
     }
 }
 
