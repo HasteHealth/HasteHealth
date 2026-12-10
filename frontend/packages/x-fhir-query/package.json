@@ -14,9 +14,9 @@
   },
   "description": "Haste Health X-FHIR-Query library for TypeScript. Provides an implementation of the X-FHIR-Query specification.",
   "devDependencies": {
-    "@babel/core": "^8.1.2",
-    "@babel/preset-env": "^8.0.7",
-    "@babel/preset-typescript": "^8.0.7",
+    "@babel/core": "^8.1.5",
+    "@babel/preset-env": "^8.1.5",
+    "@babel/preset-typescript": "^8.1.5",
     "@jest/globals": "^30.5.2",
     "@types/jest": "^30.0.0",
     "jest": "^30.5.2",

@@ -35,11 +35,11 @@
 		"@haste-health/codegen": "workspace:^",
 		"@haste-health/fhir-types": "workspace:^",
 		"@tailwindcss/postcss": "^4.3.5",
-		"autoprefixer": "^10.6.2",
-		"postcss": "^8.5.32",
+		"autoprefixer": "^10.7.1",
+		"postcss": "^8.5.34",
 		"tailwindcss": "^4.3.5",
 		"typescript": "~6.0.3",
-		"wrangler": "^4.161.0"
+		"wrangler": "^4.172.1"
 	},
 	"browserslist": {
 		"production": [

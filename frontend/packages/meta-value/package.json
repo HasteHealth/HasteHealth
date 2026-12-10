@@ -25,9 +25,9 @@
     "@haste-health/fhir-types": "workspace:^"
   },
   "devDependencies": {
-    "@babel/core": "^8.1.2",
-    "@babel/preset-env": "^8.0.7",
-    "@babel/preset-typescript": "^8.0.7",
+    "@babel/core": "^8.1.5",
+    "@babel/preset-env": "^8.1.5",
+    "@babel/preset-typescript": "^8.1.5",
     "@haste-health/artifacts": "workspace:^",
     "@haste-health/codegen": "workspace:^",
     "@haste-health/haste-health.fhir.r4.core": "workspace:^",
