@@ -95,7 +95,17 @@ With `backend = "elasticsearch"`:
 | `search.url`                             | `HASTE_SEARCH.url`                             | `http://localhost:9200` |
 | `search.username`                        | `HASTE_SEARCH.username`                        | `elastic`               |
 | `search.password`                        | `HASTE_SEARCH.password`                        | `elastic`               |
+| `search.ca_certificate`                  | `HASTE_SEARCH.ca_certificate`                  | unset                   |
+| `search.insecure_skip_tls_verify`        | `HASTE_SEARCH.insecure_skip_tls_verify`        | `false`                 |
 | `search.prune_removed_search_parameters` | `HASTE_SEARCH.prune_removed_search_parameters` | `false`                 |
+
+With an `https` `search.url` the cluster's certificate is checked against the
+system's certificate authorities and the host name in the URL, and the server
+does not start when the check fails. For a cluster signed by a private CA, set
+`search.ca_certificate` to a PEM file holding that CA's certificate.
+`search.insecure_skip_tls_verify = true` turns the check off, with a warning in
+the log at startup: it is for local development only, since the username and
+password then go to whatever answers at `search.url`.
 
 #### `[document_storage]`
 

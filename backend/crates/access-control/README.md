@@ -54,7 +54,8 @@ let policies = AssignedPolicies {
 let environment = PolicyEnvironment::new(
     tenant_id,
     project_id,
-    fhir_request, // haste_fhir_client::request::FHIRRequest
+    fhir_request,  // haste_fhir_client::request::FHIRRequest
+    Channel::Rest, // how the request reached the server, `%request.channel`
 );
 let context = PolicyContext::new(fhir_client, client_ctx, environment);
 let principal = Principal { user: user_id, ..Default::default() };

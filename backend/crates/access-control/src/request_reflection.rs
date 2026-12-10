@@ -50,6 +50,9 @@ impl RequestReflection {
     }
 }
 
+/// For this crate's tests, which mostly do not care how a request arrived.
+/// Anything else states the channel ([`RequestReflection::new`]).
+#[cfg(test)]
 impl From<FHIRRequest> for RequestReflection {
     fn from(request: FHIRRequest) -> Self {
         Self::new(request, Channel::Rest)

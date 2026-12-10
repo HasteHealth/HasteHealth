@@ -7,6 +7,7 @@ use crate::{
     },
 };
 use derivative::Derivative;
+use haste_access_control::request_reflection::Channel;
 use haste_document_storage::DocumentStorage;
 use haste_fhir_client::{
     FHIRClient,
@@ -128,6 +129,9 @@ pub struct ServerCTX<Client: FHIRClient<Arc<Self>, OperationOutcomeError>> {
     /// listed is not narrowed.
     #[derivative(Debug = "ignore")]
     pub rows: Arc<[haste_fhir_search::Rows]>,
+    /// How the request reached the server, `%request.channel` to an access
+    /// policy: REST unless the route that built the context says otherwise.
+    pub channel: Channel,
 }
 
 impl<Client: FHIRClient<Arc<Self>, OperationOutcomeError>> ServerCTX<Client> {
@@ -146,6 +150,7 @@ impl<Client: FHIRClient<Arc<Self>, OperationOutcomeError>> ServerCTX<Client> {
             compartment: self.compartment.clone(),
             prefer_async: self.prefer_async,
             rows: self.rows.clone(),
+            channel: self.channel,
         }
     }
 
@@ -163,6 +168,7 @@ impl<Client: FHIRClient<Arc<Self>, OperationOutcomeError>> ServerCTX<Client> {
             compartment: Some(patient_id),
             prefer_async: self.prefer_async,
             rows: self.rows.clone(),
+            channel: self.channel,
         }
     }
 
@@ -180,6 +186,7 @@ impl<Client: FHIRClient<Arc<Self>, OperationOutcomeError>> ServerCTX<Client> {
             compartment: self.compartment.clone(),
             prefer_async: self.prefer_async,
             rows,
+            channel: self.channel,
         }
     }
 
@@ -202,6 +209,7 @@ impl<Client: FHIRClient<Arc<Self>, OperationOutcomeError>> ServerCTX<Client> {
             compartment: None,
             prefer_async: false,
             rows: Arc::default(),
+            channel: Channel::Rest,
         }
     }
 
@@ -255,6 +263,7 @@ impl<Client: FHIRClient<Arc<Self>, OperationOutcomeError>> ServerCTX<Client> {
             compartment: None,
             prefer_async: false,
             rows: Arc::default(),
+            channel: Channel::Rest,
         }
     }
 
@@ -266,6 +275,12 @@ impl<Client: FHIRClient<Arc<Self>, OperationOutcomeError>> ServerCTX<Client> {
     #[must_use]
     pub fn with_prefer_async(mut self, prefer_async: bool) -> Self {
         self.prefer_async = prefer_async;
+        self
+    }
+
+    #[must_use]
+    pub fn with_channel(mut self, channel: Channel) -> Self {
+        self.channel = channel;
         self
     }
 }
