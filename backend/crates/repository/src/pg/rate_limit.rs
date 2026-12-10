@@ -219,7 +219,7 @@ impl RateLimit for PGConnection {
     /// Note use of box and pin so can satisfy dynamic dispatch requirements.
     ///
     /// Answers from `MEMORY` when it can, so the count is approximate under a
-    /// burst; what it asks Postgres is one statement ([`Count::Approximate`]).
+    /// burst; what it asks Postgres is one statement (`Count::Approximate`).
     fn check<'a>(
         &'a self,
         rate_key: &'a str,
@@ -241,7 +241,7 @@ impl RateLimit for PGConnection {
     /// concurrent callers are counted one at a time with no lost increments.
     /// The in-memory cache is what makes [`RateLimit::check`] fast but
     /// imprecise under a burst; this trades that for an exact count on every
-    /// call, in a READ COMMITTED transaction of its own ([`Count::Exact`]).
+    /// call, in a READ COMMITTED transaction of its own (`Count::Exact`).
     fn check_uncached<'a>(
         &'a self,
         rate_key: &'a str,
