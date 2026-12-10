@@ -6,7 +6,10 @@ use crate::{
             client_assertion, code_verification,
             error::{OIDCError, OIDCErrorCode},
             extract::{body::OAuthTokenBody, client_app::find_client_app},
-            routes::{scope::verify_requested_scope_is_subset, style},
+            routes::{
+                scope::{client_scopes, verify_requested_scope_is_subset},
+                style,
+            },
             schemas,
         },
     },
@@ -607,6 +610,25 @@ async fn create_token_response<Repo: Repository>(
     Ok(response)
 }
 
+/// Refuses a grant whose approved scopes the client is no longer configured
+/// for. The scopes of a token are the consent stored when the user approved
+/// them, and `ClientApplication.scope` may have been narrowed since: the user
+/// then authorizes again, for what the client may ask now.
+fn verify_client_allows(
+    client_app: &ClientApplication,
+    approved_scopes: &Scopes,
+) -> Result<(), OIDCError> {
+    let no_longer_allowed = |_| {
+        OIDCError::new(
+            OIDCErrorCode::InvalidGrant,
+            Some("The client is no longer allowed the scopes that were approved.".to_string()),
+            None,
+        )
+    };
+    let allowed = client_scopes(client_app).map_err(no_longer_allowed)?;
+    verify_requested_scope_is_subset(approved_scopes, &allowed).map_err(no_longer_allowed)
+}
+
 async fn get_approved_scopes<Repo: Repository>(
     repo: &Repo,
     tenant: &TenantId,
@@ -1127,6 +1149,7 @@ pub async fn token<
                 ClientId::new(client_id.clone()),
             )
             .await?;
+            verify_client_allows(&client_app, &approved_scopes)?;
 
             ProjectModelAdmin::<CreateAuthorizationCode, _, _, _, _>::delete(
                 &*state.repo,
@@ -1280,6 +1303,7 @@ pub async fn token<
                 ClientId::new(client_id.clone()),
             )
             .await?;
+            verify_client_allows(&client_app, &approved_scopes)?;
 
             // Remove the code once valid.
             ProjectModelAdmin::<CreateAuthorizationCode, _, _, _, _>::delete(
@@ -1385,6 +1409,38 @@ mod tests {
         )
         .await
         .map_err(|error| error.error)
+    }
+
+    #[test]
+    fn a_grant_needs_its_approved_scopes_to_be_the_clients_still() {
+        let client = |scope: &str| ClientApplication {
+            scope: Some(Box::new(
+                haste_fhir_model::r4::generated::types::FHIRString {
+                    value: Some(scope.to_string()),
+                    ..Default::default()
+                },
+            )),
+            ..Default::default()
+        };
+        let approved = Scopes::try_from("openid offline_access user/*.*").unwrap();
+        let allows = |scope: &str| {
+            verify_client_allows(&client(scope), &approved).map_err(|error| error.error)
+        };
+
+        assert_eq!(allows("openid offline_access user/*.*"), Ok(()));
+        // Narrowed after the consent was stored: to one scope, to a part of one, to none.
+        for narrowed in ["openid", "openid offline_access user/Patient.rs", ""] {
+            assert_eq!(
+                allows(narrowed),
+                Err(OIDCErrorCode::InvalidGrant),
+                "{narrowed}"
+            );
+        }
+        // A consent narrower than the client's scopes stands.
+        let narrower = Scopes::try_from("openid user/Patient.rs").unwrap();
+        assert!(verify_client_allows(&client("openid user/*.*"), &narrower).is_ok());
+        // And so does none at all.
+        assert!(verify_client_allows(&client("openid"), &Scopes::default()).is_ok());
     }
 
     #[sqlx::test(migrations = "../migrations/sql/repository")]
