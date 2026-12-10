@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796928836516,
+  "lastUpdate": 1796929788548,
   "repoUrl": "https://github.com/HasteHealth/HasteHealth",
   "entries": {
     "Coverage": [
@@ -1050,6 +1050,36 @@ window.BENCHMARK_DATA = {
             "value": 47.2,
             "unit": "%",
             "extra": "36610 of 77498 lines"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "ralph@haste.health",
+            "name": "RP",
+            "username": "confused-moniker"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "599fe180f73cd01d0d8d58317aabf0586da188dd",
+          "message": "fhir-search Elasticsearch: a document leaves out the parameters without a value (#1618)",
+          "timestamp": "2026-12-10T12:51:53-06:00",
+          "tree_id": "a8b745a8887d4733f0240ad3160ab4a037d5576c",
+          "url": "https://github.com/HasteHealth/HasteHealth/commit/599fe180f73cd01d0d8d58317aabf0586da188dd"
+        },
+        "date": 1796929787017,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "Unit test line coverage",
+            "value": 47.3,
+            "unit": "%",
+            "extra": "36690 of 77549 lines"
           }
         ]
       }
