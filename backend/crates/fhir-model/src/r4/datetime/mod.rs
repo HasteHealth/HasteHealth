@@ -211,6 +211,17 @@ where
     capture.as_str().parse().expect("the regex matched digits")
 }
 
+/// The digits at `range` of text a date regex matched. The regexes fix the
+/// layout as `YYYY-MM-DD` in ASCII digits, so the year, month and day sit at
+/// known offsets and need no capture groups to find.
+#[inline]
+fn digits<T: std::str::FromStr>(text: &str, range: std::ops::Range<usize>) -> T
+where
+    T::Err: std::fmt::Debug,
+{
+    text[range].parse().expect("the regex matched digits")
+}
+
 /// The calendar date `day` of `month` names. The regexes admit any day up
 /// to 31; a day the month lacks carries into the next month as chrono
 /// counts from the first: `2023-02-30` is `2023-03-02`, `2024-06-31` is
@@ -309,30 +320,33 @@ pub fn parse_partial_time(time_string: &str) -> Result<Time, ParseError> {
 ///
 /// Returns [`ParseError::InvalidFormat`] if the input is not a valid FHIR `dateTime`.
 pub fn parse_datetime(datetime_string: &str) -> Result<DateTime, ParseError> {
-    if let Some(captures) = DATETIME_REGEX.captures(datetime_string) {
-        match (
-            captures.name("year"),
-            captures.name("month"),
-            captures.name("day"),
-            captures.name("time"),
-        ) {
-            (Some(year), None, None, None) => Ok(DateTime::Year(captured(year))),
-            (Some(year), Some(month), None, None) => {
-                Ok(DateTime::YearMonth(captured(year), captured(month)))
-            }
-            (Some(year), Some(month), Some(day), None) => {
-                let (year, month, day) =
-                    calendar_date(captured(year), captured(month), captured(day))?;
-                Ok(DateTime::YearMonthDay(year, month, day))
-            }
-            (Some(_), Some(_), Some(_), Some(_)) => {
-                let datetime = parse_rfc3339(datetime_string)?;
-                Ok(DateTime::Iso8601(datetime.with_timezone(&chrono::Utc)))
-            }
-            _ => Err(ParseError::InvalidFormat),
+    // Text longer than `YYYY-MM-DD` can only be the full form, and the full
+    // form's grammar is the instant's.
+    if datetime_string.len() > 10 {
+        if !INSTANT_REGEX.is_match(datetime_string) {
+            return Err(ParseError::InvalidFormat);
         }
-    } else {
-        Err(ParseError::InvalidFormat)
+        let datetime = parse_rfc3339(datetime_string)?;
+        return Ok(DateTime::Iso8601(datetime.with_timezone(&chrono::Utc)));
+    }
+    if !DATETIME_REGEX.is_match(datetime_string) {
+        return Err(ParseError::InvalidFormat);
+    }
+    // A match without a time is `YYYY`, `YYYY-MM` or `YYYY-MM-DD`.
+    match datetime_string.len() {
+        4 => Ok(DateTime::Year(digits(datetime_string, 0..4))),
+        7 => Ok(DateTime::YearMonth(
+            digits(datetime_string, 0..4),
+            digits(datetime_string, 5..7),
+        )),
+        _ => {
+            let (year, month, day) = calendar_date(
+                digits(datetime_string, 0..4),
+                digits(datetime_string, 5..7),
+                digits(datetime_string, 8..10),
+            )?;
+            Ok(DateTime::YearMonthDay(year, month, day))
+        }
     }
 }
 
@@ -342,23 +356,24 @@ pub fn parse_datetime(datetime_string: &str) -> Result<DateTime, ParseError> {
 ///
 /// Returns [`ParseError::InvalidFormat`] if the input is not a valid FHIR `date`.
 pub fn parse_date(date_string: &str) -> Result<Date, ParseError> {
-    if let Some(captures) = DATE_REGEX.captures(date_string) {
-        match (
-            captures.name("year"),
-            captures.name("month"),
-            captures.name("day"),
-        ) {
-            (Some(year), None, None) => Ok(Date::Year(captured(year))),
-            (Some(year), Some(month), None) => Ok(Date::YearMonth(captured(year), captured(month))),
-            (Some(year), Some(month), Some(day)) => {
-                let (year, month, day) =
-                    calendar_date(captured(year), captured(month), captured(day))?;
-                Ok(Date::YearMonthDay(year, month, day))
-            }
-            _ => Err(ParseError::InvalidFormat),
+    if !DATE_REGEX.is_match(date_string) {
+        return Err(ParseError::InvalidFormat);
+    }
+    // A match is `YYYY`, `YYYY-MM` or `YYYY-MM-DD`.
+    match date_string.len() {
+        4 => Ok(Date::Year(digits(date_string, 0..4))),
+        7 => Ok(Date::YearMonth(
+            digits(date_string, 0..4),
+            digits(date_string, 5..7),
+        )),
+        _ => {
+            let (year, month, day) = calendar_date(
+                digits(date_string, 0..4),
+                digits(date_string, 5..7),
+                digits(date_string, 8..10),
+            )?;
+            Ok(Date::YearMonthDay(year, month, day))
         }
-    } else {
-        Err(ParseError::InvalidFormat)
     }
 }
 
@@ -394,6 +409,70 @@ pub fn parse(kind: DateKind, input: &str) -> Result<DateResult, ParseError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn parse_datetime_reads_each_precision() {
+        assert_eq!(parse_datetime("2024").unwrap(), DateTime::Year(2024));
+        assert_eq!(
+            parse_datetime("2024-03").unwrap(),
+            DateTime::YearMonth(2024, 3)
+        );
+        assert_eq!(
+            parse_datetime("2024-03-15").unwrap(),
+            DateTime::YearMonthDay(2024, 3, 15)
+        );
+        // A day the month lacks carries into the next month.
+        assert_eq!(
+            parse_datetime("2023-02-30").unwrap(),
+            DateTime::YearMonthDay(2023, 3, 2)
+        );
+        let utc = |text: &str| {
+            DateTime::Iso8601(
+                chrono::DateTime::parse_from_rfc3339(text)
+                    .unwrap()
+                    .with_timezone(&chrono::Utc),
+            )
+        };
+        assert_eq!(
+            parse_datetime("2024-03-15T10:30:00.123+02:00").unwrap(),
+            utc("2024-03-15T08:30:00.123Z")
+        );
+        assert_eq!(
+            parse_datetime("2024-02-30T10:30:00Z").unwrap(),
+            utc("2024-03-01T10:30:00Z")
+        );
+
+        assert_eq!(parse_date("2024").unwrap(), Date::Year(2024));
+        assert_eq!(parse_date("2024-03").unwrap(), Date::YearMonth(2024, 3));
+        assert_eq!(
+            parse_date("2024-03-15").unwrap(),
+            Date::YearMonthDay(2024, 3, 15)
+        );
+        assert_eq!(
+            parse_date("2023-02-30").unwrap(),
+            Date::YearMonthDay(2023, 3, 2)
+        );
+    }
+
+    #[test]
+    fn parse_date_and_datetime_reject_what_the_regexes_reject() {
+        for text in [
+            "2024-13",
+            "2024-03-32",
+            "20244",
+            "2024-03-15T10:30:00",
+            "2024-03-15T10:30:00Z\n",
+            "2024-03-15\n",
+            "२०२४",
+            "2024-03-15T",
+            "",
+        ] {
+            assert!(parse_datetime(text).is_err(), "{text:?}");
+            assert!(parse_date(text).is_err(), "{text:?}");
+        }
+        // A date has no time.
+        assert!(parse_date("2024-03-15T10:30:00Z").is_err());
+    }
 
     #[test]
     fn test_parse_time() {
