@@ -16,7 +16,7 @@ use crate::{
 use haste_fhir_model::r4::{generated::resources::Resource, sqlx::FHIRJsonRef};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_jwt::{AuthorId, AuthorKind, ProjectId, TenantId, claims::UserTokenClaims};
-use sqlx::{PgExecutor, Postgres, QueryBuilder};
+use sqlx::{PgConnection, PgExecutor, Postgres, QueryBuilder};
 use std::sync::Arc;
 use tokio::sync::Mutex;
 
@@ -155,7 +155,7 @@ where
         fhir_method,
     };
 
-    insert_resource_updates(executor, std::slice::from_ref(&row)).await
+    insert_chunk(executor, std::slice::from_ref(&row)).await
 }
 
 /// Rows queued on an open transaction for one batched multi-row INSERT at
@@ -221,24 +221,36 @@ impl PendingRows {
         }
 
         let mut conn = tx.lock().await;
-        insert_resource_updates(&mut **conn, &rows).await
+        insert_resource_updates(&mut conn, &rows).await
     }
 }
 
-/// Executes one multi-row INSERT for every row given. No-op on an empty
-/// slice (`QueryBuilder::push_values` panics if given zero tuples).
-async fn insert_resource_updates<'e, E, R>(
-    executor: E,
+/// Binds per `resources` row in `insert_chunk`.
+const BINDS_PER_ROW: usize = 9;
+/// Rows per INSERT: Postgres takes at most 65,535 parameters per statement.
+pub const MAX_ROWS_PER_INSERT: usize = u16::MAX as usize / BINDS_PER_ROW;
+
+/// Inserts every row, in chunks of at most `MAX_ROWS_PER_INSERT`.
+async fn insert_resource_updates<R>(
+    conn: &mut PgConnection,
     rows: &[R],
 ) -> Result<(), OperationOutcomeError>
+where
+    R: ResourceRowFields,
+{
+    for chunk in rows.chunks(MAX_ROWS_PER_INSERT) {
+        insert_chunk(&mut *conn, chunk).await?;
+    }
+    Ok(())
+}
+
+/// Executes one multi-row INSERT. `rows` must be non-empty
+/// (`QueryBuilder::push_values` panics on zero tuples).
+async fn insert_chunk<'e, E, R>(executor: E, rows: &[R]) -> Result<(), OperationOutcomeError>
 where
     E: PgExecutor<'e>,
     R: ResourceRowFields,
 {
-    if rows.is_empty() {
-        return Ok(());
-    }
-
     let mut query_builder: QueryBuilder<Postgres> = QueryBuilder::new(
         "INSERT INTO resources (tenant, project, author_id, fhir_version, resource, deleted, request_method, author_type, fhir_method) ",
     );
