@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796886148781,
+  "lastUpdate": 1796886164396,
   "repoUrl": "https://github.com/HasteHealth/HasteHealth",
   "entries": {
     "Coverage": [
@@ -780,6 +780,36 @@ window.BENCHMARK_DATA = {
             "value": 46.8,
             "unit": "%",
             "extra": "36156 of 77178 lines"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "ralph@haste.health",
+            "name": "RP",
+            "username": "confused-moniker"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "c907e9f66d05fe1c726cb892bf97bab301ab0c9f",
+          "message": "hl7v2: the parser splits a field only where its separator occurs (#1608)",
+          "timestamp": "2026-12-10T00:32:20-06:00",
+          "tree_id": "6f7029c8b7a459d0c280d612199fcd6629b082aa",
+          "url": "https://github.com/HasteHealth/HasteHealth/commit/c907e9f66d05fe1c726cb892bf97bab301ab0c9f"
+        },
+        "date": 1796886163324,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "Unit test line coverage",
+            "value": 46.9,
+            "unit": "%",
+            "extra": "36161 of 77176 lines"
           }
         ]
       }
