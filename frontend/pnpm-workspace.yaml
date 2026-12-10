@@ -63,6 +63,17 @@ overrides:
   ws@>=8.0.0 <8.23.0: ^8.23.0
   dompurify@<3.5.0: ^3.5.0
   websocket-driver@<0.8.3: ^0.8.3
+  # css-select 4 and 5, cheerio-select and svgo 3 ask for ^6, but only 8.1.0 is patched. 8 has
+  # the same exports and is ESM only: these CommonJS packages require() it, which needs Node
+  # 22.12 or later.
+  css-what@<8.1.0: ^8.1.0
+  # flat-cache 3 (under Storybook's react-docgen-typescript-plugin) deletes with rimraf 3, which
+  # brings glob 7. 4.0.1 has the same API and deletes with fs.
+  flat-cache@<4.0.1: ^4.0.1
+  # Both ask for an older major and call only minimatch(path, pattern), which 11 keeps.
+  # typedoc stays on 10 (see auditConfig below).
+  test-exclude>minimatch: ^11.0.8
+  fork-ts-checker-webpack-plugin>minimatch: ^11.0.8
   # CodeMirror: exactly one copy of each package. Its extensions, facets and state fields
   # are compared by identity, so two copies of @codemirror/state (or view, language,
   # autocomplete, @lezer/common, @lezer/highlight...) in one app break editors: extensions
@@ -131,6 +142,10 @@ auditConfig:
     # typedoc (latest 0.28.20) asks for ^10 and fails on 11, which removed
     # matchOne. Remove once typedoc supports minimatch 11.
     - 'GHSA-g3hv-75wg-m249'
+    # minimatch <=11.0.7 (only 11.0.8 is patched): minimatch.escape(). The same
+    # typedoc copy of minimatch 10 as above; typedoc never calls escape().
+    # Remove once typedoc supports minimatch 11.
+    - 'GHSA-c859-jr93-m5j4'
     # No patched release yet (picomatch <=4.0.7, latest 4.0.7). Only reached by
     # build and test tooling, which matches the patterns of our own configs:
     # tinyglobby under changesets, micromatch and chokidar under jest and the
