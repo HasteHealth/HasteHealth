@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796886164396,
+  "lastUpdate": 1796886179934,
   "repoUrl": "https://github.com/HasteHealth/HasteHealth",
   "entries": {
     "Coverage": [
@@ -810,6 +810,36 @@ window.BENCHMARK_DATA = {
             "value": 46.9,
             "unit": "%",
             "extra": "36161 of 77176 lines"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "ralph@haste.health",
+            "name": "RP",
+            "username": "confused-moniker"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "13891bc7aed4825a31fdbd3bdacebfc8587d77f7",
+          "message": "hl7v2: the MLLP receiver compiles its templates once (#1610)",
+          "timestamp": "2026-12-10T00:39:30-06:00",
+          "tree_id": "1f3a90e8c002f7d98ec8666178dcbfa6875d81ee",
+          "url": "https://github.com/HasteHealth/HasteHealth/commit/13891bc7aed4825a31fdbd3bdacebfc8587d77f7"
+        },
+        "date": 1796886179370,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "Unit test line coverage",
+            "value": 46.8,
+            "unit": "%",
+            "extra": "36157 of 77177 lines"
           }
         ]
       }
