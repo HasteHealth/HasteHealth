@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796924229927,
+  "lastUpdate": 1796924822879,
   "repoUrl": "https://github.com/HasteHealth/HasteHealth",
   "entries": {
     "Coverage": [
@@ -930,6 +930,36 @@ window.BENCHMARK_DATA = {
             "value": 46.9,
             "unit": "%",
             "extra": "36260 of 77267 lines"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "ralph@haste.health",
+            "name": "RP",
+            "username": "confused-moniker"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "bc5f2a845650f29170cb188d4457486075c27f44",
+          "message": "jwt: parsing a scope builds no error for a miss and no Vec for a split (#1614)",
+          "timestamp": "2026-12-10T11:31:48-06:00",
+          "tree_id": "de31c00b5d70dde4abf9a274fc9e98bf30831c8b",
+          "url": "https://github.com/HasteHealth/HasteHealth/commit/bc5f2a845650f29170cb188d4457486075c27f44"
+        },
+        "date": 1796924821218,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "Unit test line coverage",
+            "value": 47,
+            "unit": "%",
+            "extra": "36298 of 77312 lines"
           }
         ]
       }
