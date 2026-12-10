@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796861641491,
+  "lastUpdate": 1796861820024,
   "repoUrl": "https://github.com/HasteHealth/HasteHealth",
   "entries": {
     "Coverage": [
@@ -390,6 +390,36 @@ window.BENCHMARK_DATA = {
             "value": 46.3,
             "unit": "%",
             "extra": "35563 of 76804 lines"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "ralph@haste.health",
+            "name": "RP",
+            "username": "confused-moniker"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "abdeee9765bdc32ce41986cb8e7e63a71f81bfae",
+          "message": "Admin app: frame, content type and referrer headers (#1597)",
+          "timestamp": "2026-12-09T17:55:33-06:00",
+          "tree_id": "2c42a6c8dccc232cef812e3789b799186ff316f8",
+          "url": "https://github.com/HasteHealth/HasteHealth/commit/abdeee9765bdc32ce41986cb8e7e63a71f81bfae"
+        },
+        "date": 1796861818667,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "Unit test line coverage",
+            "value": 46.3,
+            "unit": "%",
+            "extra": "35562 of 76804 lines"
           }
         ]
       }
