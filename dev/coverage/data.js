@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796879079808,
+  "lastUpdate": 1796885693881,
   "repoUrl": "https://github.com/HasteHealth/HasteHealth",
   "entries": {
     "Coverage": [
@@ -720,6 +720,36 @@ window.BENCHMARK_DATA = {
             "value": 46.9,
             "unit": "%",
             "extra": "36152 of 77145 lines"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "ralph@haste.health",
+            "name": "RP",
+            "username": "confused-moniker"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "6f4eff08112a6e1330fb37a37787ff556e1d19a2",
+          "message": "hl7v2: the serializer writes into one buffer (#1607)",
+          "timestamp": "2026-12-10T00:28:45-06:00",
+          "tree_id": "4be08d606ec4df2b3c3f7474970e189065255a00",
+          "url": "https://github.com/HasteHealth/HasteHealth/commit/6f4eff08112a6e1330fb37a37787ff556e1d19a2"
+        },
+        "date": 1796885692670,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "Unit test line coverage",
+            "value": 46.9,
+            "unit": "%",
+            "extra": "36163 of 77171 lines"
           }
         ]
       }
