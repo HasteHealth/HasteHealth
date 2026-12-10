@@ -5,9 +5,10 @@
 //! connection and cannot be cancelled, so one sender that opens a socket and
 //! stops writing occupies that thread until the process restarts.
 //!
-//! This reader is cancel-safe (a timeout around it drops cleanly), buffers
-//! rather than syscalling per byte, and refuses a frame past
-//! [`MAX_FRAME_BYTES`] instead of growing until the host runs out of memory.
+//! This reader is cancel-safe (a timeout around it drops cleanly) and refuses
+//! a frame past [`MAX_FRAME_BYTES`] instead of growing until the host runs out
+//! of memory. It takes a byte at a time from the reader it is given, so give
+//! it a buffered one (see [`read_frame`]).
 
 use haste_fhir_model::r4::generated::terminology::IssueType;
 use haste_fhir_operation_error::OperationOutcomeError;
@@ -40,6 +41,10 @@ pub enum FrameEnd {
 /// Returns [`FrameEnd::Closed`] when the stream ends *between* frames, and an
 /// error when it ends *within* one, since a truncated message must not be
 /// mistaken for a complete one.
+///
+/// The frame is read a byte at a time. On a socket that is a read syscall per
+/// byte, so wrap the socket in a [`tokio::io::BufReader`] and keep that for
+/// the whole connection: the buffer may hold the start of the next frame.
 ///
 /// # Errors
 ///

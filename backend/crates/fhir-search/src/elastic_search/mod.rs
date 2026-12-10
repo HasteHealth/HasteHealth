@@ -688,6 +688,15 @@ async fn resource_to_elastic_index(
                 &result?.iter().collect::<Vec<_>>(),
             )?;
 
+            // A parameter without a value is left out of the document.
+            // Elasticsearch treats an empty array as an absent field
+            // (`exists`, `nested` and sorting all see no value), and most
+            // parameters of a resource have none: written as `[]` under their
+            // URLs they are about half of the document.
+            if result_vec.is_empty() {
+                continue;
+            }
+
             match param.level {
                 ParameterLevel::System => {
                     map.insert(flatten_parameter_field_name(url), result_vec);
@@ -709,10 +718,12 @@ async fn resource_to_elastic_index(
     }
 
     // Various project level parameters. These are indexed under a single field in elasticsearch as a nested type with url and indexed value..
-    map.insert(
-        DYNAMIC_PARAMETER_INDEX_FIELD.to_string(),
-        InsertableIndex::DynamicParameters(dynamic_parameters),
-    );
+    if !dynamic_parameters.is_empty() {
+        map.insert(
+            DYNAMIC_PARAMETER_INDEX_FIELD.to_string(),
+            InsertableIndex::DynamicParameters(dynamic_parameters),
+        );
+    }
 
     Ok(map)
 }
@@ -837,6 +848,44 @@ impl<SearchParameterResolver: SearchParameterResolve> SearchEngine
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A parameter the resource has no value for is not written as `[]`.
+    #[tokio::test]
+    async fn a_document_holds_only_the_parameters_that_have_a_value() {
+        let resource: Resource = serde_json::from_str(include_str!(
+            "../../../../../artifacts/r4/test-data/examples-json/observation-example.json"
+        ))
+        .expect("the example parses");
+        let parameters = crate::memory::R4_SEARCH_PARAMETERS_INDEX
+            .by_resource_type(
+                &TenantId::System,
+                &ProjectId::System,
+                &ResourceType::Observation,
+            )
+            .await
+            .expect("system parameters resolve");
+
+        let document = resource_to_elastic_index(Arc::new(FPEngine::new()), &parameters, &resource)
+            .await
+            .expect("the document builds");
+
+        assert!(
+            document.contains_key(&flatten_parameter_field_name(
+                "http://hl7.org/fhir/SearchParameter/clinical-code"
+            )),
+            "{:?}",
+            document.keys()
+        );
+        let empty: Vec<_> = document
+            .iter()
+            .filter(|(_, value)| value.is_empty())
+            .map(|(field, _)| field)
+            .collect();
+        assert!(empty.is_empty(), "{empty:?}");
+        // The example's project has no parameters of its own.
+        assert!(!document.contains_key(DYNAMIC_PARAMETER_INDEX_FIELD));
+        assert!(document.len() < parameters.len() / 2, "{}", document.len());
+    }
 
     /// A CA certificate made for these tests. It signs nothing in use.
     const TEST_CA: &str = "-----BEGIN CERTIFICATE-----\n\
