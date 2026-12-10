@@ -321,6 +321,8 @@ static ARRAY_BUFFER_ALLOCATOR_VTABLE: v8::RustAllocatorVtable<ArrayBufferBudget>
         allocate_uninitialized: array_buffer_allocate,
         free: array_buffer_free,
         drop: array_buffer_budget_drop,
+        // V8's own ceiling; the budget above is what refuses an allocation.
+        max_allocation_size: None,
     };
 
 /// Builds the `ArrayBuffer` allocator for one isolate: it refuses any

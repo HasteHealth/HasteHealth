@@ -14,9 +14,9 @@ serde = { workspace = true, features = ["derive"] }
 # Keep upstream key order so outputs diff cleanly against the previous build.
 serde_json = { workspace = true, features = ["std", "preserve_order"] }
 thiserror = { workspace = true }
-toml = { version = "1.2.1", default-features = false, features = [
+toml = { version = "1.2.3", default-features = false, features = [
     "parse",
     "serde",
 ] }
-url = { version = "2.5.8", default-features = false, features = ["std"] }
+url = { version = "2.5.9", default-features = false, features = ["std"] }
 walkdir = { workspace = true }

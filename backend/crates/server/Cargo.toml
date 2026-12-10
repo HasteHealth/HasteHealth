@@ -65,7 +65,7 @@ base64 = { workspace = true, features = ["alloc"] }
 chrono = { workspace = true }
 derivative = { workspace = true }
 dotenvy = { workspace = true }
-email_address = { version = "0.2.9", default-features = false, features = [
+email_address = { version = "0.2.10", default-features = false, features = [
     "serde_support",
 ] }
 futures-util = { version = "0.3.34", default-features = false, features = [
@@ -91,14 +91,14 @@ sentry = { workspace = true, features = [
     "backtrace",
 ] }
 serde = { workspace = true }
-serde_html_form = { version = "0.4.1", default-features = false, features = [
+serde_html_form = { version = "0.4.2", default-features = false, features = [
     "de",
     "std",
 ] }
 serde_json = { workspace = true }
 serde_path_to_error = { workspace = true }
 sha1 = { version = "0.11.0", default-features = false }
-sha2 = { version = "0.11.1", default-features = false }
+sha2 = { version = "0.11.3", default-features = false }
 sqlx = { workspace = true, features = [
     "runtime-tokio",
     "tls-rustls-ring-native-roots",
@@ -134,13 +134,11 @@ tower-http = { version = "0.7.1", default-features = false, features = [
 tower-sessions = { version = "0.15.0", default-features = false, features = [
     "axum-core",
 ] }
-# Head of upstream main: the published 0.15.0 still requires sqlx 0.8 and
-# tower-sessions-core 0.14. Drop the git pin once a release supports sqlx 0.9.
-tower-sessions-sqlx-store = { git = "https://github.com/maxcountryman/tower-sessions-stores", rev = "d18c9bf76f1d4fb73130dbe5aa643197f14b5d2d", default-features = false, features = [
+tower-sessions-sqlx-store = { version = "0.16.0", default-features = false, features = [
     "postgres",
 ] }
 tracing = { workspace = true }
-typify = { version = "0.8.0", default-features = false, features = ["macro"] }
-url = { version = "2.5.8", default-features = false }
+typify = { version = "0.10.2", default-features = false, features = ["macro"] }
+url = { version = "2.5.9", default-features = false }
 walkdir = { workspace = true }
-zxcvbn = { version = "3.1.1", default-features = false }
+zxcvbn = { version = "3.1.2", default-features = false }
