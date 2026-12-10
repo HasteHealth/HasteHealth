@@ -1045,6 +1045,72 @@ mod tests {
         generate_schemas(SupportedFHIRVersions::R4, &parameters)
     }
 
+    /// A chain level joins its type table only when the next link or the
+    /// final parameter is one of that table's columns.
+    #[tokio::test]
+    async fn a_chain_level_joins_its_type_table_only_when_it_is_read() {
+        let registry = registry().await;
+        let resolver = crate::memory::R4_SEARCH_PARAMETERS_INDEX.clone();
+        let tenant = TenantId::new("t".to_string()).unwrap();
+        let project = ProjectId::new("p".to_string()).unwrap();
+        let scope = SearchScope {
+            parameter_resolver: &resolver,
+            registry: &registry,
+            schema: registry.schemas.get("Observation"),
+            tenant: &tenant,
+            project: &project,
+            resource_type: Some(&ResourceType::Observation),
+            indexed_only: false,
+        };
+
+        for (query, joined, not_joined) in [
+            // `name` and `identifier` repeat, so they are in the shared tables.
+            ("subject:Patient.name=Smith", vec![], vec!["r4_patient_idx"]),
+            (
+                "subject:Patient.identifier=http://example.org/mrn|1",
+                vec![],
+                vec!["r4_patient_idx"],
+            ),
+            // `gender` is a column of the Patient table.
+            (
+                "subject:Patient.gender=male",
+                vec!["JOIN r4_patient_idx ct0"],
+                vec![],
+            ),
+            // The second link is read from a Patient column; the final
+            // parameter from a shared table.
+            (
+                "subject:Patient.organization.name=Clinic",
+                vec!["JOIN r4_patient_idx ct0"],
+                vec!["r4_organization_idx"],
+            ),
+        ] {
+            let parameters = ParsedParameters::try_from(query)
+                .ok()
+                .expect("a query parses");
+            let Some(ParsedParameter::Resource(param)) = parameters.parameters().first() else {
+                panic!("'{query}' is a resource parameter");
+            };
+            let clause = chained::chained_clause(&scope, param)
+                .await
+                .ok()
+                .expect("a chain builds");
+
+            for table in joined {
+                assert!(clause.sql.contains(table), "{query}: {}", clause.sql);
+            }
+            for table in not_joined {
+                assert!(!clause.sql.contains(table), "{query}: {}", clause.sql);
+            }
+            assert_eq!(
+                highest_placeholder(&clause.sql),
+                clause.params.len(),
+                "{query}: {}",
+                clause.sql
+            );
+        }
+    }
+
     fn sort(target: ClauseTarget, param_type: &str) -> SortEntry {
         SortEntry {
             name: param_type.to_string(),
