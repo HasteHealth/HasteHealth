@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796925832325,
+  "lastUpdate": 1796927139248,
   "repoUrl": "https://github.com/HasteHealth/HasteHealth",
   "entries": {
     "Coverage": [
@@ -990,6 +990,36 @@ window.BENCHMARK_DATA = {
             "value": 47,
             "unit": "%",
             "extra": "36340 of 77360 lines"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "ralph@haste.health",
+            "name": "RP",
+            "username": "confused-moniker"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "c2d004d618d61aa8fb89bacbba315a87063b5167",
+          "message": "fhir-search Postgres: a chain level joins its type table only when it is read (#1616)",
+          "timestamp": "2026-12-10T12:12:44-06:00",
+          "tree_id": "df7b0302a099a77401510cb9f65c1825597ae340",
+          "url": "https://github.com/HasteHealth/HasteHealth/commit/c2d004d618d61aa8fb89bacbba315a87063b5167"
+        },
+        "date": 1796927138487,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "Unit test line coverage",
+            "value": 47.1,
+            "unit": "%",
+            "extra": "36478 of 77479 lines"
           }
         ]
       }
