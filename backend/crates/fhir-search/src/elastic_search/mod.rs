@@ -728,9 +728,8 @@ pub const fn get_index_name() -> &'static str {
 
 #[derive(serde::Deserialize, Debug)]
 struct ElasticSearchHitResult {
-    _index: String,
-    _id: String,
-    _score: Option<f64>,
+    /// The doc values the query asks for. A hit carries no `_id`: the query
+    /// reads no stored fields.
     fields: SearchEntryPrivate,
 }
 
@@ -981,5 +980,35 @@ WiqMJDeiOPDQ1AIgIz42qTedyb4B+Hl7coBkQWEy7YXIQ71RNWfWkJGp6vQ=\n\
         assert_eq!(lines.len(), 1);
         assert!(lines[0].contains(r#""delete""#));
         assert!(text.ends_with('\n'));
+    }
+
+    /// What Elasticsearch answers for `docvalue_fields` with no stored
+    /// fields: each value in an array under `fields`, and no `_id`.
+    #[test]
+    fn a_hit_is_read_from_its_doc_values() {
+        let response: ElasticSearchResponse = serde_json::from_value(serde_json::json!({
+            "hits": {
+                "total": { "value": 1, "relation": "eq" },
+                "max_score": null,
+                "hits": [{
+                    "_index": "r4_search_index",
+                    "_score": null,
+                    "fields": {
+                        "version_id": ["7"],
+                        "id": ["123"],
+                        "resource_type": ["Patient"],
+                        "project": ["p"]
+                    },
+                    "sort": [1]
+                }]
+            }
+        }))
+        .expect("the hit decodes");
+
+        let fields = &response.hits.hits[0].fields;
+        assert_eq!(fields.id[0].as_ref(), "123");
+        assert_eq!(fields.version_id[0].as_ref(), "7");
+        assert_eq!(fields.resource_type[0], ResourceType::Patient);
+        assert_eq!(fields.project[0].as_ref(), "p");
     }
 }

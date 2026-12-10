@@ -646,7 +646,12 @@ fn build_elastic_query(
     sort: &[serde_json::Value],
 ) -> serde_json::Value {
     json!({
-        "fields": ["version_id", "id", "resource_type", "project"],
+        // Read from doc values. `fields` would load and parse each hit's whole
+        // `_source` to return these four keywords.
+        "docvalue_fields": ["version_id", "id", "resource_type", "project"],
+        // Nothing stored is read for a hit: not `_source`, and not `_id` or
+        // `_routing`, which no caller uses.
+        "stored_fields": "_none_",
         "size": max_count,
         "track_total_hits": show_total,
         "_source": false,
@@ -717,6 +722,20 @@ pub async fn execute_search<ParameterResolver: SearchParameterResolve>(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A hit's values come from doc values, and nothing stored is loaded.
+    #[test]
+    fn a_search_reads_hits_from_doc_values() {
+        let query = build_elastic_query(&[], 50, false, 0, &[]);
+
+        assert_eq!(
+            query["docvalue_fields"],
+            json!(["version_id", "id", "resource_type", "project"])
+        );
+        assert_eq!(query["stored_fields"], json!("_none_"));
+        assert_eq!(query["_source"], json!(false));
+        assert!(query.get("fields").is_none(), "{query}");
+    }
 
     fn parameter(level: ParameterLevel, type_: &str) -> ResolvedParameter {
         let search_parameter: SearchParameter = serde_json::from_value(json!({
