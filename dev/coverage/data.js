@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796927139248,
+  "lastUpdate": 1796928836516,
   "repoUrl": "https://github.com/HasteHealth/HasteHealth",
   "entries": {
     "Coverage": [
@@ -1020,6 +1020,36 @@ window.BENCHMARK_DATA = {
             "value": 47.1,
             "unit": "%",
             "extra": "36478 of 77479 lines"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "ralph@haste.health",
+            "name": "RP",
+            "username": "confused-moniker"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "9363fb4f56c4aa58aed3e44557fda98d0192f27b",
+          "message": "repository: a cached rate limit check asks Postgres with one statement (#1617)",
+          "timestamp": "2026-12-10T12:41:14-06:00",
+          "tree_id": "8d9e08e8ec5be1305a013694a38420a7856d2cae",
+          "url": "https://github.com/HasteHealth/HasteHealth/commit/9363fb4f56c4aa58aed3e44557fda98d0192f27b"
+        },
+        "date": 1796928835425,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "Unit test line coverage",
+            "value": 47.2,
+            "unit": "%",
+            "extra": "36610 of 77498 lines"
           }
         ]
       }
