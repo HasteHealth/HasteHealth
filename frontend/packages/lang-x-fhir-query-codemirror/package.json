@@ -1,6 +1,6 @@
 {
   "name": "@haste-health/lang-x-fhir-query",
-  "version": "0.131.5",
+  "version": "0.131.6",
   "description": "x-fhir-query language support for CodeMirror, built on @haste-health/lang-fp: FHIR searches whose values hold {{ FHIRPath }}, with the FHIRPath completed and checked in place.",
   "scripts": {
     "lezer": "lezer-generator src/syntax.grammar -o src/syntax.grammar.js",
