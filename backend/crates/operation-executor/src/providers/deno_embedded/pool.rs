@@ -11,6 +11,7 @@ use haste_fhir_client::request::InvocationRequest;
 use haste_fhir_model::r4::generated::resources::{OperationDefinition, Parameters};
 use haste_fhir_model::r4::generated::terminology::{IssueType, OperationParameterUse};
 use haste_fhir_operation_error::OperationOutcomeError;
+use std::cell::Cell;
 use std::collections::VecDeque;
 use std::io;
 use std::sync::Arc;
@@ -48,6 +49,12 @@ const QUEUE_DEPTH_MULTIPLIER: usize = 4;
 /// request from the HTTP server. Rust's 2 MiB default is not enough for that
 /// in a debug build.
 const WORKER_STACK_BYTES: usize = 8000 * 1024;
+
+thread_local! {
+    /// Whether this thread is a pool's worker. A worker runs one job at a
+    /// time and waits, on its own thread, for whatever the job's code invokes.
+    static ON_WORKER: Cell<bool> = const { Cell::new(false) };
+}
 
 pub struct DenoPool {
     command_tx: Sender<WorkerCommand>,
@@ -217,6 +224,18 @@ impl OperationExecutor for DenoPool {
         operation: &OperationDefinition,
         input: &InvocationRequest,
     ) -> Result<Parameters, OperationOutcomeError> {
+        // Custom code that invokes a custom operation asks for a second worker
+        // while it holds one. Once every worker holds a job that waits this
+        // way none is left to run what they wait for, so it is refused here
+        // instead. Custom code can still invoke the server's own operations.
+        if ON_WORKER.get() {
+            return Err(OperationOutcomeError::error(
+                IssueType::not_supported(),
+                "A custom operation cannot be invoked from the code of a custom operation."
+                    .to_string(),
+            ));
+        }
+
         validate_parameters(
             get_parameters(input),
             operation.parameter.as_deref().unwrap_or_default(),
@@ -318,6 +337,7 @@ fn spawn_worker(
         .name(format!("deno-pool-{index}"))
         .stack_size(WORKER_STACK_BYTES)
         .spawn(move || {
+            ON_WORKER.set(true);
             let runtime = match tokio::runtime::Builder::new_current_thread()
                 .enable_all()
                 .build()
@@ -451,6 +471,44 @@ mod tests {
             extension: Some(vec![code_extension]),
             ..Default::default()
         }
+    }
+
+    /// What the server's client does when custom code invokes a custom
+    /// operation: it runs the operation from the worker's thread.
+    #[test]
+    fn a_custom_operation_invoked_from_custom_code_is_refused() {
+        let pool = Arc::new(DenoPool::new(1).expect("pool should start"));
+        let operation =
+            operation_definition_with_code("export default async function () { return {}; }");
+        let request = InvocationRequest::System(FHIRInvokeSystemRequest {
+            operation: Operation::new("test-op"),
+            parameters: Parameters::default(),
+        });
+        let (done_tx, done_rx) = mpsc::channel();
+        let nested = pool.clone();
+        let task = Box::new(
+            move |runtime: &Runtime, _: &mut VecDeque<deno_core::JsRuntime>| {
+                // Regression test: the nested job waited for a worker, on the one
+                // worker there is.
+                let answered = runtime.block_on(tokio::time::timeout(
+                    std::time::Duration::from_secs(3),
+                    nested.execute_operation(TestCtx, Arc::new(MockClient), &operation, &request),
+                ));
+                drop(nested);
+                let _ = done_tx.send(answered.map(|result| result.is_err()));
+            },
+        ) as Box<dyn WorkerTask>;
+
+        pool.command_tx
+            .send(WorkerCommand::Run(task))
+            .expect("worker should accept the task");
+
+        let refused = done_rx.recv().expect("the task should report");
+        assert_eq!(
+            refused.ok(),
+            Some(true),
+            "the nested operation was not refused at once"
+        );
     }
 
     #[tokio::test]
