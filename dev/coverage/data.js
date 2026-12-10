@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796931183346,
+  "lastUpdate": 1796938020126,
   "repoUrl": "https://github.com/HasteHealth/HasteHealth",
   "entries": {
     "Coverage": [
@@ -1170,6 +1170,36 @@ window.BENCHMARK_DATA = {
             "value": 47.3,
             "unit": "%",
             "extra": "36729 of 77580 lines"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "ralph@haste.health",
+            "name": "RP",
+            "username": "confused-moniker"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "f1164a6d96d566639aa85f2011c35c58870d322a",
+          "message": "CI: deploy Storybook on release (#1624)",
+          "timestamp": "2026-12-10T15:13:23-06:00",
+          "tree_id": "a1b8e8a58e27a31da299723843bbb4aa117db09b",
+          "url": "https://github.com/HasteHealth/HasteHealth/commit/f1164a6d96d566639aa85f2011c35c58870d322a"
+        },
+        "date": 1796938018650,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "Unit test line coverage",
+            "value": 47.3,
+            "unit": "%",
+            "extra": "36719 of 77580 lines"
           }
         ]
       }
