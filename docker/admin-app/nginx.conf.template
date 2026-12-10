@@ -1,4 +1,11 @@
 server {
+  # The console is shown only in pages of its own origin, never in a frame on
+  # another site.
+  add_header Content-Security-Policy "frame-ancestors 'self'" always;
+  add_header X-Frame-Options "SAMEORIGIN" always;
+  add_header X-Content-Type-Options "nosniff" always;
+  add_header Referrer-Policy "no-referrer" always;
+
   location / {
     root   /usr/share/nginx/html;
     try_files $uri /index.html;

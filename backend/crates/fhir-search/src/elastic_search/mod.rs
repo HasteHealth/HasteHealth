@@ -7,7 +7,7 @@ use bytes::{Bytes, BytesMut};
 use elasticsearch::{
     BulkOperation, BulkParts, Elasticsearch,
     auth::Credentials,
-    cert::CertificateValidation,
+    cert::{Certificate, CertificateValidation},
     http::{
         Url,
         request::Body,
@@ -25,7 +25,7 @@ use haste_fhirpath::FPEngine;
 use haste_jwt::{ProjectId, ResourceId, TenantId, VersionId};
 use haste_repository::types::{FHIRMethod, SupportedFHIRVersions};
 use serde::Deserialize;
-use std::{collections::HashMap, sync::Arc};
+use std::{collections::HashMap, path::Path, sync::Arc};
 
 mod migration;
 mod search;
@@ -96,6 +96,11 @@ pub enum SearchConfigError {
     ElasticSearchConfigError(#[from] BuildError),
     #[fatal(
         code = "exception",
+        diagnostic = "No CA certificate could be read from the PEM file '{arg0}'."
+    )]
+    CaCertificate(String),
+    #[fatal(
+        code = "exception",
         diagnostic = "Unsupported FHIR version for index: '{arg0}'"
     )]
     UnsupportedIndex(SupportedFHIRVersions),
@@ -113,11 +118,42 @@ pub struct ElasticSearchEngine<SearchParameterResolver: SearchParameterResolve +
     prune_removed_search_parameters: bool,
 }
 
+/// How [`create_es_client`] checks a cluster's certificate. It goes unchecked
+/// only when `insecure_skip_tls_verify` says so, which is for local development
+/// and is logged.
+fn certificate_validation(
+    ca_certificate: Option<&Path>,
+    insecure_skip_tls_verify: bool,
+) -> Result<CertificateValidation, SearchConfigError> {
+    if insecure_skip_tls_verify {
+        tracing::warn!(
+            "`search.insecure_skip_tls_verify` is set: the Elasticsearch cluster's certificate is not checked. Use it for local development only."
+        );
+        return Ok(CertificateValidation::None);
+    }
+    let Some(path) = ca_certificate else {
+        return Ok(CertificateValidation::Default);
+    };
+    let unreadable = || SearchConfigError::CaCertificate(path.display().to_string());
+    let pem = std::fs::read(path).map_err(|_| unreadable())?;
+    Certificate::from_pem(&pem)
+        .map(CertificateValidation::Full)
+        .map_err(|_| unreadable())
+}
+
 /// Creates an Elasticsearch client using the provided URL and credentials.
+///
+/// The certificate of an `https` cluster is checked against the system's roots
+/// and the host name in `url`, with the CA certificates in the PEM file
+/// `ca_certificate` trusted as well. `insecure_skip_tls_verify` leaves it
+/// unchecked.
 ///
 /// # Errors
 ///
 /// Returns [`SearchConfigError::UrlParseError`] if url is not a valid URL.
+///
+/// Returns [`SearchConfigError::CaCertificate`] if `ca_certificate` is not a
+/// PEM file holding a certificate.
 ///
 /// Returns a [`SearchConfigError`] if the Elasticsearch transport cannot be
 /// constructed.
@@ -125,11 +161,16 @@ pub fn create_es_client(
     url: &str,
     username: String,
     password: String,
+    ca_certificate: Option<&Path>,
+    insecure_skip_tls_verify: bool,
 ) -> Result<Arc<Elasticsearch>, SearchConfigError> {
     let url = Url::parse(url).map_err(|_e| SearchConfigError::UrlParseError(url.to_string()))?;
     let conn_pool = SingleNodeConnectionPool::new(url);
     let transport = TransportBuilder::new(conn_pool)
-        .cert_validation(CertificateValidation::None)
+        .cert_validation(certificate_validation(
+            ca_certificate,
+            insecure_skip_tls_verify,
+        )?)
         .auth(Credentials::Basic(username, password))
         .build()?;
 
@@ -797,6 +838,63 @@ impl<SearchParameterResolver: SearchParameterResolve> SearchEngine
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A CA certificate made for these tests. It signs nothing in use.
+    const TEST_CA: &str = "-----BEGIN CERTIFICATE-----\n\
+MIIBeDCCAR6gAwIBAgIUI8dJw7lUAdS0xDjb8d8j9c/cfXswCgYIKoZIzj0EAwIw\n\
+GjEYMBYGA1UEAwwPU2NyYXRjaCB0ZXN0IENBMB4XDTI2MTIwOTIyMjUyM1oXDTI3\n\
+MTIwOTIyMjUyM1owGjEYMBYGA1UEAwwPU2NyYXRjaCB0ZXN0IENBMFkwEwYHKoZI\n\
+zj0CAQYIKoZIzj0DAQcDQgAEgmN9lGo0GMosIFnSDKeANPHmmdj6l+AymiHhojIP\n\
+BiHlNaalcvSBPsH7M0zqTc/ZbiLJ/tBzQ6RdxS9I6aBU5KNCMEAwHQYDVR0OBBYE\n\
+FPhqXWOJqTaBlx5lkjKIqGQ+zJkeMA8GA1UdEwEB/wQFMAMBAf8wDgYDVR0PAQH/\n\
+BAQDAgEGMAoGCCqGSM49BAMCA0gAMEUCIQCZJANSsFCK7Pn5Hjn4NlayCehS/mDZ\n\
+WiqMJDeiOPDQ1AIgIz42qTedyb4B+Hl7coBkQWEy7YXIQ71RNWfWkJGp6vQ=\n\
+-----END CERTIFICATE-----\n";
+
+    fn pem_file(name: &str, contents: &str) -> std::path::PathBuf {
+        let path = std::env::temp_dir().join(format!("{}-{name}", std::process::id()));
+        std::fs::write(&path, contents).unwrap();
+        path
+    }
+
+    #[test]
+    fn a_cluster_certificate_is_checked_unless_told_otherwise() {
+        assert!(matches!(
+            certificate_validation(None, false),
+            Ok(CertificateValidation::Default)
+        ));
+        assert!(matches!(
+            certificate_validation(None, true),
+            Ok(CertificateValidation::None)
+        ));
+
+        let ca = pem_file("ca.pem", TEST_CA);
+        assert!(matches!(
+            certificate_validation(Some(&ca), false),
+            Ok(CertificateValidation::Full(_))
+        ));
+    }
+
+    #[test]
+    fn a_ca_certificate_that_cannot_be_read_stops_the_client() {
+        let not_pem = pem_file("not-a-certificate.pem", "not a certificate");
+        let missing = std::env::temp_dir().join("there-is-no-such-ca.pem");
+        for path in [&not_pem, &missing] {
+            assert!(matches!(
+                certificate_validation(Some(path), false),
+                Err(SearchConfigError::CaCertificate(_))
+            ));
+            // Not a client that falls back to the system's roots.
+            let client = create_es_client(
+                "https://localhost:9200",
+                "elastic".to_string(),
+                "elastic".to_string(),
+                Some(path),
+                false,
+            );
+            assert!(matches!(client, Err(SearchConfigError::CaCertificate(_))));
+        }
+    }
 
     #[test]
     fn flatten_parameter_field_name_strips_dots_only() {
