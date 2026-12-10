@@ -1,6 +1,6 @@
 {
   "name": "@haste-health/jwt",
-  "version": "0.131.10",
+  "version": "0.131.11",
   "dependencies": {
     "jose": "^6.3.1"
   },
