@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796938020126,
+  "lastUpdate": 1796938723749,
   "repoUrl": "https://github.com/HasteHealth/HasteHealth",
   "entries": {
     "Coverage": [
@@ -1193,6 +1193,36 @@ window.BENCHMARK_DATA = {
           "url": "https://github.com/HasteHealth/HasteHealth/commit/f1164a6d96d566639aa85f2011c35c58870d322a"
         },
         "date": 1796938018650,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "Unit test line coverage",
+            "value": 47.3,
+            "unit": "%",
+            "extra": "36719 of 77580 lines"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "ralph@haste.health",
+            "name": "RP",
+            "username": "confused-moniker"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "03db547c7ea9593542a47dba31b324e9c87a994a",
+          "message": "Frontend: patch the css-what, glob and minimatch advisories (#1625)",
+          "timestamp": "2026-12-10T15:25:32-06:00",
+          "tree_id": "a38c4df8451bad1815b5468482ca1d9ade273df3",
+          "url": "https://github.com/HasteHealth/HasteHealth/commit/03db547c7ea9593542a47dba31b324e9c87a994a"
+        },
+        "date": 1796938722488,
         "tool": "customBiggerIsBetter",
         "benches": [
           {
