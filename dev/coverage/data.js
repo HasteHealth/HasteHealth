@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796930276977,
+  "lastUpdate": 1796930607048,
   "repoUrl": "https://github.com/HasteHealth/HasteHealth",
   "entries": {
     "Coverage": [
@@ -1110,6 +1110,36 @@ window.BENCHMARK_DATA = {
             "value": 47.3,
             "unit": "%",
             "extra": "36718 of 77580 lines"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "ralph@haste.health",
+            "name": "confused-moniker",
+            "username": "confused-moniker"
+          },
+          "committer": {
+            "email": "ralph@haste.health",
+            "name": "confused-moniker",
+            "username": "confused-moniker"
+          },
+          "distinct": true,
+          "id": "02d66dff8e44e6707f796db4aa37aa324a3b4911",
+          "message": "clippy fix",
+          "timestamp": "2026-12-10T12:58:24-06:00",
+          "tree_id": "7c5e7c52267ae6fc3e013bb982664f9fbb83863e",
+          "url": "https://github.com/HasteHealth/HasteHealth/commit/02d66dff8e44e6707f796db4aa37aa324a3b4911"
+        },
+        "date": 1796930605722,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "Unit test line coverage",
+            "value": 47.3,
+            "unit": "%",
+            "extra": "36730 of 77580 lines"
           }
         ]
       }
