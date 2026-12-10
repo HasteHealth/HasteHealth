@@ -72,9 +72,9 @@ argon2 = { version = "0.6.0", default-features = false, features = [
 ] }
 axum = { version = "0.8.9", default-features = false }
 base64 = { version = "0.23.1", default-features = false }
-bytes = { version = "1.12.1", default-features = false }
+bytes = { version = "1.12.2", default-features = false }
 chrono = { version = "0.4.45", default-features = false, features = ["clock"] }
-clap = { version = "4.6.7", default-features = false }
+clap = { version = "4.6.10", default-features = false }
 criterion = { version = "0.8", default-features = false }
 derivative = { version = "2.2.0", default-features = false }
 dotenvy = { version = "0.15.7", default-features = false }
@@ -91,49 +91,38 @@ moka = { version = "0.12.16", default-features = false }
 quote = { version = "1.0.47", default-features = false }
 proc-macro2 = { version = "1.0.107", default-features = false }
 proptest = { version = "1.12.0", default-features = false, features = ["std"] }
-regex = { version = "1.13.1", default-features = false, features = [
+regex = { version = "1.13.2", default-features = false, features = [
     "std",
     "perf",
     "unicode-perl",
 ] }
 reqwest = { version = "0.13", default-features = false }
 rust-embed = { version = "8.14.0", default-features = false }
-sentry = { version = "0.49.5", default-features = false }
-serde = { version = "1.0.229", default-features = false, features = ["alloc"] }
+sentry = { version = "0.49.6", default-features = false }
+serde = { version = "1.0.230", default-features = false, features = ["alloc"] }
 serde_path_to_error = "0.1.20"
-serde_json = { version = "1.0.154", default-features = false, features = [
+serde_json = { version = "1.0.157", default-features = false, features = [
     "alloc",
 ] }
-sqlx = { version = "0.9.0", default-features = false, features = [
+sqlx = { version = "0.9.1", default-features = false, features = [
     "derive",
     "macros",
     "migrate",
 ] }
-sqlx-postgres = { version = "0.9.0", default-features = false }
+sqlx-postgres = { version = "0.9.1", default-features = false }
 syn = { version = "3.0.10", default-features = false }
 thiserror = { version = "2.0.21", default-features = false }
 tokio = { version = "1.54.1", default-features = false }
 tracing = { version = "0.1.44", default-features = false }
-walkdir = { version = "2.5.0", default-features = false }
-
-# sqlx from the head of upstream main (still version 0.9.0) for the fix to
-# transact-rs/sqlx#4385: a request cancelled during BEGIN returned the pooled
-# connection with its transaction still open, which pinned max_safe_seq and
-# stalled the indexing worker. Patched rather than depended on directly so
-# that every `sqlx = "0.9"` requirement in the graph, including
-# tower-sessions-sqlx-store's, resolves to this one copy. Drop once a
-# crates.io release carries the fix.
-[patch.crates-io]
-sqlx = { git = "https://github.com/transact-rs/sqlx", rev = "987b8c5a74b6da8b71da6b5549925a7f6e59aac9" }
-sqlx-postgres = { git = "https://github.com/transact-rs/sqlx", rev = "987b8c5a74b6da8b71da6b5549925a7f6e59aac9" }
+walkdir = { version = "3.1.0", default-features = false }
 
 [dependencies]
 base64 = { workspace = true, features = ["alloc"] }
 chrono = { workspace = true }
 clap = { workspace = true, features = ["derive"] }
-clap_complete = { version = "4.6.11", features = ["unstable-dynamic"] }
+clap_complete = { version = "4.6.12", features = ["unstable-dynamic"] }
 clap-markdown = { version = "0.1.5" }
-dialoguer = { version = "0.12.0", default-features = false, features = [
+dialoguer = { version = "0.12.1", default-features = false, features = [
     "password",
 ] }
 figment = { workspace = true, features = ["toml", "env"] }
@@ -146,7 +135,7 @@ opentelemetry-otlp = { version = "0.33.1", default-features = false, features = 
     "logs",
     "reqwest-blocking-client",
 ] }
-opentelemetry-stdout = { version = "0.33.1", default-features = false }
+opentelemetry-stdout = { version = "0.33.2", default-features = false }
 opentelemetry_sdk = { version = "0.33.1", default-features = false, features = [
     "logs",
 ] }
@@ -155,7 +144,7 @@ quote = { workspace = true }
 rand = { version = "0.10", default-features = false, features = ["std"] }
 reqwest = { workspace = true }
 sentry = { workspace = true, features = ["tracing"] }
-sha2 = { version = "0.11.1", default-features = false }
+sha2 = { version = "0.11.3", default-features = false }
 similar = { version = "3.2.1", default-features = false, features = ["text"] }
 serde = { workspace = true }
 serde_json = { workspace = true }
@@ -170,7 +159,7 @@ tokio = { workspace = true, features = [
     "sync",
     "time",
 ] }
-toml = { version = "1.2.1", default-features = false, features = [
+toml = { version = "1.2.3", default-features = false, features = [
     "display",
     "parse",
     "serde",

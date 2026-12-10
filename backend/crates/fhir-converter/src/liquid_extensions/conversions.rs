@@ -8,7 +8,7 @@ use haste_fhir_model::r4::{
     },
 };
 use haste_reflect::MetaValue;
-use liquid::{Error, Object, model::KString};
+use liquid::{Error, Object};
 use liquid_core::Value;
 
 /// Convert a liquid [`Value`] to FHIR context entries.
@@ -100,7 +100,9 @@ pub fn fhir_to_liquid(value: &dyn MetaValue) -> Value {
     }
 
     // Complex type: build a liquid Object from the reflected fields.
-    // fields() always returns &'static str so KString::from_static is free.
+    // fields() always returns &'static str, so the key conversion borrows it
+    // (no allocation). `into()` rather than `KString::from_static`: kstring
+    // deprecated the type by name, and liquid still keys its objects by it.
     // flatten() mirrors the FHIRPath engine's own traversal strategy:
     //   - single-valued fields  → flatten() yields [self]
     //   - collection fields     → flatten() yields each element
@@ -119,7 +121,7 @@ pub fn fhir_to_liquid(value: &dyn MetaValue) -> Value {
             0 => continue,
             _ => Value::Array(items.into_iter().map(fhir_to_liquid).collect()),
         };
-        obj.insert(KString::from_static(field), converted);
+        obj.insert(field.into(), converted);
     }
     Value::Object(obj)
 }
