@@ -1,13 +1,15 @@
 //! Writing rows to the `resources` table for `PGConnection`.
 //!
 //! A `PGConnection::Pool` write has nothing to buffer — it inserts
-//! immediately via [`insert`], which only ever borrows the resource, so it
-//! never clones or allocates for it. A `PGConnection::Transaction` write is
-//! queued in [`PendingRows`] instead: earlier writes on the same transaction
-//! must stay invisible to Postgres until flush/commit, and reads on that
-//! transaction call [`PendingRows::flush`] first so they observe them. Since
-//! a queued row has to outlive the call that created it, it needs its own
-//! owned copy of the resource.
+//! immediately via [`execute_registered`], which only ever borrows the
+//! resource, so it never clones or allocates for it, and which registers the
+//! row with the sequence guard in the statement that inserts it. A
+//! `PGConnection::Transaction` write is queued in [`PendingRows`] instead:
+//! earlier writes on the same transaction must stay invisible to Postgres
+//! until flush/commit, and reads on that transaction call
+//! [`PendingRows::flush`] first so they observe them. Since a queued row has
+//! to outlive the call that created it, it needs its own owned copy of the
+//! resource.
 //!
 use crate::{
     pg::StoreError,
@@ -16,7 +18,7 @@ use crate::{
 use haste_fhir_model::r4::{generated::resources::Resource, sqlx::FHIRJsonRef};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_jwt::{AuthorId, AuthorKind, ProjectId, TenantId, claims::UserTokenClaims};
-use sqlx::{PgConnection, PgExecutor, Postgres, QueryBuilder};
+use sqlx::{PgConnection, PgExecutor, PgPool, Postgres, QueryBuilder, query_builder::Separated};
 use std::sync::Arc;
 use tokio::sync::Mutex;
 
@@ -125,12 +127,76 @@ impl ResourceRowFields for BorrowedResourceRow<'_> {
     }
 }
 
-/// Inserts a single `resources` row immediately. Used for
-/// `PGConnection::Pool` writes, which are never buffered and so never need
-/// to own the resource.
+/// The columns every insert into `resources` names, in the order
+/// [`push_row`] binds them.
+macro_rules! resource_columns {
+    () => {
+        "tenant, project, author_id, fhir_version, resource, deleted, request_method, \
+         author_type, fhir_method"
+    };
+}
+
+/// Start of the multi-row INSERT a transaction's flush runs. The transaction
+/// registered with the sequence guard when it began.
+const INSERT_ROWS: &str = concat!("INSERT INTO resources (", resource_columns!(), ") ");
+
+/// Start of the statement that registers with the sequence guard and inserts
+/// one row; [`REGISTERED_ROW_SOURCE`] ends it. Run outside a transaction block
+/// it is its own transaction, so one round trip does what `BEGIN` with the
+/// registration, the INSERT and `COMMIT` did in three.
+///
+/// The guard needs two things of a writer, and a consumer of the sequence
+/// skips a row when either fails (see `register_sequence_transaction` and
+/// `max_safe_seq` in the migrations):
+///
+/// 1. The registration returns before the row takes its `nextval()`, so the
+///    row's `sequence` is above the registered value. The row is built from
+///    the registration's row: `registered` is materialized, the INSERT's
+///    source reads `registered.floor`, and the `sequence` default is computed
+///    for a row only once that row has come out of `registered`.
+/// 2. The registration's advisory locks last until the row is visible to
+///    other sessions. They are transaction locks, released after the
+///    statement's own commit.
+///
+/// `tests/write_watermark.rs` holds a write open after its row took a
+/// sequence value and checks both.
+const INSERT_REGISTERED_ROW: &str = concat!(
+    "WITH registered AS MATERIALIZED ( \
+        SELECT register_sequence_transaction('resources_sequence_seq') AS floor \
+     ) \
+     INSERT INTO resources (",
+    resource_columns!(),
+    ") SELECT "
+);
+
+/// End of [`INSERT_REGISTERED_ROW`], after the row's binds.
+const REGISTERED_ROW_SOURCE: &str = " FROM registered WHERE registered.floor IS NOT NULL";
+
+/// Binds one row's values in the order of `resource_columns`.
+fn push_row<R: ResourceRowFields>(mut binds: Separated<'_, Postgres, &'static str>, row: &R) {
+    binds
+        .push_bind(row.tenant().as_ref())
+        .push_bind(row.project().as_ref())
+        .push_bind(row.author_id().as_ref())
+        .push_bind(row.fhir_version())
+        .push_bind(FHIRJsonRef(row.resource()))
+        .push_bind(row.deleted())
+        .push_bind(row.request_method())
+        .push_bind(row.author_type().as_ref())
+        .push_bind(row.fhir_method());
+}
+
+/// Registers with the sequence guard and inserts a single `resources` row, in
+/// one statement that is its own transaction (see [`INSERT_REGISTERED_ROW`]).
+/// Used for `PGConnection::Pool` writes, which are never buffered and so
+/// never need to own the resource.
+///
+/// It takes the pool and not any executor: only outside a transaction block
+/// is the statement its own transaction. A transaction registers when it
+/// begins and inserts its rows through [`PendingRows`].
 #[allow(clippy::too_many_arguments)]
-pub async fn execute<'e, E>(
-    executor: E,
+pub async fn execute_registered(
+    pool: &PgPool,
     tenant: &TenantId,
     project: &ProjectId,
     author: &UserTokenClaims,
@@ -139,10 +205,7 @@ pub async fn execute<'e, E>(
     deleted: bool,
     request_method: &'static str,
     fhir_method: FHIRMethod,
-) -> Result<(), OperationOutcomeError>
-where
-    E: PgExecutor<'e>,
-{
+) -> Result<(), OperationOutcomeError> {
     let row = BorrowedResourceRow {
         tenant,
         project,
@@ -155,7 +218,17 @@ where
         fhir_method,
     };
 
-    insert_chunk(executor, std::slice::from_ref(&row)).await
+    let mut query_builder: QueryBuilder<Postgres> = QueryBuilder::new(INSERT_REGISTERED_ROW);
+    push_row(query_builder.separated(", "), &row);
+    query_builder.push(REGISTERED_ROW_SOURCE);
+
+    query_builder
+        .build()
+        .execute(pool)
+        .await
+        .map_err(StoreError::from)?;
+
+    Ok(())
 }
 
 /// Rows queued on an open transaction for one batched multi-row INSERT at
@@ -251,21 +324,9 @@ where
     E: PgExecutor<'e>,
     R: ResourceRowFields,
 {
-    let mut query_builder: QueryBuilder<Postgres> = QueryBuilder::new(
-        "INSERT INTO resources (tenant, project, author_id, fhir_version, resource, deleted, request_method, author_type, fhir_method) ",
-    );
+    let mut query_builder: QueryBuilder<Postgres> = QueryBuilder::new(INSERT_ROWS);
 
-    query_builder.push_values(rows, |mut b, row| {
-        b.push_bind(row.tenant().as_ref())
-            .push_bind(row.project().as_ref())
-            .push_bind(row.author_id().as_ref())
-            .push_bind(row.fhir_version())
-            .push_bind(FHIRJsonRef(row.resource()))
-            .push_bind(row.deleted())
-            .push_bind(row.request_method())
-            .push_bind(row.author_type().as_ref())
-            .push_bind(row.fhir_method());
-    });
+    query_builder.push_values(rows, push_row);
 
     query_builder
         .build()
