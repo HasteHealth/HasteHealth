@@ -75,24 +75,38 @@ const fp_functions: Record<
   ) => Promise<IMetaValue<unknown>[]>
 > = {
   // [EXISTENCE FUNCTIONS]
-  // Returns true if the input collection is empty ({ }) and false otherwise.
+  // exists([criteria : expression]) : Boolean
+  // Without criteria, true if the input collection has any items. With
+  // criteria, shorthand for where(criteria).exists(): true if the criteria is
+  // true for at least one item, each item evaluated on its own as $this.
   async exists(ast, context, options) {
+    let exists = context.length > 0;
     if (ast.parameters.length === 1) {
-      return metaUtils.flatten(
-        await metaValueV2.metaValue(
-          { fhirVersion: options.fhirVersion, type: "boolean" as uri },
-          (await _evaluate(ast.parameters[0], context, options)).length > 0
-        )
-      );
+      exists = false;
+      for (const v of context) {
+        const evaluation = await _evaluate(ast.parameters[0], [v], options);
+        if (evaluation.length === 0) continue;
+        assert(
+          evaluation.length === 1,
+          "exists criteria must evaluate to a single boolean."
+        );
+        if (!typeChecking("boolean", evaluation)) {
+          throw new Error("exists criteria must evaluate to a boolean");
+        }
+        if (evaluation[0].getValue()) {
+          exists = true;
+          break;
+        }
+      }
     }
     return metaUtils.flatten(
       await metaValueV2.metaValue(
         { fhirVersion: options.fhirVersion, type: "boolean" as uri },
-        context.length > 0
+        exists
       )
     );
   },
-  // exists([criteria : expression]) : Boolean
+  // Returns true if the input collection is empty ({ }) and false otherwise.
   async empty(ast, context, options) {
     return metaUtils.flatten(
       await metaValueV2.metaValue(

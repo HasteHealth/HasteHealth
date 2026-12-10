@@ -136,6 +136,10 @@ impl MetaValue for PartialDateTime {
         self
     }
 
+    fn as_any_mut(&mut self) -> &mut dyn Any {
+        self
+    }
+
     fn fhir_type(&self) -> &'static str {
         "http://hl7.org/fhirpath/System.DateTime"
     }

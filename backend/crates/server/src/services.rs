@@ -1,6 +1,8 @@
 use crate::config::{SecretProviderConfig, ServerConfig};
 use crate::document_storage;
-use crate::fhir_client::{FHIRServerClient, ServerClientConfig};
+use crate::fhir_client::{
+    CompiledPolicies, FHIRServerClient, ServerClientConfig, ServerPolicyCache,
+};
 use crate::tenant_keys::TenantKeys;
 use crate::tenant_secrets::TenantSecrets;
 use haste_document_storage::DocumentStorage;
@@ -118,6 +120,8 @@ impl<
                         self.terminology.clone(),
                         self.config.clone(),
                         self.fhir_client.deno_pool(),
+                        self.fhir_client.policy_cache(),
+                        self.fhir_client.compiled_policies(),
                     )
                     .with_binary_storage(self.binary_storage.clone()),
                 )),
@@ -235,6 +239,14 @@ async fn build_services(
         .expect("Failed to create DenoPool"),
     );
 
+    // Reads through the pool, never a transaction, and is shared by every
+    // client derived from this one.
+    let policy_cache = Arc::new(ServerPolicyCache::new(
+        pool.clone(),
+        search_engine.clone(),
+        config.access_control.policy_cache_lifetime(),
+    ));
+
     let fhir_client = Arc::new(FHIRServerClient::new(
         ServerClientConfig::new(
             pool.clone(),
@@ -242,6 +254,10 @@ async fn build_services(
             terminology.clone(),
             config.clone(),
             deno_pool,
+            policy_cache,
+            Arc::new(CompiledPolicies::new(
+                config.deidentify.policy_cache_lifetime(),
+            )),
         )
         .with_mutate_artifacts(config.allow_artifact_mutations)
         .with_audit_repo(if config.monitoring.audit_enabled {

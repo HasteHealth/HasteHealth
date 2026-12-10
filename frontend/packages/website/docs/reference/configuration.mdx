@@ -184,7 +184,7 @@ Set `signup.enabled = false` on a deployment where visitors must not create tena
 | Key | Env var | Default |
 | --- | --- | --- |
 | `security.publicize_fhir_metadata` | `HASTE_SECURITY.publicize_fhir_metadata` | **`true`** — exposes `/fhir/{version}/metadata` without authentication. Set to `false` to require auth on the capability statement. |
-| `security.aes_key` | `HASTE_SECURITY.aes_key` | unset | **Not the raw key** — the *name* of a secret resolved through `security.encryption` (below). The key it names wraps each tenant's encryption key, which encrypts the tenant's stored MFA TOTP secrets; MFA setup fails without it configured. It also decrypts the TOTP secrets of credentials created before tenants had their own keys. `admin migrate repo` copies those to the tenant's key, and fails without this key while there are any to copy. |
+| `security.aes_key` | `HASTE_SECURITY.aes_key` | unset | **Not the raw key** — the *name* of a secret resolved through `security.encryption` (below). The key it names wraps each tenant's encryption key, which encrypts the tenant's stored MFA TOTP secrets; MFA setup fails without it configured. `admin migrate repo` also uses it to decrypt the TOTP secrets of credentials created before tenants had their own keys: it copies those to the tenant's key, and fails without this key while there are any to copy. The server reads a TOTP secret under the tenant's key only. |
 | `security.certification_key` | `HASTE_SECURITY.certification_key` | unset | Defined but currently **unused** anywhere in the server. |
 
 #### `[security.mfa]`
@@ -203,6 +203,22 @@ Tagged by `type`: `environment` (default), `gcp`, or `aws`.
 | `security.encryption.prefix` (environment only) | `HASTE_SECURITY.encryption.prefix` | `HASTE_SECRET_` |
 | `security.encryption.project_id` (gcp only) | `HASTE_SECURITY.encryption.project_id` | — |
 | `security.encryption.region` (aws only) | `HASTE_SECURITY.encryption.region` | — |
+
+### `[access_control]`
+
+Which access policies apply to a caller is looked up for its requests, not fixed in its token. See [Access Control](/docs/auth/authorization/access_control#policy-evaluation).
+
+| Key | Env var | Default | Notes |
+| --- | --- | --- | --- |
+| `access_control.policy_cache_seconds` | `HASTE_ACCESS_CONTROL.policy_cache_seconds` | `30` | How long a server keeps which policies apply to a caller, each policy's current version, and the values of the caller's `AccessPolicyV3` principal-scope attributes, before looking them up again. A policy edited or deleted, an assignment removed, or a change to what an attribute finds (a care team the caller joins or leaves, say) applies within this time on every server; a new assignment once the search index also has it. `0` looks them up for every request. |
+
+### `[deidentify]`
+
+A `DeidentificationPolicy` is compiled when it is saved, so one that does not compile is never stored. What a saved policy compiles to is kept by each server that applies it.
+
+| Key | Env var | Default | Notes |
+| --- | --- | --- | --- |
+| `deidentify.policy_cache_seconds` | `HASTE_DEIDENTIFY.policy_cache_seconds` | `30` | How long a server keeps what a `DeidentificationPolicy` compiles to before reading the policy again. A policy edited without a new version, or a policy it is based on, applies within this time on every server. `0` compiles the policy for every use. |
 
 ### `[packages]`
 

@@ -39,7 +39,6 @@ let claims: UserTokenClaims = serde_json::from_str(r#"{
   "https://haste.health/user_role": "member",
   "https://haste.health/user_id": "user-1",
   "https://haste.health/resource_type": "Membership",
-  "https://haste.health/access_policies": ["policy-v1"],
   "https://haste.health/fhir_version": "r4"
 }"#)?;
 assert_eq!(claims.tenant.as_ref(), "acme");

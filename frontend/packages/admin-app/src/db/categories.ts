@@ -24,6 +24,8 @@ const EXTRA_GROUPS: Record<string, string[]> = {
   "Haste Health.Access control": [
     "AccessPolicyV2",
     "AccessPolicyV2Assignment",
+    "AccessPolicyV3",
+    "AccessPolicyV3Assignment",
     "ClientApplication",
     "IdentityProvider",
     "Membership",

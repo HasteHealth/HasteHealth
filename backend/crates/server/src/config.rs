@@ -38,6 +38,64 @@ pub struct ServerConfig {
     pub packages: PackagesConfig,
     pub sql_on_fhir: SqlOnFhirConfig,
     pub terminology: TerminologyConfig,
+    pub access_control: AccessControlConfig,
+    pub deidentify: DeidentifyConfig,
+}
+
+/// De-identification.
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(default)]
+pub struct DeidentifyConfig {
+    /// How long, in seconds, a server keeps what a `DeidentificationPolicy`
+    /// compiles to before reading the policy again. A policy edited without a
+    /// new version, or a policy it is based on, applies within this time. 0
+    /// compiles the policy for every use.
+    pub policy_cache_seconds: u64,
+}
+
+impl DeidentifyConfig {
+    #[must_use]
+    pub fn policy_cache_lifetime(&self) -> Duration {
+        Duration::from_secs(self.policy_cache_seconds)
+    }
+}
+
+impl Default for DeidentifyConfig {
+    fn default() -> Self {
+        Self {
+            policy_cache_seconds: 30,
+        }
+    }
+}
+
+/// Access policies.
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(default)]
+pub struct AccessControlConfig {
+    /// How long, in seconds, a server keeps which access policies apply to a
+    /// principal, each policy's current version, the practitioner the
+    /// principal's membership links and the values of its principal-scope
+    /// attributes before looking them up again. A policy edited or deleted, an
+    /// assignment removed, or a change to what an attribute finds (a care team
+    /// joined or left) applies to requests within this time without a new
+    /// token; a new assignment once it is also indexed. 0 looks them up for
+    /// every request.
+    pub policy_cache_seconds: u64,
+}
+
+impl AccessControlConfig {
+    #[must_use]
+    pub fn policy_cache_lifetime(&self) -> Duration {
+        Duration::from_secs(self.policy_cache_seconds)
+    }
+}
+
+impl Default for AccessControlConfig {
+    fn default() -> Self {
+        Self {
+            policy_cache_seconds: 30,
+        }
+    }
 }
 
 /// Terminology. `ValueSet/$expand` and `$validate-code` build the whole
@@ -390,6 +448,8 @@ impl Default for ServerConfig {
             packages: PackagesConfig::default(),
             sql_on_fhir: SqlOnFhirConfig::default(),
             terminology: TerminologyConfig::default(),
+            access_control: AccessControlConfig::default(),
+            deidentify: DeidentifyConfig::default(),
         }
     }
 }

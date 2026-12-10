@@ -7,6 +7,7 @@ use crate::{
     },
 };
 use derivative::Derivative;
+use haste_access_control::request_reflection::Channel;
 use haste_document_storage::DocumentStorage;
 use haste_fhir_client::{
     FHIRClient,
@@ -71,7 +72,10 @@ mod resolver;
 mod subscription_limits;
 mod utilities;
 
-pub use middleware::{Backend, operations::operation_definition};
+pub use middleware::{
+    Backend, auth_z::policy_cache::ServerPolicyCache,
+    custom_models::deidentification_policy::CompiledPolicies, operations::operation_definition,
+};
 
 #[derive(OperationOutcomeError, Debug)]
 pub enum StorageError {
@@ -119,6 +123,15 @@ pub struct ServerCTX<Client: FHIRClient<Arc<Self>, OperationOutcomeError>> {
     /// is queued as a job and answered with `202 Accepted` instead of run in
     /// the request. Other interactions ignore it, as the pattern allows.
     pub prefer_async: bool,
+    /// The rows of each resource type the caller's access policies let a
+    /// search reach, set by the access control middleware for a search it
+    /// grants. Storage and includes narrow every search by them; a type not
+    /// listed is not narrowed.
+    #[derivative(Debug = "ignore")]
+    pub rows: Arc<[haste_fhir_search::Rows]>,
+    /// How the request reached the server, `%request.channel` to an access
+    /// policy: REST unless the route that built the context says otherwise.
+    pub channel: Channel,
 }
 
 impl<Client: FHIRClient<Arc<Self>, OperationOutcomeError>> ServerCTX<Client> {
@@ -136,6 +149,8 @@ impl<Client: FHIRClient<Arc<Self>, OperationOutcomeError>> ServerCTX<Client> {
             tracing_id: self.tracing_id.clone(),
             compartment: self.compartment.clone(),
             prefer_async: self.prefer_async,
+            rows: self.rows.clone(),
+            channel: self.channel,
         }
     }
 
@@ -152,6 +167,26 @@ impl<Client: FHIRClient<Arc<Self>, OperationOutcomeError>> ServerCTX<Client> {
             tracing_id: self.tracing_id.clone(),
             compartment: Some(patient_id),
             prefer_async: self.prefer_async,
+            rows: self.rows.clone(),
+            channel: self.channel,
+        }
+    }
+
+    /// This context with searches narrowed to `rows`.
+    #[must_use]
+    pub fn with_rows(&self, rows: Arc<[haste_fhir_search::Rows]>) -> Self {
+        ServerCTX {
+            tenant: self.tenant.clone(),
+            project: self.project.clone(),
+            fhir_version: self.fhir_version.clone(),
+            user: self.user.clone(),
+            client: self.client.clone(),
+            rate_limit: self.rate_limit.clone(),
+            tracing_id: self.tracing_id.clone(),
+            compartment: self.compartment.clone(),
+            prefer_async: self.prefer_async,
+            rows,
+            channel: self.channel,
         }
     }
 
@@ -173,6 +208,8 @@ impl<Client: FHIRClient<Arc<Self>, OperationOutcomeError>> ServerCTX<Client> {
             tracing_id: None,
             compartment: None,
             prefer_async: false,
+            rows: Arc::default(),
+            channel: Channel::Rest,
         }
     }
 
@@ -216,7 +253,6 @@ impl<Client: FHIRClient<Arc<Self>, OperationOutcomeError>> ServerCTX<Client> {
                     client_id: None,
                     user_id: AuthorId::System,
                     resource_type: AuthorKind::System,
-                    access_policy_version_ids: vec![],
                     membership: None,
                     fhir_version: SupportedFHIRVersions::R4,
                 },
@@ -226,6 +262,8 @@ impl<Client: FHIRClient<Arc<Self>, OperationOutcomeError>> ServerCTX<Client> {
             tracing_id: None,
             compartment: None,
             prefer_async: false,
+            rows: Arc::default(),
+            channel: Channel::Rest,
         }
     }
 
@@ -237,6 +275,12 @@ impl<Client: FHIRClient<Arc<Self>, OperationOutcomeError>> ServerCTX<Client> {
     #[must_use]
     pub fn with_prefer_async(mut self, prefer_async: bool) -> Self {
         self.prefer_async = prefer_async;
+        self
+    }
+
+    #[must_use]
+    pub fn with_channel(mut self, channel: Channel) -> Self {
+        self.channel = channel;
         self
     }
 }
@@ -252,6 +296,11 @@ pub struct ClientState<B: Backend> {
     deno_pool: Arc<DenoPool>,
     /// Document storage for large `Binary.data`; `None` when it is off.
     binary_storage: Option<Arc<dyn DocumentStorage>>,
+    /// Which access policies apply to a caller, shared by every client of the
+    /// server.
+    policy_cache: Arc<ServerPolicyCache<B::Repo, B::Search>>,
+    /// What the de-identification policies in use compile to, shared likewise.
+    compiled_policies: Arc<CompiledPolicies>,
 }
 
 impl<B: Backend> ClientState<B> {
@@ -265,6 +314,8 @@ impl<B: Backend> ClientState<B> {
             config: self.config.clone(),
             deno_pool: self.deno_pool.clone(),
             binary_storage: self.binary_storage.clone(),
+            policy_cache: self.policy_cache.clone(),
+            compiled_policies: self.compiled_policies.clone(),
         }
     }
 }
@@ -464,6 +515,8 @@ pub struct ServerClientConfig<
     pub deno_pool: Arc<DenoPool>,
     /// Document storage for large `Binary.data`; `None` when it is off.
     pub binary_storage: Option<Arc<dyn DocumentStorage>>,
+    pub policy_cache: Arc<ServerPolicyCache<Repo, Search>>,
+    pub compiled_policies: Arc<CompiledPolicies>,
 }
 
 impl<
@@ -478,6 +531,8 @@ impl<
         terminology: Arc<Terminology>,
         config: Arc<ServerConfig>,
         deno_pool: Arc<DenoPool>,
+        policy_cache: Arc<ServerPolicyCache<Repo, Search>>,
+        compiled_policies: Arc<CompiledPolicies>,
     ) -> Self {
         ServerClientConfig {
             repo,
@@ -488,6 +543,8 @@ impl<
             config,
             deno_pool,
             binary_storage: None,
+            policy_cache,
+            compiled_policies,
         }
     }
 
@@ -601,6 +658,8 @@ impl<
                 config: config.config,
                 deno_pool: config.deno_pool,
                 binary_storage: config.binary_storage,
+                policy_cache: config.policy_cache,
+                compiled_policies: config.compiled_policies,
             },
             pipeline: Pipeline::new(
                 vec![
@@ -625,6 +684,19 @@ impl<
     /// worker threads.
     pub fn deno_pool(&self) -> Arc<DenoPool> {
         self.state.deno_pool.clone()
+    }
+
+    /// The server's access policy cache, for a client derived from this one.
+    #[must_use]
+    pub fn policy_cache(&self) -> Arc<ServerPolicyCache<Repo, Search>> {
+        self.state.policy_cache.clone()
+    }
+
+    /// The server's compiled de-identification policies, for a client derived
+    /// from this one.
+    #[must_use]
+    pub fn compiled_policies(&self) -> Arc<CompiledPolicies> {
+        self.state.compiled_policies.clone()
     }
 
     /// Runs `request` through the pipeline.

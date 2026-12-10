@@ -253,6 +253,9 @@ parser! {
         rule singular_expression () -> Tree<Vec<Term>>
           = ({? depth.within() }) terms:singular_terms() { terms }
 
+        // The term is parsed once. Trying it a second time where it failed, as an
+        // alternative without invocations, would parse everything inside it again, and
+        // so would each term around it: a group that does not close fails once.
         rule singular_terms () -> Tree<Vec<Term>>
           = _w() term:term() invocations:(dot_access() / index_accessor())* _w()  {?
             let mut height = term.1;
@@ -263,9 +266,6 @@ parser! {
                 terms.push(Term::Invocation(inv.0));
             }
             Ok((terms, depth.height_over(height)?))
-           } /
-           term:term() {?
-            Ok((vec![term.0], depth.height_over(term.1)?))
            }
 
         rule number() -> i64
@@ -482,10 +482,10 @@ parser! {
             --
             // Signs bind tighter than any operator. They are taken as a run with what
             // they apply to, where an operator of their own would recurse for each one.
+            // What they apply to is a term, a parenthesised expression included.
             signs:$(("+" / "-")*) n:singular_expression() {
                 depth.signed(signs, (Expression::Singular(n.0), n.1))
             }
-            signs:$(("+" / "-")*) "(" _w() e:nested() _w() ")" { depth.signed(signs, e) }
         }
      }
 }
@@ -651,6 +651,63 @@ mod tests {
         assert!(parse_operations("(1|2).combine( -1)").is_ok());
         assert!(parse_operations("(1|2).combine(1, -1)").is_ok());
         assert!(parse_operations("(1|2).count( )").is_ok());
+    }
+
+    /// An expression that leaves groups open fails, and in time that grows with how
+    /// many there are, not with every way of reaching each one.
+    #[test]
+    fn an_unclosed_group_fails_once() {
+        // Well inside the depth limit, so the parse runs to the end of the input.
+        let open = MAX_DEPTH - 10;
+        for group in ["(", "-(", "+ (", "a(", "a.where(", "a["] {
+            let expression = format!("{}id", group.repeat(open));
+            let started = std::time::Instant::now();
+            assert!(
+                matches!(parse(&expression), Err(FHIRPathError::ParseError(_))),
+                "{group}"
+            );
+            // Linear work takes microseconds. Tripling per group, as it did, would not
+            // end: 12 of them took seconds.
+            assert!(
+                started.elapsed() < std::time::Duration::from_secs(2),
+                "{open} unclosed '{group}' took {:?}",
+                started.elapsed()
+            );
+        }
+    }
+
+    /// What the grammar accepted through the alternatives it no longer has, it still
+    /// parses to the same tree.
+    #[test]
+    fn groups_and_signs_parse_as_terms() {
+        let singular = |terms| Expression::Singular(terms);
+        let id = || {
+            singular(vec![Term::Invocation(Invocation::Identifier(Identifier(
+                "id".to_string(),
+            )))])
+        };
+        let group = |inner| Term::Parenthesized(inner);
+
+        assert_eq!(parse("(id)").unwrap(), singular(vec![group(id())]));
+        assert_eq!(parse(" ( id ) ").unwrap(), singular(vec![group(id())]));
+        assert_eq!(
+            parse("((id))").unwrap(),
+            singular(vec![group(singular(vec![group(id())]))])
+        );
+        assert_eq!(
+            parse("-(id)").unwrap(),
+            Expression::Operation(Box::new(Operation::Polarity(
+                Polarity::Negative,
+                singular(vec![group(id())])
+            )))
+        );
+        assert_eq!(
+            parse("(id).id").unwrap(),
+            singular(vec![
+                group(id()),
+                Term::Invocation(Invocation::Identifier(Identifier("id".to_string())))
+            ])
+        );
     }
 
     #[test]

@@ -772,4 +772,68 @@ mod tests {
             "{unknown}"
         );
     }
+
+    #[test]
+    fn a_bound_code_is_emptied_and_extended_through_reflection() {
+        use crate::r4::generated::{
+            terminology::AdministrativeGender,
+            types::{Extension, ExtensionValueTypeChoice, FHIRCode},
+        };
+
+        let mut patient = Patient {
+            gender: Some(AdministrativeGender::male()),
+            ..Patient::default()
+        };
+        let gender = patient.get_field_mut("gender").unwrap();
+        // The option holding the code is reached through to the code.
+        assert!(gender.as_any_mut().is::<BoundCode<AdministrativeGender>>());
+
+        let mut code = AdministrativeGender::male();
+        *code.id_mut() = Some("g".to_string());
+        assert!(MetaValue::clear(&mut code));
+        assert!(code.empty());
+
+        // An extension can be given to a code that has none, and a code that
+        // was only asked for the place of one still serializes as nothing.
+        assert!(code.get_field_mut("value").is_none());
+        let asked = code.get_field_mut("extension").unwrap() as &mut dyn std::any::Any;
+        assert!(asked.is::<Option<Vec<Extension>>>());
+        assert!(code.empty() && code.element().is_none());
+        *code.extension_mut() = Some(vec![Extension {
+            url: "http://x/e".to_string(),
+            value: Some(ExtensionValueTypeChoice::Code(Box::new(FHIRCode {
+                value: Some("masked".to_string()),
+                ..FHIRCode::default()
+            }))),
+            ..Extension::default()
+        }]);
+        patient.gender = Some(code);
+        assert_eq!(
+            serde_json::to_string(&patient).unwrap(),
+            "{\"resourceType\":\"Patient\",\"_gender\":{\"extension\":[{\"url\":\"http://x/e\",\"valueCode\":\"masked\"}]}}"
+        );
+    }
+
+    #[test]
+    fn a_default_resource_is_of_its_type_and_does_not_read_back() {
+        use crate::r4::generated::resources::ResourceType;
+
+        for name in ResourceType::NAMES {
+            let resource_type = ResourceType::try_from(*name).unwrap();
+            assert_eq!(resource_type.default_resource().fhir_type(), *name);
+        }
+
+        // An Observation requires a status. It has no value, so it is not
+        // written, and what is written is not an Observation.
+        let observation = ResourceType::Observation.default_resource();
+        assert!(matches!(observation, Resource::Observation(_)));
+        let json = serde_json::to_string(&observation).unwrap();
+        assert_eq!(json, "{\"resourceType\":\"Observation\",\"code\":{}}");
+        let read = ResourceType::Observation.deserialize(&json);
+        assert!(
+            read.unwrap_err()
+                .to_string()
+                .contains("missing field `status`")
+        );
+    }
 }

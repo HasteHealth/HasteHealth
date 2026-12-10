@@ -3401,8 +3401,9 @@ async fn resolve_external_constant<'a>(
         None => None,
     };
 
+    // A constant holding a list is that collection, not one item of it.
     if let Some(result) = external_constant {
-        return Ok(context.new_context_from(vec![result]));
+        return Ok(context.new_context_from(result.flatten()));
     }
     Ok(context.new_context_from(vec![]))
 }
@@ -3798,6 +3799,49 @@ mod tests {
             result_failed,
             Err(FHIRPathError::UndefinedConstant(name)) if name == "nobody"
         ));
+    }
+
+    #[tokio::test]
+    async fn a_list_variable_is_a_collection() {
+        let engine = FPEngine::new();
+        let patients = vec![
+            Patient {
+                id: Some("a".to_string()),
+                ..Default::default()
+            },
+            Patient {
+                id: Some("b".to_string()),
+                ..Default::default()
+            },
+        ];
+        let empty: Vec<Patient> = vec![];
+        let config = Arc::new(
+            Config::builder().with_variable_resolver(ExternalConstantResolver::Variable(Arc::new(
+                vec![
+                    ("patients".to_string(), &patients as &dyn MetaValue),
+                    ("none".to_string(), &empty as &dyn MetaValue),
+                ]
+                .into_iter()
+                .collect(),
+            ))),
+        );
+
+        let count = |expression: &'static str| {
+            let config = config.clone();
+            let engine = &engine;
+            async move {
+                engine
+                    .evaluate_with_config(expression, vec![], config)
+                    .await
+                    .unwrap()
+                    .values
+                    .len()
+            }
+        };
+        assert_eq!(count("%patients").await, 2);
+        assert_eq!(count("%patients.id").await, 2);
+        assert_eq!(count("%patients.where(id = 'b')").await, 1);
+        assert_eq!(count("%none").await, 0);
     }
 
     #[tokio::test]
@@ -4388,6 +4432,67 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn children_and_descendants_reach_fields_rust_names_otherwise() {
+        use haste_fhir_model::r4::generated::resources::Task;
+
+        let reference = |value: &str| Reference {
+            reference: Some(Box::new(FHIRString {
+                value: Some(value.to_string()),
+                ..Default::default()
+            })),
+            ..Default::default()
+        };
+        let strings = |context: &Context<'_>| {
+            let mut strings = context
+                .values
+                .iter()
+                .filter_map(|value| value.as_any().downcast_ref::<FHIRString>()?.value.clone())
+                .collect::<Vec<_>>();
+            strings.sort();
+            strings
+        };
+        let engine = FPEngine::new();
+
+        // `Task.for` is the field `for_`.
+        let task = Task {
+            for_: Some(Box::new(reference("Patient/1"))),
+            owner: Some(Box::new(reference("Practitioner/1"))),
+            ..Default::default()
+        };
+        let result = engine
+            .evaluate("children().ofType(Reference).reference", vec![&task])
+            .await
+            .unwrap();
+        assert_eq!(strings(&result), vec!["Patient/1", "Practitioner/1"]);
+
+        // `Patient.identifier` is the field `identifier_`, and what it holds is
+        // reached through it.
+        let patient = Patient {
+            identifier_: Some(vec![Identifier {
+                assigner: Some(Box::new(reference("Organization/1"))),
+                ..Default::default()
+            }]),
+            ..Default::default()
+        };
+        let result = engine
+            .evaluate("children().count()", vec![&patient])
+            .await
+            .unwrap();
+        assert_eq!(
+            result.values[0]
+                .as_any()
+                .downcast_ref::<FHIRInteger>()
+                .and_then(|count| count.value),
+            Some(1)
+        );
+        let result = engine
+            .evaluate("descendants().ofType(Reference).reference", vec![&patient])
+            .await
+            .unwrap();
+        assert_eq!(strings(&result), vec!["Organization/1"]);
+    }
+
+    #[tokio::test]
     async fn repeat_test() {
         let engine = FPEngine::new();
         let patient = Patient {
@@ -4512,6 +4617,8 @@ mod tests {
                 "string",
                 "http://hl7.org/fhirpath/System.Boolean",
                 "Reference",
+                // `Patient.link.type`, the Rust field `type_`.
+                "code",
                 "http://hl7.org/fhirpath/System.String",
                 "string",
                 "http://hl7.org/fhirpath/System.String"
@@ -5279,6 +5386,9 @@ mod tests {
             vec![self]
         }
         fn as_any(&self) -> &dyn std::any::Any {
+            self
+        }
+        fn as_any_mut(&mut self) -> &mut dyn std::any::Any {
             self
         }
         fn fhir_type(&self) -> &'static str {

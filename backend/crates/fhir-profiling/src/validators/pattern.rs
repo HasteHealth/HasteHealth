@@ -96,6 +96,35 @@ mod tests {
         assert!(!validate_pattern(&data2, &pattern).unwrap());
     }
 
+    /// `Reference.type` is the Rust field `type_`: a pattern that sets it is
+    /// matched on it like on any other element.
+    #[test]
+    fn test_pattern_on_an_element_rust_names_otherwise() {
+        use haste_fhir_model::r4::generated::types::{FHIRUri, Reference};
+
+        let reference = |type_: Option<&str>| Reference {
+            type_: type_.map(|type_| {
+                Box::new(FHIRUri {
+                    value: Some(type_.to_string()),
+                    ..Default::default()
+                })
+            }),
+            reference: Some(Box::new(FHIRString {
+                value: Some("Group/1".to_string()),
+                ..Default::default()
+            })),
+            ..Default::default()
+        };
+        let pattern = Reference {
+            type_: reference(Some("Patient")).type_,
+            ..Default::default()
+        };
+
+        assert!(validate_pattern(&reference(Some("Patient")), &pattern).unwrap());
+        assert!(!validate_pattern(&reference(Some("Group")), &pattern).unwrap());
+        assert!(!validate_pattern(&reference(None), &pattern).unwrap());
+    }
+
     #[test]
     fn test_partial_pattern() {
         let pattern = Address {

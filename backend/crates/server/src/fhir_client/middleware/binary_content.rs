@@ -78,7 +78,8 @@ impl<B: Backend> Middleware<B> for BinaryContent {
                         vec![&mut current],
                     )
                     .await?;
-                    let patched = patch_resource(&current, &patch)?;
+                    let patched =
+                        patch_resource(&current, &patch, state.config.max_request_body_size)?;
                     let update =
                         FHIRRequest::Update(UpdateRequest::Instance(FHIRUpdateInstanceRequest {
                             resource_type: patch.resource_type,

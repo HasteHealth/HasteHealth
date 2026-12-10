@@ -41,3 +41,7 @@ proptest = { workspace = true }
 [[bench]]
 name = "decimal_range_bench"
 harness = false
+
+[[bench]]
+name = "index_conversion_bench"
+harness = false

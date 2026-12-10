@@ -1,0 +1,407 @@
+{
+    "id": "access-control-policy-matrix-setup",
+    "url": "https://haste.health/fhir/TestScript/access-control-policy-matrix-setup",
+    "name": "Access Control Policy Matrix Setup",
+    "title": "Policy matrix: member, policy and assignment",
+    "status": "active",
+    "description": "Run as admin. Creates the member, a policy as the console's Permissions view writes it, its assignment, and the data the tests read and update.",
+    "resourceType": "TestScript",
+    "contained": [
+        {
+            "id": "pm-patient",
+            "resourceType": "Patient",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "policy-matrix"
+                    }
+                ]
+            },
+            "name": [
+                {
+                    "family": "Matrix",
+                    "given": [
+                        "Patient"
+                    ]
+                }
+            ]
+        },
+        {
+            "id": "pm-observation",
+            "resourceType": "Observation",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "policy-matrix"
+                    }
+                ]
+            },
+            "status": "final",
+            "code": {
+                "text": "Policy matrix"
+            }
+        },
+        {
+            "id": "pm-observation-delete",
+            "resourceType": "Observation",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "policy-matrix"
+                    }
+                ]
+            },
+            "status": "final",
+            "code": {
+                "text": "Policy matrix delete target"
+            }
+        },
+        {
+            "id": "pm-basic",
+            "resourceType": "Basic",
+            "code": {
+                "text": "Policy matrix unconfigured type"
+            }
+        },
+        {
+            "id": "pm-user",
+            "resourceType": "User",
+            "email": "policy-matrix-member@example.org",
+            "role": "member"
+        },
+        {
+            "id": "pm-membership",
+            "resourceType": "Membership",
+            "user": {
+                "reference": "User/pm-user"
+            }
+        },
+        {
+            "id": "pm-policy",
+            "resourceType": "AccessPolicyV2",
+            "name": "Policy matrix: clinician",
+            "description": "Observation create, read and update, and Patient read, as the console's Permissions view writes them.",
+            "engine": "rule-engine",
+            "rule": [
+                {
+                    "name": "Observation permissions",
+                    "description": "Permits create, read and update on Observation.",
+                    "effect": "permit",
+                    "target": {
+                        "expression": {
+                            "language": "text/fhirpath",
+                            "expression": "%request.resource_type.exists($this = 'Observation') and %request.type in ('create' | 'read' | 'vread' | 'search' | 'history' | 'update' | 'patch')"
+                        }
+                    },
+                    "condition": {
+                        "expression": {
+                            "language": "text/fhirpath",
+                            "expression": "true"
+                        }
+                    }
+                },
+                {
+                    "name": "Patient permissions",
+                    "description": "Permits read on Patient.",
+                    "effect": "permit",
+                    "target": {
+                        "expression": {
+                            "language": "text/fhirpath",
+                            "expression": "%request.resource_type.exists($this = 'Patient') and %request.type in ('read' | 'vread' | 'search' | 'history')"
+                        }
+                    },
+                    "condition": {
+                        "expression": {
+                            "language": "text/fhirpath",
+                            "expression": "true"
+                        }
+                    }
+                }
+            ]
+        },
+        {
+            "id": "pm-assignment",
+            "resourceType": "AccessPolicyV2Assignment",
+            "accessPolicy": {
+                "reference": "AccessPolicyV2/pm-policy"
+            },
+            "link": {
+                "reference": "Membership/pm-membership"
+            }
+        },
+        {
+            "id": "policy-matrix-app",
+            "resourceType": "ClientApplication",
+            "name": "Policy matrix test",
+            "grantType": [
+                "authorization_code",
+                "refresh_token"
+            ],
+            "responseTypes": "code",
+            "redirectUri": [
+                "http://127.0.0.1:8976/callback"
+            ],
+            "scope": "openid offline_access user/*.*"
+        }
+    ],
+    "fixture": [
+        {
+            "id": "fixture-pm-patient",
+            "resource": {
+                "reference": "#pm-patient"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-pm-observation",
+            "resource": {
+                "reference": "#pm-observation"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-pm-observation-delete",
+            "resource": {
+                "reference": "#pm-observation-delete"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-pm-basic",
+            "resource": {
+                "reference": "#pm-basic"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-pm-user",
+            "resource": {
+                "reference": "#pm-user"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-pm-membership",
+            "resource": {
+                "reference": "#pm-membership"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-pm-policy",
+            "resource": {
+                "reference": "#pm-policy"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-pm-assignment",
+            "resource": {
+                "reference": "#pm-assignment"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-pm-client",
+            "resource": {
+                "reference": "#policy-matrix-app"
+            },
+            "autocreate": false,
+            "autodelete": false
+        }
+    ],
+    "test": [
+        {
+            "id": "01-data",
+            "name": "Patient, Observations and an unconfigured Basic",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "update"
+                        },
+                        "resource": "Patient",
+                        "targetId": "fixture-pm-patient",
+                        "sourceId": "fixture-pm-patient",
+                        "encodeRequestUrl": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "Patient/pm-patient is written",
+                        "resource": "Patient",
+                        "warningOnly": false
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "update"
+                        },
+                        "resource": "Observation",
+                        "targetId": "fixture-pm-observation",
+                        "sourceId": "fixture-pm-observation",
+                        "encodeRequestUrl": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "Observation/pm-observation is written",
+                        "resource": "Observation",
+                        "warningOnly": false
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "update"
+                        },
+                        "resource": "Observation",
+                        "targetId": "fixture-pm-observation-delete",
+                        "sourceId": "fixture-pm-observation-delete",
+                        "encodeRequestUrl": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "Observation/pm-observation-delete is written",
+                        "resource": "Observation",
+                        "warningOnly": false
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "update"
+                        },
+                        "resource": "Basic",
+                        "targetId": "fixture-pm-basic",
+                        "sourceId": "fixture-pm-basic",
+                        "encodeRequestUrl": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "Basic/pm-basic is written",
+                        "resource": "Basic",
+                        "warningOnly": false
+                    }
+                }
+            ]
+        },
+        {
+            "id": "02-login",
+            "name": "The member, the matrix policy, its assignment and the client",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "update"
+                        },
+                        "resource": "User",
+                        "targetId": "fixture-pm-user",
+                        "sourceId": "fixture-pm-user",
+                        "encodeRequestUrl": false,
+                        "description": "Its password is set in the sign-in phase."
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "User/pm-user is written",
+                        "resource": "User",
+                        "warningOnly": false
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "update"
+                        },
+                        "resource": "Membership",
+                        "targetId": "fixture-pm-membership",
+                        "sourceId": "fixture-pm-membership",
+                        "encodeRequestUrl": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "Membership/pm-membership is written",
+                        "resource": "Membership",
+                        "warningOnly": false
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "update"
+                        },
+                        "resource": "AccessPolicyV2",
+                        "targetId": "fixture-pm-policy",
+                        "sourceId": "fixture-pm-policy",
+                        "encodeRequestUrl": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "AccessPolicyV2/pm-policy is written",
+                        "resource": "AccessPolicyV2",
+                        "warningOnly": false
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "update"
+                        },
+                        "resource": "AccessPolicyV2Assignment",
+                        "targetId": "fixture-pm-assignment",
+                        "sourceId": "fixture-pm-assignment",
+                        "encodeRequestUrl": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "AccessPolicyV2Assignment/pm-assignment is written",
+                        "resource": "AccessPolicyV2Assignment",
+                        "warningOnly": false
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "update"
+                        },
+                        "resource": "ClientApplication",
+                        "targetId": "fixture-pm-client",
+                        "sourceId": "fixture-pm-client",
+                        "encodeRequestUrl": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "ClientApplication/pm-client is written",
+                        "resource": "ClientApplication",
+                        "warningOnly": false
+                    }
+                }
+            ]
+        }
+    ]
+}

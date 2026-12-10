@@ -45,6 +45,15 @@
 
   delete globalThis.WebAssembly;
 
+  // An Intl or Temporal object keeps its data outside the V8 heap and outside
+  // the ArrayBuffer allocator, so neither limit counts it: a formatter is
+  // about 30 KB of it, and a script may keep any number. Without the two
+  // namespaces a script has no constructor for one. Formatting through
+  // `toLocaleString`, `localeCompare` and the like still works: those make
+  // nothing a script can keep.
+  delete globalThis.Intl;
+  delete globalThis.Temporal;
+
   // deno_core's internals keep the unwrapped constructors (its primordials)
   // and expose ops that hand back buffers allocated in Rust, which the
   // allocator's limit does not count either. The `fhir`, `console` and

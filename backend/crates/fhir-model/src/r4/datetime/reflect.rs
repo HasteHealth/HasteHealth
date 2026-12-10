@@ -31,6 +31,10 @@ impl MetaValue for Time {
         self
     }
 
+    fn as_any_mut(&mut self) -> &mut dyn Any {
+        self
+    }
+
     fn flatten(&self) -> Vec<&dyn MetaValue> {
         vec![self]
     }
@@ -65,6 +69,10 @@ impl MetaValue for DateTime {
     }
 
     fn as_any(&self) -> &dyn Any {
+        self
+    }
+
+    fn as_any_mut(&mut self) -> &mut dyn Any {
         self
     }
 
@@ -105,6 +113,10 @@ impl MetaValue for Date {
         self
     }
 
+    fn as_any_mut(&mut self) -> &mut dyn Any {
+        self
+    }
+
     fn flatten(&self) -> Vec<&dyn MetaValue> {
         vec![self]
     }
@@ -139,6 +151,10 @@ impl MetaValue for Instant {
     }
 
     fn as_any(&self) -> &dyn Any {
+        self
+    }
+
+    fn as_any_mut(&mut self) -> &mut dyn Any {
         self
     }
 

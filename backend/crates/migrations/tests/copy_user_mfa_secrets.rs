@@ -1,6 +1,9 @@
-//! The repository's migration `20261127130000_copy_user_mfa_secrets`, run as
-//! `admin migrate repo` runs it: its step copies the MFA secrets held in the
-//! credentials' own rows to the secret store.
+//! The repository's migrations `20261127130000_copy_user_mfa_secrets`,
+//! `20261202120000_copy_user_mfa_secrets_again` and
+//! `20261202130000_drop_user_mfa_secret_columns`, run as `admin migrate repo`
+//! runs them: the steps of the first two copy the MFA secrets held in the
+//! credentials' own rows to the secret store, and the third drops the columns
+//! that held them.
 //!
 //! Requires a reachable Postgres instance, with `DATABASE_URL` set to an
 //! admin-capable connection string (`sqlx::test` creates and drops a database
@@ -70,20 +73,56 @@ fn tenant(id: &str) -> TenantId {
     TenantId::new(id.to_string()).unwrap()
 }
 
-/// The version of the migration whose step copies the secrets.
-fn copy() -> i64 {
+fn version_of(description: &str) -> i64 {
     migrator()
         .iter()
-        .find(|migration| migration.description == "copy user mfa secrets")
+        .find(|migration| migration.description == description)
         .expect("the repository has the migration")
         .version
+}
+
+/// The version of the migration whose step copies the secrets.
+fn copy() -> i64 {
+    version_of("copy user mfa secrets")
+}
+
+/// The version of the migration whose step copies them a second time.
+fn copy_again() -> i64 {
+    version_of("copy user mfa secrets again")
+}
+
+/// The version of the migration that drops the columns the secrets were in.
+fn drop_columns() -> i64 {
+    version_of("drop user mfa secret columns")
+}
+
+/// Whether credentials still have the columns their secrets were in.
+async fn has_secret_columns(pool: &PgPool) -> bool {
+    let columns: i64 = sqlx::query_scalar(
+        r"
+            SELECT count(*) FROM information_schema.columns
+            WHERE table_name = 'user_mfa_credential'
+                AND column_name IN ('secret_ciphertext', 'secret_nonce', 'key_id')
+        ",
+    )
+    .fetch_one(pool)
+    .await
+    .unwrap();
+    assert!(columns == 0 || columns == 3, "{columns} of the columns");
+    columns == 3
 }
 
 /// Migrates a new database up to the copy, which is left to run: the database
 /// of a server from before the secret store. Adds the tenants `acme` and
 /// `globex`, each with a user `ann`.
 async fn migrate_to_before_the_copy(pool: &PgPool) {
-    migrator().run_to(copy() - 1, pool).await.unwrap();
+    migrate_to_before(pool, copy()).await;
+}
+
+/// Migrates a new database up to the migration `version`, which is left to
+/// run. Adds the tenants `acme` and `globex`, each with a user `ann`.
+async fn migrate_to_before(pool: &PgPool, version: i64) {
+    migrator().run_to(version - 1, pool).await.unwrap();
     sqlx::query("INSERT INTO tenants (id) VALUES ('acme'), ('globex')")
         .execute(pool)
         .await
@@ -152,11 +191,11 @@ async fn stored_count(pool: &PgPool) -> i64 {
         .unwrap()
 }
 
-/// The step copies each secret once, under its tenant's key, and what it
-/// stores is what the server reads. The rows keep their copy. A secret that a
-/// server from before the secret store puts in a row later is left there.
+/// The step copies each secret, under its tenant's key, and what it stores
+/// is what the server reads. With every secret in the store, the columns that
+/// held them are dropped.
 #[sqlx::test(migrations = false)]
-async fn the_step_copies_the_secrets_once(pool: PgPool) {
+async fn the_secrets_are_copied_and_their_columns_dropped(pool: PgPool) {
     migrate_to_before_the_copy(&pool).await;
     let mut before = Vec::new();
     for (tenant_id, secret) in [
@@ -172,7 +211,9 @@ async fn the_step_copies_the_secrets_once(pool: PgPool) {
         .await
         .unwrap();
 
-    assert!(is_applied(&pool, copy()).await);
+    for version in [copy(), copy_again(), drop_columns()] {
+        assert!(is_applied(&pool, version).await);
+    }
     for (tenant_id, id, secret) in &before {
         assert_eq!(
             stored_secret(&pool, tenant_id, id).await.as_deref(),
@@ -180,13 +221,7 @@ async fn the_step_copies_the_secrets_once(pool: PgPool) {
         );
     }
     assert_eq!(stored_count(&pool).await, 3);
-    let in_rows: i64 = sqlx::query_scalar(
-        "SELECT count(*) FROM user_mfa_credential WHERE secret_ciphertext IS NOT NULL",
-    )
-    .fetch_one(&pool)
-    .await
-    .unwrap();
-    assert_eq!(in_rows, 3);
+    assert!(!has_secret_columns(&pool).await);
     let keys: Vec<(String, i32)> =
         sqlx::query_as("SELECT tenant, version FROM tenant_key ORDER BY tenant")
             .fetch_all(&pool)
@@ -194,36 +229,83 @@ async fn the_step_copies_the_secrets_once(pool: PgPool) {
             .unwrap();
     assert_eq!(keys, [("acme".to_string(), 1), ("globex".to_string(), 1)]);
 
-    let later = create_credential_with_own_secret(&pool, "globex", b"later", AES_KEY).await;
+    // Nothing is left to run, and the credentials are as they were.
     migrate(&pool, &context(&pool, Some(AES_KEY)))
         .await
         .unwrap();
-
-    assert_eq!(stored_secret(&pool, "globex", &later).await, None);
+    let credentials: i64 = sqlx::query_scalar("SELECT count(*) FROM user_mfa_credential")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(credentials, 3);
     assert_eq!(stored_count(&pool).await, 3);
 }
 
 /// A secret that the key `security.aes_key` names does not decrypt, as when
-/// that key was replaced at some time, is left in its row. The others are
-/// copied.
+/// that key was replaced at some time, is left in its row, and the others are
+/// copied. The columns are not dropped while it is only there: that would be
+/// the end of it. Once its credential is deleted, they are.
 #[sqlx::test(migrations = false)]
-async fn a_secret_the_key_does_not_decrypt_is_left_in_its_row(pool: PgPool) {
+async fn a_secret_the_key_does_not_decrypt_keeps_the_columns(pool: PgPool) {
     migrate_to_before_the_copy(&pool).await;
     let readable = create_credential_with_own_secret(&pool, "acme", b"old-secret", AES_KEY).await;
     let unreadable =
         create_credential_with_own_secret(&pool, "acme", b"lost-secret", "OTHER_PLATFORM_KEY")
             .await;
 
-    migrate(&pool, &context(&pool, Some(AES_KEY)))
+    let error = migrate(&pool, &context(&pool, Some(AES_KEY)))
         .await
-        .unwrap();
+        .unwrap_err();
 
+    assert!(error.to_string().contains("1 MFA credential(s)"), "{error}");
     assert!(is_applied(&pool, copy()).await);
+    assert!(is_applied(&pool, copy_again()).await);
+    assert!(!is_applied(&pool, drop_columns()).await);
+    assert!(has_secret_columns(&pool).await);
     assert_eq!(
         stored_secret(&pool, "acme", &readable).await.as_deref(),
         Some(&b"old-secret"[..])
     );
     assert_eq!(stored_secret(&pool, "acme", &unreadable).await, None);
+    assert_eq!(stored_count(&pool).await, 1);
+
+    sqlx::query("DELETE FROM user_mfa_credential WHERE id = $1::uuid")
+        .bind(&unreadable)
+        .execute(&pool)
+        .await
+        .unwrap();
+    migrate(&pool, &context(&pool, Some(AES_KEY)))
+        .await
+        .unwrap();
+
+    assert!(is_applied(&pool, drop_columns()).await);
+    assert!(!has_secret_columns(&pool).await);
+    assert_eq!(
+        stored_secret(&pool, "acme", &readable).await.as_deref(),
+        Some(&b"old-secret"[..])
+    );
+}
+
+/// A secret put in a row after the copies, by a server that should no longer
+/// run, also keeps the columns: nothing has copied it.
+#[sqlx::test(migrations = false)]
+async fn a_secret_put_in_a_row_after_the_copies_keeps_the_columns(pool: PgPool) {
+    migrate_to_before(&pool, drop_columns()).await;
+    let in_the_store = create_credential_with_own_secret(&pool, "acme", b"copied", AES_KEY).await;
+    let context = context(&pool, Some(AES_KEY));
+    let repo = PGConnection::pool(pool.clone());
+    TenantSecrets::new(&context.tenant_keys, &repo)
+        .put(&tenant("acme"), MfaTotp, &in_the_store, b"copied")
+        .await
+        .unwrap();
+    create_credential_with_own_secret(&pool, "acme", b"late", AES_KEY).await;
+    create_credential_with_own_secret(&pool, "globex", b"late", AES_KEY).await;
+
+    let error = migrate(&pool, &context).await.unwrap_err();
+
+    assert!(error.to_string().contains("2 MFA credential(s)"), "{error}");
+    assert!(!is_applied(&pool, drop_columns()).await);
+    assert!(has_secret_columns(&pool).await);
     assert_eq!(stored_count(&pool).await, 1);
 }
 
@@ -279,6 +361,75 @@ async fn a_credential_deleted_as_the_copy_starts_leaves_no_secret(pool: PgPool) 
         Some(&b"kept"[..])
     );
     assert_eq!(stored_count(&pool).await, 1);
+}
+
+/// A server from before the secret store went on putting secrets in rows
+/// after the first copy. The second copy takes those to the store, and leaves
+/// alone what the first copied.
+#[sqlx::test(migrations = false)]
+async fn the_second_copy_copies_what_a_row_was_given_since_the_first(pool: PgPool) {
+    migrate_to_before(&pool, copy_again()).await;
+    let copied_before =
+        create_credential_with_own_secret(&pool, "acme", b"in-the-row", AES_KEY).await;
+    let context = context(&pool, Some(AES_KEY));
+    let repo = PGConnection::pool(pool.clone());
+    TenantSecrets::new(&context.tenant_keys, &repo)
+        .put(&tenant("acme"), MfaTotp, &copied_before, b"in-the-store")
+        .await
+        .unwrap();
+    let since = [
+        (
+            "acme",
+            create_credential_with_own_secret(&pool, "acme", b"acme-late", AES_KEY).await,
+            &b"acme-late"[..],
+        ),
+        (
+            "globex",
+            create_credential_with_own_secret(&pool, "globex", b"globex-late", AES_KEY).await,
+            b"globex-late",
+        ),
+    ];
+
+    migrate(&pool, &context).await.unwrap();
+
+    assert!(is_applied(&pool, copy_again()).await);
+    for (tenant_id, id, secret) in &since {
+        assert_eq!(
+            stored_secret(&pool, tenant_id, id).await.as_deref(),
+            Some(*secret)
+        );
+    }
+    assert_eq!(
+        stored_secret(&pool, "acme", &copied_before)
+            .await
+            .as_deref(),
+        Some(&b"in-the-store"[..])
+    );
+    assert_eq!(stored_count(&pool).await, 3);
+}
+
+/// The second copy needs the key as the first does: without it, it is left
+/// to run.
+#[sqlx::test(migrations = false)]
+async fn without_the_key_the_second_copy_is_left_to_run_again(pool: PgPool) {
+    migrate_to_before(&pool, copy_again()).await;
+    let id = create_credential_with_own_secret(&pool, "acme", b"late-secret", AES_KEY).await;
+
+    let error = migrate(&pool, &context(&pool, None)).await.unwrap_err();
+
+    assert!(error.to_string().contains("security.aes_key"), "{error}");
+    assert!(!is_applied(&pool, copy_again()).await);
+    assert_eq!(stored_count(&pool).await, 0);
+
+    migrate(&pool, &context(&pool, Some(AES_KEY)))
+        .await
+        .unwrap();
+
+    assert!(is_applied(&pool, copy_again()).await);
+    assert_eq!(
+        stored_secret(&pool, "acme", &id).await.as_deref(),
+        Some(&b"late-secret"[..])
+    );
 }
 
 /// A new database has nothing to copy: all of the repository's migrations

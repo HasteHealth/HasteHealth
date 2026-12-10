@@ -62,11 +62,21 @@ export function run(
   }
 }
 
+// The workflows behind the status checks main's ruleset requires. A pull
+// request opened with GITHUB_TOKEN triggers none of them, so each audit's
+// pull request runs them all. test_e2e.yml runs every E2E suite against one
+// build.
+const requiredChecks = [
+  "test_units.yml",
+  "test_e2e.yml",
+  "audit_cargo.yml",
+  "audit_frontend.yml",
+];
+
 const cargo = {
   workflow: "<Audit> Cargo",
   paths: ["backend"],
-  // test_e2e.yml runs every E2E suite against one build.
-  checks: ["test_units.yml", "test_e2e.yml"],
+  checks: requiredChecks,
   claude: {
     commands: [
       "cargo audit",
@@ -134,7 +144,7 @@ function dependents(crate) {
 const frontend = {
   workflow: "<Audit> Frontend Packages",
   paths: ["frontend", "artifacts"],
-  checks: ["test_build_frontend.yml"],
+  checks: [...requiredChecks, "test_build_frontend.yml"],
   claude: {
     commands: [
       "pnpm audit",
@@ -218,7 +228,9 @@ const published = (image) => `ghcr.io/hastehealth/hastehealth/${image}:latest`;
 const docker = {
   workflow: "<Audit> Docker Image",
   paths: ["docker"],
-  checks: [], // The fix job already rebuilt, smoke tested and scanned the image.
+  // The fix job already rebuilt, smoke tested and scanned the image; these
+  // are only what main's ruleset requires.
+  checks: requiredChecks,
   images: Object.keys(images),
   claude: {
     commands: [

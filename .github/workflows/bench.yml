@@ -1,0 +1,123 @@
+name: <Bench> Criterion
+
+# Runs the criterion benchmarks on main and keeps every run's results in the
+# `benchmark-data` branch, so the history lives in git rather than in Actions
+# artifacts that expire.
+#
+# - Main only: the job is skipped elsewhere, including manual runs from other
+#   branches, because it pushes to the data branch.
+# - Results: `dev/bench/data.js` on `benchmark-data`, one entry per commit,
+#   with `dev/bench/index.html`, a chart page that reads it. Open that page
+#   from a checkout of the branch, or serve it with GitHub Pages (Settings →
+#   Pages → Deploy from a branch → `benchmark-data`, `/ (root)`) at
+#   https://hastehealth.github.io/HasteHealth/dev/bench/.
+# - One-time setup: the data branch must exist before the first run:
+#     git switch --orphan benchmark-data
+#     git commit --allow-empty -m "Benchmark data"
+#     git push origin benchmark-data
+#
+# Each benchmark is named `<crate>::<benchmark>`, the crate being its directory
+# under backend/crates (fhir-model::datetime_parse/instant). None needs a
+# database or a file outside the repository.
+on:
+  push:
+    branches: ["main"]
+    paths:
+      - "backend/**"
+      # corpus_bench, validate_bench and index_conversion_bench read artifacts/r4.
+      - "artifacts/**"
+      - ".github/workflows/bench.yml"
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+# Queue rather than cancel: each commit's result is a point in the history.
+# GitHub keeps one pending run per group, so a commit can still be skipped when
+# several land while a run is in progress.
+concurrency:
+  group: bench-main
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+  # Benchmarks need no database, but sqlx checks fhir-search's queries at
+  # compile time.
+  SQLX_OFFLINE: true
+
+jobs:
+  criterion:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      # Pushes to `benchmark-data` and comments on the commit when a benchmark
+      # regresses.
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The benchmarks run repository code; the store step uses its own token.
+          persist-credentials: false
+
+      - uses: dtolnay/rust-toolchain@7e38f4b43b4db5c8dd498af069a4f6196df1d067 # master
+        with:
+          toolchain: 1.98.1
+
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
+        with:
+          workspaces: "./backend -> target"
+
+      # One build for every bench target, so the crates share one feature
+      # resolution (a `cargo bench -p` per crate would rebuild dependencies),
+      # then each binary runs from its crate's directory as `cargo bench` would
+      # run it. `--bench '*'` builds only the criterion targets.
+      - name: Build benchmarks
+        working-directory: ./backend
+        run: |
+          set -euo pipefail
+          cargo bench --locked --no-run --message-format=json --bench '*' \
+            -p haste-deidentify \
+            -p haste-fhir-model \
+            -p haste-fhir-profiling \
+            -p haste-fhir-search \
+            -p haste-fhir-terminology \
+            -p haste-fhirpath \
+            -p haste-hl7v2 \
+            | jq -r 'select(.reason == "compiler-artifact" and .target.kind == ["bench"])
+                     | [.manifest_path, .executable] | @tsv' >"$RUNNER_TEMP/benches.tsv"
+          cat "$RUNNER_TEMP/benches.tsv"
+
+      - name: Run benchmarks
+        run: |
+          set -euo pipefail
+          output="$RUNNER_TEMP/bench.txt"
+          : >"$output"
+          while IFS=$'\t' read -r manifest executable; do
+            dir=$(dirname "$manifest")
+            crate=$(basename "$dir")
+            (cd "$dir" && "$executable" --bench --output-format bencher) \
+              | tee /dev/stderr \
+              | sed "s/^test /test ${crate}::/" >>"$output"
+          done <"$RUNNER_TEMP/benches.tsv"
+          grep -c '^test ' "$output"
+
+      # Runner noise: a GitHub-hosted runner is a shared VM, and the same
+      # commit's results move 10-30% from run to run. An alert compares with the
+      # previous commit's single run, so the threshold is a 1.5x slowdown, and
+      # it comments on the commit rather than failing main, where a red run
+      # blocks nothing and only adds noise.
+      - name: Store results
+        uses: benchmark-action/github-action-benchmark@4322e5726e6334590d251fc4f92bec0efafc45dc # v1.22.2
+        with:
+          name: Criterion
+          tool: cargo
+          output-file-path: ${{ runner.temp }}/bench.txt
+          gh-pages-branch: benchmark-data
+          benchmark-data-dir-path: dev/bench
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          auto-push: true
+          alert-threshold: "150%"
+          comment-on-alert: true
+          fail-on-alert: false
+          summary-always: true

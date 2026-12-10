@@ -7,12 +7,25 @@ on:
     paths:
       - "frontend/**"
       - "artifacts/**"
+  # On every pull request, not only those that change frontend/: a required
+  # check must report on each one, and an advisory published since the last
+  # run on main blocks the merge too.
+  pull_request:
+    branches: [main]
   schedule:
     # (SOC2 continuous monitoring).
     - cron: "0 12 * * *"
+  # Run by audit_autofix.yml on its pull request branches.
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
 
 jobs:
   pnpm:
+    # The required status check's name (test_build_frontend.yml's job is also
+    # called pnpm).
+    name: pnpm audit
     timeout-minutes: 15
     runs-on: ubuntu-latest
     steps:

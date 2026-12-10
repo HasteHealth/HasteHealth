@@ -1,0 +1,382 @@
+{
+    "id": "access-control-policy-set-decisions",
+    "url": "https://haste.health/fhir/TestScript/access-control-policy-set-decisions",
+    "name": "Access Control Policy Set Decisions",
+    "title": "Policy set: deny-overrides across the assigned policies",
+    "status": "active",
+    "description": "Run as the policy-set client. A deny in the guardrail wins over the permits of the other policies, the broken policy denies the requests its rule reaches and no others, a request no rule applies to is denied, and the V2 assignment still grants what no V3 policy reaches.",
+    "resourceType": "TestScript",
+    "contained": [
+        {
+            "id": "ps-patient",
+            "resourceType": "Patient",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "policy-set"
+                    }
+                ]
+            },
+            "name": [
+                {
+                    "family": "Set",
+                    "given": [
+                        "Policy"
+                    ]
+                }
+            ]
+        },
+        {
+            "id": "ps-observation",
+            "resourceType": "Observation",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "policy-set"
+                    }
+                ]
+            },
+            "status": "final",
+            "code": {
+                "text": "Policy set"
+            }
+        },
+        {
+            "id": "ps-basic",
+            "resourceType": "Basic",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "policy-set"
+                    }
+                ]
+            },
+            "code": {
+                "text": "Policy set: reached by the broken rule"
+            }
+        },
+        {
+            "id": "ps-encounter",
+            "resourceType": "Encounter",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "policy-set"
+                    }
+                ]
+            },
+            "status": "finished",
+            "class": {
+                "system": "http://terminology.hl7.org/CodeSystem/v3-ActCode",
+                "code": "AMB"
+            }
+        },
+        {
+            "id": "ps-practitioner",
+            "resourceType": "Practitioner",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "policy-set"
+                    }
+                ]
+            },
+            "name": [
+                {
+                    "family": "Unreached"
+                }
+            ]
+        },
+        {
+            "id": "ps-new-observation",
+            "resourceType": "Observation",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "policy-set"
+                    }
+                ]
+            },
+            "status": "final",
+            "code": {
+                "text": "Policy set: denied create"
+            }
+        }
+    ],
+    "fixture": [
+        {
+            "id": "fixture-ps-patient",
+            "resource": {
+                "reference": "#ps-patient"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-ps-observation",
+            "resource": {
+                "reference": "#ps-observation"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-ps-basic",
+            "resource": {
+                "reference": "#ps-basic"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-ps-encounter",
+            "resource": {
+                "reference": "#ps-encounter"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-ps-practitioner",
+            "resource": {
+                "reference": "#ps-practitioner"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-ps-new-observation",
+            "resource": {
+                "reference": "#ps-new-observation"
+            },
+            "autocreate": false,
+            "autodelete": false
+        }
+    ],
+    "test": [
+        {
+            "id": "01-permit",
+            "name": "A request one policy permits and none denies is granted",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "read"
+                        },
+                        "resource": "Patient",
+                        "targetId": "fixture-ps-patient",
+                        "encodeRequestUrl": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "Patient/ps-patient is returned",
+                        "expression": "Patient.id = 'ps-patient'",
+                        "value": "true",
+                        "warningOnly": false
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "read"
+                        },
+                        "resource": "Observation",
+                        "targetId": "fixture-ps-observation",
+                        "encodeRequestUrl": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "Observation/ps-observation is returned",
+                        "expression": "Observation.id = 'ps-observation'",
+                        "value": "true",
+                        "warningOnly": false
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "search"
+                        },
+                        "resource": "Patient",
+                        "params": "_tag=policy-set",
+                        "encodeRequestUrl": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "The search returns Patient/ps-patient",
+                        "expression": "Bundle.entry.resource.ofType(Patient).where(id = 'ps-patient').exists()",
+                        "value": "true",
+                        "warningOnly": false
+                    }
+                }
+            ]
+        },
+        {
+            "id": "02-deny-overrides",
+            "name": "A deny in one policy wins over a permit in another",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "create"
+                        },
+                        "resource": "Observation",
+                        "sourceId": "fixture-ps-new-observation",
+                        "encodeRequestUrl": false,
+                        "description": "ps-permit and the V2 policy permit it; ps-guardrail denies it."
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "The create is denied by the guardrail",
+                        "expression": "OperationOutcome.issue.where(code = 'forbidden' and diagnostics = 'An access policy denies your request.').exists()",
+                        "value": "true",
+                        "warningOnly": false
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "update"
+                        },
+                        "resource": "Observation",
+                        "targetId": "fixture-ps-observation",
+                        "sourceId": "fixture-ps-observation",
+                        "encodeRequestUrl": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "The update is denied by the guardrail",
+                        "expression": "OperationOutcome.issue.where(code = 'forbidden' and diagnostics = 'An access policy denies your request.').exists()",
+                        "value": "true",
+                        "warningOnly": false
+                    }
+                }
+            ]
+        },
+        {
+            "id": "03-broken-policy",
+            "name": "A policy whose rule cannot be evaluated denies only the requests that rule reaches",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "read"
+                        },
+                        "resource": "Basic",
+                        "targetId": "fixture-ps-basic",
+                        "encodeRequestUrl": false,
+                        "description": "ps-permit permits it; the broken rule reaches it and fails."
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "The Basic read is denied",
+                        "expression": "OperationOutcome.issue.where(code = 'forbidden' and diagnostics = 'An access policy denies your request.').exists()",
+                        "value": "true",
+                        "warningOnly": false
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "read"
+                        },
+                        "resource": "Patient",
+                        "targetId": "fixture-ps-patient",
+                        "encodeRequestUrl": false,
+                        "description": "The broken rule does not reach a Patient read."
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "Patient/ps-patient is still returned",
+                        "expression": "Patient.id = 'ps-patient'",
+                        "value": "true",
+                        "warningOnly": false
+                    }
+                }
+            ]
+        },
+        {
+            "id": "04-not-applicable",
+            "name": "A request no policy has a rule for is denied",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "read"
+                        },
+                        "resource": "Practitioner",
+                        "targetId": "fixture-ps-practitioner",
+                        "encodeRequestUrl": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "The Practitioner read is refused",
+                        "expression": "OperationOutcome.issue.where(code = 'forbidden' and diagnostics = 'No policy has granted access to your request.').exists()",
+                        "value": "true",
+                        "warningOnly": false
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "search"
+                        },
+                        "params": "_id=ps-patient",
+                        "encodeRequestUrl": false,
+                        "description": "A search across all types names no resource type."
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "The search across all types is refused",
+                        "expression": "OperationOutcome.issue.where(code = 'forbidden' and diagnostics = 'No policy has granted access to your request.').exists()",
+                        "value": "true",
+                        "warningOnly": false
+                    }
+                }
+            ]
+        },
+        {
+            "id": "05-v2-assignment",
+            "name": "The V2 assignment grants what no V3 policy reaches",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "read"
+                        },
+                        "resource": "Encounter",
+                        "targetId": "fixture-ps-encounter",
+                        "encodeRequestUrl": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "Encounter/ps-encounter is returned",
+                        "expression": "Encounter.id = 'ps-encounter'",
+                        "value": "true",
+                        "warningOnly": false
+                    }
+                }
+            ]
+        }
+    ]
+}

@@ -13,7 +13,11 @@ import {
 } from "@codemirror/view";
 import React, { useEffect, useMemo, useRef } from "react";
 
-import { editorDarkTheme, useIsDarkTheme } from "../../base/codemirror";
+import {
+  editorDarkTheme,
+  singleLineFilter,
+  useIsDarkTheme,
+} from "../../base/codemirror";
 import { ClientProps } from "../types";
 import {
   OperationCatalog,
@@ -45,21 +49,6 @@ export interface FHIRSearchInputProps extends ClientProps {
   /** Operations to offer after a `$`, in path mode. */
   operations?: OperationCatalog;
 }
-
-/** Keeps the document to one line by stripping newlines. */
-const singleLine = EditorState.transactionFilter.of((transaction) => {
-  if (!transaction.docChanged || transaction.newDoc.lines === 1) {
-    return transaction;
-  }
-  // Flatten pasted multi-line text rather than rejecting it.
-  const text = transaction.newDoc.toString().replace(/[\n\r]+/g, " ");
-  return {
-    changes: { from: 0, to: transaction.startState.doc.length, insert: text },
-    selection: {
-      anchor: Math.min(transaction.newSelection.main.head, text.length),
-    },
-  };
-});
 
 /** Styling for an editor inside a control that has its own frame. */
 const bareTheme = EditorView.theme({
@@ -156,7 +145,7 @@ export function FHIRSearchInput({
 
   const extensions = useMemo((): Extension[] => {
     return [
-      singleLine,
+      singleLineFilter,
       bare ? bareTheme : inputTheme,
       fhirSearchHighlighting(Boolean(resourceType), path),
       fhirSearchHighlightTheme,

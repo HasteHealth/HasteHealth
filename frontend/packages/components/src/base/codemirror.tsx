@@ -4,34 +4,57 @@ import {
   Extension,
   StateEffect,
 } from "@codemirror/state";
-import { oneDark } from "@codemirror/theme-one-dark";
+import { oneDark, oneDarkTheme } from "@codemirror/theme-one-dark";
 import { EditorView, ViewUpdate } from "@codemirror/view";
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 const SyncAnnotation = Annotation.define();
+
+/** The dark theme's frame on the theme's roles, its background left clear. */
+const editorDarkFrame: Extension = EditorView.theme(
+  {
+    "&": { color: "var(--hh-color-ink)", backgroundColor: "transparent" },
+    ".cm-gutters": {
+      backgroundColor: "transparent",
+      color: "var(--hh-color-ink-subtle)",
+      borderRight: "1px solid var(--hh-color-line)",
+    },
+    ".cm-activeLineGutter": {
+      backgroundColor: "var(--hh-color-surface-muted)",
+    },
+  },
+  { dark: true },
+);
 
 /**
  * An editor in the dark theme: One Dark for the syntax and the editor's own
  * widgets, with the frame on the theme's roles. The background stays clear so
  * that the editor shows the surface it sits on, as it does in the light theme.
  */
-export const editorDarkTheme: Extension = [
-  EditorView.theme(
-    {
-      "&": { color: "var(--hh-color-ink)", backgroundColor: "transparent" },
-      ".cm-gutters": {
-        backgroundColor: "transparent",
-        color: "var(--hh-color-ink-subtle)",
-        borderRight: "1px solid var(--hh-color-line)",
+export const editorDarkTheme: Extension = [editorDarkFrame, oneDark];
+
+/**
+ * {@link editorDarkTheme} without One Dark's syntax colours, for an editor that
+ * brings a highlight style of its own for both themes.
+ */
+export const editorDarkChrome: Extension = [editorDarkFrame, oneDarkTheme];
+
+/** Keeps the document to one line, flattening pasted lines into one. */
+export const singleLineFilter: Extension = EditorState.transactionFilter.of(
+  (transaction) => {
+    if (!transaction.docChanged || transaction.newDoc.lines === 1) {
+      return transaction;
+    }
+    // Flatten pasted multi-line text rather than rejecting it.
+    const text = transaction.newDoc.toString().replace(/[\n\r]+/g, " ");
+    return {
+      changes: { from: 0, to: transaction.startState.doc.length, insert: text },
+      selection: {
+        anchor: Math.min(transaction.newSelection.main.head, text.length),
       },
-      ".cm-activeLineGutter": {
-        backgroundColor: "var(--hh-color-surface-muted)",
-      },
-    },
-    { dark: true },
-  ),
-  oneDark,
-];
+    };
+  },
+);
 
 /**
  * Whether `element` is in the dark theme. The nearest `data-theme` decides, as

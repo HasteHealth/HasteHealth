@@ -2,18 +2,14 @@ use crate::types::scope::UserId;
 use haste_jwt::TenantId;
 use sqlx::types::time::OffsetDateTime;
 
+/// A credential. Its secret is not part of it: that is in `tenant_secret`, as
+/// the `mfa_totp` secret of the credential's id.
 #[derive(sqlx::FromRow, Clone)]
 pub struct UserMFACredential {
     pub id: Option<String>,
     pub tenant: TenantId,
     pub user_id: String,
     pub credential_type: String,
-    /// The secret as a credential held it before secrets were stored in
-    /// `tenant_secret`: encrypted with the key `key_id` names. `None` for a
-    /// credential created since, like `secret_nonce` and `key_id`.
-    pub secret_ciphertext: Option<Vec<u8>>,
-    pub secret_nonce: Option<Vec<u8>>,
-    pub key_id: Option<String>,
     pub totp_algorithm: String,
     pub totp_digits: i16,
     pub totp_period: i16,

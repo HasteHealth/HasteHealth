@@ -6,16 +6,11 @@
 //! admin-capable connection string, as the tests of `haste-repository` do
 //! (`sqlx::test` creates and drops an ephemeral database per test).
 
-use super::utilities::{create_credential, get_aes_encryptor, totp_secret};
+use super::utilities::{create_credential, totp_secret};
 use crate::{
-    config::{SecurityConfig, ServerConfig},
-    tenant_keys::{
-        TenantKeys,
-        tests::{StaticSecrets, wrapper},
-    },
+    tenant_keys::{TenantKeys, tests::wrapper},
     tenant_secrets::TenantSecrets,
 };
-use haste_encryption::{Encryptor as _, encryption::aes::AesGcmEncryptor};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_jwt::TenantId;
 use haste_repository::{
@@ -30,29 +25,12 @@ use haste_repository::{
 use sqlx::PgPool;
 use std::sync::Arc;
 
-/// The secret name `security.aes_key` holds: the key that encrypted every
-/// secret before the secret store, and that wraps the tenant keys now.
+/// The secret name `security.aes_key` holds: the key that wraps the tenant
+/// keys.
 const AES_KEY: &str = "PLATFORM_KEY";
 
 fn tenant(id: &str) -> TenantId {
     TenantId::new(id.to_string()).unwrap()
-}
-
-fn config(aes_key: Option<&str>) -> ServerConfig {
-    ServerConfig {
-        security: SecurityConfig {
-            aes_key: aes_key.map(str::to_string),
-            ..SecurityConfig::default()
-        },
-        ..ServerConfig::default()
-    }
-}
-
-/// The key `secret_name` names, as credentials used it for their own row.
-async fn old_key(secret_name: &str) -> AesGcmEncryptor {
-    get_aes_encryptor(&StaticSecrets, &config(Some(secret_name)))
-        .await
-        .unwrap()
 }
 
 /// The parts of a server that MFA secrets go through, on a database with the
@@ -61,7 +39,6 @@ struct Server {
     pool: PgPool,
     repo: Arc<PGConnection>,
     tenant_keys: TenantKeys<PGConnection>,
-    config: ServerConfig,
 }
 
 impl Server {
@@ -89,7 +66,6 @@ impl Server {
             pool,
             tenant_keys: TenantKeys::new(repo.clone(), aes_key.map(wrapper)),
             repo,
-            config: config(aes_key),
         })
     }
 
@@ -120,31 +96,6 @@ impl Server {
         .await
     }
 
-    /// Creates a credential of `ann` as the server did before the secret
-    /// store: `secret` is in the credential's own row, encrypted with
-    /// `old_key`. Answers the credential's id.
-    async fn create_credential_with_own_secret(
-        &self,
-        tenant_id: &str,
-        secret: &[u8],
-        old_key: &AesGcmEncryptor,
-    ) -> sqlx::Result<String> {
-        let encrypted = old_key.encrypt(secret).unwrap();
-        sqlx::query_scalar(
-            r"
-                INSERT INTO user_mfa_credential (tenant, user_id, credential_type, secret_ciphertext, secret_nonce, key_id)
-                VALUES ($1, 'ann', 'totp', $2, $3, $4)
-                RETURNING id::TEXT
-            ",
-        )
-        .bind(tenant_id)
-        .bind(encrypted.ciphertext)
-        .bind(encrypted.nonce)
-        .bind(AES_KEY)
-        .fetch_one(&self.pool)
-        .await
-    }
-
     async fn credential(&self, tenant_id: &str, id: &str) -> UserMFACredential {
         TenantModelAdmin::<UserMFACredentialCreate, _, _, _, _>::read(
             self.repo.as_ref(),
@@ -162,13 +113,7 @@ impl Server {
         tenant_id: &str,
         id: &str,
     ) -> Result<Vec<u8>, OperationOutcomeError> {
-        totp_secret(
-            &self.secrets(),
-            &StaticSecrets,
-            &self.config,
-            &self.credential(tenant_id, id).await,
-        )
-        .await
+        totp_secret(&self.secrets(), &self.credential(tenant_id, id).await).await
     }
 
     /// The secret the store holds for the credential.
@@ -206,11 +151,8 @@ async fn a_new_credential_keeps_its_secret_in_the_store(pool: PgPool) -> sqlx::R
         .unwrap();
     let id = credential.id.clone().unwrap();
 
-    // Nothing of the secret is in the credential's row.
-    assert_eq!(credential.secret_ciphertext, None);
-    assert_eq!(credential.secret_nonce, None);
-    assert_eq!(credential.key_id, None);
-    // It is in the store, under the credential's id and the tenant's key.
+    // The secret is in the store, under the credential's id and the tenant's
+    // key.
     let rows = server.store_rows().await?;
     assert_eq!(rows.len(), 1);
     let (row_tenant, owner, ciphertext, _, key_version) = &rows[0];
@@ -296,42 +238,6 @@ async fn a_deleted_credential_leaves_no_secret(pool: PgPool) -> sqlx::Result<()>
     assert_eq!(
         server.stored_secret("acme", &kept).await.as_deref(),
         Some(&b"kept"[..])
-    );
-    Ok(())
-}
-
-/// A credential created before the secret store works as it did.
-#[sqlx::test(migrations = "../migrations/sql/repository")]
-async fn a_secret_in_the_credentials_own_row_is_still_read(pool: PgPool) -> sqlx::Result<()> {
-    let server = Server::new(pool).await?;
-    let id = server
-        .create_credential_with_own_secret("acme", b"old-secret", &old_key(AES_KEY).await)
-        .await?;
-
-    assert_eq!(
-        server.totp_secret("acme", &id).await.unwrap(),
-        b"old-secret"
-    );
-    assert!(server.store_rows().await?.is_empty());
-    Ok(())
-}
-
-/// Once a secret is in the store, that is the one the server uses.
-#[sqlx::test(migrations = "../migrations/sql/repository")]
-async fn the_store_is_read_before_the_credentials_own_row(pool: PgPool) -> sqlx::Result<()> {
-    let server = Server::new(pool).await?;
-    let id = server
-        .create_credential_with_own_secret("acme", b"from-the-row", &old_key(AES_KEY).await)
-        .await?;
-    server
-        .secrets()
-        .put(&tenant("acme"), MfaTotp, &id, b"from-the-store")
-        .await
-        .unwrap();
-
-    assert_eq!(
-        server.totp_secret("acme", &id).await.unwrap(),
-        b"from-the-store"
     );
     Ok(())
 }

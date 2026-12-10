@@ -1,13 +1,13 @@
 use std::sync::Arc;
 
 use crate::{
-    AnyOf, DEFAULT_COUNT, MAX_COUNT, ParameterLevel, ResolvedParameter, SearchEntry, SearchOptions,
-    SearchParameterResolve, SearchReturn,
+    AnyOf, DEFAULT_COUNT, MAX_COUNT, ParameterLevel, ResolvedParameter, Rows, SearchEntry,
+    SearchOptions, SearchParameterResolve, SearchReturn,
     elastic_search::{
         DYNAMIC_PARAMETER_INDEX_FIELD, ElasticSearchResponse, SearchError,
         flatten_parameter_field_name, get_index_name,
     },
-    query::{QueryBuildError, type_filter, value::Values},
+    query::{QueryBuildError, require_expression, type_filter, unapplied_filter, value::Values},
 };
 use elasticsearch::{Elasticsearch, SearchParts};
 use haste_fhir_client::{
@@ -222,14 +222,11 @@ async fn build_elastic_search_query<ParameterResolver: SearchParameterResolve>(
 
     // `ANDed` with the client's parameters like any other clause, so nothing in
     // the URL can widen them.
-    for any_of in options
-        .map(|options| options.filters.as_slice())
-        .unwrap_or_default()
-    {
-        clauses.push(
-            any_of_clause(&parameter_resolver, tenant, project, resource_type, any_of).await?,
-        );
-    }
+    clauses.extend(
+        added_clauses(&parameter_resolver, tenant, project, resource_type, options)
+            .await
+            .map_err(|error| unapplied_filter(&error))?,
+    );
 
     if let Some(types) = type_filter(request)? {
         let types = types.iter().map(AsRef::as_ref).collect::<Vec<&str>>();
@@ -265,16 +262,111 @@ fn get_max_count(options: Option<&SearchOptions>) -> Result<u64, OperationOutcom
     }
 }
 
+/// The clauses of what the server added to a search of `resource_type` (or of
+/// every type) on the caller's behalf: its filters, and the rows of each type
+/// the caller may see. A chained parameter is refused in any of them. The rows'
+/// parameters are built as [`check_filter`] checks a constraint, so one a policy
+/// could not have been kept with is refused here too.
+async fn added_clauses<ParameterResolver: SearchParameterResolve>(
+    parameter_resolver: &Arc<ParameterResolver>,
+    tenant: &TenantId,
+    project: &ProjectId,
+    resource_type: Option<&ResourceType>,
+    options: Option<&SearchOptions>,
+) -> Result<Vec<serde_json::Value>, OperationOutcomeError> {
+    let mut clauses = Vec::new();
+    for any_of in options
+        .map(|options| options.filters.as_slice())
+        .unwrap_or_default()
+    {
+        clauses.push(
+            any_of_clause(
+                parameter_resolver,
+                tenant,
+                project,
+                resource_type,
+                any_of,
+                false,
+            )
+            .await?,
+        );
+    }
+
+    for rows in options.map(|options| &*options.rows).unwrap_or_default() {
+        match resource_type {
+            Some(searched) if *searched != rows.resource_type => {}
+            Some(_) => clauses.push(rows_clause(parameter_resolver, tenant, project, rows).await?),
+            None => {
+                let met = rows_clause(parameter_resolver, tenant, project, rows).await?;
+                let of_type = json!({ "term": { "resource_type": rows.resource_type.as_ref() } });
+                clauses.push(json!({
+                    "bool": {
+                        "should": [
+                            { "bool": { "must_not": [of_type] } },
+                            { "bool": { "must": [of_type, met] } },
+                        ],
+                        "minimum_should_match": 1,
+                    }
+                }));
+            }
+        }
+    }
+    Ok(clauses)
+}
+
+/// What `rows` requires of a row of its type: one of the permit branches, and
+/// none of the deny branches.
+async fn rows_clause<ParameterResolver: SearchParameterResolve>(
+    parameter_resolver: &Arc<ParameterResolver>,
+    tenant: &TenantId,
+    project: &ProjectId,
+    rows: &Rows,
+) -> Result<serde_json::Value, OperationOutcomeError> {
+    let resource_type = Some(&rows.resource_type);
+    let permit = match &rows.permit {
+        Some(permit) => {
+            any_of_clause(
+                parameter_resolver,
+                tenant,
+                project,
+                resource_type,
+                permit,
+                true,
+            )
+            .await?
+        }
+        None => json!({ "match_all": {} }),
+    };
+    let deny = if rows.deny.0.is_empty() {
+        Vec::new()
+    } else {
+        vec![
+            any_of_clause(
+                parameter_resolver,
+                tenant,
+                project,
+                resource_type,
+                &rows.deny,
+                true,
+            )
+            .await?,
+        ]
+    };
+    Ok(json!({ "bool": { "must": [permit], "must_not": deny } }))
+}
+
 /// `any_of`'s branches as a `bool.should` with one branch required, a branch
 /// of several parameters as a `bool.must`. Empty matches nothing: a filter
 /// with no branch must fail closed. A branch with no parameter matches
-/// everything: nothing to match.
+/// everything: nothing to match. Each parameter is built by [`filter_clause`],
+/// `indexed_only` when it is a constraint's.
 async fn any_of_clause<ParameterResolver: SearchParameterResolve>(
     parameter_resolver: &Arc<ParameterResolver>,
     tenant: &TenantId,
     project: &ProjectId,
     resource_type: Option<&ResourceType>,
     any_of: &AnyOf,
+    indexed_only: bool,
 ) -> Result<serde_json::Value, OperationOutcomeError> {
     if any_of.0.is_empty() {
         return Ok(json!({ "match_none": {} }));
@@ -285,8 +377,15 @@ async fn any_of_clause<ParameterResolver: SearchParameterResolve>(
         let mut conjuncts = Vec::with_capacity(branch.0.len());
         for param in &branch.0 {
             conjuncts.push(
-                build_resource_clause(parameter_resolver, tenant, project, resource_type, param)
-                    .await?,
+                filter_clause(
+                    parameter_resolver,
+                    tenant,
+                    project,
+                    resource_type,
+                    param,
+                    indexed_only,
+                )
+                .await?,
             );
         }
         branches.push(match conjuncts.len() {
@@ -315,6 +414,68 @@ async fn build_resource_clause<ParameterResolver: SearchParameterResolve>(
         &parameter,
         resource_param,
     )?)
+}
+
+/// Refuses `filter` unless every parameter of it is one a search of
+/// `resource_type` can apply from the index: its clause is built as a search
+/// builds it, and nothing is sent. See [`SearchEngine::check_filter`].
+///
+/// [`SearchEngine::check_filter`]: crate::SearchEngine::check_filter
+pub async fn check_filter<ParameterResolver: SearchParameterResolve>(
+    parameter_resolver: &Arc<ParameterResolver>,
+    tenant: &TenantId,
+    project: &ProjectId,
+    resource_type: &ResourceType,
+    filter: &AnyOf,
+) -> Result<(), OperationOutcomeError> {
+    for parameter in filter.0.iter().flat_map(|branch| &branch.0) {
+        filter_clause(
+            parameter_resolver,
+            tenant,
+            project,
+            Some(resource_type),
+            parameter,
+            true,
+        )
+        .await?;
+    }
+    Ok(())
+}
+
+/// The clause of `parameter`, one of a filter's, on `resource_type`: refused
+/// when the index cannot apply it as written. `indexed_only` refuses as well a
+/// parameter nothing is indexed for, which would otherwise match nothing: a
+/// constraint must be refused rather than hide nothing as a deny.
+///
+/// # Errors
+///
+/// The parameter is chained (a clause is built from a parameter's first link
+/// alone, so a chain would be applied as a different search), is not one the
+/// type has, has no expression when `indexed_only`, or has a modifier or value
+/// this backend does not search.
+async fn filter_clause<ParameterResolver: SearchParameterResolve>(
+    parameter_resolver: &Arc<ParameterResolver>,
+    tenant: &TenantId,
+    project: &ProjectId,
+    resource_type: Option<&ResourceType>,
+    parameter: &Parameter,
+    indexed_only: bool,
+) -> Result<serde_json::Value, OperationOutcomeError> {
+    if parameter.is_chained() {
+        return Err(QueryBuildError::UnsupportedParameter(format!(
+            "'{}' is chained, and this backend does not follow a chain",
+            parameter.key()
+        ))
+        .into());
+    }
+    let resolved = parameter_resolver
+        .by_name(tenant, project, resource_type, &parameter.name)
+        .await?
+        .ok_or_else(|| QueryBuildError::MissingParameter(parameter.name.clone()))?;
+    if indexed_only {
+        require_expression(&parameter.name, &resolved)?;
+    }
+    Ok(parameter_to_elasticsearch_clauses(&resolved, parameter)?)
 }
 
 struct ElasticSearchQueryState {
@@ -676,5 +837,218 @@ mod tests {
                 "{type_}:{modifier}"
             );
         }
+    }
+
+    /// `query`'s parameters as one branch of a filter on `resource_type`,
+    /// checked over the system's own search parameters.
+    async fn checked(
+        resource_type: ResourceType,
+        query: &str,
+    ) -> Result<(), OperationOutcomeError> {
+        let parameters = ParsedParameters::try_from(query)
+            .expect("parses")
+            .owned_parameters()
+            .into_iter()
+            .map(|parameter| match parameter {
+                ParsedParameter::Resource(parameter) | ParsedParameter::Result(parameter) => {
+                    parameter
+                }
+            })
+            .collect();
+        check_filter(
+            &crate::memory::R4_SEARCH_PARAMETERS_INDEX,
+            &TenantId::System,
+            &ProjectId::System,
+            &resource_type,
+            &AnyOf(vec![crate::AllOf(parameters)]),
+        )
+        .await
+    }
+
+    #[tokio::test]
+    async fn a_filter_the_index_can_apply_is_accepted() {
+        for (resource_type, query) in [
+            (ResourceType::Encounter, "participant=Practitioner/p-1"),
+            (ResourceType::Observation, "_security:not=R&status=final"),
+            (ResourceType::Patient, "_id=a,b"),
+        ] {
+            assert!(
+                checked(resource_type, query).await.is_ok(),
+                "{query} is accepted"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn a_filter_the_index_cannot_apply_is_refused() {
+        for (resource_type, query, reason) in [
+            // Not a parameter of the type.
+            (ResourceType::Patient, "nope=1", "'nope' not found"),
+            // No expression, so nothing is indexed.
+            (ResourceType::Patient, "_text=x", "nothing is indexed"),
+            // Only the first link of a chain would be searched.
+            (ResourceType::Observation, "subject.name=smith", "chained"),
+            (
+                ResourceType::Observation,
+                "patient:Patient.organization=Organization/o-1",
+                "chained",
+            ),
+            // A modifier this backend does not search.
+            (
+                ResourceType::Patient,
+                "general-practitioner:identifier=x|1",
+                "modifier",
+            ),
+        ] {
+            let error = checked(resource_type, query)
+                .await
+                .expect_err(query)
+                .to_string();
+            assert!(error.contains(reason), "{query}: {error}");
+        }
+    }
+
+    /// A search of Observation narrowed to the rows `permit` and `deny` leave.
+    async fn narrowed(
+        permit: &str,
+        deny: &str,
+    ) -> Result<serde_json::Value, OperationOutcomeError> {
+        let any_of = |query: &str| {
+            AnyOf(vec![crate::AllOf(
+                ParsedParameters::try_from(query)
+                    .expect("parses")
+                    .owned_parameters()
+                    .into_iter()
+                    .map(|parameter| match parameter {
+                        ParsedParameter::Resource(parameter)
+                        | ParsedParameter::Result(parameter) => parameter,
+                    })
+                    .collect(),
+            )])
+        };
+        let options = SearchOptions {
+            rows: vec![Rows {
+                resource_type: ResourceType::Observation,
+                permit: Some(any_of(permit)),
+                deny: any_of(deny),
+            }]
+            .into(),
+            ..Default::default()
+        };
+        let request = SearchRequest::Type(haste_fhir_client::request::FHIRSearchTypeRequest {
+            resource_type: ResourceType::Observation,
+            parameters: ParsedParameters::new(vec![]),
+        });
+        build_elastic_search_query(
+            crate::memory::R4_SEARCH_PARAMETERS_INDEX.clone(),
+            &TenantId::System,
+            &ProjectId::System,
+            &request,
+            Some(&options),
+        )
+        .await
+    }
+
+    /// What the index can apply is applied: the deny as a `must_not`.
+    #[tokio::test]
+    async fn a_constraint_the_index_can_apply_narrows_the_search() {
+        let query = narrowed("patient=Patient/a", "_security=R").await.unwrap();
+        assert!(query.to_string().contains("must_not"), "{query}");
+    }
+
+    /// A constraint this backend cannot apply as written refuses the search,
+    /// rather than running it as a different, wider one, and does not say why to
+    /// the caller.
+    #[tokio::test]
+    async fn a_constraint_the_index_cannot_apply_refuses_the_search() {
+        for (permit, deny) in [
+            // A chain would be searched as its first link.
+            (
+                "patient=Patient/a",
+                "patient:Patient.organization=Organization/o-1",
+            ),
+            // Nothing is indexed for `_text`, so a deny on it would hide nothing.
+            ("patient=Patient/a", "_text=secret"),
+            ("subject.name=smith", "_security=R"),
+        ] {
+            let error = narrowed(permit, deny).await.expect_err(deny).to_string();
+            assert!(
+                error.contains("cannot be applied by the search backend"),
+                "{error}"
+            );
+            assert!(
+                !error.contains("organization") && !error.contains("_text"),
+                "{error}"
+            );
+        }
+    }
+
+    /// A scope's filter is refused when chained, since its first link alone
+    /// would search other rows; one nothing is indexed for matches nothing, as
+    /// it did, which only narrows a filter every row must match.
+    #[tokio::test]
+    async fn a_scope_filter_is_refused_only_when_chained() {
+        let scoped = async |query: &str| {
+            let options = SearchOptions {
+                filters: vec![AnyOf(vec![crate::AllOf(
+                    ParsedParameters::try_from(query)
+                        .expect("parses")
+                        .owned_parameters()
+                        .into_iter()
+                        .map(|parameter| match parameter {
+                            ParsedParameter::Resource(parameter)
+                            | ParsedParameter::Result(parameter) => parameter,
+                        })
+                        .collect(),
+                )])],
+                ..Default::default()
+            };
+            let request = SearchRequest::Type(haste_fhir_client::request::FHIRSearchTypeRequest {
+                resource_type: ResourceType::Observation,
+                parameters: ParsedParameters::new(vec![]),
+            });
+            build_elastic_search_query(
+                crate::memory::R4_SEARCH_PARAMETERS_INDEX.clone(),
+                &TenantId::System,
+                &ProjectId::System,
+                &request,
+                Some(&options),
+            )
+            .await
+        };
+        assert!(scoped("subject.identifier=123").await.is_err());
+        assert!(scoped("_text=x").await.is_ok());
+        assert!(scoped("patient=Patient/a").await.is_ok());
+    }
+
+    /// A large set of values is one `terms` query per type, not one nested
+    /// query per value, which would pass the limit on clauses in a query.
+    #[test]
+    fn a_large_set_of_values_is_one_terms_query_per_type() {
+        let patients: Vec<String> = (0..10_000).map(|n| format!("Patient/p-{n}")).collect();
+        let values: Vec<&str> = patients.iter().map(String::as_str).collect();
+        let query = clause(ParameterLevel::System, "reference", None, &values);
+        let text = query.to_string();
+        assert_eq!(text.matches("\"nested\"").count(), 1, "one nested query");
+        assert_eq!(text.matches("\"terms\"").count(), 1, "one terms query");
+
+        let mixed = clause(
+            ParameterLevel::System,
+            "reference",
+            None,
+            &["Patient/a", "Patient/b", "Group/g", "c"],
+        );
+        let text = mixed.to_string();
+        // The untyped id, the Patients and the Group.
+        assert_eq!(text.matches("\"nested\"").count(), 3, "{text}");
+        assert_eq!(text.matches("\"terms\"").count(), 1, "{text}");
+
+        let codes = clause(
+            ParameterLevel::System,
+            "token",
+            None,
+            &["http://loinc.org|1", "http://loinc.org|2", "x"],
+        );
+        assert_eq!(codes.to_string().matches("\"terms\"").count(), 1, "{codes}");
     }
 }

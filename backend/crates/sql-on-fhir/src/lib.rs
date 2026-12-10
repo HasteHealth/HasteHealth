@@ -77,9 +77,9 @@ fn reference_id<'a>(reference: &'a str, resource_type: &str) -> Option<&'a str> 
         .filter(|id| !id.is_empty())
 }
 
-/// Reads the current version of each `(type, id)` in one round trip, leaving out the keys that
-/// don't resolve. The server backs it with the repository's batch read, so a run's `patient` and
-/// `group` lookups cost one query however many Groups are given.
+/// Reads the current version of each `(type, id)`, leaving out the keys that don't resolve. The
+/// server backs it with reads made as the caller, so a run's `patient` and `group`s are ones the
+/// caller may read.
 pub type ReadMany<CTX> = Arc<
     dyn Fn(
             CTX,

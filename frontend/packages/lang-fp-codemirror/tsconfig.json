@@ -1,8 +1,14 @@
 {
   "extends": "../../config/base.tsconfig.json",
-  "exclude": ["./**/*.test.ts", "lib/*", "jest.config.js", "rollup.config.js"],
+  "exclude": [
+    "lib/*",
+    "rollup.config.js"
+  ],
   "compilerOptions": {
     "rootDir": "src",
     "outDir": "lib"
-  }
+  },
+  "include": [
+    "src"
+  ]
 }
