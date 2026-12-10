@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796885693881,
+  "lastUpdate": 1796886148781,
   "repoUrl": "https://github.com/HasteHealth/HasteHealth",
   "entries": {
     "Coverage": [
@@ -750,6 +750,36 @@ window.BENCHMARK_DATA = {
             "value": 46.9,
             "unit": "%",
             "extra": "36163 of 77171 lines"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "ralph@haste.health",
+            "name": "RP",
+            "username": "confused-moniker"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "9c58c0282298fcfc66cd29fa67570350a4465af3",
+          "message": "hl7v2: the MLLP listener and sender read the socket through a buffer (#1609)",
+          "timestamp": "2026-12-10T00:36:09-06:00",
+          "tree_id": "288b88a621596f909206259be7d95c0d968f8b62",
+          "url": "https://github.com/HasteHealth/HasteHealth/commit/9c58c0282298fcfc66cd29fa67570350a4465af3"
+        },
+        "date": 1796886147119,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "Unit test line coverage",
+            "value": 46.8,
+            "unit": "%",
+            "extra": "36156 of 77178 lines"
           }
         ]
       }
