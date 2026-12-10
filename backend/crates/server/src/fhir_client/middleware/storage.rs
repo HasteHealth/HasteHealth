@@ -36,9 +36,15 @@ use haste_fhir_model::r4::generated::{
 };
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_search::{SearchEngine, SearchEntry, SearchOptions};
-use haste_jwt::{ProjectId, ResourceId, TenantId, scopes::SmartResourceScopePermission};
+use haste_jwt::{
+    AuthorId, AuthorKind, ProjectId, ResourceId, TenantId, scopes::SmartResourceScopePermission,
+};
 use haste_reflect::MetaValue;
-use haste_repository::{Repository, fhir::FHIRRepository};
+use haste_repository::{
+    Repository,
+    fhir::FHIRRepository,
+    utilities::{set_resource_id, set_resource_meta},
+};
 use std::sync::Arc;
 use url::Url;
 
@@ -383,19 +389,51 @@ async fn writable<B: Backend>(
     }
 }
 
-/// [`writable`] for `resource` as it would be stored under `id`: a body may
-/// leave its id to the URL.
-async fn writable_as<B: Backend>(
-    ctx: &ServerCTX<B>,
-    resource: &Resource,
-    id: &str,
+/// Gives `resource` the id and `meta` the repository will store it with for
+/// `author`: `id`, or a new one for a create, and the repository's own version,
+/// time and author in place of what the body says of them. It is done in
+/// place, with the two functions the repository itself uses, so nothing is
+/// copied; the repository sets the same fields again when it writes.
+fn stamp_as_stored(
+    resource: &mut Resource,
+    id: Option<&str>,
+    author_kind: &AuthorKind,
+    author: &AuthorId,
 ) -> Result<(), OperationOutcomeError> {
-    if ctx.rows.is_empty() || resource.id().as_deref() == Some(id) {
-        return writable(ctx, resource).await;
+    set_resource_id(resource, id.map(str::to_string))?;
+    set_resource_meta(resource, author_kind, author)
+}
+
+/// [`writable`] for the body of a write, checked as the repository will store
+/// it rather than as the caller sent it.
+///
+/// The two differ. A body carries whatever id and `meta` its sender chose, and
+/// the repository then replaces them: a create gets a new id, an update or a
+/// patch is stored under the id in the URL, and every write gets the
+/// repository's version, time and author. A constraint on those, checked on
+/// the body as sent, would be answered by the caller. Say a policy lets
+/// someone write `Patient?_id=a` and the Patients of their own organization:
+/// a create of a Patient of another organization whose body says `"id": "a"`
+/// would pass as Patient `a`, and then be stored under a new id as a Patient
+/// they may not write. The same holds for a patch that rewrites `/id`, and
+/// for a body whose `meta.lastUpdated` is picked to meet a `_lastUpdated`
+/// constraint.
+///
+/// So `resource` is first stamped with what the repository will write
+/// ([`stamp_as_stored`]): under `id` for an update or a patch, under a new id
+/// (`None`) for a create. A caller with no constraints is let through with
+/// `resource` untouched.
+async fn writable_once_stored<B: Backend>(
+    ctx: &ServerCTX<B>,
+    resource: &mut Resource,
+    id: Option<&str>,
+) -> Result<(), OperationOutcomeError> {
+    if ctx.rows.is_empty() {
+        return Ok(());
     }
-    let mut stored = resource.clone();
-    haste_repository::utilities::set_resource_id(&mut stored, Some(id.to_string()))?;
-    writable(ctx, &stored).await
+    let claims = &ctx.user.claims;
+    stamp_as_stored(resource, id, &claims.resource_type, &claims.sub)?;
+    writable(ctx, resource).await
 }
 
 /// Deletes every match of `search`, each as its own instance delete through
@@ -483,8 +521,8 @@ impl<B: Backend> Handler<B> for Storage {
     ) -> Output<'a> {
         Box::pin(async move {
             match request {
-                FHIRRequest::Create(create_request) => {
-                    writable(&ctx, &create_request.resource).await?;
+                FHIRRequest::Create(mut create_request) => {
+                    writable_once_stored(&ctx, &mut create_request.resource, None).await?;
                     Ok(FHIRResponse::Create(FHIRCreateResponse {
                         resource: FHIRRepository::create(
                             state.repo.as_ref(),
@@ -635,7 +673,7 @@ impl<B: Backend> Handler<B> for Storage {
                         }
                     }))
                 }
-                FHIRRequest::Update(UpdateRequest::Instance(update_request)) => {
+                FHIRRequest::Update(UpdateRequest::Instance(mut update_request)) => {
                     // The URL names the resource. A body that names another
                     // one is a client error, not a request to move it.
                     if let Some(body_id) = update_request.resource.id()
@@ -662,7 +700,12 @@ impl<B: Backend> Handler<B> for Storage {
                     if let Some(current) = &current {
                         writable(&ctx, current).await?;
                     }
-                    writable_as(&ctx, &update_request.resource, &update_request.id).await?;
+                    writable_once_stored(
+                        &ctx,
+                        &mut update_request.resource,
+                        Some(&update_request.id),
+                    )
+                    .await?;
 
                     let resource = FHIRRepository::update(
                         state.repo.as_ref(),
@@ -682,7 +725,7 @@ impl<B: Backend> Handler<B> for Storage {
                         None => FHIRResponse::Create(FHIRCreateResponse { resource }),
                     })
                 }
-                FHIRRequest::Update(UpdateRequest::Conditional(update_request)) => {
+                FHIRRequest::Update(UpdateRequest::Conditional(mut update_request)) => {
                     let update_parameters = update_request
                         .parameters
                         .parameters()
@@ -736,7 +779,8 @@ impl<B: Backend> Handler<B> for Storage {
                                             .to_string(),
                                     ));
                                 }
-                                writable_as(&ctx, &update_request.resource, &id).await?;
+                                writable_once_stored(&ctx, &mut update_request.resource, Some(&id))
+                                    .await?;
 
                                 Ok(FHIRResponse::Update(FHIRUpdateResponse {
                                     resource: FHIRRepository::update(
@@ -751,7 +795,8 @@ impl<B: Backend> Handler<B> for Storage {
                                     .await?,
                                 }))
                             } else {
-                                writable(&ctx, &update_request.resource).await?;
+                                writable_once_stored(&ctx, &mut update_request.resource, None)
+                                    .await?;
                                 Ok(FHIRResponse::Create(FHIRCreateResponse {
                                     resource: FHIRRepository::create(
                                         state.repo.as_ref(),
@@ -809,8 +854,12 @@ impl<B: Backend> Handler<B> for Storage {
                             {
                                 writable(&ctx, &current).await?;
                             }
-                            writable_as(&ctx, &update_request.resource, search_result.id.as_ref())
-                                .await?;
+                            writable_once_stored(
+                                &ctx,
+                                &mut update_request.resource,
+                                Some(search_result.id.as_ref()),
+                            )
+                            .await?;
 
                             Ok(FHIRResponse::Update(FHIRUpdateResponse {
                                 resource: FHIRRepository::update(
@@ -974,12 +1023,13 @@ impl<B: Backend> Handler<B> for Storage {
                     )
                     .await?;
                     writable(&ctx, &current).await?;
-                    let patched_resource = patch_resource(
+                    let mut patched_resource = patch_resource(
                         &current,
                         &patch_request,
                         state.config.max_request_body_size,
                     )?;
-                    writable(&ctx, &patched_resource).await?;
+                    writable_once_stored(&ctx, &mut patched_resource, Some(&patch_request.id))
+                        .await?;
 
                     Ok(FHIRResponse::Patch(FHIRPatchResponse {
                         resource: FHIRRepository::update(
@@ -1042,6 +1092,90 @@ mod tests {
 
     /// The most bytes a request may carry in these tests.
     const MAX_BYTES: usize = 4 * 1024 * 1024;
+
+    /// The rows of a caller who may reach `Patient/a` and the Patients of organization 1.
+    fn patient_a_or_organization_1() -> Vec<haste_fhir_search::Rows> {
+        use haste_fhir_client::url::{ParsedParameter, ParsedParameters};
+        use haste_fhir_search::{AllOf, AnyOf, Rows};
+
+        let branch = |query: &str| {
+            AllOf(
+                ParsedParameters::try_from(query)
+                    .unwrap()
+                    .owned_parameters()
+                    .into_iter()
+                    .map(|parameter| match parameter {
+                        ParsedParameter::Resource(p) | ParsedParameter::Result(p) => p,
+                    })
+                    .collect(),
+            )
+        };
+        vec![Rows {
+            resource_type: ResourceType::Patient,
+            permit: Some(AnyOf(vec![
+                branch("_id=a"),
+                branch("organization=Organization/1"),
+            ])),
+            deny: AnyOf(vec![]),
+        }]
+    }
+
+    fn patient(json: serde_json::Value) -> Resource {
+        serde_json::from_value(json).unwrap()
+    }
+
+    /// Whether the caller's rows reach `resource` once stored under `id`, or created.
+    async fn reaches_as_stored(resource: &Resource, id: Option<&str>) -> bool {
+        let author = AuthorId::new("member-1".to_string());
+        let mut stored = resource.clone();
+        stamp_as_stored(&mut stored, id, &AuthorKind::Membership, &author).unwrap();
+        rows::reaches(&patient_a_or_organization_1(), &stored).await
+    }
+
+    #[tokio::test]
+    async fn a_create_is_checked_under_the_id_it_gets_not_the_one_it_names() {
+        // Regression test: the body was checked as sent, and its id is replaced.
+        let outside = patient(serde_json::json!({
+            "resourceType": "Patient", "id": "a",
+            "managingOrganization": {"reference": "Organization/2"}
+        }));
+        // As sent it looks like the Patient the caller may reach.
+        assert!(rows::reaches(&patient_a_or_organization_1(), &outside).await);
+        assert!(!reaches_as_stored(&outside, None).await);
+
+        let inside = patient(serde_json::json!({
+            "resourceType": "Patient", "id": "anything",
+            "managingOrganization": {"reference": "Organization/1"}
+        }));
+        assert!(reaches_as_stored(&inside, None).await);
+    }
+
+    #[tokio::test]
+    async fn an_update_is_checked_under_the_id_it_is_stored_with() {
+        let unnamed = patient(serde_json::json!({
+            "resourceType": "Patient",
+            "managingOrganization": {"reference": "Organization/2"}
+        }));
+        assert!(reaches_as_stored(&unnamed, Some("a")).await);
+        assert!(!reaches_as_stored(&unnamed, Some("b")).await);
+    }
+
+    #[test]
+    fn what_is_stored_has_the_meta_the_repository_writes() {
+        let mut stored = patient(serde_json::json!({
+            "resourceType": "Patient", "id": "a",
+            "meta": {"versionId": "sent", "lastUpdated": "1999-01-01T00:00:00Z", "tag": [{"code": "kept"}]}
+        }));
+        let author = AuthorId::new("member-1".to_string());
+        stamp_as_stored(&mut stored, Some("a"), &AuthorKind::Membership, &author).unwrap();
+        let stored = serde_json::to_value(&stored).unwrap();
+
+        assert_ne!(stored["meta"]["versionId"], "sent");
+        assert_ne!(stored["meta"]["lastUpdated"], "1999-01-01T00:00:00Z");
+        // What the repository leaves alone stays.
+        assert_eq!(stored["meta"]["tag"][0]["code"], "kept");
+        assert!(stored["meta"].to_string().contains("member-1"), "{stored}");
+    }
 
     fn patch_patient(operations: serde_json::Value) -> Result<Resource, OperationOutcomeError> {
         let patient = serde_json::from_str(
