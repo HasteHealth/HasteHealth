@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796869163328,
+  "lastUpdate": 1796872814502,
   "repoUrl": "https://github.com/HasteHealth/HasteHealth",
   "entries": {
     "Coverage": [
@@ -600,6 +600,36 @@ window.BENCHMARK_DATA = {
             "value": 46.5,
             "unit": "%",
             "extra": "35839 of 77053 lines"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "ralph@haste.health",
+            "name": "RP",
+            "username": "confused-moniker"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "8bdb696a70f363c8de064df22ff5f740994cfbfa",
+          "message": "Constraint check on client id and meta for create paths (#1603)",
+          "timestamp": "2026-12-09T21:09:08-06:00",
+          "tree_id": "676d2f837b63206f6ce253b7b7965cecc90c179c",
+          "url": "https://github.com/HasteHealth/HasteHealth/commit/8bdb696a70f363c8de064df22ff5f740994cfbfa"
+        },
+        "date": 1796872812215,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "Unit test line coverage",
+            "value": 46.7,
+            "unit": "%",
+            "extra": "35998 of 77140 lines"
           }
         ]
       }
