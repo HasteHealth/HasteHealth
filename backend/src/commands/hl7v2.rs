@@ -39,7 +39,7 @@ use std::collections::HashMap;
 use std::net::SocketAddr;
 use std::sync::Arc;
 use std::time::Duration;
-use tokio::io::AsyncWriteExt;
+use tokio::io::{AsyncWriteExt, BufReader};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::{Mutex, Semaphore};
 
@@ -303,7 +303,7 @@ async fn shutdown_signal() {
 
 /// Serves one sender until it disconnects, idles out, or breaks framing.
 async fn handle_connection<Client>(
-    mut stream: TcpStream,
+    stream: TcpStream,
     peer: SocketAddr,
     fhir_client: Arc<Client>,
     config: Arc<ReceiverConfig>,
@@ -315,6 +315,12 @@ async fn handle_connection<Client>(
     if let Err(e) = stream.set_nodelay(true) {
         tracing::debug!(%peer, "Could not disable Nagle: {e}");
     }
+
+    // `read_frame` takes a byte at a time, which on the socket itself is a
+    // read syscall per byte. The buffer lasts as long as the connection: what
+    // it holds past the end of one frame is the start of the next. Writes go
+    // straight through it to the socket.
+    let mut stream = BufReader::new(stream);
 
     tracing::debug!(%peer, "MLLP connection opened");
     let mut handled: u64 = 0;
@@ -558,6 +564,8 @@ async fn send_message(
         )
     })?;
 
+    // Buffered so that the acknowledgement is not read a syscall per byte.
+    let mut stream = BufReader::new(stream);
     let frame = tokio::time::timeout(timeout, read_frame(&mut stream))
         .await
         .map_err(|_| {
