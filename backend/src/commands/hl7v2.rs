@@ -92,7 +92,9 @@ pub(crate) enum HL7v2Commands {
 
 /// Settings a connection task needs, resolved once at startup.
 struct ReceiverConfig {
-    template_dir: String,
+    /// The compiled templates of `--template-dir`, shared by every message. A
+    /// template changed on disk takes effect when the receiver restarts.
+    environment: haste_fhir_converter::TemplateEnvironment<'static>,
     main_template: String,
     idle_timeout: Duration,
     read_timeout: Duration,
@@ -159,7 +161,7 @@ pub(crate) async fn run(
             })?;
 
             let config = Arc::new(ReceiverConfig {
-                template_dir: template_dir.clone(),
+                environment,
                 main_template: main.clone(),
                 idle_timeout: Duration::from_secs(*idle_timeout_secs),
                 read_timeout: Duration::from_secs(*read_timeout_secs),
@@ -427,11 +429,9 @@ where
         Err(e) => return MessageOutcome::rejected(format!("Could not parse the message: {e}")),
     };
 
-    // Rebuilt per message rather than shared: minijinja's `Template` borrows
-    // its `Environment`, which cannot be held across an await point in a
-    // `'static` task. Startup already proved the template compiles.
-    let environment = haste_fhir_converter::create_environment(Some(&config.template_dir));
-    let Ok(template) = environment.get_template(&config.main_template) else {
+    // The environment built at startup, which already proved the template
+    // compiles.
+    let Ok(template) = config.environment.get_template(&config.main_template) else {
         return MessageOutcome::errored(format!(
             "Conversion template '{}' is no longer available",
             config.main_template
