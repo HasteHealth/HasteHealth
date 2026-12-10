@@ -1502,6 +1502,56 @@ pub(crate) mod tests {
         assert_eq!(budget.used.load(Ordering::Acquire), 0);
     }
 
+    /// Runs `body` as the body of a script's default export.
+    async fn run_body(body: &str) -> Result<Option<serde_json::Value>, AnyError> {
+        run_code(
+            build_deno_runtime::<TestCtx, MockClient>(),
+            TestCtx,
+            Arc::new(MockClient),
+            PluginCodeType::JavaScript,
+            &format!("export default async function () {{ {body} }}"),
+            json!({}),
+            Duration::from_secs(5),
+        )
+        .await
+    }
+
+    #[tokio::test]
+    async fn scripts_have_no_intl_or_temporal_objects_to_keep() {
+        // Regression test: an Intl or Temporal object keeps its data outside
+        // the V8 heap and the buffer allocator, so no limit counted the
+        // thousands a script could hold.
+        let result = run_body("return [typeof Intl, typeof Temporal];")
+            .await
+            .expect("script should run successfully");
+        assert_eq!(result, Some(json!(["undefined", "undefined"])));
+
+        for constructing in [
+            "return new Intl.DateTimeFormat('en').format(new Date(0));",
+            "return Temporal.Now.instant().toString();",
+        ] {
+            assert!(
+                run_body(constructing).await.is_err(),
+                "{constructing} must not run"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn scripts_still_format_for_a_locale() {
+        let result = run_body(
+            "return [
+                new Date(0).toLocaleDateString('en-US', { timeZone: 'UTC' }),
+                (1234.5).toLocaleString('en-US'),
+                ['b', 'a'].sort((x, y) => x.localeCompare(y)).join(''),
+            ];",
+        )
+        .await
+        .expect("script should run successfully");
+
+        assert_eq!(result, Some(json!(["1/1/1970", "1,234.5", "ab"])));
+    }
+
     /// A script that keeps `count` typed arrays of 16 MiB alive and returns
     /// how many it holds.
     fn hold_buffers_script(count: usize) -> String {

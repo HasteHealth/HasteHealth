@@ -19,11 +19,11 @@ function SearchInputHarness(props: Readonly<FHIRSearchInputProps>) {
         onChange={setValue}
         onSubmit={setSubmitted}
       />
-      <div className="font-mono text-xs text-gray-500">
+      <div className="font-mono text-xs text-ink-muted">
         <div>value: {value || "(empty)"}</div>
         <div>submitted: {submitted ?? "(press Enter)"}</div>
       </div>
-      <p className="text-xs text-gray-400">
+      <p className="text-xs text-ink-subtle">
         Completions follow the cursor: a resource type at the start, that
         resource&apos;s search parameters after <code>?</code>, the modifiers
         its type allows after <code>:</code>, and prefixes or codes after{" "}

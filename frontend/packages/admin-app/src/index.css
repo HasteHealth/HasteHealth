@@ -16,9 +16,25 @@
     border-color: var(--hh-color-line, currentColor);
   }
 
+  /* The components colour their own surfaces but not the page. */
+  body {
+    background-color: var(--hh-color-surface);
+  }
+
   input::placeholder,
   textarea::placeholder {
     color: var(--color-gray-400);
+  }
+
+  /* Light keeps the text colours it had. Dark sets them: text the components
+     leave uncoloured (what is typed into a field) inherits the page's. */
+  [data-theme="dark"] body {
+    color: var(--hh-color-ink);
+  }
+
+  [data-theme="dark"] input::placeholder,
+  [data-theme="dark"] textarea::placeholder {
+    color: var(--hh-color-ink-subtle);
   }
 
   button:not(:disabled),

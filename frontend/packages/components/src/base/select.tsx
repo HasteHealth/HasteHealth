@@ -60,7 +60,7 @@ export const Select = ({
             required={required}
             label={label}
             className={classNames(
-              "block text-xs font-medium leading-4 text-slate-700",
+              "block text-xs font-medium leading-4 text-ink-body",
             )}
           />
           <div className="relative">
@@ -68,7 +68,9 @@ export const Select = ({
               id={id}
               aria-label={ariaLabel}
               className={classNames(
-                "outline-hidden w-full leading-5 text-gray-900 focus:ring-0",
+                "outline-hidden w-full leading-5 focus:ring-0",
+                // Not with an issue: the error colour has to win.
+                { "text-ink": !issue },
                 inputClassNames({
                   hideBorder: false,
                   issues: issue ? [issue] : [],
@@ -84,7 +86,7 @@ export const Select = ({
               )}
             >
               <ChevronUpDownIcon
-                className="h-5 w-5 text-gray-400"
+                className="h-5 w-5 text-ink-subtle"
                 aria-hidden="true"
               />
             </Combobox.Button>
@@ -99,7 +101,7 @@ export const Select = ({
           afterLeave={() => setQuery("")}
         >
           {/* Above sticky table headers (z-10) and console panels (z-20). */}
-          <Combobox.Options className="z-30 absolute mt-1 max-h-60 w-full overflow-auto rounded-md bg-white py-1 text-base shadow-lg ring-1 ring-black/5 focus:outline-hidden sm:text-sm">
+          <Combobox.Options className="z-30 absolute mt-1 max-h-60 w-full overflow-auto rounded-md bg-surface py-1 text-base shadow-lg ring-1 ring-line focus:outline-hidden sm:text-sm">
             {query.length > 0 && open && (
               <Combobox.Option
                 value={{ value: query, label: query }}
@@ -107,8 +109,8 @@ export const Select = ({
                   classNames(
                     "relative cursor-default select-none py-2 pl-10 pr-4",
                     {
-                      "bg-brand-600 text-white": active,
-                      "text-gray-900": !active,
+                      "bg-primary text-on-primary": active,
+                      "text-ink": !active,
                     },
                   )
                 }
@@ -123,8 +125,8 @@ export const Select = ({
                   classNames(
                     "relative cursor-default select-none py-2 pl-10 pr-4",
                     {
-                      "bg-brand-600 text-white": active,
-                      "text-gray-900": !active,
+                      "bg-primary text-on-primary": active,
+                      "text-ink": !active,
                     },
                   )
                 }
@@ -145,8 +147,8 @@ export const Select = ({
                         className={classNames(
                           "absolute inset-y-0 left-0 flex items-center pl-3",
                           {
-                            "text-white": active,
-                            "text-brand-600": !active,
+                            "text-on-primary": active,
+                            "text-primary": !active,
                           },
                         )}
                       >

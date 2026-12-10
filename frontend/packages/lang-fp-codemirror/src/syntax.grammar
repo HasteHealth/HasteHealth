@@ -1,40 +1,152 @@
-@top Program { expression* }
+// FHIRPath (https://hl7.org/fhirpath/N1/) as the Haste Health engines read it.
+//
+// Operator precedence, tightest first, follows
+// https://hl7.org/fhirpath/N1/#operator-precedence and the server's parser: `.` and
+// `[]`, unary `+ -`, `* / div mod`, `+ - &`, `is as`, `|`, `< > <= >=`, `= ~ != !~`,
+// `in contains`, `and`, `or xor`, `implies`.
 
-@skip { space | LineComment }
-
-expression {
-  Variable |
-  Identifier |
-  String |
-  @specialize[@name=Boolean]<Identifier, "true" | "false"> |
-  This |
-  FunctionCall { Identifier "(" expression* ")" } |
-  Number |
-  Dot |
-  Operators
+@precedence {
+  invoke @left,
+  prefix,
+  times @left,
+  plus @left,
+  type @left,
+  union @left,
+  compare @left,
+  equality @left,
+  membership @left,
+  and @left,
+  or @left,
+  implies @left
 }
 
+@top FHIRPath { expression? }
+
+@skip { whitespace | LineComment | BlockComment }
+
+expression[@isGroup=Expression] {
+  String |
+  Number |
+  Quantity |
+  Boolean |
+  DateTime |
+  Null |
+  Identifier |
+  FunctionCall |
+  ExternalConstant |
+  SpecialVariable |
+  ParenthesizedExpression |
+  MemberExpression |
+  IndexExpression |
+  UnaryExpression |
+  BinaryExpression |
+  TypeExpression
+}
+
+// `Patient.name`, `name.where(use = 'official')`, `$this.given`.
+MemberExpression {
+  expression !invoke "." (PropertyName | FunctionCall | SpecialVariable)
+}
+
+IndexExpression { expression !invoke "[" expression "]" }
+
+FunctionCall { FunctionName ArgList }
+
+ArgList { "(" (expression ("," expression)*)? ")" }
+
+ParenthesizedExpression { "(" expression ")" }
+
+UnaryExpression { ArithOp<"+" | "-"> !prefix expression }
+
+BinaryExpression {
+  expression !times (ArithOp<"*" | "/"> | ckw<"div"> | ckw<"mod">) expression |
+  expression !plus (ArithOp<"+" | "-" | "&">) expression |
+  expression !union UnionOp expression |
+  expression !compare CompareOp expression |
+  expression !equality EqualityOp expression |
+  expression !membership (ckw<"in"> | ckw<"contains">) expression |
+  expression !and ckw<"and"> expression |
+  expression !or (ckw<"or"> | ckw<"xor">) expression |
+  expression !implies ckw<"implies"> expression
+}
+
+// `value is Quantity`, `resource as FHIR.Patient`.
+TypeExpression { expression !type (ckw<"is"> | ckw<"as">) TypeSpecifier }
+
+TypeSpecifier { name (!invoke "." name)* }
+
+// `4 'mg'`, `2 years`.
+Quantity { Number (String | CalendarUnit) }
+
+Null { "{" "}" }
+
+Identifier { name }
+
+PropertyName { name }
+
+FunctionName { name }
+
+name { identifier | DelimitedIdentifier }
+
+Boolean { @specialize<identifier, "true" | "false"> }
+
+CalendarUnit {
+  @extend<identifier,
+    "year" | "years" | "month" | "months" | "week" | "weeks" | "day" | "days" |
+    "hour" | "hours" | "minute" | "minutes" | "second" | "seconds" |
+    "millisecond" | "milliseconds">
+}
+
+// A word that is an operator only where an operator can stand, so that `contains`,
+// `div` or `is` still name an element (`ValueSet.expansion.contains`,
+// `Narrative.div`) or a function (`'abc'.contains('b')`).
+ckw<term> { @extend[@name={term}]<identifier, term> }
+
+ArithOp<expr> { expr }
+
 @tokens {
-  Identifier { $[a-zA-Z] $[a-zA-Z_\-0-9]* }
-  Dot { "." }
-  Operators { "=" "*" "/" "+" "-" "!="}
-
-  Number { '-'? int frac?  }
-  int  { '0' | $[1-9] std.digit* }
-  frac { '.' std.digit+ }
-
-  Variable { '%' Identifier }
-  This { '$this' }
-
-  String {
-    "'" (!['\\] | "\\" _)* "'" 
-   }
+  whitespace { $[ \t\n\r]+ }
 
   LineComment { "//" ![\n]* }
 
-  space { $[ \t\n\r]+ }
+  BlockComment { "/*" blockCommentRest }
+  blockCommentRest { ![*] blockCommentRest | "*" blockCommentAfterStar }
+  blockCommentAfterStar { "/" | "*" blockCommentAfterStar | ![/*] blockCommentRest }
 
-  "(" ")"
+  identifierChar { $[a-zA-Z_0-9] }
+
+  identifier { $[a-zA-Z_] identifierChar* }
+
+  DelimitedIdentifier { "`" (![`\\] | "\\" _)* "`" }
+
+  String { "'" (!['\\] | "\\" _)* "'" }
+
+  // `%name`, %`vs-name` or %'vs-name'. A `%` alone is a token too, so that it can
+  // be completed.
+  ExternalConstant { "%" (identifier | DelimitedIdentifier | String)? }
+
+  // `$this`, `$index`, `$total`, or one being typed.
+  SpecialVariable { "$" $[a-zA-Z]* }
+
+  Number { @digit+ ("." @digit+)? }
+
+  // `@2024`, `@2024-01-02T10:30:00Z`, `@T10:30`.
+  DateTime { "@" (date ("T" (time timezone?)?)? | "T" time) }
+  date { @digit @digit @digit @digit ("-" @digit @digit ("-" @digit @digit)?)? }
+  time { @digit @digit (":" @digit @digit (":" @digit @digit ("." @digit+)?)?)? }
+  timezone { "Z" | ("+" | "-") @digit @digit ":" @digit @digit }
+
+  CompareOp { "<" "="? | ">" "="? }
+
+  EqualityOp { "=" | "~" | "!=" | "!~" }
+
+  UnionOp { "|" }
+
+  "+" "-" "*" "/" "&"
+
+  @precedence { LineComment, BlockComment, "/" }
+
+  "(" ")" "[" "]" "{" "}" "." ","
 }
 
 @detectDelim

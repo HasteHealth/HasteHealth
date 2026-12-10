@@ -6,7 +6,10 @@ use crate::{
             client_assertion, code_verification,
             error::{OIDCError, OIDCErrorCode},
             extract::{body::OAuthTokenBody, client_app::find_client_app},
-            routes::{scope::verify_requested_scope_is_subset, style},
+            routes::{
+                scope::{client_scopes, verify_requested_scope_is_subset},
+                style,
+            },
             schemas,
         },
     },
@@ -23,7 +26,7 @@ use axum::{
 use axum_extra::{TypedHeader, extract::Cached, headers::UserAgent, routing::TypedPath};
 use haste_fhir_client::{
     FHIRClient,
-    request::{FHIRReadRequest, FHIRRequest, FHIRResponse, FHIRSearchTypeRequest, SearchRequest},
+    request::{FHIRReadRequest, FHIRRequest, FHIRResponse},
 };
 use haste_fhir_model::r4::generated::{
     resources::{ClientApplication, Resource, ResourceType},
@@ -33,7 +36,7 @@ use haste_fhir_model::r4::generated::{
 use haste_fhir_search::SearchEngine;
 use haste_fhir_terminology::FHIRTerminology;
 use haste_jwt::{
-    AuthorId, AuthorKind, ProjectId, TenantId, UserRole, VersionId,
+    AuthorId, AuthorKind, ProjectId, TenantId, UserRole,
     claims::{IdTokenClaims, SubscriptionTier, UserTokenClaims},
     scopes::{
         LaunchSystemScope, LaunchType, LaunchTypeScope, OIDCScope, SMARTResourceScope, Scope,
@@ -44,11 +47,11 @@ use haste_repository::{
     Repository,
     admin::{ProjectModelAdmin, TenantModelAdmin},
     types::{
-        SupportedFHIRVersions,
         authorization_code::{
             AuthorizationCode, AuthorizationCodeKind, AuthorizationCodeSearchClaims,
             CreateAuthorizationCode,
         },
+        membership::{Membership, MembershipSearchClaims},
         project::CreateProject,
         scope::{ClientId, CreateScope, ScopeSearchClaims, UserId},
         tenant::CreateTenant,
@@ -110,7 +113,6 @@ struct TokenResponseArguments {
     tenant: TenantId,
     project: ProjectId,
     membership: Option<String>,
-    access_policy_version_ids: Vec<VersionId>,
     fhir_user: Option<FHIRUrl>,
     patient: Option<String>,
     encounter: Option<String>,
@@ -422,7 +424,6 @@ async fn create_token_response<Repo: Repository>(
             user_id: AuthorId::new(args.user_id.clone()),
             membership: args.membership.clone(),
             resource_type: args.user_kind,
-            access_policy_version_ids: args.access_policy_version_ids,
             fhir_user: args.fhir_user.clone(),
             patient: args.patient.clone(),
             encounter: encounter.clone(),
@@ -607,6 +608,25 @@ async fn create_token_response<Repo: Repository>(
     }
 
     Ok(response)
+}
+
+/// Refuses a grant whose approved scopes the client is no longer configured
+/// for. The scopes of a token are the consent stored when the user approved
+/// them, and `ClientApplication.scope` may have been narrowed since: the user
+/// then authorizes again, for what the client may ask now.
+fn verify_client_allows(
+    client_app: &ClientApplication,
+    approved_scopes: &Scopes,
+) -> Result<(), OIDCError> {
+    let no_longer_allowed = |_| {
+        OIDCError::new(
+            OIDCErrorCode::InvalidGrant,
+            Some("The client is no longer allowed the scopes that were approved.".to_string()),
+            None,
+        )
+    };
+    let allowed = client_scopes(client_app).map_err(no_longer_allowed)?;
+    verify_requested_scope_is_subset(approved_scopes, &allowed).map_err(no_longer_allowed)
 }
 
 async fn get_approved_scopes<Repo: Repository>(
@@ -844,123 +864,46 @@ async fn refresh_token_client_id<Repo: Repository>(
     .ok_or_else(invalid)
 }
 
-async fn search_version_ids<Search: SearchEngine>(
-    search: &Search,
-    tenant: &TenantId,
-    project: &ProjectId,
-    resource_type: ResourceType,
-    parameter: &str,
-    values: Vec<String>,
-) -> Result<Vec<VersionId>, OIDCError> {
-    let result = search
-        .search(
-            &SupportedFHIRVersions::R4,
-            tenant,
-            project,
-            &SearchRequest::Type(FHIRSearchTypeRequest {
-                resource_type,
-                parameters: vec![(parameter.to_string(), values)].into(),
-            }),
-            None,
-        )
-        .await
-        .map_err(|_e| {
-            OIDCError::new(
-                OIDCErrorCode::ServerError,
-                Some("Failed to search for user's access policies.".to_string()),
-                None,
-            )
-        })?;
-
-    Ok(result.entries.into_iter().map(|e| e.version_id).collect())
-}
-
-/// Version ids of the access policies that apply to `user_type/user_id`.
-///
-/// Policies are assigned through `AccessPolicyV2Assignment` resources. Policies
-/// that still name the user in the deprecated `AccessPolicyV2.target` are
-/// included too, so existing policies keep applying until they are migrated.
-async fn find_users_access_policy_version_ids<Repo: Repository, Search: SearchEngine>(
+/// Refuses a refresh for a member whose membership is gone. A refresh token
+/// names the `Membership` it was issued for, and that one must still be the
+/// user's in the project: once it is deleted, or another has taken its place,
+/// the member signs in again.
+async fn verify_membership<Repo: Repository>(
     repo: &Repo,
-    search: &Search,
     tenant: &TenantId,
     project: &ProjectId,
     user_id: &str,
-    user_type: &ResourceType,
-) -> Result<Vec<VersionId>, OIDCError> {
-    let user_reference = format!("{}/{}", user_type.as_ref(), user_id);
-
-    let assignment_version_ids = search_version_ids(
-        search,
+    membership: Option<&str>,
+) -> Result<(), OIDCError> {
+    let memberships: Vec<Membership> = ProjectModelAdmin::search(
+        repo,
         tenant,
         project,
-        ResourceType::AccessPolicyV2Assignment,
-        "link",
-        vec![user_reference.clone()],
+        &MembershipSearchClaims {
+            user_id: Some(UserId::new(user_id.to_string())),
+            role: None,
+        },
     )
-    .await?;
-
-    let assigned_policy_ids = repo
-        .read_by_version_ids(
-            tenant,
-            project,
-            &assignment_version_ids.iter().collect::<Vec<_>>(),
-            haste_repository::fhir::CachePolicy::NoCache,
+    .await
+    .map_err(|_e| {
+        OIDCError::new(
+            OIDCErrorCode::ServerError,
+            Some("Failed to search for user membership.".to_string()),
+            None,
         )
-        .await
-        .map_err(|_e| {
-            OIDCError::new(
-                OIDCErrorCode::ServerError,
-                Some("Failed to read user's access policy assignments.".to_string()),
-                None,
-            )
-        })?
-        .into_iter()
-        .filter_map(|resource| match resource {
-            Resource::AccessPolicyV2Assignment(assignment) => assignment
-                .accessPolicy
-                .reference
-                .and_then(|reference| reference.value)
-                .and_then(|reference| {
-                    reference
-                        .strip_prefix("AccessPolicyV2/")
-                        .map(ToString::to_string)
-                }),
-            _ => None,
-        })
-        .collect::<Vec<_>>();
+    })?;
 
-    let mut version_ids = if assigned_policy_ids.is_empty() {
-        vec![]
-    } else {
-        search_version_ids(
-            search,
-            tenant,
-            project,
-            ResourceType::AccessPolicyV2,
-            "_id",
-            assigned_policy_ids,
-        )
-        .await?
-    };
-
-    // Deprecated: AccessPolicyV2.target.link.
-    version_ids.extend(
-        search_version_ids(
-            search,
-            tenant,
-            project,
-            ResourceType::AccessPolicyV2,
-            "link",
-            vec![user_reference],
-        )
-        .await?,
-    );
-
-    let mut seen = std::collections::HashSet::new();
-    version_ids.retain(|version_id| seen.insert(version_id.clone()));
-
-    Ok(version_ids)
+    if memberships
+        .iter()
+        .any(|current| Some(current.resource_id.as_str()) == membership)
+    {
+        return Ok(());
+    }
+    Err(OIDCError::new(
+        OIDCErrorCode::InvalidGrant,
+        Some("The user is no longer a member of the project.".to_string()),
+        None,
+    ))
 }
 
 /// The resource the membership links to (`Patient/123`), if any.
@@ -1039,8 +982,6 @@ pub async fn client_credentials_to_token_response<
     let (client_app, authentication) =
         authenticate_client(state, tenant, project, token_body).await?;
     verify_client_grant(&client_app, &token_body.grant_type, authentication)?;
-    let client_id = client_app.id.clone().unwrap_or_default();
-    let client_id = &client_id;
 
     // Allow basic auth if client app allows grant.
     if method == ClientCredentialsMethod::BasicAuth {
@@ -1099,15 +1040,6 @@ pub async fn client_credentials_to_token_response<
             patient: None,
             encounter: None,
             launch: None,
-            access_policy_version_ids: find_users_access_policy_version_ids(
-                state.repo.as_ref(),
-                state.search.as_ref(),
-                tenant,
-                project,
-                client_id,
-                &ResourceType::ClientApplication,
-            )
-            .await?,
         },
     )
     .await?;
@@ -1217,6 +1149,7 @@ pub async fn token<
                 ClientId::new(client_id.clone()),
             )
             .await?;
+            verify_client_allows(&client_app, &approved_scopes)?;
 
             ProjectModelAdmin::<CreateAuthorizationCode, _, _, _, _>::delete(
                 &*state.repo,
@@ -1244,6 +1177,18 @@ pub async fn token<
                         )
                     })?;
             let token_user = TokenUser::of(user);
+            // An admin or owner has no membership. A member needs the one the
+            // refresh token was issued for.
+            if token_user.role == UserRole::Member {
+                verify_membership(
+                    &*state.repo,
+                    &tenant,
+                    &project,
+                    &code.user_id,
+                    code.membership.as_deref(),
+                )
+                .await?;
+            }
 
             let link =
                 membership_link(&state, &tenant, &project, code.membership.as_deref()).await?;
@@ -1273,20 +1218,6 @@ pub async fn token<
                     scopes: approved_scopes.clone(),
                     tenant: tenant.clone(),
                     project: project.clone(),
-                    access_policy_version_ids: match code.membership.as_ref() {
-                        Some(membership) => {
-                            find_users_access_policy_version_ids(
-                                state.repo.as_ref(),
-                                state.search.as_ref(),
-                                &tenant,
-                                &project,
-                                membership,
-                                &ResourceType::Membership,
-                            )
-                            .await?
-                        }
-                        None => vec![],
-                    },
                     membership: code.membership.clone(),
                     fhir_user,
                     patient,
@@ -1372,6 +1303,7 @@ pub async fn token<
                 ClientId::new(client_id.clone()),
             )
             .await?;
+            verify_client_allows(&client_app, &approved_scopes)?;
 
             // Remove the code once valid.
             ProjectModelAdmin::<CreateAuthorizationCode, _, _, _, _>::delete(
@@ -1428,20 +1360,6 @@ pub async fn token<
                     scopes: approved_scopes.clone(),
                     tenant: tenant.clone(),
                     project: project.clone(),
-                    access_policy_version_ids: match code.membership.as_ref() {
-                        Some(membership) => {
-                            find_users_access_policy_version_ids(
-                                state.repo.as_ref(),
-                                state.search.as_ref(),
-                                &tenant,
-                                &project,
-                                membership,
-                                &ResourceType::Membership,
-                            )
-                            .await?
-                        }
-                        None => vec![],
-                    },
                     membership: code.membership.clone(),
                     fhir_user,
                     patient,
@@ -1453,5 +1371,109 @@ pub async fn token<
 
             Ok(Json(response).into_response())
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    //! Requires a reachable Postgres instance with `DATABASE_URL` set to an
+    //! admin-capable connection string (`sqlx::test` creates and drops an
+    //! ephemeral database per test).
+
+    use super::*;
+    use haste_repository::pg::PGConnection;
+    use sqlx::PgPool;
+
+    /// A database with the tenant `acme`, its project `clinic` and the member
+    /// `ann`, whose membership there is `Membership/ann-membership`.
+    async fn repo(pool: PgPool) -> sqlx::Result<PGConnection> {
+        for statement in [
+            "INSERT INTO tenants (id) VALUES ('acme')",
+            "INSERT INTO projects (tenant, id, fhir_version) VALUES ('acme', 'clinic', 'r4')",
+            "INSERT INTO users (tenant, id, email, role) VALUES ('acme', 'ann', 'ann@example.com', 'member')",
+            "INSERT INTO memberships (tenant, project, user_id, role, resource_id)
+             VALUES ('acme', 'clinic', 'ann', 'member', 'ann-membership')",
+        ] {
+            sqlx::query(statement).execute(&pool).await?;
+        }
+        Ok(PGConnection::pool(pool))
+    }
+
+    async fn verify(repo: &PGConnection, membership: Option<&str>) -> Result<(), OIDCErrorCode> {
+        verify_membership(
+            repo,
+            &TenantId::new("acme".to_string()).unwrap(),
+            &ProjectId::new("clinic".to_string()).unwrap(),
+            "ann",
+            membership,
+        )
+        .await
+        .map_err(|error| error.error)
+    }
+
+    #[test]
+    fn a_grant_needs_its_approved_scopes_to_be_the_clients_still() {
+        let client = |scope: &str| ClientApplication {
+            scope: Some(Box::new(
+                haste_fhir_model::r4::generated::types::FHIRString {
+                    value: Some(scope.to_string()),
+                    ..Default::default()
+                },
+            )),
+            ..Default::default()
+        };
+        let approved = Scopes::try_from("openid offline_access user/*.*").unwrap();
+        let allows = |scope: &str| {
+            verify_client_allows(&client(scope), &approved).map_err(|error| error.error)
+        };
+
+        assert_eq!(allows("openid offline_access user/*.*"), Ok(()));
+        // Narrowed after the consent was stored: to one scope, to a part of one, to none.
+        for narrowed in ["openid", "openid offline_access user/Patient.rs", ""] {
+            assert_eq!(
+                allows(narrowed),
+                Err(OIDCErrorCode::InvalidGrant),
+                "{narrowed}"
+            );
+        }
+        // A consent narrower than the client's scopes stands.
+        let narrower = Scopes::try_from("openid user/Patient.rs").unwrap();
+        assert!(verify_client_allows(&client("openid user/*.*"), &narrower).is_ok());
+        // And so does none at all.
+        assert!(verify_client_allows(&client("openid"), &Scopes::default()).is_ok());
+    }
+
+    #[sqlx::test(migrations = "../migrations/sql/repository")]
+    async fn a_refresh_needs_the_membership_it_was_issued_for(pool: PgPool) -> sqlx::Result<()> {
+        let repo = repo(pool.clone()).await?;
+        assert_eq!(verify(&repo, Some("ann-membership")).await, Ok(()));
+
+        // A token that names another membership, or none.
+        for other in [Some("bob-membership"), None] {
+            assert_eq!(verify(&repo, other).await, Err(OIDCErrorCode::InvalidGrant));
+        }
+
+        // The membership is deleted after the token was issued.
+        sqlx::query("DELETE FROM memberships WHERE tenant = 'acme' AND user_id = 'ann'")
+            .execute(&pool)
+            .await?;
+        assert_eq!(
+            verify(&repo, Some("ann-membership")).await,
+            Err(OIDCErrorCode::InvalidGrant)
+        );
+
+        // A new membership of the same user does not bring the old token back.
+        sqlx::query(
+            "INSERT INTO memberships (tenant, project, user_id, role, resource_id)
+             VALUES ('acme', 'clinic', 'ann', 'member', 'ann-again')",
+        )
+        .execute(&pool)
+        .await?;
+        assert_eq!(
+            verify(&repo, Some("ann-membership")).await,
+            Err(OIDCErrorCode::InvalidGrant)
+        );
+        assert_eq!(verify(&repo, Some("ann-again")).await, Ok(()));
+        Ok(())
     }
 }

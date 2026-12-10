@@ -197,13 +197,7 @@ pub async fn totp_verification_post<
     let mut is_otp_valid = false;
 
     for credential in credentials {
-        let totp = user_mfa_to_totp(
-            state.secret_provider.as_ref(),
-            &state.config,
-            &user,
-            credential,
-        )
-        .await?;
+        let totp = user_mfa_to_totp(state.as_ref(), &user, credential).await?;
 
         if totp.check_current(&form_data.otp_code).is_some() {
             is_otp_valid = true;

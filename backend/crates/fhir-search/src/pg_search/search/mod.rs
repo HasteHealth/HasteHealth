@@ -10,7 +10,7 @@ use haste_jwt::{ProjectId, TenantId};
 use sqlx::{AssertSqlSafe, Pool, Postgres, Row, postgres::PgRow};
 
 use crate::{
-    AnyOf, MAX_COUNT, ParameterLevel, ResolvedParameter, SearchEntry, SearchOptions,
+    AnyOf, MAX_COUNT, ParameterLevel, ResolvedParameter, Rows, SearchEntry, SearchOptions,
     SearchParameterResolve, SearchReturn,
     pg_search::{
         keys,
@@ -19,7 +19,10 @@ use crate::{
             shared_table_for, shared_table_name,
         },
     },
-    query::{QueryBuildError, max_count, parse_u64, type_filter, value::Values},
+    query::{
+        QueryBuildError, max_count, parse_u64, require_expression, type_filter, unapplied_filter,
+        value::Values,
+    },
 };
 
 use clauses::{
@@ -62,7 +65,13 @@ struct QueryState {
     sort: Vec<SortEntry>,
 }
 
+/// How many parameters one search sorts by. Each is a term of the `ORDER BY`,
+/// and one on a repeating parameter is a lookup for every matching row.
+const MAX_SORT_KEYS: usize = 4;
+
 struct SortEntry {
+    /// The parameter, as `_sort` names it without its direction.
+    name: String,
     target: ClauseTarget,
     param_type: String,
     direction: &'static str,
@@ -77,6 +86,10 @@ struct SearchScope<'a, ParameterResolver> {
     tenant: &'a TenantId,
     project: &'a ProjectId,
     resource_type: Option<&'a ResourceType>,
+    /// Refuse a parameter without an expression, which nothing is indexed for.
+    /// A search lets one match nothing; a filter checked before it is kept
+    /// must not.
+    indexed_only: bool,
 }
 
 /// The statements one search runs, sharing one bind list.
@@ -126,6 +139,7 @@ pub async fn execute_search<ParameterResolver: SearchParameterResolve>(
         tenant,
         project,
         resource_type,
+        indexed_only: false,
     };
 
     let mut where_clauses = Vec::new();
@@ -151,13 +165,13 @@ pub async fn execute_search<ParameterResolver: SearchParameterResolve>(
     }
 
     // `ANDed` with the client's parameters like any other clause, so nothing in
-    // the URL can widen them.
-    for any_of in options
-        .map(|options| options.filters.as_slice())
-        .unwrap_or_default()
-    {
-        where_clauses.push(any_of_clause(&scope, any_of).await?);
-    }
+    // the URL can widen them; in the same WHERE, so totals and paging count only
+    // the rows they leave.
+    where_clauses.extend(
+        added_clauses(&scope, options)
+            .await
+            .map_err(|error| unapplied_filter(&error))?,
+    );
 
     // `_count=0` asks only for the total.
     if state.max_count == 0 {
@@ -252,11 +266,43 @@ async fn resolve_parameter<ParameterResolver: SearchParameterResolve>(
     resource_type: Option<&ResourceType>,
     name: &str,
 ) -> Result<ResolvedParameter, OperationOutcomeError> {
-    Ok(scope
+    let parameter = scope
         .parameter_resolver
         .by_name(scope.tenant, scope.project, resource_type, name)
         .await?
-        .ok_or_else(|| QueryBuildError::MissingParameter(name.to_string()))?)
+        .ok_or_else(|| QueryBuildError::MissingParameter(name.to_string()))?;
+    if scope.indexed_only {
+        require_expression(name, &parameter)?;
+    }
+    Ok(parameter)
+}
+
+/// The condition `filter` adds to a search of `resource_type`, built as a
+/// search builds it but not run. [`SearchEngine::check_filter`] plans a filter
+/// this way to check it.
+///
+/// Stricter than a search in one way: a parameter without an expression is
+/// refused, since nothing is indexed for it and it would match no row.
+///
+/// [`SearchEngine::check_filter`]: crate::SearchEngine::check_filter
+pub(super) async fn plan_filter<ParameterResolver: SearchParameterResolve>(
+    parameter_resolver: &Arc<ParameterResolver>,
+    registry: &SchemaRegistry,
+    tenant: &TenantId,
+    project: &ProjectId,
+    resource_type: &ResourceType,
+    filter: &AnyOf,
+) -> Result<SqlClause, OperationOutcomeError> {
+    let scope = SearchScope {
+        parameter_resolver,
+        registry,
+        schema: registry.schemas.get(resource_type.as_ref()),
+        tenant,
+        project,
+        resource_type: Some(resource_type),
+        indexed_only: true,
+    };
+    any_of_clause(&scope, filter).await
 }
 
 async fn resource_clause<ParameterResolver: SearchParameterResolve>(
@@ -421,6 +467,111 @@ async fn any_of_clause<ParameterResolver: SearchParameterResolve>(
     Ok(SqlClause { sql, params })
 }
 
+/// The clauses of what the server added to the search in `scope` on the
+/// caller's behalf: its filters, and the rows of each type the caller may see.
+/// The rows' parameters are resolved as [`plan_filter`] checks a constraint, so
+/// one a policy could not have been kept with (a parameter nothing is indexed
+/// for) is refused here too, rather than matching nothing, which would hide
+/// nothing for a deny.
+async fn added_clauses<ParameterResolver: SearchParameterResolve>(
+    scope: &SearchScope<'_, ParameterResolver>,
+    options: Option<&SearchOptions>,
+) -> Result<Vec<SqlClause>, OperationOutcomeError> {
+    let strict = SearchScope {
+        indexed_only: true,
+        ..*scope
+    };
+    let mut clauses = Vec::new();
+    for any_of in options
+        .map(|options| options.filters.as_slice())
+        .unwrap_or_default()
+    {
+        clauses.push(any_of_clause(scope, any_of).await?);
+    }
+    for rows in options.map(|options| &*options.rows).unwrap_or_default() {
+        match strict.resource_type {
+            Some(searched) if *searched != rows.resource_type => {}
+            Some(_) => clauses.extend(rows_clauses(&strict, rows).await?),
+            None => clauses.push(typed_rows_clause(&strict, rows).await?),
+        }
+    }
+    Ok(clauses)
+}
+
+/// What `rows` requires of a row of its type, read in `scope`, a scope of that
+/// type: one of the permit branches, and none of the deny branches. A deny
+/// clause that is unknown for a row (a comparison with no value) does not hide
+/// it: only a match does.
+async fn rows_clauses<ParameterResolver: SearchParameterResolve>(
+    scope: &SearchScope<'_, ParameterResolver>,
+    rows: &Rows,
+) -> Result<Vec<SqlClause>, OperationOutcomeError> {
+    let mut clauses = Vec::with_capacity(2);
+    if let Some(permit) = &rows.permit {
+        clauses.push(any_of_clause(scope, permit).await?);
+    }
+    if !rows.deny.0.is_empty() {
+        let deny = any_of_clause(scope, &rows.deny).await?;
+        clauses.push(SqlClause {
+            sql: format!("{} IS NOT TRUE", deny.sql),
+            params: deny.params,
+        });
+    }
+    Ok(clauses)
+}
+
+/// [`rows_clauses`] in a search across types, where `rows`' type is one of
+/// several: a row of another type passes, and one of this type must meet them.
+/// Its type table is not joined there, so a clause that reads it does so for
+/// the row's own entry in it.
+async fn typed_rows_clause<ParameterResolver: SearchParameterResolve>(
+    scope: &SearchScope<'_, ParameterResolver>,
+    rows: &Rows,
+) -> Result<SqlClause, OperationOutcomeError> {
+    let schema = scope.registry.schemas.get(rows.resource_type.as_ref());
+    let typed = SearchScope {
+        resource_type: Some(&rows.resource_type),
+        schema,
+        ..*scope
+    };
+
+    let mut params = vec![SqlParam::Text(rows.resource_type.as_ref().to_string())];
+    let mut conjuncts = Vec::new();
+    for clause in rows_clauses(&typed, rows).await? {
+        conjuncts.push(rebase_placeholders(
+            &clause.sql,
+            clause.params.len(),
+            params.len(),
+        ));
+        params.extend(clause.params);
+    }
+    let met = if conjuncts.is_empty() {
+        "TRUE".to_string()
+    } else {
+        conjuncts.join(" AND ")
+    };
+
+    let reads_type_table = met.contains(&format!("{RESOURCE_TABLE_ALIAS}."));
+    let met = match schema {
+        Some(schema) if reads_type_table => {
+            let scope_key = keys::scope_key(scope.tenant.as_ref(), scope.project.as_ref());
+            let (bound, i) = bind(params, [SqlParam::Int64(scope_key)]);
+            params = bound;
+            format!(
+                "EXISTS (SELECT 1 FROM {table} {RESOURCE_TABLE_ALIAS} \
+                 WHERE {RESOURCE_TABLE_ALIAS}.res_key = {ANCHOR_TABLE_ALIAS}.res_key \
+                 AND {RESOURCE_TABLE_ALIAS}.scope = ${i} AND {met})",
+                table = schema.table_name,
+            )
+        }
+        _ => format!("({met})"),
+    };
+    Ok(SqlClause {
+        sql: format!("({ANCHOR_TABLE_ALIAS}.resource_type <> $1 OR {met})"),
+        params,
+    })
+}
+
 /// A resource row clauses are read against: its anchor row, and its type
 /// table when one is joined.
 struct ClauseRow<'a> {
@@ -536,7 +687,16 @@ async fn apply_result_parameter<ParameterResolver: SearchParameterResolve>(
         "_sort" => {
             let mut sort = state.sort;
             for value in &param.value {
-                sort.push(sort_entry(scope, value).await?);
+                let entry = sort_entry(scope, value).await?;
+                // A parameter sorts once: where it is named first decides the
+                // order, and naming it again changes nothing.
+                if sort.iter().any(|earlier| earlier.name == entry.name) {
+                    continue;
+                }
+                if sort.len() == MAX_SORT_KEYS {
+                    return Err(QueryBuildError::TooManySortParameters(MAX_SORT_KEYS).into());
+                }
+                sort.push(entry);
             }
             QueryState { sort, ..state }
         }
@@ -578,6 +738,7 @@ async fn sort_entry<ParameterResolver: SearchParameterResolve>(
     }
 
     Ok(SortEntry {
+        name: name.to_string(),
         target: clause_target(scope, &scope.root_row(), &parameter),
         param_type,
         direction,
@@ -761,6 +922,7 @@ fn bind_params<'q>(sql: &'q str, params: &'q [SqlParam]) -> PgQuery<'q> {
         sqlx::query(AssertSqlSafe(sql)),
         |query, param| match param {
             SqlParam::Text(v) => query.bind(v.as_str()),
+            SqlParam::TextArray(v) => query.bind(v.as_slice()),
             SqlParam::Int64(v) => query.bind(*v),
             SqlParam::Float64(v) => query.bind(*v),
         },
@@ -931,6 +1093,7 @@ mod tests {
 
     fn sort(target: ClauseTarget, param_type: &str) -> SortEntry {
         SortEntry {
+            name: param_type.to_string(),
             target,
             param_type: param_type.to_string(),
             direction: "DESC",
@@ -1130,5 +1293,393 @@ mod tests {
     fn a_page_past_the_end_caps_the_estimate() {
         assert_eq!(refine_estimate(5_000, 0, 200, 20), 200);
         assert_eq!(refine_estimate(150, 0, 200, 20), 150);
+    }
+
+    /// `query`'s parameters as one branch.
+    fn filter(query: &str) -> AnyOf {
+        let parameters = ParsedParameters::try_from(query)
+            .expect("parses")
+            .owned_parameters()
+            .into_iter()
+            .map(|parameter| match parameter {
+                ParsedParameter::Resource(parameter) | ParsedParameter::Result(parameter) => {
+                    parameter
+                }
+            })
+            .collect();
+        AnyOf(vec![crate::AllOf(parameters)])
+    }
+
+    /// `query` planned as a filter on `resource_type`, over the system's own
+    /// search parameters.
+    async fn plan(
+        resource_type: ResourceType,
+        query: &str,
+    ) -> Result<SqlClause, OperationOutcomeError> {
+        plan_filter(
+            &crate::memory::R4_SEARCH_PARAMETERS_INDEX,
+            &crate::pg_search::R4_SCHEMA_REGISTRY,
+            &TenantId::System,
+            &ProjectId::System,
+            &resource_type,
+            &filter(query),
+        )
+        .await
+    }
+
+    async fn planned(resource_type: ResourceType, query: &str) -> SqlClause {
+        plan(resource_type, query)
+            .await
+            .unwrap_or_else(|error| panic!("{query} plans: {error}"))
+    }
+
+    #[tokio::test]
+    async fn a_filter_plans_to_the_clauses_a_search_uses() {
+        // A chain is a correlated EXISTS on the referenced row's type table;
+        // :not excludes the rows holding the token.
+        let restricted = planned(
+            ResourceType::Observation,
+            "patient:Patient.organization=Organization/o-1&_security:not=R",
+        )
+        .await;
+        assert!(
+            restricted
+                .sql
+                .starts_with("((EXISTS (SELECT 1 FROM r4_resource_idx c0 JOIN r4_patient_idx ct0")
+        );
+        assert!(
+            restricted
+                .sql
+                .contains(r#"ct0."organization_type" = $2 AND ct0."organization_id" = $3"#)
+        );
+        assert!(
+            restricted
+                .sql
+                .contains(" AND NOT EXISTS (SELECT 1 FROM r4_param_token_idx v")
+        );
+        assert_eq!(
+            highest_placeholder(&restricted.sql),
+            restricted.params.len()
+        );
+
+        let encounters = planned(ResourceType::Encounter, "participant=Practitioner/p-1").await;
+        assert_eq!(
+            encounters.sql,
+            "(EXISTS (SELECT 1 FROM r4_param_reference_idx v WHERE v.res_key = sr.res_key \
+             AND v.param_identity = $1 AND ((v.target_resource_type = $2 AND v.target_id = $3))))"
+        );
+
+        // Several values are one array bind.
+        let members = planned(ResourceType::Patient, "_id=a,b").await;
+        assert_eq!(members.sql, r#"((sr."resource_id" = ANY($1::text[])))"#);
+        assert_eq!(members.params.len(), 1);
+
+        let listed = planned(ResourceType::Patient, "_list=l-1").await;
+        assert!(
+            listed
+                .sql
+                .starts_with("(EXISTS (SELECT 1 FROM r4_resource_idx l")
+        );
+    }
+
+    #[tokio::test]
+    async fn a_filter_the_planner_cannot_index_is_refused() {
+        for (resource_type, query) in [
+            // Not a parameter of the type.
+            (ResourceType::Patient, "nope=1"),
+            // No expression, so nothing is indexed.
+            (ResourceType::Patient, "_text=x"),
+            (ResourceType::Patient, "_content=x"),
+            // Modifiers the planner does not search.
+            (ResourceType::Observation, "code:in=http://example.org/vs"),
+            (ResourceType::Observation, "code:below=http://loinc.org|1"),
+            (ResourceType::Patient, "name:text=x"),
+            (ResourceType::Patient, "general-practitioner:identifier=x|1"),
+            // Chains over a non-reference, or past the depth limit.
+            (ResourceType::Patient, "name.family=x"),
+            (
+                ResourceType::Observation,
+                "subject:Patient.organization.partof.partof.name=x",
+            ),
+            // Types with no table.
+            (ResourceType::Location, "near=1|2|3|km"),
+            (ResourceType::Observation, "code-value-quantity=x$1"),
+            // A value the planner cannot read.
+            (ResourceType::Patient, "_list=$current-allergies"),
+        ] {
+            assert!(
+                plan(resource_type, query).await.is_err(),
+                "{query} is refused"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn a_search_still_reads_a_parameter_without_an_expression() {
+        let registry = registry().await;
+        let scope = SearchScope {
+            parameter_resolver: &crate::memory::R4_SEARCH_PARAMETERS_INDEX,
+            registry: &registry,
+            schema: registry.schemas.get("Patient"),
+            tenant: &TenantId::System,
+            project: &ProjectId::System,
+            resource_type: Some(&ResourceType::Patient),
+            indexed_only: false,
+        };
+        assert!(
+            resolve_parameter(&scope, Some(&ResourceType::Patient), "_text")
+                .await
+                .is_ok()
+        );
+    }
+
+    /// The scope of a search of `resource_type`, or of every type.
+    fn scope(
+        resource_type: Option<&ResourceType>,
+    ) -> SearchScope<'_, crate::memory::SearchParametersIndex> {
+        SearchScope {
+            parameter_resolver: &crate::memory::R4_SEARCH_PARAMETERS_INDEX,
+            registry: &crate::pg_search::R4_SCHEMA_REGISTRY,
+            schema: resource_type.and_then(|resource_type| {
+                crate::pg_search::R4_SCHEMA_REGISTRY
+                    .schemas
+                    .get(resource_type.as_ref())
+            }),
+            tenant: &TenantId::System,
+            project: &ProjectId::System,
+            resource_type,
+            indexed_only: false,
+        }
+    }
+
+    /// The sort a search of Observations has after its `_sort` parameters, each a
+    /// list of keys.
+    async fn sorted_by(sorts: &[&[&str]]) -> Result<Vec<(String, &'static str)>, String> {
+        let observation = ResourceType::Observation;
+        let scope = scope(Some(&observation));
+        let mut state = QueryState {
+            max_count: 20,
+            offset: 0,
+            total: None,
+            sort: Vec::new(),
+        };
+        for keys in sorts {
+            let param = Parameter {
+                name: "_sort".to_string(),
+                value: keys.iter().map(ToString::to_string).collect(),
+                modifier: None,
+                chains: Vec::new(),
+            };
+            state = apply_result_parameter(&scope, &param, state)
+                .await
+                .map_err(|error| error.to_string())?;
+        }
+        Ok(state
+            .sort
+            .into_iter()
+            .map(|entry| (entry.name, entry.direction))
+            .collect())
+    }
+
+    #[tokio::test]
+    async fn a_parameter_sorts_once_however_often_it_is_named() {
+        // Regression test: every key was a term of the ORDER BY, repeats included.
+        let repeated = ["date", "-code", "category"].repeat(8);
+        let expected = vec![
+            ("date".to_string(), "ASC"),
+            ("code".to_string(), "DESC"),
+            ("category".to_string(), "ASC"),
+        ];
+        assert_eq!(sorted_by(&[&repeated]).await.unwrap(), expected);
+
+        // Also across `_sort` parameters, and whatever its direction the second time.
+        assert_eq!(
+            sorted_by(&[&["date", "-code"], &["-date", "category", "code"]])
+                .await
+                .unwrap(),
+            expected
+        );
+    }
+
+    #[tokio::test]
+    async fn a_search_sorts_by_a_few_parameters_at_most() {
+        let keys = [
+            "date",
+            "code",
+            "category",
+            "status",
+            "identifier",
+            "value-quantity",
+        ];
+        assert!(keys.len() > MAX_SORT_KEYS);
+
+        let allowed = sorted_by(&[&keys[..MAX_SORT_KEYS]]).await.unwrap();
+        assert_eq!(allowed.len(), MAX_SORT_KEYS);
+
+        let refused = sorted_by(&[&keys]).await.unwrap_err();
+        assert!(
+            refused.contains(&format!("at most {MAX_SORT_KEYS} parameters")),
+            "{refused}"
+        );
+        // One more in a second `_sort` is refused as well.
+        assert!(
+            sorted_by(&[&keys[..MAX_SORT_KEYS], &keys[MAX_SORT_KEYS..]])
+                .await
+                .is_err()
+        );
+    }
+
+    /// Patient A's Observations, not patient B's.
+    fn a_not_b() -> Rows {
+        Rows {
+            resource_type: ResourceType::Observation,
+            permit: Some(filter("patient=Patient/A")),
+            deny: filter("patient=Patient/B"),
+        }
+    }
+
+    /// The `$n` placeholders `sql` uses, which must be exactly `1..=params`.
+    fn assert_binds(clause: &SqlClause) {
+        let used: std::collections::BTreeSet<usize> = clause
+            .sql
+            .split('$')
+            .skip(1)
+            .filter_map(|rest| {
+                rest.split(|c: char| !c.is_ascii_digit())
+                    .next()
+                    .and_then(|digits| digits.parse().ok())
+            })
+            .collect();
+        assert_eq!(used, (1..=clause.params.len()).collect(), "{}", clause.sql);
+    }
+
+    #[tokio::test]
+    async fn a_search_of_the_type_gets_its_rows_in_the_query() {
+        let observations = ResourceType::Observation;
+        let clauses = rows_clauses(&scope(Some(&observations)), &a_not_b())
+            .await
+            .unwrap();
+        let [permit, deny] = clauses.as_slice() else {
+            panic!("a permit and a deny clause: {clauses:?}");
+        };
+        assert!(!permit.sql.contains("IS NOT TRUE"));
+        // Only a match hides a row, not a comparison with no value.
+        assert!(deny.sql.ends_with(" IS NOT TRUE"), "{}", deny.sql);
+        assert_binds(permit);
+        assert_binds(deny);
+
+        // No permit side lets every row through; no deny side hides none.
+        let everything = Rows {
+            permit: None,
+            deny: AnyOf(vec![]),
+            ..a_not_b()
+        };
+        assert!(
+            rows_clauses(&scope(Some(&observations)), &everything)
+                .await
+                .unwrap()
+                .is_empty()
+        );
+        // An empty permit side lets none through.
+        let nothing = Rows {
+            permit: Some(AnyOf(vec![])),
+            deny: AnyOf(vec![]),
+            ..a_not_b()
+        };
+        assert!(nothing.is_none());
+        let clauses = rows_clauses(&scope(Some(&observations)), &nothing)
+            .await
+            .unwrap();
+        assert_eq!(clauses.len(), 1);
+        assert_eq!(clauses[0].sql, "FALSE");
+    }
+
+    #[tokio::test]
+    async fn a_search_across_types_narrows_only_the_rows_of_the_type() {
+        let clause = typed_rows_clause(&scope(None), &a_not_b()).await.unwrap();
+        assert!(
+            clause.sql.starts_with(
+                "(sr.resource_type <> $1 OR EXISTS (SELECT 1 FROM r4_observation_idx rt "
+            ),
+            "{}",
+            clause.sql
+        );
+        assert!(clause.sql.contains(" IS NOT TRUE"), "{}", clause.sql);
+        assert!(matches!(&clause.params[0], SqlParam::Text(t) if t == "Observation"));
+        // The scope key that keys the type table comes last.
+        assert!(matches!(clause.params.last(), Some(SqlParam::Int64(_))));
+        assert_binds(&clause);
+
+        // One whose clauses read only the shared rows joins no type table.
+        let tagged = Rows {
+            resource_type: ResourceType::Observation,
+            permit: Some(filter("_tag=a")),
+            deny: AnyOf(vec![]),
+        };
+        let clause = typed_rows_clause(&scope(None), &tagged).await.unwrap();
+        assert!(!clause.sql.contains("r4_observation_idx"), "{}", clause.sql);
+        assert_binds(&clause);
+    }
+
+    /// What a policy could not have been kept with is refused when it narrows a
+    /// search: a parameter nothing is indexed for would match nothing, so a deny
+    /// on it would hide nothing. A chain, which this backend follows, is applied.
+    #[tokio::test]
+    async fn a_constraint_is_applied_as_strictly_as_it_was_checked() {
+        let observations = ResourceType::Observation;
+        let options = |deny: &str| SearchOptions {
+            rows: vec![Rows {
+                deny: filter(deny),
+                ..a_not_b()
+            }]
+            .into(),
+            ..Default::default()
+        };
+        let added = async |deny: &str| {
+            added_clauses(&scope(Some(&observations)), Some(&options(deny))).await
+        };
+
+        let error = added("_text=secret").await.expect_err("_text").to_string();
+        assert!(error.contains("nothing is indexed"), "{error}");
+        assert!(
+            added("patient:Patient.organization=Organization/o-1")
+                .await
+                .is_ok()
+        );
+    }
+
+    /// A large set of values (a constraint over a principal's thousands of
+    /// patients) is one array bind per type, not one bind per value.
+    #[tokio::test]
+    async fn a_large_set_of_values_is_one_array_bind_per_type() {
+        let mixed = planned(
+            ResourceType::Observation,
+            "subject=Patient/a,Patient/b,Group/g,c,d",
+        )
+        .await;
+        assert_eq!(mixed.sql.matches("ANY(").count(), 2, "{}", mixed.sql);
+        assert_eq!(highest_placeholder(&mixed.sql), mixed.params.len());
+        assert!(
+            mixed
+                .params
+                .iter()
+                .any(|param| matches!(param, SqlParam::TextArray(ids) if ids == &["a", "b"]))
+        );
+
+        let patients = (0..10_000)
+            .map(|n| format!("Patient/p-{n}"))
+            .collect::<Vec<_>>()
+            .join(",");
+        let large = planned(ResourceType::Observation, &format!("subject={patients}")).await;
+        assert!(large.params.len() <= 4, "{} binds", large.params.len());
+        assert_eq!(highest_placeholder(&large.sql), large.params.len());
+
+        let codes = planned(
+            ResourceType::Observation,
+            "code=http://loinc.org|1,http://loinc.org|2,http://snomed.info/sct|3,4",
+        )
+        .await;
+        assert_eq!(codes.sql.matches("ANY(").count(), 1, "{}", codes.sql);
+        assert_eq!(highest_placeholder(&codes.sql), codes.params.len());
     }
 }

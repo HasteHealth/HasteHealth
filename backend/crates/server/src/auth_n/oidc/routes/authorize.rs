@@ -4,7 +4,7 @@ use crate::{
             error::{OIDCError, OIDCErrorCode},
             extract::client_app::OIDCClientApplication,
             middleware::OIDCParameters,
-            routes::scope::{ScopeForm, verify_requested_scope_is_subset},
+            routes::scope::{ScopeForm, client_scopes, verify_requested_scope_is_subset},
             utilities::is_valid_redirect_url,
         },
         session,
@@ -413,21 +413,16 @@ pub async fn authorize<
         )
     })?;
 
-    if existing_scopes.as_ref().map(|s| &s.scope) != Some(&scopes) {
-        let client_scope = client_app
-            .scope
-            .as_ref()
-            .and_then(|s| s.value.clone())
-            .unwrap_or_default();
-        let allowed = haste_jwt::scopes::Scopes::try_from(client_scope.as_str()).map_err(|_| {
-            OIDCError::new(
-                OIDCErrorCode::InvalidScope,
-                Some("Client application has an invalid scope configured.".to_string()),
-                Some(redirect_uri.to_string()),
-            )
-        })?;
-        verify_requested_scope_is_subset(&scopes, &allowed)?;
+    // Checked on every request, also one the user consented to before: the
+    // client's scopes may have been narrowed since, and a stored consent does
+    // not widen them again.
+    let allowed = client_scopes(&client_app).map_err(|mut error| {
+        error.redirect_uri = Some(redirect_uri.clone());
+        error
+    })?;
+    verify_requested_scope_is_subset(&scopes, &allowed)?;
 
+    if existing_scopes.as_ref().map(|s| &s.scope) != Some(&scopes) {
         return Ok(pages::scope_approval::scope_approval_html(
             &tenant,
             &project_resource,

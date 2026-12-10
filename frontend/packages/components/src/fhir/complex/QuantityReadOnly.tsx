@@ -12,12 +12,10 @@ export const FHIRQuantityReadOnly = ({
   return (
     <span className="inline-flex items-baseline gap-1 whitespace-nowrap">
       {value?.value !== undefined && (
-        <span className="font-mono tabular-nums text-slate-800">
-          {value.value}
-        </span>
+        <span className="font-mono tabular-nums text-ink">{value.value}</span>
       )}
       {value?.unit && (
-        <span className="text-[11px] text-slate-400">{value.unit}</span>
+        <span className="text-[11px] text-ink-subtle">{value.unit}</span>
       )}
     </span>
   );

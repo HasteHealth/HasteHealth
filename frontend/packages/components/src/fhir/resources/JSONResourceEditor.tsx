@@ -98,14 +98,14 @@ export function JSONResourceEditor({
         <div className="flex flex-1 justify-end">
           {error ? (
             <span
-              className="flex items-center text-xs text-red-600"
+              className="flex items-center text-xs text-error"
               title={error}
             >
               <ExclamationCircleIcon className="mr-1 h-4 w-4" />
               <span className="max-w-96 truncate">{error}</span>
             </span>
           ) : (
-            <span className="flex items-center text-xs text-emerald-600">
+            <span className="flex items-center text-xs text-emerald-600 dark:text-emerald-400">
               <CheckCircleIcon className="mr-1 h-4 w-4" />
               Valid JSON
             </span>

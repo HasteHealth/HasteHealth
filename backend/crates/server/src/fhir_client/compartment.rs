@@ -10,7 +10,7 @@ use haste_fhir_client::{
 };
 use haste_fhir_model::r4::generated::{
     resources::{Bundle, CompartmentDefinition, Resource, ResourceType},
-    terminology::{BoundCode, CompartmentType, IssueType},
+    terminology::{BoundCode, BundleType, CompartmentType, IssueType},
 };
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_search::{indexing_conversion, memory::R4_SEARCH_PARAMETERS_INDEX};
@@ -206,7 +206,11 @@ pub async fn process_compartment_request<
                 })
                 .collect::<Vec<ParsedParameter>>();
 
-            let mut return_bundle = Bundle::default();
+            // A Bundle needs its type: a compartment search answers a searchset.
+            let mut return_bundle = Bundle {
+                type_: BundleType::searchset(),
+                ..Default::default()
+            };
 
             for search_param in parameters.into_iter() {
                 let mut parameters = type_search_request.parameters.parameters().clone();

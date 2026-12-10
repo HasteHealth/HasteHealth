@@ -1,10 +1,12 @@
 use super::{
-    ClauseTarget, SqlClause, SqlParam, bind, or_predicates, reference_exprs, target_params,
+    ClauseTarget, SqlClause, SqlParam, bind, equals_any, reference_exprs, target_params,
     wrap_predicate,
 };
 use crate::query::{QueryBuildError, value::ReferenceValues};
 
-/// Matches any of the references: by id, and by type when one is named.
+/// Matches any of the references: by id, and by type when one is named. The ids
+/// named without a type, and those of each type, are one condition each
+/// ([`equals_any`]), however many there are.
 pub fn reference_clause(
     values: &ReferenceValues<'_>,
     target: &ClauseTarget,
@@ -19,23 +21,38 @@ pub fn reference_clause(
     };
 
     let (type_column, id_column) = reference_exprs(target)?;
-    let (predicate, params) =
-        or_predicates(references, target_params(target), |reference, params| {
-            let text = |s: &str| SqlParam::Text(s.to_string());
-            Ok(match reference.resource_type.as_deref() {
-                None => {
-                    let (params, i) = bind(params, [text(&reference.id)]);
-                    (format!("{id_column} = ${i}"), params)
+    let mut untyped: Vec<String> = Vec::new();
+    let mut typed: Vec<(&str, Vec<String>)> = Vec::new();
+    for reference in references {
+        let id = reference.id.to_string();
+        match reference.resource_type.as_deref() {
+            None => untyped.push(id),
+            Some(resource_type) => {
+                match typed.iter_mut().find(|(known, _)| *known == resource_type) {
+                    Some((_, ids)) => ids.push(id),
+                    None => typed.push((resource_type, vec![id])),
                 }
-                Some(resource_type) => {
-                    let (params, i) = bind(params, [text(resource_type), text(&reference.id)]);
-                    (
-                        format!("({type_column} = ${i} AND {id_column} = ${})", i + 1),
-                        params,
-                    )
-                }
-            })
-        })?;
+            }
+        }
+    }
 
-    Ok(wrap_predicate(target, false, &predicate, params))
+    let mut fragments = Vec::with_capacity(typed.len() + 1);
+    let (mut params, untyped) = equals_any(target_params(target), &id_column, untyped);
+    fragments.extend(untyped);
+    for (resource_type, ids) in typed {
+        let (bound, i) = bind(params, [SqlParam::Text(resource_type.to_string())]);
+        let (bound, ids) = equals_any(bound, &id_column, ids);
+        params = bound;
+        fragments.push(format!(
+            "({type_column} = ${i} AND {})",
+            ids.unwrap_or_default()
+        ));
+    }
+
+    Ok(wrap_predicate(
+        target,
+        false,
+        &fragments.join(" OR "),
+        params,
+    ))
 }

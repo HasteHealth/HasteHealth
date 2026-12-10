@@ -46,18 +46,77 @@ pub struct EncryptionResult {
 /// should be decryptable only by the same implementation initialized with the
 /// same keying material.
 pub trait Encryptor: Sync + Send {
-    /// Encrypts the given plaintext.
+    /// Encrypts the given plaintext: [`Self::encrypt_with_aad`] with empty
+    /// associated data.
     ///
     /// # Errors
     ///
     /// Returns an [`OperationOutcomeError`] if the plaintext cannot be
     /// encrypted.
-    fn encrypt(&self, plaintext: &[u8]) -> Result<EncryptionResult, OperationOutcomeError>;
-    /// Decrypts a previously encrypted payload.
+    fn encrypt(&self, plaintext: &[u8]) -> Result<EncryptionResult, OperationOutcomeError> {
+        self.encrypt_with_aad(plaintext, &[])
+    }
+    /// Decrypts a payload encrypted with empty associated data.
     ///
     /// # Errors
     ///
     /// Returns an [`OperationOutcomeError`] if the ciphertext is invalid,
     /// has been tampered with, or cannot be decrypted.
-    fn decrypt(&self, ciphertext: &EncryptionResult) -> Result<Vec<u8>, OperationOutcomeError>;
+    fn decrypt(&self, ciphertext: &EncryptionResult) -> Result<Vec<u8>, OperationOutcomeError> {
+        self.decrypt_with_aad(ciphertext, &[])
+    }
+    /// Encrypts the given plaintext and binds the result to `aad`, its
+    /// associated data: what the value belongs to, such as the key of the row
+    /// that stores it. The associated data is neither secret nor part of the
+    /// result. Decryption needs the same bytes again, so a result copied to
+    /// another owner does not decrypt there.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OperationOutcomeError`] if the plaintext cannot be
+    /// encrypted.
+    fn encrypt_with_aad(
+        &self,
+        plaintext: &[u8],
+        aad: &[u8],
+    ) -> Result<EncryptionResult, OperationOutcomeError>;
+    /// Decrypts a payload encrypted with the associated data `aad`.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OperationOutcomeError`] if the ciphertext is invalid,
+    /// has been tampered with, was encrypted with other associated data, or
+    /// cannot be decrypted.
+    fn decrypt_with_aad(
+        &self,
+        ciphertext: &EncryptionResult,
+        aad: &[u8],
+    ) -> Result<Vec<u8>, OperationOutcomeError>;
+}
+
+/// Wraps a data key: encrypts it with a platform key, so the data key can be
+/// stored next to what it encrypts. The platform key stays with the
+/// implementation, e.g. inside a cloud KMS, and is never handed out.
+pub trait KeyWrapper: Sync + Send {
+    /// Names the platform key that wraps. It is stored with each wrapped key,
+    /// to tell which platform key unwraps it.
+    fn key_id(&self) -> &str;
+
+    /// Wraps `key` and binds the result to `context`: what the key belongs
+    /// to, such as a tenant id. The context is not secret and is not part of
+    /// the result; unwrapping needs the same context again.
+    fn wrap_key<'a>(
+        &'a self,
+        key: &'a [u8],
+        context: &'a str,
+    ) -> Pin<Box<dyn Future<Output = Result<Vec<u8>, OperationOutcomeError>> + Send + 'a>>;
+
+    /// Unwraps what [`Self::wrap_key`] returned for `context`. Fails when
+    /// `wrapped_key` was wrapped for another context or by another platform
+    /// key, or was altered.
+    fn unwrap_key<'a>(
+        &'a self,
+        wrapped_key: &'a [u8],
+        context: &'a str,
+    ) -> Pin<Box<dyn Future<Output = Result<Secret, OperationOutcomeError>> + Send + 'a>>;
 }

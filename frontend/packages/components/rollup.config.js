@@ -8,6 +8,23 @@ import { terser } from "rollup-plugin-terser";
 
 const packageJson = require("./package.json");
 
+/**
+ * Left to the app, never bundled: React, and CodeMirror with the language packages
+ * built on it. CodeMirror compares its extensions, facets and state fields by
+ * identity, so a copy bundled here beside the app's own breaks every editor that
+ * mixes the two (highlighting that reads no syntax tree, extensions that go
+ * unrecognised).
+ */
+const external = (id) =>
+  id === "react" ||
+  id === "react-dom" ||
+  id.startsWith("react/") ||
+  id.startsWith("react-dom/") ||
+  id === "codemirror" ||
+  id.startsWith("@codemirror/") ||
+  id.startsWith("@lezer/") ||
+  id.startsWith("@haste-health/lang-");
+
 export default [
   {
     input: "src/index.ts",
@@ -38,7 +55,7 @@ export default [
       terser(),
       json(),
     ],
-    external: ["react", "react-dom"],
+    external,
   },
   {
     input: "src/index.ts",

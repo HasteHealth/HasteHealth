@@ -9,6 +9,8 @@ use serde::Deserialize;
 
 pub mod config;
 pub mod elastic_search;
+#[doc(hidden)]
+pub mod expression_branches;
 pub mod indexing_conversion;
 pub mod memory;
 pub mod pg_search;
@@ -83,12 +85,47 @@ impl AnyOf {
     }
 }
 
+/// The rows of one resource type a search may return on the caller's behalf:
+/// those that match one of [`permit`](Rows::permit)'s branches and none of
+/// [`deny`](Rows::deny)'s. The server adds them for a principal whose access
+/// policies constrain the type; they never come from a URL.
+#[derive(Debug, Clone)]
+pub struct Rows {
+    pub resource_type: ResourceType,
+    /// `None` lets every row of the type through; an empty filter, none.
+    pub permit: Option<AnyOf>,
+    /// Empty hides nothing.
+    pub deny: AnyOf,
+}
+
+impl Rows {
+    /// Whether it lets no row of its type through.
+    #[must_use]
+    pub fn is_none(&self) -> bool {
+        self.permit
+            .as_ref()
+            .is_some_and(|permit| permit.0.is_empty())
+    }
+
+    /// The entry for `resource_type` among `rows`, if it is narrowed.
+    #[must_use]
+    pub fn of<'a>(rows: &'a [Rows], resource_type: &ResourceType) -> Option<&'a Rows> {
+        rows.iter()
+            .find(|rows| rows.resource_type == *resource_type)
+    }
+}
+
 #[derive(Debug, Default)]
 pub struct SearchOptions {
     pub count_limit: Option<u64>,
     /// Filters added on the caller's behalf; a resource must satisfy every
     /// one of them.
     pub filters: Vec<AnyOf>,
+    /// For each type listed, the rows of it the search may return; a type not
+    /// listed is not narrowed. A search of one type reads only its own entry,
+    /// a search across types every entry. Applied in the query, so totals and
+    /// paging count only these rows.
+    pub rows: Arc<[Rows]>,
 }
 
 #[derive(Clone, Debug)]
@@ -164,6 +201,27 @@ pub trait SearchEngine: Send + Sync {
         search_request: &SearchRequest,
         options: Option<SearchOptions>,
     ) -> impl Future<Output = Result<SearchReturn, OperationOutcomeError>> + Send;
+
+    /// Refuses `filter` unless this backend can apply it, from what it
+    /// indexes, to a search of `resource_type` in `tenant` and `project`. The
+    /// filter's query is built as [`SearchEngine::search`] builds it and not
+    /// run. An access policy's constraint is checked this way before the
+    /// policy is kept, on the backend that will apply it.
+    ///
+    /// Stricter than a search in one way: a parameter without an expression
+    /// is refused, since nothing is indexed for it and it would match nothing.
+    ///
+    /// # Errors
+    ///
+    /// A parameter is not one the type has, it has no expression, or its
+    /// modifier, value or chain is one this backend does not search.
+    fn check_filter(
+        &self,
+        tenant: &TenantId,
+        project: &ProjectId,
+        resource_type: &ResourceType,
+        filter: &AnyOf,
+    ) -> impl Future<Output = Result<(), OperationOutcomeError>> + Send;
 
     fn index(
         &self,

@@ -17,11 +17,16 @@ export const FHIRReferenceReadOnly = ({
       title={value?.reference}
     >
       {resourceType && (
-        <span className="rounded-sm bg-brand-50 px-1.5 py-0.5 text-[10px] font-medium leading-none text-brand-700">
+        <span className="rounded-sm bg-primary-soft px-1.5 py-0.5 text-[10px] font-medium leading-none text-brand-700 dark:text-brand-300">
           {resourceType}
         </span>
       )}
-      <span className="text-slate-700">
+      {/* A display is prose; without one the id or the reference shows. */}
+      <span
+        className={
+          value?.display == null ? "font-mono text-ink-body" : "text-ink-body"
+        }
+      >
         {value?.display ?? id ?? value?.reference}
       </span>
     </span>

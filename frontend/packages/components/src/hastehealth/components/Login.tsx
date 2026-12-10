@@ -49,20 +49,20 @@ export const Login = ({
     <div>
       {errors?.map((error) => {
         return (
-          <div key={error} className="text-sm text-red-600 dark:text-red-400">
+          <div key={error} className="text-sm text-error">
             {error}
           </div>
         );
       })}
     </div>
-    <h1 className="text-xl font-bold leading-tight tracking-tight text-gray-900 md:text-2xl dark:text-white">
+    <h1 className="text-xl font-bold leading-tight tracking-tight text-ink md:text-2xl">
       Sign in to your account
     </h1>
     <form className="space-y-4 md:space-y-6" action={action} method="POST">
       <div>
         <label
           htmlFor="email"
-          className="block mb-2 text-sm font-medium text-gray-900 dark:text-white"
+          className="block mb-2 text-sm font-medium text-ink-body"
         >
           Your email
         </label>
@@ -71,7 +71,7 @@ export const Login = ({
           name="email"
           id="email"
           defaultValue={email ?? ""}
-          className="bg-gray-50 border border-gray-300 text-gray-900 sm:text-sm rounded-lg focus:ring-brand-600 focus:border-brand-600 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white dark:focus:ring-brand-500 dark:focus:border-brand-500"
+          className="bg-surface-muted border border-line-strong text-ink sm:text-sm rounded-lg focus:ring-primary focus:border-primary block w-full p-2.5"
           placeholder="name@company.com"
           required={true}
         />
@@ -80,7 +80,7 @@ export const Login = ({
         <div>
           <label
             htmlFor="password"
-            className="block mb-2 text-sm font-medium text-gray-900 dark:text-white"
+            className="block mb-2 text-sm font-medium text-ink-body"
           >
             Password
           </label>
@@ -89,7 +89,7 @@ export const Login = ({
             name="password"
             id="password"
             placeholder="••••••••"
-            className="bg-gray-50 border border-gray-300 text-gray-900 sm:text-sm rounded-lg focus:ring-brand-600 focus:border-brand-600 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white dark:focus:ring-brand-500 dark:focus:border-brand-500"
+            className="bg-surface-muted border border-line-strong text-ink sm:text-sm rounded-lg focus:ring-primary focus:border-primary block w-full p-2.5"
             required={true}
           />
         </div>
@@ -101,16 +101,13 @@ export const Login = ({
               id="remember"
               aria-describedby="remember"
               type="checkbox"
-              className="w-4 h-4 border border-gray-300 rounded-sm bg-gray-50 focus:ring-3 focus:ring-brand-300 dark:bg-gray-700 dark:border-gray-600 dark:focus:ring-brand-600 dark:ring-offset-gray-800"
+              className="w-4 h-4 border border-line-strong rounded-sm bg-surface-muted focus:ring-3 focus:ring-primary-ring"
               defaultChecked={true}
               required={true}
             />
           </div>
           <div className="ml-3 text-sm">
-            <label
-              htmlFor="remember"
-              className="text-gray-500 dark:text-gray-300"
-            >
+            <label htmlFor="remember" className="text-ink-muted">
               Remember me
             </label>
           </div>
@@ -118,7 +115,7 @@ export const Login = ({
         {forgotPasswordURL && (
           <a
             href={forgotPasswordURL}
-            className="text-sm font-medium text-brand-600 hover:underline dark:text-brand-500"
+            className="text-sm font-medium text-primary hover:underline"
           >
             Forgot password?
           </a>
@@ -126,16 +123,16 @@ export const Login = ({
       </div>
       <button
         type="submit"
-        className="w-full text-white bg-brand-500 hover:bg-brand-500 focus:ring-4 focus:outline-hidden focus:ring-brand-300 font-medium rounded-lg text-sm px-5 py-2.5 text-center dark:bg-brand-500 dark:hover:bg-brand-500 dark:focus:ring-brand-800"
+        className="w-full text-on-primary bg-primary hover:bg-primary-hover focus:ring-4 focus:outline-hidden focus:ring-primary-ring font-medium rounded-lg text-sm px-5 py-2.5 text-center"
       >
         Sign in
       </button>
       {signupURL && (
-        <p className="text-sm font-light text-gray-500 dark:text-gray-400">
+        <p className="text-sm font-light text-ink-muted">
           Don’t have an account yet?{" "}
           <a
             href={signupURL}
-            className="font-medium text-brand-600 hover:underline dark:text-brand-500"
+            className="font-medium text-primary hover:underline"
           >
             Sign up
           </a>
@@ -148,7 +145,7 @@ export const Login = ({
           <a
             key={provider.title}
             href={provider.url}
-            className="space-x-2 flex content-center justify-center text-white bg-slate-600 hover:bg-slate-700 focus:ring-4 focus:outline-hidden focus:ring-slate-300 font-medium rounded-lg text-sm px-5 py-2.5 text-center "
+            className="space-x-2 flex content-center justify-center border border-line-strong bg-surface text-ink-body hover:bg-surface-muted focus:ring-4 focus:outline-hidden focus:ring-line font-medium rounded-lg text-sm px-5 py-2.5 text-center"
           >
             {provider.logo && (
               <div className="flex flex-col justify-center">

@@ -4347,11 +4347,11 @@ export interface AccessPolicyV3AttributeOperation {
    */
   _resourceType?: Element
   /** 
-   * Search string with %principal.* substitutions.
+   * The resource to read, or the search parameters, as x-fhir-query.
    */
   parameters?: string;
   /** 
-   * Search string with %principal.* substitutions.
+   * The resource to read, or the search parameters, as x-fhir-query.
    */
   _parameters?: Element
 }
@@ -4407,11 +4407,11 @@ export interface AccessPolicyV3RuleData {
    */
   _resourceType?: Element
   /** 
-   * Search string with %principal.* substitutions.
+   * Search as x-fhir-query.
    */
   search: string;
   /** 
-   * Search string with %principal.* substitutions.
+   * Search as x-fhir-query.
    */
   _search?: Element
 }
@@ -4767,6 +4767,24 @@ export interface DeidentificationPolicyRuleTarget {
    */
   _extension?: Element
 }
+export interface DeidentificationPolicyRuleParamCase {
+  /** 
+   * FHIRPath predicate, evaluated on the matched element.
+   */
+  when: string;
+  /** 
+   * FHIRPath predicate, evaluated on the matched element.
+   */
+  _when?: Element
+  /** 
+   * What the value is reduced to when the predicate holds: a value of param.to, redact or keep.
+   */
+  to: code;
+  /** 
+   * What the value is reduced to when the predicate holds: a value of param.to, redact or keep.
+   */
+  _to?: Element
+}
 export interface DeidentificationPolicyRuleParam {
   /** 
    * cryptoHash, pseudonymize: Identifier parts left unchanged.
@@ -4777,11 +4795,11 @@ export interface DeidentificationPolicyRuleParam {
    */
   _keep?: Array<Element>
   /** 
-   * generalize: target precision (year, month, zip3).
+   * generalize: what a value is reduced to (year, yearMonth, zip3, ageBand:n, truncate:n). With case, what applies when no case holds.
    */
   to?: code;
   /** 
-   * generalize: target precision (year, month, zip3).
+   * generalize: what a value is reduced to (year, yearMonth, zip3, ageBand:n, truncate:n). With case, what applies when no case holds.
    */
   _to?: Element
   /** 
@@ -4792,6 +4810,10 @@ export interface DeidentificationPolicyRuleParam {
    * generalize: only values for ages over this are generalized.
    */
   _ageOver?: Element
+  /** 
+   * generalize: conditions on the value; the first one that holds decides what it is reduced to.
+   */
+  case?: Array<DeidentificationPolicyRuleParamCase>;
   /** 
    * dateShift: maximum shift in days.
    */

@@ -1,0 +1,8 @@
+# Response headers for the Cloudflare deployment (docker/admin-app/nginx.conf.template
+# sends the same). The console is shown only in pages of its own origin, never in a
+# frame on another site.
+/*
+  Content-Security-Policy: frame-ancestors 'self'
+  X-Frame-Options: SAMEORIGIN
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: no-referrer

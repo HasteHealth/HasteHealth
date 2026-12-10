@@ -72,8 +72,8 @@ export function Table({
 }: TableProps) {
   return (
     <div className="overflow-x-auto overflow-y-auto">
-      <table className="text-left text-xs text-slate-600 w-full">
-        <thead className="sticky top-0 z-10 bg-white border-b font-medium">
+      <table className="text-left text-xs text-ink-body w-full">
+        <thead className="sticky top-0 z-10 bg-surface border-b font-medium">
           <tr>
             {columns.map((column, i) => (
               <th
@@ -96,7 +96,7 @@ export function Table({
                 // `button` would hide the cells from a screen reader.
                 tabIndex={0}
                 data-table-row
-                className="border cursor-pointer hover:bg-slate-100 focus:outline-hidden focus-visible:bg-brand-50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-500"
+                className="border-b cursor-pointer hover:bg-surface-muted focus:outline-hidden focus-visible:bg-primary-soft focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
                 onClick={(e) => {
                   onRowClick(row, e);
                 }}

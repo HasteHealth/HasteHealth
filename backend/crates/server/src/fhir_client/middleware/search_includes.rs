@@ -16,6 +16,11 @@
 //! [`MAX_INCLUDED`], [`MAX_REVINCLUDE_PER_DIRECTIVE`] and [`MAX_ITERATE_DEPTH`]
 //! bound a pathological request. All truncate rather than fail: a partial set
 //! of includes is more useful than an error.
+//!
+//! What is included gets the rows the caller's access policies let a search of
+//! its type reach ([`ServerCTX::rows`]): `_revinclude` in its search's query,
+//! `_include` on each target once read. A type none of whose rows are visible
+//! is not read or searched at all.
 
 use std::collections::{HashMap, HashSet, hash_map::Entry};
 use std::sync::LazyLock;
@@ -38,7 +43,7 @@ use crate::fhir_client::{
     ClientState, ServerCTX,
     middleware::{
         Backend,
-        auth_z::{granular_scope, patient_scope},
+        auth_z::{granular_scope, patient_scope, rows},
     },
 };
 
@@ -452,6 +457,9 @@ async fn find_referrers<B: Backend>(
         let Some(resource_type) = referring_type(ctx, directive).await? else {
             continue;
         };
+        if rows::hidden(&ctx.rows, resource_type) {
+            continue;
+        }
         let ids = source_ids(sources, directive);
         if ids.is_empty() {
             continue;
@@ -483,6 +491,7 @@ async fn find_referrers<B: Backend>(
         let options = SearchOptions {
             count_limit: Some(MAX_REVINCLUDE_PER_DIRECTIVE),
             filters: compartment.into_iter().chain(granular).collect(),
+            rows: ctx.rows.clone(),
         };
 
         let result = match state
@@ -536,9 +545,9 @@ async fn find_referrers<B: Backend>(
     Ok(found)
 }
 
-/// Reads `targets` in one round trip. Deleted or unreadable targets are
-/// dropped rather than failing the search: one dangling reference must not
-/// hide every match.
+/// Reads `targets` in one round trip, those the caller's access policies let a
+/// search reach. Deleted or unreadable targets are dropped rather than failing
+/// the search: one dangling reference must not hide every match.
 async fn read_targets<B: Backend>(
     state: &ClientState<B>,
     ctx: &ServerCTX<B>,
@@ -546,8 +555,12 @@ async fn read_targets<B: Backend>(
 ) -> Vec<Resource> {
     let keys: Vec<(ResourceType, ResourceId)> = targets
         .iter()
+        .filter(|target| !rows::hidden(&ctx.rows, target.resource_type))
         .map(|target| (target.resource_type, ResourceId::new(target.id.clone())))
         .collect();
+    if keys.is_empty() {
+        return Vec::new();
+    }
 
     match state
         .repo
@@ -555,14 +568,14 @@ async fn read_targets<B: Backend>(
         .await
     {
         Ok(resources) => {
-            if resources.len() < targets.len() {
+            if resources.len() < keys.len() {
                 tracing::debug!(
                     "_include: {} of {} targets do not resolve",
-                    targets.len() - resources.len(),
-                    targets.len()
+                    keys.len() - resources.len(),
+                    keys.len()
                 );
             }
-            resources
+            rows::reached(&ctx.rows, resources, |resource| resource).await
         }
         Err(e) => {
             tracing::warn!("_include: {} targets could not be read: {e}", targets.len());

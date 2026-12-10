@@ -373,6 +373,12 @@ impl MetaValue for ParsedParameter {
         }
     }
 
+    fn as_any_mut(&mut self) -> &mut dyn std::any::Any {
+        match self {
+            ParsedParameter::Result(p) | ParsedParameter::Resource(p) => p.as_any_mut(),
+        }
+    }
+
     fn fhir_type(&self) -> &'static str {
         match self {
             ParsedParameter::Result(p) | ParsedParameter::Resource(p) => p.fhir_type(),
@@ -467,6 +473,10 @@ impl MetaValue for ParsedParameters {
     }
 
     fn as_any(&self) -> &dyn std::any::Any {
+        self
+    }
+
+    fn as_any_mut(&mut self) -> &mut dyn std::any::Any {
         self
     }
 

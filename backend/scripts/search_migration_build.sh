@@ -4,4 +4,4 @@
 # the database still lacks; nothing when it lacks nothing. Run after anything
 # that changes the search parameters or their cardinality (e.g.
 # scripts/search_param_cardinality_build.sh), then rebuild.
-cargo run generate search-migration -d ./crates/fhir-search/pg-migrations "$@"
+cargo run generate search-migration -d ./crates/migrations/sql/search "$@"

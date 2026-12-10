@@ -82,6 +82,17 @@ fn match_query(field: &str, name: &str, query: &str) -> Value {
     json!({ "match": { format!("{field}.{name}"): { "query": query } } })
 }
 
+/// `field.name` equal to one of `values`, keyword fields: a `match` for one, a
+/// single `terms` for several, so a large set (a constraint over a principal's
+/// thousands of patients) is one clause rather than one per value, within the
+/// limit on clauses in a query.
+fn match_any(field: &str, name: &str, values: &[String]) -> Value {
+    match values {
+        [value] => match_query(field, name, value),
+        _ => json!({ "terms": { format!("{field}.{name}"): values } }),
+    }
+}
+
 /// `field.name` compared to `value` by `comparison` (`gt`, `lte`, ...).
 fn range_query(field: &str, name: &str, comparison: &str, value: impl Into<Value>) -> Value {
     json!({ "range": { format!("{field}.{name}"): { comparison: value.into() } } })

@@ -37,6 +37,10 @@ impl MetaValue for i64 {
         self
     }
 
+    fn as_any_mut(&mut self) -> &mut dyn Any {
+        self
+    }
+
     fn flatten(&self) -> Vec<&dyn MetaValue> {
         vec![self]
     }
@@ -71,6 +75,10 @@ impl MetaValue for u64 {
     }
 
     fn as_any(&self) -> &dyn Any {
+        self
+    }
+
+    fn as_any_mut(&mut self) -> &mut dyn Any {
         self
     }
 
@@ -111,6 +119,10 @@ impl MetaValue for f64 {
         self
     }
 
+    fn as_any_mut(&mut self) -> &mut dyn Any {
+        self
+    }
+
     fn flatten(&self) -> Vec<&dyn MetaValue> {
         vec![self]
     }
@@ -145,6 +157,10 @@ impl MetaValue for bool {
     }
 
     fn as_any(&self) -> &dyn Any {
+        self
+    }
+
+    fn as_any_mut(&mut self) -> &mut dyn Any {
         self
     }
 
@@ -185,6 +201,10 @@ impl MetaValue for String {
         self
     }
 
+    fn as_any_mut(&mut self) -> &mut dyn Any {
+        self
+    }
+
     fn flatten(&self) -> Vec<&dyn MetaValue> {
         vec![self]
     }
@@ -219,6 +239,10 @@ impl MetaValue for &'static str {
     }
 
     fn as_any(&self) -> &dyn Any {
+        self
+    }
+
+    fn as_any_mut(&mut self) -> &mut dyn Any {
         self
     }
 
@@ -281,6 +305,19 @@ where
         self
     }
 
+    fn as_any_mut(&mut self) -> &mut dyn Any {
+        self
+    }
+
+    fn clear(&mut self) -> bool {
+        Vec::clear(self);
+        true
+    }
+
+    fn retain(&mut self, keep: &mut dyn FnMut(&mut dyn MetaValue) -> bool) {
+        self.retain_mut(|item| keep(item));
+    }
+
     fn flatten(&self) -> Vec<&dyn MetaValue> {
         self.iter().flat_map(|item| item.flatten()).collect()
     }
@@ -317,6 +354,24 @@ where
         match self {
             Some(value) => value.as_any(),
             None => self,
+        }
+    }
+
+    fn as_any_mut(&mut self) -> &mut dyn Any {
+        match self {
+            Some(value) => value.as_any_mut(),
+            None => self,
+        }
+    }
+
+    fn clear(&mut self) -> bool {
+        *self = None;
+        true
+    }
+
+    fn retain(&mut self, keep: &mut dyn FnMut(&mut dyn MetaValue) -> bool) {
+        if let Some(value) = self {
+            value.retain(keep);
         }
     }
 
@@ -365,6 +420,18 @@ where
         self.as_ref().as_any()
     }
 
+    fn as_any_mut(&mut self) -> &mut dyn Any {
+        self.as_mut().as_any_mut()
+    }
+
+    fn clear(&mut self) -> bool {
+        self.as_mut().clear()
+    }
+
+    fn retain(&mut self, keep: &mut dyn FnMut(&mut dyn MetaValue) -> bool) {
+        self.as_mut().retain(keep);
+    }
+
     fn flatten(&self) -> Vec<&dyn MetaValue> {
         self.as_ref().flatten()
     }
@@ -382,5 +449,67 @@ where
     }
     fn is_many(&self) -> bool {
         self.as_ref().is_many()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_held_value_is_reached_through_what_holds_it() {
+        let mut held: Option<Box<String>> = Some(Box::new("a".to_string()));
+        held.as_any_mut()
+            .downcast_mut::<String>()
+            .unwrap()
+            .push('b');
+        assert_eq!(held.as_deref().map(String::as_str), Some("ab"));
+
+        // An empty option holds nothing to reach, and is itself what is given.
+        let mut empty: Option<Box<String>> = None;
+        assert!(empty.as_any_mut().is::<Option<Box<String>>>());
+    }
+
+    #[test]
+    fn what_can_be_absent_is_cleared() {
+        let mut optional: Option<Box<String>> = Some(Box::new("a".to_string()));
+        assert!(MetaValue::clear(&mut optional));
+        assert_eq!(optional, None);
+
+        let mut repeating = vec![1_i64, 2];
+        assert!(MetaValue::clear(&mut repeating));
+        assert!(repeating.is_empty());
+
+        // A value that is always present stays as it is, also behind a box.
+        let mut required = Box::new(1_i64);
+        assert!(!MetaValue::clear(&mut required));
+        assert_eq!(*required, 1);
+    }
+
+    #[test]
+    fn a_repeating_value_retains_what_is_kept() {
+        let even = |value: &mut dyn MetaValue| {
+            value
+                .as_any()
+                .downcast_ref::<i64>()
+                .is_some_and(|v| v % 2 == 0)
+        };
+        let mut repeating: Option<Vec<i64>> = Some(vec![1, 2, 3, 4]);
+        MetaValue::retain(&mut repeating, &mut { even });
+        assert_eq!(repeating, Some(vec![2, 4]));
+
+        // The elements can be changed as they are kept.
+        MetaValue::retain(&mut repeating, &mut |value| {
+            value.as_any_mut().downcast_mut::<i64>().is_some_and(|v| {
+                *v *= 10;
+                true
+            })
+        });
+        assert_eq!(repeating, Some(vec![20, 40]));
+
+        // A single value is no list to retain from.
+        let mut single = 1_i64;
+        MetaValue::retain(&mut single, &mut |_| false);
+        assert_eq!(single, 1);
     }
 }

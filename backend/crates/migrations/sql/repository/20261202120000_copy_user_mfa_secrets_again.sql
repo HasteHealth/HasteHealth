@@ -1,0 +1,11 @@
+-- The work of this migration is done by its step,
+-- backend/crates/migrations/src/repository/m20261202120000_copy_user_mfa_secrets_again.rs,
+-- which runs in the transaction that applies this file.
+--
+-- The step copies to tenant_secret the secret of each TOTP credential that
+-- holds it only in its own row, as 20261127130000_copy_user_mfa_secrets did.
+-- A server from before tenant_secret went on writing such rows after that
+-- migration, and the server that came with it read them there.
+--
+-- The server that comes with this migration reads a credential's secret from
+-- tenant_secret only. The rows keep what they hold.

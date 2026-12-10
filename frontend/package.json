@@ -5,7 +5,8 @@
     "generate-documentation": "pnpm typedoc",
     "generate-indexes": "pnpm --recursive --if-present run generate-index",
     "ci:publish": "pnpm publish -r",
-    "ci:build": "pnpm --recursive run build"
+    "ci:build": "pnpm --recursive run build",
+    "check:codemirror": "node scripts/check-codemirror.mjs"
   },
   "devDependencies": {
     "@changesets/cli": "^3.0.3",

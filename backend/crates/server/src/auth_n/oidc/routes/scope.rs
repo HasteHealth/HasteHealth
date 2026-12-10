@@ -23,6 +23,7 @@ use axum_extra::{
     extract::{Cached, Form},
     routing::TypedPath,
 };
+use haste_fhir_model::r4::generated::resources::ClientApplication;
 use haste_fhir_search::SearchEngine;
 use haste_fhir_terminology::FHIRTerminology;
 use haste_jwt::scopes::{OIDCScope, Scope, Scopes, SmartScope};
@@ -78,6 +79,26 @@ pub fn is_fixed_scope(scope: &Scope) -> bool {
         Scope::OIDC(OIDCScope::OpenId)
             | Scope::SMART(SmartScope::LaunchSystem(_) | SmartScope::LaunchType(_))
     )
+}
+
+/// The scopes `client_app` is configured to request, its `scope` as it is now.
+///
+/// # Errors
+///
+/// `invalid_scope` when the configured value does not parse.
+pub fn client_scopes(client_app: &ClientApplication) -> Result<Scopes, OIDCError> {
+    let configured = client_app
+        .scope
+        .as_ref()
+        .and_then(|scope| scope.value.as_deref())
+        .unwrap_or_default();
+    Scopes::try_from(configured).map_err(|_| {
+        OIDCError::new(
+            OIDCErrorCode::InvalidScope,
+            Some("Client application has an invalid scope configured.".to_string()),
+            None,
+        )
+    })
 }
 
 /// Every requested scope must be within what the client is configured to

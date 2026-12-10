@@ -1,10 +1,12 @@
 use crate::{
-    admin::{Login, Migrate, ProjectModelAdmin, SystemAdmin, TenantModelAdmin},
+    admin::{Login, ProjectModelAdmin, SystemAdmin, TenantModelAdmin},
     async_job::AsyncJobProvider,
     client_assertion::ClientAssertionReplayProvider,
     failed_indexing::FailedIndexingProvider,
     fhir::FHIRRepository,
     sequence::ResourceSequential,
+    tenant_key::TenantKeyProvider,
+    tenant_secret::TenantSecretProvider,
     types::{
         authorization_code::{
             AuthorizationCode, AuthorizationCodeSearchClaims, CreateAuthorizationCode,
@@ -29,6 +31,8 @@ pub mod failed_indexing;
 pub mod fhir;
 pub mod pg;
 pub mod sequence;
+pub mod tenant_key;
+pub mod tenant_secret;
 pub mod types;
 pub mod utilities;
 
@@ -62,8 +66,9 @@ pub trait Repository:
     + FailedIndexingProvider
     + AsyncJobProvider
     + ClientAssertionReplayProvider
+    + TenantKeyProvider
+    + TenantSecretProvider
     + Login
     + ResourceSequential
-    + Migrate
 {
 }

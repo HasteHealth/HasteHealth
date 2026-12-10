@@ -308,8 +308,8 @@
             {
                 "id": "DeidentificationPolicy.rule.param.to",
                 "path": "DeidentificationPolicy.rule.param.to",
-                "definition": "generalize: target precision (year, month, zip3).",
-                "short": "generalize: target precision (year, month, zip3).",
+                "definition": "generalize: what a value is reduced to (year, yearMonth, zip3, ageBand:n, truncate:n). With case, what applies when no case holds.",
+                "short": "generalize: what a value is reduced to (year, yearMonth, zip3, ageBand:n, truncate:n). With case, what applies when no case holds.",
                 "min": 0,
                 "max": "1",
                 "type": [
@@ -328,6 +328,45 @@
                 "type": [
                     {
                         "code": "unsignedInt"
+                    }
+                ]
+            },
+            {
+                "id": "DeidentificationPolicy.rule.param.case",
+                "path": "DeidentificationPolicy.rule.param.case",
+                "definition": "generalize: conditions on the value; the first one that holds decides what it is reduced to.",
+                "short": "generalize: conditions on the value; the first one that holds decides what it is reduced to.",
+                "min": 0,
+                "max": "*",
+                "type": [
+                    {
+                        "code": "BackboneElement"
+                    }
+                ]
+            },
+            {
+                "id": "DeidentificationPolicy.rule.param.case.when",
+                "path": "DeidentificationPolicy.rule.param.case.when",
+                "definition": "FHIRPath predicate, evaluated on the matched element.",
+                "short": "FHIRPath predicate, evaluated on the matched element.",
+                "min": 1,
+                "max": "1",
+                "type": [
+                    {
+                        "code": "string"
+                    }
+                ]
+            },
+            {
+                "id": "DeidentificationPolicy.rule.param.case.to",
+                "path": "DeidentificationPolicy.rule.param.case.to",
+                "definition": "What the value is reduced to when the predicate holds: a value of param.to, redact or keep.",
+                "short": "What the value is reduced to when the predicate holds: a value of param.to, redact or keep.",
+                "min": 1,
+                "max": "1",
+                "type": [
+                    {
+                        "code": "code"
                     }
                 ]
             },
