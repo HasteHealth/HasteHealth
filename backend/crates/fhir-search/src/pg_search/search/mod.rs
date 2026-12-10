@@ -26,8 +26,8 @@ use crate::{
 };
 
 use clauses::{
-    ANCHOR_TABLE_ALIAS, ClauseTarget, RESOURCE_TABLE_ALIAS, SqlClause, SqlParam, bind,
-    rebase_placeholders, resolve_param_identity,
+    ANCHOR_TABLE_ALIAS, ClauseTarget, RESOURCE_TABLE_ALIAS, RESOURCE_TABLE_COLUMN, SqlClause,
+    SqlParam, bind, rebase_placeholders, resolve_param_identity,
 };
 
 mod chained;
@@ -534,7 +534,7 @@ async fn typed_rows_clause<ParameterResolver: SearchParameterResolve>(
         conjuncts.join(" AND ")
     };
 
-    let reads_type_table = met.contains(&format!("{RESOURCE_TABLE_ALIAS}."));
+    let reads_type_table = met.contains(RESOURCE_TABLE_COLUMN);
     let met = match schema {
         Some(schema) if reads_type_table => {
             let scope_key = keys::scope_key(scope.tenant.as_ref(), scope.project.as_ref());
@@ -728,10 +728,6 @@ async fn sort_entry<ParameterResolver: SearchParameterResolve>(
     })
 }
 
-/// How a clause names a column of the type table: `rt."<column>"`
-/// (`clauses::direct_column`).
-const TYPE_TABLE_COLUMN: &str = "rt.\"";
-
 /// Combines the scope filter and parameter clauses into the page statement and
 /// the filter totals reuse.
 fn build_final_query(
@@ -785,7 +781,7 @@ fn build_final_query(
     // sort entries, not the ORDER BY, so the join's bind precedes the sort's.
     let reads_type_table = fragments
         .iter()
-        .any(|fragment| fragment.contains(TYPE_TABLE_COLUMN))
+        .any(|fragment| fragment.contains(RESOURCE_TABLE_COLUMN))
         || state.sort.iter().any(|entry| {
             matches!(
                 &entry.target,
