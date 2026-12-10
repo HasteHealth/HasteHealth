@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796878694908,
+  "lastUpdate": 1796879079808,
   "repoUrl": "https://github.com/HasteHealth/HasteHealth",
   "entries": {
     "Coverage": [
@@ -690,6 +690,36 @@ window.BENCHMARK_DATA = {
             "value": 46.7,
             "unit": "%",
             "extra": "35988 of 77140 lines"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "ralph@haste.health",
+            "name": "RP",
+            "username": "confused-moniker"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "82ad3c5b27a8e2fcd92535f5d0550772834ef096",
+          "message": "[Bug] repository: a transaction that buffers more than 7,281 writes fails at commit (65,535 bind parameter limit) (#1606)",
+          "timestamp": "2026-12-09T22:46:26-06:00",
+          "tree_id": "d97721e58476b4be14adb7229f4d25506d1faa43",
+          "url": "https://github.com/HasteHealth/HasteHealth/commit/82ad3c5b27a8e2fcd92535f5d0550772834ef096"
+        },
+        "date": 1796879078961,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "Unit test line coverage",
+            "value": 46.9,
+            "unit": "%",
+            "extra": "36152 of 77145 lines"
           }
         ]
       }
