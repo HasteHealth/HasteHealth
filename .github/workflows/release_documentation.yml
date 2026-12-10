@@ -81,3 +81,57 @@ jobs:
           packageManager: pnpm
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
+  # The component library's Storybook (frontend/packages/components), served at
+  # storybook.haste.health.
+  storybook:
+    environment: production
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+        with:
+          version: 11.9.0
+
+      - name: Set up Node
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 23.9.0
+          # What is deployed is installed from the registry, not from a cache.
+          package-manager-cache: false
+
+      - name: Install dependencies
+        working-directory: ./frontend
+        run: pnpm install
+
+      # The stories are compiled from the components' source, so only the
+      # workspace packages they import need building (`^...` selects the
+      # dependencies without the package itself).
+      - name: Build the packages Storybook imports
+        working-directory: ./frontend
+        run: pnpm --filter "@haste-health/components^..." run build
+
+      - name: Build Storybook
+        working-directory: ./frontend
+        run: pnpm --filter "@haste-health/components" run build-storybook
+        env:
+          STORYBOOK_DISABLE_TELEMETRY: "1"
+
+      # Uploads frontend/packages/components/storybook-static as the Worker's
+      # static assets (see its wrangler.jsonc).
+      - name: Build & Deploy Worker
+        uses: cloudflare/wrangler-action@953926a2e2182532811c01a25e53647d93bf07c0 # v4.1.3
+        with:
+          # No wranglerVersion: the action then deploys with the wrangler that
+          # `pnpm install` put in the workspace (frontend/pnpm-lock.yaml). A
+          # version given here that differs from it makes the action install
+          # its own copy.
+          workingDirectory: "frontend/packages/components"
+          packageManager: pnpm
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
