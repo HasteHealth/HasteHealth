@@ -1,7 +1,7 @@
 {
   "name": "@haste-health/cli",
   "private": true,
-  "version": "0.131.6",
+  "version": "0.131.7",
   "homepage": "https://haste.health",
   "repository": {
     "type": "git",
