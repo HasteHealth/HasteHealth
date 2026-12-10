@@ -43,7 +43,11 @@ Read and write MLLP frames on a Tokio socket:
 
 ```rust
 use haste_hl7v2::mllp_async::{FrameEnd, encode_frame, read_frame};
-use tokio::io::AsyncWriteExt;
+use tokio::io::{AsyncWriteExt, BufReader};
+
+// One buffer per connection: `read_frame` takes a byte at a time, and the
+// buffer may hold the start of the next frame.
+let mut socket = BufReader::new(socket);
 
 match read_frame(&mut socket).await? {
     FrameEnd::Frame(payload) => {

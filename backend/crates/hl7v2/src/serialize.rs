@@ -12,28 +12,100 @@ pub struct EncodingInformation {
     pub subcomponent_separator: String,
 }
 
+/// Writes each item with `separator` between one and the next.
+fn write_separated<T>(
+    out: &mut String,
+    separator: &str,
+    items: &[T],
+    write: impl Fn(&mut String, &T),
+) {
+    for (index, item) in items.iter().enumerate() {
+        if index > 0 {
+            out.push_str(separator);
+        }
+        write(out, item);
+    }
+}
+
+fn write_component(
+    out: &mut String,
+    encoding_characters: &EncodingInformation,
+    component: &HL7V2SegmentsFieldsValueValue,
+) {
+    if let Some(subcomponents) = &component.subcomponents {
+        write_separated(
+            out,
+            &encoding_characters.subcomponent_separator,
+            subcomponents,
+            |out, subcomponent| out.push_str(subcomponent.value.as_deref().unwrap_or_default()),
+        );
+    } else if let Some(value) = component.value.as_ref().and_then(|s| s.value.as_deref()) {
+        out.push_str(value);
+    }
+}
+
+fn write_repetition(
+    out: &mut String,
+    encoding_characters: &EncodingInformation,
+    repetition: &HL7V2SegmentsFieldsValue,
+) {
+    if let Some(components) = &repetition.components {
+        write_separated(
+            out,
+            &encoding_characters.component_separator,
+            components,
+            |out, component| write_component(out, encoding_characters, component),
+        );
+    } else if let Some(value) = &repetition.value {
+        write_component(out, encoding_characters, value);
+    }
+}
+
+fn write_field(
+    out: &mut String,
+    encoding_characters: &EncodingInformation,
+    field: &HL7V2SegmentsFields,
+) {
+    if let Some(repetitions) = &field.repetitions {
+        write_separated(
+            out,
+            &encoding_characters.repetition_separator,
+            repetitions,
+            |out, repetition| write_repetition(out, encoding_characters, repetition),
+        );
+    } else if let Some(value) = &field.value {
+        write_repetition(out, encoding_characters, value);
+    }
+}
+
+fn write_segment(
+    out: &mut String,
+    encoding_characters: &EncodingInformation,
+    segment: &HL7V2Segments,
+) {
+    out.push_str(segment.id.value.as_deref().unwrap_or_default());
+    out.push_str(&encoding_characters.field_separator);
+    write_separated(
+        out,
+        &encoding_characters.field_separator,
+        segment.fields.as_deref().unwrap_or_default(),
+        |out, field| write_field(out, encoding_characters, field),
+    );
+}
+
+/// `None` when the component holds neither a value nor subcomponents.
 #[must_use]
 pub fn component_to_string(
     encoding_characters: &EncodingInformation,
     component: &HL7V2SegmentsFieldsValueValue,
 ) -> Option<String> {
-    if let Some(subcomponents) = &component.subcomponents {
-        let value = subcomponents
-            .iter()
-            .map(|s| &s.value)
-            .map(|v| {
-                if let Some(s) = v {
-                    s.clone()
-                } else {
-                    String::new()
-                }
-            })
-            .collect::<Vec<_>>()
-            .join(&encoding_characters.subcomponent_separator);
-        Some(value)
-    } else {
-        component.value.as_ref().and_then(|s| s.value.clone())
+    if component.subcomponents.is_none() {
+        return component.value.as_ref().and_then(|s| s.value.clone());
     }
+
+    let mut result = String::new();
+    write_component(&mut result, encoding_characters, component);
+    Some(result)
 }
 
 #[must_use]
@@ -42,19 +114,7 @@ pub fn segment_field_repetition_to_string(
     segment: &HL7V2SegmentsFieldsValue,
 ) -> String {
     let mut result = String::new();
-
-    if let Some(components) = &segment.components {
-        result.push_str(
-            &components
-                .iter()
-                .map(|c| component_to_string(encoding_characters, c).unwrap_or_default())
-                .collect::<Vec<_>>()
-                .join(&encoding_characters.component_separator),
-        );
-    } else if let Some(value) = &segment.value {
-        result.push_str(&component_to_string(encoding_characters, value).unwrap_or_default());
-    }
-
+    write_repetition(&mut result, encoding_characters, segment);
     result
 }
 
@@ -64,22 +124,7 @@ pub fn segment_field_to_string(
     segment: &HL7V2SegmentsFields,
 ) -> String {
     let mut result = String::new();
-
-    if let Some(repetitions) = &segment.repetitions {
-        result.push_str(
-            &repetitions
-                .iter()
-                .map(|r| segment_field_repetition_to_string(encoding_characters, r))
-                .collect::<Vec<_>>()
-                .join(&encoding_characters.repetition_separator),
-        );
-    } else if let Some(value) = &segment.value {
-        result.push_str(&segment_field_repetition_to_string(
-            encoding_characters,
-            value,
-        ));
-    }
-
+    write_field(&mut result, encoding_characters, segment);
     result
 }
 
@@ -88,22 +133,8 @@ pub fn segment_to_string(
     encoding_characters: &EncodingInformation,
     segment: &HL7V2Segments,
 ) -> String {
-    let mut result = segment.id.value.as_deref().unwrap_or("").to_string();
-
-    result.push_str(&encoding_characters.field_separator);
-
-    let default_fields = Vec::new();
-    result.push_str(
-        &segment
-            .fields
-            .as_ref()
-            .unwrap_or(&default_fields)
-            .iter()
-            .map(|s| segment_field_to_string(encoding_characters, s))
-            .collect::<Vec<_>>()
-            .join(&encoding_characters.field_separator),
-    );
-
+    let mut result = String::new();
+    write_segment(&mut result, encoding_characters, segment);
     result
 }
 
@@ -167,13 +198,9 @@ impl<'a> From<SerializeMessage<'a>> for String {
         };
 
         if let Some(segments) = &hl7v2_message.segments {
-            let k = segments
-                .iter()
-                .map(|s| segment_to_string(&encoding_characters, s))
-                .collect::<Vec<_>>()
-                .join("\n");
-
-            result.push_str(&k);
+            write_separated(&mut result, "\n", segments, |out, segment| {
+                write_segment(out, &encoding_characters, segment);
+            });
         }
 
         result

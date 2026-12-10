@@ -105,6 +105,10 @@ fn add_template(env: &mut Environment<'_>, template_dir: &Path, path: &Path) -> 
     Some(())
 }
 
+/// The compiled templates [`create_environment`] returns. It is `Send` and
+/// `Sync`, so one can be built at startup and shared by every conversion.
+pub type TemplateEnvironment<'a> = Environment<'a>;
+
 pub fn create_environment<'a>(template_dir: Option<&str>) -> Environment<'a> {
     let mut env = Environment::new();
     env.add_filter(
