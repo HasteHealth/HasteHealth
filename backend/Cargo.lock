@@ -2723,6 +2723,7 @@ dependencies = [
 name = "haste-jwt"
 version = "0.131.7"
 dependencies = [
+ "criterion",
  "derivative",
  "haste-fhir-model",
  "haste-fhir-operation-error",
