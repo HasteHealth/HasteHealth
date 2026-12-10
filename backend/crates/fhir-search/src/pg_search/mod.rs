@@ -114,6 +114,14 @@ impl<Resolver: SearchParameterResolve + 'static> PgSearchEngine<Resolver> {
 /// with its bind values.
 const PLAN_CACHE_MODE: &str = "plan_cache_mode";
 
+/// The session setting that lets Postgres compile a statement with LLVM.
+const JIT: &str = "jit";
+
+/// What the search pool's sessions run with, unless the URL's `options` name
+/// the setting themselves.
+const SEARCH_SESSION_SETTINGS: [(&str, &str); 2] =
+    [(PLAN_CACHE_MODE, "force_custom_plan"), (JIT, "off")];
+
 /// Creates the search index's own connection pool.
 ///
 /// # Errors
@@ -139,23 +147,35 @@ pub async fn create_pg_search_pool(
 }
 
 /// Connection options for the search pool: the URL's, plus
-/// `plan_cache_mode = force_custom_plan`.
+/// `plan_cache_mode = force_custom_plan` and `jit = off`.
 ///
 /// Postgres otherwise moves a prepared statement to one generic plan from its
 /// sixth execution. That plan cannot see the bind values, and a search's plan
 /// depends on them: the shared tables' statistics are per parameter value, and
-/// a prefix `LIKE` reaches its index only when the pattern is known. A URL
-/// whose `options` set the mode keeps its own value.
+/// a prefix `LIKE` reaches its index only when the pattern is known.
+///
+/// JIT compiles a statement whose estimated cost is high, on every execution.
+/// A search with a `_sort` on a repeating parameter is costed that high (a
+/// subquery per matching row) and then spends more time being compiled than
+/// running: searches are short lookups, with nothing for compiled expressions
+/// to pay back.
+///
+/// A URL whose `options` set the mode, or any `jit` setting, keeps its own.
 fn search_connect_options(database_url: &str) -> Result<PgConnectOptions, sqlx::Error> {
     let options = PgConnectOptions::from_str(database_url)?;
-    let url_sets_mode = options
-        .get_options()
-        .is_some_and(|set| set.contains(PLAN_CACHE_MODE));
+    let unset: Vec<_> = SEARCH_SESSION_SETTINGS
+        .into_iter()
+        .filter(|(setting, _)| {
+            !options
+                .get_options()
+                .is_some_and(|set| set.contains(setting))
+        })
+        .collect();
 
-    Ok(if url_sets_mode {
+    Ok(if unset.is_empty() {
         options
     } else {
-        options.options([(PLAN_CACHE_MODE, "force_custom_plan")])
+        options.options(unset)
     })
 }
 
@@ -304,5 +324,48 @@ impl<SearchParameterResolver: SearchParameterResolve> SearchEngine
         _fhir_version: &SupportedFHIRVersions,
     ) -> Result<(), OperationOutcomeError> {
         migration::check(&self.pool).await
+    }
+}
+
+#[cfg(test)]
+mod connect_option_tests {
+    use super::search_connect_options;
+
+    /// A URL that sets a setting keeps its own value for it.
+    #[test]
+    fn the_search_pool_sets_what_the_url_leaves_unset() {
+        let options_of = |url: &str| {
+            search_connect_options(url)
+                .expect("the URL parses")
+                .get_options()
+                .unwrap_or_default()
+                .to_string()
+        };
+
+        let default = options_of("postgres://u:p@localhost/search");
+        assert!(default.contains("jit=off"), "{default}");
+        assert!(
+            default.contains("plan_cache_mode=force_custom_plan"),
+            "{default}"
+        );
+
+        let own_jit = options_of("postgres://u:p@localhost/search?options=-c%20jit%3Don");
+        assert!(
+            own_jit.contains("jit=on") && !own_jit.contains("jit=off"),
+            "{own_jit}"
+        );
+        assert!(
+            own_jit.contains("plan_cache_mode=force_custom_plan"),
+            "{own_jit}"
+        );
+
+        let own_mode =
+            options_of("postgres://u:p@localhost/search?options=-c%20plan_cache_mode%3Dauto");
+        assert!(
+            own_mode.contains("plan_cache_mode=auto")
+                && !own_mode.contains("force_custom_plan")
+                && own_mode.contains("jit=off"),
+            "{own_mode}"
+        );
     }
 }
