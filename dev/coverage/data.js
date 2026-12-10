@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796886179934,
+  "lastUpdate": 1796922930943,
   "repoUrl": "https://github.com/HasteHealth/HasteHealth",
   "entries": {
     "Coverage": [
@@ -840,6 +840,36 @@ window.BENCHMARK_DATA = {
             "value": 46.8,
             "unit": "%",
             "extra": "36157 of 77177 lines"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "ralph@haste.health",
+            "name": "RP",
+            "username": "confused-moniker"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "956236e68e132391c8ec273f09b26b31ce5ad4b7",
+          "message": "fhir-model: parse_date and parse_datetime test the regex and read fixed offsets (#1611)",
+          "timestamp": "2026-12-10T11:02:00-06:00",
+          "tree_id": "8a898f487865639de8893527bab95d11ef71e2fa",
+          "url": "https://github.com/HasteHealth/HasteHealth/commit/956236e68e132391c8ec273f09b26b31ce5ad4b7"
+        },
+        "date": 1796922929119,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "Unit test line coverage",
+            "value": 46.9,
+            "unit": "%",
+            "extra": "36226 of 77236 lines"
           }
         ]
       }
