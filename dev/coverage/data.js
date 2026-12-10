@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796938723749,
+  "lastUpdate": 1796941325106,
   "repoUrl": "https://github.com/HasteHealth/HasteHealth",
   "entries": {
     "Coverage": [
@@ -1230,6 +1230,36 @@ window.BENCHMARK_DATA = {
             "value": 47.3,
             "unit": "%",
             "extra": "36719 of 77580 lines"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "ralph@haste.health",
+            "name": "RP",
+            "username": "confused-moniker"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "1aaad9eb9191ed32e6cd1522eb8babdb4ffd10ba",
+          "message": "repository: a write outside a transaction registers and inserts in one statement (#1626)",
+          "timestamp": "2026-12-10T16:09:03-06:00",
+          "tree_id": "93d27a22b5125c18e4a54c427ed2f3df26f54edc",
+          "url": "https://github.com/HasteHealth/HasteHealth/commit/1aaad9eb9191ed32e6cd1522eb8babdb4ffd10ba"
+        },
+        "date": 1796941323024,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "Unit test line coverage",
+            "value": 47.6,
+            "unit": "%",
+            "extra": "36908 of 77584 lines"
           }
         ]
       }
