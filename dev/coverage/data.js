@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796930607048,
+  "lastUpdate": 1796931183346,
   "repoUrl": "https://github.com/HasteHealth/HasteHealth",
   "entries": {
     "Coverage": [
@@ -1140,6 +1140,36 @@ window.BENCHMARK_DATA = {
             "value": 47.3,
             "unit": "%",
             "extra": "36730 of 77580 lines"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "ralph@haste.health",
+            "name": "RP",
+            "username": "confused-moniker"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "3ceb41ae49b33a8b62991bc76a824236e6bc93e7",
+          "message": "CI: deploy with the workspace's wrangler (#1622)",
+          "timestamp": "2026-12-10T13:18:12-06:00",
+          "tree_id": "519b0bfe65e20d9bb910cf3e03a4165e1ba84931",
+          "url": "https://github.com/HasteHealth/HasteHealth/commit/3ceb41ae49b33a8b62991bc76a824236e6bc93e7"
+        },
+        "date": 1796931182205,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "Unit test line coverage",
+            "value": 47.3,
+            "unit": "%",
+            "extra": "36729 of 77580 lines"
           }
         ]
       }
