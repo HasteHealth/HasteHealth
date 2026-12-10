@@ -2,7 +2,7 @@
   "name": "@haste-health/koa-multipart-form",
   "version": "0.131.6",
   "dependencies": {
-    "@types/koa": "^3.0.3",
+    "@types/koa": "^3.0.4",
     "multer": "^2.5.0"
   },
   "devDependencies": {

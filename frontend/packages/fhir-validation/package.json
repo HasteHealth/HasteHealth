@@ -25,9 +25,9 @@
     "jsonpointer": "^5.0.1"
   },
   "devDependencies": {
-    "@babel/core": "^8.1.2",
-    "@babel/preset-env": "^8.0.7",
-    "@babel/preset-typescript": "^8.0.7",
+    "@babel/core": "^8.1.5",
+    "@babel/preset-env": "^8.1.5",
+    "@babel/preset-typescript": "^8.1.5",
     "@haste-health/artifacts": "workspace:^",
     "@haste-health/haste-health.fhir.r4.core": "workspace:^",
     "@haste-health/hl7.fhir.r4.core": "workspace:^",
