@@ -139,8 +139,8 @@ impl<VS: ValueSetDef> PartialEq for BoundCode<VS> {
 }
 impl<VS: ValueSetDef> Eq for BoundCode<VS> {}
 impl<VS: ValueSetDef> MetaValue for BoundCode<VS> {
-    fn fields(&self) -> Vec<&'static str> {
-        vec!["value", "id", "extension"]
+    fn fields(&self) -> &'static [&'static str] {
+        &["value", "id", "extension"]
     }
     fn get_field<'a>(&'a self, field: &str) -> Option<&'a dyn MetaValue> {
         match field {
@@ -167,6 +167,9 @@ impl<VS: ValueSetDef> MetaValue for BoundCode<VS> {
     }
     fn flatten(&self) -> Vec<&dyn MetaValue> {
         vec![self]
+    }
+    fn flatten_into<'a>(&'a self, out: &mut Vec<&'a dyn MetaValue>) {
+        out.push(self);
     }
     fn as_any(&self) -> &dyn Any {
         self

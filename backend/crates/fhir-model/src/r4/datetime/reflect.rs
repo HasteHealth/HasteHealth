@@ -3,8 +3,8 @@ use haste_reflect::MetaValue;
 use std::any::Any;
 
 impl MetaValue for Time {
-    fn fields(&self) -> Vec<&'static str> {
-        vec![]
+    fn fields(&self) -> &'static [&'static str] {
+        &[]
     }
 
     fn get_field<'a>(&'a self, _field: &str) -> Option<&'a dyn MetaValue> {
@@ -38,14 +38,18 @@ impl MetaValue for Time {
     fn flatten(&self) -> Vec<&dyn MetaValue> {
         vec![self]
     }
+
+    fn flatten_into<'a>(&'a self, out: &mut Vec<&'a dyn MetaValue>) {
+        out.push(self);
+    }
     fn is_many(&self) -> bool {
         false
     }
 }
 
 impl MetaValue for DateTime {
-    fn fields(&self) -> Vec<&'static str> {
-        vec![]
+    fn fields(&self) -> &'static [&'static str] {
+        &[]
     }
 
     fn get_field<'a>(&'a self, _field: &str) -> Option<&'a dyn MetaValue> {
@@ -79,14 +83,18 @@ impl MetaValue for DateTime {
     fn flatten(&self) -> Vec<&dyn MetaValue> {
         vec![self]
     }
+
+    fn flatten_into<'a>(&'a self, out: &mut Vec<&'a dyn MetaValue>) {
+        out.push(self);
+    }
     fn is_many(&self) -> bool {
         false
     }
 }
 
 impl MetaValue for Date {
-    fn fields(&self) -> Vec<&'static str> {
-        vec![]
+    fn fields(&self) -> &'static [&'static str] {
+        &[]
     }
 
     fn get_field<'a>(&'a self, _field: &str) -> Option<&'a dyn MetaValue> {
@@ -120,14 +128,18 @@ impl MetaValue for Date {
     fn flatten(&self) -> Vec<&dyn MetaValue> {
         vec![self]
     }
+
+    fn flatten_into<'a>(&'a self, out: &mut Vec<&'a dyn MetaValue>) {
+        out.push(self);
+    }
     fn is_many(&self) -> bool {
         false
     }
 }
 
 impl MetaValue for Instant {
-    fn fields(&self) -> Vec<&'static str> {
-        vec![]
+    fn fields(&self) -> &'static [&'static str] {
+        &[]
     }
 
     fn get_field<'a>(&'a self, _field: &str) -> Option<&'a dyn MetaValue> {
@@ -160,6 +172,10 @@ impl MetaValue for Instant {
 
     fn flatten(&self) -> Vec<&dyn MetaValue> {
         vec![self]
+    }
+
+    fn flatten_into<'a>(&'a self, out: &mut Vec<&'a dyn MetaValue>) {
+        out.push(self);
     }
     fn is_many(&self) -> bool {
         false

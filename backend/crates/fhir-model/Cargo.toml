@@ -39,3 +39,7 @@ harness = false
 [[bench]]
 name = "datetime_bench"
 harness = false
+
+[[bench]]
+name = "reflect_bench"
+harness = false

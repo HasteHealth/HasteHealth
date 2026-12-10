@@ -121,7 +121,7 @@ pub fn fhir_to_liquid(value: &dyn MetaValue) -> Value {
             0 => continue,
             _ => Value::Array(items.into_iter().map(fhir_to_liquid).collect()),
         };
-        obj.insert(field.into(), converted);
+        obj.insert((*field).into(), converted);
     }
     Value::Object(obj)
 }

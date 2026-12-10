@@ -207,8 +207,8 @@ fn get_request_id(fhir_request: &FHIRRequest) -> Option<&String> {
 }
 
 impl MetaValue for RequestReflection {
-    fn fields(&self) -> Vec<&'static str> {
-        SHARED_FIELDS.to_vec()
+    fn fields(&self) -> &'static [&'static str] {
+        SHARED_FIELDS
     }
 
     fn get_field<'a>(&'a self, field: &str) -> Option<&'a dyn MetaValue> {
@@ -288,6 +288,10 @@ impl MetaValue for RequestReflection {
 
     fn flatten(&self) -> Vec<&dyn MetaValue> {
         vec![self]
+    }
+
+    fn flatten_into<'a>(&'a self, out: &mut Vec<&'a dyn MetaValue>) {
+        out.push(self);
     }
 
     fn as_any(&self) -> &dyn std::any::Any {

@@ -331,7 +331,7 @@ impl ParsedParameter {
 }
 
 impl MetaValue for ParsedParameter {
-    fn fields(&self) -> Vec<&'static str> {
+    fn fields(&self) -> &'static [&'static str] {
         match self {
             ParsedParameter::Result(p) | ParsedParameter::Resource(p) => p.fields(),
         }
@@ -364,6 +364,12 @@ impl MetaValue for ParsedParameter {
     fn flatten(&self) -> Vec<&dyn MetaValue> {
         match self {
             ParsedParameter::Result(p) | ParsedParameter::Resource(p) => p.flatten(),
+        }
+    }
+
+    fn flatten_into<'a>(&'a self, out: &mut Vec<&'a dyn MetaValue>) {
+        match self {
+            ParsedParameter::Result(p) | ParsedParameter::Resource(p) => p.flatten_into(out),
         }
     }
 
@@ -444,7 +450,7 @@ impl ParsedParameters {
 }
 
 impl MetaValue for ParsedParameters {
-    fn fields(&self) -> Vec<&'static str> {
+    fn fields(&self) -> &'static [&'static str] {
         todo!()
     }
 

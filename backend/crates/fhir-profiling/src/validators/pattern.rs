@@ -16,7 +16,7 @@ pub fn validate_pattern(
     if pattern_fields.is_empty() {
         utilities::check_bare_primitive_pattern(value, pattern)
     } else {
-        for key in &pattern_fields {
+        for key in pattern_fields {
             if let Some(pattern_value) = pattern.get_field(key) {
                 let Some(data_value) = value.get_field(key) else {
                     return Ok(false);
