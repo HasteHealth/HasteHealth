@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796864997886,
+  "lastUpdate": 1796865235238,
   "repoUrl": "https://github.com/HasteHealth/HasteHealth",
   "entries": {
     "Coverage": [
@@ -480,6 +480,36 @@ window.BENCHMARK_DATA = {
             "value": 46.4,
             "unit": "%",
             "extra": "35725 of 76972 lines"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "ralph@haste.health",
+            "name": "RP",
+            "username": "confused-moniker"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "cdc93f5b1c1b8c0b6aca6ede4d4c7c2550011c7a",
+          "message": "Release workflows: build without caches (#1600)",
+          "timestamp": "2026-12-09T19:01:07-06:00",
+          "tree_id": "830b6425d79147f8a1f59dc8ccbba704b0a3869c",
+          "url": "https://github.com/HasteHealth/HasteHealth/commit/cdc93f5b1c1b8c0b6aca6ede4d4c7c2550011c7a"
+        },
+        "date": 1796865233927,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "Unit test line coverage",
+            "value": 46.4,
+            "unit": "%",
+            "extra": "35730 of 76972 lines"
           }
         ]
       }
