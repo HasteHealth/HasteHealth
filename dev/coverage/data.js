@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796923977860,
+  "lastUpdate": 1796924229927,
   "repoUrl": "https://github.com/HasteHealth/HasteHealth",
   "entries": {
     "Coverage": [
@@ -900,6 +900,36 @@ window.BENCHMARK_DATA = {
             "value": 46.9,
             "unit": "%",
             "extra": "36222 of 77236 lines"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "ralph@haste.health",
+            "name": "RP",
+            "username": "confused-moniker"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "042dcf47e387d6fc03cd96bdb277fa9cf3a2b668",
+          "message": "fhir-search Postgres: the search pool's sessions run with jit off (#1613)",
+          "timestamp": "2026-12-10T11:27:07-06:00",
+          "tree_id": "1bf458cbda318de7901e8564b89670db99e44012",
+          "url": "https://github.com/HasteHealth/HasteHealth/commit/042dcf47e387d6fc03cd96bdb277fa9cf3a2b668"
+        },
+        "date": 1796924228464,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "Unit test line coverage",
+            "value": 46.9,
+            "unit": "%",
+            "extra": "36260 of 77267 lines"
           }
         ]
       }
