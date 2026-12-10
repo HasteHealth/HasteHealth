@@ -26,8 +26,8 @@ use crate::{
 };
 
 use clauses::{
-    ANCHOR_TABLE_ALIAS, ClauseTarget, RESOURCE_TABLE_ALIAS, SqlClause, SqlParam, bind,
-    rebase_placeholders, resolve_param_identity,
+    ANCHOR_TABLE_ALIAS, ClauseTarget, RESOURCE_TABLE_ALIAS, RESOURCE_TABLE_COLUMN, SqlClause,
+    SqlParam, bind, rebase_placeholders, resolve_param_identity,
 };
 
 mod chained;
@@ -534,7 +534,7 @@ async fn typed_rows_clause<ParameterResolver: SearchParameterResolve>(
         conjuncts.join(" AND ")
     };
 
-    let reads_type_table = met.contains(&format!("{RESOURCE_TABLE_ALIAS}."));
+    let reads_type_table = met.contains(RESOURCE_TABLE_COLUMN);
     let met = match schema {
         Some(schema) if reads_type_table => {
             let scope_key = keys::scope_key(scope.tenant.as_ref(), scope.project.as_ref());
@@ -775,11 +775,13 @@ fn build_final_query(
         .collect::<Vec<_>>()
         .join(" AND ");
 
-    // Join the type table only if a clause or sort reads it. Checked on the sort
-    // entries, not the ORDER BY, so the join's bind precedes the sort's.
+    // Join the type table only if a clause or sort reads it. A clause reads it
+    // through one of its columns, not wherever the alias's letters occur
+    // (`sr."_lastupdated_start"` and `v.start_ms` hold them too). Checked on the
+    // sort entries, not the ORDER BY, so the join's bind precedes the sort's.
     let reads_type_table = fragments
         .iter()
-        .any(|fragment| fragment.contains(RESOURCE_TABLE_ALIAS))
+        .any(|fragment| fragment.contains(RESOURCE_TABLE_COLUMN))
         || state.sort.iter().any(|entry| {
             matches!(
                 &entry.target,
@@ -1563,5 +1565,48 @@ mod tests {
         .await;
         assert_eq!(codes.sql.matches("ANY(").count(), 1, "{}", codes.sql);
         assert_eq!(highest_placeholder(&codes.sql), codes.params.len());
+    }
+
+    /// `rt` also occurs inside `_lastupdated_start` and `start_ms`; only a
+    /// type table column needs the join.
+    #[tokio::test]
+    async fn the_type_table_is_joined_only_for_its_own_columns() {
+        let registry = registry().await;
+        let patient = registry.schemas.get("Patient").expect("Patient schema");
+        let page_sql = |sql: &str| {
+            let state = QueryState {
+                max_count: 20,
+                offset: 0,
+                total: None,
+                sort: Vec::new(),
+            };
+            build_final_query(
+                &[SqlClause {
+                    sql: sql.to_string(),
+                    params: vec![SqlParam::Int64(1)],
+                }],
+                &registry,
+                &TenantId::new("t".to_string()).unwrap(),
+                &ProjectId::new("p".to_string()).unwrap(),
+                Some(&ResourceType::Patient),
+                Some(patient),
+                &state,
+            )
+            .page_sql
+        };
+
+        for anchor_or_shared in [
+            r#"(sr."_lastupdated_start" >= $1)"#,
+            "EXISTS (SELECT 1 FROM r4_param_date_idx v WHERE v.res_key = sr.res_key \
+             AND v.param_identity = $1 AND (v.start_ms >= $1))",
+            "EXISTS (SELECT 1 FROM r4_param_quantity_idx v WHERE v.res_key = sr.res_key \
+             AND v.param_identity = $1 AND (v.start_value >= $1))",
+        ] {
+            let sql = page_sql(anchor_or_shared);
+            assert!(!sql.contains("JOIN"), "{sql}");
+        }
+
+        let sql = page_sql(r#"(rt."birthdate_start" >= $1)"#);
+        assert!(sql.contains("JOIN r4_patient_idx rt"), "{sql}");
     }
 }
