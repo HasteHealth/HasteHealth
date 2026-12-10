@@ -1,6 +1,6 @@
 {
   "name": "@haste-health/x-fhir-query",
-  "version": "0.131.9",
+  "version": "0.131.10",
   "main": "lib/index.js",
   "types": "lib/index.d.ts",
   "type": "module",

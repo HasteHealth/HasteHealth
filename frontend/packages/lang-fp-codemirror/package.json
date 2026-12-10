@@ -1,6 +1,6 @@
 {
   "name": "@haste-health/lang-fp",
-  "version": "0.131.9",
+  "version": "0.131.10",
   "description": "FHIRPath language support for CodeMirror: a full FHIRPath grammar with highlighting, and completion, checking and hover driven by a scope of variables and types that can change at runtime.",
   "scripts": {
     "lezer": "lezer-generator src/syntax.grammar -o src/syntax.grammar.js",
