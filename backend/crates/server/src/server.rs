@@ -10,7 +10,7 @@ use crate::{
         security_headers::security_headers,
     },
     openapi,
-    project_version::project_fhir_version,
+    project_version::{project_fhir_version, refused_version},
     services::{ConfigError, ServerState, create_services, get_pool},
     static_assets::{create_static_server, root_asset_route},
 };
@@ -94,21 +94,13 @@ fn request_fhir_version(
 ) -> Result<SupportedFHIRVersions, OperationOutcomeError> {
     let project_version = user.claims.fhir_version.clone();
 
-    if let Some(requested) = requested
-        && requested != project_version
-    {
-        return Err(OperationOutcomeError::error(
+    match refused_version(&path.project, &project_version, requested.as_ref()) {
+        Some(refusal) => Err(OperationOutcomeError::error(
             IssueType::not_supported(),
-            format!(
-                "Project '{}' is served as FHIR {}, not {}.",
-                path.project.as_ref(),
-                project_version,
-                requested
-            ),
-        ));
+            refusal,
+        )),
+        None => Ok(project_version),
     }
-
-    Ok(project_version)
 }
 
 /// Whether a search's `query` asks for `_pretty=true`. `_format` must name
@@ -206,16 +198,25 @@ async fn fhir_handler<
     }
 }
 
+/// The project's CapabilityStatement, in the project's FHIR version.
+/// `requested` is the version the URL names, which must be the project's.
 async fn public_metadata_handler<
     Repo: Repository + Send + Sync + 'static,
     Search: SearchEngine + Send + Sync + 'static,
     Terminology: FHIRTerminology + Send + Sync + 'static,
 >(
+    requested: Option<&'static SupportedFHIRVersions>,
     Path(path): Path<ProjectPath>,
     State(state): State<Arc<ServerState<Repo, Search, Terminology>>>,
 ) -> Result<Response, OperationOutcomeError> {
     let fhir_version =
         project_fhir_version(state.repo.as_ref(), &path.tenant, &path.project).await?;
+    if let Some(refusal) = refused_version(&path.project, &fhir_version, requested) {
+        return Err(OperationOutcomeError::error(
+            IssueType::not_supported(),
+            refusal,
+        ));
+    }
     let ctx = Arc::new(ServerCTX::system(
         path.tenant,
         path.project,
@@ -290,13 +291,22 @@ pub async fn server(
     // require authentication.
     let mut smart_configuration_router = Router::new().route(
         "/fhir/.well-known/smart-configuration",
-        get(auth_n::oidc::routes::discovery::smart_configuration),
+        get(|tenant, project, state| {
+            auth_n::oidc::routes::discovery::smart_configuration(None, tenant, project, state)
+        }),
     );
 
     for version in SupportedFHIRVersions::ALL {
         smart_configuration_router = smart_configuration_router.route(
             &format!("/fhir/{version}/.well-known/smart-configuration"),
-            get(auth_n::oidc::routes::discovery::smart_configuration),
+            get(move |tenant, project, state| {
+                auth_n::oidc::routes::discovery::smart_configuration(
+                    Some(version),
+                    tenant,
+                    project,
+                    state,
+                )
+            }),
         );
     }
 
@@ -316,12 +326,15 @@ pub async fn server(
         );
 
     if config.security.publicize_fhir_metadata {
-        project_router = project_router.route("/fhir/metadata", get(public_metadata_handler));
+        project_router = project_router.route(
+            "/fhir/metadata",
+            get(|path, state| public_metadata_handler(None, path, state)),
+        );
 
         for version in SupportedFHIRVersions::ALL {
             project_router = project_router.route(
                 &format!("/fhir/{version}/metadata"),
-                get(public_metadata_handler),
+                get(move |path, state| public_metadata_handler(Some(version), path, state)),
             );
         }
     }

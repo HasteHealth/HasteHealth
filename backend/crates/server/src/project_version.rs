@@ -56,6 +56,22 @@ pub async fn project_fhir_version<Repo: Repository>(
     Ok(version)
 }
 
+/// Why a URL that names the FHIR version `requested` is not answered for
+/// `project`, which is served as `project_version`. `None` when the URL names
+/// no version or the project's: a project is never answered as another.
+#[must_use]
+pub fn refused_version(
+    project: &ProjectId,
+    project_version: &SupportedFHIRVersions,
+    requested: Option<&SupportedFHIRVersions>,
+) -> Option<String> {
+    requested
+        .filter(|requested| *requested != project_version)
+        .map(|requested| {
+            format!("Project '{project}' is served as FHIR {project_version}, not {requested}.")
+        })
+}
+
 #[cfg(test)]
 mod tests {
     //! Requires a reachable Postgres instance with `DATABASE_URL` set to an
@@ -65,6 +81,15 @@ mod tests {
     use super::*;
     use haste_repository::pg::PGConnection;
     use sqlx::PgPool;
+
+    #[test]
+    fn a_url_that_names_no_version_or_the_projects_is_answered() {
+        let project = ProjectId::new("clinic".to_string()).unwrap();
+        let r4 = SupportedFHIRVersions::R4;
+
+        assert_eq!(refused_version(&project, &r4, None), None);
+        assert_eq!(refused_version(&project, &r4, Some(&r4)), None);
+    }
 
     #[sqlx::test(migrations = "../migrations/sql/repository")]
     async fn a_project_is_served_as_the_version_of_its_row(pool: PgPool) -> sqlx::Result<()> {
