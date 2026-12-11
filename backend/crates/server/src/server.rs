@@ -183,8 +183,7 @@ async fn fhir_handler<
         HTTPBody::Bytes(body),
         query,
     );
-    let fhir_request =
-        http_request_to_fhir_request(SupportedFHIRVersions::R4, http_req, &ctx).await?;
+    let fhir_request = http_request_to_fhir_request(http_req, &ctx).await?;
 
     // Searches only: `_format` is also an operation parameter.
     let pretty = matches!(fhir_request, FHIRRequest::Search(_)) && pretty_requested(query)?;

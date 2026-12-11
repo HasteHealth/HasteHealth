@@ -26,7 +26,6 @@ use haste_fhir_model::r4::generated::{
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_search::{SearchEngine, SearchOptions};
 use haste_reflect::MetaValue;
-use haste_repository::types::SupportedFHIRVersions;
 use petgraph::graph::{DiGraph, NodeIndex};
 use petgraph::{algo::toposort, visit::EdgeRef};
 use std::{collections::HashMap, ptr::NonNull, str::FromStr, sync::Arc};
@@ -182,7 +181,7 @@ pub async fn bundle_entry_to_fhir_request<B: Backend>(
             query,
         );
 
-        fhir_http::http_request_to_fhir_request(SupportedFHIRVersions::R4, http_request, ctx).await
+        fhir_http::http_request_to_fhir_request(http_request, ctx).await
     } else {
         Err(OperationOutcomeError::error(
             IssueType::invalid(),
