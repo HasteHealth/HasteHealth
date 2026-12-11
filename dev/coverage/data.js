@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797018497063,
+  "lastUpdate": 1797019999180,
   "repoUrl": "https://github.com/HasteHealth/HasteHealth",
   "entries": {
     "Coverage": [
@@ -1530,6 +1530,36 @@ window.BENCHMARK_DATA = {
             "value": 48.4,
             "unit": "%",
             "extra": "37784 of 78042 lines"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "ralph@haste.health",
+            "name": "RP",
+            "username": "confused-moniker"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "95d40a5130eda3916a0d51a98a528fb9c9e9b478",
+          "message": "Public routes verification on fhir versions (#1637)",
+          "timestamp": "2026-12-11T14:02:00-06:00",
+          "tree_id": "1c2e43981eb201bd9eea2fe743f1a7409e91f6ac",
+          "url": "https://github.com/HasteHealth/HasteHealth/commit/95d40a5130eda3916a0d51a98a528fb9c9e9b478"
+        },
+        "date": 1797019998473,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "Unit test line coverage",
+            "value": 48.4,
+            "unit": "%",
+            "extra": "37824 of 78125 lines"
           }
         ]
       }
