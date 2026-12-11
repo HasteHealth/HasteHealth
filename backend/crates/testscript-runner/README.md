@@ -73,6 +73,10 @@ assert_eq!(report.result, ReportResultCodes::pass());
 
 `run` returns `TestScriptError` when the script itself cannot be executed (a missing fixture, a malformed operation, a failed request). A failing assertion is not an error: the report comes back with `result` set to `fail`.
 
+## Generating TestScripts from examples
+
+`generate::generate_testscripts(paths)` turns each file of example resources (a resource or a `Bundle`) into a TestScript that creates them as fixtures, asserts the type of what was created and deletes them by tag in teardown. `haste-health generate test-scripts -i <examples> -o <directory>` writes them as JSON.
+
 ## Command line
 
 ```bash

@@ -3,18 +3,18 @@ use figment::{
     Figment,
     providers::{Env, Format, Toml},
 };
-use haste_codegen::testscript_gen::generate_testscripts;
 use haste_fhir_model::r4::generated::terminology::IssueType;
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_search::{config::SearchConfig, pg_search::create_pg_search_pool};
 use haste_migrations::search::pending_migration;
 use haste_server::config::ServerConfig;
+use haste_testscript_runner::generate::generate_testscripts;
 use std::path::Path;
 
 /// Generators that need the server: the search index migration and TestScripts.
 ///
 /// The Rust model, operation bindings and search parameter table are generated
-/// by `cargo codegen`.
+/// by `cargo codegen`, which builds without the server.
 #[derive(Subcommand, Debug)]
 pub(crate) enum CodeGen {
     /// Migrate the configured PG search database, then write a migration

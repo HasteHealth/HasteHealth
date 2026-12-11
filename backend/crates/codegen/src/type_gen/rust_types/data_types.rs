@@ -1,5 +1,6 @@
-use std::{collections::HashMap, path::Path};
+use std::collections::HashMap;
 
+use crate::definitions::{ElementDefinition, ResourceTypes, StructureDefinition};
 use crate::documentation::{format_documentation, generate_doc_attributes};
 use crate::{
     traversal,
@@ -11,17 +12,20 @@ use crate::{
         load,
     },
 };
-use haste_fhir_model::r4::generated::{
-    resources::StructureDefinition,
-    terminology::{StructureDefinitionKind, TypeDerivationRule},
-    types::ElementDefinition,
-};
 use indexmap::IndexMap;
 use proc_macro2::{Ident, TokenStream};
 use quote::{format_ident, quote};
-use walkdir::WalkDir;
 
 type NestedTypes = IndexMap<String, TokenStream>;
+
+/// What generating one definition needs to know about the rest of its release.
+#[derive(Clone, Copy)]
+struct Context<'a> {
+    /// Canonical of each value set generated as a bound code type, to that
+    /// type's name.
+    inlined_terminology: &'a HashMap<String, String>,
+    resource_types: &'a ResourceTypes,
+}
 
 fn type_ident(name: &str) -> Ident {
     format_ident!("{name}")
@@ -55,7 +59,7 @@ fn min_max_attribute(element: &ElementDefinition) -> TokenStream {
 /// top-level; deeper elements (e.g. `Patient.name.given`) are part of a complex
 /// element and are kept or dropped as a whole along with it.
 fn get_top_level_elements(sd: &StructureDefinition) -> Vec<&ElementDefinition> {
-    let Some(resource_type) = sd.type_.value.as_ref() else {
+    let Some(resource_type) = sd.type_.as_ref() else {
         return vec![];
     };
 
@@ -70,7 +74,6 @@ fn get_top_level_elements(sd: &StructureDefinition) -> Vec<&ElementDefinition> {
                 .filter(|element| {
                     element
                         .path
-                        .value
                         .as_ref()
                         .and_then(|path| path.strip_prefix(&prefix))
                         .is_some_and(|rest| !rest.contains('.'))
@@ -83,12 +86,7 @@ fn get_top_level_elements(sd: &StructureDefinition) -> Vec<&ElementDefinition> {
 fn get_top_level_required_fields(sd: &StructureDefinition) -> Vec<String> {
     get_top_level_elements(sd)
         .into_iter()
-        .filter(|element| {
-            element
-                .min
-                .as_ref()
-                .is_some_and(|min| min.value.unwrap_or(0) > 0)
-        })
+        .filter(|element| element.min.unwrap_or(0) > 0)
         .map(|element| extract::field_name(&extract::path(element)))
         .collect()
 }
@@ -118,7 +116,7 @@ fn get_mandatory_fields(sd: &StructureDefinition, all_fields: &[String]) -> Vec<
 /// elements, so this never recurses into complex-type substructure. Unknown
 /// field names are rejected.
 fn generate_filter_impl(sd: &StructureDefinition, struct_ident: &Ident) -> TokenStream {
-    let resource_type = sd.type_.value.clone().unwrap_or_default();
+    let resource_type = sd.type_.clone().unwrap_or_default();
 
     let all_fields = get_top_level_fields(sd);
     let mandatory_fields = get_mandatory_fields(sd, &all_fields);
@@ -186,28 +184,21 @@ fn wrap_cardinality_and_optionality(
 }
 
 fn get_reference_target_attribute(element: &ElementDefinition) -> TokenStream {
-    let Some(type_vec) = element.type_.as_ref() else {
-        return quote! {};
-    };
-
-    let Some(reference_type) = type_vec
+    let Some(reference_type) = element
+        .type_
         .iter()
-        .find(|ty| ty.code.value.as_deref() == Some("Reference"))
+        .find(|ty| ty.code.as_deref() == Some("Reference"))
     else {
         return quote! {};
     };
 
-    let Some(targets) = reference_type.targetProfile.as_ref() else {
+    if reference_type.target_profile.is_empty() {
         return quote! {};
-    };
+    }
 
-    let profiles = targets
+    let profiles = reference_type
+        .target_profile
         .iter()
-        .filter_map(
-            |target: &haste_fhir_model::r4::generated::types::FHIRCanonical| {
-                target.value.as_deref()
-            },
-        )
         .filter_map(|target| target.rsplit('/').next());
 
     quote! {
@@ -218,9 +209,10 @@ fn get_reference_target_attribute(element: &ElementDefinition) -> TokenStream {
 fn get_struct_key_value(
     element: &ElementDefinition,
     field_value_type_name: &(TokenStream, bool),
+    resource_types: &ResourceTypes,
 ) -> TokenStream {
     let description = extract::element_description(element);
-    let formatted_description = format_documentation(&description);
+    let formatted_description = format_documentation(&description, resource_types);
     let doc_attributes = generate_doc_attributes(&formatted_description);
 
     let field_name = extract::field_name(&extract::path(element));
@@ -290,9 +282,8 @@ fn resolve_content_reference<'a>(
     element: &ElementDefinition,
 ) -> &'a ElementDefinition {
     let content_reference_id = &element
-        .contentReference
-        .as_ref()
-        .and_then(|content_reference| content_reference.value.as_deref())
+        .content_reference
+        .as_deref()
         .expect("element has no contentReference")[1..];
 
     let content_reference_element = sd
@@ -316,7 +307,7 @@ fn resolve_content_reference<'a>(
 fn create_type_choice(
     sd: &StructureDefinition,
     element: &ElementDefinition,
-    inlined_terminology: &HashMap<String, String>,
+    ctx: Context,
 ) -> TokenStream {
     let field_name = extract::field_name(&extract::path(element));
     let type_name = type_ident(&generate::type_choice_name(sd, element));
@@ -326,7 +317,7 @@ fn create_type_choice(
         let enum_name = rust_resource_ident(fhir_type);
 
         let (rust_type, should_box) =
-            fhir_type_to_rust_type(element, fhir_type, inlined_terminology);
+            fhir_type_to_rust_type(element, fhir_type, ctx.inlined_terminology);
 
         let rust_type = wrap_if_vec(element, &rust_type, should_box);
 
@@ -393,37 +384,43 @@ fn process_leaf(
     sd: &StructureDefinition,
     element: &ElementDefinition,
     types: &mut NestedTypes,
-    inlined_terminology: &HashMap<String, String>,
+    ctx: Context,
 ) -> TokenStream {
-    if element.contentReference.is_some() {
+    if element.content_reference.is_some() {
         let content_reference_element = resolve_content_reference(sd, element);
 
-        let field_type_name = field_typename(sd, content_reference_element, inlined_terminology);
+        let field_type_name =
+            field_typename(sd, content_reference_element, ctx.inlined_terminology);
 
-        return get_struct_key_value(element, &field_type_name);
+        return get_struct_key_value(element, &field_type_name, ctx.resource_types);
     }
 
     if conditionals::is_typechoice(element) {
-        let (type_choice_name_ident, should_box) = field_typename(sd, element, inlined_terminology);
+        let (type_choice_name_ident, should_box) =
+            field_typename(sd, element, ctx.inlined_terminology);
 
         types
             .entry(type_choice_name_ident.to_string())
-            .or_insert_with(|| create_type_choice(sd, element, inlined_terminology));
+            .or_insert_with(|| create_type_choice(sd, element, ctx));
 
-        return get_struct_key_value(element, &(quote! { #type_choice_name_ident }, should_box));
+        return get_struct_key_value(
+            element,
+            &(quote! { #type_choice_name_ident }, should_box),
+            ctx.resource_types,
+        );
     }
 
     let fhir_type = extract::field_types(element)[0];
 
-    let rust_type = fhir_type_to_rust_type(element, fhir_type, inlined_terminology);
+    let rust_type = fhir_type_to_rust_type(element, fhir_type, ctx.inlined_terminology);
 
-    get_struct_key_value(element, &rust_type)
+    get_struct_key_value(element, &rust_type, ctx.resource_types)
 }
 
 fn from_rust_type_to_fhir_primitive(
     sd_ident: &Ident,
     sd: &StructureDefinition,
-    inlined_terminology: &HashMap<String, String>,
+    ctx: Context,
 ) -> TokenStream {
     let value_element = sd
         .snapshot
@@ -434,7 +431,6 @@ fn from_rust_type_to_fhir_primitive(
                 #[allow(clippy::case_sensitive_file_extension_comparisons)]
                 element
                     .path
-                    .value
                     .as_ref()
                     .is_some_and(|path| path.ends_with(".value"))
             })
@@ -451,14 +447,9 @@ fn from_rust_type_to_fhir_primitive(
     };
 
     let (value_type, _should_box) =
-        fhir_type_to_rust_type(value_element, fhir_type, inlined_terminology);
+        fhir_type_to_rust_type(value_element, fhir_type, ctx.inlined_terminology);
 
-    let required = value_element
-        .min
-        .as_ref()
-        .and_then(|min| min.value)
-        .unwrap_or(0)
-        > 0;
+    let required = value_element.min.unwrap_or(0) > 0;
 
     if required {
         quote! {
@@ -490,95 +481,93 @@ fn create_complex_struct(
     element: &ElementDefinition,
     children: &[TokenStream],
     types: &mut NestedTypes,
-    inlined_terminology: &HashMap<String, String>,
+    ctx: Context,
 ) -> TokenStream {
     let struct_name = generate::struct_name(sd, element);
     let fhir_type = extract::fhir_type(sd, element);
     let struct_ident = type_ident(&struct_name);
 
     let description = extract::element_description(element);
-    let formatted_description = format_documentation(&description);
+    let formatted_description = format_documentation(&description, ctx.resource_types);
     let doc_attributes = generate_doc_attributes(&formatted_description);
 
-    let (derive, additional_impls) = if conditionals::is_root(sd, element)
-        && conditionals::is_primitive_sd(sd)
-    {
-        let from_impl = from_rust_type_to_fhir_primitive(&struct_ident, sd, inlined_terminology);
+    let (derive, additional_impls) =
+        if conditionals::is_root(sd, element) && conditionals::is_primitive_sd(sd) {
+            let from_impl = from_rust_type_to_fhir_primitive(&struct_ident, sd, ctx);
 
-        let impls = quote! {
-            impl #struct_ident {
-                pub fn extension_mut(&mut self) -> &mut Option<Vec<Extension>> {
-                    &mut self.extension
+            let impls = quote! {
+                impl #struct_ident {
+                    pub fn extension_mut(&mut self) -> &mut Option<Vec<Extension>> {
+                        &mut self.extension
+                    }
+                    pub fn id_mut(&mut self) -> &mut Option<String> {
+                        &mut self.id
+                    }
                 }
-                pub fn id_mut(&mut self) -> &mut Option<String> {
-                    &mut self.id
+                #from_impl
+            };
+
+            let derive = quote! {
+                #[derive(
+                    Clone,
+                    Reflect,
+                    Debug,
+                    Default,
+                    haste_fhir_serialization_json::derive::FHIRSerdeSerialize,
+                    haste_fhir_serialization_json::derive::FHIRSerdeDeserialize
+                )]
+                #[fhir_type = #fhir_type]
+                #[fhir_serialize_type = "primitive"]
+            };
+
+            (derive, impls)
+        } else if conditionals::is_root(sd, element) && conditionals::is_resource_sd(sd) {
+            let resource_type = sd
+                .type_
+                .as_ref()
+                .expect("resource StructureDefinition has no type");
+
+            let resource_type_attribute = if *resource_type == struct_name {
+                quote! {}
+            } else {
+                quote! {
+                    #[fhir_resource_type = #resource_type]
                 }
-            }
-            #from_impl
-        };
+            };
 
-        let derive = quote! {
-            #[derive(
-                Clone,
-                Reflect,
-                Debug,
-                Default,
-                haste_fhir_serialization_json::derive::FHIRSerdeSerialize,
-                haste_fhir_serialization_json::derive::FHIRSerdeDeserialize
-            )]
-            #[fhir_type = #fhir_type]
-            #[fhir_serialize_type = "primitive"]
-        };
+            let filter_impl = generate_filter_impl(sd, &struct_ident);
 
-        (derive, impls)
-    } else if conditionals::is_root(sd, element) && conditionals::is_resource_sd(sd) {
-        let resource_type = sd
-            .type_
-            .value
-            .as_ref()
-            .expect("resource StructureDefinition has no type");
+            let derive = quote! {
+                #[derive(
+                    Clone,
+                    Reflect,
+                    Debug,
+                    Default,
+                    haste_fhir_serialization_json::derive::FHIRSerdeSerialize,
+                    haste_fhir_serialization_json::derive::FHIRSerdeDeserialize
+                )]
+                #[fhir_type = #fhir_type]
+                #resource_type_attribute
+                #[fhir_serialize_type = "resource"]
+            };
 
-        let resource_type_attribute = if *resource_type == struct_name {
-            quote! {}
+            (derive, filter_impl)
         } else {
-            quote! {
-                #[fhir_resource_type = #resource_type]
-            }
+            let derive = quote! {
+                #[derive(
+                    Clone,
+                    Reflect,
+                    Debug,
+                    Default,
+                    haste_fhir_serialization_json::derive::FHIRSerdeSerialize,
+                    haste_fhir_serialization_json::derive::FHIRSerdeDeserialize
+                )]
+                #[fhir_type = #fhir_type]
+                #[fhir_serialize_type = "complex"]
+            };
+
+            (derive, quote! {})
         };
-
-        let filter_impl = generate_filter_impl(sd, &struct_ident);
-
-        let derive = quote! {
-            #[derive(
-                Clone,
-                Reflect,
-                Debug,
-                Default,
-                haste_fhir_serialization_json::derive::FHIRSerdeSerialize,
-                haste_fhir_serialization_json::derive::FHIRSerdeDeserialize
-            )]
-            #[fhir_type = #fhir_type]
-            #resource_type_attribute
-            #[fhir_serialize_type = "resource"]
-        };
-
-        (derive, filter_impl)
-    } else {
-        let derive = quote! {
-            #[derive(
-                Clone,
-                Reflect,
-                Debug,
-                Default,
-                haste_fhir_serialization_json::derive::FHIRSerdeSerialize,
-                haste_fhir_serialization_json::derive::FHIRSerdeDeserialize
-            )]
-            #[fhir_type = #fhir_type]
-            #[fhir_serialize_type = "complex"]
-        };
-
-        (derive, quote! {})
-    };
 
     let generated = quote! {
         #derive
@@ -592,27 +581,25 @@ fn create_complex_struct(
 
     types.insert(struct_name, generated);
 
-    get_struct_key_value(element, &(quote! { #struct_ident }, false))
+    get_struct_key_value(
+        element,
+        &(quote! { #struct_ident }, false),
+        ctx.resource_types,
+    )
 }
 
 fn generate_from_structure_definition(
     sd: &StructureDefinition,
-    inlined_terminology: &HashMap<String, String>,
+    ctx: Context,
 ) -> Result<TokenStream, String> {
     let mut nested_types = NestedTypes::new();
 
     let mut visitor =
         |element: &ElementDefinition, children: Vec<TokenStream>, _index: usize| -> TokenStream {
             if children.is_empty() {
-                process_leaf(sd, element, &mut nested_types, inlined_terminology)
+                process_leaf(sd, element, &mut nested_types, ctx)
             } else {
-                create_complex_struct(
-                    sd,
-                    element,
-                    &children,
-                    &mut nested_types,
-                    inlined_terminology,
-                )
+                create_complex_struct(sd, element, &children, &mut nested_types, ctx)
             }
         };
 
@@ -636,43 +623,24 @@ struct ResourceTypeInfo {
     rust_type_name: String,
 }
 
-fn should_generate_structure_definition(sd: &StructureDefinition) -> bool {
-    let is_specialization = sd.derivation.as_ref() == Some(&TypeDerivationRule::specialization());
-
-    if !is_specialization && sd.derivation.is_some() {
-        return false;
-    }
-
-    if sd.kind == StructureDefinitionKind::resource() {
-        !extract::is_abstract(sd)
-    } else {
-        true
-    }
-}
-
-fn generate_fhir_types_from_file(
-    file_path: &Path,
+fn generate_fhir_types(
+    definitions: &[StructureDefinition],
     level: Option<&'static str>,
-    inlined_terminology: &HashMap<String, String>,
+    ctx: Context,
 ) -> Result<GeneratedTypes, String> {
-    let resource = load::load_from_file(file_path)?;
-    // Extract StructureDefinitions
-    let structure_definitions = load::get_structure_definitions(&resource, level)
-        .map_err(|e| format!("Failed to get structure definitions: {e}"))?;
-
     let mut resources = vec![];
     let mut types = vec![];
     let mut resource_types = vec![];
 
-    for sd in structure_definitions
-        .iter()
-        .filter(|sd| should_generate_structure_definition(sd))
+    for sd in load::at_level(definitions, level)
+        .into_iter()
+        .filter(|sd| sd.is_generated())
     {
-        let generated = generate_from_structure_definition(sd, inlined_terminology)?;
+        let generated = generate_from_structure_definition(sd, ctx)?;
 
         if conditionals::is_resource_sd(sd) {
             resource_types.push(ResourceTypeInfo {
-                resource_type: sd.type_.value.clone().expect("resource has no type"),
+                resource_type: sd.type_.clone().expect("resource has no type"),
                 rust_type_name: sd.id.clone().expect("resource has no id"),
             });
             resources.push(generated);
@@ -846,25 +814,30 @@ static PRIMITIVE_TYPES: &[&str] = &[
     "http://hl7.org/fhirpath/System.Time",
 ];
 
+/// Generates the resource and data type structs for `definitions`, in the
+/// order they are given.
 pub fn generate(
-    file_paths: &[String],
+    definitions: &[StructureDefinition],
     level: Option<&'static str>,
     inlined_terminology: &HashMap<String, String>,
+    resource_types: &ResourceTypes,
 ) -> Result<GeneratedCode, String> {
     let (mut resource_code, mut type_code) = generate_headers();
-    let mut resource_types = vec![];
 
-    generate_from_files(
-        file_paths,
+    let generated = generate_fhir_types(
+        definitions,
         level,
-        inlined_terminology,
-        &mut resource_code,
-        &mut type_code,
-        &mut resource_types,
+        Context {
+            inlined_terminology,
+            resource_types,
+        },
     )?;
 
-    resource_code.extend(generate_resource_enum(&resource_types));
-    resource_code.extend(generate_resource_type(&resource_types));
+    resource_code.extend(generated.resources);
+    type_code.extend(generated.types);
+
+    resource_code.extend(generate_resource_enum(&generated.resource_types));
+    resource_code.extend(generate_resource_type(&generated.resource_types));
     resource_code.extend(generate_filter_fields_error());
 
     Ok(GeneratedCode {
@@ -896,34 +869,6 @@ fn generate_headers() -> (TokenStream, TokenStream) {
     };
 
     (resource_code, type_code)
-}
-
-fn generate_from_files(
-    file_paths: &[String],
-    level: Option<&'static str>,
-    inlined_terminology: &HashMap<String, String>,
-    resource_code: &mut TokenStream,
-    type_code: &mut TokenStream,
-    resource_types: &mut Vec<ResourceTypeInfo>,
-) -> Result<(), String> {
-    for dir_path in file_paths {
-        for entry in WalkDir::new(dir_path)
-            .sort_by_file_name()
-            .into_iter()
-            .filter_map(Result::ok)
-            .filter(|entry| entry.file_type().is_file())
-            .filter(|entry| entry.path().extension().is_some_and(|ext| ext == "json"))
-        {
-            let generated_types =
-                generate_fhir_types_from_file(entry.path(), level, inlined_terminology)?;
-
-            resource_types.extend(generated_types.resource_types);
-            resource_code.extend(generated_types.resources);
-            type_code.extend(generated_types.types);
-        }
-    }
-
-    Ok(())
 }
 
 fn generate_resource_enum(resource_types: &[ResourceTypeInfo]) -> TokenStream {

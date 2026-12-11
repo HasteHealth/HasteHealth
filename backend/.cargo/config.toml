@@ -1,7 +1,8 @@
 [alias]
 # Generates Rust code from the FHIR definitions of each release listed under
 # [workspace.metadata.codegen] in Cargo.toml: `cargo codegen types`,
-# `operations`, `search-param-cardinality` or `all`.
+# `operations`, `search-param-cardinality` or `all`. Builds only haste-codegen,
+# so it runs while the generated model does not compile.
 codegen = "run --quiet --package haste-codegen --"
 
 # V8 on arm64 calls __clear_cache, which a static musl link only gets from libgcc.
