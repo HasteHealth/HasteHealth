@@ -16,7 +16,7 @@ cargo codegen all                        # the three above
 cargo codegen types --release r4         # one release only
 ```
 
-`cargo codegen` is an alias for `cargo run --package haste-codegen --`. Output is formatted with the `rustfmt` on `PATH`. `cargo test -p haste-codegen` fails when a checked-in generated file differs from what the manifest generates.
+`cargo codegen` is an alias for `cargo run --package haste-codegen --`. Output is formatted with the `rustfmt` on `PATH`.
 
 ### The manifest
 
