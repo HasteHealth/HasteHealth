@@ -28,6 +28,10 @@ jobs:
           toolchain: 1.98.1
           components: clippy, rustfmt
 
+      # A FHIR version comes from the project, never from a literal.
+      - name: Check FHIR version literals
+        run: bash .github/scripts/fhir_version_literals.sh
+
       - name: Run rustfmt
         working-directory: ./backend
         run: cargo fmt --all -- --check --verbose
