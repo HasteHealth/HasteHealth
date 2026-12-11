@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796953592897,
+  "lastUpdate": 1796960373894,
   "repoUrl": "https://github.com/HasteHealth/HasteHealth",
   "entries": {
     "Coverage": [
@@ -1320,6 +1320,36 @@ window.BENCHMARK_DATA = {
             "value": 47.6,
             "unit": "%",
             "extra": "36951 of 77680 lines"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "ralph@haste.health",
+            "name": "RP",
+            "username": "confused-moniker"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "cc6a0efe5d363157f776a115d6cf1bd94bb93eec",
+          "message": "R5 Artifacts save in repo (#1628)",
+          "timestamp": "2026-12-10T21:29:50-06:00",
+          "tree_id": "90a1e7ddf8ca79c6db1f5d09cc9eedffe8175f5a",
+          "url": "https://github.com/HasteHealth/HasteHealth/commit/cc6a0efe5d363157f776a115d6cf1bd94bb93eec"
+        },
+        "date": 1796960372335,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "Unit test line coverage",
+            "value": 47.6,
+            "unit": "%",
+            "extra": "36960 of 77680 lines"
           }
         ]
       }
