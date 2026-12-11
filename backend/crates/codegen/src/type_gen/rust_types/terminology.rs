@@ -1,47 +1,15 @@
+use crate::definitions::{CodeSystem, CodeSystemConcept, ResourceTypes, ValueSet, ValueSetInclude};
 use crate::documentation::{format_documentation, generate_doc_attributes};
-use crate::utilities::{RUST_KEYWORDS, generate::capitalize, load};
-use haste_fhir_client::canonical_resolver::CanonicalResolver;
-use haste_fhir_generated_ops::generated::ValueSetExpand;
-use haste_fhir_model::r4::generated::{
-    resources::{Resource, ResourceType, ValueSet, ValueSetExpansionContains},
-    terminology::IssueType,
-};
-use haste_fhir_operation_error::OperationOutcomeError;
-use haste_fhir_terminology::{FHIRTerminology, client::FHIRCanonicalTerminology};
+use crate::utilities::{RUST_KEYWORDS, generate::capitalize};
 use proc_macro2::TokenStream;
 use quote::{format_ident, quote};
 use regex::Regex;
-use std::{
-    collections::{BTreeMap, HashMap},
-    sync::Arc,
-};
-use walkdir::WalkDir;
+use std::collections::{BTreeMap, HashMap};
 
 #[derive(Hash, Ord, PartialOrd, Eq, PartialEq)]
 struct Code {
     description: Option<String>,
     code: String,
-}
-
-fn flatten_concepts(contains: ValueSetExpansionContains) -> BTreeMap<String, Code> {
-    let mut codes = BTreeMap::new();
-
-    if let Some(code) = contains.code
-        && let Some(code_string) = code.value.as_ref()
-    {
-        codes.insert(
-            code_string.clone(),
-            Code {
-                description: contains.display.and_then(|d| d.value),
-                code: code_string.clone(),
-            },
-        );
-    }
-    for contains in contains.contains.unwrap_or_default() {
-        codes.extend(flatten_concepts(contains));
-    }
-
-    codes
 }
 
 fn camelcase_to_snake_case(s: &str) -> String {
@@ -115,228 +83,279 @@ fn format_const_code_name(identifier: &str) -> String {
     camelcase_with_split(&safe_string, '-', Some("_"))
 }
 
-fn generate_const_variants(value_set: ValueSet) -> Option<TokenStream> {
-    let terminology_enum_name_str =
-        format_term_struct_name(value_set.id.as_ref().expect("ValueSet must have an id"));
+/// The bound code type for an expanded value set, or `None` when the expansion
+/// is empty or too large to be worth a type.
+fn generate_const_variants(
+    value_set_id: &str,
+    terminology_url: &str,
+    expansion: Vec<Code>,
+    resource_types: &ResourceTypes,
+) -> Option<TokenStream> {
+    let terminology_enum_name_str = format_term_struct_name(value_set_id);
     let terminology_enum_name = format_ident!("{terminology_enum_name_str}");
 
-    let terminology_url = value_set
-        .url
-        .as_ref()
-        .and_then(|v| v.value.as_ref())
-        .expect("ValueSet must have a url");
+    // A code listed twice keeps its last display.
+    let codes_map: BTreeMap<String, Code> = expansion
+        .into_iter()
+        .map(|code| (code.code.clone(), code))
+        .collect();
 
-    if let Some(expansion) = value_set.expansion {
-        let codes_map = expansion
-            .clone()
-            .contains
-            .unwrap_or_default()
-            .into_iter()
-            .map(flatten_concepts)
-            .reduce(|mut codes, cur| {
-                codes.extend(cur);
-                codes
-            })
-            .unwrap_or_default();
+    let codes = codes_map.values().collect::<Vec<_>>();
 
-        let mut codes = codes_map.values().collect::<Vec<_>>();
+    let code_vec = codes.iter().map(|c| &c.code).collect::<Vec<_>>();
 
-        codes.sort_by(|a, b| a.code.cmp(&b.code));
+    let type_name_snake_case = camelcase_to_snake_case(&terminology_enum_name_str).to_lowercase();
 
-        let code_vec = codes.iter().map(|c| &c.code).collect::<Vec<_>>();
+    // In event of concurrent `_` characters, replace with a single `_`.
+    let repeated_underscores = Regex::new(r"_+").unwrap();
 
-        let type_name_snake_case =
-            camelcase_to_snake_case(&terminology_enum_name_str).to_lowercase();
+    let code_fn_variants = codes.iter().enumerate().map(|(i, c)| {
+        let mut variant_name_str = repeated_underscores
+            .replace_all(&format_const_code_name(&c.code).to_lowercase(), "_")
+            .to_string();
 
-        // In event of concurrent `_` characters, replace with a single `_`.
-        let repeated_underscores = Regex::new(r"_+").unwrap();
-
-        let code_fn_variants = codes.iter().enumerate().map(|(i, c)| {
-            let mut variant_name_str = repeated_underscores
-                .replace_all(&format_const_code_name(&c.code).to_lowercase(), "_")
-                .to_string();
-
-            if RUST_KEYWORDS.contains(variant_name_str.as_str()) {
-                variant_name_str.push('_');
-            }
-
-            // A code named like its ValueSet (`MeasurePopulation::measure_population`)
-            // keeps its name, like every other code.
-            let self_named_allow = if variant_name_str == type_name_snake_case {
-                quote! { #[allow(clippy::self_named_constructors)] }
-            } else {
-                quote! {}
-            };
-
-            let variant = format_ident!("{variant_name_str}");
-            let display = c.description.as_deref().unwrap_or(c.code.as_str());
-
-            let formatted_display = format_documentation(display);
-            let doc_attributes = generate_doc_attributes(&formatted_display);
-
-            let index = u16::try_from(i).expect("too many code variants");
-
-            quote! {
-                #doc_attributes
-                #[inline]
-                #[must_use]
-                #self_named_allow
-                pub fn #variant() -> BoundCode<Self> {
-                    BoundCode::from_index(#index)
-                }
-            }
-        });
-
-        if !codes.is_empty() && codes.len() < 400 {
-            let formatted_url = format_documentation(terminology_url);
-            let doc_attributes = generate_doc_attributes(&formatted_url);
-
-            return Some(quote! {
-                #doc_attributes
-                pub struct #terminology_enum_name;
-
-                impl ValueSetDef for #terminology_enum_name {
-                    const URL: &str = #terminology_url;
-                    const CODES: &[&str] = &[#(#code_vec),*];
-                }
-
-                impl #terminology_enum_name {
-                    #(#code_fn_variants)*
-
-                    #[inline]
-                    #[must_use]
-                    pub fn null() -> BoundCode<Self> {
-                        BoundCode::null()
-                    }
-                }
-            });
+        if RUST_KEYWORDS.contains(variant_name_str.as_str()) {
+            variant_name_str.push('_');
         }
-    }
 
-    None
-}
+        // A code named like its ValueSet (`MeasurePopulation::measure_population`)
+        // keeps its name, like every other code.
+        let self_named_allow = if variant_name_str == type_name_snake_case {
+            quote! { #[allow(clippy::self_named_constructors)] }
+        } else {
+            quote! {}
+        };
 
-type ResolverData = BTreeMap<ResourceType, BTreeMap<String, Arc<Resource>>>;
+        let variant = format_ident!("{variant_name_str}");
+        let display = c.description.as_deref().unwrap_or(c.code.as_str());
 
-fn load_terminologies(
-    file_paths: &Vec<String>,
-) -> Result<Arc<ResolverData>, OperationOutcomeError> {
-    let mut resolver_data: ResolverData = BTreeMap::new();
-    resolver_data.insert(ResourceType::ValueSet, BTreeMap::new());
-    resolver_data.insert(ResourceType::CodeSystem, BTreeMap::new());
+        let formatted_display = format_documentation(display, resource_types);
+        let doc_attributes = generate_doc_attributes(&formatted_display);
 
-    for dir_path in file_paths {
-        let walker = WalkDir::new(dir_path).sort_by_file_name().into_iter();
-        for entry in walker
-            .filter_map(std::result::Result::ok)
-            .filter(|e| e.metadata().unwrap().is_file())
-            // Filter for json only
-            .filter(|e| e.path().extension().is_some_and(|ext| ext == "json"))
-        {
-            let resource = load::load_from_file(entry.path())
-                .map_err(|f| OperationOutcomeError::error(IssueType::exception(), f))?;
+        let index = u16::try_from(i).expect("too many code variants");
 
-            match resource {
-                Resource::Bundle(bundle) => {
-                    bundle.entry.unwrap_or_default().into_iter().for_each(|e| {
-                        if let Some(resource) = e.resource {
-                            match *resource {
-                                Resource::ValueSet(vs) => {
-                                    let data = resolver_data
-                                        .get_mut(&ResourceType::ValueSet)
-                                        .expect("Must have ValueSet");
-                                    data.insert(
-                                        vs.url
-                                            .clone()
-                                            .expect("VS Must have url")
-                                            .value
-                                            .expect("VS must have url"),
-                                        Arc::new(Resource::ValueSet(vs)),
-                                    );
-                                }
-                                Resource::CodeSystem(cs) => {
-                                    let data = resolver_data
-                                        .get_mut(&ResourceType::CodeSystem)
-                                        .expect("Must have CodeSystem");
-                                    data.insert(
-                                        cs.url
-                                            .clone()
-                                            .expect("CS Must have url")
-                                            .value
-                                            .expect("CS must have url"),
-                                        Arc::new(Resource::CodeSystem(cs)),
-                                    );
-                                }
-                                _ => {}
-                            }
-                        }
-                    });
-                }
-                Resource::ValueSet(vs) => {
-                    let data = resolver_data
-                        .get_mut(&ResourceType::ValueSet)
-                        .expect("Must have ValueSet");
-                    data.insert(
-                        vs.url
-                            .clone()
-                            .expect("VS Must have url")
-                            .value
-                            .expect("VS must have url"),
-                        Arc::new(Resource::ValueSet(vs)),
-                    );
-                }
-                Resource::CodeSystem(cs) => {
-                    let data = resolver_data
-                        .get_mut(&ResourceType::CodeSystem)
-                        .expect("Must have CodeSystem");
-                    data.insert(
-                        cs.url
-                            .clone()
-                            .expect("CS Must have url")
-                            .value
-                            .expect("CS must have url"),
-                        Arc::new(Resource::CodeSystem(cs)),
-                    );
-                }
-                _ => {}
+        quote! {
+            #doc_attributes
+            #[inline]
+            #[must_use]
+            #self_named_allow
+            pub fn #variant() -> BoundCode<Self> {
+                BoundCode::from_index(#index)
             }
         }
+    });
+
+    if codes.is_empty() || codes.len() >= 400 {
+        return None;
     }
 
-    Ok(Arc::new(resolver_data))
-}
+    let formatted_url = format_documentation(terminology_url, resource_types);
+    let doc_attributes = generate_doc_attributes(&formatted_url);
 
-#[derive(Clone)]
-struct InlineResolver {
-    data: Arc<ResolverData>,
-}
+    Some(quote! {
+        #doc_attributes
+        pub struct #terminology_enum_name;
 
-impl InlineResolver {
-    pub fn new(data: Arc<ResolverData>) -> Self {
-        InlineResolver { data }
-    }
-}
+        impl ValueSetDef for #terminology_enum_name {
+            const URL: &str = #terminology_url;
+            const CODES: &[&str] = &[#(#code_vec),*];
+        }
 
-impl CanonicalResolver for InlineResolver {
-    fn resolve(
-        &self,
-        resource_type: ResourceType,
-        url: &str,
-    ) -> impl Future<Output = Result<Option<Arc<Resource>>, OperationOutcomeError>> + Send {
-        let data = self.data.clone();
-        Box::pin(async move {
-            if let Some(resources) = data.clone().get(&resource_type)
-                && let Some(resource) = resources.get(url)
-            {
-                Ok(Some(resource.clone()))
-            } else {
-                Err(OperationOutcomeError::error(
-                    IssueType::not_found(),
-                    format!("Could not resolve canonical url: {url}"),
-                ))
+        impl #terminology_enum_name {
+            #(#code_fn_variants)*
+
+            #[inline]
+            #[must_use]
+            pub fn null() -> BoundCode<Self> {
+                BoundCode::null()
             }
+        }
+    })
+}
+
+/// The value sets and code systems of a release, by canonical URL. A URL
+/// defined twice keeps its last definition.
+struct Terminology {
+    value_sets: BTreeMap<String, ValueSet>,
+    code_systems: BTreeMap<String, CodeSystem>,
+}
+
+impl Terminology {
+    fn new(value_sets: Vec<ValueSet>, code_systems: Vec<CodeSystem>) -> Result<Self, String> {
+        Ok(Self {
+            value_sets: value_sets
+                .into_iter()
+                .map(|value_set| match value_set.url.clone() {
+                    Some(url) => Ok((url, value_set)),
+                    None => Err(format!(
+                        "ValueSet '{}' has no url",
+                        value_set.id.as_deref().unwrap_or("?")
+                    )),
+                })
+                .collect::<Result<_, _>>()?,
+            code_systems: code_systems
+                .into_iter()
+                .map(|code_system| match code_system.url.clone() {
+                    Some(url) => Ok((url, code_system)),
+                    None => Err("A CodeSystem has no url".to_string()),
+                })
+                .collect::<Result<_, _>>()?,
         })
     }
+}
+
+/// Most concepts an expansion holds, nested concepts counted.
+const MAX_EXPANSION_CONCEPTS: usize = 100_000;
+/// Most value sets an expansion resolves through `compose.include.valueSet`.
+const MAX_INCLUDED_VALUE_SETS: usize = 1_000;
+/// Longest chain of `compose.include.valueSet` references an expansion follows.
+const MAX_VALUE_SET_DEPTH: usize = 32;
+
+/// One value set being expanded from the definitions alone.
+///
+/// This follows what the server's `$expand` does, so a bound code type holds
+/// the codes the server would answer with: the codes a value set lists, every
+/// concept of a code system it includes whole, and the expansion of each value
+/// set it includes. Filters and excludes are not applied. An expansion that
+/// needs a code system the definitions do not carry fails, and the value set
+/// gets no type.
+struct Expansion<'a> {
+    terminology: &'a Terminology,
+    /// Canonical of the value set the expansion is of.
+    root: Option<&'a str>,
+    /// Canonicals of the included value sets being expanded, outermost first.
+    path: Vec<&'a str>,
+    included_value_sets: usize,
+    concepts: usize,
+    /// The codes found so far, in the order the expansion lists them.
+    codes: Vec<Code>,
+}
+
+impl<'a> Expansion<'a> {
+    fn of(terminology: &'a Terminology, value_set: &'a ValueSet) -> Result<Vec<Code>, String> {
+        let mut expansion = Self {
+            terminology,
+            root: value_set.url.as_deref(),
+            path: Vec::new(),
+            included_value_sets: 0,
+            concepts: 0,
+            codes: Vec::new(),
+        };
+
+        expansion.value_set(value_set)?;
+
+        Ok(expansion.codes)
+    }
+
+    fn value_set(&mut self, value_set: &'a ValueSet) -> Result<(), String> {
+        let includes = value_set
+            .compose
+            .as_ref()
+            .map_or(&[][..], |compose| compose.include.as_slice());
+
+        includes
+            .iter()
+            .try_for_each(|include| self.include(include))
+    }
+
+    fn include(&mut self, include: &'a ValueSetInclude) -> Result<(), String> {
+        if let Some(concepts) = include.concept.as_ref() {
+            self.add_concepts(concepts.len())?;
+            self.codes.extend(concepts.iter().filter_map(|concept| {
+                Some(Code {
+                    code: concept.code.clone()?,
+                    description: concept.display.clone(),
+                })
+            }));
+        } else if let Some(canonicals) = include.value_set.as_ref() {
+            for canonical in canonicals {
+                self.enter(canonical)?;
+
+                let included = self
+                    .terminology
+                    .value_sets
+                    .get(canonical)
+                    .ok_or_else(|| format!("Could not resolve canonical url: {canonical}"))?;
+                self.value_set(included)?;
+
+                self.path.pop();
+            }
+        } else if let Some(system) = include.system.as_ref() {
+            let code_system = self
+                .terminology
+                .code_systems
+                .get(system)
+                .ok_or_else(|| format!("Could not resolve canonical url: {system}"))?;
+
+            let concepts = match code_system.content.as_deref() {
+                Some("fragment" | "complete" | "supplement") => {
+                    code_system.concept.as_deref().unwrap_or_default()
+                }
+                Some("not-present") => {
+                    return Err("CodeSystem content is 'not-present'".to_string());
+                }
+                _ => return Err("CodeSystem content has invalid value".to_string()),
+            };
+
+            self.add_concepts(count_concepts(concepts))?;
+            self.code_system_concepts(concepts);
+        }
+
+        Ok(())
+    }
+
+    /// Adds `concepts` and the concepts under them, parents first.
+    fn code_system_concepts(&mut self, concepts: &[CodeSystemConcept]) {
+        for concept in concepts {
+            if let Some(code) = concept.code.clone() {
+                self.codes.push(Code {
+                    code,
+                    description: concept.display.clone(),
+                });
+            }
+            self.code_system_concepts(concept.concept.as_deref().unwrap_or_default());
+        }
+    }
+
+    /// Records that the value set at `canonical` is about to be expanded
+    /// inside the ones already on the path.
+    fn enter(&mut self, canonical: &'a str) -> Result<(), String> {
+        if self.root == Some(canonical) || self.path.contains(&canonical) {
+            return Err(format!(
+                "ValueSet '{canonical}' includes itself through compose.include.valueSet"
+            ));
+        }
+        if self.path.len() >= MAX_VALUE_SET_DEPTH {
+            return Err(format!(
+                "ValueSet includes other value sets more than {MAX_VALUE_SET_DEPTH} levels deep"
+            ));
+        }
+        self.included_value_sets += 1;
+        if self.included_value_sets > MAX_INCLUDED_VALUE_SETS {
+            return Err(format!(
+                "ValueSet includes more than {MAX_INCLUDED_VALUE_SETS} other value sets"
+            ));
+        }
+        self.path.push(canonical);
+        Ok(())
+    }
+
+    fn add_concepts(&mut self, count: usize) -> Result<(), String> {
+        self.concepts = self.concepts.saturating_add(count);
+        if self.concepts > MAX_EXPANSION_CONCEPTS {
+            return Err(format!(
+                "ValueSet expands to more than {MAX_EXPANSION_CONCEPTS} concepts"
+            ));
+        }
+        Ok(())
+    }
+}
+
+fn count_concepts(concepts: &[CodeSystemConcept]) -> usize {
+    concepts
+        .iter()
+        .map(|c| 1 + c.concept.as_deref().map_or(0, count_concepts))
+        .sum()
 }
 
 pub struct GeneratedTerminologies {
@@ -345,8 +364,8 @@ pub struct GeneratedTerminologies {
 }
 
 // Sets up the main datastructures to be used by generated inline terminologies
-fn prebuilt_code() -> TokenStream {
-    let imports = prebuilt_code_imports();
+fn prebuilt_code(release: &str) -> TokenStream {
+    let imports = prebuilt_code_imports(release);
     let structure = prebuilt_code_struct();
     let implementation = prebuilt_code_impl();
     let traits = prebuilt_code_traits();
@@ -361,9 +380,11 @@ fn prebuilt_code() -> TokenStream {
     }
 }
 
-fn prebuilt_code_imports() -> TokenStream {
+fn prebuilt_code_imports(release: &str) -> TokenStream {
+    let release = format_ident!("{release}");
+
     quote! {
-        use crate::r4::generated::types::{Element, Extension};
+        use crate::#release::generated::types::{Element, Extension};
         use haste_reflect::MetaValue;
         use serde::{Deserialize, Deserializer, Serialize, Serializer};
         use std::{any::Any, fmt, marker::PhantomData, sync::OnceLock};
@@ -679,72 +700,44 @@ fn prebuilt_code_serde() -> TokenStream {
     }
 }
 
-pub async fn generate(
-    file_paths: &Vec<String>,
-) -> Result<GeneratedTerminologies, OperationOutcomeError> {
-    let data = load_terminologies(file_paths)?;
-
-    let resolver = InlineResolver::new(data.clone());
-    let terminology = FHIRCanonicalTerminology::new();
+/// Generates a bound code type for every value set that expands, from the
+/// definitions alone, to between 1 and 399 codes.
+///
+/// `release` is the module of the model the code is generated into (`r4`).
+///
+/// # Errors
+///
+/// Returns an error if a value set or code system has no `url`, or a value
+/// set that expands has no `id`.
+pub fn generate(
+    release: &str,
+    value_sets: Vec<ValueSet>,
+    code_systems: Vec<CodeSystem>,
+    resource_types: &ResourceTypes,
+) -> Result<GeneratedTerminologies, String> {
+    let terminology = Terminology::new(value_sets, code_systems)?;
 
     let mut codes = Vec::new();
 
     let mut inlined_terminologies = HashMap::new();
 
-    for resource in data.get(&ResourceType::ValueSet).unwrap().values() {
-        match &**resource {
-            Resource::ValueSet(valueset) => {
-                let expanded_valueset = terminology
-                    .expand(
-                        resolver.clone(),
-                        ValueSetExpand::Input {
-                            valueSet: Some(valueset.clone()),
-                            url: None,
-                            valueSetVersion: None,
-                            context: None,
-                            contextDirection: None,
-                            filter: None,
-                            date: None,
-                            offset: None,
-                            count: None,
-                            includeDesignations: None,
-                            designation: None,
-                            includeDefinition: None,
-                            activeOnly: None,
-                            excludeNested: None,
-                            excludeNotForUI: None,
-                            excludePostCoordinated: None,
-                            displayLanguage: None,
-                            exclude_system: None,
-                            system_version: None,
-                            check_system_version: None,
-                            force_system_version: None,
-                        },
-                    )
-                    .await;
-                if let Ok(expanded_valueset) = expanded_valueset
-                    && let Some(code_enum_code) = generate_const_variants(expanded_valueset.return_)
-                {
-                    inlined_terminologies.insert(
-                        valueset
-                            .url
-                            .clone()
-                            .expect("VS must have url")
-                            .value
-                            .clone()
-                            .expect("VS must have url"),
-                        format_term_struct_name(
-                            &valueset.id.clone().expect("ValueSet must have an id"),
-                        ),
-                    );
-                    codes.push(code_enum_code);
-                }
-            }
-            _ => panic!("Expected ValueSet resource"),
+    for (url, value_set) in &terminology.value_sets {
+        let Ok(expansion) = Expansion::of(&terminology, value_set) else {
+            continue;
+        };
+
+        let id = value_set
+            .id
+            .as_deref()
+            .ok_or_else(|| format!("ValueSet '{url}' has no id"))?;
+
+        if let Some(code_enum_code) = generate_const_variants(id, url, expansion, resource_types) {
+            inlined_terminologies.insert(url.clone(), format_term_struct_name(id));
+            codes.push(code_enum_code);
         }
     }
 
-    let prebuilt_code = prebuilt_code();
+    let prebuilt_code = prebuilt_code(release);
 
     Ok(GeneratedTerminologies {
         inlined_terminologies,
@@ -757,4 +750,211 @@ pub async fn generate(
             #(#codes)*
         },
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::definitions::{ValueSetCompose, ValueSetConcept};
+
+    const VALUE_SET: &str = "http://example.org/ValueSet/a";
+    const CODE_SYSTEM: &str = "http://example.org/CodeSystem/a";
+
+    fn concept(code: &str, display: &str, children: Vec<CodeSystemConcept>) -> CodeSystemConcept {
+        CodeSystemConcept {
+            code: Some(code.to_string()),
+            display: Some(display.to_string()),
+            concept: (!children.is_empty()).then_some(children),
+        }
+    }
+
+    fn code_system(content: &str, concept: Vec<CodeSystemConcept>) -> CodeSystem {
+        CodeSystem {
+            url: Some(CODE_SYSTEM.to_string()),
+            content: Some(content.to_string()),
+            concept: Some(concept),
+        }
+    }
+
+    fn value_set(url: &str, include: Vec<ValueSetInclude>) -> ValueSet {
+        ValueSet {
+            id: url.rsplit('/').next().map(ToString::to_string),
+            url: Some(url.to_string()),
+            compose: Some(ValueSetCompose { include }),
+        }
+    }
+
+    fn system(url: &str) -> ValueSetInclude {
+        ValueSetInclude {
+            system: Some(url.to_string()),
+            ..Default::default()
+        }
+    }
+
+    fn value_sets(urls: &[&str]) -> ValueSetInclude {
+        ValueSetInclude {
+            value_set: Some(urls.iter().map(ToString::to_string).collect()),
+            ..Default::default()
+        }
+    }
+
+    fn listed(codes: &[&str]) -> ValueSetInclude {
+        ValueSetInclude {
+            system: Some(CODE_SYSTEM.to_string()),
+            concept: Some(
+                codes
+                    .iter()
+                    .map(|code| ValueSetConcept {
+                        code: Some((*code).to_string()),
+                        display: None,
+                    })
+                    .collect(),
+            ),
+            ..Default::default()
+        }
+    }
+
+    /// The codes `VALUE_SET` expands to, in expansion order.
+    fn expand(
+        value_sets: Vec<ValueSet>,
+        code_systems: Vec<CodeSystem>,
+    ) -> Result<Vec<String>, String> {
+        let terminology = Terminology::new(value_sets, code_systems)?;
+
+        Expansion::of(&terminology, &terminology.value_sets[VALUE_SET])
+            .map(|codes| codes.into_iter().map(|code| code.code).collect())
+    }
+
+    #[test]
+    fn an_included_code_system_contributes_every_concept_parents_first() {
+        let codes = expand(
+            vec![value_set(VALUE_SET, vec![system(CODE_SYSTEM)])],
+            vec![code_system(
+                "complete",
+                vec![
+                    concept("a", "A", vec![concept("a1", "A1", vec![])]),
+                    concept("b", "B", vec![]),
+                ],
+            )],
+        );
+
+        assert_eq!(codes.unwrap(), ["a", "a1", "b"]);
+    }
+
+    /// Codes the value set lists win over the code system it names: the
+    /// system is not expanded, and need not be among the definitions.
+    #[test]
+    fn listed_codes_are_taken_as_listed() {
+        let codes = expand(
+            vec![value_set(VALUE_SET, vec![listed(&["x", "y"])])],
+            vec![],
+        );
+
+        assert_eq!(codes.unwrap(), ["x", "y"]);
+    }
+
+    #[test]
+    fn an_included_value_set_is_expanded_in_place() {
+        let other = "http://example.org/ValueSet/b";
+        let codes = expand(
+            vec![
+                value_set(VALUE_SET, vec![listed(&["x"]), value_sets(&[other])]),
+                value_set(other, vec![listed(&["y"])]),
+            ],
+            vec![],
+        );
+
+        assert_eq!(codes.unwrap(), ["x", "y"]);
+    }
+
+    /// Without the code system there is nothing to say which codes are in,
+    /// so the value set gets no bound code type rather than a partial one.
+    #[test]
+    fn a_code_system_that_is_not_defined_fails_the_expansion() {
+        let error = expand(
+            vec![value_set(VALUE_SET, vec![system(CODE_SYSTEM)])],
+            vec![],
+        );
+
+        assert_eq!(
+            error.unwrap_err(),
+            format!("Could not resolve canonical url: {CODE_SYSTEM}")
+        );
+    }
+
+    #[test]
+    fn a_code_system_without_its_content_fails_the_expansion() {
+        for content in ["not-present", "example"] {
+            let error = expand(
+                vec![value_set(VALUE_SET, vec![system(CODE_SYSTEM)])],
+                vec![code_system(content, vec![concept("a", "A", vec![])])],
+            );
+
+            assert!(error.is_err(), "{content}");
+        }
+    }
+
+    #[test]
+    fn value_sets_that_include_each_other_fail_the_expansion() {
+        let other = "http://example.org/ValueSet/b";
+        let error = expand(
+            vec![
+                value_set(VALUE_SET, vec![value_sets(&[other])]),
+                value_set(other, vec![value_sets(&[VALUE_SET])]),
+            ],
+            vec![],
+        );
+
+        assert_eq!(
+            error.unwrap_err(),
+            format!("ValueSet '{VALUE_SET}' includes itself through compose.include.valueSet")
+        );
+    }
+
+    #[test]
+    fn a_bound_code_type_lists_its_codes_sorted_and_once() {
+        let resource_types = ResourceTypes::default();
+        let code = |code: &str, description: &str| Code {
+            code: code.to_string(),
+            description: Some(description.to_string()),
+        };
+
+        let generated = generate_const_variants(
+            "example-status",
+            VALUE_SET,
+            vec![code("b", "B"), code("a", "first"), code("a", "last")],
+            &resource_types,
+        )
+        .expect("a type is generated")
+        .to_string();
+
+        assert!(
+            generated.contains("pub struct ExampleStatus"),
+            "{generated}"
+        );
+        assert!(generated.contains(r#"& ["a" , "b"]"#), "{generated}");
+        // A code listed twice keeps its last display.
+        assert!(generated.contains("last") && !generated.contains("first"));
+    }
+
+    #[test]
+    fn an_empty_or_very_large_expansion_gets_no_type() {
+        let resource_types = ResourceTypes::default();
+        let codes = |count: usize| {
+            (0..count)
+                .map(|i| Code {
+                    code: format!("c{i}"),
+                    description: None,
+                })
+                .collect()
+        };
+
+        for (count, generated) in [(0, false), (399, true), (400, false)] {
+            assert_eq!(
+                generate_const_variants("x", VALUE_SET, codes(count), &resource_types).is_some(),
+                generated,
+                "{count} codes"
+            );
+        }
+    }
 }

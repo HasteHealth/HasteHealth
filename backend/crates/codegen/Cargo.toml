@@ -16,20 +16,14 @@ clap = { workspace = true, features = [
     "suggestions",
     "usage",
 ] }
-haste-fhir-client = { path = "../fhir-client", version = "0.*" }
-haste-fhir-generated-ops = { path = "../fhir-generated-ops", version = "0.*" }
-haste-fhir-model = { path = "../fhir-model", version = "0.*" }
-haste-fhir-operation-error = { path = "../fhir-operation-error", version = "0.*" }
-haste-fhir-serialization-json = { path = "../fhir-serialization-json", version = "0.*" }
-haste-fhir-terminology = { path = "../fhir-terminology", version = "0.*" }
-haste-reflect = { path = "../reflect", version = "0.*" }
-
 indexmap = { version = "2.14.2", default-features = false, features = ["std"] }
 proc-macro2 = { workspace = true }
 quote = { workspace = true }
 regex = { workspace = true }
 serde = { workspace = true, features = ["derive"] }
-serde_json = { workspace = true }
+# Keeps the key order of a definition's file, which the JSON embedded in
+# generated code is written in.
+serde_json = { workspace = true, features = ["std", "preserve_order"] }
 toml = { version = "1.2.3", default-features = false, features = [
     "parse",
     "serde",

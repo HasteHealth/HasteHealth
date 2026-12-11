@@ -1,4 +1,4 @@
-use haste_fhir_model::r4::generated::{resources::StructureDefinition, types::ElementDefinition};
+use crate::definitions::{ElementDefinition, StructureDefinition};
 
 /// Returns the indices of the direct child elements of the element at `index`.
 ///
@@ -15,14 +15,14 @@ pub fn ele_index_to_child_indices(
         .get(index)
         .ok_or_else(|| format!("Index {index} out of bounds"))?;
 
-    let parent_path: &str = parent.path.value.as_deref().ok_or("Element has no path")?;
+    let parent_path: &str = parent.path.as_deref().ok_or("Element has no path")?;
 
     let depth = parent_path.matches('.').count();
 
     let mut children_indices = Vec::new();
 
     for (cur_index, element) in elements.iter().enumerate().skip(index + 1) {
-        let path = element.path.value.as_deref().ok_or("Not Found")?;
+        let path = element.path.as_deref().ok_or("Not Found")?;
         let path_depth = path.matches('.').count();
 
         if path_depth <= depth {
@@ -91,43 +91,28 @@ where
 
 #[cfg(test)]
 mod tests {
-
-    use haste_fhir_model::r4::generated::resources::{Bundle, Resource};
+    use crate::definitions::Definitions;
 
     use super::*;
 
     #[test]
     fn test_traversal() {
-        let bundle = serde_json::from_str::<Bundle>(
-            &std::fs::read_to_string(
-                "../../../artifacts/r4/hl7-core/definitions/hl7/profiles-resources.min.json",
-            )
-            .unwrap(),
-        )
+        let sds: Vec<StructureDefinition> = Definitions::load(&[
+            "../../../artifacts/r4/hl7-core/definitions/hl7/profiles-resources.min.json",
+        ])
+        .unwrap()
+        .of_type()
         .unwrap();
-
-        let sds: Vec<&StructureDefinition> = bundle
-            .entry
-            .as_ref()
-            .unwrap()
-            .iter()
-            .filter_map(
-                |e| match e.resource.as_ref().map(std::convert::AsRef::as_ref) {
-                    Some(Resource::StructureDefinition(sd)) => Some(sd),
-                    _ => None,
-                },
-            )
-            .collect();
 
         let mut visitor =
             |element: &ElementDefinition, children: Vec<String>, _index: usize| -> String {
-                let path: String = element.path.value.as_ref().unwrap().clone();
+                let path: String = element.path.as_ref().unwrap().clone();
                 children.join("\n") + "\n" + &path
             };
 
         println!("StructureDefinitions: {}", sds.len());
 
-        for sd in sds {
+        for sd in &sds {
             let result = traversal(sd, &mut visitor);
 
             println!("Result: {result:?}");

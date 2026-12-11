@@ -48,6 +48,7 @@ use tokio::sync::Mutex;
 use crate::conversion::ConvertedValue;
 
 mod conversion;
+pub mod generate;
 
 #[derive(Debug)]
 pub enum TestScriptError {

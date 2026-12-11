@@ -1,5 +1,6 @@
-//! Generate typescripts for testscript test cases by providing
-//! `resource_files`.
+//! Generates `TestScript` resources from files of example resources: each creates the
+//! file's resources as fixtures, asserts the type of what was created and
+//! deletes them by tag in teardown.
 
 use std::path::Path;
 
@@ -16,10 +17,12 @@ use haste_fhir_model::r4::generated::{
 };
 use haste_reflect::MetaValue;
 
-use crate::utilities::load;
-
 fn file_path_to_resources(file_path: &Path) -> Result<Vec<Resource>, String> {
-    let resource = load::load_from_file(file_path)?;
+    let data =
+        std::fs::read_to_string(file_path).map_err(|e| format!("Failed to read file: {e}"))?;
+
+    let resource = serde_json::from_str::<Resource>(&data)
+        .map_err(|e| format!("Failed to parse JSON: {e}"))?;
 
     Ok(match resource {
         Resource::Bundle(bundle) => bundle

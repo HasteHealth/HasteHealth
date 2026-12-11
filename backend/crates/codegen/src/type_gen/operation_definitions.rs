@@ -1,35 +1,15 @@
-use std::{fmt::Write, path::Path};
+use std::fmt::Write;
 
+use crate::definitions::{Definitions, OperationDefinition, OperationParameter, ResourceTypes};
 use crate::documentation::{format_documentation, generate_doc_attributes};
-use crate::utilities::{FHIR_PRIMITIVES, RUST_KEYWORDS, generate::capitalize, load};
-use haste_fhir_model::r4::generated::{
-    resources::{OperationDefinition, OperationDefinitionParameter, Resource, ResourceType},
-    terminology::{AllTypes, BoundCode, OperationParameterUse},
-};
+use crate::utilities::{FHIR_PRIMITIVES, RUST_KEYWORDS, generate::capitalize};
 use proc_macro2::{Ident, Literal, TokenStream};
 use quote::{format_ident, quote};
-use walkdir::WalkDir;
+use serde::Deserialize;
+use serde_json::Value;
 
-fn get_operation_definitions(resource: &Resource) -> Result<Vec<&OperationDefinition>, String> {
-    match resource {
-        Resource::Bundle(bundle) => Ok(bundle
-            .entry
-            .as_ref()
-            .map(|entries| {
-                entries
-                    .iter()
-                    .filter_map(|entry| entry.resource.as_ref())
-                    .filter_map(|resource| match resource.as_ref() {
-                        Resource::OperationDefinition(op_def) => Some(op_def),
-                        _ => None,
-                    })
-                    .collect()
-            })
-            .unwrap_or_default()),
-        Resource::OperationDefinition(op_def) => Ok(vec![op_def]),
-        _ => Err("Resource is not a Bundle or OperationDefinition".to_string()),
-    }
-}
+/// The parameter type that stands for any resource.
+const ANY_RESOURCE: &str = "Any";
 
 fn get_name(op_def: &OperationDefinition) -> String {
     op_def
@@ -71,19 +51,22 @@ fn create_field_value(type_: &str, is_array: bool, required: bool) -> TokenStrea
     }
 }
 
-fn is_resource_return(parameters: &[&OperationDefinitionParameter]) -> bool {
+fn is_resource_return(parameters: &[&OperationParameter], resource_types: &ResourceTypes) -> bool {
     parameters.len() == 1
-        && parameters[0].name.value.as_deref() == Some("return")
-        && parameters[0].type_.as_ref().is_some_and(|parameter_type| {
-            parameter_type == &AllTypes::any()
-                || ResourceType::try_from(parameter_type.as_str().unwrap_or_default()).is_ok()
-        })
+        && parameters[0].name.as_deref() == Some("return")
+        && parameters[0]
+            .type_
+            .as_deref()
+            .is_some_and(|parameter_type| {
+                parameter_type == ANY_RESOURCE || resource_types.contains(parameter_type)
+            })
 }
 
 fn generate_parameter_type(
     name: &str,
-    parameters: &[&OperationDefinitionParameter],
+    parameters: &[&OperationParameter],
     is_base: bool,
+    resource_types: &ResourceTypes,
 ) -> Vec<TokenStream> {
     let mut generated_types = Vec::new();
     let mut fields = Vec::with_capacity(parameters.len());
@@ -91,39 +74,34 @@ fn generate_parameter_type(
     for parameter in parameters {
         let (field_ident, attribute_rename) = process_field_names(parameter);
 
-        let description = parameter
-            .documentation
-            .as_ref()
-            .and_then(|documentation| documentation.value.as_deref())
-            .map_or_else(|| field_ident.to_string(), format_documentation);
+        let description = parameter.documentation.as_deref().map_or_else(
+            || field_ident.to_string(),
+            |documentation| format_documentation(documentation, resource_types),
+        );
 
         let doc_attributes = generate_doc_attributes(&description);
 
-        let is_array = parameter.max.value.as_deref() != Some("1");
-        let required = parameter.min.value.unwrap_or_default() > 0;
+        let is_array = parameter.max.as_deref() != Some("1");
+        let required = parameter.min.unwrap_or_default() > 0;
 
-        let (field_type, nested_attribute) = if let Some(type_) = parameter.type_.as_ref() {
-            let type_name = if type_ == &AllTypes::any() {
+        let (field_type, nested_attribute) = if let Some(type_) = parameter.type_.as_deref() {
+            let type_name = if type_ == ANY_RESOURCE {
                 "Resource"
             } else {
-                type_.as_str().unwrap_or_default()
+                type_
             };
 
             (create_field_value(type_name, is_array, required), quote! {})
         } else {
             let nested_struct_name = format_nested_name(name, parameter);
 
-            let nested_parameters = parameter
-                .part
-                .as_deref()
-                .unwrap_or_default()
-                .iter()
-                .collect::<Vec<_>>();
+            let nested_parameters = parameter.part.iter().collect::<Vec<_>>();
 
             generated_types.extend(generate_parameter_type(
                 &nested_struct_name,
                 &nested_parameters,
                 false,
+                resource_types,
             ));
 
             (
@@ -142,13 +120,19 @@ fn generate_parameter_type(
         });
     }
 
-    generated_types.push(build_struct_tokens(name, parameters, &fields, is_base));
+    generated_types.push(build_struct_tokens(
+        name,
+        parameters,
+        &fields,
+        is_base,
+        resource_types,
+    ));
 
     generated_types
 }
 
-fn process_field_names(p: &OperationDefinitionParameter) -> (Ident, TokenStream) {
-    let initial_name = p.name.value.as_deref().expect("Parameter must have a name");
+fn process_field_names(p: &OperationParameter) -> (Ident, TokenStream) {
+    let initial_name = p.name.as_deref().expect("Parameter must have a name");
 
     let replaced_name = initial_name.replace('-', "_");
 
@@ -179,10 +163,9 @@ fn process_field_names(p: &OperationDefinitionParameter) -> (Ident, TokenStream)
     (field_ident, attribute_rename)
 }
 
-fn format_nested_name(parent_name: &str, parameter: &OperationDefinitionParameter) -> String {
+fn format_nested_name(parent_name: &str, parameter: &OperationParameter) -> String {
     let initial_name = parameter
         .name
-        .value
         .as_deref()
         .expect("Parameter must have a name");
 
@@ -196,22 +179,21 @@ fn format_nested_name(parent_name: &str, parameter: &OperationDefinitionParamete
     format!("{parent_name}{capitalized_parts}")
 }
 
-fn resource_return_tokens(parameters: &[&OperationDefinitionParameter]) -> Option<TokenStream> {
-    if !is_resource_return(parameters) {
+fn resource_return_tokens(
+    parameters: &[&OperationParameter],
+    resource_types: &ResourceTypes,
+) -> Option<TokenStream> {
+    if !is_resource_return(parameters, resource_types) {
         return None;
     }
 
     let parameter = parameters.first()?;
 
-    let required = parameter.min.value.unwrap_or_default() > 0;
+    let required = parameter.min.unwrap_or_default() > 0;
 
-    let type_str = parameter
-        .type_
-        .as_ref()
-        .and_then(BoundCode::as_str)
-        .unwrap_or_default();
+    let type_str = parameter.type_.as_deref().unwrap_or_default();
 
-    let return_type = if type_str == "Any" {
+    let return_type = if type_str == ANY_RESOURCE {
         "Resource"
     } else {
         type_str
@@ -237,13 +219,14 @@ fn resource_return_tokens(parameters: &[&OperationDefinitionParameter]) -> Optio
 /// standard parameter wraps.
 fn build_struct_tokens(
     name: &str,
-    parameters: &[&OperationDefinitionParameter],
+    parameters: &[&OperationParameter],
     fields: &[TokenStream],
     is_base: bool,
+    resource_types: &ResourceTypes,
 ) -> TokenStream {
     let struct_name = format_ident!("{}", name);
 
-    if is_base && let Some(returned_value) = resource_return_tokens(parameters) {
+    if is_base && let Some(returned_value) = resource_return_tokens(parameters, resource_types) {
         return quote! {
             #[derive(Debug, FromParameters)]
             pub struct #struct_name {
@@ -278,24 +261,31 @@ fn build_struct_tokens(
 }
 
 fn generate_parameters(
-    parameters: &[OperationDefinitionParameter],
-    parameter_use: &BoundCode<OperationParameterUse>,
+    parameters: &[OperationParameter],
+    parameter_use: &str,
     name: &str,
+    resource_types: &ResourceTypes,
 ) -> Vec<TokenStream> {
     let parameters = parameters
         .iter()
-        .filter(|parameter| parameter.use_ == *parameter_use)
+        .filter(|parameter| parameter.use_.as_deref() == Some(parameter_use))
         .collect::<Vec<_>>();
 
-    generate_parameter_type(name, &parameters, true)
+    generate_parameter_type(name, &parameters, true, resource_types)
 }
 
-fn generate_output(parameters: &[OperationDefinitionParameter]) -> Vec<TokenStream> {
-    generate_parameters(parameters, &OperationParameterUse::out(), "Output")
+fn generate_output(
+    parameters: &[OperationParameter],
+    resource_types: &ResourceTypes,
+) -> Vec<TokenStream> {
+    generate_parameters(parameters, "out", "Output", resource_types)
 }
 
-fn generate_input(parameters: &[OperationDefinitionParameter]) -> Vec<TokenStream> {
-    generate_parameters(parameters, &OperationParameterUse::in_(), "Input")
+fn generate_input(
+    parameters: &[OperationParameter],
+    resource_types: &ResourceTypes,
+) -> Vec<TokenStream> {
+    generate_parameters(parameters, "in", "Input", resource_types)
 }
 
 struct OperationImports {
@@ -330,12 +320,16 @@ impl OperationImports {
     }
 }
 
-fn add_parameter_type(imports: &mut OperationImports, parameter: &OperationDefinitionParameter) {
-    if let Some(type_) = parameter.type_.as_ref() {
-        let type_name = if type_ == &AllTypes::any() {
+fn add_parameter_type(
+    imports: &mut OperationImports,
+    parameter: &OperationParameter,
+    resource_types: &ResourceTypes,
+) {
+    if let Some(type_) = parameter.type_.as_deref() {
+        let type_name = if type_ == ANY_RESOURCE {
             "Resource"
         } else {
-            type_.as_str().unwrap_or_default()
+            type_
         };
 
         if type_name == "Resource" {
@@ -344,19 +338,22 @@ fn add_parameter_type(imports: &mut OperationImports, parameter: &OperationDefin
             imports.add_resource("ParametersParameterValueTypeChoice");
         } else if let Some(primitive) = FHIR_PRIMITIVES.get(type_name) {
             imports.add_type(primitive);
-        } else if ResourceType::try_from(type_name).is_ok() {
+        } else if resource_types.contains(type_name) {
             imports.add_resource(type_name);
         } else {
             imports.add_type(type_name);
         }
     }
 
-    for part in parameter.part.as_deref().unwrap_or_default() {
-        add_parameter_type(imports, part);
+    for part in &parameter.part {
+        add_parameter_type(imports, part, resource_types);
     }
 }
 
-fn collect_imports(parameters: &[OperationDefinitionParameter]) -> OperationImports {
+fn collect_imports(
+    parameters: &[OperationParameter],
+    resource_types: &ResourceTypes,
+) -> OperationImports {
     let mut imports = OperationImports::new();
 
     imports.add_resource("OperationDefinition");
@@ -365,7 +362,7 @@ fn collect_imports(parameters: &[OperationDefinitionParameter]) -> OperationImpo
     imports.add_resource("Resource");
 
     for parameter in parameters {
-        add_parameter_type(&mut imports, parameter);
+        add_parameter_type(&mut imports, parameter, resource_types);
     }
 
     imports.sort_and_dedup();
@@ -374,7 +371,7 @@ fn collect_imports(parameters: &[OperationDefinitionParameter]) -> OperationImpo
 
 /// The definition as compact JSON in a raw string literal, so the generated
 /// module carries what it was generated from.
-fn definition_literal(op_def: &OperationDefinition) -> Result<Literal, String> {
+fn definition_literal(op_def: &Value) -> Result<Literal, String> {
     let json = serde_json::to_string(op_def)
         .map_err(|e| format!("Failed to serialize OperationDefinition: {e}"))?;
 
@@ -407,125 +404,115 @@ fn definition_literal(op_def: &OperationDefinition) -> Result<Literal, String> {
 /* Operation generation                                                       */
 /* ------------------------------------------------------------------------- */
 
-fn generate_operation_definition(file_path: &Path) -> Result<TokenStream, String> {
-    let resource = load::load_from_file(file_path)?;
-    let op_defs = get_operation_definitions(&resource)?;
+fn generate_operation_definition(
+    release: &Ident,
+    json: &Value,
+    resource_types: &ResourceTypes,
+) -> Result<TokenStream, String> {
+    let op_def = OperationDefinition::deserialize(json)
+        .map_err(|e| format!("Failed to read OperationDefinition: {e}"))?;
 
-    let mut generated = quote! {};
+    let name = format_ident!("{}", get_name(&op_def));
 
-    for op_def in op_defs {
-        let name = format_ident!("{}", get_name(op_def));
+    let op_code = op_def.code.as_ref().expect("Operation must have a code.");
 
-        let op_code = op_def
-            .code
-            .value
-            .as_ref()
-            .expect("Operation must have a code.");
+    let parameters = op_def.parameter.as_slice();
 
-        let parameters = op_def.parameter.as_deref().unwrap_or_default();
+    let operation_description = op_def
+        .description
+        .as_deref()
+        .map(|description| format_documentation(description, resource_types))
+        .unwrap_or_default();
 
-        let operation_description = op_def
-            .description
-            .as_ref()
-            .and_then(|description| description.value.as_deref())
-            .map(format_documentation)
-            .unwrap_or_default();
+    let operation_doc_attributes = generate_doc_attributes(&operation_description);
 
-        let operation_doc_attributes = generate_doc_attributes(&operation_description);
+    let imports = collect_imports(parameters, resource_types);
 
-        let imports = collect_imports(parameters);
+    let definition_json = definition_literal(json)?;
 
-        let definition_json = definition_literal(op_def)?;
+    let generated_input = generate_input(parameters, resource_types);
+    let generated_output = generate_output(parameters, resource_types);
 
-        let generated_input = generate_input(parameters);
-        let generated_output = generate_output(parameters);
+    let resource_imports = &imports.resources;
+    let type_imports = &imports.types;
 
-        let resource_imports = &imports.resources;
-        let type_imports = &imports.types;
+    let resource_use = if resource_imports.is_empty() {
+        quote! {}
+    } else {
+        quote! {
+            use haste_fhir_model::#release::generated::resources::{
+                #(#resource_imports),*
+            };
+        }
+    };
 
-        let resource_use = if resource_imports.is_empty() {
-            quote! {}
-        } else {
-            quote! {
-                use haste_fhir_model::r4::generated::resources::{
-                    #(#resource_imports),*
-                };
-            }
-        };
+    let type_use = if type_imports.is_empty() {
+        quote! {}
+    } else {
+        quote! {
+            use haste_fhir_model::#release::generated::types::{
+                #(#type_imports),*
+            };
+        }
+    };
 
-        let type_use = if type_imports.is_empty() {
-            quote! {}
-        } else {
-            quote! {
-                use haste_fhir_model::r4::generated::types::{
-                    #(#type_imports),*
-                };
-            }
-        };
+    Ok(quote! {
+        #operation_doc_attributes
+        pub mod #name {
+            #resource_use
+            #type_use
 
-        generated.extend(quote! {
-            #operation_doc_attributes
-            pub mod #name {
-                #resource_use
-                #type_use
+            use haste_fhir_operation_error::OperationOutcomeError;
+            use haste_fhir_ops::derive::{FromParameters, ToParameters};
+            use std::sync::LazyLock;
 
-                use haste_fhir_operation_error::OperationOutcomeError;
-                use haste_fhir_ops::derive::{FromParameters, ToParameters};
-                use std::sync::LazyLock;
+            pub const CODE: &str = #op_code;
 
-                pub const CODE: &str = #op_code;
+            // Its own const, so rustfmt can format around the long line.
+            const OPERATION_DEFINITION_JSON: &str = #definition_json;
 
-                // Its own const, so rustfmt can format around the long line.
-                const OPERATION_DEFINITION_JSON: &str = #definition_json;
+            #[doc = "The `OperationDefinition` this module was generated from."]
+            pub static OPERATION_DEFINITION: LazyLock<OperationDefinition> =
+                LazyLock::new(|| {
+                    serde_json::from_str(OPERATION_DEFINITION_JSON)
+                        .expect("Generated OperationDefinition JSON must deserialize.")
+                });
 
-                #[doc = "The `OperationDefinition` this module was generated from."]
-                pub static OPERATION_DEFINITION: LazyLock<OperationDefinition> =
-                    LazyLock::new(|| {
-                        serde_json::from_str(OPERATION_DEFINITION_JSON)
-                            .expect("Generated OperationDefinition JSON must deserialize.")
-                    });
-
-                #(#generated_input)*
-                #(#generated_output)*
-            }
-        });
-    }
-
-    Ok(generated)
+            #(#generated_input)*
+            #(#generated_output)*
+        }
+    })
 }
 
-/// Generates operation definitions from JSON files in the provided directories.
+/// Generates a module of typed `Input` and `Output` bindings for every
+/// `OperationDefinition` in `operations`, in the order they were read.
+///
+/// `release` is the module of the model the bindings use (`r4`), and
+/// `resource_types` that release's resource types, which decide whether a
+/// parameter's type is imported as a resource or as a data type.
 ///
 /// # Errors
 ///
-/// Returns an error if an operation definition cannot be generated from one of
-/// the input files.
-pub fn generate_operation_definitions_from_files(file_paths: &[String]) -> Result<String, String> {
+/// Returns an error if an `OperationDefinition` cannot be read or its JSON
+/// cannot be embedded.
+pub fn generate_operation_definitions(
+    release: &str,
+    operations: &Definitions,
+    resource_types: &ResourceTypes,
+) -> Result<String, String> {
+    let release = format_ident!("{release}");
+
     let mut generated_code = quote! {
         #![allow(non_snake_case)]
         #![doc = " @generated by `cargo codegen operations` - do not edit."]
     };
 
-    for dir_path in file_paths {
-        let walker = WalkDir::new(dir_path).sort_by_file_name().into_iter();
-
-        for entry in walker
-            .filter_map(std::result::Result::ok)
-            .filter(|entry| entry.metadata().is_ok_and(|metadata| metadata.is_file()))
-            .filter(|entry| {
-                entry
-                    .path()
-                    .extension()
-                    .is_some_and(|extension| extension == "json")
-            })
-        {
-            let generated_types = generate_operation_definition(entry.path())?;
-
-            generated_code = quote! {
-                #generated_code
-                #generated_types
-            };
-        }
+    for json in operations.json("OperationDefinition") {
+        generated_code.extend(generate_operation_definition(
+            &release,
+            json,
+            resource_types,
+        )?);
     }
 
     Ok(generated_code.to_string())

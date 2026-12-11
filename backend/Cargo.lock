@@ -2341,13 +2341,6 @@ name = "haste-codegen"
 version = "0.131.11"
 dependencies = [
  "clap",
- "haste-fhir-client",
- "haste-fhir-generated-ops",
- "haste-fhir-model",
- "haste-fhir-operation-error",
- "haste-fhir-serialization-json",
- "haste-fhir-terminology",
- "haste-reflect",
  "indexmap 2.14.2",
  "proc-macro2",
  "quote",
@@ -2665,7 +2658,6 @@ dependencies = [
  "dialoguer",
  "figment",
  "haste-artifact-patcher",
- "haste-codegen",
  "haste-config",
  "haste-fhir-client",
  "haste-fhir-converter",
@@ -2981,6 +2973,7 @@ dependencies = [
  "serde_json",
  "tokio",
  "tracing",
+ "walkdir 3.1.0",
 ]
 
 [[package]]
