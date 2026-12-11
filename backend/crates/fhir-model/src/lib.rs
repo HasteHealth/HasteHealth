@@ -1,13 +1,16 @@
 //! The FHIR data model.
 //!
-//! The modules at the root are the same in every FHIR version: the date and
-//! time primitives ([`datetime`]), downcasts of reflected values
-//! ([`conversion`]) and, behind features, the Postgres encodings (`sqlx`) and
-//! the proptest strategies (`strategies`). [`r4`] holds the generated R4 model.
+//! The modules at the root are the same in every FHIR version: the data
+//! types every version defines the same way ([`shared`]), the date and time
+//! primitives ([`datetime`]), downcasts of reflected values ([`conversion`])
+//! and, behind features, the Postgres encodings (`sqlx`) and the proptest
+//! strategies (`strategies`). [`r4`] holds the rest of the generated R4 model,
+//! and re-exports the shared types.
 
 pub mod conversion;
 pub mod datetime;
 pub mod r4;
+pub mod shared;
 #[cfg(feature = "sqlx")]
 pub mod sqlx;
 #[cfg(any(test, feature = "testing"))]

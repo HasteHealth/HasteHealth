@@ -1,0 +1,126 @@
+{
+  "releases": [
+    "r4",
+    "r5"
+  ],
+  "types": [
+    "Address",
+    "Age",
+    "BackboneElement",
+    "CodeableConcept",
+    "Coding",
+    "ContactDetail",
+    "ContactPoint",
+    "Contributor",
+    "Count",
+    "Distance",
+    "Duration",
+    "Element",
+    "HumanName",
+    "Identifier",
+    "Meta",
+    "Money",
+    "Narrative",
+    "Period",
+    "Quantity",
+    "Range",
+    "Ratio",
+    "Reference",
+    "Timing",
+    "UsageContext",
+    "base64Binary",
+    "boolean",
+    "canonical",
+    "code",
+    "date",
+    "dateTime",
+    "decimal",
+    "id",
+    "instant",
+    "integer",
+    "markdown",
+    "oid",
+    "positiveInt",
+    "string",
+    "time",
+    "unsignedInt",
+    "uri",
+    "url",
+    "uuid",
+    "xhtml"
+  ],
+  "value_sets": {
+    "http://hl7.org/fhir/ValueSet/address-type": {
+      "type": "AddressType"
+    },
+    "http://hl7.org/fhir/ValueSet/address-use": {
+      "type": "AddressUse"
+    },
+    "http://hl7.org/fhir/ValueSet/contact-point-system": {
+      "type": "ContactPointSystem"
+    },
+    "http://hl7.org/fhir/ValueSet/contact-point-use": {
+      "type": "ContactPointUse"
+    },
+    "http://hl7.org/fhir/ValueSet/contributor-type": {
+      "type": "ContributorType"
+    },
+    "http://hl7.org/fhir/ValueSet/days-of-week": {
+      "type": "DaysOfWeek"
+    },
+    "http://hl7.org/fhir/ValueSet/event-timing": {
+      "type": "EventTiming",
+      "added": {
+        "IMD": "r5"
+      }
+    },
+    "http://hl7.org/fhir/ValueSet/identifier-use": {
+      "type": "IdentifierUse"
+    },
+    "http://hl7.org/fhir/ValueSet/name-use": {
+      "type": "NameUse"
+    },
+    "http://hl7.org/fhir/ValueSet/narrative-status": {
+      "type": "NarrativeStatus"
+    },
+    "http://hl7.org/fhir/ValueSet/quantity-comparator": {
+      "type": "QuantityComparator",
+      "added": {
+        "ad": "r5"
+      }
+    },
+    "http://hl7.org/fhir/ValueSet/units-of-time": {
+      "type": "UnitsOfTime"
+    }
+  },
+  "per_release": {
+    "Annotation": "`Annotation.author[x]` differs in r5",
+    "Attachment": "`Attachment.language` differs in r5",
+    "Availability": "not in r4",
+    "BackboneType": "not in r4",
+    "Base": "not in r4",
+    "CodeableReference": "not in r4",
+    "DataRequirement": "`DataRequirement.type` differs in r5",
+    "DataType": "not in r4",
+    "Dosage": "`Dosage.asNeeded[x]` is not in r5",
+    "ElementDefinition": "`ElementDefinition.defaultValue[x]` differs in r5",
+    "Expression": "`Expression.name` differs in r5",
+    "ExtendedContactDetail": "not in r4",
+    "Extension": "`Extension.value[x]` differs in r5",
+    "MarketingStatus": "`MarketingStatus.country` differs in r5",
+    "MonetaryComponent": "not in r4",
+    "ParameterDefinition": "`ParameterDefinition.type` differs in r5",
+    "Population": "not in r5",
+    "PrimitiveType": "not in r4",
+    "ProdCharacteristic": "not in r5",
+    "ProductShelfLife": "`ProductShelfLife.identifier` is not in r5",
+    "RatioRange": "not in r4",
+    "RelatedArtifact": "`RelatedArtifact.url` is not in r5",
+    "SampledData": "`SampledData.period` is not in r5",
+    "Signature": "`Signature.type` differs in r5",
+    "SubstanceAmount": "not in r5",
+    "TriggerDefinition": "`TriggerDefinition.code` is new in r5",
+    "VirtualServiceDetail": "not in r4",
+    "integer64": "not in r4"
+  }
+}

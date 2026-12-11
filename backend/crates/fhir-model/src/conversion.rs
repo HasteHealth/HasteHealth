@@ -1,6 +1,8 @@
-use crate::r4::{
+use crate::{
     datetime::{Date, DateTime, Instant, Time},
-    generated::types::{FHIRBoolean, FHIRDecimal, FHIRInteger, FHIRPositiveInt, FHIRUnsignedInt},
+    shared::generated::types::{
+        FHIRBoolean, FHIRDecimal, FHIRInteger, FHIRPositiveInt, FHIRUnsignedInt,
+    },
 };
 use haste_reflect::MetaValue;
 use std::{collections::HashSet, sync::LazyLock};

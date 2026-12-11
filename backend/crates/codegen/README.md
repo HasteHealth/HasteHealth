@@ -43,6 +43,28 @@ output = "crates/fhir-search/src/search_parameter_cardinality.rs"
 
 Paths are relative to the `Cargo.toml`. A directory is read recursively, files by name; a `Bundle` contributes its entries. Input order is output order. A generator with no table is skipped for that release, and adding a release is adding `release.<name>` tables. `--manifest <path>` reads another `Cargo.toml`.
 
+### Types shared between releases
+
+Most FHIR data types are the same from one release to the next. A `shared` table has them generated once, and each release's module re-exports them, so `r4::generated::types::Coding` and the R5 path name one Rust type:
+
+```toml
+[workspace.metadata.codegen.shared]
+# The releases whose `types` inputs are compared, oldest first.
+releases = ["r4", "r5"]
+# Directory for types.rs, terminology.rs, mod.rs and shared-types.json.
+output = "crates/fhir-model/src/shared/generated"
+
+# A release can be compared before it has a model: leave `output` out.
+[workspace.metadata.codegen.release.r5.types]
+inputs = ["../artifacts/r5/hl7-core/definitions/hl7/profiles-types.min.json"]
+```
+
+A data type is shared when every release generates the same code for it, documentation aside, and it names only shared types. `Extension` is the exception: its values differ between releases, every type has extensions, and the shared types hold the oldest release's.
+
+A value set a shared type binds may gain codes in a later release. Its bound code type lists the codes of every release, and `ValueSetDef::ADDED` says which release added a code. Reading a code does not know the release it reads for, so a code the oldest release lacks is refused. A value set that loses a code is not shared, nor is a type that binds it.
+
+`shared-types.json` is the review surface when a release is added: it lists the shared types, the added codes, and for every other data type the first element that differs.
+
 ## Install
 
 ```bash

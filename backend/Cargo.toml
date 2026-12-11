@@ -79,6 +79,14 @@ edition = "2024"
 # Paths are relative to this file.
 
 # Input order is output order: structs are generated file by file.
+# Data types that every release listed here defines the same way are generated
+# once, into `output`, and re-exported by each release's module. The releases
+# are listed oldest first. `output` also gets shared-types.json, which lists
+# what is shared and why the rest is not.
+[workspace.metadata.codegen.shared]
+releases = ["r4", "r5"]
+output = "crates/fhir-model/src/shared/generated"
+
 [workspace.metadata.codegen.release.r4.types]
 inputs = [
     "../artifacts/r4/hastehealth-core/definitions/haste-health/structure_definition",
@@ -91,6 +99,14 @@ inputs = [
     "../artifacts/r4/hastehealth-core/definitions/sql-on-fhir/terminology",
 ]
 output = "crates/fhir-model/src/r4/generated"
+
+# No `output`: R5's model is not generated yet. Its definitions decide which
+# data types are shared.
+[workspace.metadata.codegen.release.r5.types]
+inputs = [
+    "../artifacts/r5/hl7-core/definitions/hl7/profiles-types.min.json",
+    "../artifacts/r5/hl7-core/definitions/hl7/valuesets.min.json",
+]
 
 [workspace.metadata.codegen.release.r4.operations]
 inputs = [

@@ -49,12 +49,19 @@ Deserialization validates as it parses. Unknown fields, malformed `_field` exten
 | `r4::generated::resources`   | One struct per resource and backbone element, the `Resource` and `ResourceType` enums, and a `*TypeChoice` enum for every `value[x]` element                           |
 | `r4::generated::types`       | Primitives (`FHIRString`, `FHIRDate`, `FHIRDecimal`, ...) with `id`, `extension` and `value`, and the complex types (`HumanName`, `CodeableConcept`, `Reference`, ...) |
 | `r4::generated::terminology` | `BoundCode<VS>` for required bindings, with one `ValueSetDef` type per value set and a constructor per code, such as `AdministrativeGender::male()`                    |
+| `shared::generated`          | The `types` and `terminology` every FHIR version defines the same way: the primitives, `Coding`, `Reference`, `Meta` and the like. `r4::generated` re-exports them     |
 | `datetime`                   | `Date`, `DateTime`, `Instant` and `Time` that keep FHIR's partial precision (`Year`, `YearMonth`, `YearMonthDay`, full ISO 8601), their parsers, and chrono conversion |
 | `conversion`                 | Downcasts from a `MetaValue` to `bool`, `String`, `f64` or a datetime string, and the sets of FHIR type names each one covers                                          |
 | `sqlx`                       | `FHIRJson<T>` and `FHIRJsonRef<T>`, which read and write any model type as a PostgreSQL `jsonb` column, and `ResourceType` as a column type (feature `sqlx`)           |
 | `strategies`                 | `proptest` generators for FHIR primitives (feature `testing`)                                                                                                          |
 
-The last four are the same in every FHIR version. They are also re-exported under `r4::`, where they used to live.
+The last five are the same in every FHIR version. The four hand-written ones are also re-exported under `r4::`, where they used to live.
+
+### Shared types
+
+`shared/generated/shared-types.json` lists the shared data types and, for every other data type, what differs between versions. A type keeps its `r4::generated` path either way.
+
+A value set that a shared type binds lists the codes of every version. `QuantityComparator` has R5's `ad`, and `ValueSetDef::ADDED` and `BoundCode::added_in` say R5 added it. Reading JSON and `BoundCode::new` still accept only the codes R4 has.
 
 ## Features
 
