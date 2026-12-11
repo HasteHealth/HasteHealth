@@ -1,21 +1,41 @@
 #!/usr/bin/env bash
-# Fails when backend code outside tests names `SupportedFHIRVersions::R4`.
+# Fails when backend code outside tests names a FHIR version: a variant of
+# `SupportedFHIRVersions`, such as `SupportedFHIRVersions::R4`.
 #
 # A FHIR version belongs to a project, so code takes it from the request
 # context (`ctx.fhir_version`), the access token (`claims.fhir_version`) or
-# `project_fhir_version`. Code that names R4 instead keeps working until a
-# project is served as another version.
+# `project_fhir_version`. Code that names a version instead keeps working
+# until a project is served as another one.
 #
 # Usage: bash .github/scripts/fhir_version_literals.sh
 set -euo pipefail
 
 cd "$(dirname "$0")/../../backend"
 
-# Where R4 is named on purpose, as "<times> <file>". A file must name it
-# exactly that often, so an entry cannot outlive the code it allows.
+# The versions, read from the enum as "R4|R5", so one added to it is checked
+# from then on.
+enum_file=crates/jwt/src/lib.rs
+versions=$(awk '
+  /^pub enum SupportedFHIRVersions[ \t]*\{/ { inside = 1; next }
+  inside && /^\}/ { exit }
+  inside && match($0, /^[ \t]*[A-Za-z_][A-Za-z0-9_]*/) {
+    name = substr($0, RSTART, RLENGTH)
+    sub(/^[ \t]+/, "", name)
+    names = names (names ? "|" : "") name
+  }
+  END { print names }
+' "$enum_file")
+if [ -z "$versions" ]; then
+  echo "No variants of SupportedFHIRVersions found in backend/$enum_file." >&2
+  exit 1
+fi
+
+# Where a version is named on purpose, as "<lines> <file>". A file must name
+# one on exactly that many lines, so an entry cannot outlive the code it
+# allows.
 #
 # - jwt: the enum's own list of versions, the `system` project's version and
-#   its name in a URL.
+#   each version's name in a URL.
 # - project.rs: the `Project.fhirVersion` code, mapped each way.
 # - pg_search: the Postgres search registry, until there is one per version.
 allowed() {
@@ -33,12 +53,14 @@ EOF
 uses() {
   find crates src -name '*.rs' \
     -not -path '*/target/*' -not -path '*/tests/*' -not -path '*/benches/*' -print0 |
-    xargs -0 awk '
+    xargs -0 awk -v versions="$versions" '
       function net(line,   opens, closes) {
         opens = gsub(/\{/, "{", line)
         closes = gsub(/\}/, "}", line)
         return opens - closes
       }
+      # A whole variant name: R4 is not named by R4B.
+      BEGIN { named = "SupportedFHIRVersions::(" versions ")([^A-Za-z0-9_]|$)" }
       FNR == 1 { skip = 0 }
       skip {
         # Further attributes and doc comments come before the item itself.
@@ -50,7 +72,7 @@ uses() {
       }
       /^[ \t]*#\[cfg\(test\)\]/ { skip = 1; opened = 0; depth = 0; next }
       /^[ \t]*\/\// { next }
-      /SupportedFHIRVersions::R4/ {
+      $0 ~ named {
         code = $0
         sub(/^[ \t]+/, "", code)
         print FILENAME ":" FNR ":" code
@@ -74,15 +96,15 @@ uses() {
     for (file in found) {
       if (found[file] != want[file] + 0) {
         failed = 1
-        printf "%s names SupportedFHIRVersions::R4 %d time(s) outside tests, and %d are allowed:\n%s", \
+        printf "%s names a FHIR version on %d line(s) outside tests, and %d are allowed:\n%s", \
           file, found[file], want[file] + 0, lines[file]
       }
     }
     if (failed) {
       print ""
       print "Take the version from the project: ctx.fhir_version, claims.fhir_version or"
-      print "project_fhir_version. If a use was removed, lower its count in"
-      print ".github/scripts/fhir_version_literals.sh."
+      print "project_fhir_version. If a use was removed, or one of the listed files has to"
+      print "name a new version, change its count in .github/scripts/fhir_version_literals.sh."
     }
     exit failed
   }
