@@ -171,6 +171,10 @@ in an issue, a comment, a pull request or a file in the repository.
 
 - Cargo.toml and package.json files manage dependencies.
 - Code in backend/crates/repository and backend/crates/fhir-search have high performance requirements.
+- A FHIR version belongs to a project. Backend code takes it from the request context
+  (`ctx.fhir_version`), the access token (`claims.fhir_version`) or `project_fhir_version`, and never
+  names `SupportedFHIRVersions::R4` outside tests: `.github/scripts/fhir_version_literals.sh`, run in
+  CI, fails on it. The few places that name it on purpose are listed in that script.
 - Database migrations are sqlx migrations, and all of them live in backend/crates/migrations
   (`haste-migrations`, not published): the repository's under `sql/repository`, the PG search index's
   under `sql/search`, the Postgres document storage's under `sql/document-storage`. The crates that use
