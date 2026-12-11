@@ -80,19 +80,19 @@ pub static RUST_PRIMITIVES: LazyLock<HashMap<String, String>> = LazyLock::new(||
     );
     m.insert(
         "http://hl7.org/fhirpath/System.Time".to_string(),
-        "crate::r4::datetime::Time".to_string(),
+        "crate::datetime::Time".to_string(),
     );
     m.insert(
         "http://hl7.org/fhirpath/System.Date".to_string(),
-        "crate::r4::datetime::Date".to_string(),
+        "crate::datetime::Date".to_string(),
     );
     m.insert(
         "http://hl7.org/fhirpath/System.DateTime".to_string(),
-        "crate::r4::datetime::DateTime".to_string(),
+        "crate::datetime::DateTime".to_string(),
     );
     m.insert(
         "http://hl7.org/fhirpath/System.Instant".to_string(),
-        "crate::r4::datetime::Instant".to_string(),
+        "crate::datetime::Instant".to_string(),
     );
     m
 });

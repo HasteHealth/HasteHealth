@@ -49,17 +49,19 @@ Deserialization validates as it parses. Unknown fields, malformed `_field` exten
 | `r4::generated::resources`   | One struct per resource and backbone element, the `Resource` and `ResourceType` enums, and a `*TypeChoice` enum for every `value[x]` element                           |
 | `r4::generated::types`       | Primitives (`FHIRString`, `FHIRDate`, `FHIRDecimal`, ...) with `id`, `extension` and `value`, and the complex types (`HumanName`, `CodeableConcept`, `Reference`, ...) |
 | `r4::generated::terminology` | `BoundCode<VS>` for required bindings, with one `ValueSetDef` type per value set and a constructor per code, such as `AdministrativeGender::male()`                    |
-| `r4::datetime`               | `Date`, `DateTime`, `Instant` and `Time` that keep FHIR's partial precision (`Year`, `YearMonth`, `YearMonthDay`, full ISO 8601), their parsers, and chrono conversion |
-| `r4::conversion`             | Downcasts from a `MetaValue` to `bool`, `String`, `f64` or a datetime string, and the sets of FHIR type names each one covers                                          |
-| `r4::sqlx`                   | `FHIRJson<T>` and `FHIRJsonRef<T>`, which read and write any model type as a PostgreSQL `jsonb` column, and `ResourceType` as a column type (feature `sqlx`)           |
-| `r4::strategies`             | `proptest` generators for FHIR primitives (feature `testing`)                                                                                                          |
+| `datetime`                   | `Date`, `DateTime`, `Instant` and `Time` that keep FHIR's partial precision (`Year`, `YearMonth`, `YearMonthDay`, full ISO 8601), their parsers, and chrono conversion |
+| `conversion`                 | Downcasts from a `MetaValue` to `bool`, `String`, `f64` or a datetime string, and the sets of FHIR type names each one covers                                          |
+| `sqlx`                       | `FHIRJson<T>` and `FHIRJsonRef<T>`, which read and write any model type as a PostgreSQL `jsonb` column, and `ResourceType` as a column type (feature `sqlx`)           |
+| `strategies`                 | `proptest` generators for FHIR primitives (feature `testing`)                                                                                                          |
+
+The last four are the same in every FHIR version. They are also re-exported under `r4::`, where they used to live.
 
 ## Features
 
 | Feature   | What it enables                                                                                   |
 | --------- | ------------------------------------------------------------------------------------------------- |
-| `sqlx`    | The `r4::sqlx` module: PostgreSQL `jsonb` encode and decode for the model types                   |
-| `testing` | The `r4::strategies` module, so other crates can use the primitive generators in dev-dependencies |
+| `sqlx`    | The `sqlx` module: PostgreSQL `jsonb` encode and decode for the model types                       |
+| `testing` | The `strategies` module, so other crates can use the primitive generators in dev-dependencies     |
 
 ## Links
 

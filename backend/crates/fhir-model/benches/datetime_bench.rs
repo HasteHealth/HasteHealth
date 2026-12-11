@@ -4,7 +4,7 @@
 use std::hint::black_box;
 
 use criterion::{Criterion, criterion_group, criterion_main};
-use haste_fhir_model::r4::datetime::{
+use haste_fhir_model::datetime::{
     Date, DateTime, parse_date, parse_datetime, parse_instant, parse_time,
 };
 
