@@ -112,6 +112,7 @@ pub async fn reset_artifacts(config: Arc<ServerConfig>) -> Result<(), OperationO
         let ctx = Arc::new(ServerCTX::system(
             TenantId::System,
             ProjectId::System,
+            SupportedFHIRVersions::SYSTEM_PROJECT,
             transaction.fhir_client.clone(),
             transaction.rate_limit.clone(),
         ));
@@ -276,6 +277,7 @@ pub async fn load_artifacts(config: Arc<ServerConfig>) -> Result<(), OperationOu
     let ctx = Arc::new(ServerCTX::system(
         TenantId::System,
         ProjectId::System,
+        SupportedFHIRVersions::SYSTEM_PROJECT,
         services.fhir_client.clone(),
         services.rate_limit.clone(),
     ));

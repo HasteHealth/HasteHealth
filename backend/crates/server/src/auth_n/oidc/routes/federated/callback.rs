@@ -16,7 +16,7 @@ use haste_fhir_model::r4::generated::{
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_search::SearchEngine;
 use haste_fhir_terminology::FHIRTerminology;
-use haste_jwt::{ProjectId, TenantId};
+use haste_jwt::{ProjectId, SupportedFHIRVersions, TenantId};
 use haste_repository::{Repository, admin::TenantModelAdmin, types::user::CreateUser};
 use jsonwebtoken::DecodingKey;
 use serde::{Deserialize, Serialize};
@@ -34,6 +34,7 @@ use crate::{
     },
     extract::path_tenant::{ProjectIdentifier, TenantIdentifier},
     fhir_client::ServerCTX,
+    project_version::project_fhir_version,
     services::ServerState,
 };
 
@@ -234,6 +235,7 @@ async fn default_access_policies<
             Arc::new(ServerCTX::system(
                 tenant.clone(),
                 ProjectId::System,
+                SupportedFHIRVersions::SYSTEM_PROJECT,
                 app_state.fhir_client.clone(),
                 app_state.rate_limit.clone(),
             )),
@@ -305,6 +307,8 @@ async fn create_user_if_not_exists<
     claims: &FederatedTokenClaims,
 ) -> Result<haste_fhir_model::r4::generated::resources::User, OperationOutcomeError> {
     let user_id = user_federated_id(idp, &claims.sub)?;
+    let target_version =
+        project_fhir_version(app_state.repo.as_ref(), tenant, target_project).await?;
 
     let existing_user = app_state
         .fhir_client
@@ -312,6 +316,7 @@ async fn create_user_if_not_exists<
             Arc::new(ServerCTX::system(
                 tenant.clone(),
                 target_project.clone(),
+                target_version.clone(),
                 app_state.fhir_client.clone(),
                 app_state.rate_limit.clone(),
             )),
@@ -392,6 +397,7 @@ async fn create_user_if_not_exists<
                     Arc::new(ServerCTX::system(
                         tenant.clone(),
                         ProjectId::System,
+                        SupportedFHIRVersions::SYSTEM_PROJECT,
                         transaction.fhir_client.clone(),
                         transaction.rate_limit.clone(),
                     )),
@@ -435,6 +441,7 @@ async fn create_user_if_not_exists<
                     Arc::new(ServerCTX::system(
                         tenant.clone(),
                         target_project.clone(),
+                        target_version.clone(),
                         transaction.fhir_client.clone(),
                         transaction.rate_limit.clone(),
                     )),
@@ -468,6 +475,7 @@ async fn create_user_if_not_exists<
                         Arc::new(ServerCTX::system(
                             tenant.clone(),
                             target_project.clone(),
+                            target_version.clone(),
                             transaction.fhir_client.clone(),
                             transaction.rate_limit.clone(),
                         )),

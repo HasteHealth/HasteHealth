@@ -68,6 +68,7 @@ use std::{fmt::Debug, sync::Arc};
 mod batch_transaction_processing;
 mod compartment;
 mod middleware;
+pub(crate) use middleware::custom_models::project::fhir_version_code;
 mod resolver;
 mod subscription_limits;
 mod utilities;
@@ -213,16 +214,19 @@ impl<Client: FHIRClient<Arc<Self>, OperationOutcomeError>> ServerCTX<Client> {
         }
     }
 
+    /// The server's own context in `project`, which is served as
+    /// `fhir_version`.
     pub fn system(
         tenant: TenantId,
         project: ProjectId,
+        fhir_version: SupportedFHIRVersions,
         client: Arc<Client>,
         rate_limit: Arc<dyn haste_rate_limit::RateLimit>,
     ) -> Self {
         ServerCTX {
             tenant: tenant.clone(),
             project: project.clone(),
-            fhir_version: SupportedFHIRVersions::R4,
+            fhir_version: fhir_version.clone(),
             user: Arc::new(User {
                 token: None,
                 claims: haste_jwt::claims::UserTokenClaims {
@@ -254,7 +258,7 @@ impl<Client: FHIRClient<Arc<Self>, OperationOutcomeError>> ServerCTX<Client> {
                     user_id: AuthorId::System,
                     resource_type: AuthorKind::System,
                     membership: None,
-                    fhir_version: SupportedFHIRVersions::R4,
+                    fhir_version,
                 },
             }),
             client,
@@ -615,6 +619,7 @@ impl<
                     // tenant; IdentityProviders only from the system project.
                     Box::new(MoveReadsToProject::new(
                         ProjectId::System,
+                        SupportedFHIRVersions::SYSTEM_PROJECT,
                         vec![ResourceType::User, ResourceType::Project],
                     )),
                     // Outside the system project, refuses what the line

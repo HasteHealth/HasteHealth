@@ -99,6 +99,10 @@ impl SupportedFHIRVersions {
     /// registered for them.
     pub const ALL: &[SupportedFHIRVersions] = &[SupportedFHIRVersions::R4];
 
+    /// The version of every `system` project. A `system` project holds only
+    /// Haste Health resources, which are the same in every version.
+    pub const SYSTEM_PROJECT: SupportedFHIRVersions = SupportedFHIRVersions::R4;
+
     /// The version as it appears in a URL.
     #[must_use]
     pub fn as_str(&self) -> &'static str {

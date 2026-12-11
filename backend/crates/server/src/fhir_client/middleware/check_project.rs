@@ -9,7 +9,7 @@ use haste_fhir_client::{
 };
 use haste_fhir_model::r4::generated::{resources::ResourceType, terminology::IssueType};
 use haste_fhir_operation_error::OperationOutcomeError;
-use haste_jwt::ProjectId;
+use haste_jwt::{ProjectId, SupportedFHIRVersions};
 use std::sync::Arc;
 use tracing::instrument;
 
@@ -50,21 +50,28 @@ impl<B: Backend> Middleware<B> for CheckProject {
     }
 }
 
-/// Reads of `resource_types` run in `project_id` whichever project the caller
-/// is in; writes, and reads of any other type, stay where they are.
+/// Reads of `resource_types` run in `project_id`, as its `fhir_version`,
+/// whichever project the caller is in; writes, and reads of any other type,
+/// stay where they are.
 ///
 /// A search moved from another project returns its matches alone: its
 /// `_include` and `_revinclude` would be resolved in `project_id` as well,
 /// where they reach types other than `resource_types`.
 pub struct MoveReadsToProject {
     project_id: ProjectId,
+    fhir_version: SupportedFHIRVersions,
     resource_types: Vec<ResourceType>,
 }
 
 impl MoveReadsToProject {
-    pub fn new(project_id: ProjectId, resource_types: Vec<ResourceType>) -> Self {
+    pub fn new(
+        project_id: ProjectId,
+        fhir_version: SupportedFHIRVersions,
+        resource_types: Vec<ResourceType>,
+    ) -> Self {
         Self {
             project_id,
+            fhir_version,
             resource_types,
         }
     }
@@ -121,7 +128,7 @@ impl<B: Backend> Middleware<B> for MoveReadsToProject {
             ServerCTX::new(
                 ctx.tenant.clone(),
                 self.project_id.clone(),
-                ctx.fhir_version.clone(),
+                self.fhir_version.clone(),
                 ctx.user.clone(),
                 ctx.client.clone(),
                 ctx.rate_limit.clone(),
@@ -142,6 +149,7 @@ mod tests {
     fn tenant_auth() -> MoveReadsToProject {
         MoveReadsToProject::new(
             ProjectId::System,
+            SupportedFHIRVersions::SYSTEM_PROJECT,
             vec![ResourceType::User, ResourceType::Project],
         )
     }

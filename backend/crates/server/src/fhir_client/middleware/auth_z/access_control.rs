@@ -211,6 +211,7 @@ impl<B: Backend> RequestPolicy<B> {
         let system_ctx = Arc::new(ServerCTX::system(
             ctx.tenant.clone(),
             ctx.project.clone(),
+            ctx.fhir_version.clone(),
             ctx.client.clone(),
             ctx.rate_limit.clone(),
         ));

@@ -240,6 +240,7 @@ async fn decide<B: Backend>(
     let system_ctx = Arc::new(ServerCTX::system(
         tenant,
         project,
+        context.ctx.fhir_version.clone(),
         context.ctx.client.clone(),
         context.ctx.rate_limit.clone(),
     ));

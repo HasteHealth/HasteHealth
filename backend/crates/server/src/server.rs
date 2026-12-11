@@ -10,6 +10,7 @@ use crate::{
         security_headers::security_headers,
     },
     openapi,
+    project_version::project_fhir_version,
     services::{ConfigError, ServerState, create_services, get_pool},
     static_assets::{create_static_server, root_asset_route},
 };
@@ -214,9 +215,12 @@ async fn public_metadata_handler<
     Path(path): Path<ProjectPath>,
     State(state): State<Arc<ServerState<Repo, Search, Terminology>>>,
 ) -> Result<Response, OperationOutcomeError> {
+    let fhir_version =
+        project_fhir_version(state.repo.as_ref(), &path.tenant, &path.project).await?;
     let ctx = Arc::new(ServerCTX::system(
         path.tenant,
         path.project,
+        fhir_version,
         state.fhir_client.clone(),
         state.rate_limit.clone(),
     ));
