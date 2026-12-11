@@ -17,7 +17,7 @@ use haste_fhir_model::r4::generated::{
 };
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_search::{SearchEngine, config::SearchConfig, pg_search::create_pg_search_pool};
-use haste_jwt::{ProjectId, TenantId, claims::SubscriptionTier};
+use haste_jwt::{ProjectId, SupportedFHIRVersions, TenantId, claims::SubscriptionTier};
 use haste_repository::{
     admin::TenantModelAdmin,
     pg::PGConnection,
@@ -236,10 +236,10 @@ async fn migrate_search(config: Arc<ServerConfig>) -> Result<(), OperationOutcom
         // No SQL to run: the engine brings the index's mappings up to date.
         SearchConfig::Elasticsearch(_) => {
             let services = services::create_services(config).await?;
-            services
-                .search
-                .migrate(&haste_repository::types::SupportedFHIRVersions::R4)
-                .await
+            for fhir_version in SupportedFHIRVersions::ALL {
+                services.search.migrate(fhir_version).await?;
+            }
+            Ok(())
         }
     }
 }

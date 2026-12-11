@@ -285,13 +285,14 @@ pub async fn load_artifacts(config: Arc<ServerConfig>) -> Result<(), OperationOu
     _load_artifacts(ctx.clone()).await
 }
 
-/// Every resource of `resource_type` in the project that matches
-/// `parameters`.
+/// Every resource of `resource_type` in the project, which is served as
+/// `fhir_version`, that matches `parameters`.
 pub async fn search_all<Repo: Repository, Search: SearchEngine>(
     repo: &Repo,
     search_engine: &Search,
     tenant: &TenantId,
     project: &ProjectId,
+    fhir_version: &SupportedFHIRVersions,
     resource_type: ResourceType,
     parameters: &[(&str, &[&str])],
 ) -> Result<Vec<Resource>, OperationOutcomeError> {
@@ -306,7 +307,7 @@ pub async fn search_all<Repo: Repository, Search: SearchEngine>(
         .collect();
     let results = search_engine
         .search(
-            &SupportedFHIRVersions::R4,
+            fhir_version,
             tenant,
             project,
             &SearchRequest::Type(FHIRSearchTypeRequest {
@@ -336,6 +337,7 @@ pub async fn get_all_sds<Repo: Repository, Search: SearchEngine>(
         search_engine,
         &TenantId::System,
         &ProjectId::System,
+        &SupportedFHIRVersions::SYSTEM_PROJECT,
         ResourceType::StructureDefinition,
         &[
             ("kind", kinds),
@@ -364,6 +366,7 @@ pub async fn get_all_sps<Repo: Repository, Search: SearchEngine>(
         search_engine,
         &TenantId::System,
         &ProjectId::System,
+        &SupportedFHIRVersions::SYSTEM_PROJECT,
         ResourceType::SearchParameter,
         &[],
     )
