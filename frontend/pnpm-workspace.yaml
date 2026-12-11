@@ -9,6 +9,7 @@ packages:
   # out of the workspace for the same reason.
   - "!../artifacts/r4/hl7.fhir.us.carin-bb"
   - "../artifacts/r4b/*"
+  - "../artifacts/r5/*"
   - "packages/*"
 overrides:
   undici: '^7.29.1'

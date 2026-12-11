@@ -5,6 +5,9 @@ shared by the backend and the frontend. Each directory under `r4/` and `r4b/` is
 one FHIR package: an npm package in the frontend pnpm workspace, and a source of
 embedded resources for the `haste-artifacts` crate.
 
+`r5/` holds the HL7 R5 core package (`r5/hl7-core`), built and indexed the same
+way as `r4/hl7-core`. Nothing loads it yet: the server embeds `r4/` only.
+
 ## Patching upstream artifacts
 
 Packages we maintain (e.g. `r4/hastehealth-core`) are edited directly. Packages
