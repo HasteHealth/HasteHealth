@@ -166,7 +166,7 @@ update-conditional  /[type]?                            PUT	R	Resource	O	O: If-M
 history-system	    /_history	                          GET	N/A	N/A	N/A	N/A
 */
 fn parse_request_1_non_empty(
-    _fhir_version: SupportedFHIRVersions,
+    _fhir_version: &SupportedFHIRVersions,
     url_chunks: Vec<String>,
     req: HTTPRequest,
 ) -> Result<FHIRRequest, FHIRRequestParsingError> {
@@ -242,7 +242,7 @@ search-system	      ?	                                  GET	N/A	N/A	N/A	N/A
 delete-conditional  ?                                   DELETE N/A N/A N/A O: If-Match
 */
 fn parse_request_1_empty(
-    _fhir_version: SupportedFHIRVersions,
+    _fhir_version: &SupportedFHIRVersions,
     req: HTTPRequest,
 ) -> Result<FHIRRequest, FHIRRequestParsingError> {
     match req.method {
@@ -285,7 +285,7 @@ fn parse_request_1_empty(
 }
 
 fn parse_request_1(
-    fhir_version: SupportedFHIRVersions,
+    fhir_version: &SupportedFHIRVersions,
     url_chunks: Vec<String>,
     req: HTTPRequest,
 ) -> Result<FHIRRequest, FHIRRequestParsingError> {
@@ -305,7 +305,7 @@ delete	            /[type]/[id]	                    DELETE	N/A	N/A	N/A	N/A
 history-type	    /[type]/_history	                GET	N/A	N/A	N/A	N/A
 */
 fn parse_request_2(
-    _fhir_version: SupportedFHIRVersions,
+    _fhir_version: &SupportedFHIRVersions,
     url_chunks: Vec<String>,
     req: HTTPRequest,
 ) -> Result<FHIRRequest, FHIRRequestParsingError> {
@@ -381,7 +381,7 @@ history-instance	  /[type]/[id]/_history	            GET	N/A	N/A	N/A	N/A
 compartment-request   /[type]/[id]/[compartment-type]   GET N/A N/A N/A N/A
 */
 fn parse_request_3(
-    _fhir_version: SupportedFHIRVersions,
+    _fhir_version: &SupportedFHIRVersions,
     url_chunks: Vec<String>,
     req: HTTPRequest,
 ) -> Result<FHIRRequest, FHIRRequestParsingError> {
@@ -421,7 +421,7 @@ vread            	  /[type]/[id]/_history/[vid]	        GET‡	N/A	N/A	N/A	N/A
 compartment-request   /[type]/[id]/[compartment-type]/[additional]  GET N/A N/A N/A N/A
 */
 fn parse_request_4(
-    _fhir_version: SupportedFHIRVersions,
+    _fhir_version: &SupportedFHIRVersions,
     url_chunks: Vec<String>,
     req: HTTPRequest,
 ) -> Result<FHIRRequest, FHIRRequestParsingError> {
@@ -447,13 +447,13 @@ fn parse_request_4(
     }
 }
 
-/// The FHIR request `req` makes in `ctx`. An operation invoked with GET is
-/// typed against its definition.
+/// The FHIR request `req` makes in `ctx`, parsed as `ctx`'s FHIR version. An
+/// operation invoked with GET is typed against its definition.
 pub async fn http_request_to_fhir_request<B: Backend>(
-    fhir_version: SupportedFHIRVersions,
     req: HTTPRequest<'_>,
     ctx: &Arc<ServerCTX<B>>,
 ) -> Result<FHIRRequest, OperationOutcomeError> {
+    let fhir_version = &ctx.fhir_version;
     let url_pieces = req
         .path
         .split_terminator('/')
@@ -489,7 +489,7 @@ mod tests {
             query,
         );
         let fhir_req = parse_request_1(
-            SupportedFHIRVersions::R4,
+            &SupportedFHIRVersions::R4,
             vec!["Encounter".to_string()],
             req,
         )
