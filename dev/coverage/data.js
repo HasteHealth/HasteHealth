@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797021087354,
+  "lastUpdate": 1797025362204,
   "repoUrl": "https://github.com/HasteHealth/HasteHealth",
   "entries": {
     "Coverage": [
@@ -1590,6 +1590,36 @@ window.BENCHMARK_DATA = {
             "value": 48.4,
             "unit": "%",
             "extra": "37819 of 78125 lines"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "ralph@haste.health",
+            "name": "RP",
+            "username": "confused-moniker"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "b3deecb0d813cdee96e7912bbc3962ce9af68222",
+          "message": "Model: date, conversion, sqlx and strategy helpers leave `r4` (#1639)",
+          "timestamp": "2026-12-11T15:28:06-06:00",
+          "tree_id": "c47710adeee4504f606f84f2d3b4a9e5ada24c46",
+          "url": "https://github.com/HasteHealth/HasteHealth/commit/b3deecb0d813cdee96e7912bbc3962ce9af68222"
+        },
+        "date": 1797025361165,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "Unit test line coverage",
+            "value": 48.4,
+            "unit": "%",
+            "extra": "37822 of 78125 lines"
           }
         ]
       }
