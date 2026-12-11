@@ -119,6 +119,8 @@ importers:
 
   ../artifacts/r4b/test-data: {}
 
+  ../artifacts/r5/hl7-core: {}
+
   packages/admin-app:
     dependencies:
       '@codemirror/autocomplete':
