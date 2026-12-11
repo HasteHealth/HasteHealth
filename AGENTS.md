@@ -97,8 +97,7 @@ in an issue, a comment, a pull request or a file in the repository.
 - backend search parameter cardinality table - from backend/ `cargo codegen search-param-cardinality`
   (`cargo codegen all` runs these three). `cargo codegen` is an alias (backend/.cargo/config.toml)
   for the `haste-codegen` binary. What it reads and writes for each FHIR release is listed under
-  `[workspace.metadata.codegen]` in backend/Cargo.toml: add an input there. `cargo test -p haste-codegen` fails when
-  the checked-in generated files differ from what it generates.
+  `[workspace.metadata.codegen]` in backend/Cargo.toml: add an input there.
 - backend testscripts - from backend/ `bash scripts/testscript_build.sh`
 - PG search migration - from backend/ `bash scripts/search_migration_build.sh`, then rebuild.
   The PG search schema is checked in as sqlx migrations under crates/migrations/sql/search.
