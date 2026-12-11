@@ -5,6 +5,7 @@ use crate::{
         routes::{authorize, introspect, jwks, token},
     },
     extract::path_tenant::{ProjectIdentifier, TenantIdentifier},
+    project_version::{project_fhir_version, refused_version},
     route_path::{api_v1_oidc_auth_path, api_v1_oidc_path, issuer_url, project_path},
     services::ServerState,
 };
@@ -16,7 +17,7 @@ use axum::{
 use axum_extra::extract::Cached;
 use haste_fhir_search::SearchEngine;
 use haste_fhir_terminology::FHIRTerminology;
-use haste_jwt::{ProjectId, TenantId, scopes::Scopes};
+use haste_jwt::{ProjectId, SupportedFHIRVersions, TenantId, scopes::Scopes};
 use haste_repository::Repository;
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
@@ -673,15 +674,37 @@ pub async fn openid_configuration<
     )?))
 }
 
+/// `requested` is the FHIR version the URL names, which must be the
+/// project's. A URL that names none needs no lookup.
 pub async fn smart_configuration<
     Repo: Repository + Send + Sync,
     Search: SearchEngine + Send + Sync,
     Terminology: FHIRTerminology + Send + Sync,
 >(
+    requested: Option<&'static SupportedFHIRVersions>,
     Cached(TenantIdentifier { tenant }): Cached<TenantIdentifier>,
     Cached(ProjectIdentifier { project }): Cached<ProjectIdentifier>,
     State(state): State<Arc<ServerState<Repo, Search, Terminology>>>,
 ) -> Result<Json<SmartConfigurationDocument>, OIDCError> {
+    if requested.is_some() {
+        let project_version = project_fhir_version(state.repo.as_ref(), &tenant, &project)
+            .await
+            .map_err(|_| {
+                OIDCError::new(
+                    OIDCErrorCode::ServerError,
+                    Some("Failed to retrieve project.".to_string()),
+                    None,
+                )
+            })?;
+        if let Some(refusal) = refused_version(&project, &project_version, requested) {
+            return Err(OIDCError::new(
+                OIDCErrorCode::InvalidRequest,
+                Some(refusal),
+                None,
+            ));
+        }
+    }
+
     let api_url_string = &state.config.api_uri;
 
     Ok(Json(create_smart_configuration(
