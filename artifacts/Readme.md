@@ -32,9 +32,10 @@ r4/hl7-core/
 ```
 
 The `.min.json` files are what everything loads: the server (embedded through
-`rust-embed`), Rust codegen (`backend/scripts/types_build.sh`,
-`operation_build.sh`) and the frontend (`.index.json`). The upstream `.json` files
-are only read by the patcher.
+`rust-embed`), Rust codegen (`cargo codegen`, whose inputs are listed for each
+FHIR release under `[workspace.metadata.codegen]` in `backend/Cargo.toml`) and
+the frontend (`.index.json`). The upstream `.json` files are only read by the
+patcher.
 
 ### Pipeline
 

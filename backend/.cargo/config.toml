@@ -1,3 +1,9 @@
+[alias]
+# Generates Rust code from the FHIR definitions of each release listed under
+# [workspace.metadata.codegen] in Cargo.toml: `cargo codegen types`,
+# `operations`, `search-param-cardinality` or `all`.
+codegen = "run --quiet --package haste-codegen --"
+
 # V8 on arm64 calls __clear_cache, which a static musl link only gets from libgcc.
 [target.aarch64-unknown-linux-musl]
 rustflags = ["-C", "link-arg=-lgcc"]
