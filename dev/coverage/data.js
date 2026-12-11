@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796960373894,
+  "lastUpdate": 1796971299627,
   "repoUrl": "https://github.com/HasteHealth/HasteHealth",
   "entries": {
     "Coverage": [
@@ -1350,6 +1350,36 @@ window.BENCHMARK_DATA = {
             "value": 47.6,
             "unit": "%",
             "extra": "36960 of 77680 lines"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "ralph@haste.health",
+            "name": "RP",
+            "username": "confused-moniker"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "682e26ddcddd445d0ffe92d4abb9bbe089728068",
+          "message": "Migrate codegen to toml and use toml in codegen command (#1629)",
+          "timestamp": "2026-12-11T00:26:44-06:00",
+          "tree_id": "4aa6d7f8658eba41bdf5eabcb6845a4edbedb886",
+          "url": "https://github.com/HasteHealth/HasteHealth/commit/682e26ddcddd445d0ffe92d4abb9bbe089728068"
+        },
+        "date": 1796971297707,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "Unit test line coverage",
+            "value": 47.7,
+            "unit": "%",
+            "extra": "37121 of 77889 lines"
           }
         ]
       }
