@@ -2340,6 +2340,7 @@ dependencies = [
 name = "haste-codegen"
 version = "0.131.11"
 dependencies = [
+ "clap",
  "haste-fhir-client",
  "haste-fhir-generated-ops",
  "haste-fhir-model",
@@ -2351,7 +2352,9 @@ dependencies = [
  "proc-macro2",
  "quote",
  "regex",
+ "serde",
  "serde_json",
+ "toml 1.2.3+spec-1.1.0",
  "walkdir 3.1.0",
 ]
 
@@ -2689,7 +2692,6 @@ dependencies = [
  "opentelemetry-otlp",
  "opentelemetry-stdout",
  "opentelemetry_sdk",
- "quote",
  "rand 0.10.5",
  "reqwest 0.13.5",
  "sentry",
