@@ -124,10 +124,12 @@ pub trait PolicySource: Send + Sync {
     /// What the search index finds naming `principal` in `link`: its
     /// `AccessPolicyV2Assignment`s and `AccessPolicyV3Assignment`s, and the
     /// `AccessPolicyV2`s that name it in the deprecated `target.link`.
+    /// `fhir_version` is the project's.
     fn find_linked(
         &self,
         tenant: &TenantId,
         project: &ProjectId,
+        fhir_version: &SupportedFHIRVersions,
         principal: &str,
     ) -> impl Future<Output = Result<Vec<(ResourceType, String)>, OperationOutcomeError>> + Send;
 
@@ -153,6 +155,7 @@ impl<Repo, Search: SearchEngine> Store<Repo, Search> {
         &self,
         tenant: &TenantId,
         project: &ProjectId,
+        fhir_version: &SupportedFHIRVersions,
         resource_type: ResourceType,
         principal: &str,
     ) -> Result<Vec<(ResourceType, String)>, OperationOutcomeError> {
@@ -167,7 +170,7 @@ impl<Repo, Search: SearchEngine> Store<Repo, Search> {
 
         let result = self
             .search
-            .search(&SupportedFHIRVersions::R4, tenant, project, &request, None)
+            .search(fhir_version, tenant, project, &request, None)
             .await?;
 
         Ok(result
@@ -185,22 +188,16 @@ impl<Repo: Repository + Send + Sync, Search: SearchEngine + Send + Sync> PolicyS
         &self,
         tenant: &TenantId,
         project: &ProjectId,
+        fhir_version: &SupportedFHIRVersions,
         principal: &str,
     ) -> Result<Vec<(ResourceType, String)>, OperationOutcomeError> {
+        let search = |resource_type| {
+            self.search_linked(tenant, project, fhir_version, resource_type, principal)
+        };
         let (v2_assignments, v3_assignments, v2_policies) = tokio::try_join!(
-            self.search_linked(
-                tenant,
-                project,
-                ResourceType::AccessPolicyV2Assignment,
-                principal
-            ),
-            self.search_linked(
-                tenant,
-                project,
-                ResourceType::AccessPolicyV3Assignment,
-                principal
-            ),
-            self.search_linked(tenant, project, ResourceType::AccessPolicyV2, principal),
+            search(ResourceType::AccessPolicyV2Assignment),
+            search(ResourceType::AccessPolicyV3Assignment),
+            search(ResourceType::AccessPolicyV2),
         )?;
 
         Ok(v2_assignments
@@ -277,7 +274,8 @@ impl<Source: PolicySource> PolicyCache<Source> {
 
     /// The policies that apply to the caller `claims` describe, in `tenant`
     /// and `project`, and the practitioner its membership links. None for a
-    /// caller no assignment can name.
+    /// caller no assignment can name. The project is searched as the FHIR
+    /// version `claims` carry, which is the project's.
     pub async fn resolve(
         &self,
         tenant: &TenantId,
@@ -288,7 +286,9 @@ impl<Source: PolicySource> PolicyCache<Source> {
             return Ok(ResolvedPolicies::default());
         };
 
-        let facts = self.assigned(tenant, project, principal).await?;
+        let facts = self
+            .assigned(tenant, project, &claims.fhir_version, principal)
+            .await?;
         let policies = self.current(&facts.policies).await?;
 
         let mut resolved: ResolvedPolicies = policies.into_iter().collect();
@@ -322,10 +322,11 @@ impl<Source: PolicySource> PolicyCache<Source> {
         &self,
         tenant: &TenantId,
         project: &ProjectId,
+        fhir_version: &SupportedFHIRVersions,
         principal: String,
     ) -> Result<Arc<PrincipalFacts>, OperationOutcomeError> {
         let lookup = async {
-            principal_facts(&self.source, tenant, project, &principal)
+            principal_facts(&self.source, tenant, project, fhir_version, &principal)
                 .await
                 .map(Arc::new)
         };
@@ -409,6 +410,7 @@ async fn principal_facts<Source: PolicySource>(
     source: &Source,
     tenant: &TenantId,
     project: &ProjectId,
+    fhir_version: &SupportedFHIRVersions,
     principal: &str,
 ) -> Result<PrincipalFacts, OperationOutcomeError> {
     let policy_key = |resource_type: ResourceType, id: &str| PolicyKey {
@@ -420,7 +422,10 @@ async fn principal_facts<Source: PolicySource>(
 
     let mut assignments = Vec::new();
     let mut policies = Vec::new();
-    for (resource_type, id) in source.find_linked(tenant, project, principal).await? {
+    for (resource_type, id) in source
+        .find_linked(tenant, project, fhir_version, principal)
+        .await?
+    {
         match resource_type {
             ResourceType::AccessPolicyV2Assignment | ResourceType::AccessPolicyV3Assignment => {
                 assignments.push((resource_type, ResourceId::new(id)));
@@ -614,6 +619,7 @@ mod tests {
             &self,
             _tenant: &TenantId,
             _project: &ProjectId,
+            _fhir_version: &SupportedFHIRVersions,
             principal: &str,
         ) -> Result<Vec<(ResourceType, String)>, OperationOutcomeError> {
             self.finds.fetch_add(1, Ordering::SeqCst);

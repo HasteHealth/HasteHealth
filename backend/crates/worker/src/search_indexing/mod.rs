@@ -57,6 +57,8 @@ pub enum IndexingWorkerError {
 struct ProjectReturn {
     tenant: TenantId,
     project: ProjectId,
+    /// What the project's resources are indexed as.
+    fhir_version: SupportedFHIRVersions,
 }
 
 /// Reads projects in primary key order, `page_size` at a time, reading the
@@ -130,7 +132,7 @@ async fn get_projects(
                 .map_err(IndexingWorkerError::from)?;
             let result = query_as!(
                 ProjectReturn,
-                r#"SELECT tenant as "tenant: TenantId", id as "project: ProjectId" FROM projects WHERE (tenant, id) > ($1, $2) ORDER BY tenant, id LIMIT $3"#,
+                r#"SELECT tenant as "tenant: TenantId", id as "project: ProjectId", fhir_version as "fhir_version: SupportedFHIRVersions" FROM projects WHERE (tenant, id) > ($1, $2) ORDER BY tenant, id LIMIT $3"#,
                 after_tenant,
                 after_project,
                 count
@@ -149,7 +151,7 @@ async fn get_projects(
                 .map_err(IndexingWorkerError::from)?;
             let result = query_as!(
                 ProjectReturn,
-                r#"SELECT tenant as "tenant: TenantId", id as "project: ProjectId" FROM projects WHERE (tenant, id) > ($1, $2) ORDER BY tenant, id LIMIT $3"#,
+                r#"SELECT tenant as "tenant: TenantId", id as "project: ProjectId", fhir_version as "fhir_version: SupportedFHIRVersions" FROM projects WHERE (tenant, id) > ($1, $2) ORDER BY tenant, id LIMIT $3"#,
                 after_tenant,
                 after_project,
                 count
@@ -284,10 +286,10 @@ async fn index_project_next_sequence<
     backend: SearchIndexBackend,
     search_client: Arc<Engine>,
     repo: &Repo,
-    tenant_id: &TenantId,
-    project_id: &ProjectId,
+    project: &ProjectReturn,
     safe_sequence: i64,
 ) -> Result<usize, IndexingWorkerError> {
+    let (tenant_id, project_id) = (&project.tenant, &project.project);
     let start = std::time::Instant::now();
     let lock_key = (tenant_id.clone(), project_id.clone());
     let project_locks = repo.get_available_locks(backend, vec![&lock_key]).await?;
@@ -328,7 +330,7 @@ async fn index_project_next_sequence<
     if !resources.is_empty() {
         let outcome = search_client
             .index(
-                SupportedFHIRVersions::R4,
+                project.fhir_version.clone(),
                 resources
                     .into_iter()
                     .map(|r| IndexResource {
@@ -405,8 +407,7 @@ async fn index_for_project<
     backend: SearchIndexBackend,
     repo: Arc<Repository>,
     search_client: Arc<Search>,
-    tenant_id: &TenantId,
-    project_id: &ProjectId,
+    project: &ProjectReturn,
     safe_sequence: i64,
 ) -> Result<usize, IndexingWorkerError> {
     let tx = repo
@@ -418,8 +419,7 @@ async fn index_for_project<
         backend,
         search_client,
         &tx,
-        tenant_id,
-        project_id,
+        project,
         safe_sequence,
     )
     .await;
@@ -433,8 +433,8 @@ async fn index_for_project<
             if let Err(rollback_err) = tx.rollback().await {
                 tracing::error!(
                     "Failed to roll back transaction for tenant '{}' project '{}' (original error: '{:?}'): '{:?}'",
-                    tenant_id,
-                    project_id.as_ref(),
+                    project.tenant,
+                    project.project.as_ref(),
                     e,
                     rollback_err
                 );
@@ -534,8 +534,7 @@ async fn index_one_project(
         backend,
         repo,
         search_engine,
-        &project.tenant,
-        &project.project,
+        &project,
         safe_sequence,
     ))
     .await;
@@ -749,6 +748,7 @@ mod tests {
     async fn rest_of(pages: &mut ProjectPages, repo: &PGConnection) -> Vec<(String, String)> {
         let mut returned = Vec::new();
         while let Some(project) = pages.next(repo).await.expect("projects are read") {
+            assert_eq!(project.fhir_version, SupportedFHIRVersions::R4);
             returned.push((
                 project.tenant.as_ref().to_owned(),
                 project.project.as_ref().to_owned(),

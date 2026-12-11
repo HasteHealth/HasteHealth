@@ -1260,6 +1260,7 @@ mod tests {
             &self,
             _tenant: &TenantId,
             _project: &ProjectId,
+            _fhir_version: &SupportedFHIRVersions,
             _principal: &str,
         ) -> Result<Vec<(ResourceType, String)>, OperationOutcomeError> {
             Ok(vec![])
