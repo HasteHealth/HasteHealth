@@ -15,6 +15,7 @@ use crate::{
     },
     config::ServerConfig,
     extract::path_tenant::{ProjectIdentifier, TenantIdentifier},
+    project_version::project_fhir_version,
     route_path::{api_fhir_root_url, api_v1_oidc_path, issuer_url},
     services::ServerState,
 };
@@ -921,12 +922,22 @@ async fn membership_link<
         return Ok(None);
     };
 
+    let fhir_version = project_fhir_version(state.repo.as_ref(), tenant, project)
+        .await
+        .map_err(|_| {
+            OIDCError::new(
+                OIDCErrorCode::ServerError,
+                Some("Failed to retrieve project.".to_string()),
+                None,
+            )
+        })?;
     let response = state
         .fhir_client
         .request(
             Arc::new(crate::fhir_client::ServerCTX::system(
                 tenant.clone(),
                 project.clone(),
+                fhir_version,
                 state.fhir_client.clone(),
                 state.rate_limit.clone(),
             )),

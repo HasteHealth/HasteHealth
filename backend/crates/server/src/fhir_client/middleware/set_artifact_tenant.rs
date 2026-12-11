@@ -7,7 +7,7 @@ use haste_fhir_client::request::{
 };
 use haste_fhir_model::r4::generated::terminology::IssueType;
 use haste_fhir_operation_error::OperationOutcomeError;
-use haste_jwt::{ProjectId, TenantId};
+use haste_jwt::{ProjectId, SupportedFHIRVersions, TenantId};
 use std::sync::Arc;
 
 /// Artifacts (StructureDefinitions, ValueSets, ...) are read from the system
@@ -19,7 +19,7 @@ fn system_artifact_tenant<B: Backend>(ctx: &ServerCTX<B>) -> Arc<ServerCTX<B>> {
     Arc::new(ServerCTX::new(
         TenantId::System,
         ProjectId::System,
-        ctx.fhir_version.clone(),
+        SupportedFHIRVersions::SYSTEM_PROJECT,
         ctx.user.clone(),
         ctx.client.clone(),
         ctx.rate_limit.clone(),

@@ -8,6 +8,7 @@ use crate::{
     },
     extract::path_tenant::{ProjectIdentifier, TenantIdentifier},
     fhir_client::ServerCTX,
+    project_version::project_fhir_version,
     services::ServerState,
 };
 use axum::{
@@ -43,12 +44,39 @@ pub async fn find_client_app<
     {
         Ok(client)
     } else {
+        // An unknown client, or project, is a failed client authentication,
+        // not a server fault.
+        let not_retrieved = |e: haste_fhir_operation_error::OperationOutcomeError| {
+            let unknown =
+                e.outcome().issue.first().is_some_and(|issue| {
+                    matches!(issue.code.as_str(), Some("not-found" | "deleted"))
+                });
+
+            if unknown {
+                OIDCError::new(
+                    OIDCErrorCode::InvalidClient,
+                    Some("Client application not found".to_string()),
+                    None,
+                )
+            } else {
+                OIDCError::new(
+                    OIDCErrorCode::ServerError,
+                    Some("Failed to retrieve client application.".to_string()),
+                    None,
+                )
+            }
+        };
+
+        let fhir_version = project_fhir_version(state.repo.as_ref(), &tenant, &project)
+            .await
+            .map_err(not_retrieved)?;
         let client_app = state
             .fhir_client
             .read(
                 Arc::new(ServerCTX::system(
                     tenant,
                     project,
+                    fhir_version,
                     state.fhir_client.clone(),
                     state.rate_limit.clone(),
                 )),
@@ -56,26 +84,7 @@ pub async fn find_client_app<
                 client_id,
             )
             .await
-            .map_err(|e| {
-                // An unknown client is a failed client authentication, not a server fault.
-                let unknown = e.outcome().issue.first().is_some_and(|issue| {
-                    matches!(issue.code.as_str(), Some("not-found" | "deleted"))
-                });
-
-                if unknown {
-                    OIDCError::new(
-                        OIDCErrorCode::InvalidClient,
-                        Some("Client application not found".to_string()),
-                        None,
-                    )
-                } else {
-                    OIDCError::new(
-                        OIDCErrorCode::ServerError,
-                        Some("Failed to retrieve client application.".to_string()),
-                        None,
-                    )
-                }
-            })?;
+            .map_err(not_retrieved)?;
 
         if let Some(Resource::ClientApplication(client_app)) = client_app {
             Ok(client_app)

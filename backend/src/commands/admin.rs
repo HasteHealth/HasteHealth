@@ -32,6 +32,7 @@ use haste_server::{
     document_storage,
     fhir_client::ServerCTX,
     load_artifacts::{self, reset_artifacts},
+    project_version::project_fhir_version,
     services,
     tenants::{create_tenant, create_user},
 };
@@ -480,9 +481,14 @@ pub(crate) async fn run(command: &AdminCommands) -> Result<(), OperationOutcomeE
 
                 let services = services::create_services(config).await?;
 
+                let tenant = TenantId::new(tenant.clone())?;
+                let project = ProjectId::new(project.clone())?;
+                let fhir_version =
+                    project_fhir_version(services.repo.as_ref(), &tenant, &project).await?;
                 let ctx = Arc::new(ServerCTX::system(
-                    TenantId::new(tenant.clone())?,
-                    ProjectId::new(project.clone())?,
+                    tenant,
+                    project,
+                    fhir_version,
                     services.fhir_client.clone(),
                     services.rate_limit.clone(),
                 ));
