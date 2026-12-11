@@ -8,7 +8,7 @@ homepage = { workspace = true }
 
 [features]
 sqlx = ["dep:sqlx"]
-# Exposes `r4::strategies`, the proptest generators for FHIR primitives, to
+# Exposes `strategies`, the proptest generators for FHIR primitives, to
 # other crates' dev-dependencies.
 testing = ["dep:proptest"]
 

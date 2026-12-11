@@ -10,7 +10,7 @@ use proptest::test_runner::TestCaseError;
 use serde::{Serialize, de::DeserializeOwned};
 
 use super::{Date, DateTime, parse_date, parse_datetime, parse_instant, parse_time};
-use crate::r4::strategies::{
+use crate::strategies::{
     date_string, date_time_string, days_in_month, instant_string, time_string,
 };
 

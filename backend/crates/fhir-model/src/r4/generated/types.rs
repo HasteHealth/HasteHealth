@@ -231,7 +231,7 @@ pub struct FHIRDate {
     #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
     pub extension: Option<Vec<Extension>>,
     #[doc = "The actual value"]
-    pub value: Option<crate::r4::datetime::Date>,
+    pub value: Option<crate::datetime::Date>,
 }
 impl FHIRDate {
     pub fn extension_mut(&mut self) -> &mut Option<Vec<Extension>> {
@@ -241,8 +241,8 @@ impl FHIRDate {
         &mut self.id
     }
 }
-impl From<crate::r4::datetime::Date> for FHIRDate {
-    fn from(value: crate::r4::datetime::Date) -> Self {
+impl From<crate::datetime::Date> for FHIRDate {
+    fn from(value: crate::datetime::Date) -> Self {
         Self {
             value: Some(value),
             ..Default::default()
@@ -272,7 +272,7 @@ pub struct FHIRDateTime {
     #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
     pub extension: Option<Vec<Extension>>,
     #[doc = "The actual value"]
-    pub value: Option<crate::r4::datetime::DateTime>,
+    pub value: Option<crate::datetime::DateTime>,
 }
 impl FHIRDateTime {
     pub fn extension_mut(&mut self) -> &mut Option<Vec<Extension>> {
@@ -282,8 +282,8 @@ impl FHIRDateTime {
         &mut self.id
     }
 }
-impl From<crate::r4::datetime::DateTime> for FHIRDateTime {
-    fn from(value: crate::r4::datetime::DateTime) -> Self {
+impl From<crate::datetime::DateTime> for FHIRDateTime {
+    fn from(value: crate::datetime::DateTime) -> Self {
         Self {
             value: Some(value),
             ..Default::default()
@@ -388,7 +388,7 @@ pub struct FHIRInstant {
     #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
     pub extension: Option<Vec<Extension>>,
     #[doc = "The actual value"]
-    pub value: Option<crate::r4::datetime::Instant>,
+    pub value: Option<crate::datetime::Instant>,
 }
 impl FHIRInstant {
     pub fn extension_mut(&mut self) -> &mut Option<Vec<Extension>> {
@@ -398,8 +398,8 @@ impl FHIRInstant {
         &mut self.id
     }
 }
-impl From<crate::r4::datetime::Instant> for FHIRInstant {
-    fn from(value: crate::r4::datetime::Instant) -> Self {
+impl From<crate::datetime::Instant> for FHIRInstant {
+    fn from(value: crate::datetime::Instant) -> Self {
         Self {
             value: Some(value),
             ..Default::default()
@@ -617,7 +617,7 @@ pub struct FHIRTime {
     #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
     pub extension: Option<Vec<Extension>>,
     #[doc = "The actual value"]
-    pub value: Option<crate::r4::datetime::Time>,
+    pub value: Option<crate::datetime::Time>,
 }
 impl FHIRTime {
     pub fn extension_mut(&mut self) -> &mut Option<Vec<Extension>> {
@@ -627,8 +627,8 @@ impl FHIRTime {
         &mut self.id
     }
 }
-impl From<crate::r4::datetime::Time> for FHIRTime {
-    fn from(value: crate::r4::datetime::Time) -> Self {
+impl From<crate::datetime::Time> for FHIRTime {
+    fn from(value: crate::datetime::Time) -> Self {
         Self {
             value: Some(value),
             ..Default::default()

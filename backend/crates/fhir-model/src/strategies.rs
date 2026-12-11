@@ -1,4 +1,4 @@
-//! `proptest` strategies for FHIR R4 primitives, shared by the crates that
+//! `proptest` strategies for FHIR primitives, shared by the crates that
 //! parse, index or serialize them.
 //!
 //! Compiled for this crate's own tests and, behind the `testing` feature, for
@@ -18,7 +18,7 @@ use chrono::{Datelike, NaiveDate, TimeDelta, TimeZone, Utc};
 use proptest::prelude::*;
 use proptest::string::string_regex;
 
-use super::datetime::{DATE_REGEX, DATETIME_REGEX, DateTime, INSTANT_REGEX, TIME_REGEX};
+use crate::datetime::{DATE_REGEX, DATETIME_REGEX, DateTime, INSTANT_REGEX, TIME_REGEX};
 
 /// The pattern of `regex` without its `^` and `$` anchors, which
 /// `string_regex` does not generate from.
