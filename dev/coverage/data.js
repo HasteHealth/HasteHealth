@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796971299627,
+  "lastUpdate": 1796971680085,
   "repoUrl": "https://github.com/HasteHealth/HasteHealth",
   "entries": {
     "Coverage": [
@@ -1380,6 +1380,36 @@ window.BENCHMARK_DATA = {
             "value": 47.7,
             "unit": "%",
             "extra": "37121 of 77889 lines"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "ralph@haste.health",
+            "name": "confused-moniker",
+            "username": "confused-moniker"
+          },
+          "committer": {
+            "email": "ralph@haste.health",
+            "name": "confused-moniker",
+            "username": "confused-moniker"
+          },
+          "distinct": true,
+          "id": "3ba79a471f190ed8d01785e691e4a6c126f04059",
+          "message": "Codegen docs: drop the claim that a test catches stale generated files\n\nhaste-codegen has no test that compares the checked-in generated files with\nwhat the manifest generates, so AGENTS.md and the crate README no longer say\n`cargo test -p haste-codegen` fails on drift.",
+          "timestamp": "2026-12-11T00:33:36-06:00",
+          "tree_id": "ad012a5ccb2afefdbf49bdc72ca869bcadfed2f1",
+          "url": "https://github.com/HasteHealth/HasteHealth/commit/3ba79a471f190ed8d01785e691e4a6c126f04059"
+        },
+        "date": 1796971678972,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "Unit test line coverage",
+            "value": 47.7,
+            "unit": "%",
+            "extra": "37124 of 77889 lines"
           }
         ]
       }
