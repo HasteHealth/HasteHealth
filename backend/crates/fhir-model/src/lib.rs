@@ -6,11 +6,20 @@
 //! and, behind features, the Postgres encodings (`sqlx`) and the proptest
 //! strategies (`strategies`). [`r4`] holds the rest of the generated R4 model,
 //! and re-exports the shared types.
+//!
+//! Code that serves every version reads a resource through its [`Release`]:
+//! [`Release::parse`] reads JSON as the release's resource of an
+//! [`AnyResourceType`].
 
 pub mod conversion;
 pub mod datetime;
 pub mod r4;
+mod release;
 pub mod shared;
+
+pub use release::Resource;
+pub use shared::generated::Release;
+pub use shared::generated::resources::{AnyResourceType, ResourceTypeError};
 #[cfg(feature = "sqlx")]
 pub mod sqlx;
 #[cfg(any(test, feature = "testing"))]
