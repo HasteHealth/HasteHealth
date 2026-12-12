@@ -81,12 +81,35 @@ pub struct Shared {
     /// Why each other data type is not shared.
     pub(super) per_release: BTreeMap<String, String>,
     pub(super) extension: ExtensionValues,
+    /// The resource types of every release: the oldest release's in its
+    /// order, then the ones each later release adds.
+    resource_types: Vec<SharedResourceType>,
+}
+
+/// A resource type, and the releases that define it.
+#[derive(Debug, Clone)]
+struct SharedResourceType {
+    /// The FHIR name: the definition's `type`.
+    resource_type: String,
+    /// The name of its Rust struct: the definition's `id`.
+    rust_type_name: String,
+    /// A bit for each release that defines it, at the release's number.
+    releases: u8,
+}
+
+/// A resource type of [`Shared`], as the generator reads it.
+pub(super) struct ResourceTypeOf<'a> {
+    pub(super) resource_type: &'a str,
+    pub(super) rust_type_name: &'a str,
+    pub(super) releases: u8,
 }
 
 /// The data types of one release.
 struct Release<'a> {
     name: &'a str,
     generated: bool,
+    /// The `type` and `id` of each resource the release defines.
+    resources: Vec<(String, String)>,
     data_types: IndexMap<String, StructureDefinition>,
     bound: BTreeMap<String, BoundValueSet>,
     /// Canonical of each bound value set, to the name of its type.
@@ -114,9 +137,22 @@ impl<'a> Release<'a> {
 
         let bound = terminology::bound_value_sets(definitions.of_type()?, definitions.of_type()?)?;
 
+        let resources = structure_definitions
+            .iter()
+            .filter(|definition| definition.is_generated_resource())
+            .map(|definition| {
+                definition
+                    .type_
+                    .clone()
+                    .zip(definition.id.clone())
+                    .ok_or("a resource's StructureDefinition has no type or no id")
+            })
+            .collect::<Result<_, _>>()?;
+
         Ok(Self {
             name,
             generated,
+            resources,
             inlined: bound
                 .iter()
                 .map(|(url, value_set)| (url.clone(), value_set.type_name()))
@@ -212,6 +248,7 @@ impl Shared {
             .collect();
 
         let extension = ExtensionValues::of(&releases, |name| shared.contains_key(name))?;
+        let resource_types = every_resource_type(&releases)?;
 
         let mut types: IndexMap<String, Vec<String>> = shared
             .into_iter()
@@ -234,7 +271,19 @@ impl Shared {
             extension: extension
                 .map(|extension| extension.values)
                 .unwrap_or_default(),
+            resource_types,
         })
+    }
+
+    /// The resource types of every release, in the order of `ResourceType`.
+    pub(super) fn resource_types(&self) -> impl Iterator<Item = ResourceTypeOf<'_>> {
+        self.resource_types
+            .iter()
+            .map(|resource_type| ResourceTypeOf {
+                resource_type: &resource_type.resource_type,
+                rust_type_name: &resource_type.rust_type_name,
+                releases: resource_type.releases,
+            })
     }
 
     /// `Release`: the releases compared, oldest first. A release's number is
@@ -369,6 +418,9 @@ impl Shared {
             value_sets: BTreeMap<&'a str, ValueSet<'a>>,
             per_release: &'a BTreeMap<String, String>,
             extension_values: ExtensionValueTypes<'a>,
+            /// The resource types some release does not define, with the
+            /// releases that do.
+            resource_types: BTreeMap<&'a str, Vec<&'a str>>,
         }
 
         /// The types an extension's value can be: the shared ones, and for
@@ -414,12 +466,58 @@ impl Shared {
                     .map(|(release, values)| (release.as_str(), values.types.as_slice()))
                     .collect(),
             },
+            resource_types: self
+                .resource_types
+                .iter()
+                .map(|resource_type| {
+                    let releases: Vec<&str> = self
+                        .releases
+                        .iter()
+                        .enumerate()
+                        .filter(|(number, _)| resource_type.releases & (1 << number) != 0)
+                        .map(|(_, release)| release.as_str())
+                        .collect();
+
+                    (resource_type.resource_type.as_str(), releases)
+                })
+                .filter(|(_, releases)| releases.len() < self.releases.len())
+                .collect(),
         };
 
         serde_json::to_string_pretty(&manifest)
             .map(|json| json + "\n")
             .map_err(|e| e.to_string())
     }
+}
+
+/// The resource types of every release: the oldest release's in its order,
+/// then the ones each later release adds, each with the releases that define
+/// it. A release's own types keep their order among themselves, which is the
+/// order `ResourceType` compares in.
+fn every_resource_type(releases: &[Release]) -> Result<Vec<SharedResourceType>, String> {
+    if releases.len() > u8::BITS as usize {
+        return Err(format!(
+            "a resource type records at most {} releases",
+            u8::BITS
+        ));
+    }
+
+    let mut resource_types: IndexMap<&str, SharedResourceType> = IndexMap::new();
+
+    for (number, release) in releases.iter().enumerate() {
+        for (resource_type, rust_type_name) in &release.resources {
+            resource_types
+                .entry(rust_type_name)
+                .or_insert_with(|| SharedResourceType {
+                    resource_type: resource_type.clone(),
+                    rust_type_name: rust_type_name.clone(),
+                    releases: 0,
+                })
+                .releases |= 1 << number;
+        }
+    }
+
+    Ok(resource_types.into_values().collect())
 }
 
 /// `Extension` as the releases define it.
