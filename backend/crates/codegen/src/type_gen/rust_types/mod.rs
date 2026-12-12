@@ -6,7 +6,7 @@ mod data_types;
 pub mod shared;
 mod terminology;
 
-pub use shared::Shared;
+pub use shared::{Candidate, Shared};
 
 pub struct GeneratedTypes {
     pub terminology: TokenStream,

@@ -4,10 +4,19 @@
 //! `r4::generated::types::Coding` is this module's `Coding`.
 //!
 //! `generated/shared-types.json` lists what is shared, and why every other
-//! data type is not. A value set a shared type binds lists the codes of every
-//! version: see `ValueSetDef::ADDED` for the ones a later version added.
+//! data type is not.
 //!
-//! `Extension` is not shared, since the values it holds differ between
-//! versions. The shared types hold R4's.
+//! Two things about a shared type depend on the version of the resource it is
+//! in, and are read by that version while the resource is parsed (see
+//! [`generated::Release`]):
+//!
+//! - The value of an `Extension`. It is one of the shared types, or a type the
+//!   version defines its own way (`Dosage`, `Attachment`), held in the
+//!   version's variant: `ExtensionValueTypeChoice::R4`.
+//! - The codes a later version added to a value set a shared type binds,
+//!   which `ValueSetDef::ADDED` lists.
+//!
+//! Outside a resource there is no version, and only what every version has is
+//! read: a shared extension value, a code every version has.
 
 pub mod generated;

@@ -64,6 +64,12 @@ enum DeserializeComplexType {
 /// - `cardinality` - Defines validation cardinality constraints.
 /// - `reference` - Marks reference fields.
 /// - `fhir_resource_type` - Overrides the FHIR resource type name.
+/// - `fhir_release` - On a resource, the release it is parsed as: an
+///   expression that casts to the release's number,
+///   `#[fhir_release(Release::R4)]`. On a variant of a type choice, the
+///   release whose own values the variant holds: the variant's type is that
+///   release's type choice of them, boxed, and its keys are read only while
+///   that release is being parsed.
 #[proc_macro_derive(
     FHIRSerdeDeserialize,
     attributes(
@@ -86,7 +92,10 @@ enum DeserializeComplexType {
         reference,
 
         // if resourcetype doesn't correlate to struct name
-        fhir_resource_type
+        fhir_resource_type,
+
+        // The release a resource is parsed as, or a typechoice variant is of.
+        fhir_release
     )
 )]
 pub fn serde_deserialize(input: TokenStream) -> TokenStream {
@@ -140,6 +149,8 @@ pub fn serde_deserialize(input: TokenStream) -> TokenStream {
 /// - `cardinality` - Defines validation cardinality constraints.
 /// - `reference` - Marks reference fields.
 /// - `fhir_resource_type` - Overrides the FHIR resource type name.
+/// - `fhir_release` - On a variant of a type choice: the variant holds a
+///   release's own type choice, which writes its own key.
 #[proc_macro_derive(
     FHIRSerdeSerialize,
     attributes(
@@ -156,7 +167,10 @@ pub fn serde_deserialize(input: TokenStream) -> TokenStream {
         reference,
 
         // if resourcetype doesn't correlate to struct name
-        fhir_resource_type
+        fhir_resource_type,
+
+        // On a typechoice variant: it holds a release's own type choice.
+        fhir_release
     )
 )]
 pub fn serde_serialize(input: TokenStream) -> TokenStream {

@@ -1,5 +1,5 @@
 use super::Part;
-use super::shared::shared_module;
+use super::shared::{release_variant, shared_module};
 use crate::definitions::{CodeSystem, CodeSystemConcept, ResourceTypes, ValueSet, ValueSetInclude};
 use crate::documentation::{format_documentation, generate_doc_attributes};
 use crate::utilities::{RUST_KEYWORDS, generate::capitalize};
@@ -132,17 +132,17 @@ fn generate_const_variants(
         .iter()
         .enumerate()
         .filter_map(|(i, c)| {
-            let release = value_set.added.get(&c.code)?;
+            let release = format_ident!("{}", release_variant(value_set.added.get(&c.code)?));
             let index = u16::try_from(i).expect("too many code variants");
 
-            Some(quote! { (#index, #release) })
+            Some(quote! { (#index, Release::#release as u8) })
         })
         .collect::<Vec<_>>();
 
     let added = if added.is_empty() {
         quote! {}
     } else {
-        quote! { const ADDED: &[(u16, &str)] = &[#(#added),*]; }
+        quote! { const ADDED: &[(u16, u8)] = &[#(#added),*]; }
     };
 
     let type_name_snake_case = camelcase_to_snake_case(&terminology_enum_name_str).to_lowercase();
@@ -446,8 +446,8 @@ fn prebuilt_code_struct() -> TokenStream {
             /// the codes of every release.
             const CODES: &[&str];
             /// The codes the oldest release lacks: the index in `CODES`, and the
-            /// first release that has the code.
-            const ADDED: &[(u16, &str)] = &[];
+            /// number of the first release that has the code.
+            const ADDED: &[(u16, u8)] = &[];
         }
 
         pub struct BoundCode<VS: ValueSetDef> {
@@ -484,7 +484,8 @@ fn prebuilt_code_impl() -> TokenStream {
 
             /// The code `s`, if every release has it. Nothing here knows
             /// which release the value is for, so a code a later release
-            /// added is refused.
+            /// added is refused. Parsing a resource knows, and reads the
+            /// codes of the resource's release.
             #[must_use]
             pub fn new(s: &str) -> Option<Self> {
                 VS::CODES
@@ -495,10 +496,10 @@ fn prebuilt_code_impl() -> TokenStream {
                     .map(Self::from_index)
             }
 
-            /// The first release that has the code, when the oldest release
-            /// lacks it.
+            /// The number of the first release that has the code, when the
+            /// oldest release lacks it.
             #[must_use]
-            pub fn added_in(&self) -> Option<&'static str> {
+            pub fn added_in_release(&self) -> Option<u8> {
                 let code = self.code?;
 
                 VS::ADDED
@@ -709,7 +710,7 @@ fn prebuilt_code_serde() -> TokenStream {
         // Non-generic over VS — monomorphizes per Deserializer, i.e. ~once.
         fn parse_code<E: serde::de::Error>(
             codes: &[&str],
-            added: &[(u16, &str)],
+            added: &[(u16, u8)],
             url: &str,
             s: &str,
         ) -> Result<u16, E> {
@@ -718,9 +719,16 @@ fn prebuilt_code_serde() -> TokenStream {
                 .binary_search(&s)
                 .ok()
                 .and_then(|i| u16::try_from(i).ok())
-                // Parsing does not know the release, so only the codes every
-                // release has are valid.
-                .filter(|i| added.iter().all(|(added, _)| added != i))
+                // A code a later release added is valid in a resource of that
+                // release or a newer one. Outside a resource only the codes
+                // every release has are.
+                .filter(|i| {
+                    added.iter().all(|(added, since)| {
+                        added != i
+                            || haste_fhir_serialization_json::release::current()
+                                .is_some_and(|release| release >= *since)
+                    })
+                })
                 .ok_or_else(|| {
                     E::custom(format_args!("'{s}' is not a valid code in ValueSet {url}"))
                 })
@@ -833,10 +841,26 @@ pub(super) fn generate(
                 bound.iter().collect(),
             )
         }
-        Part::Shared(shared) => (
-            prebuilt_code(&quote! { super::types }),
-            shared.value_sets.iter().collect(),
-        ),
+        Part::Shared(shared) => {
+            let prebuilt = prebuilt_code(&quote! { super::types });
+
+            (
+                quote! {
+                    use super::Release;
+                    #prebuilt
+
+                    impl<VS: ValueSetDef> BoundCode<VS> {
+                        /// The first release that has the code, when the
+                        /// oldest release lacks it.
+                        #[must_use]
+                        pub fn added_in(&self) -> Option<Release> {
+                            self.added_in_release().and_then(Release::from_number)
+                        }
+                    }
+                },
+                shared.value_sets.iter().collect(),
+            )
+        }
         Part::Release(shared) => {
             let module = shared_module();
             let names = shared
@@ -1105,7 +1129,7 @@ mod tests {
         let generated = bound_code_type("quantity-comparator", codes.clone(), &[("ad", "r5")]);
 
         assert!(
-            generated.contains(r#"const ADDED : & [(u16 , & str)] = & [(1u16 , "r5")]"#),
+            generated.contains("const ADDED : & [(u16 , u8)] = & [(1u16 , Release :: R5 as u8)]"),
             "{generated}"
         );
         assert!(generated.contains("Not in releases before `r5`."));

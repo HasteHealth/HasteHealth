@@ -303,7 +303,13 @@ pub fn typechoice_serialization(input: DeriveInput) -> TokenStream {
                 let is_primitive = is_attribute_present(&v.attrs, "primitive");
                 let variant_name_str = typechoice_name.clone() + &variant_name_str;
 
-                if is_primitive {
+                // A release's own values are a type choice themselves, which
+                // writes its own key.
+                if is_attribute_present(&v.attrs, "fhir_release") {
+                    quote! {
+                        #name::#variant_name(value) => value.serialize_as_field(field_name, serializer)?,
+                    }
+                } else if is_primitive {
                     quote! {
                         #name::#variant_name(value) => value.serialize_as_field(#variant_name_str, serializer)?,
                     }
@@ -334,7 +340,7 @@ pub fn typechoice_serialization(input: DeriveInput) -> TokenStream {
                 }
 
                 impl #name {
-                    fn serialize_as_field<M: serde::ser::SerializeMap>(&self, field_name: &str, serializer: &mut M) -> Result<(), M::Error> {
+                    pub fn serialize_as_field<M: serde::ser::SerializeMap>(&self, field_name: &str, serializer: &mut M) -> Result<(), M::Error> {
                         match self {
                             #(#serialize_field_variants)*
                         }

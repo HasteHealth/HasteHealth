@@ -5,7 +5,10 @@ use std::any::TypeId;
 
 use haste_fhir_model::r4::generated as r4;
 use haste_fhir_model::shared::generated as shared;
+use haste_reflect::MetaValue;
+use shared::Release;
 use shared::terminology::{AddressUse, BoundCode, EventTiming, QuantityComparator, ValueSetDef};
+use shared::types::{Extension, ExtensionValueTypeChoice};
 
 #[test]
 fn a_version_path_and_the_shared_path_name_one_type() {
@@ -26,7 +29,7 @@ fn a_version_path_and_the_shared_path_name_one_type() {
         TypeId::of::<r4::terminology::BoundCode<r4::terminology::AddressUse>>(),
         TypeId::of::<BoundCode<AddressUse>>()
     );
-    // `Extension` is R4's, which the shared types hold.
+    // `Extension` is shared, whatever release its value is of.
     assert_eq!(
         TypeId::of::<r4::types::Extension>(),
         TypeId::of::<shared::types::Extension>()
@@ -47,35 +50,171 @@ fn a_shared_type_reads_and_writes_as_before() {
 }
 
 /// R5 adds `ad` to quantity-comparator and `IMD` to event-timing. The shared
-/// code types list them, and nothing that reads a code accepts them yet.
+/// code types list them, and a code is read when the release being parsed has
+/// it.
 #[test]
-fn a_code_a_later_version_added_is_listed_and_not_read() {
+fn a_code_a_later_release_added_is_read_in_that_release_only() {
+    const AD: &str = r#"{"value":2.5,"comparator":"ad"}"#;
+
     assert_eq!(QuantityComparator::CODES, ["<", "<=", ">", ">=", "ad"]);
-    assert_eq!(QuantityComparator::ADDED, [(4, "r5")]);
+    assert_eq!(QuantityComparator::ADDED, [(4, Release::R5 as u8)]);
     assert!(AddressUse::ADDED.is_empty());
 
-    let error = serde_json::from_str::<r4::types::Quantity>(r#"{"value":5,"comparator":"ad"}"#)
-        .unwrap_err();
+    // Outside a resource there is no release, and only the codes every
+    // release has are read.
+    let refused = |json: &str| {
+        let error = serde_json::from_str::<r4::types::Quantity>(json).unwrap_err();
+        assert!(
+            error.to_string().contains("'ad' is not a valid code"),
+            "{error}"
+        );
+    };
+    refused(AD);
+    assert!(BoundCode::<QuantityComparator>::new("ad").is_none());
+    assert!(BoundCode::<EventTiming>::new("IMD").is_none());
+
+    // R4 does not have it, in a resource or parsed as R4 on its own.
+    let observation = format!(
+        r#"{{"resourceType":"Observation","status":"final","code":{{}},"valueQuantity":{AD}}}"#
+    );
+    let error = serde_json::from_str::<r4::resources::Observation>(&observation).unwrap_err();
     assert!(
         error.to_string().contains("'ad' is not a valid code"),
         "{error}"
     );
-    assert!(BoundCode::<QuantityComparator>::new("ad").is_none());
-    assert!(BoundCode::<EventTiming>::new("IMD").is_none());
+    {
+        let _r4 = Release::R4.enter();
+        refused(AD);
+    }
 
-    // The codes every version has are read as before.
+    // R5 has it.
+    {
+        let _r5 = Release::R5.enter();
+        let quantity = serde_json::from_str::<r4::types::Quantity>(AD).unwrap();
+        assert_eq!(quantity.comparator, Some(QuantityComparator::ad()));
+    }
+    refused(AD);
+
+    // The codes every release has are read as before.
     for code in ["<", "<=", ">", ">="] {
         let read = BoundCode::<QuantityComparator>::new(code).unwrap();
         assert_eq!(read.as_str(), Some(code));
         assert_eq!(read.added_in(), None);
     }
+
+    assert_eq!(QuantityComparator::ad().added_in(), Some(Release::R5));
+    assert_eq!(EventTiming::imd().added_in(), Some(Release::R5));
+}
+
+const DOSAGE: &str = r#"{"url":"http://example.org/dose","valueDosage":{"text":"one a day"}}"#;
+
+fn patient_with(extension: &str) -> String {
+    format!(r#"{{"resourceType":"Patient","extension":[{extension}]}}"#)
+}
+
+/// `Dosage` differs between releases, so a `valueDosage` is R4's `Dosage` in
+/// an R4 resource, and that is the only place it is read.
+#[test]
+fn an_extension_holds_a_value_of_the_resources_release() {
+    let json = patient_with(DOSAGE);
+
+    let patient: r4::resources::Patient = serde_json::from_str(&json).unwrap();
+
+    let extension = &patient.extension.as_ref().unwrap()[0];
+    let Some(ExtensionValueTypeChoice::R4(value)) = &extension.value else {
+        panic!("a value of R4's own: {:?}", extension.value);
+    };
+    let r4::types::ExtensionValue::Dosage(dosage) = value.as_ref() else {
+        panic!("a Dosage: {value:?}");
+    };
     assert_eq!(
-        BoundCode::<EventTiming>::new("WAKE").unwrap().as_str(),
-        Some("WAKE")
+        dosage.text.as_ref().and_then(|text| text.value.as_deref()),
+        Some("one a day")
     );
 
-    // Its constructor names it, with the version it is from.
-    assert_eq!(QuantityComparator::ad().as_str(), Some("ad"));
-    assert_eq!(QuantityComparator::ad().added_in(), Some("r5"));
-    assert_eq!(EventTiming::imd().added_in(), Some("r5"));
+    // It is written under the same key.
+    assert_eq!(serde_json::to_string(&patient).unwrap(), json);
+
+    // Read through `Resource`, the release is the resource's as well.
+    let resource: r4::resources::Resource = serde_json::from_str(&json).unwrap();
+    assert_eq!(serde_json::to_string(&resource).unwrap(), json);
+
+    // The release is left when the resource has been read.
+    assert_eq!(Release::current(), None);
+}
+
+#[test]
+fn an_extension_outside_a_resource_holds_shared_values_only() {
+    let shared: Extension =
+        serde_json::from_str(r#"{"url":"http://example.org/note","valueString":"a"}"#).unwrap();
+    assert!(matches!(
+        shared.value,
+        Some(ExtensionValueTypeChoice::String(_))
+    ));
+
+    let error = serde_json::from_str::<Extension>(DOSAGE).unwrap_err();
+    assert!(
+        error
+            .to_string()
+            .contains("'valueDosage' is not a value of the FHIR release being read"),
+        "{error}"
+    );
+
+    // Parsed as R4 it is R4's. No R5 model is generated yet, so R5 has no
+    // values of its own to read it as.
+    {
+        let _r4 = Release::R4.enter();
+        assert!(serde_json::from_str::<Extension>(DOSAGE).is_ok());
+    }
+    {
+        let _r5 = Release::R5.enter();
+        assert!(serde_json::from_str::<Extension>(DOSAGE).is_err());
+    }
+}
+
+/// A resource inside another is read as its own release, and leaves the
+/// release of its container in place for what follows it.
+#[test]
+fn a_contained_resource_leaves_its_containers_release() {
+    let json = format!(
+        r#"{{"resourceType":"Patient","contained":[{}],"extension":[{DOSAGE}]}}"#,
+        patient_with(DOSAGE)
+    );
+
+    let patient: r4::resources::Patient = serde_json::from_str(&json).unwrap();
+
+    assert_eq!(serde_json::to_string(&patient).unwrap(), json);
+}
+
+/// What holds the value is not seen through reflection: the value answers as
+/// the type it is.
+#[test]
+fn a_release_value_is_reflected_as_the_value_it_holds() {
+    let patient: r4::resources::Patient = serde_json::from_str(&patient_with(DOSAGE)).unwrap();
+
+    let value = patient.extension.as_ref().unwrap()[0]
+        .get_field("value")
+        .unwrap();
+
+    assert_eq!(value.fhir_type(), "Dosage");
+    assert!(value.as_any().is::<r4::types::Dosage>());
+    assert!(value.get_field("text").is_some());
+}
+
+/// A primitive value takes its id and extensions from `_value<Type>`, which
+/// can be all there is of it.
+#[test]
+fn a_shared_primitive_value_keeps_its_element() {
+    for json in [
+        r#"{"url":"http://example.org/note","valueString":"a","_valueString":{"id":"n"}}"#,
+        r#"{"url":"http://example.org/note","_valueString":{"id":"n"}}"#,
+    ] {
+        let extension: Extension = serde_json::from_str(json).unwrap();
+
+        let Some(ExtensionValueTypeChoice::String(value)) = &extension.value else {
+            panic!("a string: {:?}", extension.value);
+        };
+        assert_eq!(value.id.as_deref(), Some("n"));
+        assert_eq!(serde_json::to_string(&extension).unwrap(), json);
+    }
 }

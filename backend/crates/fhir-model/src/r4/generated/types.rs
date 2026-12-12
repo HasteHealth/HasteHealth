@@ -4,12 +4,12 @@ use self::super::resources::Resource;
 use self::super::terminology;
 pub use crate::shared::generated::types::{
     Address, Age, BackboneElement, CodeableConcept, Coding, ContactDetail, ContactPoint,
-    Contributor, Count, Distance, Duration, Element, FHIRBase64Binary, FHIRBoolean, FHIRCanonical,
-    FHIRCode, FHIRDate, FHIRDateTime, FHIRDecimal, FHIRId, FHIRInstant, FHIRInteger, FHIRMarkdown,
-    FHIROid, FHIRPositiveInt, FHIRString, FHIRTime, FHIRUnsignedInt, FHIRUri, FHIRUrl, FHIRUuid,
-    FHIRXhtml, HumanName, Identifier, Meta, Money, Narrative, Period, Quantity, Range, Ratio,
-    Reference, Timing, TimingRepeat, TimingRepeatBoundsTypeChoice, UsageContext,
-    UsageContextValueTypeChoice,
+    Contributor, Count, Distance, Duration, Element, Extension, ExtensionValueTypeChoice,
+    FHIRBase64Binary, FHIRBoolean, FHIRCanonical, FHIRCode, FHIRDate, FHIRDateTime, FHIRDecimal,
+    FHIRId, FHIRInstant, FHIRInteger, FHIRMarkdown, FHIROid, FHIRPositiveInt, FHIRString, FHIRTime,
+    FHIRUnsignedInt, FHIRUri, FHIRUrl, FHIRUuid, FHIRXhtml, HumanName, Identifier, Meta, Money,
+    Narrative, Period, Quantity, Range, Ratio, Reference, Timing, TimingRepeat,
+    TimingRepeatBoundsTypeChoice, UsageContext, UsageContextValueTypeChoice,
 };
 use haste_fhir_serialization_json;
 use haste_reflect::{MetaValue, derive::Reflect};
@@ -1414,118 +1414,6 @@ pub struct Expression {
     Clone,
     Reflect,
     Debug,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_serialize_type = "typechoice"]
-#[type_choice_field_name = "value"]
-pub enum ExtensionValueTypeChoice {
-    #[primitive]
-    Base64Binary(Box<FHIRBase64Binary>),
-    #[primitive]
-    Boolean(Box<FHIRBoolean>),
-    #[primitive]
-    Canonical(Box<FHIRCanonical>),
-    #[primitive]
-    Code(Box<FHIRCode>),
-    #[primitive]
-    Date(Box<FHIRDate>),
-    #[primitive]
-    DateTime(Box<FHIRDateTime>),
-    #[primitive]
-    Decimal(Box<FHIRDecimal>),
-    #[primitive]
-    Id(Box<FHIRId>),
-    #[primitive]
-    Instant(Box<FHIRInstant>),
-    #[primitive]
-    Integer(Box<FHIRInteger>),
-    #[primitive]
-    Markdown(Box<FHIRMarkdown>),
-    #[primitive]
-    Oid(Box<FHIROid>),
-    #[primitive]
-    PositiveInt(Box<FHIRPositiveInt>),
-    #[primitive]
-    String(Box<FHIRString>),
-    #[primitive]
-    Time(Box<FHIRTime>),
-    #[primitive]
-    UnsignedInt(Box<FHIRUnsignedInt>),
-    #[primitive]
-    Uri(Box<FHIRUri>),
-    #[primitive]
-    Url(Box<FHIRUrl>),
-    #[primitive]
-    Uuid(Box<FHIRUuid>),
-    Address(Box<Address>),
-    Age(Box<Age>),
-    Annotation(Box<Annotation>),
-    Attachment(Box<Attachment>),
-    CodeableConcept(Box<CodeableConcept>),
-    Coding(Box<Coding>),
-    ContactPoint(Box<ContactPoint>),
-    Count(Box<Count>),
-    Distance(Box<Distance>),
-    Duration(Box<Duration>),
-    HumanName(Box<HumanName>),
-    Identifier(Box<Identifier>),
-    Money(Box<Money>),
-    Period(Box<Period>),
-    Quantity(Box<Quantity>),
-    Range(Box<Range>),
-    Ratio(Box<Ratio>),
-    Reference(Box<Reference>),
-    SampledData(Box<SampledData>),
-    Signature(Box<Signature>),
-    Timing(Box<Timing>),
-    ContactDetail(Box<ContactDetail>),
-    Contributor(Box<Contributor>),
-    DataRequirement(Box<DataRequirement>),
-    Expression(Box<Expression>),
-    ParameterDefinition(Box<ParameterDefinition>),
-    RelatedArtifact(Box<RelatedArtifact>),
-    TriggerDefinition(Box<TriggerDefinition>),
-    UsageContext(Box<UsageContext>),
-    Dosage(Box<Dosage>),
-    Meta(Box<Meta>),
-}
-impl Default for ExtensionValueTypeChoice {
-    fn default() -> Self {
-        ExtensionValueTypeChoice::Base64Binary(Box::default())
-    }
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "Extension"]
-#[fhir_serialize_type = "complex"]
-#[doc = "Optional Extension Element - found in all resources."]
-pub struct Extension {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "Source of the definition for the extension code - a logical name or a URL."]
-    pub url: String,
-    # [type_choice_variants (complex = ["valueAddress" , "valueAge" , "valueAnnotation" , "valueAttachment" , "valueCodeableConcept" , "valueCoding" , "valueContactPoint" , "valueCount" , "valueDistance" , "valueDuration" , "valueHumanName" , "valueIdentifier" , "valueMoney" , "valuePeriod" , "valueQuantity" , "valueRange" , "valueRatio" , "valueReference" , "valueSampledData" , "valueSignature" , "valueTiming" , "valueContactDetail" , "valueContributor" , "valueDataRequirement" , "valueExpression" , "valueParameterDefinition" , "valueRelatedArtifact" , "valueTriggerDefinition" , "valueUsageContext" , "valueDosage" , "valueMeta"] , primitive = ["valueBase64Binary" , "valueBoolean" , "valueCanonical" , "valueCode" , "valueDate" , "valueDateTime" , "valueDecimal" , "valueId" , "valueInstant" , "valueInteger" , "valueMarkdown" , "valueOid" , "valuePositiveInt" , "valueString" , "valueTime" , "valueUnsignedInt" , "valueUri" , "valueUrl" , "valueUuid"])]
-    #[doc = "Value of extension - must be one of a constrained set of the data types (see"]
-    #[doc = "[`Extensibility`](extensibility.html) for a list)."]
-    pub value: Option<ExtensionValueTypeChoice>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
     Default,
     haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
     haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
@@ -2214,4 +2102,30 @@ pub struct MetadataResource {
     pub useContext: Option<Vec<UsageContext>>,
     #[doc = "A legal or geographic region in which the metadata resource is intended to be used."]
     pub jurisdiction: Option<Vec<CodeableConcept>>,
+}
+#[derive(
+    Clone,
+    Reflect,
+    Debug,
+    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
+    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
+)]
+#[fhir_serialize_type = "typechoice"]
+#[type_choice_field_name = "value"]
+pub enum ExtensionValue {
+    Annotation(Box<Annotation>),
+    Attachment(Box<Attachment>),
+    SampledData(Box<SampledData>),
+    Signature(Box<Signature>),
+    DataRequirement(Box<DataRequirement>),
+    Expression(Box<Expression>),
+    ParameterDefinition(Box<ParameterDefinition>),
+    RelatedArtifact(Box<RelatedArtifact>),
+    TriggerDefinition(Box<TriggerDefinition>),
+    Dosage(Box<Dosage>),
+}
+impl Default for ExtensionValue {
+    fn default() -> Self {
+        ExtensionValue::Annotation(Box::default())
+    }
 }
