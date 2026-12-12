@@ -367,6 +367,31 @@
                     }
                 }
             ]
+        },
+        {
+            "id": "11-tenant-type",
+            "name": "A search of a type read from the tenant's system project returns only the visible rows",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "search"
+                        },
+                        "params": "_total=accurate",
+                        "encodeRequestUrl": false,
+                        "resource": "User"
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "No User is returned: the constraint leaves none visible",
+                        "expression": "Bundle.entry.empty() and Bundle.total = 0",
+                        "value": "true",
+                        "warningOnly": false
+                    }
+                }
+            ]
         }
     ]
 }
