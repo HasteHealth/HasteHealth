@@ -49,8 +49,14 @@ fn patient(telecoms: usize) -> Patient {
 static EXPRESSIONS: &[(&str, &str)] = &[
     ("path", "Patient.name.given"),
     ("where_eq", "Patient.telecom.where(system='phone')"),
-    ("where_eq_value", "Patient.telecom.where(system='phone').value"),
-    ("exists_ne", "Patient.deceased.exists() and Patient.deceased != false"),
+    (
+        "where_eq_value",
+        "Patient.telecom.where(system='phone').value",
+    ),
+    (
+        "exists_ne",
+        "Patient.deceased.exists() and Patient.deceased != false",
+    ),
     ("descendants", "Patient.descendants()"),
     ("select", "Patient.telecom.select(value)"),
     ("arith", "1 + 2 * (3 - 4) / 5"),
