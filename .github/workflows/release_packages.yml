@@ -13,6 +13,10 @@ on:
         required: true
         type: string
 
+# The jobs read the repository; one that needs more says so itself.
+permissions:
+  contents: read
+
 jobs:
   # Release unpublished packages.
   crate-io-release:

@@ -10,6 +10,10 @@ on:
     - cron: "0 12 * * *"
   workflow_dispatch: {}
 
+# The jobs read the repository; one that needs more says so itself.
+permissions:
+  contents: read
+
 jobs:
   server:
     runs-on: ubuntu-latest
