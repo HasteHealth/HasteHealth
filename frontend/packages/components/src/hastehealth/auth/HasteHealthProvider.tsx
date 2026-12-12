@@ -10,7 +10,12 @@ import HasteHealthContext, {
   InitialContext,
 } from "./HasteHealthContext";
 import { OIDC_WELL_KNOWN, HasteHealthReducer } from "./reducer";
-import { generateRandomString, hasAuthQueryParams, sha256 } from "./utilities";
+import {
+  callbackError,
+  generateRandomString,
+  hasAuthQueryParams,
+  sha256,
+} from "./utilities";
 
 const CODE_CHALLENGE_METHOD = "S256";
 const state_key = (client_id: string) => `haste-health_state_${client_id}`;
@@ -312,11 +317,7 @@ export function HasteHealthProvider({
             window.history.replaceState(null, "", location.pathname);
             dispatch({
               type: "ON_ERROR",
-              error: parameters.error,
-              error_description:
-                parameters.error_description ?? "Authentication failed",
-              error_uri: parameters.error_uri,
-              state: parameters.state,
+              ...callbackError(parameters, readSession(state_key(clientId))),
             });
             console.error("Failed to authenticate:", parameters.error);
             return;
