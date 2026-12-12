@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797104099786,
+  "lastUpdate": 1797104700154,
   "repoUrl": "https://github.com/HasteHealth/HasteHealth",
   "entries": {
     "Coverage": [
@@ -1920,6 +1920,36 @@ window.BENCHMARK_DATA = {
             "value": 50.1,
             "unit": "%",
             "extra": "39891 of 79685 lines"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "ralph@haste.health",
+            "name": "RP",
+            "username": "confused-moniker"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "0d430d19d008353144ec0aa4652f8fae8a532aa8",
+          "message": "Package release: the npm job runs in the production environment (#1652)",
+          "timestamp": "2026-12-12T12:44:29-06:00",
+          "tree_id": "56f0c36bb3d70ad73cd66bdedf1e09c25bdec264",
+          "url": "https://github.com/HasteHealth/HasteHealth/commit/0d430d19d008353144ec0aa4652f8fae8a532aa8"
+        },
+        "date": 1797104698128,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "Unit test line coverage",
+            "value": 50.1,
+            "unit": "%",
+            "extra": "39898 of 79685 lines"
           }
         ]
       }
