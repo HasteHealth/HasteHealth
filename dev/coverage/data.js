@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797098626924,
+  "lastUpdate": 1797098829229,
   "repoUrl": "https://github.com/HasteHealth/HasteHealth",
   "entries": {
     "Coverage": [
@@ -1770,6 +1770,36 @@ window.BENCHMARK_DATA = {
             "value": 49.6,
             "unit": "%",
             "extra": "39442 of 79581 lines"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "ralph@haste.health",
+            "name": "RP",
+            "username": "confused-moniker"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "7bf63b839d89ee1fda26de074ae12a3a30eb5375",
+          "message": "MCP: a tool that runs its author's code carries no read-only hint (#1645)",
+          "timestamp": "2026-12-12T11:50:00-06:00",
+          "tree_id": "e3b1f7b3716a65450c7ef41bb6e78228d4aaec5b",
+          "url": "https://github.com/HasteHealth/HasteHealth/commit/7bf63b839d89ee1fda26de074ae12a3a30eb5375"
+        },
+        "date": 1797098827804,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "Unit test line coverage",
+            "value": 49.7,
+            "unit": "%",
+            "extra": "39601 of 79620 lines"
           }
         ]
       }
