@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797104907608,
+  "lastUpdate": 1797105608216,
   "repoUrl": "https://github.com/HasteHealth/HasteHealth",
   "entries": {
     "Coverage": [
@@ -2100,6 +2100,36 @@ window.BENCHMARK_DATA = {
             "value": 50.1,
             "unit": "%",
             "extra": "39889 of 79685 lines"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "ralph@haste.health",
+            "name": "RP",
+            "username": "confused-moniker"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "bbe0ffd4dcc3d4083a0f162ed730b7dd5ec05cc3",
+          "message": "[Performance] fhirpath: member steps, children() and descendants() build a Vec per field value instead of using flatten_into (#1658)",
+          "timestamp": "2026-12-12T13:36:35-06:00",
+          "tree_id": "2f1d6ad635792190520699e96a29c2c99312d751",
+          "url": "https://github.com/HasteHealth/HasteHealth/commit/bbe0ffd4dcc3d4083a0f162ed730b7dd5ec05cc3"
+        },
+        "date": 1797105606253,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "Unit test line coverage",
+            "value": 50.1,
+            "unit": "%",
+            "extra": "39887 of 79677 lines"
           }
         ]
       }
