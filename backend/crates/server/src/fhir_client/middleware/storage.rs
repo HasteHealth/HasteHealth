@@ -782,7 +782,9 @@ impl<B: Backend> Handler<B> for Storage {
                                 writable_once_stored(&ctx, &mut update_request.resource, Some(&id))
                                     .await?;
 
-                                Ok(FHIRResponse::Update(FHIRUpdateResponse {
+                                // Update as create, answered as the instance
+                                // update answers it: the resource is new.
+                                Ok(FHIRResponse::Create(FHIRCreateResponse {
                                     resource: FHIRRepository::update(
                                         state.repo.as_ref(),
                                         &ctx.tenant,
