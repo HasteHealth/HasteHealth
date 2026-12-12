@@ -4169,11 +4169,11 @@ export interface AccessPolicyV2AttributeOperation {
   /** 
    * The operation to retrieve the attribute.
    */
-  path?: Expression;
+  path?: AccessPolicyV2RuleTargetExpression;
   /** 
    * The operation to retrieve the attribute.
    */
-  params?: Expression;
+  params?: AccessPolicyV2RuleTargetExpression;
 }
 export interface AccessPolicyV2Attribute {
   /** 
@@ -4189,17 +4189,59 @@ export interface AccessPolicyV2Attribute {
    */
   operation?: AccessPolicyV2AttributeOperation;
 }
+export interface AccessPolicyV2RuleTargetExpression {
+  /** 
+   * What the expression is for, in natural language.
+   */
+  description?: string;
+  /** 
+   * What the expression is for, in natural language.
+   */
+  _description?: Element
+  /** 
+   * A short name the expression can be referred to by.
+   */
+  name?: id;
+  /** 
+   * A short name the expression can be referred to by.
+   */
+  _name?: Element
+  /** 
+   * The language of the expression: text/fhirpath or application/x-fhir-query.
+   */
+  language: code;
+  /** 
+   * The language of the expression: text/fhirpath or application/x-fhir-query.
+   */
+  _language?: Element
+  /** 
+   * The expression, in the syntax of its language.
+   */
+  expression?: string;
+  /** 
+   * The expression, in the syntax of its language.
+   */
+  _expression?: Element
+  /** 
+   * A URI the expression is defined at.
+   */
+  reference?: uri;
+  /** 
+   * A URI the expression is defined at.
+   */
+  _reference?: Element
+}
 export interface AccessPolicyV2RuleTarget {
   /** 
    * Determine whether to evaluate the rule.
    */
-  expression: Expression;
+  expression: AccessPolicyV2RuleTargetExpression;
 }
 export interface AccessPolicyV2RuleCondition {
   /** 
    * Condition expression to evaluate determining whether pass/deny.
    */
-  expression: Expression;
+  expression: AccessPolicyV2RuleTargetExpression;
 }
 export interface AccessPolicyV2Rule {
   /** 

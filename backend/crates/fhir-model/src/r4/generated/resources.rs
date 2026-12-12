@@ -22,9 +22,9 @@ pub struct AccessPolicyV2AttributeOperation {
     #[doc = "The operation to retrieve the attribute."]
     pub type_: terminology::BoundCode<terminology::AccessPolicyAttributeOperationTypes>,
     #[doc = "The operation to retrieve the attribute."]
-    pub path: Option<Box<Expression>>,
+    pub path: Option<AccessPolicyV2RuleTargetExpression>,
     #[doc = "The operation to retrieve the attribute."]
-    pub params: Option<Box<Expression>>,
+    pub params: Option<AccessPolicyV2RuleTargetExpression>,
 }
 #[derive(
     Clone,
@@ -54,10 +54,38 @@ pub struct AccessPolicyV2Attribute {
 )]
 #[fhir_type = "BackboneElement"]
 #[fhir_serialize_type = "complex"]
+#[doc = "`AccessPolicyV2.rule.target.expression`"]
+pub struct AccessPolicyV2RuleTargetExpression {
+    #[primitive]
+    #[doc = "What the expression is for, in natural language."]
+    pub description: Option<Box<FHIRString>>,
+    #[primitive]
+    #[doc = "A short name the expression can be referred to by."]
+    pub name: Option<Box<FHIRId>>,
+    #[primitive]
+    #[doc = "The language of the expression: text/fhirpath or application/x-fhir-query."]
+    pub language: Box<FHIRCode>,
+    #[primitive]
+    #[doc = "The expression, in the syntax of its language."]
+    pub expression: Option<Box<FHIRString>>,
+    #[primitive]
+    #[doc = "A URI the expression is defined at."]
+    pub reference: Option<Box<FHIRUri>>,
+}
+#[derive(
+    Clone,
+    Reflect,
+    Debug,
+    Default,
+    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
+    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
+)]
+#[fhir_type = "BackboneElement"]
+#[fhir_serialize_type = "complex"]
 #[doc = "`AccessPolicyV2.rule.target`"]
 pub struct AccessPolicyV2RuleTarget {
     #[doc = "`AccessPolicyV2.rule.target.expression`"]
-    pub expression: Box<Expression>,
+    pub expression: AccessPolicyV2RuleTargetExpression,
 }
 #[derive(
     Clone,
@@ -72,7 +100,7 @@ pub struct AccessPolicyV2RuleTarget {
 #[doc = "`AccessPolicyV2.rule.condition`"]
 pub struct AccessPolicyV2RuleCondition {
     #[doc = "`AccessPolicyV2.rule.condition.expression`"]
-    pub expression: Box<Expression>,
+    pub expression: AccessPolicyV2RuleTargetExpression,
 }
 #[derive(
     Clone,

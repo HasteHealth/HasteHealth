@@ -50,8 +50,11 @@ use haste_fhir_model::r4::generated::{
         AccessPolicyv2Engine, Accesspolicyv3attributescope, Accesspolicyv3combining,
         Accesspolicyv3rulekind, Accesspolicyv3ruletype, BoundCode, IssueType,
     },
-    types::{Expression, FHIRCode, FHIRId, FHIRString},
+    types::{FHIRCode, FHIRId, FHIRString},
 };
+// AccessPolicyV2's own expression element. It reads as FHIR's `Expression`
+// does, and is the same in every FHIR version, which that type is not.
+use haste_fhir_model::r4::generated::resources::AccessPolicyV2RuleTargetExpression as Expression;
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhirpath::external_constants;
 use haste_x_fhir_query::{ReadTemplate, SearchTemplate};
@@ -215,17 +218,17 @@ impl<'p> Attribute<'p> {
         let read = *type_ == AccessPolicyAttributeOperationTypes::read();
 
         let (resource_type, parameters) = if read {
-            let parameters = match written(operation.path.as_deref(), &target_path)? {
+            let parameters = match written(operation.path.as_ref(), &target_path)? {
                 Written::FhirPath(target) => format!("{{{{{}}}}}", rewrite.expression(target)),
                 Written::Query(target) => rewrite.query(target),
             };
             (None, parameters)
         } else if *type_ == AccessPolicyAttributeOperationTypes::search_type() {
-            let resource_type = search_type(operation.path.as_deref(), &target_path)?;
-            let parameters = search(operation.params.as_deref(), &params_path, rewrite)?;
+            let resource_type = search_type(operation.path.as_ref(), &target_path)?;
+            let parameters = search(operation.params.as_ref(), &params_path, rewrite)?;
             (Some(resource_type), parameters)
         } else if *type_ == AccessPolicyAttributeOperationTypes::search_system() {
-            let parameters = search(operation.params.as_deref(), &params_path, rewrite)?;
+            let parameters = search(operation.params.as_ref(), &params_path, rewrite)?;
             (None, parameters)
         } else {
             return Err(invalid(

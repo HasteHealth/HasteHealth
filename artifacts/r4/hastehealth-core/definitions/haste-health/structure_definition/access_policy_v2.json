@@ -193,11 +193,7 @@
                 "short": "The operation to retrieve the attribute.",
                 "min": 0,
                 "max": "1",
-                "type": [
-                    {
-                        "code": "Expression"
-                    }
-                ]
+                "contentReference": "#AccessPolicyV2.rule.target.expression"
             },
             {
                 "id": "AccessPolicyV2.attribute.operation.params",
@@ -206,11 +202,7 @@
                 "short": "The operation to retrieve the attribute.",
                 "min": 0,
                 "max": "1",
-                "type": [
-                    {
-                        "code": "Expression"
-                    }
-                ]
+                "contentReference": "#AccessPolicyV2.rule.target.expression"
             },
             {
                 "id": "AccessPolicyV2.rule",
@@ -304,7 +296,72 @@
                 "max": "1",
                 "type": [
                     {
-                        "code": "Expression"
+                        "code": "BackboneElement"
+                    }
+                ]
+            },
+            {
+                "id": "AccessPolicyV2.rule.target.expression.description",
+                "path": "AccessPolicyV2.rule.target.expression.description",
+                "definition": "What the expression is for, in natural language.",
+                "short": "What the expression is for, in natural language.",
+                "min": 0,
+                "max": "1",
+                "type": [
+                    {
+                        "code": "string"
+                    }
+                ]
+            },
+            {
+                "id": "AccessPolicyV2.rule.target.expression.name",
+                "path": "AccessPolicyV2.rule.target.expression.name",
+                "definition": "A short name the expression can be referred to by.",
+                "short": "A short name the expression can be referred to by.",
+                "min": 0,
+                "max": "1",
+                "type": [
+                    {
+                        "code": "id"
+                    }
+                ]
+            },
+            {
+                "id": "AccessPolicyV2.rule.target.expression.language",
+                "path": "AccessPolicyV2.rule.target.expression.language",
+                "definition": "The language of the expression: text/fhirpath or application/x-fhir-query.",
+                "short": "The language of the expression: text/fhirpath or application/x-fhir-query.",
+                "min": 1,
+                "max": "1",
+                "type": [
+                    {
+                        "code": "code"
+                    }
+                ]
+            },
+            {
+                "id": "AccessPolicyV2.rule.target.expression.expression",
+                "path": "AccessPolicyV2.rule.target.expression.expression",
+                "definition": "The expression, in the syntax of its language.",
+                "short": "The expression, in the syntax of its language.",
+                "min": 0,
+                "max": "1",
+                "type": [
+                    {
+                        "code": "string"
+                    }
+                ]
+            },
+            {
+                "id": "AccessPolicyV2.rule.target.expression.reference",
+                "path": "AccessPolicyV2.rule.target.expression.reference",
+                "definition": "A URI the expression is defined at.",
+                "short": "A URI the expression is defined at.",
+                "min": 0,
+                "max": "1",
+                "type": [
+                    {
+                        "code": "uri"
                     }
                 ]
             },
@@ -326,11 +383,7 @@
                 "short": "Condition expression to evaluate determining whether pass/deny.",
                 "min": 1,
                 "max": "1",
-                "type": [
-                    {
-                        "code": "Expression"
-                    }
-                ]
+                "contentReference": "#AccessPolicyV2.rule.target.expression"
             },
             {
                 "id": "AccessPolicyV2.rule.rule",
