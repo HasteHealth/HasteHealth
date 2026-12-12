@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797063145081,
+  "lastUpdate": 1797098626924,
   "repoUrl": "https://github.com/HasteHealth/HasteHealth",
   "entries": {
     "Coverage": [
@@ -1740,6 +1740,36 @@ window.BENCHMARK_DATA = {
             "value": 49.5,
             "unit": "%",
             "extra": "39369 of 79550 lines"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "ralph@haste.health",
+            "name": "RP",
+            "username": "confused-moniker"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "8f06759f1055a16f1867a460554a4367792bd833",
+          "message": "MLLP: the frame size limit is checked before every read (#1644)",
+          "timestamp": "2026-12-12T11:49:56-06:00",
+          "tree_id": "f253738e90ab9e29a537659db405dbdc38acf4da",
+          "url": "https://github.com/HasteHealth/HasteHealth/commit/8f06759f1055a16f1867a460554a4367792bd833"
+        },
+        "date": 1797098626341,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "Unit test line coverage",
+            "value": 49.6,
+            "unit": "%",
+            "extra": "39442 of 79581 lines"
           }
         ]
       }
