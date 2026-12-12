@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797107857364,
+  "lastUpdate": 1797110478328,
   "repoUrl": "https://github.com/HasteHealth/HasteHealth",
   "entries": {
     "Coverage": [
@@ -2190,6 +2190,36 @@ window.BENCHMARK_DATA = {
             "value": 50.1,
             "unit": "%",
             "extra": "39927 of 79723 lines"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "ralph@haste.health",
+            "name": "RP",
+            "username": "confused-moniker"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "aa94737a160b1188e913522402ae2c94d33958ec",
+          "message": "Client assertions: nbf and iat are checked, and a used jti is remembered longer (#1664)",
+          "timestamp": "2026-12-12T14:35:39-06:00",
+          "tree_id": "000708ecad6084cd100f09bc204b80ddd1a74a76",
+          "url": "https://github.com/HasteHealth/HasteHealth/commit/aa94737a160b1188e913522402ae2c94d33958ec"
+        },
+        "date": 1797110477593,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "Unit test line coverage",
+            "value": 50.1,
+            "unit": "%",
+            "extra": "39935 of 79754 lines"
           }
         ]
       }
