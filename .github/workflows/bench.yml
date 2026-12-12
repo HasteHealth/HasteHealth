@@ -4,8 +4,11 @@ name: <Bench> Criterion
 # `benchmark-data` branch, so the history lives in git rather than in Actions
 # artifacts that expire.
 #
-# - Main only: the job is skipped elsewhere, including manual runs from other
-#   branches, because it pushes to the data branch.
+# - Main only: the jobs are skipped elsewhere, including manual runs from other
+#   branches, because the second pushes to the data branch.
+# - Two jobs: `criterion` builds and runs the benchmarks with a read-only
+#   token; `store` holds the write token and runs no code of the repository
+#   and restores no cache, only reading the results file the first uploaded.
 # - Results: `dev/bench/data.js` on `benchmark-data`, one entry per commit,
 #   with `dev/bench/index.html`, a chart page that reads it. Open that page
 #   from a checkout of the branch, or serve it with GitHub Pages (Settings →
@@ -50,14 +53,9 @@ jobs:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 90
-    permissions:
-      # Pushes to `benchmark-data` and comments on the commit when a benchmark
-      # regresses.
-      contents: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # The benchmarks run repository code; the store step uses its own token.
           persist-credentials: false
 
       - uses: dtolnay/rust-toolchain@7e38f4b43b4db5c8dd498af069a4f6196df1d067 # master
@@ -101,6 +99,32 @@ jobs:
               | sed "s/^test /test ${crate}::/" >>"$output"
           done <"$RUNNER_TEMP/benches.tsv"
           grep -c '^test ' "$output"
+
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: bench-results
+          path: ${{ runner.temp }}/bench.txt
+          if-no-files-found: error
+          retention-days: 1
+
+  store:
+    needs: criterion
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      # Pushes to `benchmark-data` and comments on the commit when a benchmark
+      # regresses.
+      contents: write
+    steps:
+      # A git checkout for the store step to switch to the data branch in.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: bench-results
+          path: ${{ runner.temp }}
 
       # Runner noise: a GitHub-hosted runner is a shared VM, and the same
       # commit's results move 10-30% from run to run. An alert compares with the
