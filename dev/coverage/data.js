@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797025362204,
+  "lastUpdate": 1797036274775,
   "repoUrl": "https://github.com/HasteHealth/HasteHealth",
   "entries": {
     "Coverage": [
@@ -1620,6 +1620,36 @@ window.BENCHMARK_DATA = {
             "value": 48.4,
             "unit": "%",
             "extra": "37822 of 78125 lines"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "ralph@haste.health",
+            "name": "RP",
+            "username": "confused-moniker"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "64f72fcd676f0fd34aaa253fc992994533946e4f",
+          "message": "Setup shared datatypes between fhir versions (#1640)",
+          "timestamp": "2026-12-11T18:30:40-06:00",
+          "tree_id": "88243089fd7f6a65a11265146bd3e4214e5cb170",
+          "url": "https://github.com/HasteHealth/HasteHealth/commit/64f72fcd676f0fd34aaa253fc992994533946e4f"
+        },
+        "date": 1797036273368,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "Unit test line coverage",
+            "value": 49.3,
+            "unit": "%",
+            "extra": "38934 of 78949 lines"
           }
         ]
       }
