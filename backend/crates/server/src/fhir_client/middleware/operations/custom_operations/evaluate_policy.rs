@@ -504,7 +504,7 @@ fn placeholder(request: &BundleEntryRequest) -> Option<Resource> {
     };
     let mut resource = ResourceType::try_from(resource_type)
         .ok()?
-        .default_resource();
+        .default_resource()?;
     if let Some(id) = id {
         set_resource_id(&mut resource, Some(id.to_string())).ok()?;
     }

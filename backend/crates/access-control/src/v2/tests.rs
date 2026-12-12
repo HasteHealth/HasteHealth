@@ -9,6 +9,7 @@ use crate::{
 use haste_fhir_client::request::{
     FHIRCreateRequest, FHIRDeleteInstanceRequest, FHIRReadRequest, FHIRRequest,
 };
+use haste_fhir_model::r4::generated::resources::AccessPolicyV2RuleTargetExpression as Expression;
 use haste_fhir_model::r4::generated::{
     resources::{
         AccessPolicyV2, AccessPolicyV2Attribute, AccessPolicyV2AttributeOperation,
@@ -19,18 +20,18 @@ use haste_fhir_model::r4::generated::{
         AccessPolicyAttributeOperationTypes, AccessPolicyRuleEffect, AccessPolicyv2CombineBehavior,
         AccessPolicyv2Engine, Accesspolicyv3attributescope,
     },
-    types::{Expression, FHIRCode, FHIRId, FHIRString},
+    types::{FHIRCode, FHIRId, FHIRString},
 };
 
-fn written(language: &str, expression: &str) -> Box<Expression> {
-    Box::new(Expression {
+fn written(language: &str, expression: &str) -> Expression {
+    Expression {
         language: Box::new(FHIRCode::from(language.to_string())),
         expression: Some(Box::new(FHIRString::from(expression.to_string()))),
         ..Default::default()
-    })
+    }
 }
 
-fn fhirpath(expression: &str) -> Box<Expression> {
+fn fhirpath(expression: &str) -> Expression {
     written("text/fhirpath", expression)
 }
 
@@ -298,8 +299,8 @@ async fn user_id_is_the_principals_user() {
 fn attribute(
     id: &str,
     type_: &str,
-    path: Option<Box<Expression>>,
-    params: Option<Box<Expression>>,
+    path: Option<Expression>,
+    params: Option<Expression>,
 ) -> AccessPolicyV2Attribute {
     AccessPolicyV2Attribute {
         attributeId: Box::new(FHIRId::from(id.to_string())),

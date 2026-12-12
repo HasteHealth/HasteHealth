@@ -68,6 +68,8 @@ Two things about a shared type depend on the version of the resource it is in. A
 
 Outside a resource there is no version: a bare `Extension` or `Quantity` is read with what every version has, and `BoundCode::new` accepts the codes every version has. `Release::R4.enter()` parses a data type on its own as a version.
 
+`ResourceType` is one enum for every version: R4's resource types, the ones R5 adds and Haste Health's own. `ResourceType::try_from("DeviceAssociation")` reads a name of any version. `ResourceType::parse(Release::R4, name)` reads it only if R4 defines the type, which is what a request to an R4 project is held to, and `ResourceType::of(Release::R4)` lists R4's. `deserialize` and `default_resource` are R4's: they have no resource for a type only another version defines.
+
 ## Features
 
 | Feature   | What it enables                                                                                   |

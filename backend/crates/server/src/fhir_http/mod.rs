@@ -80,6 +80,15 @@ pub enum FHIRRequestParsingError {
     InvalidQueryParameters(#[from] ParseError),
 }
 
+/// The resource type a URL names. The project's FHIR version has to define
+/// it: `ResourceType` has the types of every version.
+fn resource_type(
+    fhir_version: &SupportedFHIRVersions,
+    name: &str,
+) -> Result<ResourceType, ResourceTypeError> {
+    ResourceType::parse(fhir_version.release(), name)
+}
+
 fn get_resource(
     resource_type: &ResourceType,
     req: HTTPRequest,
@@ -166,7 +175,7 @@ update-conditional  /[type]?                            PUT	R	Resource	O	O: If-M
 history-system	    /_history	                          GET	N/A	N/A	N/A	N/A
 */
 fn parse_request_1_non_empty(
-    _fhir_version: &SupportedFHIRVersions,
+    fhir_version: &SupportedFHIRVersions,
     url_chunks: Vec<String>,
     req: HTTPRequest,
 ) -> Result<FHIRRequest, FHIRRequestParsingError> {
@@ -179,7 +188,7 @@ fn parse_request_1_non_empty(
                     },
                 ))),
                 _ => {
-                    let resource_type = ResourceType::try_from(url_chunks[0].as_str())?;
+                    let resource_type = resource_type(fhir_version, &url_chunks[0])?;
                     let resource = get_resource(&resource_type, req)?;
                     // Handle create request
                     Ok(FHIRRequest::Create(FHIRCreateRequest {
@@ -190,7 +199,7 @@ fn parse_request_1_non_empty(
             }
         }
         Method::PUT => {
-            let resource_type = ResourceType::try_from(url_chunks[0].as_str())?;
+            let resource_type = resource_type(fhir_version, &url_chunks[0])?;
             let parameters = parse_query(req.query)?;
             let resource = get_resource(&resource_type, req)?;
             Ok(FHIRRequest::Update(UpdateRequest::Conditional(
@@ -204,7 +213,7 @@ fn parse_request_1_non_empty(
         Method::DELETE => Ok(FHIRRequest::Delete(DeleteRequest::Type(
             FHIRDeleteTypeRequest {
                 parameters: parse_query(req.query)?,
-                resource_type: ResourceType::try_from(url_chunks[0].as_str())?,
+                resource_type: resource_type(fhir_version, &url_chunks[0])?,
             },
         ))),
         Method::GET => {
@@ -222,7 +231,7 @@ fn parse_request_1_non_empty(
                     // Handle search request
                     Ok(FHIRRequest::Search(SearchRequest::Type(
                         FHIRSearchTypeRequest {
-                            resource_type: ResourceType::try_from(url_chunks[0].as_str())?,
+                            resource_type: resource_type(fhir_version, &url_chunks[0])?,
                             parameters: parse_query(req.query)?,
                         },
                     )))
@@ -305,7 +314,7 @@ delete	            /[type]/[id]	                    DELETE	N/A	N/A	N/A	N/A
 history-type	    /[type]/_history	                GET	N/A	N/A	N/A	N/A
 */
 fn parse_request_2(
-    _fhir_version: &SupportedFHIRVersions,
+    fhir_version: &SupportedFHIRVersions,
     url_chunks: Vec<String>,
     req: HTTPRequest,
 ) -> Result<FHIRRequest, FHIRRequestParsingError> {
@@ -314,7 +323,7 @@ fn parse_request_2(
             match url_chunks[1].as_str() {
                 "_search" => {
                     // Handle search request
-                    let resource_type = ResourceType::try_from(url_chunks[0].as_str())?;
+                    let resource_type = resource_type(fhir_version, &url_chunks[0])?;
                     Ok(FHIRRequest::Search(SearchRequest::Type(
                         FHIRSearchTypeRequest {
                             resource_type,
@@ -331,20 +340,20 @@ fn parse_request_2(
             if url_chunks[1] == "_history" {
                 Ok(FHIRRequest::History(HistoryRequest::Type(
                     FHIRHistoryTypeRequest {
-                        resource_type: ResourceType::try_from(url_chunks[0].as_str())?,
+                        resource_type: resource_type(fhir_version, &url_chunks[0])?,
                         parameters: parse_query(req.query)?,
                     },
                 )))
             } else {
                 // Handle read request
                 Ok(FHIRRequest::Read(FHIRReadRequest {
-                    resource_type: ResourceType::try_from(url_chunks[0].as_str())?,
+                    resource_type: resource_type(fhir_version, &url_chunks[0])?,
                     id: url_chunks[1].to_string(),
                 }))
             }
         }
         Method::PUT => {
-            let resource_type = ResourceType::try_from(url_chunks[0].as_str())?;
+            let resource_type = resource_type(fhir_version, &url_chunks[0])?;
             let resource = get_resource(&resource_type, req)?;
             Ok(FHIRRequest::Update(UpdateRequest::Instance(
                 FHIRUpdateInstanceRequest {
@@ -355,7 +364,7 @@ fn parse_request_2(
             )))
         }
         Method::PATCH => Ok(FHIRRequest::Patch(FHIRPatchRequest {
-            resource_type: ResourceType::try_from(url_chunks[0].as_str())?,
+            resource_type: resource_type(fhir_version, &url_chunks[0])?,
             id: url_chunks[1].to_string(),
             patch: match req.body {
                 HTTPBody::Bytes(body) => serde_json::from_slice::<Patch>(&body)?,
@@ -366,7 +375,7 @@ fn parse_request_2(
         })),
         Method::DELETE => Ok(FHIRRequest::Delete(DeleteRequest::Instance(
             FHIRDeleteInstanceRequest {
-                resource_type: ResourceType::try_from(url_chunks[0].as_str())?,
+                resource_type: resource_type(fhir_version, &url_chunks[0])?,
                 id: url_chunks[1].to_string(),
             },
         ))),
@@ -381,7 +390,7 @@ history-instance	  /[type]/[id]/_history	            GET	N/A	N/A	N/A	N/A
 compartment-request   /[type]/[id]/[compartment-type]   GET N/A N/A N/A N/A
 */
 fn parse_request_3(
-    _fhir_version: &SupportedFHIRVersions,
+    fhir_version: &SupportedFHIRVersions,
     url_chunks: Vec<String>,
     req: HTTPRequest,
 ) -> Result<FHIRRequest, FHIRRequestParsingError> {
@@ -390,7 +399,7 @@ fn parse_request_3(
             if url_chunks[2] == "_history" {
                 Ok(FHIRRequest::History(HistoryRequest::Instance(
                     FHIRHistoryInstanceRequest {
-                        resource_type: ResourceType::try_from(url_chunks[0].as_str())?,
+                        resource_type: resource_type(fhir_version, &url_chunks[0])?,
                         id: url_chunks[1].to_string(),
                         parameters: parse_query(req.query)?,
                     },
@@ -399,11 +408,11 @@ fn parse_request_3(
             // Process Compartment request
             else {
                 Ok(FHIRRequest::Compartment(CompartmentRequest {
-                    resource_type: ResourceType::try_from(url_chunks[0].as_str())?,
+                    resource_type: resource_type(fhir_version, &url_chunks[0])?,
                     id: url_chunks[1].to_string(),
                     request: Box::new(FHIRRequest::Search(SearchRequest::Type(
                         FHIRSearchTypeRequest {
-                            resource_type: ResourceType::try_from(url_chunks[2].as_str())?,
+                            resource_type: resource_type(fhir_version, &url_chunks[2])?,
                             parameters: parse_query(req.query)?,
                         },
                     ))),
@@ -421,22 +430,22 @@ vread            	  /[type]/[id]/_history/[vid]	        GET‡	N/A	N/A	N/A	N/A
 compartment-request   /[type]/[id]/[compartment-type]/[additional]  GET N/A N/A N/A N/A
 */
 fn parse_request_4(
-    _fhir_version: &SupportedFHIRVersions,
+    fhir_version: &SupportedFHIRVersions,
     url_chunks: Vec<String>,
     req: HTTPRequest,
 ) -> Result<FHIRRequest, FHIRRequestParsingError> {
     if req.method == Method::GET && url_chunks[2] == "_history" {
         Ok(FHIRRequest::VersionRead(FHIRVersionReadRequest {
-            resource_type: ResourceType::try_from(url_chunks[0].as_str())?,
+            resource_type: resource_type(fhir_version, &url_chunks[0])?,
             id: url_chunks[1].to_string(),
             version_id: VersionId::new(url_chunks[3].to_string()),
         }))
     } else if req.method == Method::GET {
         Ok(FHIRRequest::Compartment(CompartmentRequest {
-            resource_type: ResourceType::try_from(url_chunks[0].as_str())?,
+            resource_type: resource_type(fhir_version, &url_chunks[0])?,
             id: url_chunks[1].to_string(),
             request: Box::new(FHIRRequest::Read(FHIRReadRequest {
-                resource_type: ResourceType::try_from(url_chunks[2].as_str())?,
+                resource_type: resource_type(fhir_version, &url_chunks[2])?,
                 id: url_chunks[3].to_string(),
             })),
         }))
@@ -460,7 +469,7 @@ pub async fn http_request_to_fhir_request<B: Backend>(
         .map(|c| c.to_string())
         .collect::<Vec<String>>();
 
-    if let Some(target) = invocation::target(&url_pieces)? {
+    if let Some(target) = invocation::target(fhir_version, &url_pieces)? {
         return invocation::invocation(target, req, ctx).await;
     }
 
@@ -525,5 +534,53 @@ mod tests {
             }
             _ => panic!("Expected Search::Type request"),
         }
+    }
+
+    fn get(path: &[&str]) -> Result<FHIRRequest, FHIRRequestParsingError> {
+        let chunks: Vec<String> = path.iter().map(ToString::to_string).collect();
+        let request = || {
+            HTTPRequest::new(
+                Method::GET,
+                path.join("/"),
+                HTTPBody::Bytes(Bytes::new()),
+                "",
+            )
+        };
+
+        match chunks.len() {
+            1 => parse_request_1(&SupportedFHIRVersions::R4, chunks, request()),
+            2 => parse_request_2(&SupportedFHIRVersions::R4, chunks, request()),
+            _ => parse_request_3(&SupportedFHIRVersions::R4, chunks, request()),
+        }
+    }
+
+    /// `ResourceType` has R5's types too. An R4 project's URLs name R4's, and
+    /// one of R5's is refused as a name that is no resource type at all is.
+    #[test]
+    fn a_resource_type_the_projects_version_lacks_is_no_resource_type() {
+        assert!(ResourceType::try_from("DeviceAssociation").is_ok());
+
+        for path in [
+            &["DeviceAssociation"][..],
+            &["DeviceAssociation", "1"],
+            &["DeviceAssociation", "1", "_history"],
+            &["Nonsense"],
+        ] {
+            let Err(FHIRRequestParsingError::ResourceTypeError(ResourceTypeError::Invalid(name))) =
+                get(path)
+            else {
+                panic!("{path:?} is refused for its resource type");
+            };
+            assert_eq!(name, path[0]);
+        }
+
+        assert!(matches!(get(&["Patient", "1"]), Ok(FHIRRequest::Read(_))));
+        assert!(matches!(
+            invocation::target(
+                &SupportedFHIRVersions::R4,
+                &["DeviceAssociation".to_string(), "$validate".to_string()]
+            ),
+            Err(FHIRRequestParsingError::ResourceTypeError(_))
+        ));
     }
 }

@@ -833,15 +833,18 @@ mod tests {
     #[test]
     fn a_default_resource_is_of_its_type_and_does_not_read_back() {
         use crate::r4::generated::resources::ResourceType;
+        use crate::shared::generated::Release;
 
-        for name in ResourceType::NAMES {
-            let resource_type = ResourceType::try_from(*name).unwrap();
-            assert_eq!(resource_type.default_resource().fhir_type(), *name);
+        for resource_type in ResourceType::of(Release::R4) {
+            assert_eq!(
+                resource_type.default_resource().unwrap().fhir_type(),
+                resource_type.as_ref()
+            );
         }
 
         // An Observation requires a status. It has no value, so it is not
         // written, and what is written is not an Observation.
-        let observation = ResourceType::Observation.default_resource();
+        let observation = ResourceType::Observation.default_resource().unwrap();
         assert!(matches!(observation, Resource::Observation(_)));
         let json = serde_json::to_string(&observation).unwrap();
         assert_eq!(json, "{\"resourceType\":\"Observation\",\"code\":{}}");

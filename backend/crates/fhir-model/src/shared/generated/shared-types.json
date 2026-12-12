@@ -197,5 +197,163 @@
         "Dosage"
       ]
     }
+  },
+  "resource_types": {
+    "ActorDefinition": [
+      "r5"
+    ],
+    "AdministrableProductDefinition": [
+      "r5"
+    ],
+    "ArtifactAssessment": [
+      "r5"
+    ],
+    "BiologicallyDerivedProductDispense": [
+      "r5"
+    ],
+    "CatalogEntry": [
+      "r4"
+    ],
+    "Citation": [
+      "r5"
+    ],
+    "ClinicalUseDefinition": [
+      "r5"
+    ],
+    "ConditionDefinition": [
+      "r5"
+    ],
+    "DeviceAssociation": [
+      "r5"
+    ],
+    "DeviceDispense": [
+      "r5"
+    ],
+    "DeviceUsage": [
+      "r5"
+    ],
+    "DeviceUseStatement": [
+      "r4"
+    ],
+    "DocumentManifest": [
+      "r4"
+    ],
+    "EffectEvidenceSynthesis": [
+      "r4"
+    ],
+    "EncounterHistory": [
+      "r5"
+    ],
+    "EvidenceReport": [
+      "r5"
+    ],
+    "FormularyItem": [
+      "r5"
+    ],
+    "GenomicStudy": [
+      "r5"
+    ],
+    "ImagingSelection": [
+      "r5"
+    ],
+    "Ingredient": [
+      "r5"
+    ],
+    "InventoryItem": [
+      "r5"
+    ],
+    "InventoryReport": [
+      "r5"
+    ],
+    "ManufacturedItemDefinition": [
+      "r5"
+    ],
+    "Media": [
+      "r4"
+    ],
+    "MedicinalProduct": [
+      "r4"
+    ],
+    "MedicinalProductAuthorization": [
+      "r4"
+    ],
+    "MedicinalProductContraindication": [
+      "r4"
+    ],
+    "MedicinalProductDefinition": [
+      "r5"
+    ],
+    "MedicinalProductIndication": [
+      "r4"
+    ],
+    "MedicinalProductIngredient": [
+      "r4"
+    ],
+    "MedicinalProductInteraction": [
+      "r4"
+    ],
+    "MedicinalProductManufactured": [
+      "r4"
+    ],
+    "MedicinalProductPackaged": [
+      "r4"
+    ],
+    "MedicinalProductPharmaceutical": [
+      "r4"
+    ],
+    "MedicinalProductUndesirableEffect": [
+      "r4"
+    ],
+    "NutritionIntake": [
+      "r5"
+    ],
+    "NutritionProduct": [
+      "r5"
+    ],
+    "PackagedProductDefinition": [
+      "r5"
+    ],
+    "Permission": [
+      "r5"
+    ],
+    "RegulatedAuthorization": [
+      "r5"
+    ],
+    "RequestGroup": [
+      "r4"
+    ],
+    "RequestOrchestration": [
+      "r5"
+    ],
+    "Requirements": [
+      "r5"
+    ],
+    "ResearchDefinition": [
+      "r4"
+    ],
+    "ResearchElementDefinition": [
+      "r4"
+    ],
+    "RiskEvidenceSynthesis": [
+      "r4"
+    ],
+    "SubscriptionStatus": [
+      "r5"
+    ],
+    "SubscriptionTopic": [
+      "r5"
+    ],
+    "SubstanceDefinition": [
+      "r5"
+    ],
+    "SubstanceSpecification": [
+      "r4"
+    ],
+    "TestPlan": [
+      "r5"
+    ],
+    "Transport": [
+      "r5"
+    ]
   }
 }

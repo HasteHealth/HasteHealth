@@ -415,11 +415,12 @@ mod tests {
     use haste_fhir_model::r4::generated::{
         resources::{
             AccessPolicyV2, AccessPolicyV2Attribute, AccessPolicyV2AttributeOperation,
-            AccessPolicyV2Rule, AccessPolicyV2RuleCondition, AccessPolicyV3,
-            AccessPolicyV3Attribute, AccessPolicyV3AttributeOperation, AccessPolicyV3Manifest,
-            AccessPolicyV3ManifestAttribute, AccessPolicyV3Rule, AccessPolicyV3RuleCondition,
-            AccessPolicyV3RuleTarget, Bundle, BundleEntrySearch, CapabilityStatement, CareTeam,
-            Encounter, Observation, Parameters, Patient, Practitioner, ResourceType,
+            AccessPolicyV2Rule, AccessPolicyV2RuleCondition, AccessPolicyV2RuleTargetExpression,
+            AccessPolicyV3, AccessPolicyV3Attribute, AccessPolicyV3AttributeOperation,
+            AccessPolicyV3Manifest, AccessPolicyV3ManifestAttribute, AccessPolicyV3Rule,
+            AccessPolicyV3RuleCondition, AccessPolicyV3RuleTarget, Bundle, BundleEntrySearch,
+            CapabilityStatement, CareTeam, Encounter, Observation, Parameters, Patient,
+            Practitioner, ResourceType,
         },
         terminology::{
             AccessPolicyAttributeOperationTypes, AccessPolicyRuleEffect, AccessPolicyv2Engine,
@@ -427,9 +428,7 @@ mod tests {
             Accesspolicyv3rulekind, Accesspolicyv3ruletype, BoundCode, IssueType,
             ObservationStatus, SearchEntryMode,
         },
-        types::{
-            CodeableConcept, Expression, FHIRBoolean, FHIRCode, FHIRId, FHIRString, Reference,
-        },
+        types::{CodeableConcept, FHIRBoolean, FHIRCode, FHIRId, FHIRString, Reference},
     };
     use haste_jwt::{
         AuthorId, AuthorKind, ProjectId, ResourceId, TenantId, UserRole,
@@ -663,12 +662,12 @@ mod tests {
         }
     }
 
-    fn text_fhirpath(expression: &str) -> Box<Expression> {
-        Box::new(Expression {
+    fn text_fhirpath(expression: &str) -> AccessPolicyV2RuleTargetExpression {
+        AccessPolicyV2RuleTargetExpression {
             language: Box::new(FHIRCode::from("text/fhirpath".to_string())),
             expression: Some(Box::new(FHIRString::from(expression.to_string()))),
             ..Default::default()
-        })
+        }
     }
 
     /// Permits `Read` only when the PIP-fetched resource's `subject.reference`

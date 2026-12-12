@@ -104,8 +104,14 @@ output = "crates/fhir-model/src/r4/generated"
 # data types are shared.
 [workspace.metadata.codegen.release.r5.types]
 inputs = [
+    # The resources Haste Health defines are the same in every release.
+    "../artifacts/r4/hastehealth-core/definitions/haste-health/structure_definition",
     "../artifacts/r5/hl7-core/definitions/hl7/profiles-types.min.json",
+    # R5's resources are read for their names: `ResourceType` has every
+    # release's.
+    "../artifacts/r5/hl7-core/definitions/hl7/profiles-resources.min.json",
     "../artifacts/r5/hl7-core/definitions/hl7/valuesets.min.json",
+    "../artifacts/r4/hastehealth-core/definitions/sql-on-fhir/definitions/ViewDefinition.json",
 ]
 
 [workspace.metadata.codegen.release.r4.operations]

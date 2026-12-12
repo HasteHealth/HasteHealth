@@ -789,7 +789,9 @@ fn generate_fhir_types(
     })
 }
 
-fn generate_resource_type(resource_types: &[ResourceTypeInfo]) -> TokenStream {
+/// `ResourceType` and `ResourceTypeError`: the enum of `resource_types`, their
+/// names, and reading one from its name.
+fn resource_type_definition(resource_types: &[ResourceTypeInfo]) -> TokenStream {
     let enum_variants = resource_types.iter().map(|resource_type_info| {
         let variant = rust_resource_ident(&resource_type_info.rust_type_name);
         let type_name = &resource_type_info.resource_type;
@@ -807,20 +809,6 @@ fn generate_resource_type(resource_types: &[ResourceTypeInfo]) -> TokenStream {
     let resource_names = resource_types
         .iter()
         .map(|resource_type_info| &resource_type_info.resource_type);
-
-    let deserialize_arms = resource_types.iter().map(|resource_type_info| {
-        let variant = rust_resource_ident(&resource_type_info.rust_type_name);
-
-        quote! {
-            ResourceType::#variant => Ok(Resource::#variant(serde_json::from_slice::<#variant>(data.as_ref())?))
-        }
-    });
-
-    let default_arms = resource_types.iter().map(|resource_type_info| {
-        let variant = rust_resource_ident(&resource_type_info.rust_type_name);
-
-        quote! { ResourceType::#variant => Resource::#variant(#variant::default()) }
-    });
 
     let to_str_arms = resource_types.iter().map(|resource_type_info| {
         let variant = rust_resource_ident(&resource_type_info.rust_type_name);
@@ -856,29 +844,6 @@ fn generate_resource_type(resource_types: &[ResourceTypeInfo]) -> TokenStream {
         impl ResourceType {
             /// The FHIR name of every resource type, as `as_ref` returns it.
             pub const NAMES: &'static [&'static str] = &[#(#resource_names),*];
-
-            /// Deserializes `data` as a resource of this type.
-            ///
-            /// # Errors
-            ///
-            /// Returns a `DeserializeError` if `data` is not a valid resource of this type.
-            pub fn deserialize<D: AsRef<[u8]>>(self, data: D) -> Result<Resource, haste_fhir_serialization_json::errors::DeserializeError> {
-                match self {
-                    #(#deserialize_arms),*
-                }
-            }
-
-            /// A resource of this type with nothing set, as `Default` gives it.
-            ///
-            /// It stands in for a resource in memory. Its required elements are
-            /// empty too and are left out when it is written as JSON, so what it
-            /// serializes to does not read back as the type.
-            #[must_use]
-            pub fn default_resource(self) -> Resource {
-                match self {
-                    #(#default_arms),*
-                }
-            }
         }
 
         impl AsRef<str> for ResourceType {
@@ -904,6 +869,161 @@ fn generate_resource_type(resource_types: &[ResourceTypeInfo]) -> TokenStream {
                 match s {
                     #(#from_str_arms),*,
                     _ => Err(ResourceTypeError::Invalid(s.to_string())),
+                }
+            }
+        }
+    }
+}
+
+/// What a `ResourceType` answers about the releases: `ResourceType` is the
+/// types of every release, and each knows which releases define it.
+fn resource_type_releases(shared: &Shared) -> TokenStream {
+    let variants = shared
+        .resource_types()
+        .map(|resource_type| rust_resource_ident(resource_type.rust_type_name));
+    let releases = shared
+        .resource_types()
+        .map(|resource_type| resource_type.releases);
+
+    quote! {
+        impl ResourceType {
+            /// Every resource type, of any release, in the order of the enum.
+            pub const ALL: &'static [ResourceType] = &[#(ResourceType::#variants),*];
+
+            /// The releases that define each type of [`ResourceType::ALL`]:
+            /// a bit for each release, at its number.
+            const RELEASES: &'static [u8] = &[#(#releases),*];
+
+            /// Whether `release` defines this resource type.
+            #[must_use]
+            pub const fn defined_in(self, release: Release) -> bool {
+                Self::RELEASES[self as usize] & (1 << release as u8) != 0
+            }
+
+            /// The resource types `release` defines.
+            pub fn of(release: Release) -> impl Iterator<Item = ResourceType> {
+                Self::ALL
+                    .iter()
+                    .copied()
+                    .filter(move |resource_type| resource_type.defined_in(release))
+            }
+
+            /// The resource type named `name`, when `release` defines it.
+            ///
+            /// # Errors
+            ///
+            /// Returns [`ResourceTypeError::Invalid`] if `name` is no resource
+            /// type, or one `release` does not define.
+            pub fn parse(release: Release, name: &str) -> Result<Self, ResourceTypeError> {
+                Self::try_from(name)
+                    .ok()
+                    .filter(|resource_type| resource_type.defined_in(release))
+                    .ok_or_else(|| ResourceTypeError::Invalid(name.to_string()))
+            }
+        }
+    }
+}
+
+/// The shared module's `resources.rs`: `ResourceType`, for every release.
+fn shared_resources(shared: &Shared) -> TokenStream {
+    let resource_types: Vec<_> = shared
+        .resource_types()
+        .map(|resource_type| ResourceTypeInfo {
+            resource_type: resource_type.resource_type.to_string(),
+            rust_type_name: resource_type.rust_type_name.to_string(),
+        })
+        .collect();
+
+    let definition = resource_type_definition(&resource_types);
+    let releases = resource_type_releases(shared);
+
+    // Generated code: a match on a resource type has an arm for each of them.
+    quote! {
+        #![allow(clippy::too_many_lines)]
+        #![doc = " @generated by `cargo codegen types` - do not edit."]
+        use super::Release;
+        use thiserror::Error;
+
+        #definition
+        #releases
+    }
+}
+
+/// Reading a resource of a release by its `ResourceType`, and an empty one.
+///
+/// `every` says the release defines every type of `ResourceType`. A release
+/// that shares `ResourceType` with others may not, and then has no resource
+/// for the types of the others.
+fn resource_type_resources(resource_types: &[ResourceTypeInfo], every: bool) -> TokenStream {
+    let deserialize_arms = resource_types.iter().map(|resource_type_info| {
+        let variant = rust_resource_ident(&resource_type_info.rust_type_name);
+
+        quote! {
+            ResourceType::#variant => Ok(Resource::#variant(serde_json::from_slice::<#variant>(data.as_ref())?))
+        }
+    });
+
+    let variants = resource_types
+        .iter()
+        .map(|resource_type_info| rust_resource_ident(&resource_type_info.rust_type_name));
+
+    if every {
+        return quote! {
+            impl ResourceType {
+                /// Deserializes `data` as a resource of this type.
+                ///
+                /// # Errors
+                ///
+                /// Returns a `DeserializeError` if `data` is not a valid resource of this type.
+                pub fn deserialize<D: AsRef<[u8]>>(self, data: D) -> Result<Resource, haste_fhir_serialization_json::errors::DeserializeError> {
+                    match self {
+                        #(#deserialize_arms),*
+                    }
+                }
+
+                /// A resource of this type with nothing set, as `Default` gives it.
+                ///
+                /// It stands in for a resource in memory. Its required elements are
+                /// empty too and are left out when it is written as JSON, so what it
+                /// serializes to does not read back as the type.
+                #[must_use]
+                pub fn default_resource(self) -> Resource {
+                    match self {
+                        #(ResourceType::#variants => Resource::#variants(#variants::default())),*
+                    }
+                }
+            }
+        };
+    }
+
+    quote! {
+        impl ResourceType {
+            /// Deserializes `data` as a resource of this type.
+            ///
+            /// # Errors
+            ///
+            /// Returns a `DeserializeError` if `data` is not a valid resource of
+            /// this type, or this release does not define the type.
+            pub fn deserialize<D: AsRef<[u8]>>(self, data: D) -> Result<Resource, haste_fhir_serialization_json::errors::DeserializeError> {
+                match self {
+                    #(#deserialize_arms,)*
+                    other => Err(haste_fhir_serialization_json::errors::DeserializeError::InvalidType(
+                        other.as_ref().to_string(),
+                    )),
+                }
+            }
+
+            /// A resource of this type with nothing set, as `Default` gives it,
+            /// or `None` for a type this release does not define.
+            ///
+            /// It stands in for a resource in memory. Its required elements are
+            /// empty too and are left out when it is written as JSON, so what it
+            /// serializes to does not read back as the type.
+            #[must_use]
+            pub fn default_resource(self) -> Option<Resource> {
+                match self {
+                    #(ResourceType::#variants => Some(Resource::#variants(#variants::default())),)*
+                    _ => None,
                 }
             }
         }
@@ -972,9 +1092,9 @@ pub fn generate(
     type_code.extend(generated.types);
     type_code.extend(release_extension_values(definitions, level, ctx));
 
-    if matches!(part, Part::Shared(_)) {
+    if let Part::Shared(shared) = part {
         return Ok(GeneratedCode {
-            resources: TokenStream::new(),
+            resources: shared_resources(shared),
             types: type_code,
         });
     }
@@ -982,7 +1102,31 @@ pub fn generate(
     resource_code.extend(generated.resources);
 
     resource_code.extend(generate_resource_enum(&generated.resource_types));
-    resource_code.extend(generate_resource_type(&generated.resource_types));
+    resource_code.extend(match part {
+        // `ResourceType` is the shared one, which may have types of other
+        // releases.
+        Part::Release(shared) => {
+            let module = shared_module();
+            let resources = resource_type_resources(
+                &generated.resource_types,
+                shared.resource_types().count() == generated.resource_types.len(),
+            );
+
+            quote! {
+                pub use #module::resources::{ResourceType, ResourceTypeError};
+                #resources
+            }
+        }
+        Part::Everything | Part::Shared(_) => {
+            let definition = resource_type_definition(&generated.resource_types);
+            let resources = resource_type_resources(&generated.resource_types, true);
+
+            quote! {
+                #definition
+                #resources
+            }
+        }
+    });
     resource_code.extend(generate_filter_fields_error());
 
     Ok(GeneratedCode {
