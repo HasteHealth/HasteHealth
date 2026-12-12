@@ -789,9 +789,18 @@ fn generate_fhir_types(
     })
 }
 
-/// `ResourceType` and `ResourceTypeError`: the enum of `resource_types`, their
-/// names, and reading one from its name.
-fn resource_type_definition(resource_types: &[ResourceTypeInfo]) -> TokenStream {
+/// The resource types of every release, in the shared module. A release's own
+/// are its `ResourceType`.
+const ANY_RESOURCE_TYPE: &str = "AnyResourceType";
+
+/// An enum of `resource_types` named `name`, their names, and reading one from
+/// its name. `error` defines `ResourceTypeError` beside it: a release's
+/// `ResourceType` uses the shared module's.
+fn resource_type_definition(
+    name: &Ident,
+    resource_types: &[ResourceTypeInfo],
+    error: bool,
+) -> TokenStream {
     let enum_variants = resource_types.iter().map(|resource_type_info| {
         let variant = rust_resource_ident(&resource_type_info.rust_type_name);
         let type_name = &resource_type_info.resource_type;
@@ -814,7 +823,7 @@ fn resource_type_definition(resource_types: &[ResourceTypeInfo]) -> TokenStream 
         let variant = rust_resource_ident(&resource_type_info.rust_type_name);
         let resource_name = &resource_type_info.resource_type;
 
-        quote! { ResourceType::#variant => #resource_name }
+        quote! { #name::#variant => #resource_name }
     });
 
     let from_str_arms = resource_types.iter().map(|resource_type_info| {
@@ -823,30 +832,36 @@ fn resource_type_definition(resource_types: &[ResourceTypeInfo]) -> TokenStream 
         let variant = rust_resource_ident(rust_type_name);
 
         if rust_type_name == resource_name {
-            quote! { #resource_name => Ok(ResourceType::#variant) }
+            quote! { #resource_name => Ok(#name::#variant) }
         } else {
-            quote! { #rust_type_name | #resource_name => Ok(ResourceType::#variant) }
+            quote! { #rust_type_name | #resource_name => Ok(#name::#variant) }
+        }
+    });
+
+    let error = error.then(|| {
+        quote! {
+            #[derive(Error, Debug)]
+            pub enum ResourceTypeError {
+                #[error("Invalid resource type: {0}")]
+                Invalid(String),
+            }
         }
     });
 
     quote! {
-        #[derive(Error, Debug)]
-        pub enum ResourceTypeError {
-            #[error("Invalid resource type: {0}")]
-            Invalid(String),
-        }
+        #error
 
         #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Deserialize, serde::Serialize, PartialOrd, Ord)]
-        pub enum ResourceType {
+        pub enum #name {
             #(#enum_variants),*
         }
 
-        impl ResourceType {
+        impl #name {
             /// The FHIR name of every resource type, as `as_ref` returns it.
             pub const NAMES: &'static [&'static str] = &[#(#resource_names),*];
         }
 
-        impl AsRef<str> for ResourceType {
+        impl AsRef<str> for #name {
             fn as_ref(&self) -> &str {
                 match self {
                     #(#to_str_arms),*
@@ -854,7 +869,7 @@ fn resource_type_definition(resource_types: &[ResourceTypeInfo]) -> TokenStream 
             }
         }
 
-        impl TryFrom<String> for ResourceType {
+        impl TryFrom<String> for #name {
             type Error = ResourceTypeError;
 
             fn try_from(s: String) -> Result<Self, Self::Error> {
@@ -862,7 +877,7 @@ fn resource_type_definition(resource_types: &[ResourceTypeInfo]) -> TokenStream 
             }
         }
 
-        impl TryFrom<&str> for ResourceType {
+        impl TryFrom<&str> for #name {
             type Error = ResourceTypeError;
 
             fn try_from(s: &str) -> Result<Self, Self::Error> {
@@ -875,22 +890,35 @@ fn resource_type_definition(resource_types: &[ResourceTypeInfo]) -> TokenStream 
     }
 }
 
-/// What a `ResourceType` answers about the releases: `ResourceType` is the
-/// types of every release, and each knows which releases define it.
+/// What `AnyResourceType` answers about the releases: it is the types of
+/// every release, and each knows which releases define it.
 fn resource_type_releases(shared: &Shared) -> TokenStream {
+    let name = format_ident!("{ANY_RESOURCE_TYPE}");
     let variants = shared
         .resource_types()
         .map(|resource_type| rust_resource_ident(resource_type.rust_type_name));
     let releases = shared
         .resource_types()
         .map(|resource_type| resource_type.releases);
+    let release_variants = shared
+        .releases
+        .iter()
+        .map(|release| format_ident!("{}", shared::release_variant(release)));
+    // The types of each release: the ones with the release's bit.
+    let release_types = (0..shared.releases.len()).map(|number| {
+        shared
+            .resource_types()
+            .filter(move |resource_type| resource_type.releases & (1 << number) != 0)
+            .map(|resource_type| rust_resource_ident(resource_type.rust_type_name))
+            .collect::<Vec<_>>()
+    });
 
     quote! {
-        impl ResourceType {
+        impl #name {
             /// Every resource type, of any release, in the order of the enum.
-            pub const ALL: &'static [ResourceType] = &[#(ResourceType::#variants),*];
+            pub const ALL: &'static [#name] = &[#(#name::#variants),*];
 
-            /// The releases that define each type of [`ResourceType::ALL`]:
+            /// The releases that define each type of [`AnyResourceType::ALL`]:
             /// a bit for each release, at its number.
             const RELEASES: &'static [u8] = &[#(#releases),*];
 
@@ -900,12 +928,12 @@ fn resource_type_releases(shared: &Shared) -> TokenStream {
                 Self::RELEASES[self as usize] & (1 << release as u8) != 0
             }
 
-            /// The resource types `release` defines.
-            pub fn of(release: Release) -> impl Iterator<Item = ResourceType> {
-                Self::ALL
-                    .iter()
-                    .copied()
-                    .filter(move |resource_type| resource_type.defined_in(release))
+            /// The resource types `release` defines, in the order of the enum.
+            #[must_use]
+            pub const fn of(release: Release) -> &'static [#name] {
+                match release {
+                    #(Release::#release_variants => &[#(#name::#release_types),*]),*
+                }
             }
 
             /// The resource type named `name`, when `release` defines it.
@@ -924,7 +952,7 @@ fn resource_type_releases(shared: &Shared) -> TokenStream {
     }
 }
 
-/// The shared module's `resources.rs`: `ResourceType`, for every release.
+/// The shared module's `resources.rs`: `AnyResourceType`, for every release.
 fn shared_resources(shared: &Shared) -> TokenStream {
     let resource_types: Vec<_> = shared
         .resource_types()
@@ -934,7 +962,8 @@ fn shared_resources(shared: &Shared) -> TokenStream {
         })
         .collect();
 
-    let definition = resource_type_definition(&resource_types);
+    let definition =
+        resource_type_definition(&format_ident!("{ANY_RESOURCE_TYPE}"), &resource_types, true);
     let releases = resource_type_releases(shared);
 
     // Generated code: a match on a resource type has an arm for each of them.
@@ -949,12 +978,54 @@ fn shared_resources(shared: &Shared) -> TokenStream {
     }
 }
 
-/// Reading a resource of a release by its `ResourceType`, and an empty one.
+/// A release's `ResourceType` to and from `AnyResourceType`. Every type of a
+/// release is one of every release's, so that way always succeeds. The other
+/// way is where a type is asked whether the release defines it: once, and what
+/// holds the release's `ResourceType` afterwards need not ask again.
 ///
-/// `every` says the release defines every type of `ResourceType`. A release
-/// that shares `ResourceType` with others may not, and then has no resource
-/// for the types of the others.
-fn resource_type_resources(resource_types: &[ResourceTypeInfo], every: bool) -> TokenStream {
+/// `every` says the release defines every type of `AnyResourceType`, and then
+/// both ways always succeed.
+fn resource_type_conversions(resource_types: &[ResourceTypeInfo], every: bool) -> TokenStream {
+    let any = format_ident!("{ANY_RESOURCE_TYPE}");
+    let variants: Vec<_> = resource_types
+        .iter()
+        .map(|resource_type_info| rust_resource_ident(&resource_type_info.rust_type_name))
+        .collect();
+
+    // A match that names every type has no other arm.
+    let not_defined = (!every).then(|| {
+        quote! { other => Err(ResourceTypeError::Invalid(other.as_ref().to_string())), }
+    });
+
+    quote! {
+        impl From<ResourceType> for #any {
+            fn from(resource_type: ResourceType) -> Self {
+                match resource_type {
+                    #(ResourceType::#variants => #any::#variants),*
+                }
+            }
+        }
+
+        impl TryFrom<#any> for ResourceType {
+            type Error = ResourceTypeError;
+
+            /// # Errors
+            ///
+            /// Returns [`ResourceTypeError::Invalid`] if this release does not
+            /// define the type.
+            fn try_from(resource_type: #any) -> Result<Self, Self::Error> {
+                match resource_type {
+                    #(#any::#variants => Ok(ResourceType::#variants),)*
+                    #not_defined
+                }
+            }
+        }
+    }
+}
+
+/// Reading a resource of a release by its `ResourceType`, and an empty one.
+/// A release has a resource for each of its types, so both always answer.
+fn resource_type_resources(resource_types: &[ResourceTypeInfo]) -> TokenStream {
     let deserialize_arms = resource_types.iter().map(|resource_type_info| {
         let variant = rust_resource_ident(&resource_type_info.rust_type_name);
 
@@ -967,63 +1038,28 @@ fn resource_type_resources(resource_types: &[ResourceTypeInfo], every: bool) -> 
         .iter()
         .map(|resource_type_info| rust_resource_ident(&resource_type_info.rust_type_name));
 
-    if every {
-        return quote! {
-            impl ResourceType {
-                /// Deserializes `data` as a resource of this type.
-                ///
-                /// # Errors
-                ///
-                /// Returns a `DeserializeError` if `data` is not a valid resource of this type.
-                pub fn deserialize<D: AsRef<[u8]>>(self, data: D) -> Result<Resource, haste_fhir_serialization_json::errors::DeserializeError> {
-                    match self {
-                        #(#deserialize_arms),*
-                    }
-                }
-
-                /// A resource of this type with nothing set, as `Default` gives it.
-                ///
-                /// It stands in for a resource in memory. Its required elements are
-                /// empty too and are left out when it is written as JSON, so what it
-                /// serializes to does not read back as the type.
-                #[must_use]
-                pub fn default_resource(self) -> Resource {
-                    match self {
-                        #(ResourceType::#variants => Resource::#variants(#variants::default())),*
-                    }
-                }
-            }
-        };
-    }
-
     quote! {
         impl ResourceType {
             /// Deserializes `data` as a resource of this type.
             ///
             /// # Errors
             ///
-            /// Returns a `DeserializeError` if `data` is not a valid resource of
-            /// this type, or this release does not define the type.
+            /// Returns a `DeserializeError` if `data` is not a valid resource of this type.
             pub fn deserialize<D: AsRef<[u8]>>(self, data: D) -> Result<Resource, haste_fhir_serialization_json::errors::DeserializeError> {
                 match self {
-                    #(#deserialize_arms,)*
-                    other => Err(haste_fhir_serialization_json::errors::DeserializeError::InvalidType(
-                        other.as_ref().to_string(),
-                    )),
+                    #(#deserialize_arms),*
                 }
             }
 
-            /// A resource of this type with nothing set, as `Default` gives it,
-            /// or `None` for a type this release does not define.
+            /// A resource of this type with nothing set, as `Default` gives it.
             ///
             /// It stands in for a resource in memory. Its required elements are
             /// empty too and are left out when it is written as JSON, so what it
             /// serializes to does not read back as the type.
             #[must_use]
-            pub fn default_resource(self) -> Option<Resource> {
+            pub fn default_resource(self) -> Resource {
                 match self {
-                    #(ResourceType::#variants => Some(Resource::#variants(#variants::default())),)*
-                    _ => None,
+                    #(ResourceType::#variants => Resource::#variants(#variants::default())),*
                 }
             }
         }
@@ -1107,19 +1143,32 @@ pub fn generate(
         // releases.
         Part::Release(shared) => {
             let module = shared_module();
-            let resources = resource_type_resources(
+            let any = format_ident!("{ANY_RESOURCE_TYPE}");
+            let definition = resource_type_definition(
+                &format_ident!("ResourceType"),
+                &generated.resource_types,
+                false,
+            );
+            let conversions = resource_type_conversions(
                 &generated.resource_types,
                 shared.resource_types().count() == generated.resource_types.len(),
             );
+            let resources = resource_type_resources(&generated.resource_types);
 
             quote! {
-                pub use #module::resources::{ResourceType, ResourceTypeError};
+                pub use #module::resources::{#any, ResourceTypeError};
+                #definition
+                #conversions
                 #resources
             }
         }
         Part::Everything | Part::Shared(_) => {
-            let definition = resource_type_definition(&generated.resource_types);
-            let resources = resource_type_resources(&generated.resource_types, true);
+            let definition = resource_type_definition(
+                &format_ident!("ResourceType"),
+                &generated.resource_types,
+                true,
+            );
+            let resources = resource_type_resources(&generated.resource_types);
 
             quote! {
                 #definition
