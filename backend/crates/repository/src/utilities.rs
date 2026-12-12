@@ -30,6 +30,17 @@ static ID_REGEX: LazyLock<regex::Regex> = LazyLock::new(|| {
         .expect("ID_CHARACTERS should produce a valid regex")
 });
 
+/// Whether `id` is a FHIR id (<https://hl7.org/fhir/r4/datatypes.html#id>):
+/// 1 to 64 letters, digits, `-` and `.`. What a caller may name a new
+/// resource; the ids generated here use fewer characters.
+#[must_use]
+pub fn is_fhir_id(id: &str) -> bool {
+    (1..=64).contains(&id.len())
+        && id
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'.'))
+}
+
 /// Validates a FHIR resource ID.
 ///
 /// # Errors
@@ -248,4 +259,21 @@ pub fn set_resource_meta(
     filter_and_set_haste_extensions(meta, author_type, author_id);
 
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_fhir_id_is_1_to_64_letters_digits_hyphens_and_dots() {
+        for id in ["a", "Patient", "de-Quantity.system", &"a".repeat(64)] {
+            assert!(is_fhir_id(id), "{id}");
+        }
+        for id in ["", "a/b", "a b$", "q%2Fr", "a_b", "é", &"a".repeat(65)] {
+            assert!(!is_fhir_id(id), "{id}");
+        }
+        // Every generated id is one.
+        assert!(is_fhir_id(&generate_id(None)));
+    }
 }
