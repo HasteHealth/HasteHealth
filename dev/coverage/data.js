@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797104763306,
+  "lastUpdate": 1797104872588,
   "repoUrl": "https://github.com/HasteHealth/HasteHealth",
   "entries": {
     "Coverage": [
@@ -1980,6 +1980,36 @@ window.BENCHMARK_DATA = {
             "value": 50.1,
             "unit": "%",
             "extra": "39893 of 79685 lines"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "ralph@haste.health",
+            "name": "RP",
+            "username": "confused-moniker"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "9b885b7c04178fbe645b7c230bfa734331ce13a3",
+          "message": "Audit Autofix: a fix job's patch is applied by each file's own path (#1654)",
+          "timestamp": "2026-12-12T12:48:31-06:00",
+          "tree_id": "0de0b05dd1358676f072099fed4a659dc48f1c61",
+          "url": "https://github.com/HasteHealth/HasteHealth/commit/9b885b7c04178fbe645b7c230bfa734331ce13a3"
+        },
+        "date": 1797104871432,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "Unit test line coverage",
+            "value": 50.1,
+            "unit": "%",
+            "extra": "39887 of 79685 lines"
           }
         ]
       }
