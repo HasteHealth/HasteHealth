@@ -207,13 +207,15 @@ async fn evaluate_invocation<'a>(
                 .collect(),
         )),
         Invocation::Total => Err(FHIRPathError::NotImplemented("total".to_string())),
-        Invocation::Identifier(Identifier(id)) => Ok(context.new_context_from(
-            context
-                .values
-                .iter()
-                .flat_map(|v| v.get_field(id).map_or_else(Vec::new, |v| v.flatten()))
-                .collect(),
-        )),
+        Invocation::Identifier(Identifier(id)) => {
+            let mut values = Vec::new();
+            for value in &context.values {
+                if let Some(field) = value.get_field(id) {
+                    field.flatten_into(&mut values);
+                }
+            }
+            Ok(context.new_context_from(values))
+        }
         Invocation::Function(function) => evaluate_function(function, context, config).await,
     }
 }
@@ -871,17 +873,15 @@ async fn evaluate_exists<'a>(
 }
 
 fn children_of<'a>(values: &[&'a dyn MetaValue]) -> Vec<&'a dyn MetaValue> {
-    values
-        .iter()
-        .flat_map(|value| {
-            value
-                .fields()
-                .iter()
-                .filter_map(|f| value.get_field(f).map(|v| v.flatten()))
-                .flatten()
-                .collect::<Vec<_>>()
-        })
-        .collect()
+    let mut children = Vec::new();
+    for value in values {
+        for field in value.fields() {
+            if let Some(child) = value.get_field(field) {
+                child.flatten_into(&mut children);
+            }
+        }
+    }
+    children
 }
 
 fn evaluate_children<'a>(

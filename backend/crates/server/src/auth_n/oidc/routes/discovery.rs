@@ -342,6 +342,23 @@ impl<S: Send + Sync> FromRequestParts<S> for ResourcePath {
     }
 }
 
+/// Whether `resource`, a path below the project, names something the project
+/// serves: under `api/v1`, in plain segments, so the URL built from it stays
+/// in the project.
+fn is_project_resource(resource: &str) -> bool {
+    resource.strip_prefix("api/v1/").is_some_and(|rest| {
+        rest.strip_suffix('/')
+            .unwrap_or(rest)
+            .split('/')
+            .all(|segment| {
+                !matches!(segment, "" | "." | "..")
+                    && segment
+                        .bytes()
+                        .all(|byte| byte.is_ascii_alphanumeric() || b"-._$".contains(&byte))
+            })
+    })
+}
+
 pub async fn oauth_protected_resource<
     Repo: Repository + Send + Sync,
     Search: SearchEngine + Send + Sync,
@@ -352,6 +369,14 @@ pub async fn oauth_protected_resource<
     Cached(ProjectIdentifier { project }): Cached<ProjectIdentifier>,
     State(state): State<Arc<ServerState<Repo, Search, Terminology>>>,
 ) -> Result<Json<OAuthProtectedResourceDocument>, OIDCError> {
+    if !is_project_resource(&resource) {
+        return Err(OIDCError::new(
+            OIDCErrorCode::InvalidRequest,
+            Some("Not a resource of this project.".to_string()),
+            None,
+        ));
+    }
+
     let api_url_string = &state.config.api_uri;
 
     if api_url_string.is_empty() {
@@ -712,4 +737,36 @@ pub async fn smart_configuration<
         &project,
         api_url_string,
     )?))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_project_resource;
+
+    #[test]
+    fn a_protected_resource_is_a_plain_path_under_the_projects_api() {
+        for resource in [
+            "api/v1/mcp",
+            "api/v1/fhir/r4",
+            "api/v1/fhir/r4/",
+            "api/v1/fhir/r4/Patient/a-b.1/_history/2",
+            "api/v1/fhir/r4/Patient/$everything",
+        ] {
+            assert!(is_project_resource(resource), "{resource}");
+        }
+        for resource in [
+            "/evil.example/mcp",
+            "//evil.example/mcp",
+            "https://evil.example/mcp",
+            "api/v1",
+            "api/v1/",
+            "api/v1//evil.example/mcp",
+            "api/v1/../../other",
+            "api/v1/fhir/%2e%2e/%2e%2e",
+            "api/v1/fhir\\..\\..",
+            "api/v2/mcp",
+        ] {
+            assert!(!is_project_resource(resource), "{resource}");
+        }
+    }
 }

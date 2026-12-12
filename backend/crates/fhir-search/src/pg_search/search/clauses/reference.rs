@@ -2,7 +2,10 @@ use super::{
     ClauseTarget, SqlClause, SqlParam, bind, equals_any, reference_exprs, target_params,
     wrap_predicate,
 };
-use crate::query::{QueryBuildError, value::ReferenceValues};
+use crate::query::{
+    QueryBuildError,
+    value::{ReferenceValues, grouped},
+};
 
 /// Matches any of the references: by id, and by type when one is named. The ids
 /// named without a type, and those of each type, are one condition each
@@ -21,20 +24,17 @@ pub fn reference_clause(
     };
 
     let (type_column, id_column) = reference_exprs(target)?;
-    let mut untyped: Vec<String> = Vec::new();
-    let mut typed: Vec<(&str, Vec<String>)> = Vec::new();
-    for reference in references {
-        let id = reference.id.to_string();
-        match reference.resource_type.as_deref() {
-            None => untyped.push(id),
-            Some(resource_type) => {
-                match typed.iter_mut().find(|(known, _)| *known == resource_type) {
-                    Some((_, ids)) => ids.push(id),
-                    None => typed.push((resource_type, vec![id])),
-                }
-            }
-        }
-    }
+    let untyped: Vec<String> = references
+        .iter()
+        .filter(|reference| reference.resource_type.is_none())
+        .map(|reference| reference.id.to_string())
+        .collect();
+    let typed = grouped(references.iter().filter_map(|reference| {
+        Some((
+            reference.resource_type.as_deref()?,
+            reference.id.to_string(),
+        ))
+    }));
 
     let mut fragments = Vec::with_capacity(typed.len() + 1);
     let (mut params, untyped) = equals_any(target_params(target), &id_column, untyped);

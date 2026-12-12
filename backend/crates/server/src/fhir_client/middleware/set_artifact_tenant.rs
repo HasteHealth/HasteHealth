@@ -16,13 +16,10 @@ use std::sync::Arc;
 pub struct SetArtifactTenant;
 
 fn system_artifact_tenant<B: Backend>(ctx: &ServerCTX<B>) -> Arc<ServerCTX<B>> {
-    Arc::new(ServerCTX::new(
+    Arc::new(ctx.moved_to(
         TenantId::System,
         ProjectId::System,
         SupportedFHIRVersions::SYSTEM_PROJECT,
-        ctx.user.clone(),
-        ctx.client.clone(),
-        ctx.rate_limit.clone(),
     ))
 }
 

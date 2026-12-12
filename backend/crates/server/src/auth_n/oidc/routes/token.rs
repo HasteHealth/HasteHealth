@@ -630,6 +630,40 @@ fn verify_client_allows(
     verify_requested_scope_is_subset(approved_scopes, &allowed).map_err(no_longer_allowed)
 }
 
+/// Spends `code`, a refresh token or an authorization code, for this request
+/// alone: one that finds it already gone lost the race to another and is
+/// refused.
+async fn spend_code<Repo: Repository>(
+    repo: &Repo,
+    tenant: &TenantId,
+    project: &ProjectId,
+    code: &AuthorizationCode,
+) -> Result<(), OIDCError> {
+    let name = match code.kind {
+        AuthorizationCodeKind::RefreshToken => "refresh token",
+        _ => "authorization code",
+    };
+    let redeemed = repo
+        .redeem_code(tenant, project, &code.code)
+        .await
+        .map_err(|_e| {
+            OIDCError::new(
+                OIDCErrorCode::ServerError,
+                Some(format!("Failed to delete used {name}.")),
+                None,
+            )
+        })?;
+    if redeemed {
+        Ok(())
+    } else {
+        Err(OIDCError::new(
+            OIDCErrorCode::InvalidGrant,
+            Some(format!("Invalid {name}.")),
+            None,
+        ))
+    }
+}
+
 async fn get_approved_scopes<Repo: Repository>(
     repo: &Repo,
     tenant: &TenantId,
@@ -1162,20 +1196,7 @@ pub async fn token<
             .await?;
             verify_client_allows(&client_app, &approved_scopes)?;
 
-            ProjectModelAdmin::<CreateAuthorizationCode, _, _, _, _>::delete(
-                &*state.repo,
-                &tenant,
-                &project,
-                refresh_token,
-            )
-            .await
-            .map_err(|_e| {
-                OIDCError::new(
-                    OIDCErrorCode::ServerError,
-                    Some("Failed to delete used refresh token.".to_string()),
-                    None,
-                )
-            })?;
+            spend_code(&*state.repo, &tenant, &project, &code).await?;
 
             let user =
                 TenantModelAdmin::<_, User, _, _, _>::read(&*state.repo, &tenant, &code.user_id)
@@ -1316,21 +1337,7 @@ pub async fn token<
             .await?;
             verify_client_allows(&client_app, &approved_scopes)?;
 
-            // Remove the code once valid.
-            ProjectModelAdmin::<CreateAuthorizationCode, _, _, _, _>::delete(
-                &*state.repo,
-                &tenant,
-                &project,
-                &code.code,
-            )
-            .await
-            .map_err(|_e| {
-                OIDCError::new(
-                    OIDCErrorCode::ServerError,
-                    Some("Failed to delete used authorization code.".to_string()),
-                    None,
-                )
-            })?;
+            spend_code(&*state.repo, &tenant, &project, &code).await?;
 
             let user =
                 TenantModelAdmin::<_, User, _, _, _>::read(&*state.repo, &tenant, &code.user_id)

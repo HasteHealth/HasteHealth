@@ -9,6 +9,12 @@ use haste_fhir_model::r4::generated::types::{Extension, ExtensionValueTypeChoice
 pub const CUSTOM_CODE_EXTENSION_URL: &str = "https://haste.health/Extension/custom-code";
 pub const CUSTOM_CODE_TYPE_EXTENSION_URL: &str = "https://haste.health/Extension/custom-code-type";
 
+/// Whether `operation` runs code its author wrote rather than the server's own.
+#[must_use]
+pub fn has_custom_code(operation: &OperationDefinition) -> bool {
+    extract_code_from_operation_definition(operation).is_some()
+}
+
 pub(crate) fn extract_code_from_operation_definition(
     operation: &OperationDefinition,
 ) -> Option<(&str, &str)> {
