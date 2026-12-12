@@ -173,6 +173,31 @@ impl<Client: FHIRClient<Arc<Self>, OperationOutcomeError>> ServerCTX<Client> {
         }
     }
 
+    /// This context in another tenant and project. What the request was
+    /// granted with (the compartment, the rows its searches may reach, the
+    /// channel) goes with it.
+    #[must_use]
+    pub fn moved_to(
+        &self,
+        tenant: TenantId,
+        project: ProjectId,
+        fhir_version: SupportedFHIRVersions,
+    ) -> Self {
+        ServerCTX {
+            tenant,
+            project,
+            fhir_version,
+            user: self.user.clone(),
+            client: self.client.clone(),
+            rate_limit: self.rate_limit.clone(),
+            tracing_id: self.tracing_id.clone(),
+            compartment: self.compartment.clone(),
+            prefer_async: self.prefer_async,
+            rows: self.rows.clone(),
+            channel: self.channel,
+        }
+    }
+
     /// This context with searches narrowed to `rows`.
     #[must_use]
     pub fn with_rows(&self, rows: Arc<[haste_fhir_search::Rows]>) -> Self {

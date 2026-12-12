@@ -124,17 +124,11 @@ impl<B: Backend> Middleware<B> for MoveReadsToProject {
         } else {
             without_includes(request)
         };
-        let ctx = Arc::new(
-            ServerCTX::new(
-                ctx.tenant.clone(),
-                self.project_id.clone(),
-                self.fhir_version.clone(),
-                ctx.user.clone(),
-                ctx.client.clone(),
-                ctx.rate_limit.clone(),
-            )
-            .with_tracing_id(ctx.tracing_id.clone()),
-        );
+        let ctx = Arc::new(ctx.moved_to(
+            ctx.tenant.clone(),
+            self.project_id.clone(),
+            self.fhir_version.clone(),
+        ));
         next.run(state, ctx, request)
     }
 }
