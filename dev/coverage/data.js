@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797036274775,
+  "lastUpdate": 1797052104579,
   "repoUrl": "https://github.com/HasteHealth/HasteHealth",
   "entries": {
     "Coverage": [
@@ -1650,6 +1650,36 @@ window.BENCHMARK_DATA = {
             "value": 49.3,
             "unit": "%",
             "extra": "38934 of 78949 lines"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "ralph@haste.health",
+            "name": "RP",
+            "username": "confused-moniker"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "633797a92735c6264e7199a024d0a5a3efd997fa",
+          "message": "Model: Extension is shared, with each release's own values (#1641)",
+          "timestamp": "2026-12-11T22:54:22-06:00",
+          "tree_id": "fb6bf15a0b825efe0d9ce5a5c04dadccf34f496f",
+          "url": "https://github.com/HasteHealth/HasteHealth/commit/633797a92735c6264e7199a024d0a5a3efd997fa"
+        },
+        "date": 1797052102857,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "Unit test line coverage",
+            "value": 49.5,
+            "unit": "%",
+            "extra": "39243 of 79356 lines"
           }
         ]
       }
