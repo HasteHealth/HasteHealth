@@ -216,6 +216,11 @@ impl Definitions {
         Ok(Self { resources })
     }
 
+    #[cfg(test)]
+    pub(crate) fn from_resources(resources: Vec<Value>) -> Self {
+        Self { resources }
+    }
+
     /// The JSON of every resource of `resource_type`, key order as in its file.
     pub fn json(&self, resource_type: &str) -> impl Iterator<Item = &Value> {
         self.resources

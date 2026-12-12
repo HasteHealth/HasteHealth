@@ -1,3 +1,5 @@
+use super::Part;
+use super::shared::shared_module;
 use crate::definitions::{CodeSystem, CodeSystemConcept, ResourceTypes, ValueSet, ValueSetInclude};
 use crate::documentation::{format_documentation, generate_doc_attributes};
 use crate::utilities::{RUST_KEYWORDS, generate::capitalize};
@@ -6,10 +8,28 @@ use quote::{format_ident, quote};
 use regex::Regex;
 use std::collections::{BTreeMap, HashMap};
 
-#[derive(Hash, Ord, PartialOrd, Eq, PartialEq)]
-struct Code {
-    description: Option<String>,
-    code: String,
+#[derive(Clone, Debug, Hash, Ord, PartialOrd, Eq, PartialEq)]
+pub(super) struct Code {
+    pub(super) description: Option<String>,
+    pub(super) code: String,
+}
+
+/// A value set that gets a bound code type.
+#[derive(Clone, Debug)]
+pub(super) struct BoundValueSet {
+    pub(super) id: String,
+    /// Sorted by code, each code once.
+    pub(super) codes: Vec<Code>,
+    /// The codes the oldest release sharing the value set lacks, to the first
+    /// release that has them.
+    pub(super) added: BTreeMap<String, String>,
+}
+
+impl BoundValueSet {
+    /// The name of the value set's bound code type.
+    pub(super) fn type_name(&self) -> String {
+        format_term_struct_name(&self.id)
+    }
 }
 
 fn camelcase_to_snake_case(s: &str) -> String {
@@ -83,26 +103,47 @@ fn format_const_code_name(identifier: &str) -> String {
     camelcase_with_split(&safe_string, '-', Some("_"))
 }
 
-/// The bound code type for an expanded value set, or `None` when the expansion
-/// is empty or too large to be worth a type.
-fn generate_const_variants(
-    value_set_id: &str,
-    terminology_url: &str,
-    expansion: Vec<Code>,
-    resource_types: &ResourceTypes,
-) -> Option<TokenStream> {
-    let terminology_enum_name_str = format_term_struct_name(value_set_id);
-    let terminology_enum_name = format_ident!("{terminology_enum_name_str}");
-
+/// The codes of a bound code type, sorted and each once, or `None` when the
+/// expansion is empty or too large to be worth a type.
+fn bound_codes(expansion: Vec<Code>) -> Option<Vec<Code>> {
     // A code listed twice keeps its last display.
-    let codes_map: BTreeMap<String, Code> = expansion
+    let codes: BTreeMap<String, Code> = expansion
         .into_iter()
         .map(|code| (code.code.clone(), code))
         .collect();
 
-    let codes = codes_map.values().collect::<Vec<_>>();
+    (!codes.is_empty() && codes.len() < 400).then(|| codes.into_values().collect())
+}
+
+/// The bound code type of the value set at `terminology_url`.
+fn generate_const_variants(
+    value_set: &BoundValueSet,
+    terminology_url: &str,
+    resource_types: &ResourceTypes,
+) -> TokenStream {
+    let codes = &value_set.codes;
+    let terminology_enum_name_str = value_set.type_name();
+    let terminology_enum_name = format_ident!("{terminology_enum_name_str}");
 
     let code_vec = codes.iter().map(|c| &c.code).collect::<Vec<_>>();
+
+    // The codes the oldest release lacks, by index, with the release that adds them.
+    let added = codes
+        .iter()
+        .enumerate()
+        .filter_map(|(i, c)| {
+            let release = value_set.added.get(&c.code)?;
+            let index = u16::try_from(i).expect("too many code variants");
+
+            Some(quote! { (#index, #release) })
+        })
+        .collect::<Vec<_>>();
+
+    let added = if added.is_empty() {
+        quote! {}
+    } else {
+        quote! { const ADDED: &[(u16, &str)] = &[#(#added),*]; }
+    };
 
     let type_name_snake_case = camelcase_to_snake_case(&terminology_enum_name_str).to_lowercase();
 
@@ -132,10 +173,20 @@ fn generate_const_variants(
         let formatted_display = format_documentation(display, resource_types);
         let doc_attributes = generate_doc_attributes(&formatted_display);
 
+        let added_doc = value_set.added.get(&c.code).map(|release| {
+            let line = format!("Not in releases before `{release}`.");
+
+            quote! {
+                #[doc = ""]
+                #[doc = #line]
+            }
+        });
+
         let index = u16::try_from(i).expect("too many code variants");
 
         quote! {
             #doc_attributes
+            #added_doc
             #[inline]
             #[must_use]
             #self_named_allow
@@ -145,20 +196,17 @@ fn generate_const_variants(
         }
     });
 
-    if codes.is_empty() || codes.len() >= 400 {
-        return None;
-    }
-
     let formatted_url = format_documentation(terminology_url, resource_types);
     let doc_attributes = generate_doc_attributes(&formatted_url);
 
-    Some(quote! {
+    quote! {
         #doc_attributes
         pub struct #terminology_enum_name;
 
         impl ValueSetDef for #terminology_enum_name {
             const URL: &str = #terminology_url;
             const CODES: &[&str] = &[#(#code_vec),*];
+            #added
         }
 
         impl #terminology_enum_name {
@@ -170,7 +218,7 @@ fn generate_const_variants(
                 BoundCode::null()
             }
         }
-    })
+    }
 }
 
 /// The value sets and code systems of a release, by canonical URL. A URL
@@ -363,9 +411,10 @@ pub struct GeneratedTerminologies {
     pub inlined_terminologies: HashMap<String, String>,
 }
 
-// Sets up the main datastructures to be used by generated inline terminologies
-fn prebuilt_code(release: &str) -> TokenStream {
-    let imports = prebuilt_code_imports(release);
+/// `BoundCode` and `ValueSetDef`, which every bound code type is built on.
+/// `types` is the path of the module that has `Element` and `Extension`.
+fn prebuilt_code(types: &TokenStream) -> TokenStream {
+    let imports = prebuilt_code_imports(types);
     let structure = prebuilt_code_struct();
     let implementation = prebuilt_code_impl();
     let traits = prebuilt_code_traits();
@@ -380,11 +429,9 @@ fn prebuilt_code(release: &str) -> TokenStream {
     }
 }
 
-fn prebuilt_code_imports(release: &str) -> TokenStream {
-    let release = format_ident!("{release}");
-
+fn prebuilt_code_imports(types: &TokenStream) -> TokenStream {
     quote! {
-        use crate::#release::generated::types::{Element, Extension};
+        use #types::{Element, Extension};
         use haste_reflect::MetaValue;
         use serde::{Deserialize, Deserializer, Serialize, Serializer};
         use std::{any::Any, fmt, marker::PhantomData, sync::OnceLock};
@@ -395,7 +442,12 @@ fn prebuilt_code_struct() -> TokenStream {
     quote! {
         pub trait ValueSetDef: 'static + Send + Sync {
             const URL: &str;
+            /// The codes, sorted. For a value set shared between FHIR releases,
+            /// the codes of every release.
             const CODES: &[&str];
+            /// The codes the oldest release lacks: the index in `CODES`, and the
+            /// first release that has the code.
+            const ADDED: &[(u16, &str)] = &[];
         }
 
         pub struct BoundCode<VS: ValueSetDef> {
@@ -430,13 +482,29 @@ fn prebuilt_code_impl() -> TokenStream {
                 }
             }
 
+            /// The code `s`, if every release has it. Nothing here knows
+            /// which release the value is for, so a code a later release
+            /// added is refused.
             #[must_use]
             pub fn new(s: &str) -> Option<Self> {
                 VS::CODES
                     .binary_search(&s)
                     .ok()
                     .and_then(|i| u16::try_from(i).ok())
+                    .filter(|i| VS::ADDED.iter().all(|(added, _)| added != i))
                     .map(Self::from_index)
+            }
+
+            /// The first release that has the code, when the oldest release
+            /// lacks it.
+            #[must_use]
+            pub fn added_in(&self) -> Option<&'static str> {
+                let code = self.code?;
+
+                VS::ADDED
+                    .iter()
+                    .find(|(added, _)| *added == code)
+                    .map(|(_, release)| *release)
             }
 
             pub fn as_str(&self) -> Option<&'static str> {
@@ -641,6 +709,7 @@ fn prebuilt_code_serde() -> TokenStream {
         // Non-generic over VS — monomorphizes per Deserializer, i.e. ~once.
         fn parse_code<E: serde::de::Error>(
             codes: &[&str],
+            added: &[(u16, &str)],
             url: &str,
             s: &str,
         ) -> Result<u16, E> {
@@ -649,6 +718,9 @@ fn prebuilt_code_serde() -> TokenStream {
                 .binary_search(&s)
                 .ok()
                 .and_then(|i| u16::try_from(i).ok())
+                // Parsing does not know the release, so only the codes every
+                // release has are valid.
+                .filter(|i| added.iter().all(|(added, _)| added != i))
                 .ok_or_else(|| {
                     E::custom(format_args!("'{s}' is not a valid code in ValueSet {url}"))
                 })
@@ -667,7 +739,7 @@ fn prebuilt_code_serde() -> TokenStream {
                 self,
                 v: &str,
             ) -> Result<Self::Value, E> {
-                parse_code::<E>(VS::CODES, VS::URL, v)
+                parse_code::<E>(VS::CODES, VS::ADDED, VS::URL, v)
                     .map(BoundCode::from_index)
             }
         }
@@ -700,26 +772,20 @@ fn prebuilt_code_serde() -> TokenStream {
     }
 }
 
-/// Generates a bound code type for every value set that expands, from the
-/// definitions alone, to between 1 and 399 codes.
-///
-/// `release` is the module of the model the code is generated into (`r4`).
+/// The value sets that get a bound code type, by canonical: every one that
+/// expands, from the definitions alone, to between 1 and 399 codes.
 ///
 /// # Errors
 ///
 /// Returns an error if a value set or code system has no `url`, or a value
 /// set that expands has no `id`.
-pub fn generate(
-    release: &str,
+pub(super) fn bound_value_sets(
     value_sets: Vec<ValueSet>,
     code_systems: Vec<CodeSystem>,
-    resource_types: &ResourceTypes,
-) -> Result<GeneratedTerminologies, String> {
+) -> Result<BTreeMap<String, BoundValueSet>, String> {
     let terminology = Terminology::new(value_sets, code_systems)?;
 
-    let mut codes = Vec::new();
-
-    let mut inlined_terminologies = HashMap::new();
+    let mut bound = BTreeMap::new();
 
     for (url, value_set) in &terminology.value_sets {
         let Ok(expansion) = Expansion::of(&terminology, value_set) else {
@@ -728,28 +794,91 @@ pub fn generate(
 
         let id = value_set
             .id
-            .as_deref()
+            .clone()
             .ok_or_else(|| format!("ValueSet '{url}' has no id"))?;
 
-        if let Some(code_enum_code) = generate_const_variants(id, url, expansion, resource_types) {
-            inlined_terminologies.insert(url.clone(), format_term_struct_name(id));
-            codes.push(code_enum_code);
+        if let Some(codes) = bound_codes(expansion) {
+            bound.insert(
+                url.clone(),
+                BoundValueSet {
+                    id,
+                    codes,
+                    added: BTreeMap::new(),
+                },
+            );
         }
     }
 
-    let prebuilt_code = prebuilt_code(release);
+    Ok(bound)
+}
 
-    Ok(GeneratedTerminologies {
-        inlined_terminologies,
+/// Generates the terminology module of `part`: a bound code type for each of
+/// its value sets, on `BoundCode` and `ValueSetDef`, which the shared module
+/// defines when there is one.
+///
+/// `release` is the module of the model the code is generated into (`r4`),
+/// and `bound` the release's value sets that get a type.
+pub(super) fn generate(
+    release: &str,
+    bound: &BTreeMap<String, BoundValueSet>,
+    part: Part,
+    resource_types: &ResourceTypes,
+) -> GeneratedTerminologies {
+    let (prelude, value_sets): (TokenStream, Vec<(&String, &BoundValueSet)>) = match part {
+        Part::Everything => {
+            let release = format_ident!("{release}");
+
+            (
+                prebuilt_code(&quote! { crate::#release::generated::types }),
+                bound.iter().collect(),
+            )
+        }
+        Part::Shared(shared) => (
+            prebuilt_code(&quote! { super::types }),
+            shared.value_sets.iter().collect(),
+        ),
+        Part::Release(shared) => {
+            let module = shared_module();
+            let names = shared
+                .value_sets
+                .values()
+                .map(|value_set| format_ident!("{}", value_set.type_name()));
+
+            (
+                quote! { pub use #module::terminology::{BoundCode, ValueSetDef, #(#names),*}; },
+                bound
+                    .iter()
+                    .filter(|(url, _)| !shared.value_sets.contains_key(*url))
+                    .collect(),
+            )
+        }
+    };
+
+    let codes = value_sets
+        .iter()
+        .map(|(url, value_set)| generate_const_variants(value_set, url, resource_types));
+
+    // A shared type binds only shared value sets; the rest of a release sees
+    // every value set of the release.
+    let inlined = match part {
+        Part::Shared(shared) => &shared.value_sets,
+        Part::Everything | Part::Release(_) => bound,
+    };
+
+    GeneratedTerminologies {
+        inlined_terminologies: inlined
+            .iter()
+            .map(|(url, value_set)| (url.clone(), value_set.type_name()))
+            .collect(),
         tokens: quote! {
             #![allow(dead_code)]
             #![allow(non_camel_case_types)]
             #![doc = " @generated by `cargo codegen types` - do not edit."]
-            #prebuilt_code
+            #prelude
 
             #(#codes)*
         },
-    })
+    }
 }
 
 #[cfg(test)]
@@ -911,22 +1040,34 @@ mod tests {
         );
     }
 
-    #[test]
-    fn a_bound_code_type_lists_its_codes_sorted_and_once() {
-        let resource_types = ResourceTypes::default();
-        let code = |code: &str, description: &str| Code {
+    fn code(code: &str, description: &str) -> Code {
+        Code {
             code: code.to_string(),
             description: Some(description.to_string()),
+        }
+    }
+
+    /// The bound code type of a value set `id` of `codes`, with those a later
+    /// release added.
+    fn bound_code_type(id: &str, codes: Vec<Code>, added: &[(&str, &str)]) -> String {
+        let value_set = BoundValueSet {
+            id: id.to_string(),
+            codes,
+            added: added
+                .iter()
+                .map(|(code, release)| ((*code).to_string(), (*release).to_string()))
+                .collect(),
         };
 
-        let generated = generate_const_variants(
-            "example-status",
-            VALUE_SET,
-            vec![code("b", "B"), code("a", "first"), code("a", "last")],
-            &resource_types,
-        )
-        .expect("a type is generated")
-        .to_string();
+        generate_const_variants(&value_set, VALUE_SET, &ResourceTypes::default()).to_string()
+    }
+
+    #[test]
+    fn a_bound_code_type_lists_its_codes_sorted_and_once() {
+        let codes = bound_codes(vec![code("b", "B"), code("a", "first"), code("a", "last")])
+            .expect("a type is generated");
+
+        let generated = bound_code_type("example-status", codes, &[]);
 
         assert!(
             generated.contains("pub struct ExampleStatus"),
@@ -939,7 +1080,6 @@ mod tests {
 
     #[test]
     fn an_empty_or_very_large_expansion_gets_no_type() {
-        let resource_types = ResourceTypes::default();
         let codes = |count: usize| {
             (0..count)
                 .map(|i| Code {
@@ -951,10 +1091,27 @@ mod tests {
 
         for (count, generated) in [(0, false), (399, true), (400, false)] {
             assert_eq!(
-                generate_const_variants("x", VALUE_SET, codes(count), &resource_types).is_some(),
+                bound_codes(codes(count)).is_some(),
                 generated,
                 "{count} codes"
             );
         }
+    }
+
+    #[test]
+    fn a_code_a_later_release_added_is_listed_with_that_release() {
+        let codes = vec![code("<", "Less than"), code("ad", "Sufficient")];
+
+        let generated = bound_code_type("quantity-comparator", codes.clone(), &[("ad", "r5")]);
+
+        assert!(
+            generated.contains(r#"const ADDED : & [(u16 , & str)] = & [(1u16 , "r5")]"#),
+            "{generated}"
+        );
+        assert!(generated.contains("Not in releases before `r5`."));
+
+        // A value set no release added to keeps the trait's empty default.
+        let unchanged = bound_code_type("quantity-comparator", codes, &[]);
+        assert!(!unchanged.contains("ADDED"), "{unchanged}");
     }
 }

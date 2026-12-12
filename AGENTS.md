@@ -100,6 +100,10 @@ in an issue, a comment, a pull request or a file in the repository.
   `[workspace.metadata.codegen]` in backend/Cargo.toml: add an input there. It reads definitions through its own
   types (backend/crates/codegen/src/definitions.rs), not the generated model, so it builds in
   seconds and still runs when the model does not compile.
+  The data types R4 and R5 define the same way are generated once, into
+  backend/crates/fhir-model/src/shared/generated, and `r4::generated` re-exports them
+  (`[workspace.metadata.codegen.shared]`). shared-types.json in that directory lists them, and why every
+  other data type is not shared: review its diff after `cargo codegen types`.
 - backend testscripts - from backend/ `bash scripts/testscript_build.sh`
 - PG search migration - from backend/ `bash scripts/search_migration_build.sh`, then rebuild.
   The PG search schema is checked in as sqlx migrations under crates/migrations/sql/search.

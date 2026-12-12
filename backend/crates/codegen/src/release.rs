@@ -12,6 +12,16 @@
 //!
 //! Supporting another release starts with a `release.<name>` table. Nothing a
 //! generator reads or writes is named anywhere else.
+//!
+//! Data types that several releases define the same way are generated once,
+//! into the module the `shared` table names, and re-exported by each of those
+//! releases:
+//!
+//! ```toml
+//! [workspace.metadata.codegen.shared]
+//! releases = ["r4", "r5"]
+//! output = "crates/fhir-model/src/shared/generated"
+//! ```
 
 use std::collections::BTreeMap;
 use std::io::Write as _;
@@ -23,12 +33,14 @@ use serde::Deserialize;
 
 use crate::definitions::{Definitions, ResourceTypes};
 use crate::search_param_cardinality;
+use crate::type_gen::rust_types::{Part, Shared};
 use crate::type_gen::{operation_definitions, rust_types};
 
-/// The releases of a manifest, in name order.
+/// The releases of a manifest, in name order, and what they share.
 #[derive(Debug, Clone)]
 pub struct Manifest {
     pub releases: Vec<Release>,
+    pub shared: Option<SharedTypes>,
 }
 
 /// The parts of a `Cargo.toml` the manifest is under.
@@ -52,6 +64,21 @@ struct CargoMetadata {
 struct Codegen {
     #[serde(default)]
     release: BTreeMap<String, Release>,
+    shared: Option<SharedTypes>,
+}
+
+/// The data types every release listed defines the same way. They are
+/// generated once, and each of those releases re-exports them.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SharedTypes {
+    /// The releases whose `types` inputs are compared, oldest first. A shared
+    /// type is generated from the first one's definition.
+    pub releases: Vec<String>,
+    /// Directory for the shared `types.rs`, `terminology.rs` and `mod.rs`, and
+    /// for `shared-types.json`, which lists what is shared and why the rest is
+    /// not.
+    pub output: PathBuf,
 }
 
 /// One FHIR release. A generator with no section is not run for the release.
@@ -75,7 +102,9 @@ pub struct Types {
     /// `CodeSystem` resources. Structs are generated in this order.
     pub inputs: Vec<PathBuf>,
     /// Directory for `resources.rs`, `types.rs`, `terminology.rs` and `mod.rs`.
-    pub output: PathBuf,
+    /// Without one no model is generated for the release: its definitions are
+    /// only compared with those of the releases it shares types with.
+    pub output: Option<PathBuf>,
 }
 
 /// Typed operation bindings.
@@ -162,7 +191,8 @@ impl Manifest {
     ///
     /// Returns an error if the file cannot be read, has no
     /// `[workspace.metadata.codegen]` table, has a key the manifest does not
-    /// define, or names a release that is not a Rust module name.
+    /// define, names a release that is not a Rust module name, or shares types
+    /// between releases it does not define them for.
     pub fn load(path: &Path) -> Result<Self, String> {
         let contents =
             std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
@@ -180,7 +210,7 @@ impl Manifest {
             .and_then(|metadata| metadata.codegen)
             .ok_or("no [workspace.metadata.codegen] table")?;
 
-        let releases = codegen
+        let releases: Vec<Release> = codegen
             .release
             .into_iter()
             .map(|(name, mut release)| {
@@ -193,9 +223,21 @@ impl Manifest {
 
                 Ok(release)
             })
-            .collect::<Result<_, _>>()?;
+            .collect::<Result<_, String>>()?;
 
-        Ok(Self { releases })
+        let shared = codegen
+            .shared
+            .map(|mut shared| {
+                shared.check(&releases)?;
+                if shared.output.is_relative() {
+                    shared.output = directory.join(&shared.output);
+                }
+
+                Ok::<_, String>(shared)
+            })
+            .transpose()?;
+
+        Ok(Self { releases, shared })
     }
 
     /// Runs `generator` for the release named `only`, or for every release
@@ -217,19 +259,22 @@ impl Manifest {
             return Err(format!("the manifest has no release '{name}'"));
         }
 
-        let mut outputs = Vec::new();
-
-        for release in self
+        let selected = self
             .releases
             .iter()
-            .filter(|release| only.is_none_or(|name| release.name == name))
-        {
-            outputs.extend(
-                release
-                    .generate(generator)
-                    .map_err(|e| format!("release '{}': {e}", release.name))?,
-            );
-        }
+            .filter(|release| only.is_none_or(|name| release.name == name));
+
+        let outputs = match generator {
+            Generator::Types { level } => self.generate_types(selected, level)?,
+            Generator::Operations | Generator::SearchParamCardinality => selected
+                .map(|release| {
+                    release
+                        .generate(generator)
+                        .map_err(|e| format!("release '{}': {e}", release.name))
+                })
+                .collect::<Result<Vec<_>, _>>()?
+                .concat(),
+        };
 
         if outputs.is_empty() {
             return Err(format!("no release has a `{}` table", generator.section()));
@@ -237,6 +282,180 @@ impl Manifest {
 
         Ok(outputs)
     }
+
+    /// The model of each of `selected`, and the shared module when one of
+    /// them shares types. A release's definitions are read once, for the
+    /// comparison and for its own model.
+    fn generate_types<'a>(
+        &'a self,
+        selected: impl Iterator<Item = &'a Release>,
+        level: Option<&'static str>,
+    ) -> Result<Vec<Output>, String> {
+        let selected: Vec<&Release> = selected.collect();
+        let shared = self.shared.as_ref().filter(|shared| {
+            selected
+                .iter()
+                .any(|release| shared.releases.contains(&release.name))
+        });
+
+        let definitions = self
+            .releases
+            .iter()
+            .filter(|release| {
+                selected
+                    .iter()
+                    .any(|selected| selected.name == release.name)
+                    || shared.is_some_and(|shared| shared.releases.contains(&release.name))
+            })
+            .filter_map(|release| Some((release, release.types.as_ref()?)))
+            .map(|(release, types)| {
+                Definitions::load(&types.inputs)
+                    .map(|definitions| (release.name.as_str(), definitions))
+                    .map_err(|e| format!("release '{}': {e}", release.name))
+            })
+            .collect::<Result<BTreeMap<_, _>, _>>()?;
+
+        let shared = shared
+            .map(|config| {
+                let releases: Vec<_> = config
+                    .releases
+                    .iter()
+                    .map(|name| (name.as_str(), &definitions[name.as_str()]))
+                    .collect();
+
+                Shared::compare(&releases).map(|shared| (config, shared))
+            })
+            .transpose()?;
+
+        let mut outputs = Vec::new();
+
+        for release in selected {
+            let Some((output, definitions)) = release
+                .types
+                .as_ref()
+                .and_then(|types| types.output.as_ref())
+                .zip(definitions.get(release.name.as_str()))
+            else {
+                continue;
+            };
+
+            let part = match &shared {
+                Some((config, shared)) if config.releases.contains(&release.name) => {
+                    Part::Release(shared)
+                }
+                _ => Part::Everything,
+            };
+
+            outputs.extend(
+                types_outputs(&release.name, definitions, output, level, part)
+                    .map_err(|e| format!("release '{}': {e}", release.name))?,
+            );
+        }
+
+        if let Some((config, shared)) = &shared {
+            let oldest = config.releases[0].as_str();
+
+            outputs.extend(
+                shared_outputs(oldest, &definitions[oldest], &config.output, level, shared)
+                    .map_err(|e| format!("shared types: {e}"))?,
+            );
+        }
+
+        Ok(outputs)
+    }
+}
+
+impl SharedTypes {
+    /// Checks that the types of every release listed can be compared, and
+    /// that the oldest has a model: the shared types take `Extension` from it.
+    fn check(&self, releases: &[Release]) -> Result<(), String> {
+        let types = |name: &String| {
+            releases
+                .iter()
+                .find(|release| release.name == *name)
+                .ok_or_else(|| format!("shared: the manifest has no release '{name}'"))?
+                .types
+                .as_ref()
+                .ok_or_else(|| format!("shared: release '{name}' has no `types` table"))
+        };
+
+        let oldest = self
+            .releases
+            .first()
+            .ok_or("shared: `releases` lists no release")?;
+
+        if types(oldest)?.output.is_none() {
+            return Err(format!(
+                "shared: the oldest release, '{oldest}', has no `types.output`"
+            ));
+        }
+
+        self.releases
+            .iter()
+            .try_for_each(|name| types(name).map(drop))
+    }
+}
+
+/// The files of one release's model.
+fn types_outputs(
+    release: &str,
+    definitions: &Definitions,
+    output: &Path,
+    level: Option<&'static str>,
+    part: Part,
+) -> Result<Vec<Output>, String> {
+    let generated = rust_types::generate_part(release, definitions, level, part)?;
+
+    let module = quote! {
+        #![doc = " @generated by `cargo codegen types` - do not edit."]
+        pub mod resources;
+        pub mod types;
+        pub mod terminology;
+    };
+
+    [
+        ("resources.rs", generated.resources),
+        ("types.rs", generated.types),
+        ("terminology.rs", generated.terminology),
+        ("mod.rs", module),
+    ]
+    .into_iter()
+    .map(|(file, code)| Output::rust(output.join(file), &code.to_string()))
+    .collect()
+}
+
+/// The files of the shared module, generated from the definitions of
+/// `oldest`, and the shared-types manifest.
+fn shared_outputs(
+    oldest: &str,
+    definitions: &Definitions,
+    output: &Path,
+    level: Option<&'static str>,
+    shared: &Shared,
+) -> Result<Vec<Output>, String> {
+    let generated = rust_types::generate_part(oldest, definitions, level, Part::Shared(shared))?;
+
+    let module = quote! {
+        #![doc = " @generated by `cargo codegen types` - do not edit."]
+        pub mod types;
+        pub mod terminology;
+    };
+
+    let mut outputs = [
+        ("types.rs", generated.types),
+        ("terminology.rs", generated.terminology),
+        ("mod.rs", module),
+    ]
+    .into_iter()
+    .map(|(file, code)| Output::rust(output.join(file), &code.to_string()))
+    .collect::<Result<Vec<_>, _>>()?;
+
+    outputs.push(Output {
+        path: output.join("shared-types.json"),
+        contents: shared.manifest()?,
+    });
+
+    Ok(outputs)
 }
 
 fn is_module_name(name: &str) -> bool {
@@ -258,7 +477,7 @@ impl Release {
 
         if let Some(types) = self.types.as_mut() {
             types.inputs.iter_mut().for_each(resolve);
-            resolve(&mut types.output);
+            types.output.iter_mut().for_each(resolve);
         }
         if let Some(operations) = self.operations.as_mut() {
             operations.inputs.iter_mut().for_each(resolve);
@@ -292,6 +511,10 @@ impl Release {
     /// Runs `generator` if the release configures it, and returns the files it
     /// generates.
     ///
+    /// The release is generated on its own: its model has every type, shared
+    /// with another release or not. [`Manifest::generate`] is what applies the
+    /// manifest's `shared` table.
+    ///
     /// # Errors
     ///
     /// Returns an error if a definition cannot be read or generation fails.
@@ -300,7 +523,16 @@ impl Release {
             Generator::Types { level } => self
                 .types
                 .as_ref()
-                .map_or(Ok(vec![]), |types| self.generate_types(types, level)),
+                .and_then(|types| Some((types, types.output.as_ref()?)))
+                .map_or(Ok(vec![]), |(types, output)| {
+                    types_outputs(
+                        &self.name,
+                        &Definitions::load(&types.inputs)?,
+                        output,
+                        level,
+                        Part::Everything,
+                    )
+                }),
             Generator::Operations => self.operations.as_ref().map_or(Ok(vec![]), |operations| {
                 self.generate_operations(operations)
             }),
@@ -309,32 +541,6 @@ impl Release {
                 .as_ref()
                 .map_or(Ok(vec![]), generate_search_param_cardinality),
         }
-    }
-
-    fn generate_types(
-        &self,
-        types: &Types,
-        level: Option<&'static str>,
-    ) -> Result<Vec<Output>, String> {
-        let generated =
-            rust_types::generate(&self.name, &Definitions::load(&types.inputs)?, level)?;
-
-        let module = quote! {
-            #![doc = " @generated by `cargo codegen types` - do not edit."]
-            pub mod resources;
-            pub mod types;
-            pub mod terminology;
-        };
-
-        [
-            ("resources.rs", generated.resources),
-            ("types.rs", generated.types),
-            ("terminology.rs", generated.terminology),
-            ("mod.rs", module),
-        ]
-        .into_iter()
-        .map(|(file, code)| Output::rust(types.output.join(file), &code.to_string()))
-        .collect()
     }
 
     fn generate_operations(&self, operations: &Operations) -> Result<Vec<Output>, String> {
@@ -434,7 +640,68 @@ mod tests {
                 PathBuf::from("/absolute/valuesets.json"),
             ]
         );
-        assert_eq!(types.output, PathBuf::from("/repo/backend/model/r4"));
+        assert_eq!(types.output, Some(PathBuf::from("/repo/backend/model/r4")));
+    }
+
+    const SHARED: &str = r#"
+        [workspace.metadata.codegen.shared]
+        releases = ["r4", "r5"]
+        output = "model/shared"
+
+        [workspace.metadata.codegen.release.r4.types]
+        inputs = []
+        output = "model/r4"
+    "#;
+
+    /// `SHARED` with an `r5` whose `types` table is `r5`.
+    fn shared(r5: &str) -> Result<Manifest, String> {
+        Manifest::parse(&format!("{SHARED}\n{r5}"), Path::new("/repo/backend"))
+    }
+
+    #[test]
+    fn shared_types_are_compared_with_a_release_that_has_no_model() {
+        let manifest =
+            shared("[workspace.metadata.codegen.release.r5.types]\ninputs = []").unwrap();
+
+        let shared = manifest.shared.unwrap();
+        assert_eq!(shared.releases, ["r4", "r5"]);
+        assert_eq!(shared.output, PathBuf::from("/repo/backend/model/shared"));
+        assert_eq!(manifest.releases[1].types.as_ref().unwrap().output, None);
+    }
+
+    #[test]
+    fn shared_types_need_the_types_of_every_release_they_list() {
+        assert_eq!(
+            shared("").unwrap_err(),
+            "shared: the manifest has no release 'r5'"
+        );
+        assert_eq!(
+            shared(
+                "[workspace.metadata.codegen.release.r5.operations]\ninputs = []\noutput = \"x\""
+            )
+            .unwrap_err(),
+            "shared: release 'r5' has no `types` table"
+        );
+    }
+
+    #[test]
+    fn the_oldest_release_sharing_types_needs_a_model() {
+        let error = codegen(
+            r#"
+            [workspace.metadata.codegen.shared]
+            releases = ["r4"]
+            output = "model/shared"
+
+            [workspace.metadata.codegen.release.r4.types]
+            inputs = []
+            "#,
+        )
+        .unwrap_err();
+
+        assert_eq!(
+            error,
+            "shared: the oldest release, 'r4', has no `types.output`"
+        );
     }
 
     #[test]
