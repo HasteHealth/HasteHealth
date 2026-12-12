@@ -32,8 +32,9 @@ export function SideBarItem({
           "cursor-pointer flex items-center p-1 px-2 group rounded-lg group",
           isOpen ? undefined : "justify-center",
           {
-            "text-slate-800 hover:bg-slate-200": !active,
-            "text-brand-900 bg-brand-200": active,
+            "text-ink hover:bg-surface-muted": !active,
+            "text-brand-900 bg-brand-200 dark:bg-primary-soft dark:text-brand-200":
+              active,
           },
         )}
       >
@@ -70,9 +71,11 @@ export function SideBarItemGroup({
   return (
     <li {...props}>
       {isOpen ? (
-        <div className="px-2 text-brand-900 text-xs underline">{label}</div>
+        <div className="px-2 text-brand-900 text-xs underline dark:text-brand-200">
+          {label}
+        </div>
       ) : (
-        <div className="mx-2 border-t border-slate-200" />
+        <div className="mx-2 border-t border-line" />
       )}
       <div className={classNames("mt-1", { "ml-1": isOpen })}>
         <ul className="space-y-1">{children}</ul>
@@ -97,7 +100,7 @@ export function SideBar({
       <aside
         id="sidebar-multi-level-sidebar"
         className={classNames(
-          "relative flex h-full shrink-0 flex-col border-r bg-white transition-[width] duration-200",
+          "relative flex h-full shrink-0 flex-col border-r bg-surface transition-[width] duration-200",
           isOpen ? "w-[260px]" : "w-[76px]",
         )}
         aria-label="Sidebar"
@@ -113,7 +116,7 @@ export function SideBar({
             type="button"
             aria-label={isOpen ? "Collapse sidebar" : "Expand sidebar"}
             onClick={onToggle}
-            className="absolute top-1/2 -right-3 z-10 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-500 shadow-xs hover:text-slate-700"
+            className="absolute top-1/2 -right-3 z-10 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full border border-line bg-surface text-ink-muted shadow-xs hover:text-ink-body"
           >
             {isOpen ? (
               <ChevronLeftIcon className="h-4 w-4" />

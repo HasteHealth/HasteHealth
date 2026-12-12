@@ -6,18 +6,19 @@ use tokio::sync::Mutex;
 
 use crate::Repository;
 
-pub use pending::PendingRows;
+pub use pending::{MAX_ROWS_PER_INSERT, PendingRows};
 pub use version_cache::VersionCache;
 
 mod async_job;
 mod binary_data;
 mod client_assertion;
 mod failed_indexing;
-mod migrate;
 mod models;
 mod pending;
 mod rate_limit;
 mod sequence;
+mod tenant_key;
+mod tenant_secret;
 mod transaction;
 mod version_cache;
 
@@ -36,6 +37,11 @@ pub enum StoreError {
     NotTransaction,
     #[error(code = "invalid", diagnostic = "Failed to commit the transaction.")]
     FailedCommitTransaction,
+    #[error(
+        code = "invalid",
+        diagnostic = "A tenant key cannot be created inside a transaction."
+    )]
+    TenantKeyInTransaction,
     #[error(code = "exception", diagnostic = "Failed to hash password.")]
     PasswordHashError(argon2::password_hash::Error),
     #[error(

@@ -13,6 +13,8 @@ export const SITE = path.resolve(
 export const REPO = path.resolve(SITE, "../../..");
 export const BACKEND = path.join(REPO, "backend");
 export const ARTIFACTS = path.join(REPO, "artifacts/r4");
+// Haste Health's own definitions, which belong to no FHIR release.
+export const HASTE_ARTIFACTS = path.join(REPO, "artifacts/haste");
 
 export const site = (...parts) => path.join(SITE, ...parts);
 

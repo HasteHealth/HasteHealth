@@ -1,5 +1,8 @@
-use std::{collections::HashMap, path::Path};
+use std::collections::HashMap;
 
+use super::Part;
+use super::shared::{self, Shared, shared_module};
+use crate::definitions::{ElementDefinition, ResourceTypes, StructureDefinition};
 use crate::documentation::{format_documentation, generate_doc_attributes};
 use crate::{
     traversal,
@@ -11,17 +14,70 @@ use crate::{
         load,
     },
 };
-use haste_fhir_model::r4::generated::{
-    resources::StructureDefinition,
-    terminology::{StructureDefinitionKind, TypeDerivationRule},
-    types::ElementDefinition,
-};
 use indexmap::IndexMap;
 use proc_macro2::{Ident, TokenStream};
 use quote::{format_ident, quote};
-use walkdir::WalkDir;
 
 type NestedTypes = IndexMap<String, TokenStream>;
+
+/// What generating one definition needs to know about the rest of its release.
+#[derive(Clone, Copy)]
+struct Context<'a> {
+    /// The module of the model the definition is of (`r4`).
+    release: &'a str,
+    part: Part<'a>,
+    /// Canonical of each value set generated as a bound code type, to that
+    /// type's name.
+    inlined_terminology: &'a HashMap<String, String>,
+    resource_types: &'a ResourceTypes,
+}
+
+/// The element whose types are the values an extension can hold.
+const EXTENSION_VALUE: &str = "Extension.value[x]";
+
+impl<'a> Context<'a> {
+    /// The shared set, when `element` is the value of the shared `Extension`.
+    /// Its values are the shared types, and one variant per release for the
+    /// types that release defines its own way.
+    fn extension_values(self, element: &ElementDefinition) -> Option<&'a Shared> {
+        match self.part {
+            Part::Shared(shared) if element.path.as_deref() == Some(EXTENSION_VALUE) => {
+                Some(shared)
+            }
+            _ => None,
+        }
+    }
+
+    /// The FHIR types a choice element's keys are read for. For the value of
+    /// the shared `Extension` that is every type of every generated release.
+    fn choice_types(self, element: &'a ElementDefinition) -> Vec<&'a str> {
+        match self.extension_values(element) {
+            Some(shared) => shared.extension_value_types().collect(),
+            None => extract::field_types(element),
+        }
+    }
+
+    /// `#[fhir_release(...)]` for a resource of a release that shares types:
+    /// what is parsed inside it is parsed as that release.
+    fn resource_release(self) -> TokenStream {
+        match self.part {
+            Part::Release(_) => {
+                let release = release_path(self.release);
+
+                quote! { #[fhir_release(#release)] }
+            }
+            Part::Everything | Part::Shared(_) => quote! {},
+        }
+    }
+}
+
+/// The path of a release in the shared module's `Release`.
+fn release_path(release: &str) -> TokenStream {
+    let module = shared_module();
+    let variant = format_ident!("{}", shared::release_variant(release));
+
+    quote! { #module::Release::#variant }
+}
 
 fn type_ident(name: &str) -> Ident {
     format_ident!("{name}")
@@ -55,7 +111,7 @@ fn min_max_attribute(element: &ElementDefinition) -> TokenStream {
 /// top-level; deeper elements (e.g. `Patient.name.given`) are part of a complex
 /// element and are kept or dropped as a whole along with it.
 fn get_top_level_elements(sd: &StructureDefinition) -> Vec<&ElementDefinition> {
-    let Some(resource_type) = sd.type_.value.as_ref() else {
+    let Some(resource_type) = sd.type_.as_ref() else {
         return vec![];
     };
 
@@ -70,7 +126,6 @@ fn get_top_level_elements(sd: &StructureDefinition) -> Vec<&ElementDefinition> {
                 .filter(|element| {
                     element
                         .path
-                        .value
                         .as_ref()
                         .and_then(|path| path.strip_prefix(&prefix))
                         .is_some_and(|rest| !rest.contains('.'))
@@ -83,12 +138,7 @@ fn get_top_level_elements(sd: &StructureDefinition) -> Vec<&ElementDefinition> {
 fn get_top_level_required_fields(sd: &StructureDefinition) -> Vec<String> {
     get_top_level_elements(sd)
         .into_iter()
-        .filter(|element| {
-            element
-                .min
-                .as_ref()
-                .is_some_and(|min| min.value.unwrap_or(0) > 0)
-        })
+        .filter(|element| element.min.unwrap_or(0) > 0)
         .map(|element| extract::field_name(&extract::path(element)))
         .collect()
 }
@@ -118,7 +168,7 @@ fn get_mandatory_fields(sd: &StructureDefinition, all_fields: &[String]) -> Vec<
 /// elements, so this never recurses into complex-type substructure. Unknown
 /// field names are rejected.
 fn generate_filter_impl(sd: &StructureDefinition, struct_ident: &Ident) -> TokenStream {
-    let resource_type = sd.type_.value.clone().unwrap_or_default();
+    let resource_type = sd.type_.clone().unwrap_or_default();
 
     let all_fields = get_top_level_fields(sd);
     let mandatory_fields = get_mandatory_fields(sd, &all_fields);
@@ -186,28 +236,21 @@ fn wrap_cardinality_and_optionality(
 }
 
 fn get_reference_target_attribute(element: &ElementDefinition) -> TokenStream {
-    let Some(type_vec) = element.type_.as_ref() else {
-        return quote! {};
-    };
-
-    let Some(reference_type) = type_vec
+    let Some(reference_type) = element
+        .type_
         .iter()
-        .find(|ty| ty.code.value.as_deref() == Some("Reference"))
+        .find(|ty| ty.code.as_deref() == Some("Reference"))
     else {
         return quote! {};
     };
 
-    let Some(targets) = reference_type.targetProfile.as_ref() else {
+    if reference_type.target_profile.is_empty() {
         return quote! {};
-    };
+    }
 
-    let profiles = targets
+    let profiles = reference_type
+        .target_profile
         .iter()
-        .filter_map(
-            |target: &haste_fhir_model::r4::generated::types::FHIRCanonical| {
-                target.value.as_deref()
-            },
-        )
         .filter_map(|target| target.rsplit('/').next());
 
     quote! {
@@ -218,9 +261,10 @@ fn get_reference_target_attribute(element: &ElementDefinition) -> TokenStream {
 fn get_struct_key_value(
     element: &ElementDefinition,
     field_value_type_name: &(TokenStream, bool),
+    ctx: Context,
 ) -> TokenStream {
     let description = extract::element_description(element);
-    let formatted_description = format_documentation(&description);
+    let formatted_description = format_documentation(&description, ctx.resource_types);
     let doc_attributes = generate_doc_attributes(&formatted_description);
 
     let field_name = extract::field_name(&extract::path(element));
@@ -235,12 +279,20 @@ fn get_struct_key_value(
     };
 
     let type_choice_variants = if conditionals::is_typechoice(element) {
-        let variants = generate::create_type_choice_variants(element);
-        let primitive_variants = generate::create_type_choice_primitive_variants(element);
-
-        let complex_variants = variants
-            .iter()
-            .filter(|variant| !primitive_variants.contains(variant));
+        let (primitive_variants, complex_variants): (Vec<_>, Vec<_>) = ctx
+            .choice_types(element)
+            .into_iter()
+            .partition(|fhir_type| conditionals::is_primitive_type(fhir_type));
+        let variant_names = |types: Vec<&str>| -> Vec<String> {
+            types
+                .into_iter()
+                .map(|fhir_type| generate::type_choice_variant_name(element, fhir_type))
+                .collect()
+        };
+        let (primitive_variants, complex_variants) = (
+            variant_names(primitive_variants),
+            variant_names(complex_variants),
+        );
 
         quote! {
             #[type_choice_variants(
@@ -290,9 +342,8 @@ fn resolve_content_reference<'a>(
     element: &ElementDefinition,
 ) -> &'a ElementDefinition {
     let content_reference_id = &element
-        .contentReference
-        .as_ref()
-        .and_then(|content_reference| content_reference.value.as_deref())
+        .content_reference
+        .as_deref()
         .expect("element has no contentReference")[1..];
 
     let content_reference_element = sd
@@ -316,17 +367,59 @@ fn resolve_content_reference<'a>(
 fn create_type_choice(
     sd: &StructureDefinition,
     element: &ElementDefinition,
-    inlined_terminology: &HashMap<String, String>,
+    ctx: Context,
+) -> TokenStream {
+    let name = generate::type_choice_name(sd, element);
+
+    match ctx.extension_values(element) {
+        Some(shared) => {
+            let release_values = shared.generated_extension_values().map(|release| {
+                let variant = format_ident!("{}", shared::release_variant(release));
+                let module = format_ident!("{release}");
+                let release = release_path(release);
+
+                quote! {
+                    #[fhir_release(#release)]
+                    #variant(Box<crate::#module::generated::types::ExtensionValue>)
+                }
+            });
+
+            type_choice_enum(
+                &name,
+                element,
+                &shared.shared_extension_values().collect::<Vec<_>>(),
+                release_values,
+                ctx,
+            )
+        }
+        None => type_choice_enum(
+            &name,
+            element,
+            &extract::field_types(element),
+            std::iter::empty(),
+            ctx,
+        ),
+    }
+}
+
+/// The enum of a choice element: a variant for each of `types`, then
+/// `more_variants`. `element` is where the types' reference targets and
+/// bindings are read from.
+fn type_choice_enum(
+    name: &str,
+    element: &ElementDefinition,
+    types: &[&str],
+    more_variants: impl Iterator<Item = TokenStream>,
+    ctx: Context,
 ) -> TokenStream {
     let field_name = extract::field_name(&extract::path(element));
-    let type_name = type_ident(&generate::type_choice_name(sd, element));
-    let types = extract::field_types(element);
+    let type_name = type_ident(name);
 
     let enum_variants = types.iter().map(|fhir_type| {
         let enum_name = rust_resource_ident(fhir_type);
 
         let (rust_type, should_box) =
-            fhir_type_to_rust_type(element, fhir_type, inlined_terminology);
+            fhir_type_to_rust_type(element, fhir_type, ctx.inlined_terminology);
 
         let rust_type = wrap_if_vec(element, &rust_type, should_box);
 
@@ -350,6 +443,7 @@ fn create_type_choice(
             #enum_name(#rust_type)
         }
     });
+    let enum_variants = enum_variants.chain(more_variants);
 
     let default_enum = rust_resource_ident(types[0]);
 
@@ -393,37 +487,43 @@ fn process_leaf(
     sd: &StructureDefinition,
     element: &ElementDefinition,
     types: &mut NestedTypes,
-    inlined_terminology: &HashMap<String, String>,
+    ctx: Context,
 ) -> TokenStream {
-    if element.contentReference.is_some() {
+    if element.content_reference.is_some() {
         let content_reference_element = resolve_content_reference(sd, element);
 
-        let field_type_name = field_typename(sd, content_reference_element, inlined_terminology);
+        let field_type_name =
+            field_typename(sd, content_reference_element, ctx.inlined_terminology);
 
-        return get_struct_key_value(element, &field_type_name);
+        return get_struct_key_value(element, &field_type_name, ctx);
     }
 
     if conditionals::is_typechoice(element) {
-        let (type_choice_name_ident, should_box) = field_typename(sd, element, inlined_terminology);
+        let (type_choice_name_ident, should_box) =
+            field_typename(sd, element, ctx.inlined_terminology);
 
         types
             .entry(type_choice_name_ident.to_string())
-            .or_insert_with(|| create_type_choice(sd, element, inlined_terminology));
+            .or_insert_with(|| create_type_choice(sd, element, ctx));
 
-        return get_struct_key_value(element, &(quote! { #type_choice_name_ident }, should_box));
+        return get_struct_key_value(
+            element,
+            &(quote! { #type_choice_name_ident }, should_box),
+            ctx,
+        );
     }
 
     let fhir_type = extract::field_types(element)[0];
 
-    let rust_type = fhir_type_to_rust_type(element, fhir_type, inlined_terminology);
+    let rust_type = fhir_type_to_rust_type(element, fhir_type, ctx.inlined_terminology);
 
-    get_struct_key_value(element, &rust_type)
+    get_struct_key_value(element, &rust_type, ctx)
 }
 
 fn from_rust_type_to_fhir_primitive(
     sd_ident: &Ident,
     sd: &StructureDefinition,
-    inlined_terminology: &HashMap<String, String>,
+    ctx: Context,
 ) -> TokenStream {
     let value_element = sd
         .snapshot
@@ -434,7 +534,6 @@ fn from_rust_type_to_fhir_primitive(
                 #[allow(clippy::case_sensitive_file_extension_comparisons)]
                 element
                     .path
-                    .value
                     .as_ref()
                     .is_some_and(|path| path.ends_with(".value"))
             })
@@ -451,14 +550,9 @@ fn from_rust_type_to_fhir_primitive(
     };
 
     let (value_type, _should_box) =
-        fhir_type_to_rust_type(value_element, fhir_type, inlined_terminology);
+        fhir_type_to_rust_type(value_element, fhir_type, ctx.inlined_terminology);
 
-    let required = value_element
-        .min
-        .as_ref()
-        .and_then(|min| min.value)
-        .unwrap_or(0)
-        > 0;
+    let required = value_element.min.unwrap_or(0) > 0;
 
     if required {
         quote! {
@@ -490,95 +584,95 @@ fn create_complex_struct(
     element: &ElementDefinition,
     children: &[TokenStream],
     types: &mut NestedTypes,
-    inlined_terminology: &HashMap<String, String>,
+    ctx: Context,
 ) -> TokenStream {
     let struct_name = generate::struct_name(sd, element);
     let fhir_type = extract::fhir_type(sd, element);
     let struct_ident = type_ident(&struct_name);
 
     let description = extract::element_description(element);
-    let formatted_description = format_documentation(&description);
+    let formatted_description = format_documentation(&description, ctx.resource_types);
     let doc_attributes = generate_doc_attributes(&formatted_description);
 
-    let (derive, additional_impls) = if conditionals::is_root(sd, element)
-        && conditionals::is_primitive_sd(sd)
-    {
-        let from_impl = from_rust_type_to_fhir_primitive(&struct_ident, sd, inlined_terminology);
+    let (derive, additional_impls) =
+        if conditionals::is_root(sd, element) && conditionals::is_primitive_sd(sd) {
+            let from_impl = from_rust_type_to_fhir_primitive(&struct_ident, sd, ctx);
 
-        let impls = quote! {
-            impl #struct_ident {
-                pub fn extension_mut(&mut self) -> &mut Option<Vec<Extension>> {
-                    &mut self.extension
+            let impls = quote! {
+                impl #struct_ident {
+                    pub fn extension_mut(&mut self) -> &mut Option<Vec<Extension>> {
+                        &mut self.extension
+                    }
+                    pub fn id_mut(&mut self) -> &mut Option<String> {
+                        &mut self.id
+                    }
                 }
-                pub fn id_mut(&mut self) -> &mut Option<String> {
-                    &mut self.id
+                #from_impl
+            };
+
+            let derive = quote! {
+                #[derive(
+                    Clone,
+                    Reflect,
+                    Debug,
+                    Default,
+                    haste_fhir_serialization_json::derive::FHIRSerdeSerialize,
+                    haste_fhir_serialization_json::derive::FHIRSerdeDeserialize
+                )]
+                #[fhir_type = #fhir_type]
+                #[fhir_serialize_type = "primitive"]
+            };
+
+            (derive, impls)
+        } else if conditionals::is_root(sd, element) && conditionals::is_resource_sd(sd) {
+            let resource_type = sd
+                .type_
+                .as_ref()
+                .expect("resource StructureDefinition has no type");
+
+            let resource_type_attribute = if *resource_type == struct_name {
+                quote! {}
+            } else {
+                quote! {
+                    #[fhir_resource_type = #resource_type]
                 }
-            }
-            #from_impl
-        };
+            };
 
-        let derive = quote! {
-            #[derive(
-                Clone,
-                Reflect,
-                Debug,
-                Default,
-                haste_fhir_serialization_json::derive::FHIRSerdeSerialize,
-                haste_fhir_serialization_json::derive::FHIRSerdeDeserialize
-            )]
-            #[fhir_type = #fhir_type]
-            #[fhir_serialize_type = "primitive"]
-        };
+            let filter_impl = generate_filter_impl(sd, &struct_ident);
+            let release_attribute = ctx.resource_release();
 
-        (derive, impls)
-    } else if conditionals::is_root(sd, element) && conditionals::is_resource_sd(sd) {
-        let resource_type = sd
-            .type_
-            .value
-            .as_ref()
-            .expect("resource StructureDefinition has no type");
+            let derive = quote! {
+                #[derive(
+                    Clone,
+                    Reflect,
+                    Debug,
+                    Default,
+                    haste_fhir_serialization_json::derive::FHIRSerdeSerialize,
+                    haste_fhir_serialization_json::derive::FHIRSerdeDeserialize
+                )]
+                #[fhir_type = #fhir_type]
+                #resource_type_attribute
+                #[fhir_serialize_type = "resource"]
+                #release_attribute
+            };
 
-        let resource_type_attribute = if *resource_type == struct_name {
-            quote! {}
+            (derive, filter_impl)
         } else {
-            quote! {
-                #[fhir_resource_type = #resource_type]
-            }
+            let derive = quote! {
+                #[derive(
+                    Clone,
+                    Reflect,
+                    Debug,
+                    Default,
+                    haste_fhir_serialization_json::derive::FHIRSerdeSerialize,
+                    haste_fhir_serialization_json::derive::FHIRSerdeDeserialize
+                )]
+                #[fhir_type = #fhir_type]
+                #[fhir_serialize_type = "complex"]
+            };
+
+            (derive, quote! {})
         };
-
-        let filter_impl = generate_filter_impl(sd, &struct_ident);
-
-        let derive = quote! {
-            #[derive(
-                Clone,
-                Reflect,
-                Debug,
-                Default,
-                haste_fhir_serialization_json::derive::FHIRSerdeSerialize,
-                haste_fhir_serialization_json::derive::FHIRSerdeDeserialize
-            )]
-            #[fhir_type = #fhir_type]
-            #resource_type_attribute
-            #[fhir_serialize_type = "resource"]
-        };
-
-        (derive, filter_impl)
-    } else {
-        let derive = quote! {
-            #[derive(
-                Clone,
-                Reflect,
-                Debug,
-                Default,
-                haste_fhir_serialization_json::derive::FHIRSerdeSerialize,
-                haste_fhir_serialization_json::derive::FHIRSerdeDeserialize
-            )]
-            #[fhir_type = #fhir_type]
-            #[fhir_serialize_type = "complex"]
-        };
-
-        (derive, quote! {})
-    };
 
     let generated = quote! {
         #derive
@@ -592,27 +686,45 @@ fn create_complex_struct(
 
     types.insert(struct_name, generated);
 
-    get_struct_key_value(element, &(quote! { #struct_ident }, false))
+    get_struct_key_value(element, &(quote! { #struct_ident }, false), ctx)
+}
+
+/// The Rust types of one definition: their names, and their code.
+pub(super) struct DefinitionTypes {
+    pub(super) names: Vec<String>,
+    pub(super) code: TokenStream,
+}
+
+/// Generates the types of one definition: its struct, and a struct or enum for
+/// each backbone and choice element in it.
+pub(super) fn generate_definition(
+    sd: &StructureDefinition,
+    inlined_terminology: &HashMap<String, String>,
+    resource_types: &ResourceTypes,
+) -> Result<DefinitionTypes, String> {
+    generate_from_structure_definition(
+        sd,
+        Context {
+            release: "",
+            part: Part::Everything,
+            inlined_terminology,
+            resource_types,
+        },
+    )
 }
 
 fn generate_from_structure_definition(
     sd: &StructureDefinition,
-    inlined_terminology: &HashMap<String, String>,
-) -> Result<TokenStream, String> {
+    ctx: Context,
+) -> Result<DefinitionTypes, String> {
     let mut nested_types = NestedTypes::new();
 
     let mut visitor =
         |element: &ElementDefinition, children: Vec<TokenStream>, _index: usize| -> TokenStream {
             if children.is_empty() {
-                process_leaf(sd, element, &mut nested_types, inlined_terminology)
+                process_leaf(sd, element, &mut nested_types, ctx)
             } else {
-                create_complex_struct(
-                    sd,
-                    element,
-                    &children,
-                    &mut nested_types,
-                    inlined_terminology,
-                )
+                create_complex_struct(sd, element, &children, &mut nested_types, ctx)
             }
         };
 
@@ -620,8 +732,11 @@ fn generate_from_structure_definition(
 
     let types_generated = nested_types.values();
 
-    Ok(quote! {
-        #(#types_generated)*
+    Ok(DefinitionTypes {
+        code: quote! {
+            #(#types_generated)*
+        },
+        names: nested_types.keys().cloned().collect(),
     })
 }
 
@@ -636,43 +751,29 @@ struct ResourceTypeInfo {
     rust_type_name: String,
 }
 
-fn should_generate_structure_definition(sd: &StructureDefinition) -> bool {
-    let is_specialization = sd.derivation.as_ref() == Some(&TypeDerivationRule::specialization());
-
-    if !is_specialization && sd.derivation.is_some() {
-        return false;
-    }
-
-    if sd.kind == StructureDefinitionKind::resource() {
-        !extract::is_abstract(sd)
-    } else {
-        true
-    }
-}
-
-fn generate_fhir_types_from_file(
-    file_path: &Path,
+fn generate_fhir_types(
+    definitions: &[StructureDefinition],
     level: Option<&'static str>,
-    inlined_terminology: &HashMap<String, String>,
+    ctx: Context,
 ) -> Result<GeneratedTypes, String> {
-    let resource = load::load_from_file(file_path)?;
-    // Extract StructureDefinitions
-    let structure_definitions = load::get_structure_definitions(&resource, level)
-        .map_err(|e| format!("Failed to get structure definitions: {e}"))?;
-
     let mut resources = vec![];
     let mut types = vec![];
     let mut resource_types = vec![];
 
-    for sd in structure_definitions
-        .iter()
-        .filter(|sd| should_generate_structure_definition(sd))
+    for sd in load::at_level(definitions, level)
+        .into_iter()
+        .filter(|sd| sd.is_generated())
+        .filter(|sd| match ctx.part {
+            Part::Everything => true,
+            Part::Shared(shared) => shared.has(sd),
+            Part::Release(shared) => !shared.has(sd),
+        })
     {
-        let generated = generate_from_structure_definition(sd, inlined_terminology)?;
+        let generated = generate_from_structure_definition(sd, ctx)?.code;
 
         if conditionals::is_resource_sd(sd) {
             resource_types.push(ResourceTypeInfo {
-                resource_type: sd.type_.value.clone().expect("resource has no type"),
+                resource_type: sd.type_.clone().expect("resource has no type"),
                 rust_type_name: sd.id.clone().expect("resource has no id"),
             });
             resources.push(generated);
@@ -688,7 +789,9 @@ fn generate_fhir_types_from_file(
     })
 }
 
-fn generate_resource_type(resource_types: &[ResourceTypeInfo]) -> TokenStream {
+/// `ResourceType` and `ResourceTypeError`: the enum of `resource_types`, their
+/// names, and reading one from its name.
+fn resource_type_definition(resource_types: &[ResourceTypeInfo]) -> TokenStream {
     let enum_variants = resource_types.iter().map(|resource_type_info| {
         let variant = rust_resource_ident(&resource_type_info.rust_type_name);
         let type_name = &resource_type_info.resource_type;
@@ -706,14 +809,6 @@ fn generate_resource_type(resource_types: &[ResourceTypeInfo]) -> TokenStream {
     let resource_names = resource_types
         .iter()
         .map(|resource_type_info| &resource_type_info.resource_type);
-
-    let deserialize_arms = resource_types.iter().map(|resource_type_info| {
-        let variant = rust_resource_ident(&resource_type_info.rust_type_name);
-
-        quote! {
-            ResourceType::#variant => Ok(Resource::#variant(serde_json::from_slice::<#variant>(data.as_ref())?))
-        }
-    });
 
     let to_str_arms = resource_types.iter().map(|resource_type_info| {
         let variant = rust_resource_ident(&resource_type_info.rust_type_name);
@@ -749,17 +844,6 @@ fn generate_resource_type(resource_types: &[ResourceTypeInfo]) -> TokenStream {
         impl ResourceType {
             /// The FHIR name of every resource type, as `as_ref` returns it.
             pub const NAMES: &'static [&'static str] = &[#(#resource_names),*];
-
-            /// Deserializes `data` as a resource of this type.
-            ///
-            /// # Errors
-            ///
-            /// Returns a `DeserializeError` if `data` is not a valid resource of this type.
-            pub fn deserialize<D: AsRef<[u8]>>(self, data: D) -> Result<Resource, haste_fhir_serialization_json::errors::DeserializeError> {
-                match self {
-                    #(#deserialize_arms),*
-                }
-            }
         }
 
         impl AsRef<str> for ResourceType {
@@ -785,6 +869,161 @@ fn generate_resource_type(resource_types: &[ResourceTypeInfo]) -> TokenStream {
                 match s {
                     #(#from_str_arms),*,
                     _ => Err(ResourceTypeError::Invalid(s.to_string())),
+                }
+            }
+        }
+    }
+}
+
+/// What a `ResourceType` answers about the releases: `ResourceType` is the
+/// types of every release, and each knows which releases define it.
+fn resource_type_releases(shared: &Shared) -> TokenStream {
+    let variants = shared
+        .resource_types()
+        .map(|resource_type| rust_resource_ident(resource_type.rust_type_name));
+    let releases = shared
+        .resource_types()
+        .map(|resource_type| resource_type.releases);
+
+    quote! {
+        impl ResourceType {
+            /// Every resource type, of any release, in the order of the enum.
+            pub const ALL: &'static [ResourceType] = &[#(ResourceType::#variants),*];
+
+            /// The releases that define each type of [`ResourceType::ALL`]:
+            /// a bit for each release, at its number.
+            const RELEASES: &'static [u8] = &[#(#releases),*];
+
+            /// Whether `release` defines this resource type.
+            #[must_use]
+            pub const fn defined_in(self, release: Release) -> bool {
+                Self::RELEASES[self as usize] & (1 << release as u8) != 0
+            }
+
+            /// The resource types `release` defines.
+            pub fn of(release: Release) -> impl Iterator<Item = ResourceType> {
+                Self::ALL
+                    .iter()
+                    .copied()
+                    .filter(move |resource_type| resource_type.defined_in(release))
+            }
+
+            /// The resource type named `name`, when `release` defines it.
+            ///
+            /// # Errors
+            ///
+            /// Returns [`ResourceTypeError::Invalid`] if `name` is no resource
+            /// type, or one `release` does not define.
+            pub fn parse(release: Release, name: &str) -> Result<Self, ResourceTypeError> {
+                Self::try_from(name)
+                    .ok()
+                    .filter(|resource_type| resource_type.defined_in(release))
+                    .ok_or_else(|| ResourceTypeError::Invalid(name.to_string()))
+            }
+        }
+    }
+}
+
+/// The shared module's `resources.rs`: `ResourceType`, for every release.
+fn shared_resources(shared: &Shared) -> TokenStream {
+    let resource_types: Vec<_> = shared
+        .resource_types()
+        .map(|resource_type| ResourceTypeInfo {
+            resource_type: resource_type.resource_type.to_string(),
+            rust_type_name: resource_type.rust_type_name.to_string(),
+        })
+        .collect();
+
+    let definition = resource_type_definition(&resource_types);
+    let releases = resource_type_releases(shared);
+
+    // Generated code: a match on a resource type has an arm for each of them.
+    quote! {
+        #![allow(clippy::too_many_lines)]
+        #![doc = " @generated by `cargo codegen types` - do not edit."]
+        use super::Release;
+        use thiserror::Error;
+
+        #definition
+        #releases
+    }
+}
+
+/// Reading a resource of a release by its `ResourceType`, and an empty one.
+///
+/// `every` says the release defines every type of `ResourceType`. A release
+/// that shares `ResourceType` with others may not, and then has no resource
+/// for the types of the others.
+fn resource_type_resources(resource_types: &[ResourceTypeInfo], every: bool) -> TokenStream {
+    let deserialize_arms = resource_types.iter().map(|resource_type_info| {
+        let variant = rust_resource_ident(&resource_type_info.rust_type_name);
+
+        quote! {
+            ResourceType::#variant => Ok(Resource::#variant(serde_json::from_slice::<#variant>(data.as_ref())?))
+        }
+    });
+
+    let variants = resource_types
+        .iter()
+        .map(|resource_type_info| rust_resource_ident(&resource_type_info.rust_type_name));
+
+    if every {
+        return quote! {
+            impl ResourceType {
+                /// Deserializes `data` as a resource of this type.
+                ///
+                /// # Errors
+                ///
+                /// Returns a `DeserializeError` if `data` is not a valid resource of this type.
+                pub fn deserialize<D: AsRef<[u8]>>(self, data: D) -> Result<Resource, haste_fhir_serialization_json::errors::DeserializeError> {
+                    match self {
+                        #(#deserialize_arms),*
+                    }
+                }
+
+                /// A resource of this type with nothing set, as `Default` gives it.
+                ///
+                /// It stands in for a resource in memory. Its required elements are
+                /// empty too and are left out when it is written as JSON, so what it
+                /// serializes to does not read back as the type.
+                #[must_use]
+                pub fn default_resource(self) -> Resource {
+                    match self {
+                        #(ResourceType::#variants => Resource::#variants(#variants::default())),*
+                    }
+                }
+            }
+        };
+    }
+
+    quote! {
+        impl ResourceType {
+            /// Deserializes `data` as a resource of this type.
+            ///
+            /// # Errors
+            ///
+            /// Returns a `DeserializeError` if `data` is not a valid resource of
+            /// this type, or this release does not define the type.
+            pub fn deserialize<D: AsRef<[u8]>>(self, data: D) -> Result<Resource, haste_fhir_serialization_json::errors::DeserializeError> {
+                match self {
+                    #(#deserialize_arms,)*
+                    other => Err(haste_fhir_serialization_json::errors::DeserializeError::InvalidType(
+                        other.as_ref().to_string(),
+                    )),
+                }
+            }
+
+            /// A resource of this type with nothing set, as `Default` gives it,
+            /// or `None` for a type this release does not define.
+            ///
+            /// It stands in for a resource in memory. Its required elements are
+            /// empty too and are left out when it is written as JSON, so what it
+            /// serializes to does not read back as the type.
+            #[must_use]
+            pub fn default_resource(self) -> Option<Resource> {
+                match self {
+                    #(ResourceType::#variants => Some(Resource::#variants(#variants::default())),)*
+                    _ => None,
                 }
             }
         }
@@ -828,25 +1067,66 @@ static PRIMITIVE_TYPES: &[&str] = &[
     "http://hl7.org/fhirpath/System.Time",
 ];
 
+/// Generates the resource and data type structs of `part` for `definitions`,
+/// in the order they are given. `release` is the module of the model the
+/// definitions are of (`r4`). The shared part has no resources.
 pub fn generate(
-    file_paths: &[String],
+    release: &str,
+    definitions: &[StructureDefinition],
     level: Option<&'static str>,
     inlined_terminology: &HashMap<String, String>,
+    resource_types: &ResourceTypes,
+    part: Part,
 ) -> Result<GeneratedCode, String> {
-    let (mut resource_code, mut type_code) = generate_headers();
-    let mut resource_types = vec![];
+    let (mut resource_code, mut type_code) = generate_headers(part);
 
-    generate_from_files(
-        file_paths,
-        level,
+    let ctx = Context {
+        release,
+        part,
         inlined_terminology,
-        &mut resource_code,
-        &mut type_code,
-        &mut resource_types,
-    )?;
+        resource_types,
+    };
 
-    resource_code.extend(generate_resource_enum(&resource_types));
-    resource_code.extend(generate_resource_type(&resource_types));
+    let generated = generate_fhir_types(definitions, level, ctx)?;
+
+    type_code.extend(generated.types);
+    type_code.extend(release_extension_values(definitions, level, ctx));
+
+    if let Part::Shared(shared) = part {
+        return Ok(GeneratedCode {
+            resources: shared_resources(shared),
+            types: type_code,
+        });
+    }
+
+    resource_code.extend(generated.resources);
+
+    resource_code.extend(generate_resource_enum(&generated.resource_types));
+    resource_code.extend(match part {
+        // `ResourceType` is the shared one, which may have types of other
+        // releases.
+        Part::Release(shared) => {
+            let module = shared_module();
+            let resources = resource_type_resources(
+                &generated.resource_types,
+                shared.resource_types().count() == generated.resource_types.len(),
+            );
+
+            quote! {
+                pub use #module::resources::{ResourceType, ResourceTypeError};
+                #resources
+            }
+        }
+        Part::Everything | Part::Shared(_) => {
+            let definition = resource_type_definition(&generated.resource_types);
+            let resources = resource_type_resources(&generated.resource_types, true);
+
+            quote! {
+                #definition
+                #resources
+            }
+        }
+    });
     resource_code.extend(generate_filter_fields_error());
 
     Ok(GeneratedCode {
@@ -855,12 +1135,39 @@ pub fn generate(
     })
 }
 
-fn generate_headers() -> (TokenStream, TokenStream) {
+/// `ExtensionValue`: the values of an extension that this release defines its
+/// own way, which the shared `Extension` holds in the release's variant.
+fn release_extension_values(
+    definitions: &[StructureDefinition],
+    level: Option<&'static str>,
+    ctx: Context,
+) -> Option<TokenStream> {
+    let Part::Release(shared) = ctx.part else {
+        return None;
+    };
+    let types = shared.release_extension_values(ctx.release);
+
+    let element = load::at_level(definitions, level)
+        .into_iter()
+        .filter(|sd| sd.id.as_deref() == Some("Extension") && shared.has(sd))
+        .find_map(|sd| {
+            sd.snapshot
+                .as_ref()?
+                .element
+                .iter()
+                .find(|element| element.path.as_deref() == Some(EXTENSION_VALUE))
+        })?;
+
+    (!types.is_empty())
+        .then(|| type_choice_enum("ExtensionValue", element, &types, std::iter::empty(), ctx))
+}
+
+fn generate_headers(part: Part) -> (TokenStream, TokenStream) {
     // Generated code: every resource match covers all ~150 resource types, so
     // long function bodies are expected.
     let resource_code = quote! {
         #![allow(non_snake_case, clippy::too_many_lines, clippy::wildcard_imports)]
-        #![doc = " @generated by `bash scripts/types_build.sh` - do not edit."]
+        #![doc = " @generated by `cargo codegen types` - do not edit."]
         use self::super::types::*;
         use self::super::terminology;
         use haste_reflect::{MetaValue, derive::Reflect};
@@ -868,44 +1175,39 @@ fn generate_headers() -> (TokenStream, TokenStream) {
         use thiserror::Error;
     };
 
-    let type_code = quote! {
-        #![allow(non_snake_case)]
-        #![doc = " @generated by `bash scripts/types_build.sh` - do not edit."]
-        use self::super::resources::Resource;
-        use self::super::terminology;
-        use haste_reflect::{MetaValue, derive::Reflect};
-        use haste_fhir_serialization_json;
+    let type_code = match part {
+        Part::Everything => quote! {
+            #![allow(non_snake_case)]
+            #![doc = " @generated by `cargo codegen types` - do not edit."]
+            use self::super::resources::Resource;
+            use self::super::terminology;
+            use haste_reflect::{MetaValue, derive::Reflect};
+            use haste_fhir_serialization_json;
+        },
+        Part::Release(shared) => {
+            let module = shared_module();
+            let names = shared.type_names().map(|name| format_ident!("{name}"));
+
+            quote! {
+                #![allow(non_snake_case)]
+                #![doc = " @generated by `cargo codegen types` - do not edit."]
+                use self::super::resources::Resource;
+                use self::super::terminology;
+                use haste_reflect::{MetaValue, derive::Reflect};
+                use haste_fhir_serialization_json;
+                pub use #module::types::{#(#names),*};
+            }
+        }
+        Part::Shared(_) => quote! {
+            #![allow(non_snake_case)]
+            #![doc = " @generated by `cargo codegen types` - do not edit."]
+            use self::super::terminology;
+            use haste_reflect::{MetaValue, derive::Reflect};
+            use haste_fhir_serialization_json;
+        },
     };
 
     (resource_code, type_code)
-}
-
-fn generate_from_files(
-    file_paths: &[String],
-    level: Option<&'static str>,
-    inlined_terminology: &HashMap<String, String>,
-    resource_code: &mut TokenStream,
-    type_code: &mut TokenStream,
-    resource_types: &mut Vec<ResourceTypeInfo>,
-) -> Result<(), String> {
-    for dir_path in file_paths {
-        for entry in WalkDir::new(dir_path)
-            .sort_by_file_name()
-            .into_iter()
-            .filter_map(Result::ok)
-            .filter(|entry| entry.file_type().is_file())
-            .filter(|entry| entry.path().extension().is_some_and(|ext| ext == "json"))
-        {
-            let generated_types =
-                generate_fhir_types_from_file(entry.path(), level, inlined_terminology)?;
-
-            resource_types.extend(generated_types.resource_types);
-            resource_code.extend(generated_types.resources);
-            type_code.extend(generated_types.types);
-        }
-    }
-
-    Ok(())
 }
 
 fn generate_resource_enum(resource_types: &[ResourceTypeInfo]) -> TokenStream {

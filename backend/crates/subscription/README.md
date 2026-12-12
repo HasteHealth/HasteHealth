@@ -2,7 +2,7 @@
 
 The single source of truth for what each Haste Health subscription tier allows. One table, `TIERS`, holds everything a tier permits: the request budget the rate limiter enforces, the resource caps the tenant limit middleware enforces, whether a tenant may set its own name and logo, and the commercial facts (price, SLA, support response) the pricing page publishes. Nothing else in the workspace hardcodes a per-tier number.
 
-The server reads it through `limits_for` and `resource_limit_for`, [`haste-repository`](https://crates.io/crates/haste-repository) depends on it, and `haste-health subscription export` writes it to the website as JSON so the published prices cannot drift from the enforced limits.
+The server reads it through `limits_for` and `resource_limit_for`, `haste-repository` depends on it, and `haste-health subscription export` writes it to the website as JSON so the published prices cannot drift from the enforced limits.
 
 ## Install
 

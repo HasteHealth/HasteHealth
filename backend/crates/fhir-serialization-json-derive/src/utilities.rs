@@ -29,6 +29,18 @@ pub fn get_attribute_value(attrs: &[Attribute], attribute: &str) -> Option<Strin
     })
 }
 
+/// The release an item is of: the expression in its `#[fhir_release(...)]`,
+/// which casts to the release's number.
+pub fn get_release(attrs: &[Attribute]) -> Option<Expr> {
+    attrs
+        .iter()
+        .find(|attr| attr.path().is_ident("fhir_release"))
+        .map(|attr| {
+            attr.parse_args::<Expr>()
+                .expect("fhir_release takes one expression: #[fhir_release(Release::R4)]")
+        })
+}
+
 pub fn get_field_type(field: &Field) -> proc_macro2::Ident {
     match &field.ty {
         Type::Path(path) => path.path.segments.first().unwrap().ident.clone(),

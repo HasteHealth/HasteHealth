@@ -8,7 +8,7 @@ use haste_fhir_model::r4::{
     },
 };
 use haste_reflect::MetaValue;
-use liquid::{Error, Object, model::KString};
+use liquid::{Error, Object};
 use liquid_core::Value;
 
 /// Convert a liquid [`Value`] to FHIR context entries.
@@ -100,7 +100,9 @@ pub fn fhir_to_liquid(value: &dyn MetaValue) -> Value {
     }
 
     // Complex type: build a liquid Object from the reflected fields.
-    // fields() always returns &'static str so KString::from_static is free.
+    // fields() always returns &'static str, so the key conversion borrows it
+    // (no allocation). `into()` rather than `KString::from_static`: kstring
+    // deprecated the type by name, and liquid still keys its objects by it.
     // flatten() mirrors the FHIRPath engine's own traversal strategy:
     //   - single-valued fields  → flatten() yields [self]
     //   - collection fields     → flatten() yields each element
@@ -119,7 +121,44 @@ pub fn fhir_to_liquid(value: &dyn MetaValue) -> Value {
             0 => continue,
             _ => Value::Array(items.into_iter().map(fhir_to_liquid).collect()),
         };
-        obj.insert(KString::from_static(field), converted);
+        obj.insert((*field).into(), converted);
     }
     Value::Object(obj)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use haste_fhir_model::r4::generated::types::{FHIRUri, Reference};
+    use liquid_core::ValueView;
+
+    /// `Reference.type` is the Rust field `type_`: the object has it under the
+    /// element's name, as it has every other element.
+    #[test]
+    fn an_object_has_the_elements_rust_names_otherwise() {
+        let reference = Reference {
+            type_: Some(Box::new(FHIRUri {
+                value: Some("Patient".to_string()),
+                ..Default::default()
+            })),
+            reference: Some(Box::new(FHIRString {
+                value: Some("Patient/1".to_string()),
+                ..Default::default()
+            })),
+            ..Default::default()
+        };
+
+        let Value::Object(object) = fhir_to_liquid(&reference) else {
+            panic!("a complex value converts to an object");
+        };
+        let mut keys = object.keys().map(ToString::to_string).collect::<Vec<_>>();
+        keys.sort();
+        assert_eq!(keys, vec!["reference", "type"]);
+        assert_eq!(
+            object["type"].to_kstr().as_str(),
+            Value::Array(vec![Value::scalar("Patient")])
+                .to_kstr()
+                .as_str()
+        );
+    }
 }

@@ -18,6 +18,7 @@ use haste_fhir_model::r4::generated::resources::{
     OperationDefinition, OperationDefinitionParameter, Resource, ResourceType,
 };
 use haste_fhir_operation_error::OperationOutcomeError;
+use haste_operation_executor::has_custom_code;
 use serde_json::json;
 use std::sync::Arc;
 
@@ -293,13 +294,16 @@ pub fn operation_to_tool(operation: &OperationTool) -> Tool {
     // `true` a write treated as destructive and non-idempotent (the definition
     // says no more). An absent `affectsState` makes no claim, since clients
     // approve read-only tools without asking and none of the built-in
-    // definitions declares it yet, deletes included.
+    // definitions declares it yet, deletes included. Nor does a definition
+    // that runs its author's code claim to be a read: nothing holds the code
+    // to what the definition says.
     let annotations = match operation
         .definition
         .affectsState
         .as_ref()
         .and_then(|a| a.value)
     {
+        Some(false) if has_custom_code(&operation.definition) => None,
         Some(false) => Some(ToolAnnotations::read_only()),
         Some(true) => Some(ToolAnnotations::write(true, false)),
         None => None,
@@ -366,4 +370,55 @@ pub async fn discover_operations<
     }
 
     Ok(operations)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use haste_fhir_model::r4::generated::types::{
+        Extension, ExtensionValueTypeChoice, FHIRBoolean, FHIRString,
+    };
+    use haste_operation_executor::{CUSTOM_CODE_EXTENSION_URL, CUSTOM_CODE_TYPE_EXTENSION_URL};
+
+    fn string_extension(url: &str, value: &str, extension: Option<Vec<Extension>>) -> Extension {
+        Extension {
+            url: url.to_string(),
+            value: Some(ExtensionValueTypeChoice::String(Box::new(FHIRString {
+                value: Some(value.to_string()),
+                ..Default::default()
+            }))),
+            extension,
+            ..Default::default()
+        }
+    }
+
+    /// The hint of a tool whose definition declares `affectsState: false`.
+    fn read_only_hint(extension: Option<Vec<Extension>>) -> Option<bool> {
+        let tool = operation_to_tool(&OperationTool {
+            definition: OperationDefinition {
+                affectsState: Some(Box::new(FHIRBoolean {
+                    value: Some(false),
+                    ..Default::default()
+                })),
+                extension,
+                ..Default::default()
+            },
+            tool_name: "fhir_op_test".to_string(),
+        });
+        tool.annotations
+            .and_then(|annotations| annotations.read_only_hint)
+    }
+
+    #[test]
+    fn a_definition_with_its_authors_code_is_not_published_as_read_only() {
+        assert_eq!(read_only_hint(None), Some(true));
+
+        let media_type = string_extension(CUSTOM_CODE_TYPE_EXTENSION_URL, "javascript", None);
+        let code = string_extension(
+            CUSTOM_CODE_EXTENSION_URL,
+            "export default async function () { return {}; }",
+            Some(vec![media_type]),
+        );
+        assert_eq!(read_only_hint(Some(vec![code])), None);
+    }
 }

@@ -1,5 +1,5 @@
 //! Integration tests for `check_rate_limit_window`
-//! (see `pg-migrations/20261111120000_rate_limit_window_reset.sql`).
+//! (see `../migrations/sql/repository/20261111120000_rate_limit_window_reset.sql`).
 //!
 //! Requires a reachable Postgres instance, e.g. `docker-services-compose.yml`'s
 //! `postgres` service, with `DATABASE_URL` set to an admin-capable connection
@@ -31,7 +31,7 @@ async fn check(
 
 /// Points add up within a window, and each answer says how long the window
 /// has left.
-#[sqlx::test(migrations = "./pg-migrations")]
+#[sqlx::test(migrations = "../migrations/sql/repository")]
 async fn spends_points_and_reports_the_reset(pool: PgPool) -> sqlx::Result<()> {
     let (spent, resets_in_ms, exceeded) = check(&pool, "tenant", 100, 40, 900).await?;
     assert_eq!((spent, exceeded), (40, false));
@@ -47,7 +47,7 @@ async fn spends_points_and_reports_the_reset(pool: PgPool) -> sqlx::Result<()> {
 
 /// A refusal spends nothing, so a smaller request that still fits succeeds
 /// after a bigger one is refused, and the refusal says when to retry.
-#[sqlx::test(migrations = "./pg-migrations")]
+#[sqlx::test(migrations = "../migrations/sql/repository")]
 async fn refuses_without_spending(pool: PgPool) -> sqlx::Result<()> {
     check(&pool, "tenant", 100, 90, 900).await?;
 
@@ -61,7 +61,7 @@ async fn refuses_without_spending(pool: PgPool) -> sqlx::Result<()> {
 }
 
 /// Once the window has passed, the count starts again from the new request.
-#[sqlx::test(migrations = "./pg-migrations")]
+#[sqlx::test(migrations = "../migrations/sql/repository")]
 async fn starts_a_new_window_once_the_old_one_ends(pool: PgPool) -> sqlx::Result<()> {
     check(&pool, "tenant", 100, 100, 900).await?;
     let (_, _, exceeded) = check(&pool, "tenant", 100, 1, 900).await?;
@@ -78,11 +78,44 @@ async fn starts_a_new_window_once_the_old_one_ends(pool: PgPool) -> sqlx::Result
 }
 
 /// Keys are counted independently.
-#[sqlx::test(migrations = "./pg-migrations")]
+#[sqlx::test(migrations = "../migrations/sql/repository")]
 async fn counts_each_key_separately(pool: PgPool) -> sqlx::Result<()> {
     check(&pool, "tenant-a", 100, 100, 900).await?;
 
     let (spent, _, exceeded) = check(&pool, "tenant-b", 100, 100, 900).await?;
     assert_eq!((spent, exceeded), (100, false));
     Ok(())
+}
+
+/// `check` asks Postgres with one statement and `check_uncached` inside a
+/// transaction; both spend from the same window and count the same way.
+#[sqlx::test(migrations = "../migrations/sql/repository")]
+async fn a_check_on_the_pool_counts_with_an_uncached_one(pool: PgPool) {
+    use haste_rate_limit::{RateLimit, RateLimitError};
+    use haste_repository::pg::PGConnection;
+
+    let limiter = PGConnection::pool(pool);
+    // Keys of this test's own: the cache `check` answers from is per process.
+    let key = "a_check_on_the_pool_counts_with_an_uncached_one";
+
+    assert_eq!(limiter.check(key, 100, 40, 900).await.ok(), Some(40));
+    assert_eq!(
+        limiter.check_uncached(key, 100, 30, 900).await.ok(),
+        Some(70)
+    );
+    assert!(matches!(
+        limiter.check_uncached(key, 100, 40, 900).await,
+        Err(RateLimitError::Exceeded { .. })
+    ));
+
+    // A key `check` has not seen is asked of Postgres, which refuses it.
+    let refused = "a_check_on_the_pool_counts_with_an_uncached_one/refused";
+    assert_eq!(
+        limiter.check_uncached(refused, 10, 10, 900).await.ok(),
+        Some(10)
+    );
+    assert!(matches!(
+        limiter.check(refused, 10, 1, 900).await,
+        Err(RateLimitError::Exceeded { .. })
+    ));
 }

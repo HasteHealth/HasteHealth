@@ -9,7 +9,7 @@ use haste_fhir_client::request::{
 };
 use haste_fhir_model::r4::generated::{
     resources::{Project, Resource, ResourceType},
-    terminology::{IssueType, SupportedFhirVersion},
+    terminology::{BoundCode, IssueType, SupportedFhirVersion},
 };
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_jwt::{AuthorKind, ProjectId};
@@ -21,6 +21,15 @@ use haste_repository::{
     },
 };
 use std::sync::Arc;
+
+/// The `Project.fhirVersion` code of `version`.
+pub(crate) fn fhir_version_code(
+    version: &SupportedFHIRVersions,
+) -> BoundCode<SupportedFhirVersion> {
+    match version {
+        SupportedFHIRVersions::R4 => SupportedFhirVersion::r4(),
+    }
+}
 
 /// The FHIR version a `Project` resource names, which the server must support.
 fn fhir_version(project: &Project) -> Result<SupportedFHIRVersions, OperationOutcomeError> {
@@ -95,9 +104,7 @@ impl<B: Backend> Middleware<B> for ProjectSync {
                             resource: Resource::Project(Project {
                                 id: Some(id),
                                 name,
-                                fhirVersion: match project_model.fhir_version {
-                                    SupportedFHIRVersions::R4 => SupportedFhirVersion::r4(),
-                                },
+                                fhirVersion: fhir_version_code(&project_model.fhir_version),
                                 ..Default::default()
                             }),
                         }));

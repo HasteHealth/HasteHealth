@@ -2,7 +2,7 @@
 
 The rate limiting interface the Haste Health server enforces request budgets through: one trait, `RateLimit`, and one error type, `RateLimitError`, with no dependencies, so a store can implement it without depending on the server.
 
-[`haste-repository`](https://crates.io/crates/haste-repository) implements it for PostgreSQL (a `check_rate_limit` SQL function behind a short-lived in-memory cache), and the server's rate limit middleware calls it with the budget of the tenant's subscription tier from [`haste-subscription`](https://crates.io/crates/haste-subscription).
+`haste-repository` implements it for PostgreSQL (a `check_rate_limit` SQL function behind a short-lived in-memory cache), and the server's rate limit middleware calls it with the budget of the tenant's subscription tier from [`haste-subscription`](https://crates.io/crates/haste-subscription).
 
 ## Install
 
@@ -35,6 +35,6 @@ async fn spend(limiter: &dyn RateLimit, tenant: &str) -> Result<(), RateLimitErr
 - [API reference](https://rust.haste.health/haste_rate_limit/)
 - [Source](https://github.com/HasteHealth/HasteHealth/tree/main/backend/crates/rate-limit)
 - [Rust SDK overview](https://haste.health/docs/api/sdks/rust)
-- Implementation: [haste-repository](https://crates.io/crates/haste-repository); budgets: [haste-subscription](https://crates.io/crates/haste-subscription)
+- Implementation: `haste-repository`; budgets: [haste-subscription](https://crates.io/crates/haste-subscription)
 
 Part of [Haste Health](https://haste.health), licensed under [Apache-2.0](https://github.com/HasteHealth/HasteHealth/blob/main/LICENSE).

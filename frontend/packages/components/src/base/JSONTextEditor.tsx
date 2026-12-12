@@ -48,11 +48,11 @@ export function JSONTextEditor({
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="mb-2 flex items-center gap-2">
-        {hint && <span className="text-xs text-slate-500">{hint}</span>}
+        {hint && <span className="text-xs text-ink-muted">{hint}</span>}
         <div className="flex flex-1 items-center justify-end gap-2">
           {error ? (
             <span
-              className="flex items-center text-xs text-red-600"
+              className="flex items-center text-xs text-error"
               title={error}
             >
               <ExclamationCircleIcon className="mr-1 h-4 w-4" />
@@ -60,7 +60,7 @@ export function JSONTextEditor({
             </span>
           ) : (
             value.trim() !== "" && (
-              <span className="flex items-center text-xs text-emerald-600">
+              <span className="flex items-center text-xs text-emerald-600 dark:text-emerald-400">
                 <CheckCircleIcon className="mr-1 h-4 w-4" />
                 Valid
               </span>

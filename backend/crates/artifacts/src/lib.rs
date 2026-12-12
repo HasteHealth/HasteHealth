@@ -17,8 +17,15 @@ fn flatten_if_bundle(resource: Resource) -> Vec<Resource> {
 fn load_resources() -> Vec<Resource> {
     let mut resources = HashMap::new();
 
-    for path in EmbededResourceAssets::iter() {
-        let data = EmbededResourceAssets::get(path.as_ref()).unwrap();
+    let files = EmbededHasteResourceAssets::iter()
+        .map(|path| (EmbededHasteResourceAssets::get(path.as_ref()), path))
+        .chain(
+            EmbededResourceAssets::iter()
+                .map(|path| (EmbededResourceAssets::get(path.as_ref()), path)),
+        );
+
+    for (data, path) in files {
+        let data = data.unwrap();
         let resource = serde_json::from_str::<Resource>(str::from_utf8(&data.data).unwrap())
             .expect("Failed to parse artifact parameters JSON");
 
@@ -46,15 +53,24 @@ fn load_resources() -> Vec<Resource> {
     resources.into_values().collect()
 }
 
+/// Haste Health's own definitions, which belong to no FHIR release.
 #[derive(Embed)]
-#[folder = "../../../artifacts/r4"]
+#[folder = "../../../artifacts/haste"]
 #[include = "hastehealth-core/definitions/**/*.json"]
-#[include = "hl7-core/definitions/hl7/*.min.json"]
-#[include = "r5-subscription-backport/**/*.json"]
 // Consumed by the TypeScript packages only; the server implements none of these.
 #[exclude = "hastehealth-core/definitions/haste-health/operation-frontend-only/**"]
 // The artifact folders are also pnpm workspace packages; none of the npm
 // metadata, nor anything pnpm links into them, is a FHIR resource.
+#[exclude = "*/node_modules/**"]
+#[exclude = "**/package.json"]
+#[exclude = "**/typedoc.json"]
+#[exclude = "**/.index.json"]
+struct EmbededHasteResourceAssets;
+
+#[derive(Embed)]
+#[folder = "../../../artifacts/r4"]
+#[include = "hl7-core/definitions/hl7/*.min.json"]
+#[include = "r5-subscription-backport/**/*.json"]
 #[exclude = "*/node_modules/**"]
 #[exclude = "**/package.json"]
 #[exclude = "**/typedoc.json"]
@@ -64,8 +80,13 @@ struct EmbededResourceAssets;
 pub static ARTIFACT_RESOURCES: LazyLock<Vec<Resource>> = LazyLock::new(load_resources);
 
 #[derive(Embed)]
-#[folder = "../../../artifacts/r4"]
+#[folder = "../../../artifacts/haste"]
 #[include = "hastehealth-core/definitions/haste-health/search_parameter/*.json"]
+#[exclude = "*/node_modules/**"]
+struct EmbededHasteSearchParameterAssets;
+
+#[derive(Embed)]
+#[folder = "../../../artifacts/r4"]
 #[include = "hl7-core/definitions/hl7/search-parameters.min.json"]
 #[exclude = "*/node_modules/**"]
 struct EmbededSearchParameterAssets;
@@ -75,8 +96,16 @@ pub static R4_SEARCH_PARAMETERS: LazyLock<Vec<SearchParameter>> =
     LazyLock::new(|| {
         let mut search_parameters = Vec::new();
 
-        for path in EmbededSearchParameterAssets::iter() {
-            let data = EmbededSearchParameterAssets::get(path.as_ref()).unwrap();
+        // Haste Health's first, then HL7's: the order they had in one folder.
+        let files = EmbededHasteSearchParameterAssets::iter()
+            .map(|path| EmbededHasteSearchParameterAssets::get(path.as_ref()))
+            .chain(
+                EmbededSearchParameterAssets::iter()
+                    .map(|path| EmbededSearchParameterAssets::get(path.as_ref())),
+            );
+
+        for data in files {
+            let data = data.unwrap();
 
             let bundle = serde_json::from_str::<Resource>(std::str::from_utf8(&data.data).unwrap())
                 .expect("Failed to parse search parameters JSON");

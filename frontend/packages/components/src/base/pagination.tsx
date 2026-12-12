@@ -55,10 +55,9 @@ const PaginationItem = ({
           {
             "pointer-events-none opacity-40": disabled,
             "cursor-pointer": !disabled,
-            "text-brand-600 border border-slate-300 bg-brand-50 hover:bg-brand-100 hover:text-brand-700":
-              active,
+            "text-primary border border-line-strong bg-primary-soft": active,
 
-            "text-slate-500  border border-slate-300 hover:bg-slate-100 hover:text-slate-700 ":
+            "text-ink-muted border border-line-strong hover:bg-surface-muted hover:text-ink-body":
               !active,
           },
         )}

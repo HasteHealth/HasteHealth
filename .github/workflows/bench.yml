@@ -1,0 +1,192 @@
+name: <Bench> Criterion
+
+# Runs the criterion benchmarks on main and keeps every run's results in the
+# `benchmark-data` branch, so the history lives in git rather than in Actions
+# artifacts that expire.
+#
+# - Once a night: a run takes about 50 minutes of a runner (30 of them the
+#   build), so main is measured once a day rather than on every push. The
+#   night's run is skipped when nothing the benchmarks build has changed since
+#   the last stored result. A manual run (Actions → Run workflow, on main)
+#   always measures, for a result sooner than that.
+# - Main only: the jobs are skipped elsewhere, including manual runs from other
+#   branches, because the last pushes to the data branch.
+# - Three jobs: `changes` decides whether to measure; `criterion` builds and
+#   runs the benchmarks with a read-only token; `store` holds the write token
+#   and runs no code of the repository and restores no cache, only reading the
+#   results file `criterion` uploaded.
+# - Results: `dev/bench/data.js` on `benchmark-data`, one entry per measured
+#   commit, with `dev/bench/index.html`, a chart page that reads it. A change
+#   between two entries belongs to one of the commits between them. Open that
+#   page from a checkout of the branch, or serve it with GitHub Pages
+#   (Settings → Pages → Deploy from a branch → `benchmark-data`, `/ (root)`)
+#   at https://hastehealth.github.io/HasteHealth/dev/bench/.
+# - One-time setup: the data branch must exist before the first run:
+#     git switch --orphan benchmark-data
+#     git commit --allow-empty -m "Benchmark data"
+#     git push origin benchmark-data
+#
+# Each benchmark is named `<crate>::<benchmark>`, the crate being its directory
+# under backend/crates (fhir-model::datetime_parse/instant). None needs a
+# database or a file outside the repository.
+on:
+  schedule:
+    # 09:30 UTC: main is quiet from about 09:00 to 17:00 UTC, and the run is
+    # over before the audits start at 12:00.
+    - cron: "30 9 * * *"
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+# Queue rather than cancel: a manual run started during the night's run waits
+# for it, since both push to the data branch.
+concurrency:
+  group: bench-main
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+  # Benchmarks need no database, but sqlx checks fhir-search's queries at
+  # compile time.
+  SQLX_OFFLINE: true
+
+jobs:
+  changes:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      measure: ${{ steps.changed.outputs.measure }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The night's run measures only when this commit differs from the last
+      # one with a stored result in what the benchmarks build or read
+      # (corpus_bench, validate_bench and index_conversion_bench read
+      # artifacts/r4). It measures whenever that cannot be told: no data file
+      # yet, or a commit that can no longer be fetched.
+      - name: Compare with the last measured commit
+        id: changed
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          set -uo pipefail
+          measure=true
+          if [ "$EVENT_NAME" = schedule ]; then
+            last=$(git fetch --quiet --depth=1 origin benchmark-data \
+              && git show FETCH_HEAD:dev/bench/data.js \
+              | sed '1s/^window\.BENCHMARK_DATA = //' \
+              | jq -r '.entries.Criterion[-1].commit.id') || last=""
+            echo "Last measured commit: ${last:-unknown}"
+            if [[ "$last" =~ ^[0-9a-f]{40}$ ]] \
+              && git fetch --quiet --depth=1 origin "$last" \
+              && git diff --quiet "$last" HEAD -- \
+                backend artifacts .github/workflows/bench.yml; then
+              measure=false
+            fi
+          fi
+          echo "measure=$measure" | tee -a "$GITHUB_OUTPUT"
+
+  criterion:
+    needs: changes
+    if: needs.changes.outputs.measure == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: dtolnay/rust-toolchain@7e38f4b43b4db5c8dd498af069a4f6196df1d067 # master
+        with:
+          toolchain: 1.98.1
+
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
+        with:
+          workspaces: "./backend -> target"
+
+      # One build for every bench target, so the crates share one feature
+      # resolution (a `cargo bench -p` per crate would rebuild dependencies),
+      # then each binary runs from its crate's directory as `cargo bench` would
+      # run it. `--bench '*'` builds only the criterion targets.
+      - name: Build benchmarks
+        working-directory: ./backend
+        run: |
+          set -euo pipefail
+          cargo bench --locked --no-run --message-format=json --bench '*' \
+            -p haste-deidentify \
+            -p haste-fhir-model \
+            -p haste-fhir-profiling \
+            -p haste-fhir-search \
+            -p haste-fhir-terminology \
+            -p haste-fhirpath \
+            -p haste-hl7v2 \
+            | jq -r 'select(.reason == "compiler-artifact" and .target.kind == ["bench"])
+                     | [.manifest_path, .executable] | @tsv' >"$RUNNER_TEMP/benches.tsv"
+          cat "$RUNNER_TEMP/benches.tsv"
+
+      - name: Run benchmarks
+        run: |
+          set -euo pipefail
+          output="$RUNNER_TEMP/bench.txt"
+          : >"$output"
+          while IFS=$'\t' read -r manifest executable; do
+            dir=$(dirname "$manifest")
+            crate=$(basename "$dir")
+            (cd "$dir" && "$executable" --bench --output-format bencher) \
+              | tee /dev/stderr \
+              | sed "s/^test /test ${crate}::/" >>"$output"
+          done <"$RUNNER_TEMP/benches.tsv"
+          grep -c '^test ' "$output"
+
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: bench-results
+          path: ${{ runner.temp }}/bench.txt
+          if-no-files-found: error
+          retention-days: 1
+
+  store:
+    needs: criterion
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      # Pushes to `benchmark-data` and comments on the commit when a benchmark
+      # regresses.
+      contents: write
+    steps:
+      # A git checkout for the store step to switch to the data branch in.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: bench-results
+          path: ${{ runner.temp }}
+
+      # Runner noise: a GitHub-hosted runner is a shared VM, and the same
+      # commit's results move 10-30% from run to run. An alert compares with the
+      # previous entry's single run, so the threshold is a 1.5x slowdown, and
+      # it comments on the commit rather than failing main, where a red run
+      # blocks nothing and only adds noise.
+      - name: Store results
+        uses: benchmark-action/github-action-benchmark@4322e5726e6334590d251fc4f92bec0efafc45dc # v1.22.2
+        with:
+          name: Criterion
+          tool: cargo
+          output-file-path: ${{ runner.temp }}/bench.txt
+          gh-pages-branch: benchmark-data
+          benchmark-data-dir-path: dev/bench
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          # The measured commit: without a push event the action would look up
+          # the branch's head, which may have moved during the run.
+          ref: ${{ github.sha }}
+          auto-push: true
+          alert-threshold: "150%"
+          comment-on-alert: true
+          fail-on-alert: false
+          summary-always: true

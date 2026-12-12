@@ -2,34 +2,47 @@ use crate::fhir_client::{
     ServerCTX,
     middleware::{Backend, operations::ServerOperationContext},
 };
+use futures_util::{StreamExt as _, TryStreamExt as _, stream};
 use haste_fhir_client::request::InvocationRequest;
 use haste_fhir_generated_ops::generated::ViewDefinitionRun;
 use haste_fhir_model::r4::generated::{
-    resources::ResourceType,
+    resources::{Resource, ResourceType},
     terminology::IssueType,
     types::{FHIRString, Reference},
 };
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_ops::OperationExecutor;
-use haste_jwt::{ProjectId, ResourceId, TenantId};
-use haste_repository::fhir::FHIRRepository as _;
+use haste_jwt::{ProjectId, TenantId};
 use haste_sql_on_fhir::ReadMany;
 use std::sync::Arc;
 
-/// Reads the resources that scope a run (its `patient` and `group`s) from the repository in one
-/// round trip, rather than one read each.
-fn read_many<B: Backend>(context: &ServerOperationContext<B>) -> ReadMany<Arc<ServerCTX<B>>> {
-    let repo = context.state.repo.clone();
+/// How many of a run's scope resources are read at once.
+const SCOPE_READS_AT_ONCE: usize = 16;
+
+/// One of the resources that scope a run, read as the caller.
+async fn read_as_caller<B: Backend>(
+    ctx: Arc<ServerCTX<B>>,
+    resource_type: ResourceType,
+    id: String,
+) -> Result<Option<Resource>, OperationOutcomeError> {
+    ctx.client.read(ctx.clone(), resource_type, id).await
+}
+
+/// Reads the resources that scope a run (its `patient` and `group`s) through the caller's
+/// client, as the view's own resources are read: each is a read the caller's scopes and
+/// policies must allow, and one they refuse fails the run.
+fn read_many<B: Backend>() -> ReadMany<Arc<ServerCTX<B>>> {
     Arc::new(
-        move |ctx: Arc<ServerCTX<B>>, keys: Vec<(ResourceType, String)>| {
-            let repo = repo.clone();
+        |ctx: Arc<ServerCTX<B>>, keys: Vec<(ResourceType, String)>| {
             Box::pin(async move {
-                let keys = keys
+                let reads = keys
                     .into_iter()
-                    .map(|(resource_type, id)| (resource_type, ResourceId::new(id)))
-                    .collect::<Vec<_>>();
-                repo.read_latest_many(&ctx.tenant, &ctx.project, &keys)
-                    .await
+                    .map(|(resource_type, id)| read_as_caller(ctx.clone(), resource_type, id));
+                let found: Vec<Option<Resource>> = stream::iter(reads)
+                    .buffered(SCOPE_READS_AT_ONCE)
+                    .try_collect()
+                    .await?;
+                Ok(found.into_iter().flatten().collect())
             })
         },
     )
@@ -85,7 +98,7 @@ pub fn view_definition_run<B: Backend>()
 
                 Box::pin(async move {
                     let input = with_instance_view(input, instance_id)?;
-                    let read_many = read_many(&context);
+                    let read_many = read_many::<B>();
 
                     let output = haste_sql_on_fhir::view_definition_run(
                         context.ctx.clone(),

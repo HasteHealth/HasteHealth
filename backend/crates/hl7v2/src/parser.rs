@@ -34,57 +34,88 @@ fn parse_empty_id(v: String) -> FHIRId {
     fhir_id
 }
 
+/// The separators a message declares in MSH-2, read once per message.
+#[derive(Clone, Copy)]
+struct Separators {
+    component: char,
+    repetition: char,
+    subcomponent: char,
+}
+
+impl Separators {
+    /// `encoding_characters` is MSH-2 (`^~\&`): component, repetition, escape
+    /// and subcomponent, in that order. One that is missing falls back to the
+    /// HL7 default.
+    fn new(encoding_characters: &str) -> Self {
+        let mut characters = encoding_characters.chars();
+        let component = characters.next().unwrap_or('^');
+        let repetition = characters.next().unwrap_or('~');
+        // Skips the escape character.
+        let subcomponent = characters.nth(1).unwrap_or('&');
+
+        Self {
+            component,
+            repetition,
+            subcomponent,
+        }
+    }
+}
+
+fn parse_component(component: &str, separators: Separators) -> HL7V2SegmentsFieldsValueValue {
+    if component.contains(separators.subcomponent) {
+        HL7V2SegmentsFieldsValueValue {
+            value: None,
+            subcomponents: Some(
+                component
+                    .split(separators.subcomponent)
+                    .map(|subcomponent| parse_empty_string(subcomponent.to_string()))
+                    .collect(),
+            ),
+        }
+    } else {
+        HL7V2SegmentsFieldsValueValue {
+            value: Some(Box::new(parse_empty_string(component.to_string()))),
+            subcomponents: None,
+        }
+    }
+}
+
+fn parse_repetition(repetition: &str, separators: Separators) -> HL7V2SegmentsFieldsValue {
+    if repetition.contains(separators.component) {
+        HL7V2SegmentsFieldsValue {
+            value: None,
+            components: Some(
+                repetition
+                    .split(separators.component)
+                    .map(|component| parse_component(component, separators))
+                    .collect(),
+            ),
+        }
+    } else {
+        HL7V2SegmentsFieldsValue {
+            value: Some(parse_component(repetition, separators)),
+            components: None,
+        }
+    }
+}
+
 /// Splits one field on the repetition, component and subcomponent
-/// separators, in that order.
-fn parse_field(field: &str, encoding_characters: &str) -> HL7V2SegmentsFields {
-    let fields = field
-        .split(encoding_characters.chars().nth(1).unwrap_or('~'))
-        .map(|field| {
-            let components = field
-                .split(encoding_characters.chars().next().unwrap_or('^'))
-                .map(|component| {
-                    let subcomponent = component
-                        .split(encoding_characters.chars().nth(3).unwrap_or('&'))
-                        .collect::<Vec<_>>();
-                    if subcomponent.len() > 1 {
-                        HL7V2SegmentsFieldsValueValue {
-                            value: None,
-                            subcomponents: Some(
-                                subcomponent
-                                    .iter()
-                                    .map(|s| parse_empty_string(s.to_string()))
-                                    .collect(),
-                            ),
-                        }
-                    } else {
-                        HL7V2SegmentsFieldsValueValue {
-                            value: Some(Box::new(parse_empty_string(component.to_string()))),
-                            subcomponents: None,
-                        }
-                    }
-                })
-                .collect::<Vec<_>>();
-            if components.len() > 1 {
-                HL7V2SegmentsFieldsValue {
-                    value: None,
-                    components: Some(components),
-                }
-            } else {
-                HL7V2SegmentsFieldsValue {
-                    value: components.into_iter().next(),
-                    components: None,
-                }
-            }
-        })
-        .collect::<Vec<_>>();
-    if fields.len() > 1 {
+/// separators, in that order. A level whose separator is absent is one
+/// value, built without splitting.
+fn parse_field(field: &str, separators: Separators) -> HL7V2SegmentsFields {
+    if field.contains(separators.repetition) {
         HL7V2SegmentsFields {
             value: None,
-            repetitions: Some(fields),
+            repetitions: Some(
+                field
+                    .split(separators.repetition)
+                    .map(|repetition| parse_repetition(repetition, separators))
+                    .collect(),
+            ),
         }
     } else {
         HL7V2SegmentsFields {
-            value: Some(fields.into_iter().next().unwrap()),
+            value: Some(parse_repetition(field, separators)),
             repetitions: None,
         }
     }
@@ -126,6 +157,8 @@ impl TryFrom<&str> for ParsedHL7V2Message {
             ));
         }
 
+        let separators = Separators::new(&encoding_characters);
+
         for segment in segment_lines {
             let mut segment = segment.split(field_seperator);
             let segment_id = segment.next().ok_or_else(|| {
@@ -149,7 +182,7 @@ impl TryFrom<&str> for ParsedHL7V2Message {
                     };
                 }
 
-                parse_field(field, &encoding_characters)
+                parse_field(field, separators)
             });
 
             segments.push(HL7V2Segments {

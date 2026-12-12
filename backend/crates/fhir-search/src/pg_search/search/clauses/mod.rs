@@ -26,8 +26,22 @@ use std::{borrow::Cow, fmt::Write as _};
 
 use crate::{pg_search::schema::ParamColumns, query::QueryBuildError};
 
+/// The resource type table's alias as a literal, which `concat!` needs to
+/// build a constant from it.
+macro_rules! resource_table_alias {
+    () => {
+        "rt"
+    };
+}
+
 /// Alias of the joined resource type table.
-pub const RESOURCE_TABLE_ALIAS: &str = "rt";
+pub const RESOURCE_TABLE_ALIAS: &str = resource_table_alias!();
+
+/// How a clause's SQL begins a column of the joined resource type table, as
+/// `direct_column` writes it: the alias, then `."`. Only this in a clause says
+/// it reads that table; the alias's letters alone also occur in other names
+/// (`sr."_lastupdated_start"`, `v.start_ms`).
+pub const RESOURCE_TABLE_COLUMN: &str = concat!(resource_table_alias!(), ".\"");
 
 /// Alias of the anchor table, the `FROM` of every search.
 pub const ANCHOR_TABLE_ALIAS: &str = "sr";
@@ -72,6 +86,8 @@ pub struct SqlClause {
 #[derive(Debug, Clone)]
 pub enum SqlParam {
     Text(String),
+    /// Bound as `text[]`: the values of an `= ANY($n::text[])`.
+    TextArray(Vec<String>),
     Int64(i64),
     Float64(f64),
 }
@@ -336,6 +352,30 @@ pub(super) fn equals(
     }
 }
 
+/// `column` equal to one of `values`: `= $n` for one, and for several
+/// `= ANY($n::text[])`, one bind however many there are, so a large set (a
+/// constraint over a principal's thousands of patients, say) is neither
+/// thousands of binds nor a predicate the planner must read term by term.
+/// `None` for no values.
+pub(super) fn equals_any(
+    params: Vec<SqlParam>,
+    column: &str,
+    mut values: Vec<String>,
+) -> (Vec<SqlParam>, Option<String>) {
+    match values.len() {
+        0 => (params, None),
+        1 => {
+            let value = values.remove(0);
+            let (params, i) = bind(params, [SqlParam::Text(value)]);
+            (params, Some(format!("{column} = ${i}")))
+        }
+        _ => {
+            let (params, i) = bind(params, [SqlParam::TextArray(values)]);
+            (params, Some(format!("{column} = ANY(${i}::text[])")))
+        }
+    }
+}
+
 /// The conditions present, `AND`ed: one is bare, none is `TRUE`.
 pub(super) fn all_of<const N: usize>(conditions: [Option<String>; N]) -> String {
     let conditions = conditions.into_iter().flatten().collect::<Vec<_>>();
@@ -457,6 +497,21 @@ mod tests {
             param_identity: 7,
             correlate: Cow::Borrowed(ANCHOR_TABLE_ALIAS),
         }
+    }
+
+    /// `RESOURCE_TABLE_COLUMN` is what `direct_column` writes for the resource
+    /// type table, and for no other table.
+    #[test]
+    fn a_resource_table_column_is_told_by_its_prefix() {
+        assert_eq!(
+            direct_column(RESOURCE_TABLE_ALIAS, "name"),
+            format!("{RESOURCE_TABLE_COLUMN}name\"")
+        );
+        assert!(
+            !direct_column(ANCHOR_TABLE_ALIAS, "_lastupdated_start")
+                .contains(RESOURCE_TABLE_COLUMN)
+        );
+        assert!(!shared_column("start_ms").contains(RESOURCE_TABLE_COLUMN));
     }
 
     #[test]

@@ -1,14 +1,15 @@
+mod cache;
 mod error;
 mod parser;
 mod references;
 use crate::{
+    cache::WeightedCache,
     error::{FunctionError, OperationError},
     parser::{
         Expression, FunctionInvocation, Identifier, Invocation, Literal, Operation, Polarity,
         QualifiedIdentifier, Term, Unit,
     },
 };
-use dashmap::DashMap;
 pub use error::FHIRPathError;
 use haste_fhir_model::r4::{
     conversion::{
@@ -207,10 +208,15 @@ async fn evaluate_invocation<'a>(
         )),
         Invocation::Total => Err(FHIRPathError::NotImplemented("total".to_string())),
         Invocation::Identifier(Identifier(id)) => {
-            let fields = context.items_of(&context.values, |value| {
-                value.get_field(id).map_or_else(Vec::new, |v| v.flatten())
-            })?;
-            Ok(context.new_context_from(fields))
+
+            let mut values = Vec::new();
+            for value in &context.values {
+                if let Some(field) = value.get_field(id) {
+                    field.flatten_into(&mut values);
+                }
+            }
+            Ok(context.new_context_from(values))
+
         }
         Invocation::Function(function) => evaluate_function(function, context, config).await,
     }
@@ -870,13 +876,17 @@ async fn evaluate_exists<'a>(
     )
 }
 
-fn children_of(value: &dyn MetaValue) -> Vec<&dyn MetaValue> {
-    value
-        .fields()
-        .iter()
-        .filter_map(|f| value.get_field(f).map(|v| v.flatten()))
-        .flatten()
-        .collect()
+
+fn children_of<'a>(values: &[&'a dyn MetaValue]) -> Vec<&'a dyn MetaValue> {
+    let mut children = Vec::new();
+    for value in values {
+        for field in value.fields() {
+            if let Some(child) = value.get_field(field) {
+                child.flatten_into(&mut children);
+            }
+        }
+    }
+    children
 }
 
 fn evaluate_children<'a>(
@@ -1584,22 +1594,51 @@ fn string_result<'a>(context: &Context<'a>, value: String) -> Result<Context<'a>
     Ok(context.new_context_from(vec![context.allocate_string(value)?]))
 }
 
-/// Compiled patterns, which come from expressions and are cached like their ASTs.
-static REGEX: LazyLock<DashMap<String, Arc<Regex>>> = LazyLock::new(DashMap::new);
+/// The size limits a pattern is compiled under, smallest first. The first one it fits
+/// stands in for its compiled size, which `regex` does not report, and the last is the
+/// `regex` default, so the patterns that compile are the ones that always did.
+const REGEX_SIZE_LIMITS: [usize; 3] = [256 << 10, 2 << 20, 10 << 20];
+
+/// Room for about 250 patterns that fit the smallest size limit, or 6 that need the largest.
+const REGEX_CACHE_CAPACITY: usize = 64 << 20;
+
+/// Compiled patterns, which come from expressions and are cached like their ASTs. A
+/// pattern weighs its text plus the size limit it was compiled under.
+static REGEX: LazyLock<WeightedCache<Arc<Regex>>> =
+    LazyLock::new(|| WeightedCache::new(REGEX_CACHE_CAPACITY));
 
 fn compile_regex(pattern: &str) -> Result<Arc<Regex>, FHIRPathError> {
     if let Some(regex) = REGEX.get(pattern) {
-        return Ok(regex.clone());
+        return Ok(regex);
     }
 
-    // The spec's 'single line' mode, where '.' also matches a newline.
-    let regex = RegexBuilder::new(pattern)
-        .dot_matches_new_line(true)
-        .build()
+    let (regex, size_limit) = build_regex(pattern)
         .map_err(|e| FunctionError::InvalidFunctionCall(format!("invalid regex: {e}")))?;
     let regex = Arc::new(regex);
-    REGEX.insert(pattern.to_string(), regex.clone());
+    REGEX.insert(
+        pattern,
+        regex.clone(),
+        pattern.len().saturating_add(size_limit),
+    );
     Ok(regex)
+}
+
+/// Compiles `pattern` under the smallest of [`REGEX_SIZE_LIMITS`] it fits.
+fn build_regex(pattern: &str) -> Result<(Regex, usize), regex::Error> {
+    let mut too_big = regex::Error::CompiledTooBig(0);
+    for size_limit in REGEX_SIZE_LIMITS {
+        // The spec's 'single line' mode, where '.' also matches a newline.
+        match RegexBuilder::new(pattern)
+            .dot_matches_new_line(true)
+            .size_limit(size_limit)
+            .build()
+        {
+            Ok(regex) => return Ok((regex, size_limit)),
+            Err(e @ regex::Error::CompiledTooBig(_)) => too_big = e,
+            Err(e) => return Err(e),
+        }
+    }
+    Err(too_big)
 }
 
 /// `full` anchors both ends; the group keeps alternations inside the anchors.
@@ -3369,8 +3408,9 @@ async fn resolve_external_constant<'a>(
         None => None,
     };
 
+    // A constant holding a list is that collection, not one item of it.
     if let Some(result) = external_constant {
-        return Ok(context.new_context_from(vec![result]));
+        return Ok(context.new_context_from(result.flatten()));
     }
     Ok(context.new_context_from(vec![]))
 }
@@ -3528,15 +3568,27 @@ impl Clone for Context<'_> {
 
 pub struct FPEngine {}
 
-static AST: LazyLock<DashMap<String, Arc<Expression>>> = LazyLock::new(DashMap::new);
+/// Room for the text of the cached expressions. An expression weighs its length plus
+/// [`AST_ENTRY_OVERHEAD`]; its AST is a multiple of that, about 40 times for the densest text.
+const AST_CACHE_CAPACITY: usize = 4 << 20;
+
+/// Bounds the number of short expressions, which cost more than their text.
+const AST_ENTRY_OVERHEAD: usize = 256;
+
+static AST: LazyLock<WeightedCache<Arc<Expression>>> =
+    LazyLock::new(|| WeightedCache::new(AST_CACHE_CAPACITY));
 
 fn get_ast(path: &str) -> Result<Arc<Expression>, FHIRPathError> {
     if let Some(expression_ast) = AST.get(path) {
-        return Ok(expression_ast.clone());
+        return Ok(expression_ast);
     }
 
     let expression_ast = Arc::new(parser::parse(path)?);
-    AST.insert(path.to_string(), expression_ast.clone());
+    AST.insert(
+        path,
+        expression_ast.clone(),
+        path.len().saturating_add(AST_ENTRY_OVERHEAD),
+    );
 
     Ok(expression_ast)
 }
@@ -3783,6 +3835,49 @@ mod tests {
             result_failed,
             Err(FHIRPathError::UndefinedConstant(name)) if name == "nobody"
         ));
+    }
+
+    #[tokio::test]
+    async fn a_list_variable_is_a_collection() {
+        let engine = FPEngine::new();
+        let patients = vec![
+            Patient {
+                id: Some("a".to_string()),
+                ..Default::default()
+            },
+            Patient {
+                id: Some("b".to_string()),
+                ..Default::default()
+            },
+        ];
+        let empty: Vec<Patient> = vec![];
+        let config = Arc::new(
+            Config::builder().with_variable_resolver(ExternalConstantResolver::Variable(Arc::new(
+                vec![
+                    ("patients".to_string(), &patients as &dyn MetaValue),
+                    ("none".to_string(), &empty as &dyn MetaValue),
+                ]
+                .into_iter()
+                .collect(),
+            ))),
+        );
+
+        let count = |expression: &'static str| {
+            let config = config.clone();
+            let engine = &engine;
+            async move {
+                engine
+                    .evaluate_with_config(expression, vec![], config)
+                    .await
+                    .unwrap()
+                    .values
+                    .len()
+            }
+        };
+        assert_eq!(count("%patients").await, 2);
+        assert_eq!(count("%patients.id").await, 2);
+        assert_eq!(count("%patients.where(id = 'b')").await, 1);
+        assert_eq!(count("%none").await, 0);
     }
 
     #[tokio::test]
@@ -4373,6 +4468,67 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn children_and_descendants_reach_fields_rust_names_otherwise() {
+        use haste_fhir_model::r4::generated::resources::Task;
+
+        let reference = |value: &str| Reference {
+            reference: Some(Box::new(FHIRString {
+                value: Some(value.to_string()),
+                ..Default::default()
+            })),
+            ..Default::default()
+        };
+        let strings = |context: &Context<'_>| {
+            let mut strings = context
+                .values
+                .iter()
+                .filter_map(|value| value.as_any().downcast_ref::<FHIRString>()?.value.clone())
+                .collect::<Vec<_>>();
+            strings.sort();
+            strings
+        };
+        let engine = FPEngine::new();
+
+        // `Task.for` is the field `for_`.
+        let task = Task {
+            for_: Some(Box::new(reference("Patient/1"))),
+            owner: Some(Box::new(reference("Practitioner/1"))),
+            ..Default::default()
+        };
+        let result = engine
+            .evaluate("children().ofType(Reference).reference", vec![&task])
+            .await
+            .unwrap();
+        assert_eq!(strings(&result), vec!["Patient/1", "Practitioner/1"]);
+
+        // `Patient.identifier` is the field `identifier_`, and what it holds is
+        // reached through it.
+        let patient = Patient {
+            identifier_: Some(vec![Identifier {
+                assigner: Some(Box::new(reference("Organization/1"))),
+                ..Default::default()
+            }]),
+            ..Default::default()
+        };
+        let result = engine
+            .evaluate("children().count()", vec![&patient])
+            .await
+            .unwrap();
+        assert_eq!(
+            result.values[0]
+                .as_any()
+                .downcast_ref::<FHIRInteger>()
+                .and_then(|count| count.value),
+            Some(1)
+        );
+        let result = engine
+            .evaluate("descendants().ofType(Reference).reference", vec![&patient])
+            .await
+            .unwrap();
+        assert_eq!(strings(&result), vec!["Organization/1"]);
+    }
+
+    #[tokio::test]
     async fn repeat_test() {
         let engine = FPEngine::new();
         let patient = Patient {
@@ -4497,6 +4653,8 @@ mod tests {
                 "string",
                 "http://hl7.org/fhirpath/System.Boolean",
                 "Reference",
+                // `Patient.link.type`, the Rust field `type_`.
+                "code",
                 "http://hl7.org/fhirpath/System.String",
                 "string",
                 "http://hl7.org/fhirpath/System.String"
@@ -5354,8 +5512,8 @@ mod tests {
     }
 
     impl MetaValue for Owner {
-        fn fields(&self) -> Vec<&'static str> {
-            vec![]
+        fn fields(&self) -> &'static [&'static str] {
+            &[]
         }
         fn get_field<'a>(&'a self, _field: &str) -> Option<&'a dyn MetaValue> {
             None
@@ -5372,7 +5530,14 @@ mod tests {
         fn flatten(&self) -> Vec<&dyn MetaValue> {
             vec![self]
         }
+
+        fn flatten_into<'a>(&'a self, out: &mut Vec<&'a dyn MetaValue>) {
+            out.push(self);
+        }
         fn as_any(&self) -> &dyn std::any::Any {
+            self
+        }
+        fn as_any_mut(&mut self) -> &mut dyn std::any::Any {
             self
         }
         fn fhir_type(&self) -> &'static str {
@@ -5401,5 +5566,95 @@ mod tests {
         assert_eq!(Arc::strong_count(&owned), 3);
         drop(last);
         assert_eq!(Arc::strong_count(&owned), 1);
+    }
+
+    #[test]
+    fn deepest_expressions_evaluate() {
+        // The stack the server gives its threads.
+        const STACK_BYTES: usize = 8000 * 1024;
+
+        let levels = parser::MAX_DEPTH - 1;
+        let deepest = [
+            format!("{}1{}", "(".repeat(levels), ")".repeat(levels)),
+            format!("{}1{}", "iif(true, ".repeat(levels), ")".repeat(levels)),
+            format!("{}1", "-".repeat(levels)),
+            format!("1{}", " + 1".repeat(levels)),
+        ];
+
+        let evaluate = move || {
+            let runtime = tokio::runtime::Builder::new_current_thread()
+                .build()
+                .unwrap();
+            runtime.block_on(async {
+                let mut numbers = Vec::new();
+                for expression in &deepest {
+                    let result = FPEngine::new().evaluate(expression, vec![]).await.unwrap();
+                    numbers.push(downcast_number(result.values[0]).unwrap());
+                }
+                numbers
+            })
+        };
+        let numbers = std::thread::Builder::new()
+            .stack_size(STACK_BYTES)
+            .spawn(evaluate)
+            .unwrap()
+            .join()
+            .unwrap();
+
+        #[allow(clippy::cast_precision_loss)]
+        let sum = (levels + 1) as f64;
+        assert_eq!(numbers, [1.0, 1.0, -1.0, sum]);
+    }
+
+    #[tokio::test]
+    async fn ast_cache_stays_within_capacity() {
+        let engine = FPEngine::new();
+        // More one-off expressions than the cache has room for.
+        let count = AST_CACHE_CAPACITY / AST_ENTRY_OVERHEAD + 1_000;
+        for i in 0..count {
+            let result = engine.evaluate(&format!("'cache-{i}'"), vec![]).await;
+            assert_eq!(result.unwrap().values.len(), 1);
+            assert!(AST.weight() <= AST_CACHE_CAPACITY);
+        }
+
+        assert!(AST.get("'cache-0'").is_none());
+    }
+
+    #[tokio::test]
+    async fn ast_cache_skips_expression_over_capacity() {
+        let expression = format!("'{}'", "a".repeat(AST_CACHE_CAPACITY));
+        let result = FPEngine::new().evaluate(&expression, vec![]).await;
+
+        assert_eq!(result.unwrap().values.len(), 1);
+        assert!(AST.get(&expression).is_none());
+    }
+
+    #[tokio::test]
+    async fn regex_cache_stays_within_capacity() {
+        let engine = FPEngine::new();
+        // More one-off patterns than the cache has room for.
+        let count = REGEX_CACHE_CAPACITY / REGEX_SIZE_LIMITS[0] + 50;
+        for i in 0..count {
+            let expression = format!("'a'.matches('cache-{i}')");
+            let result = engine.evaluate(&expression, vec![]).await;
+            assert_eq!(result.unwrap().values.len(), 1);
+            assert!(REGEX.weight() <= REGEX_CACHE_CAPACITY);
+        }
+
+        assert!(REGEX.get("cache-0").is_none());
+    }
+
+    #[test]
+    fn regex_weighs_the_size_limit_it_fits() {
+        let size_limit = |pattern| build_regex(pattern).map(|(_, size_limit)| size_limit);
+
+        assert_eq!(size_limit("[a-z]+").unwrap(), REGEX_SIZE_LIMITS[0]);
+        assert_eq!(size_limit(r"\w{20}").unwrap(), REGEX_SIZE_LIMITS[1]);
+        assert_eq!(size_limit(r"\w{100}").unwrap(), REGEX_SIZE_LIMITS[2]);
+        // Too big for the last limit, the `regex` default.
+        assert_eq!(
+            size_limit(r"\w{1000}").unwrap_err(),
+            regex::Error::CompiledTooBig(10 * (1 << 20))
+        );
     }
 }

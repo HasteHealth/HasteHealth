@@ -1,11 +1,22 @@
-use haste_encryption::{
-    Encryptor as _, SecretsProvider, encryption::aes::AesGcmEncryptor, traits::EncryptionResult,
+use crate::{
+    auth_n::error::AuthError, services::ServerState, tenant_keys::TenantKeys,
+    tenant_secrets::TenantSecrets,
 };
 use haste_fhir_model::r4::generated::terminology::IssueType;
 use haste_fhir_operation_error::OperationOutcomeError;
-use haste_repository::types::{mfa::UserMFACredential, user::User};
-
-use crate::config::ServerConfig;
+use haste_fhir_search::SearchEngine;
+use haste_fhir_terminology::FHIRTerminology;
+use haste_jwt::TenantId;
+use haste_repository::{
+    Repository,
+    admin::TenantModelAdmin,
+    tenant_key::TenantKeyProvider,
+    tenant_secret::{TenantSecretKind, TenantSecretProvider},
+    types::{
+        mfa::{UserMFACredential, UserMFACredentialCreate},
+        user::User,
+    },
+};
 
 fn parse_totp_algorithm(algorithm: &str) -> Result<totp_rs::Algorithm, OperationOutcomeError> {
     match algorithm {
@@ -26,54 +37,91 @@ fn parse_totp_algorithm(algorithm: &str) -> Result<totp_rs::Algorithm, Operation
     }
 }
 
-pub fn get_aes_key(config: &ServerConfig) -> Result<&str, OperationOutcomeError> {
-    let Some(aes_key_id) = config.security.aes_key.as_ref() else {
-        return Err(OperationOutcomeError::error(
-            IssueType::exception(),
-            "AES key is not configured for MFA encryption".to_string(),
-        ));
+/// Creates a credential whose secret is `secret`.
+///
+/// The secret is stored in the secret store, encrypted under the tenant's
+/// key, as the `mfa_totp` secret of the credential's id. The credential and
+/// its secret are stored together or not at all.
+pub async fn create_credential<Repo>(
+    repo: &Repo,
+    tenant_keys: &TenantKeys<Repo>,
+    tenant: &TenantId,
+    new_credential: UserMFACredentialCreate,
+    secret: &[u8],
+) -> Result<UserMFACredential, OperationOutcomeError>
+where
+    Repo: Repository + Send + Sync + 'static,
+{
+    // Dropped before it is committed, the transaction rolls back.
+    let transaction = repo.transaction(false).await?;
+
+    let credential = TenantModelAdmin::<UserMFACredentialCreate, _, _, _, _>::create(
+        &transaction,
+        tenant,
+        new_credential,
+    )
+    .await?;
+    let credential_id = credential
+        .id
+        .as_deref()
+        .ok_or(AuthError::MfaCredentialMissingId)?;
+
+    TenantSecrets::new(tenant_keys, &transaction)
+        .put(tenant, TenantSecretKind::MfaTotp, credential_id, secret)
+        .await?;
+
+    transaction.commit().await?;
+
+    Ok(credential)
+}
+
+/// The secret of a credential: the `mfa_totp` secret of the credential's id
+/// in the secret store.
+pub async fn totp_secret<KeyStore, SecretStore>(
+    secrets: &TenantSecrets<'_, KeyStore, SecretStore>,
+    credential: &UserMFACredential,
+) -> Result<Vec<u8>, OperationOutcomeError>
+where
+    KeyStore: TenantKeyProvider + Send + Sync + 'static,
+    SecretStore: TenantSecretProvider + Sync,
+{
+    let credential_id = credential
+        .id
+        .as_deref()
+        .ok_or(AuthError::MfaCredentialMissingId)?;
+
+    let Some(secret) = secrets
+        .get(&credential.tenant, TenantSecretKind::MfaTotp, credential_id)
+        .await?
+    else {
+        tracing::error!(
+            tenant = %credential.tenant,
+            credential = credential_id,
+            "MFA credential has no secret"
+        );
+        return Err(AuthError::MfaCredentialMissingSecret.into());
     };
 
-    Ok(aes_key_id)
+    Ok(secret.expose_bytes().to_vec())
 }
 
-pub async fn get_aes_encryptor(
-    secret_provider: &dyn SecretsProvider,
-    config: &ServerConfig,
-) -> Result<AesGcmEncryptor, OperationOutcomeError> {
-    let aes_key_id = get_aes_key(config)?;
-    let aes_secret = secret_provider.get_secret(aes_key_id).await?;
-    let aes_encryptor = AesGcmEncryptor::new(aes_secret.expose_bytes())?;
-    Ok(aes_encryptor)
-}
-
-async fn get_totp_secret(
-    secret_provider: &dyn SecretsProvider,
-    config: &ServerConfig,
-    user_mfa_credential: &UserMFACredential,
-) -> Result<Vec<u8>, OperationOutcomeError> {
-    let aes_encryptor = get_aes_encryptor(secret_provider, config).await?;
-
-    let decrypted_secret = aes_encryptor.decrypt(&EncryptionResult {
-        nonce: user_mfa_credential.secret_nonce.clone(),
-        ciphertext: user_mfa_credential.secret_ciphertext.clone(),
-    })?;
-
-    Ok(decrypted_secret)
-}
-
-pub async fn user_mfa_to_totp(
-    secret_provider: &dyn SecretsProvider,
-    config: &ServerConfig,
+pub async fn user_mfa_to_totp<
+    Repo: Repository + Send + Sync,
+    Search: SearchEngine + Send + Sync,
+    Terminology: FHIRTerminology + Send + Sync,
+>(
+    state: &ServerState<Repo, Search, Terminology>,
     user: &User,
     user_mfa_credential: UserMFACredential,
 ) -> Result<totp_rs::Totp, OperationOutcomeError> {
+    let secret = totp_secret(&state.tenant_secrets(), &user_mfa_credential).await?;
+
     let totp = totp_rs::Builder::new()
         .with_algorithm(parse_totp_algorithm(&user_mfa_credential.totp_algorithm)?)
         .with_digits(user_mfa_credential.totp_digits as u8)
         .with_skew(user_mfa_credential.totp_skew as u16)
         .with_step_duration(user_mfa_credential.totp_period as u64)
-        .with_secret(get_totp_secret(secret_provider, config, &user_mfa_credential).await?)
+        .with_secret(secret)
         .with_issuer(Some("Haste Health"))
         .with_account_name(user.email.clone().unwrap_or(user.id.clone()))
         .build()

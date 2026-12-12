@@ -5,12 +5,13 @@
     "generate-documentation": "pnpm typedoc",
     "generate-indexes": "pnpm --recursive --if-present run generate-index",
     "ci:publish": "pnpm publish -r",
-    "ci:build": "pnpm --recursive run build"
+    "ci:build": "pnpm --recursive run build",
+    "check:codemirror": "node scripts/check-codemirror.mjs"
   },
   "devDependencies": {
-    "@changesets/cli": "^3.0.3",
+    "@changesets/cli": "^3.1.0",
     "typedoc": "^0.28.20",
     "typescript": "^6.0.3",
-    "wrangler": "^4.161.0"
+    "wrangler": "^4.172.1"
   }
 }

@@ -346,7 +346,8 @@ impl FHIRRepository for PGConnection {
 /// create/update/delete and hands the resource back to the caller. The
 /// `resource` argument must already be mutated (`id`/`meta` set) by the
 /// caller. A `Pool` write is never buffered, so it's inserted straight from
-/// a borrow of `resource` with no clone; a `Transaction` write is queued via
+/// a borrow of `resource` with no clone, in one statement that also registers
+/// it with the sequence guard; a `Transaction` write is queued via
 /// `PendingRows::push`, which needs its own owned copy since it must outlive
 /// this call until flush/commit.
 #[allow(clippy::too_many_arguments)]
@@ -362,24 +363,19 @@ async fn write_resource(
     fhir_method: FHIRMethod,
 ) -> Result<Resource, OperationOutcomeError> {
     match conn {
-        PGConnection::Pool(_pool, _) => {
-            let tx = create_transaction(conn, true).await?;
-            {
-                let mut c = tx.lock().await;
-                pending::execute(
-                    &mut **c,
-                    tenant,
-                    project,
-                    author,
-                    fhir_version,
-                    &resource,
-                    deleted,
-                    request_method,
-                    fhir_method,
-                )
-                .await?;
-            }
-            commit_transaction(tx).await?;
+        PGConnection::Pool(pool, _) => {
+            pending::execute_registered(
+                pool,
+                tenant,
+                project,
+                author,
+                fhir_version,
+                &resource,
+                deleted,
+                request_method,
+                fhir_method,
+            )
+            .await?;
         }
         PGConnection::Transaction(_tx, _, pending) => {
             pending

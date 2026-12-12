@@ -92,11 +92,21 @@ in an issue, a comment, a pull request or a file in the repository.
 
 ### Code generation (after changing anything in artifacts/)
 
-- backend types - from backend/ `bash scripts/types_build.sh`
-- backend operations - from backend/ `bash scripts/operation_build.sh`
+- backend types - from backend/ `cargo codegen types`
+- backend operations - from backend/ `cargo codegen operations`
+- backend search parameter cardinality table - from backend/ `cargo codegen search-param-cardinality`
+  (`cargo codegen all` runs these three). `cargo codegen` is an alias (backend/.cargo/config.toml)
+  for the `haste-codegen` binary. What it reads and writes for each FHIR release is listed under
+  `[workspace.metadata.codegen]` in backend/Cargo.toml: add an input there. It reads definitions through its own
+  types (backend/crates/codegen/src/definitions.rs), not the generated model, so it builds in
+  seconds and still runs when the model does not compile.
+  The data types R4 and R5 define the same way are generated once, into
+  backend/crates/fhir-model/src/shared/generated, and `r4::generated` re-exports them
+  (`[workspace.metadata.codegen.shared]`). shared-types.json in that directory lists them, and why every
+  other data type is not shared: review its diff after `cargo codegen types`.
 - backend testscripts - from backend/ `bash scripts/testscript_build.sh`
 - PG search migration - from backend/ `bash scripts/search_migration_build.sh`, then rebuild.
-  The PG search schema is checked in as sqlx migrations under crates/fhir-search/pg-migrations.
+  The PG search schema is checked in as sqlx migrations under crates/migrations/sql/search.
   The script migrates the configured PostgreSQL search database, reads its catalog and writes
   a new migration creating whatever the search parameters need that the database still lacks
   (tables, columns, indexes); it does nothing when it lacks nothing. `admin migrate search`
@@ -131,9 +141,13 @@ in an issue, a comment, a pull request or a file in the repository.
 - artifacts/ holds the FHIR artifacts (profiles, search parameters, terminology,
   operations, test data) shared by the backend and the frontend. Both stacks read
   these files; there is no second copy under backend/ or frontend/.
-- artifacts/r4/** and artifacts/r4b/**. One directory per FHIR package. Each is
-  both an npm package (package.json + .index.json, part of the frontend pnpm
+- artifacts/r4/**, artifacts/r4b/** and artifacts/haste/**. One directory per FHIR package. Each
+  is both an npm package (package.json + .index.json, part of the frontend pnpm
   workspace) and a source of embedded resources for the haste-artifacts crate.
+- artifacts/haste/hastehealth-core holds Haste Health's own definitions (User, Membership, Project,
+  the access policies and the rest, with their search parameters, operations and terminology). They
+  are the same in every FHIR version, so they are under no version's directory. A Haste Health
+  resource may only use data types every version shares.
 - Upstream (HL7) files are never edited. A package with patches/manifest.toml (e.g.
   artifacts/r4/hl7-core/patches) builds its .min.json outputs - which the server,
   codegen and frontend load - from the upstream .json plus JSON Patch files and
@@ -147,7 +161,7 @@ in an issue, a comment, a pull request or a file in the repository.
 - artifacts/r4/hl7.fhir.us.carin-bb is the CARIN Blue Button 2.2.0 package exactly as HL7
   publishes it, installed (after US Core 7.0.0) for the CARIN Blue Button TestScripts in
   backend/testscripts/carin-bb. Never edited, out of the pnpm workspace for the same reason.
-- artifacts/r4/hastehealth-core/definitions/haste-health/operation-frontend-only -
+- artifacts/haste/hastehealth-core/definitions/haste-health/operation-frontend-only -
   OperationDefinitions used only by the TypeScript packages; excluded from the
   backend's generated ops and embedded resources on purpose.
 
@@ -165,7 +179,29 @@ in an issue, a comment, a pull request or a file in the repository.
 
 - Cargo.toml and package.json files manage dependencies.
 - Code in backend/crates/repository and backend/crates/fhir-search have high performance requirements.
+- A FHIR version belongs to a project. Backend code takes it from the request context
+  (`ctx.fhir_version`), the access token (`claims.fhir_version`) or `project_fhir_version`, and never
+  names a version (`SupportedFHIRVersions::R4`, or any other variant) outside tests:
+  `.github/scripts/fhir_version_literals.sh`, run in CI, fails on it. The few places that name one on
+  purpose are listed in that script.
+- Database migrations are sqlx migrations, and all of them live in backend/crates/migrations
+  (`haste-migrations`, not published): the repository's under `sql/repository`, the PG search index's
+  under `sql/search`, the Postgres document storage's under `sql/document-storage`. The crates that use
+  the tables (repository, fhir-search, document-storage) hold no migrations. A migration whose work needs
+  Rust code (to encrypt or hash what is stored, say) is still a `.sql` file there; its code is a step, a
+  module named after the migration with an `m` in front (`src/repository/m<version>_<name>.rs`), listed in
+  that module's `STEPS`. The step runs in the transaction that applies and records its migration, so it
+  runs once. `admin migrate repo` and `admin migrate search` run them. Do not add a step of its own to
+  `admin migrate` for such work. See backend/crates/migrations/src/lib.rs.
 - Editing artifacts/ affects both stacks: regenerate the Rust and TypeScript types
   and operations (see Code generation above) and the package .index.json files.
+- CodeMirror breaks when an app holds two copies of one of its packages (it compares
+  extensions by identity). Every `@codemirror/*` and `@lezer/*` package is held to one version
+  by the overrides in frontend/pnpm-workspace.yaml, and components leaves them external (peer
+  dependencies) rather than bundling them. Upgrade them together there and in the package.json
+  files that ask for them; `pnpm check:codemirror` (from frontend/, run in CI) fails on a second
+  version. The FHIRPath and x-fhir-query editors are the CodeMirror languages
+  frontend/packages/lang-fp-codemirror (`@haste-health/lang-fp`) and lang-x-fhir-query-codemirror
+  (`@haste-health/lang-x-fhir-query`), wrapped for React in components/src/fhir/fhirpath.
 - Docker builds use the repository root as context, and the images keep artifacts/
   next to backend/ and frontend/ so the relative paths still resolve.

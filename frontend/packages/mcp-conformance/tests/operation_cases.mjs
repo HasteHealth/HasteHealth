@@ -1,5 +1,5 @@
 // One case per fhir_op_* tool, checked against its OperationDefinition
-// (artifacts/r4/hastehealth-core) or the FHIR specification of the operation.
+// (artifacts/haste/hastehealth-core) or the FHIR specification of the operation.
 // A single `return` output of a resource type is returned as that resource.
 //
 // Each case gets { ok, fails, refused, create } (see src/tools.mjs);

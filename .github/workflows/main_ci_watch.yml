@@ -1,0 +1,56 @@
+name: <Auto> Main CI watch
+
+# When a test or publish workflow fails on main: rerun the failed jobs of a
+# test workflow once, and open an issue ("CI failing on main: <workflow>") if
+# it fails again, so main doesn't stay red unnoticed. A failure that passes on
+# the rerun is added to the "Flaky CI on main" issue instead. The workflow's
+# issue closes when it next passes on main. See .github/scripts/main_ci_watch.sh.
+on:
+  workflow_run:
+    # Must match the workflows' names exactly.
+    workflows:
+      - "<Test> Testing"
+      - "<Test> E2E"
+      - "<Test> Build frontend packages"
+      - "<Release> Packages"
+    types: [completed]
+    branches: [main]
+
+permissions: {}
+
+jobs:
+  watch:
+    # Main's own runs: not a fork's branch named main, and not cancelled ones
+    # (a newer push superseded them).
+    if: >-
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      contains(fromJSON('["push", "workflow_dispatch"]'), github.event.workflow_run.event) &&
+      contains(fromJSON('["success", "failure", "timed_out"]'), github.event.workflow_run.conclusion)
+    runs-on: ubuntu-latest
+    # Long enough to wait for a rerun of the E2E suites.
+    timeout-minutes: 180
+    permissions:
+      actions: write # Reruns failed jobs.
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+
+      - name: Rerun or report
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+          RUN_URL: ${{ github.event.workflow_run.html_url }}
+          CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+          WORKFLOW: ${{ github.event.workflow_run.name }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          TRIGGERING_ACTOR: ${{ github.event.workflow_run.triggering_actor.login }}
+          # Publishing is not rerun: a rejected publish fails the same way again.
+          RERUN: ${{ startsWith(github.event.workflow_run.name, '<Test>') }}
+        run: bash .github/scripts/main_ci_watch.sh

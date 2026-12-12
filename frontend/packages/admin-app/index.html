@@ -9,6 +9,27 @@
     <link rel="apple-touch-icon" href="/logo192.png" />
     <link rel="manifest" href="/manifest.json" />
     <title>Admin</title>
+    <script>
+      // Sets the saved theme before the first paint, so a dark page does not
+      // flash light. The key and the default are those of
+      // src/theme/ThemeProvider.tsx, which takes over once the app mounts.
+      (function () {
+        var theme = "light";
+        try {
+          var preference = localStorage.getItem("hastehealth-theme-preference");
+          if (
+            preference === "dark" ||
+            (preference === "system" &&
+              window.matchMedia("(prefers-color-scheme: dark)").matches)
+          ) {
+            theme = "dark";
+          }
+        } catch (e) {
+          // Site data is blocked: the default stands.
+        }
+        document.documentElement.dataset.theme = theme;
+      })();
+    </script>
   </head>
   <body>
     <noscript>You need to enable JavaScript to run this app.</noscript>

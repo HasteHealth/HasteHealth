@@ -1,4 +1,20 @@
+//! The FHIR data model.
+//!
+//! The modules at the root are the same in every FHIR version: the data
+//! types every version defines the same way ([`shared`]), the date and time
+//! primitives ([`datetime`]), downcasts of reflected values ([`conversion`])
+//! and, behind features, the Postgres encodings (`sqlx`) and the proptest
+//! strategies (`strategies`). [`r4`] holds the rest of the generated R4 model,
+//! and re-exports the shared types.
+
+pub mod conversion;
+pub mod datetime;
 pub mod r4;
+pub mod shared;
+#[cfg(feature = "sqlx")]
+pub mod sqlx;
+#[cfg(any(test, feature = "testing"))]
+pub mod strategies;
 
 #[cfg(test)]
 mod tests {
@@ -685,6 +701,158 @@ mod tests {
         assert_eq!(
             serde_json::to_string(&type_choice).unwrap(),
             r#"{"start":"1960","end":"1980"}"#
+        );
+    }
+
+    /// `document` read from a str, which lends its keys, and from a reader
+    /// and a `serde_json::Value`, which cannot.
+    fn read_three_ways<T: serde::de::DeserializeOwned>(document: &str) -> [T; 3] {
+        let value = serde_json::from_str::<serde_json::Value>(document).unwrap();
+
+        [
+            serde_json::from_str(document).unwrap(),
+            serde_json::from_reader(document.as_bytes()).unwrap(),
+            serde_json::from_value(value).unwrap(),
+        ]
+    }
+
+    #[test]
+    fn a_resource_reads_the_same_from_a_str_a_reader_and_a_value() {
+        let document = r#"{
+            "resourceType": "Patient",
+            "id": "example",
+            "meta": {"versionId": "1", "tag": [{"system": "http://example.org/tags", "code": "a"}]},
+            "contained": [
+                {"resourceType": "Organization", "id": "org", "name": "Clinic", "_name": {"id": "name-id"}}
+            ],
+            "extension": [
+                {"url": "http://example.org/ext", "valueString": "text", "_valueString": {"id": "value-id"}}
+            ],
+            "identifier": [{"system": "http://example.org/mrn", "value": "12345"}],
+            "active": true,
+            "_active": {"id": "active-id"},
+            "name": [
+                {"family": "Chalmers", "given": ["Peter", "James"], "_given": [null, {"id": "given-id"}]}
+            ],
+            "gender": "male",
+            "birthDate": "1974-12-25",
+            "_birthDate": {"extension": [{"url": "http://example.org/born", "valueCode": "am"}]},
+            "deceasedBoolean": false,
+            "multipleBirthInteger": 2,
+            "managingOrganization": {"reference": "Organization/1"}
+        }"#;
+
+        let written = |patients: [Patient; 3]| patients.map(|p| serde_json::to_string(&p).unwrap());
+        let [from_str, from_reader, from_value] = written(read_three_ways::<Patient>(document));
+        assert_eq!(from_str, from_reader);
+        assert_eq!(from_str, from_value);
+
+        // Through the `Resource` enum, which the contained resource is read
+        // through in every case.
+        let [resource_from_str, resource_from_reader, resource_from_value] =
+            read_three_ways::<Resource>(document).map(|r| serde_json::to_string(&r).unwrap());
+        assert_eq!(from_str, resource_from_str);
+        assert_eq!(from_str, resource_from_reader);
+        assert_eq!(from_str, resource_from_value);
+
+        // Every key found its field: what was read is the whole document.
+        assert_eq!(
+            serde_json::from_str::<serde_json::Value>(&from_str).unwrap(),
+            serde_json::from_str::<serde_json::Value>(document).unwrap()
+        );
+    }
+
+    #[test]
+    fn a_key_written_with_an_escape_is_read_as_its_field() {
+        let patient = serde_json::from_str::<Patient>(
+            r#"{
+                "\u0072esourceType": "Patient",
+                "\u0069d": "a",
+                "\u0061ctive": true,
+                "_\u0061ctive": {"id": "b"}
+            }"#,
+        )
+        .unwrap();
+
+        assert_eq!(patient.id.as_deref(), Some("a"));
+        let active = patient.active.unwrap();
+        assert_eq!(active.value, Some(true));
+        assert_eq!(active.id.as_deref(), Some("b"));
+
+        // One that names no field is refused by the name it spells.
+        let unknown =
+            serde_json::from_str::<Patient>(r#"{"resourceType": "Patient", "\u0062ad": 1}"#)
+                .unwrap_err();
+        assert!(
+            unknown.to_string().contains("unknown field `bad`"),
+            "{unknown}"
+        );
+    }
+
+    #[test]
+    fn a_bound_code_is_emptied_and_extended_through_reflection() {
+        use crate::r4::generated::{
+            terminology::AdministrativeGender,
+            types::{Extension, ExtensionValueTypeChoice, FHIRCode},
+        };
+
+        let mut patient = Patient {
+            gender: Some(AdministrativeGender::male()),
+            ..Patient::default()
+        };
+        let gender = patient.get_field_mut("gender").unwrap();
+        // The option holding the code is reached through to the code.
+        assert!(gender.as_any_mut().is::<BoundCode<AdministrativeGender>>());
+
+        let mut code = AdministrativeGender::male();
+        *code.id_mut() = Some("g".to_string());
+        assert!(MetaValue::clear(&mut code));
+        assert!(code.empty());
+
+        // An extension can be given to a code that has none, and a code that
+        // was only asked for the place of one still serializes as nothing.
+        assert!(code.get_field_mut("value").is_none());
+        let asked = code.get_field_mut("extension").unwrap() as &mut dyn std::any::Any;
+        assert!(asked.is::<Option<Vec<Extension>>>());
+        assert!(code.empty() && code.element().is_none());
+        *code.extension_mut() = Some(vec![Extension {
+            url: "http://x/e".to_string(),
+            value: Some(ExtensionValueTypeChoice::Code(Box::new(FHIRCode {
+                value: Some("masked".to_string()),
+                ..FHIRCode::default()
+            }))),
+            ..Extension::default()
+        }]);
+        patient.gender = Some(code);
+        assert_eq!(
+            serde_json::to_string(&patient).unwrap(),
+            "{\"resourceType\":\"Patient\",\"_gender\":{\"extension\":[{\"url\":\"http://x/e\",\"valueCode\":\"masked\"}]}}"
+        );
+    }
+
+    #[test]
+    fn a_default_resource_is_of_its_type_and_does_not_read_back() {
+        use crate::r4::generated::resources::ResourceType;
+        use crate::shared::generated::Release;
+
+        for resource_type in ResourceType::of(Release::R4) {
+            assert_eq!(
+                resource_type.default_resource().unwrap().fhir_type(),
+                resource_type.as_ref()
+            );
+        }
+
+        // An Observation requires a status. It has no value, so it is not
+        // written, and what is written is not an Observation.
+        let observation = ResourceType::Observation.default_resource().unwrap();
+        assert!(matches!(observation, Resource::Observation(_)));
+        let json = serde_json::to_string(&observation).unwrap();
+        assert_eq!(json, "{\"resourceType\":\"Observation\",\"code\":{}}");
+        let read = ResourceType::Observation.deserialize(&json);
+        assert!(
+            read.unwrap_err()
+                .to_string()
+                .contains("missing field `status`")
         );
     }
 }

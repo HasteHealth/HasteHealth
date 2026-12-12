@@ -7,12 +7,26 @@ on:
     paths:
       - "frontend/**"
       - "artifacts/**"
+      - "backend/crates/server/package*.json"
+  # On every pull request, not only those that change frontend/: a required
+  # check must report on each one, and an advisory published since the last
+  # run on main blocks the merge too.
+  pull_request:
+    branches: [main]
   schedule:
     # (SOC2 continuous monitoring).
     - cron: "0 12 * * *"
+  # Run by audit_autofix.yml on its pull request branches.
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
 
 jobs:
   pnpm:
+    # The required status check's name (test_build_frontend.yml's job is also
+    # called pnpm).
+    name: pnpm audit
     timeout-minutes: 15
     runs-on: ubuntu-latest
     steps:
@@ -33,3 +47,24 @@ jobs:
       - name: Audit dependencies
         run: pnpm audit --audit-level=high
         working-directory: ./frontend
+
+  # The packages the server's build installs to make its stylesheet
+  # (backend/crates/server/build.rs).
+  npm:
+    name: npm audit (server stylesheet build)
+    timeout-minutes: 15
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup node.js
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 23
+          package-manager-cache: false
+          registry-url: "https://registry.npmjs.org"
+
+      - name: Audit dependencies
+        run: npm audit --audit-level=high
+        working-directory: ./backend/crates/server

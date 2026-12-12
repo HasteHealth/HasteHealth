@@ -4169,11 +4169,11 @@ export interface AccessPolicyV2AttributeOperation {
   /** 
    * The operation to retrieve the attribute.
    */
-  path?: Expression;
+  path?: AccessPolicyV2RuleTargetExpression;
   /** 
    * The operation to retrieve the attribute.
    */
-  params?: Expression;
+  params?: AccessPolicyV2RuleTargetExpression;
 }
 export interface AccessPolicyV2Attribute {
   /** 
@@ -4189,17 +4189,59 @@ export interface AccessPolicyV2Attribute {
    */
   operation?: AccessPolicyV2AttributeOperation;
 }
+export interface AccessPolicyV2RuleTargetExpression {
+  /** 
+   * What the expression is for, in natural language.
+   */
+  description?: string;
+  /** 
+   * What the expression is for, in natural language.
+   */
+  _description?: Element
+  /** 
+   * A short name the expression can be referred to by.
+   */
+  name?: id;
+  /** 
+   * A short name the expression can be referred to by.
+   */
+  _name?: Element
+  /** 
+   * The language of the expression: text/fhirpath or application/x-fhir-query.
+   */
+  language: code;
+  /** 
+   * The language of the expression: text/fhirpath or application/x-fhir-query.
+   */
+  _language?: Element
+  /** 
+   * The expression, in the syntax of its language.
+   */
+  expression?: string;
+  /** 
+   * The expression, in the syntax of its language.
+   */
+  _expression?: Element
+  /** 
+   * A URI the expression is defined at.
+   */
+  reference?: uri;
+  /** 
+   * A URI the expression is defined at.
+   */
+  _reference?: Element
+}
 export interface AccessPolicyV2RuleTarget {
   /** 
    * Determine whether to evaluate the rule.
    */
-  expression: Expression;
+  expression: AccessPolicyV2RuleTargetExpression;
 }
 export interface AccessPolicyV2RuleCondition {
   /** 
    * Condition expression to evaluate determining whether pass/deny.
    */
-  expression: Expression;
+  expression: AccessPolicyV2RuleTargetExpression;
 }
 export interface AccessPolicyV2Rule {
   /** 
@@ -4347,11 +4389,11 @@ export interface AccessPolicyV3AttributeOperation {
    */
   _resourceType?: Element
   /** 
-   * Search string with %principal.* substitutions.
+   * The resource to read, or the search parameters, as x-fhir-query.
    */
   parameters?: string;
   /** 
-   * Search string with %principal.* substitutions.
+   * The resource to read, or the search parameters, as x-fhir-query.
    */
   _parameters?: Element
 }
@@ -4407,11 +4449,11 @@ export interface AccessPolicyV3RuleData {
    */
   _resourceType?: Element
   /** 
-   * Search string with %principal.* substitutions.
+   * Search as x-fhir-query.
    */
   search: string;
   /** 
-   * Search string with %principal.* substitutions.
+   * Search as x-fhir-query.
    */
   _search?: Element
 }
@@ -4767,6 +4809,24 @@ export interface DeidentificationPolicyRuleTarget {
    */
   _extension?: Element
 }
+export interface DeidentificationPolicyRuleParamCase {
+  /** 
+   * FHIRPath predicate, evaluated on the matched element.
+   */
+  when: string;
+  /** 
+   * FHIRPath predicate, evaluated on the matched element.
+   */
+  _when?: Element
+  /** 
+   * What the value is reduced to when the predicate holds: a value of param.to, redact or keep.
+   */
+  to: code;
+  /** 
+   * What the value is reduced to when the predicate holds: a value of param.to, redact or keep.
+   */
+  _to?: Element
+}
 export interface DeidentificationPolicyRuleParam {
   /** 
    * cryptoHash, pseudonymize: Identifier parts left unchanged.
@@ -4777,11 +4837,11 @@ export interface DeidentificationPolicyRuleParam {
    */
   _keep?: Array<Element>
   /** 
-   * generalize: target precision (year, month, zip3).
+   * generalize: what a value is reduced to (year, yearMonth, zip3, ageBand:n, truncate:n). With case, what applies when no case holds.
    */
   to?: code;
   /** 
-   * generalize: target precision (year, month, zip3).
+   * generalize: what a value is reduced to (year, yearMonth, zip3, ageBand:n, truncate:n). With case, what applies when no case holds.
    */
   _to?: Element
   /** 
@@ -4792,6 +4852,10 @@ export interface DeidentificationPolicyRuleParam {
    * generalize: only values for ages over this are generalized.
    */
   _ageOver?: Element
+  /** 
+   * generalize: conditions on the value; the first one that holds decides what it is reduced to.
+   */
+  case?: Array<DeidentificationPolicyRuleParamCase>;
   /** 
    * dateShift: maximum shift in days.
    */

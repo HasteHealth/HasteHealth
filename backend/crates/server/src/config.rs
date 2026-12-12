@@ -38,6 +38,64 @@ pub struct ServerConfig {
     pub packages: PackagesConfig,
     pub sql_on_fhir: SqlOnFhirConfig,
     pub terminology: TerminologyConfig,
+    pub access_control: AccessControlConfig,
+    pub deidentify: DeidentifyConfig,
+}
+
+/// De-identification.
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(default)]
+pub struct DeidentifyConfig {
+    /// How long, in seconds, a server keeps what a `DeidentificationPolicy`
+    /// compiles to before reading the policy again. A policy edited without a
+    /// new version, or a policy it is based on, applies within this time. 0
+    /// compiles the policy for every use.
+    pub policy_cache_seconds: u64,
+}
+
+impl DeidentifyConfig {
+    #[must_use]
+    pub fn policy_cache_lifetime(&self) -> Duration {
+        Duration::from_secs(self.policy_cache_seconds)
+    }
+}
+
+impl Default for DeidentifyConfig {
+    fn default() -> Self {
+        Self {
+            policy_cache_seconds: 30,
+        }
+    }
+}
+
+/// Access policies.
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(default)]
+pub struct AccessControlConfig {
+    /// How long, in seconds, a server keeps which access policies apply to a
+    /// principal, each policy's current version, the practitioner the
+    /// principal's membership links and the values of its principal-scope
+    /// attributes before looking them up again. A policy edited or deleted, an
+    /// assignment removed, or a change to what an attribute finds (a care team
+    /// joined or left) applies to requests within this time without a new
+    /// token; a new assignment once it is also indexed. 0 looks them up for
+    /// every request.
+    pub policy_cache_seconds: u64,
+}
+
+impl AccessControlConfig {
+    #[must_use]
+    pub fn policy_cache_lifetime(&self) -> Duration {
+        Duration::from_secs(self.policy_cache_seconds)
+    }
+}
+
+impl Default for AccessControlConfig {
+    fn default() -> Self {
+        Self {
+            policy_cache_seconds: 30,
+        }
+    }
 }
 
 /// Terminology. `ValueSet/$expand` and `$validate-code` build the whole
@@ -81,7 +139,7 @@ impl Default for TerminologyConfig {
 }
 
 /// SQL on FHIR. `$viewdefinition-run` answers synchronously with one table, so
-/// a run that would pass either limit is refused with `too-costly` rather than
+/// a run that would pass a limit is refused with `too-costly` rather than
 /// answered with part of the table.
 #[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(default)]
@@ -90,6 +148,9 @@ pub struct SqlOnFhirConfig {
     pub max_rows: usize,
     /// Most resources one run reads from storage, earlier versions included.
     pub max_resources: usize,
+    /// Most steps one run takes to build its rows: an expression evaluated, a
+    /// select read on a node, or a column value written.
+    pub max_steps: usize,
 }
 
 impl SqlOnFhirConfig {
@@ -98,6 +159,7 @@ impl SqlOnFhirConfig {
         haste_sql_on_fhir::RunLimits {
             max_rows: self.max_rows,
             max_resources: self.max_resources,
+            max_steps: self.max_steps,
         }
     }
 }
@@ -108,6 +170,7 @@ impl Default for SqlOnFhirConfig {
         Self {
             max_rows: limits.max_rows,
             max_resources: limits.max_resources,
+            max_steps: limits.max_steps,
         }
     }
 }
@@ -385,6 +448,8 @@ impl Default for ServerConfig {
             packages: PackagesConfig::default(),
             sql_on_fhir: SqlOnFhirConfig::default(),
             terminology: TerminologyConfig::default(),
+            access_control: AccessControlConfig::default(),
+            deidentify: DeidentifyConfig::default(),
         }
     }
 }

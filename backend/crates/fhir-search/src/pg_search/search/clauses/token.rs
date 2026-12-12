@@ -1,10 +1,10 @@
 use super::{
-    ClauseTarget, SqlClause, SqlParam, all_of, equals, or_predicates, target_params, token_exprs,
+    ClauseTarget, SqlClause, SqlParam, all_of, equals, equals_any, target_params, token_exprs,
     wrap_predicate,
 };
 use crate::query::{
     QueryBuildError,
-    value::{TokenSystem, TokenValue, TokenValues},
+    value::{TokenSystem, TokenValue, TokenValues, grouped},
 };
 
 /// Matches any of the tokens, or with `:not` excludes them. System and code
@@ -29,11 +29,48 @@ pub fn token_clause(
     };
 
     let (system_column, code_column) = token_exprs(target)?;
-    let (predicate, params) = or_predicates(tokens, target_params(target), |token, params| {
-        Ok(token_predicate(token, &system_column, &code_column, params))
-    })?;
+    // The codes of one system together, one condition each ([`equals_any`]),
+    // however many there are; a token without a code on its own.
+    let codeless = tokens.iter().filter(|token| token.code.is_none());
+    let by_system = grouped(
+        tokens
+            .iter()
+            .filter_map(|token| Some((&token.system, token.code.as_deref()?.to_string()))),
+    );
 
-    Ok(wrap_predicate(target, negate, &predicate, params))
+    let mut params = target_params(target);
+    let mut fragments = Vec::with_capacity(by_system.len());
+    for token in codeless {
+        let (fragment, bound) = token_predicate(token, &system_column, &code_column, params);
+        params = bound;
+        fragments.push(fragment);
+    }
+    for (system, codes) in by_system {
+        let (bound, system) = system_predicate(system, &system_column, params);
+        let (bound, codes) = equals_any(bound, &code_column, codes);
+        params = bound;
+        fragments.push(all_of([system, codes]));
+    }
+
+    Ok(wrap_predicate(
+        target,
+        negate,
+        &fragments.join(" OR "),
+        params,
+    ))
+}
+
+/// What a token says of the system.
+fn system_predicate(
+    system: &TokenSystem<'_>,
+    system_column: &str,
+    params: Vec<SqlParam>,
+) -> (Vec<SqlParam>, Option<String>) {
+    match system {
+        TokenSystem::Any => (params, None),
+        TokenSystem::Absent => (params, Some(format!("{system_column} IS NULL"))),
+        TokenSystem::Is(system) => equals(params, system_column, Some(system)),
+    }
 }
 
 /// What the token says of the system and of the code, both required; `|`
@@ -44,11 +81,7 @@ fn token_predicate(
     code_column: &str,
     params: Vec<SqlParam>,
 ) -> (String, Vec<SqlParam>) {
-    let (params, system) = match &token.system {
-        TokenSystem::Any => (params, None),
-        TokenSystem::Absent => (params, Some(format!("{system_column} IS NULL"))),
-        TokenSystem::Is(system) => equals(params, system_column, Some(system)),
-    };
+    let (params, system) = system_predicate(&token.system, system_column, params);
     let (params, code) = equals(params, code_column, token.code.as_deref());
 
     (all_of([system, code]), params)
@@ -70,7 +103,8 @@ mod tests {
             .sql
     }
 
-    /// `_id` has no system; it reads the anchor's primary key column.
+    /// `_id` has no system; it reads the anchor's primary key column, one
+    /// `= ANY` of the ids for several.
     #[test]
     fn an_id_search_reads_the_key_column() {
         let target = ClauseTarget::DirectColumn {
@@ -81,10 +115,39 @@ mod tests {
             },
         };
 
+        assert_eq!(search(&target, &["a"]), r#"(sr."resource_id" = $1)"#);
         assert_eq!(
             search(&target, &["a", "b"]),
-            r#"(sr."resource_id" = $1 OR sr."resource_id" = $2)"#
+            r#"(sr."resource_id" = ANY($1::text[]))"#
         );
+    }
+
+    /// The codes of a system are one condition, systems in the order first
+    /// named, and time grows with the values, not with values times systems.
+    #[test]
+    fn codes_group_by_system_in_one_pass() {
+        let target = ClauseTarget::Dynamic {
+            table: "r4_param_token_idx".to_string(),
+            param_identity: 7,
+            correlate: std::borrow::Cow::Borrowed(ANCHOR_TABLE_ALIAS),
+        };
+
+        assert_eq!(
+            search(&target, &["s|a", "t|b", "c", "s|d", "|e", "s|"]),
+            "EXISTS (SELECT 1 FROM r4_param_token_idx v \
+             WHERE v.res_key = sr.res_key AND v.param_identity = $1 AND (\
+             v.system = $2 OR \
+             (v.system = $3 AND v.code = ANY($4::text[])) OR \
+             (v.system = $5 AND v.code = $6) OR \
+             v.code = $7 OR \
+             (v.system IS NULL AND v.code = $8)))"
+        );
+
+        let values = (0..100_000).map(|i| format!("{i}|1")).collect::<Vec<_>>();
+        let values = values.iter().map(String::as_str).collect::<Vec<_>>();
+        let started = std::time::Instant::now();
+        search(&target, &values);
+        assert!(started.elapsed() < std::time::Duration::from_secs(10));
     }
 
     /// A repeating token is a correlated `EXISTS` on the shared table.

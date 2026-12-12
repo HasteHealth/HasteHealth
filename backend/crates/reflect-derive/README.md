@@ -25,7 +25,7 @@ struct Coding {
 }
 ```
 
-Two attributes are recognised: `fhir_type` on the type sets what `fhir_type()` returns, and `rename_field` on a field sets the name `get_field` answers to when the Rust identifier cannot carry it.
+Two attributes are recognised: `fhir_type` on the type sets what `fhir_type()` returns, and `rename_field` on a field sets the name `fields` lists it by and `get_field` answers to when the Rust identifier cannot carry it.
 
 ## Links
 

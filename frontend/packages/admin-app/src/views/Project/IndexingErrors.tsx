@@ -22,10 +22,10 @@ function MetricCard({
   detail: string;
 }>) {
   return (
-    <div className="rounded-lg border border-slate-200 bg-white p-4 shadow-xs">
-      <div className="text-sm font-medium text-slate-500">{title}</div>
-      <div className="mt-2 text-2xl font-semibold text-slate-900">{value}</div>
-      <div className="mt-1 text-xs text-slate-500">{detail}</div>
+    <div className="rounded-lg border border-line bg-surface p-4 shadow-xs">
+      <div className="text-sm font-medium text-ink-muted">{title}</div>
+      <div className="mt-2 text-2xl font-semibold text-ink">{value}</div>
+      <div className="mt-1 text-xs text-ink-muted">{detail}</div>
     </div>
   );
 }
@@ -42,11 +42,11 @@ function SectionCard({
   action?: React.ReactNode;
 }>) {
   return (
-    <section className="rounded-lg border border-slate-200 bg-white p-5 shadow-xs">
+    <section className="rounded-lg border border-line bg-surface p-5 shadow-xs">
       <div className="mb-4 flex items-start justify-between gap-3">
         <div>
-          <h2 className="text-lg font-semibold text-slate-900">{title}</h2>
-          <p className="mt-1 text-sm text-slate-500">{description}</p>
+          <h2 className="text-lg font-semibold text-ink">{title}</h2>
+          <p className="mt-1 text-sm text-ink-muted">{description}</p>
         </div>
         {action}
       </div>
@@ -57,11 +57,11 @@ function SectionCard({
 
 function StatusBadge({ resolvedAt }: Readonly<{ resolvedAt?: string }>) {
   return resolvedAt ? (
-    <span className="inline-flex items-center rounded-full bg-green-100 px-2 py-0.5 text-xs font-medium text-green-800">
+    <span className="inline-flex items-center rounded-full bg-green-100 dark:bg-green-500/15 px-2 py-0.5 text-xs font-medium text-green-800 dark:text-green-300">
       Resolved
     </span>
   ) : (
-    <span className="inline-flex items-center rounded-full bg-red-100 px-2 py-0.5 text-xs font-medium text-red-800">
+    <span className="inline-flex items-center rounded-full bg-red-100 dark:bg-red-500/15 px-2 py-0.5 text-xs font-medium text-red-800 dark:text-red-300">
       Unresolved
     </span>
   );
@@ -77,7 +77,7 @@ function FailedResources({
 }>) {
   if (loading) {
     return (
-      <div className="flex items-center gap-2 py-4 text-sm text-slate-500">
+      <div className="flex items-center gap-2 py-4 text-sm text-ink-muted">
         <Loading />
         <span>Loading indexing errors...</span>
       </div>
@@ -86,8 +86,8 @@ function FailedResources({
 
   if (errors.length === 0) {
     return (
-      <div className="flex flex-col items-center gap-2 py-10 text-sm text-slate-500">
-        <ExclamationTriangleIcon className="h-8 w-8 text-slate-300" />
+      <div className="flex flex-col items-center gap-2 py-10 text-sm text-ink-muted">
+        <ExclamationTriangleIcon className="h-8 w-8 text-ink-subtle" />
         <span>No indexing errors recorded.</span>
       </div>
     );
@@ -214,12 +214,10 @@ export default function IndexingErrors() {
 
   return (
     <div className="flex w-full flex-col gap-6 overflow-y-auto">
-      <header className="rounded-lg border border-slate-200 bg-white p-5 shadow-xs">
+      <header className="rounded-lg border border-line bg-surface p-5 shadow-xs">
         <div className="space-y-1">
-          <h1 className="text-2xl font-semibold text-slate-900">
-            Indexing Errors
-          </h1>
-          <p className="text-sm text-slate-500">
+          <h1 className="text-2xl font-semibold text-ink">Indexing Errors</h1>
+          <p className="text-sm text-ink-muted">
             Resources that failed to index into search. These are skipped rather
             than retried indefinitely.
           </p>
@@ -245,13 +243,13 @@ export default function IndexingErrors() {
         action={
           <div className="flex items-center gap-2">
             <button
-              className="rounded-md border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+              className="rounded-md border border-line-strong px-3 py-1.5 text-xs font-medium text-ink-body hover:bg-surface-muted"
               onClick={loadErrors}
             >
               Refresh
             </button>
             <button
-              className="rounded-md border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:pointer-events-none disabled:opacity-50"
+              className="rounded-md border border-line-strong px-3 py-1.5 text-xs font-medium text-ink-body hover:bg-surface-muted disabled:pointer-events-none disabled:opacity-50"
               onClick={resolveAll}
               disabled={resolving || unresolvedCount === 0}
             >

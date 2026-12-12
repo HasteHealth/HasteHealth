@@ -36,6 +36,7 @@ use haste_document_storage::{
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_repository::{config::RepoConfig, utilities::generate_id};
 use serde::{Deserialize, Serialize};
+use sqlx::PgPool;
 
 use crate::config::ServerConfig;
 
@@ -149,22 +150,25 @@ pub async fn connect(
     }
 }
 
-/// Creates or updates the Postgres backend's table. Other backends need no
+/// A pool on the Postgres backend's database, for the migrations of its
+/// table; `None` when another backend, or none, is selected, which needs no
 /// migration.
 ///
 /// # Errors
 ///
-/// Returns an error when the database cannot be reached or a migration fails.
-pub async fn migrate(config: &ServerConfig) -> Result<(), OperationOutcomeError> {
-    if let Some(DocumentStorageKind::Postgres(postgres)) =
+/// Returns an error when the database cannot be reached.
+pub async fn migration_pool(
+    config: &ServerConfig,
+) -> Result<Option<PgPool>, OperationOutcomeError> {
+    let Some(DocumentStorageKind::Postgres(mut postgres)) =
         storage_kind(&config.document_storage, &config.repo)
-    {
-        PostgresDocumentStorage::connect(postgres)
-            .await?
-            .migrate()
-            .await?;
-    }
-    Ok(())
+    else {
+        return Ok(None);
+    };
+    // A migration run holds its lock on one connection and applies on another.
+    postgres.max_connections = postgres.max_connections.max(2);
+    let storage = PostgresDocumentStorage::connect(postgres).await?;
+    Ok(Some(storage.pool().clone()))
 }
 
 /// The name of a new Binary document, `Binary/{document id}`, within the

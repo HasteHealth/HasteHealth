@@ -112,6 +112,7 @@ pub async fn reset_artifacts(config: Arc<ServerConfig>) -> Result<(), OperationO
         let ctx = Arc::new(ServerCTX::system(
             TenantId::System,
             ProjectId::System,
+            SupportedFHIRVersions::SYSTEM_PROJECT,
             transaction.fhir_client.clone(),
             transaction.rate_limit.clone(),
         ));
@@ -276,6 +277,7 @@ pub async fn load_artifacts(config: Arc<ServerConfig>) -> Result<(), OperationOu
     let ctx = Arc::new(ServerCTX::system(
         TenantId::System,
         ProjectId::System,
+        SupportedFHIRVersions::SYSTEM_PROJECT,
         services.fhir_client.clone(),
         services.rate_limit.clone(),
     ));
@@ -283,13 +285,14 @@ pub async fn load_artifacts(config: Arc<ServerConfig>) -> Result<(), OperationOu
     _load_artifacts(ctx.clone()).await
 }
 
-/// Every resource of `resource_type` in the project that matches
-/// `parameters`.
+/// Every resource of `resource_type` in the project, which is served as
+/// `fhir_version`, that matches `parameters`.
 pub async fn search_all<Repo: Repository, Search: SearchEngine>(
     repo: &Repo,
     search_engine: &Search,
     tenant: &TenantId,
     project: &ProjectId,
+    fhir_version: &SupportedFHIRVersions,
     resource_type: ResourceType,
     parameters: &[(&str, &[&str])],
 ) -> Result<Vec<Resource>, OperationOutcomeError> {
@@ -304,7 +307,7 @@ pub async fn search_all<Repo: Repository, Search: SearchEngine>(
         .collect();
     let results = search_engine
         .search(
-            &SupportedFHIRVersions::R4,
+            fhir_version,
             tenant,
             project,
             &SearchRequest::Type(FHIRSearchTypeRequest {
@@ -313,7 +316,7 @@ pub async fn search_all<Repo: Repository, Search: SearchEngine>(
             }),
             Some(SearchOptions {
                 count_limit: Some(MAX_COUNT),
-                filters: Vec::new(),
+                ..Default::default()
             }),
         )
         .await?;
@@ -334,6 +337,7 @@ pub async fn get_all_sds<Repo: Repository, Search: SearchEngine>(
         search_engine,
         &TenantId::System,
         &ProjectId::System,
+        &SupportedFHIRVersions::SYSTEM_PROJECT,
         ResourceType::StructureDefinition,
         &[
             ("kind", kinds),
@@ -362,6 +366,7 @@ pub async fn get_all_sps<Repo: Repository, Search: SearchEngine>(
         search_engine,
         &TenantId::System,
         &ProjectId::System,
+        &SupportedFHIRVersions::SYSTEM_PROJECT,
         ResourceType::SearchParameter,
         &[],
     )

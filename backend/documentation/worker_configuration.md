@@ -81,12 +81,19 @@ the server, so it indexes where the server reads.
 
 With `backend = "elasticsearch"`:
 
-| Key               | Env var                 | Default                 |
-| ----------------- | ----------------------- | ----------------------- |
-| `search.backend`  | `HASTE_SEARCH.backend`  | `elasticsearch`         |
-| `search.url`      | `HASTE_SEARCH.url`      | `http://localhost:9200` |
-| `search.username` | `HASTE_SEARCH.username` | `elastic`               |
-| `search.password` | `HASTE_SEARCH.password` | `elastic`               |
+| Key                               | Env var                                 | Default                 |
+| --------------------------------- | --------------------------------------- | ----------------------- |
+| `search.backend`                  | `HASTE_SEARCH.backend`                  | `elasticsearch`         |
+| `search.url`                      | `HASTE_SEARCH.url`                      | `http://localhost:9200` |
+| `search.username`                 | `HASTE_SEARCH.username`                 | `elastic`               |
+| `search.password`                 | `HASTE_SEARCH.password`                 | `elastic`               |
+| `search.ca_certificate`           | `HASTE_SEARCH.ca_certificate`           | unset                   |
+| `search.insecure_skip_tls_verify` | `HASTE_SEARCH.insecure_skip_tls_verify` | `false`                 |
+
+The worker checks an `https` cluster's certificate as the server does: against
+the system's certificate authorities and the host name in the URL, plus the CA
+certificates in the PEM file `search.ca_certificate` names. Give it the same
+values as the server.
 
 ### Example `haste.toml`
 

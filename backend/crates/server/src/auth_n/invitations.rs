@@ -17,7 +17,7 @@ use haste_fhir_model::r4::generated::{
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_search::SearchEngine;
 use haste_fhir_terminology::FHIRTerminology;
-use haste_jwt::{ProjectId, TenantId};
+use haste_jwt::{ProjectId, SupportedFHIRVersions, TenantId};
 use haste_repository::{
     Repository,
     admin::{ProjectModelAdmin, TenantModelAdmin},
@@ -171,6 +171,7 @@ fn system_ctx<
     Arc::new(ServerCTX::system(
         tenant.clone(),
         ProjectId::System,
+        SupportedFHIRVersions::SYSTEM_PROJECT,
         state.fhir_client.clone(),
         state.rate_limit.clone(),
     ))

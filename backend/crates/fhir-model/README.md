@@ -1,6 +1,6 @@
 # haste-fhir-model
 
-The FHIR R4 data model Haste Health is built on: a Rust struct for every R4 resource, data type and backbone element, a bound code type for every required value set, and the `Resource` and `ResourceType` enums that tie them together. The types are generated from the HL7 R4 StructureDefinitions in the repository's `artifacts/` directory (`bash scripts/types_build.sh` from `backend/`, never edited by hand), so field names, cardinalities, choice types, reference targets and documentation follow the specification. Next to the standard resources it defines the resources the Haste Health server manages: `User`, `Membership`, `Project`, `ClientApplication`, `IdentityProvider`, `AccessPolicyV2` and the SQL on FHIR `ViewDefinition`.
+The FHIR R4 data model Haste Health is built on: a Rust struct for every R4 resource, data type and backbone element, a bound code type for every required value set, and the `Resource` and `ResourceType` enums that tie them together. The types are generated from the HL7 R4 StructureDefinitions in the repository's `artifacts/` directory (`cargo codegen types` from `backend/`, never edited by hand), so field names, cardinalities, choice types, reference targets and documentation follow the specification. Next to the standard resources it defines the resources the Haste Health server manages: `User`, `Membership`, `Project`, `ClientApplication`, `IdentityProvider`, `AccessPolicyV2` and the SQL on FHIR `ViewDefinition`.
 
 Every other Haste Health crate, from the FHIR client and the FHIRPath engine to the repository and the server, builds on this one. JSON serialization follows the FHIR rules rather than plain serde (see [`haste-fhir-serialization-json`](https://crates.io/crates/haste-fhir-serialization-json)), and every type implements `MetaValue` from [`haste-reflect`](https://crates.io/crates/haste-reflect) so it can be walked without knowing its concrete type.
 
@@ -49,17 +49,33 @@ Deserialization validates as it parses. Unknown fields, malformed `_field` exten
 | `r4::generated::resources`   | One struct per resource and backbone element, the `Resource` and `ResourceType` enums, and a `*TypeChoice` enum for every `value[x]` element                           |
 | `r4::generated::types`       | Primitives (`FHIRString`, `FHIRDate`, `FHIRDecimal`, ...) with `id`, `extension` and `value`, and the complex types (`HumanName`, `CodeableConcept`, `Reference`, ...) |
 | `r4::generated::terminology` | `BoundCode<VS>` for required bindings, with one `ValueSetDef` type per value set and a constructor per code, such as `AdministrativeGender::male()`                    |
-| `r4::datetime`               | `Date`, `DateTime`, `Instant` and `Time` that keep FHIR's partial precision (`Year`, `YearMonth`, `YearMonthDay`, full ISO 8601), their parsers, and chrono conversion |
-| `r4::conversion`             | Downcasts from a `MetaValue` to `bool`, `String`, `f64` or a datetime string, and the sets of FHIR type names each one covers                                          |
-| `r4::sqlx`                   | `FHIRJson<T>` and `FHIRJsonRef<T>`, which read and write any model type as a PostgreSQL `jsonb` column, and `ResourceType` as a column type (feature `sqlx`)           |
-| `r4::strategies`             | `proptest` generators for FHIR primitives (feature `testing`)                                                                                                          |
+| `shared::generated`          | The `types` and `terminology` every FHIR version defines the same way: the primitives, `Coding`, `Reference`, `Meta` and the like. `r4::generated` re-exports them     |
+| `datetime`                   | `Date`, `DateTime`, `Instant` and `Time` that keep FHIR's partial precision (`Year`, `YearMonth`, `YearMonthDay`, full ISO 8601), their parsers, and chrono conversion |
+| `conversion`                 | Downcasts from a `MetaValue` to `bool`, `String`, `f64` or a datetime string, and the sets of FHIR type names each one covers                                          |
+| `sqlx`                       | `FHIRJson<T>` and `FHIRJsonRef<T>`, which read and write any model type as a PostgreSQL `jsonb` column, and `ResourceType` as a column type (feature `sqlx`)           |
+| `strategies`                 | `proptest` generators for FHIR primitives (feature `testing`)                                                                                                          |
+
+The last five are the same in every FHIR version. The four hand-written ones are also re-exported under `r4::`, where they used to live.
+
+### Shared types
+
+`shared/generated/shared-types.json` lists the shared data types and, for every other data type, what differs between versions. A type keeps its `r4::generated` path either way.
+
+Two things about a shared type depend on the version of the resource it is in. A resource is parsed as its version (`shared::generated::Release`), and both are read by it:
+
+- **The value of an `Extension`.** It is a shared type (`ExtensionValueTypeChoice::String`, `::Coding`), or a type the version defines its own way, held in the version's variant: `ExtensionValueTypeChoice::R4(ExtensionValue::Dosage(..))`. Reflection sees the value itself, not the variant that holds it.
+- **The codes of a shared value set.** `QuantityComparator` lists R5's `ad` next to R4's codes, and `ValueSetDef::ADDED` and `BoundCode::added_in` say R5 added it. It is read in an R5 resource and refused in an R4 one.
+
+Outside a resource there is no version: a bare `Extension` or `Quantity` is read with what every version has, and `BoundCode::new` accepts the codes every version has. `Release::R4.enter()` parses a data type on its own as a version.
+
+`ResourceType` is one enum for every version: R4's resource types, the ones R5 adds and Haste Health's own. `ResourceType::try_from("DeviceAssociation")` reads a name of any version. `ResourceType::parse(Release::R4, name)` reads it only if R4 defines the type, which is what a request to an R4 project is held to, and `ResourceType::of(Release::R4)` lists R4's. `deserialize` and `default_resource` are R4's: they have no resource for a type only another version defines.
 
 ## Features
 
 | Feature   | What it enables                                                                                   |
 | --------- | ------------------------------------------------------------------------------------------------- |
-| `sqlx`    | The `r4::sqlx` module: PostgreSQL `jsonb` encode and decode for the model types                   |
-| `testing` | The `r4::strategies` module, so other crates can use the primitive generators in dev-dependencies |
+| `sqlx`    | The `sqlx` module: PostgreSQL `jsonb` encode and decode for the model types                       |
+| `testing` | The `strategies` module, so other crates can use the primitive generators in dev-dependencies     |
 
 ## Links
 

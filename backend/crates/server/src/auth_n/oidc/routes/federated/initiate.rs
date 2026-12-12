@@ -26,7 +26,7 @@ use haste_fhir_model::r4::generated::{
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_search::SearchEngine;
 use haste_fhir_terminology::FHIRTerminology;
-use haste_jwt::{ProjectId, TenantId};
+use haste_jwt::{ProjectId, SupportedFHIRVersions, TenantId};
 use haste_rate_limit::RateLimit;
 use haste_repository::{
     Repository, types::authorization_code::PKCECodeChallengeMethod, utilities::generate_id,
@@ -76,6 +76,7 @@ pub async fn get_idp<
             Arc::new(ServerCTX::system(
                 tenant.clone(),
                 ProjectId::System,
+                SupportedFHIRVersions::SYSTEM_PROJECT,
                 fhir_client.clone(),
                 rate_limit.clone(),
             )),

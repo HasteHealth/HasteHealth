@@ -183,13 +183,7 @@ pub(crate) fn search_filters(
 /// search parameters. A type no scope names is decided by the `*` scopes
 /// alone, so only the named types need a look of their own.
 fn searches_every_resource(scopes: &Scopes) -> bool {
-    let in_full = |resource_type: Option<&ResourceType>| {
-        // The granting scopes share one level, and a plain one among them
-        // lifts the filter the granular ones set.
-        granting_scopes(scopes, resource_type, &SmartResourceScopePermission::Search)
-            .iter()
-            .any(|scope| scope.user != SmartResourceScopeUser::Patient && !scope.is_granular())
-    };
+    let in_full = |resource_type: Option<&ResourceType>| searches_all_of(scopes, resource_type);
     in_full(None)
     // If in full but later scope limits than limit to that lower scope.
         && resource_scopes(scopes).all(|scope| match &scope.level {
@@ -198,18 +192,31 @@ fn searches_every_resource(scopes: &Scopes) -> bool {
         })
 }
 
+/// Whether the scopes let the caller search every resource of `resource_type`
+/// (of the types no scope names, for `None`): its search is granted above
+/// patient level by a scope with no search parameters.
+fn searches_all_of(scopes: &Scopes, resource_type: Option<&ResourceType>) -> bool {
+    // The granting scopes share one level, and a plain one among them lifts
+    // the filter the granular ones set.
+    granting_scopes(scopes, resource_type, &SmartResourceScopePermission::Search)
+        .iter()
+        .any(|scope| scope.user != SmartResourceScopeUser::Patient && !scope.is_granular())
+}
+
 /// Refuses the parameters that look at resources other than the ones a search
-/// returns, unless the caller may search every resource anyway.
+/// returns, unless the caller may search those anyway.
 ///
 /// A chain evaluates a property of whatever a match references, and `_has` of
 /// whatever references it. No filter of the caller's confines those
 /// resources and no scope of theirs need grant their type, so whether the
-/// search matches would tell the caller what they hold.
+/// search matches would tell the caller what they hold. `_list` matches by
+/// what a List holds, which tells the caller the same of that List.
 ///
 /// # Errors
 ///
 /// A chained or `_has` parameter is forbidden under scopes that do not reach
-/// every resource of every type.
+/// every resource of every type, and `_list` under scopes that do not reach
+/// every List.
 pub(crate) fn check_search_parameters(
     scopes: &Scopes,
     parameters: &ParsedParameters,
@@ -218,6 +225,16 @@ pub(crate) fn check_search_parameters(
         let ParsedParameter::Resource(param) = parameter else {
             continue;
         };
+        if param.name == "_list" {
+            if searches_all_of(scopes, Some(&ResourceType::List)) {
+                continue;
+            }
+            return Err(forbidden(
+                "The _list parameter needs a scope that grants searching every List, such as \
+                 user/List.rs: it tells which resources a List holds"
+                    .to_string(),
+            ));
+        }
         let reverse = param.name == "_has";
         if !reverse && !param.is_chained() {
             continue;
@@ -564,12 +581,34 @@ mod tests {
     }
 
     #[test]
+    fn a_list_parameter_needs_search_on_every_list() {
+        for scope in [
+            VITAL_SIGNS,
+            "system/Patient.rs",
+            "patient/*.rs",
+            // Reading a List is not searching them.
+            "system/Patient.rs system/List.r",
+            // Only some Lists.
+            "system/Patient.rs system/List.rs?code=cohort",
+        ] {
+            assert!(!allowed(scope, "_list=l1"), "{scope}");
+            assert!(!allowed(scope, "name=a&_list=l1"), "{scope}");
+        }
+        for scope in [
+            "system/*.rs",
+            "system/Patient.rs system/List.rs",
+            "user/Patient.rs user/List.s",
+        ] {
+            assert!(allowed(scope, "_list=l1"), "{scope}");
+        }
+    }
+
+    #[test]
     fn other_parameters_are_left_alone() {
         for query in [
             "",
             "code=1234-5&_count=10",
             "subject=Patient/p1",
-            "_list=l1",
             // Only starts like `_has`.
             "_haste-health-author=Membership/m1",
         ] {

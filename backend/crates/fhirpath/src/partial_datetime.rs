@@ -108,8 +108,8 @@ impl fmt::Display for PartialDateTime {
 
 /// A `FHIRPath` `System.DateTime`: there is no FHIR type for it.
 impl MetaValue for PartialDateTime {
-    fn fields(&self) -> Vec<&'static str> {
-        vec![]
+    fn fields(&self) -> &'static [&'static str] {
+        &[]
     }
 
     fn get_field<'a>(&'a self, _field: &str) -> Option<&'a dyn MetaValue> {
@@ -132,7 +132,15 @@ impl MetaValue for PartialDateTime {
         vec![self]
     }
 
+    fn flatten_into<'a>(&'a self, out: &mut Vec<&'a dyn MetaValue>) {
+        out.push(self);
+    }
+
     fn as_any(&self) -> &dyn Any {
+        self
+    }
+
+    fn as_any_mut(&mut self) -> &mut dyn Any {
         self
     }
 

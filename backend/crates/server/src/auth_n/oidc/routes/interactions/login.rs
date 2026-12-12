@@ -29,7 +29,7 @@ use haste_fhir_model::r4::generated::{
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_search::SearchEngine;
 use haste_fhir_terminology::FHIRTerminology;
-use haste_jwt::ProjectId;
+use haste_jwt::{ProjectId, SupportedFHIRVersions};
 use haste_repository::{
     Repository,
     types::user::{LoginMethod, LoginResult},
@@ -99,6 +99,7 @@ async fn resolve_identity_providers<
                 Arc::new(ServerCTX::system(
                     tenant,
                     ProjectId::System,
+                    SupportedFHIRVersions::SYSTEM_PROJECT,
                     state.fhir_client.clone(),
                     state.rate_limit.clone(),
                 )),

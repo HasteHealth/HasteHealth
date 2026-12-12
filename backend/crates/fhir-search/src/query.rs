@@ -3,7 +3,7 @@
 
 pub mod value;
 
-use crate::{DEFAULT_COUNT, MAX_COUNT, SearchOptions};
+use crate::{DEFAULT_COUNT, MAX_COUNT, ResolvedParameter, SearchOptions};
 use haste_fhir_client::{
     request::SearchRequest,
     url::{Parameter, ParsedParameter},
@@ -44,6 +44,11 @@ pub enum QueryBuildError {
     InvalidParameterValue(String),
     #[error(code = "invalid", diagnostic = "Invalid date format: '{arg0}'")]
     InvalidDateFormat(String),
+    #[error(
+        code = "invalid",
+        diagnostic = "A search sorts by at most {arg0} parameters."
+    )]
+    TooManySortParameters(usize),
 }
 
 impl QueryBuildError {
@@ -52,6 +57,39 @@ impl QueryBuildError {
     pub fn unsupported_modifier(code: &str) -> Self {
         QueryBuildError::UnsupportedModifier(code.to_string())
     }
+}
+
+/// Refuses `parameter`, searched as `name`, when it has no expression. Nothing
+/// is indexed for such a parameter, so a search on it matches nothing; a
+/// filter checked before it is kept must be refused instead.
+///
+/// # Errors
+///
+/// The parameter has no expression.
+pub fn require_expression(
+    name: &str,
+    parameter: &ResolvedParameter,
+) -> Result<(), QueryBuildError> {
+    let expression = parameter.search_parameter.expression.as_ref();
+    match expression.and_then(|expression| expression.value.as_deref()) {
+        Some(_) => Ok(()),
+        None => Err(QueryBuildError::UnsupportedParameter(format!(
+            "'{name}' has no expression, so nothing is indexed for it"
+        ))),
+    }
+}
+
+/// What a search answers when a filter the server added on the caller's behalf
+/// (an access policy's constraint, a scope's filter) is one this backend cannot
+/// apply as written: the search is refused rather than run without it or with
+/// something else in its place. Why is logged, not answered, since it describes
+/// the caller's access policy.
+pub(crate) fn unapplied_filter(error: &OperationOutcomeError) -> OperationOutcomeError {
+    tracing::warn!(%error, "a search filter added on the caller's behalf cannot be applied");
+    OperationOutcomeError::error(
+        IssueType::forbidden(),
+        "An access restriction on this search cannot be applied by the search backend.".to_string(),
+    )
 }
 
 /// The page size `options` allows: its limit, or the default.

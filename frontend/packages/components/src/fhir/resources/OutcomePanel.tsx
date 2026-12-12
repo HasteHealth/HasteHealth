@@ -85,20 +85,20 @@ function severityStyle(severity: string | undefined) {
     case "error":
       return {
         Icon: ExclamationCircleIcon,
-        row: "text-red-800",
-        chip: "bg-red-100 text-red-800",
+        row: "text-error",
+        chip: "bg-red-100 text-red-800 dark:bg-red-500/15 dark:text-red-300",
       };
     case "warning":
       return {
         Icon: ExclamationTriangleIcon,
-        row: "text-amber-800",
-        chip: "bg-amber-100 text-amber-800",
+        row: "text-amber-800 dark:text-amber-300",
+        chip: "bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300",
       };
     default:
       return {
         Icon: InformationCircleIcon,
-        row: "text-slate-700",
-        chip: "bg-slate-100 text-slate-700",
+        row: "text-ink-body",
+        chip: "bg-surface-muted ring-1 ring-inset ring-line text-ink-body",
       };
   }
 }
@@ -124,7 +124,7 @@ function Issue({ issue }: Readonly<{ issue: OperationOutcomeIssue }>) {
   const where = [...(issue.expression ?? []), ...(issue.location ?? [])];
 
   return (
-    <li className="border-t border-slate-200 px-3 py-2 first:border-t-0">
+    <li className="border-t border-line px-3 py-2 first:border-t-0">
       <div className={classNames("flex items-start gap-2 text-sm", row)}>
         <Icon className="mt-0.5 h-4 w-4 shrink-0" />
         <div className="min-w-0 flex-1">
@@ -138,7 +138,7 @@ function Issue({ issue }: Readonly<{ issue: OperationOutcomeIssue }>) {
               {issue.severity ?? "information"}
             </span>
             {issue.code && (
-              <span className="rounded-sm bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] text-slate-600">
+              <span className="rounded-sm bg-surface-muted ring-1 ring-inset ring-line px-1.5 py-0.5 font-mono text-[11px] text-ink-body">
                 {issue.code}
               </span>
             )}
@@ -151,7 +151,7 @@ function Issue({ issue }: Readonly<{ issue: OperationOutcomeIssue }>) {
           </p>
 
           {where.length > 0 && (
-            <p className="mt-1 font-mono text-xs text-slate-500">
+            <p className="mt-1 font-mono text-xs text-ink-muted">
               at {where.join(", ")}
             </p>
           )}
@@ -179,14 +179,14 @@ export function OutcomePanel({
   const issues = outcome.outcome?.issue ?? [];
 
   return (
-    <div className="overflow-hidden rounded-lg border border-red-200 bg-white">
-      <header className="flex flex-wrap items-center gap-2 border-b border-red-200 bg-red-50 px-3 py-2">
-        <ExclamationCircleIcon className="h-4 w-4 text-red-700" />
-        <span className="text-sm font-medium text-red-900">
+    <div className="overflow-hidden rounded-lg border border-error-line bg-surface">
+      <header className="flex flex-wrap items-center gap-2 border-b border-error-line bg-error-soft px-3 py-2">
+        <ExclamationCircleIcon className="h-4 w-4 text-error" />
+        <span className="text-sm font-medium text-error">
           {headerLabel(outcome.status)}
         </span>
         {request && (
-          <span className="rounded-sm bg-white/70 px-1.5 py-0.5 font-mono text-xs text-red-800">
+          <span className="rounded-sm bg-surface/70 px-1.5 py-0.5 font-mono text-xs text-error">
             {request.method} {request.path}
           </span>
         )}
@@ -199,15 +199,15 @@ export function OutcomePanel({
           ))}
         </ul>
       ) : (
-        <p className="px-3 py-3 text-sm text-slate-700">{outcome.message}</p>
+        <p className="px-3 py-3 text-sm text-ink-body">{outcome.message}</p>
       )}
 
       {outcome.outcome && (
-        <details className="border-t border-slate-200">
-          <summary className="cursor-pointer px-3 py-2 text-xs text-slate-500 hover:bg-slate-50">
+        <details className="border-t border-line">
+          <summary className="cursor-pointer px-3 py-2 text-xs text-ink-muted hover:bg-surface-muted">
             Raw OperationOutcome
           </summary>
-          <pre className="max-h-64 overflow-auto bg-slate-50 px-3 py-2 font-mono text-xs text-slate-700">
+          <pre className="max-h-64 overflow-auto bg-surface-muted px-3 py-2 font-mono text-xs text-ink-body">
             {JSON.stringify(outcome.outcome, null, 2)}
           </pre>
         </details>

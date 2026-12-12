@@ -331,7 +331,7 @@ impl ParsedParameter {
 }
 
 impl MetaValue for ParsedParameter {
-    fn fields(&self) -> Vec<&'static str> {
+    fn fields(&self) -> &'static [&'static str] {
         match self {
             ParsedParameter::Result(p) | ParsedParameter::Resource(p) => p.fields(),
         }
@@ -367,9 +367,21 @@ impl MetaValue for ParsedParameter {
         }
     }
 
+    fn flatten_into<'a>(&'a self, out: &mut Vec<&'a dyn MetaValue>) {
+        match self {
+            ParsedParameter::Result(p) | ParsedParameter::Resource(p) => p.flatten_into(out),
+        }
+    }
+
     fn as_any(&self) -> &dyn std::any::Any {
         match self {
             ParsedParameter::Result(p) | ParsedParameter::Resource(p) => p.as_any(),
+        }
+    }
+
+    fn as_any_mut(&mut self) -> &mut dyn std::any::Any {
+        match self {
+            ParsedParameter::Result(p) | ParsedParameter::Resource(p) => p.as_any_mut(),
         }
     }
 
@@ -438,7 +450,7 @@ impl ParsedParameters {
 }
 
 impl MetaValue for ParsedParameters {
-    fn fields(&self) -> Vec<&'static str> {
+    fn fields(&self) -> &'static [&'static str] {
         todo!()
     }
 
@@ -467,6 +479,10 @@ impl MetaValue for ParsedParameters {
     }
 
     fn as_any(&self) -> &dyn std::any::Any {
+        self
+    }
+
+    fn as_any_mut(&mut self) -> &mut dyn std::any::Any {
         self
     }
 

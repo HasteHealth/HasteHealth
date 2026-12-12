@@ -133,6 +133,23 @@ mod tests {
         assert!(!is_equal(&integer, &other_decimal).unwrap());
     }
 
+    /// `Reference.type` is the Rust field `type_`: it is compared like any other
+    /// element.
+    #[test]
+    fn test_complex_value_differing_in_an_element_rust_names_otherwise() {
+        use haste_fhir_model::r4::generated::types::Reference;
+
+        let reference = |type_: Option<&str>| Reference {
+            type_: type_.map(|type_| Box::new(uri(type_))),
+            ..Default::default()
+        };
+
+        assert!(is_equal(&reference(Some("Patient")), &reference(Some("Patient"))).unwrap());
+        assert!(!is_equal(&reference(Some("Patient")), &reference(Some("Group"))).unwrap());
+        assert!(!is_equal(&reference(Some("Patient")), &reference(None)).unwrap());
+        assert!(!is_equal(&reference(None), &reference(Some("Patient"))).unwrap());
+    }
+
     #[test]
     fn test_complex_value_with_one_differing_field() {
         let coding = |code: &str| Coding {

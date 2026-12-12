@@ -38,13 +38,13 @@ export const Input = (props: InputProps) => {
       label={label}
       labelProps={labelProps}
       issues={issues}
-      inputContainerClass="bg-white"
+      inputContainerClass="bg-surface"
     >
       <>
         <input
           {...inputProps}
           className={classNames(
-            "w-full outline-hidden border-none group-aria-disabled:bg-gray-50",
+            "w-full outline-hidden border-none group-aria-disabled:bg-surface-muted",
             inputProps?.className,
           )}
         />

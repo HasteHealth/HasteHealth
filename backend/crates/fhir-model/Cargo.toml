@@ -8,7 +8,7 @@ homepage = { workspace = true }
 
 [features]
 sqlx = ["dep:sqlx"]
-# Exposes `r4::strategies`, the proptest generators for FHIR primitives, to
+# Exposes `strategies`, the proptest generators for FHIR primitives, to
 # other crates' dev-dependencies.
 testing = ["dep:proptest"]
 
@@ -29,6 +29,8 @@ thiserror = { workspace = true }
 [dev-dependencies]
 criterion = { workspace = true }
 proptest = { workspace = true }
+# `from_reader`, for the tests that read a resource from a reader.
+serde_json = { workspace = true, features = ["std"] }
 
 [[bench]]
 name = "serialization_bench"
@@ -36,4 +38,8 @@ harness = false
 
 [[bench]]
 name = "datetime_bench"
+harness = false
+
+[[bench]]
+name = "reflect_bench"
 harness = false

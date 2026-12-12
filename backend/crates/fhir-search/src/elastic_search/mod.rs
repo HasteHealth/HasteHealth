@@ -1,13 +1,13 @@
 use crate::{
-    IndexFailure, IndexOutcome, IndexResource, ParameterLevel, ResolvedParameter, SearchEngine,
-    SearchOptions, SearchParameterResolve, SearchReturn,
+    AnyOf, IndexFailure, IndexOutcome, IndexResource, ParameterLevel, ResolvedParameter,
+    SearchEngine, SearchOptions, SearchParameterResolve, SearchReturn,
     indexing_conversion::{self, DynamicParameterEntry, InsertableIndex},
 };
 use bytes::{Bytes, BytesMut};
 use elasticsearch::{
     BulkOperation, BulkParts, Elasticsearch,
     auth::Credentials,
-    cert::CertificateValidation,
+    cert::{Certificate, CertificateValidation},
     http::{
         Url,
         request::Body,
@@ -25,7 +25,7 @@ use haste_fhirpath::FPEngine;
 use haste_jwt::{ProjectId, ResourceId, TenantId, VersionId};
 use haste_repository::types::{FHIRMethod, SupportedFHIRVersions};
 use serde::Deserialize;
-use std::{collections::HashMap, sync::Arc};
+use std::{collections::HashMap, path::Path, sync::Arc};
 
 mod migration;
 mod search;
@@ -96,6 +96,11 @@ pub enum SearchConfigError {
     ElasticSearchConfigError(#[from] BuildError),
     #[fatal(
         code = "exception",
+        diagnostic = "No CA certificate could be read from the PEM file '{arg0}'."
+    )]
+    CaCertificate(String),
+    #[fatal(
+        code = "exception",
         diagnostic = "Unsupported FHIR version for index: '{arg0}'"
     )]
     UnsupportedIndex(SupportedFHIRVersions),
@@ -113,11 +118,42 @@ pub struct ElasticSearchEngine<SearchParameterResolver: SearchParameterResolve +
     prune_removed_search_parameters: bool,
 }
 
+/// How [`create_es_client`] checks a cluster's certificate. It goes unchecked
+/// only when `insecure_skip_tls_verify` says so, which is for local development
+/// and is logged.
+fn certificate_validation(
+    ca_certificate: Option<&Path>,
+    insecure_skip_tls_verify: bool,
+) -> Result<CertificateValidation, SearchConfigError> {
+    if insecure_skip_tls_verify {
+        tracing::warn!(
+            "`search.insecure_skip_tls_verify` is set: the Elasticsearch cluster's certificate is not checked. Use it for local development only."
+        );
+        return Ok(CertificateValidation::None);
+    }
+    let Some(path) = ca_certificate else {
+        return Ok(CertificateValidation::Default);
+    };
+    let unreadable = || SearchConfigError::CaCertificate(path.display().to_string());
+    let pem = std::fs::read(path).map_err(|_| unreadable())?;
+    Certificate::from_pem(&pem)
+        .map(CertificateValidation::Full)
+        .map_err(|_| unreadable())
+}
+
 /// Creates an Elasticsearch client using the provided URL and credentials.
+///
+/// The certificate of an `https` cluster is checked against the system's roots
+/// and the host name in `url`, with the CA certificates in the PEM file
+/// `ca_certificate` trusted as well. `insecure_skip_tls_verify` leaves it
+/// unchecked.
 ///
 /// # Errors
 ///
 /// Returns [`SearchConfigError::UrlParseError`] if url is not a valid URL.
+///
+/// Returns [`SearchConfigError::CaCertificate`] if `ca_certificate` is not a
+/// PEM file holding a certificate.
 ///
 /// Returns a [`SearchConfigError`] if the Elasticsearch transport cannot be
 /// constructed.
@@ -125,11 +161,16 @@ pub fn create_es_client(
     url: &str,
     username: String,
     password: String,
+    ca_certificate: Option<&Path>,
+    insecure_skip_tls_verify: bool,
 ) -> Result<Arc<Elasticsearch>, SearchConfigError> {
     let url = Url::parse(url).map_err(|_e| SearchConfigError::UrlParseError(url.to_string()))?;
     let conn_pool = SingleNodeConnectionPool::new(url);
     let transport = TransportBuilder::new(conn_pool)
-        .cert_validation(CertificateValidation::None)
+        .cert_validation(certificate_validation(
+            ca_certificate,
+            insecure_skip_tls_verify,
+        )?)
         .auth(Credentials::Basic(username, password))
         .build()?;
 
@@ -647,6 +688,15 @@ async fn resource_to_elastic_index(
                 &result?.iter().collect::<Vec<_>>(),
             )?;
 
+            // A parameter without a value is left out of the document.
+            // Elasticsearch treats an empty array as an absent field
+            // (`exists`, `nested` and sorting all see no value), and most
+            // parameters of a resource have none: written as `[]` under their
+            // URLs they are about half of the document.
+            if result_vec.is_empty() {
+                continue;
+            }
+
             match param.level {
                 ParameterLevel::System => {
                     map.insert(flatten_parameter_field_name(url), result_vec);
@@ -668,10 +718,12 @@ async fn resource_to_elastic_index(
     }
 
     // Various project level parameters. These are indexed under a single field in elasticsearch as a nested type with url and indexed value..
-    map.insert(
-        DYNAMIC_PARAMETER_INDEX_FIELD.to_string(),
-        InsertableIndex::DynamicParameters(dynamic_parameters),
-    );
+    if !dynamic_parameters.is_empty() {
+        map.insert(
+            DYNAMIC_PARAMETER_INDEX_FIELD.to_string(),
+            InsertableIndex::DynamicParameters(dynamic_parameters),
+        );
+    }
 
     Ok(map)
 }
@@ -687,9 +739,8 @@ pub const fn get_index_name() -> &'static str {
 
 #[derive(serde::Deserialize, Debug)]
 struct ElasticSearchHitResult {
-    _index: String,
-    _id: String,
-    _score: Option<f64>,
+    /// The doc values the query asks for. A hit carries no `_id`: the query
+    /// reads no stored fields.
     fields: SearchEntryPrivate,
 }
 
@@ -749,6 +800,23 @@ impl<SearchParameterResolver: SearchParameterResolve> SearchEngine
         .await
     }
 
+    async fn check_filter(
+        &self,
+        tenant: &TenantId,
+        project: &ProjectId,
+        resource_type: &ResourceType,
+        filter: &AnyOf,
+    ) -> Result<(), OperationOutcomeError> {
+        search::check_filter(
+            &self.parameter_resolver,
+            tenant,
+            project,
+            resource_type,
+            filter,
+        )
+        .await
+    }
+
     async fn index(
         &self,
         _fhir_version: SupportedFHIRVersions,
@@ -780,6 +848,101 @@ impl<SearchParameterResolver: SearchParameterResolve> SearchEngine
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A parameter the resource has no value for is not written as `[]`.
+    #[tokio::test]
+    async fn a_document_holds_only_the_parameters_that_have_a_value() {
+        let resource: Resource = serde_json::from_str(include_str!(
+            "../../../../../artifacts/r4/test-data/examples-json/observation-example.json"
+        ))
+        .expect("the example parses");
+        let parameters = crate::memory::R4_SEARCH_PARAMETERS_INDEX
+            .by_resource_type(
+                &TenantId::System,
+                &ProjectId::System,
+                &ResourceType::Observation,
+            )
+            .await
+            .expect("system parameters resolve");
+
+        let document = resource_to_elastic_index(Arc::new(FPEngine::new()), &parameters, &resource)
+            .await
+            .expect("the document builds");
+
+        assert!(
+            document.contains_key(&flatten_parameter_field_name(
+                "http://hl7.org/fhir/SearchParameter/clinical-code"
+            )),
+            "{:?}",
+            document.keys()
+        );
+        let empty: Vec<_> = document
+            .iter()
+            .filter(|(_, value)| value.is_empty())
+            .map(|(field, _)| field)
+            .collect();
+        assert!(empty.is_empty(), "{empty:?}");
+        // The example's project has no parameters of its own.
+        assert!(!document.contains_key(DYNAMIC_PARAMETER_INDEX_FIELD));
+        assert!(document.len() < parameters.len() / 2, "{}", document.len());
+    }
+
+    /// A CA certificate made for these tests. It signs nothing in use.
+    const TEST_CA: &str = "-----BEGIN CERTIFICATE-----\n\
+MIIBeDCCAR6gAwIBAgIUI8dJw7lUAdS0xDjb8d8j9c/cfXswCgYIKoZIzj0EAwIw\n\
+GjEYMBYGA1UEAwwPU2NyYXRjaCB0ZXN0IENBMB4XDTI2MTIwOTIyMjUyM1oXDTI3\n\
+MTIwOTIyMjUyM1owGjEYMBYGA1UEAwwPU2NyYXRjaCB0ZXN0IENBMFkwEwYHKoZI\n\
+zj0CAQYIKoZIzj0DAQcDQgAEgmN9lGo0GMosIFnSDKeANPHmmdj6l+AymiHhojIP\n\
+BiHlNaalcvSBPsH7M0zqTc/ZbiLJ/tBzQ6RdxS9I6aBU5KNCMEAwHQYDVR0OBBYE\n\
+FPhqXWOJqTaBlx5lkjKIqGQ+zJkeMA8GA1UdEwEB/wQFMAMBAf8wDgYDVR0PAQH/\n\
+BAQDAgEGMAoGCCqGSM49BAMCA0gAMEUCIQCZJANSsFCK7Pn5Hjn4NlayCehS/mDZ\n\
+WiqMJDeiOPDQ1AIgIz42qTedyb4B+Hl7coBkQWEy7YXIQ71RNWfWkJGp6vQ=\n\
+-----END CERTIFICATE-----\n";
+
+    fn pem_file(name: &str, contents: &str) -> std::path::PathBuf {
+        let path = std::env::temp_dir().join(format!("{}-{name}", std::process::id()));
+        std::fs::write(&path, contents).unwrap();
+        path
+    }
+
+    #[test]
+    fn a_cluster_certificate_is_checked_unless_told_otherwise() {
+        assert!(matches!(
+            certificate_validation(None, false),
+            Ok(CertificateValidation::Default)
+        ));
+        assert!(matches!(
+            certificate_validation(None, true),
+            Ok(CertificateValidation::None)
+        ));
+
+        let ca = pem_file("ca.pem", TEST_CA);
+        assert!(matches!(
+            certificate_validation(Some(&ca), false),
+            Ok(CertificateValidation::Full(_))
+        ));
+    }
+
+    #[test]
+    fn a_ca_certificate_that_cannot_be_read_stops_the_client() {
+        let not_pem = pem_file("not-a-certificate.pem", "not a certificate");
+        let missing = std::env::temp_dir().join("there-is-no-such-ca.pem");
+        for path in [&not_pem, &missing] {
+            assert!(matches!(
+                certificate_validation(Some(path), false),
+                Err(SearchConfigError::CaCertificate(_))
+            ));
+            // Not a client that falls back to the system's roots.
+            let client = create_es_client(
+                "https://localhost:9200",
+                "elastic".to_string(),
+                "elastic".to_string(),
+                Some(path),
+                false,
+            );
+            assert!(matches!(client, Err(SearchConfigError::CaCertificate(_))));
+        }
+    }
 
     #[test]
     fn flatten_parameter_field_name_strips_dots_only() {
@@ -866,5 +1029,35 @@ mod tests {
         assert_eq!(lines.len(), 1);
         assert!(lines[0].contains(r#""delete""#));
         assert!(text.ends_with('\n'));
+    }
+
+    /// What Elasticsearch answers for `docvalue_fields` with no stored
+    /// fields: each value in an array under `fields`, and no `_id`.
+    #[test]
+    fn a_hit_is_read_from_its_doc_values() {
+        let response: ElasticSearchResponse = serde_json::from_value(serde_json::json!({
+            "hits": {
+                "total": { "value": 1, "relation": "eq" },
+                "max_score": null,
+                "hits": [{
+                    "_index": "r4_search_index",
+                    "_score": null,
+                    "fields": {
+                        "version_id": ["7"],
+                        "id": ["123"],
+                        "resource_type": ["Patient"],
+                        "project": ["p"]
+                    },
+                    "sort": [1]
+                }]
+            }
+        }))
+        .expect("the hit decodes");
+
+        let fields = &response.hits.hits[0].fields;
+        assert_eq!(fields.id[0].as_ref(), "123");
+        assert_eq!(fields.version_id[0].as_ref(), "7");
+        assert_eq!(fields.resource_type[0], ResourceType::Patient);
+        assert_eq!(fields.project[0].as_ref(), "p");
     }
 }
