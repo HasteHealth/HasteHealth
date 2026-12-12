@@ -6,10 +6,12 @@
 //! `generated/shared-types.json` lists what is shared, and why every other
 //! data type is not.
 //!
-//! `ResourceType` is shared as well, and is the resource types of every
-//! version: R4's, the ones R5 adds, and Haste Health's own. Each type answers
-//! which versions define it (`ResourceType::defined_in`), and a name is read
-//! for a version with `ResourceType::parse`.
+//! `AnyResourceType` is here as well: the resource types of every version
+//! together, R4's, the ones R5 adds, and Haste Health's own. Each answers which
+//! versions define it (`AnyResourceType::defined_in`). A version's own
+//! `ResourceType` (`r4::generated::resources::ResourceType`) has only that
+//! version's types, converts to `AnyResourceType` without fail, and is made
+//! from one with `TryFrom`, which fails for a type the version lacks.
 //!
 //! Two things about a shared type depend on the version of the resource it is
 //! in, and are read by that version while the resource is parsed (see
