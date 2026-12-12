@@ -1,0 +1,22 @@
+{
+  "resourceType" : "ValueSet",
+  "id" : "case-ci-property",
+  "url" : "http://hl7.org/fhir/test/ValueSet/case-ci-property",
+  "version" : "5.0.0",
+  "name" : "CaseCiPropertyTestValueSet",
+  "title" : "Case test value set: flavour = sweet",
+  "status" : "active",
+  "experimental" : false,
+  "date" : "2026-12-01",
+  "publisher" : "FHIR Project",
+  "compose" : {
+    "include" : [{
+      "system" : "http://hl7.org/fhir/test/CodeSystem/case-insensitive-hierarchy",
+      "filter" : [{
+        "property" : "flavour",
+        "op" : "=",
+        "value" : "sweet"
+      }]
+    }]
+  }
+}

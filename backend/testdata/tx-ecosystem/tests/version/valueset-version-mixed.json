@@ -1,0 +1,27 @@
+{
+  "resourceType" : "ValueSet",
+  "id" : "version-version-mixed",
+  "url" : "http://hl7.org/fhir/test/ValueSet/version-mixed",
+  "version" : "1.0.0",
+  "name" : "VersionedValueSetMixedVersions",
+  "title" : "Versioned ValueSet Mixed Versions",
+  "status" : "active",
+  "experimental" : false,
+  "date" : "2023-04-01",
+  "publisher" : "FHIR Project",
+  "compose" : {
+    "include" : [{
+      "system" : "http://hl7.org/fhir/test/CodeSystem/version",
+      "version" : "1.0.0",
+      "concept" : [{
+        "code" : "code1"
+      }]
+    }, {
+      "system" : "http://hl7.org/fhir/test/CodeSystem/version",
+      "version" : "1.2.0",
+      "concept" : [{
+        "code" : "code2"
+      }]
+    }]
+  }
+}

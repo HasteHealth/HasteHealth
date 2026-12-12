@@ -1,0 +1,23 @@
+{
+  "resourceType" : "Parameters",
+  "parameter" : [{
+    "$optional$" : true,
+    "name" : "code",
+    "valueCode" : "a"
+  },{
+    "$optional$" : true,
+    "name" : "display",
+    "valueString" : "Alpha"
+  },{
+    "name" : "result",
+    "valueBoolean" : true
+  },{
+    "$optional$" : true,
+    "name" : "system",
+    "valueUri" : "http://hl7.org/fhir/test/CodeSystem/stored-expansion"
+  },{
+    "name" : "version",
+    "valueString" : "1.0.0",
+    "$optional$" : "warning:version"
+  }]
+}

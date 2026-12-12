@@ -1,0 +1,53 @@
+{
+  "resourceType" : "Parameters",
+  "parameter" : [{
+      "$optional$" : true,
+      "name" : "code",
+      "valueCode" : "code1"
+    },
+    {
+      "$optional$" : true,
+      "name" : "display",
+      "valueString" : "Display 1"
+    },
+    {
+      "name" : "issues",
+      "resource" : {
+        "resourceType" : "OperationOutcome",
+        "issue" : [{
+            "extension" : [{
+                "$optional$" : "!tx.fhir.org",
+                "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-message-id",
+                "valueString" : "Unable_to_resolve_value_Set_"
+              }],
+            "severity" : "error",
+            "code" : "not-found",
+            "details" : {
+              "coding" : [{
+                  "system" : "http://hl7.org/fhir/tools/CodeSystem/tx-issue-type",
+                  "code" : "not-found"
+                }],
+              "text" : "$external:1:http://hl7.org/fhir/test/ValueSet/simple-filter-isaX$"
+            }
+          }]
+      }
+    },
+    {
+      "name" : "message",
+      "valueString" : "$external:1:http://hl7.org/fhir/test/ValueSet/simple-filter-isaX$"
+    },
+    {
+      "name" : "result",
+      "valueBoolean" : false
+    },
+    {
+      "$optional$" : true,
+      "name" : "system",
+      "valueUri" : "http://hl7.org/fhir/test/CodeSystem/simple"
+    },
+    {
+      "$optional$" : true,
+      "name" : "version",
+      "valueString" : "0.1.0"
+    }]
+}

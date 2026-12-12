@@ -1,0 +1,20 @@
+{
+  "resourceType" : "OperationOutcome",
+  "issue" : [{
+    "$optional-properties$" : ["location"],
+    "severity" : "error",
+    "code" : "not-supported",
+    "details" : {
+      "text" : "$external:1:*$",
+      "coding" : [{
+        "system" : "http://hl7.org/fhir/tools/CodeSystem/tx-issue-type",
+        "code" : "vs-invalid"
+      }]
+    },
+    "extension" : [{
+      "$optional$" : "!tx.fhir.org",
+      "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-message-id",
+      "valueString" : "VALUESET_STORED_EXPANSION_MISSING"
+    }]
+  }]
+}

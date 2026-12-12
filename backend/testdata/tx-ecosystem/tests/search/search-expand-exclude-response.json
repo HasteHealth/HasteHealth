@@ -1,0 +1,47 @@
+{
+  "$optional-properties$": [
+    "id",
+    "date",
+    "publisher",
+    "compose"
+  ],
+  "resourceType": "ValueSet",
+  "id": "$id$",
+  "url": "http://hl7.org/fhir/test/ValueSet/search-exclude",
+  "version": "6.0.0",
+  "name": "SearchExcludeTest",
+  "status": "draft",
+  "expansion": {
+    "$optional-properties$": [
+      "id",
+      "offset",
+      "total"
+    ],
+    "id": "$id$",
+    "identifier": "$uuid$",
+    "timestamp": "$instant$",
+    "total": 2,
+    "parameter": [
+      {
+        "name": "filter",
+        "valueString": "apple"
+      },
+      {
+        "name": "used-codesystem",
+        "valueUri": "http://hl7.org/fhir/test/CodeSystem/search-exclude|6.0.0"
+      }
+    ],
+    "contains": [
+      {
+        "system": "http://hl7.org/fhir/test/CodeSystem/search-exclude",
+        "code": "c1",
+        "display": "Red Apple"
+      },
+      {
+        "system": "http://hl7.org/fhir/test/CodeSystem/search-exclude",
+        "code": "c3",
+        "display": "Apple Pie"
+      }
+    ]
+  }
+}

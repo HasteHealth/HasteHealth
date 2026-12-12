@@ -1,0 +1,65 @@
+{
+  "resourceType" : "Parameters",
+  "parameter" : [
+    {
+      "name" : "code",
+      "valueCode" : "Alpha"
+    },
+    {
+      "name" : "display",
+      "valueString" : "Alpha"
+    },
+    {
+      "name" : "issues",
+      "resource" : {
+        "resourceType" : "OperationOutcome",
+        "issue" : [
+          {
+            "$optional-properties$" : [
+              "expression",
+              "location"
+            ],
+            "extension" : [
+              {
+                "$optional$" : "!tx.fhir.org",
+                "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-message-id",
+                "valueString" : "None_of_the_provided_codes_are_in_the_value_set_one"
+              }
+            ],
+            "severity" : "error",
+            "code" : "code-invalid",
+            "details" : {
+              "coding" : [
+                {
+                  "system" : "http://hl7.org/fhir/tools/CodeSystem/tx-issue-type",
+                  "code" : "not-in-vs"
+                }
+              ],
+              "text" : "$fragments:http://hl7.org/fhir/test/CodeSystem/case-insensitive-hierarchy#Alpha|http://hl7.org/fhir/test/ValueSet/case-ci-not-in-lower$"
+            },
+            "expression" : [
+              "Coding.code"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name" : "message",
+      "valueString" : "$fragments:http://hl7.org/fhir/test/CodeSystem/case-insensitive-hierarchy#Alpha|http://hl7.org/fhir/test/ValueSet/case-ci-not-in-lower|5.0.0$"
+    },
+    {
+      "name" : "result",
+      "valueBoolean" : false
+    },
+    {
+      "name" : "system",
+      "valueUri" : "http://hl7.org/fhir/test/CodeSystem/case-insensitive-hierarchy"
+    },
+    {
+      "name" : "version",
+      "valueString" : "0.1.0",
+      "$optional$" : "warning:version"
+    }
+  ]
+}

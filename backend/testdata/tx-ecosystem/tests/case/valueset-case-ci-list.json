@@ -1,0 +1,23 @@
+{
+  "resourceType" : "ValueSet",
+  "id" : "case-ci-list",
+  "url" : "http://hl7.org/fhir/test/ValueSet/case-ci-list",
+  "version" : "5.0.0",
+  "name" : "CaseCiListTestValueSet",
+  "title" : "Case test value set: list of Alpha and Beta",
+  "status" : "active",
+  "experimental" : false,
+  "date" : "2026-12-01",
+  "publisher" : "FHIR Project",
+  "compose" : {
+    "include" : [{
+      "system" : "http://hl7.org/fhir/test/CodeSystem/case-insensitive-hierarchy",
+      "concept" : [{
+        "code" : "Alpha"
+      },
+      {
+        "code" : "Beta"
+      }]
+    }]
+  }
+}

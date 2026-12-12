@@ -1,0 +1,34 @@
+{
+  "resourceType": "ValueSet",
+  "id": "overload-sysver-default",
+  "url": "http://hl7.org/fhir/test/ValueSet/overload-sysver-default",
+  "version": "5.0.0",
+  "name": "OverloadValueSetSysVerDefault",
+  "title": "Overload ValueSet with a declared system-version default",
+  "status": "active",
+  "experimental": false,
+  "date": "2023-04-01",
+  "publisher": "FHIR Project",
+  "compose": {
+    "extension": [
+      {
+        "url": "http://hl7.org/fhir/StructureDefinition/valueset-expansion-parameter",
+        "extension": [
+          {
+            "url": "name",
+            "valueCode": "system-version"
+          },
+          {
+            "url": "value",
+            "valueCanonical": "http://hl7.org/fhir/test/CodeSystem/overload|1.0.0"
+          }
+        ]
+      }
+    ],
+    "include": [
+      {
+        "system": "http://hl7.org/fhir/test/CodeSystem/overload"
+      }
+    ]
+  }
+}

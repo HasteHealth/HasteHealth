@@ -1,0 +1,56 @@
+{
+  "resourceType" : "Parameters",
+  "parameter" : [{
+    "fhir_comments" : "ENTRY reaches _ActContainer only through the second of its two subsumedBy properties. A server that reads the hierarchy from nesting cannot get here: ENTRY is not nested anywhere, and nesting could not give it two parents if it were",
+    "name" : "code",
+    "valueCode" : "ENTRY"
+  },
+  {
+    "name" : "display",
+    "valueString" : "entry"
+  },
+  {
+    "fhir_comments" : "ENTRY is retired in THO, so a server that reads the status property reports it as inactive here as well as answering the membership question",
+    "name" : "inactive",
+    "valueBoolean" : true
+  },
+  {
+    "name" : "issues",
+    "resource" : {
+      "resourceType" : "OperationOutcome",
+      "issue" : [{
+        "extension" : [{
+          "$optional$" : "!tx.fhir.org",
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-message-id",
+          "valueString" : "INACTIVE_CONCEPT_FOUND"
+        }],
+        "severity" : "warning",
+        "code" : "business-rule",
+        "details" : {
+          "coding" : [{
+            "system" : "http://hl7.org/fhir/tools/CodeSystem/tx-issue-type",
+            "code" : "code-comment"
+          }],
+          "text" : "$external:1:ENTRY|retired$"
+        },
+        "expression" : ["code"]
+      }]
+    }
+  },
+  {
+    "name" : "message",
+    "valueString" : "$external:1:ENTRY|retired$"
+  },
+  {
+    "name" : "result",
+    "valueBoolean" : true
+  },
+  {
+    "name" : "status",
+    "valueCode" : "retired"
+  },
+  {
+    "name" : "system",
+    "valueUri" : "http://hl7.org/fhir/tests/CodeSystem/act-class"
+  }]
+}

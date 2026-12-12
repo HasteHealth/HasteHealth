@@ -1,0 +1,48 @@
+{
+  "$optional-properties$" : ["id", "date", "publisher", "compose"],
+  "resourceType" : "ValueSet",
+  "id" : "$id$",
+  "url" : "http://hl7.org/fhir/test/ValueSet/parameters-count-isa",
+  "version" : "1.0.0",
+  "name" : "ParametersCountIsa",
+  "title" : "is-a c (abstract), including e, a child of c by its parent property",
+  "status" : "active",
+  "experimental" : false,
+  "date" : "2026-12-03",
+  "publisher" : "FHIR Project",
+  "expansion" : {
+    "$optional-properties$" : ["id", "offset"],
+    "id" : "$id$",
+    "identifier" : "$uuid$",
+    "timestamp" : "$instant$",
+    "total" : 4,
+    "parameter" : [{
+      "name" : "activeOnly",
+      "valueBoolean" : true
+    },{
+      "name" : "excludeNested",
+      "valueBoolean" : true
+    },{
+      "name" : "used-codesystem",
+      "valueUri" : "http://hl7.org/fhir/test/CodeSystem/parameters-count|1.0.0"
+    }],
+    "contains" : [{
+      "system" : "http://hl7.org/fhir/test/CodeSystem/parameters-count",
+      "code" : "c",
+      "display" : "Gamma",
+      "abstract" : true
+    },{
+      "system" : "http://hl7.org/fhir/test/CodeSystem/parameters-count",
+      "code" : "c1",
+      "display" : "Gamma one"
+    },{
+      "system" : "http://hl7.org/fhir/test/CodeSystem/parameters-count",
+      "code" : "c2",
+      "display" : "Gamma two"
+    },{
+      "system" : "http://hl7.org/fhir/test/CodeSystem/parameters-count",
+      "code" : "e",
+      "display" : "Epsilon"
+    }]
+  }
+}

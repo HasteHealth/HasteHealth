@@ -1,0 +1,47 @@
+{
+  "resourceType" : "Parameters",
+  "parameter" : [
+    {
+      "name" : "issues",
+      "resource" : {
+        "resourceType" : "OperationOutcome",
+        "issue" : [
+          {
+            "$optional-properties$" : [
+              "location",
+              "expression",
+              "diagnostics"
+            ],
+            "extension" : [
+              {
+                "$optional$" : "!tx.fhir.org",
+                "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-message-id",
+                "valueString" : "TRANSLATE_CONCEPTMAP_UNKNOWN"
+              }
+            ],
+            "severity" : "error",
+            "code" : "not-found",
+            "details" : {
+              "coding" : [
+                {
+                  "system" : "http://hl7.org/fhir/tools/CodeSystem/tx-issue-type",
+                  "code" : "not-found"
+                }
+              ],
+              "text" : "$external:1:http://hl7.org/fhir/test/ConceptMap/unknown$"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "$optional$" : true,
+      "name" : "message",
+      "valueString" : "$$"
+    },
+    {
+      "name" : "result",
+      "valueBoolean" : false
+    }
+  ]
+}

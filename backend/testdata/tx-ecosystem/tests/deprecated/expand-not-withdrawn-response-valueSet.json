@@ -1,0 +1,77 @@
+{
+  "$optional-properties$" : ["id", "date", "publisher", "compose"],
+  "resourceType" : "ValueSet",
+  "id" : "$id$",
+  "url" : "http://hl7.org/fhir/test/ValueSet/not-withdrawn",
+  "version" : "5.0.0",
+  "name" : "NotWithdrawnValueSetAll",
+  "title" : "Not Withdrawn ValueSet All",
+  "status" : "active",
+  "experimental" : false,
+  "date" : "2023-04-01",
+  "publisher" : "FHIR Project",
+  "compose" : {
+    "include" : [{
+      "valueSet" : ["http://hl7.org/fhir/test/ValueSet/deprecated"]
+    }]
+  },
+  "expansion" : {
+    "$optional-properties$" : ["id", "offset"],
+    "id": "$id$",
+    "identifier" : "$uuid$",
+    "timestamp" : "$instant$",
+    "total" : 7,
+    "offset" : 0,
+    "parameter" : [{
+      "name" : "used-codesystem",
+      "valueUri" : "http://hl7.org/fhir/test/CodeSystem/deprecated|0.1.0"
+    },
+    {
+      "name" : "used-valueset",
+      "valueUri" : "http://hl7.org/fhir/test/ValueSet/withdrawn|5.0.0"
+    },
+    {
+      "name" : "warning-deprecated",
+      "valueUri" : "http://hl7.org/fhir/test/CodeSystem/deprecated|0.1.0"
+    },
+    {
+      "name" : "warning-withdrawn",
+      "valueUri" : "http://hl7.org/fhir/test/ValueSet/withdrawn|5.0.0"
+    }],
+    "contains" : [{
+      "system" : "http://hl7.org/fhir/test/CodeSystem/deprecated",
+      "code" : "code1",
+      "display" : "Display 1"
+    },
+    {
+      "system" : "http://hl7.org/fhir/test/CodeSystem/deprecated",
+      "code" : "code2",
+      "display" : "Display 2"
+    },
+    {
+      "system" : "http://hl7.org/fhir/test/CodeSystem/deprecated",
+      "code" : "code2a",
+      "display" : "Display 2a"
+    },
+    {
+      "system" : "http://hl7.org/fhir/test/CodeSystem/deprecated",
+      "code" : "code2aI",
+      "display" : "Display 2aI"
+    },
+    {
+      "system" : "http://hl7.org/fhir/test/CodeSystem/deprecated",
+      "code" : "code2aII",
+      "display" : "Display 2aII"
+    },
+    {
+      "system" : "http://hl7.org/fhir/test/CodeSystem/deprecated",
+      "code" : "code2b",
+      "display" : "Display 2b"
+    },
+    {
+      "system" : "http://hl7.org/fhir/test/CodeSystem/deprecated",
+      "code" : "code3",
+      "display" : "Display 3"
+    }]
+  }
+}

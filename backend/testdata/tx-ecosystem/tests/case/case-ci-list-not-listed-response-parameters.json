@@ -1,0 +1,76 @@
+{
+  "resourceType" : "Parameters",
+  "parameter" : [{
+    "name" : "code",
+    "valueCode" : "gamma"
+  },
+  {
+    "name" : "display",
+    "valueString" : "Gamma"
+  },
+  {
+    "name" : "issues",
+    "resource" : {
+      "resourceType" : "OperationOutcome",
+      "issue" : [{
+        "$optional-properties$" : ["expression", "location"],
+        "extension" : [{
+          "$optional$" : "!tx.fhir.org",
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-message-id",
+          "valueString" : "None_of_the_provided_codes_are_in_the_value_set_one"
+        }],
+        "severity" : "error",
+        "code" : "code-invalid",
+        "details" : {
+          "coding" : [{
+            "system" : "http://hl7.org/fhir/tools/CodeSystem/tx-issue-type",
+            "code" : "not-in-vs"
+          }],
+          "text" : "$fragments:http://hl7.org/fhir/test/CodeSystem/case-insensitive-hierarchy#gamma|http://hl7.org/fhir/test/ValueSet/case-ci-list$"
+        },
+        "expression" : ["Coding.code"]
+      },
+      {
+        "$optional$" : true,
+        "$optional-properties$" : ["expression", "location"],
+        "extension" : [{
+          "$optional$" : "!tx.fhir.org",
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-message-id",
+          "valueString" : "CODE_CASE_DIFFERENCE"
+        }],
+        "severity" : "information",
+        "code" : "business-rule",
+        "details" : {
+          "coding" : [{
+            "system" : "http://hl7.org/fhir/tools/CodeSystem/tx-issue-type",
+            "code" : "code-rule"
+          }],
+          "text" : "$fragments:gamma|Gamma$"
+        },
+        "expression" : ["Coding.code"]
+      }]
+    }
+  },
+  {
+    "name" : "message",
+    "valueString" : "$fragments:http://hl7.org/fhir/test/CodeSystem/case-insensitive-hierarchy#gamma|http://hl7.org/fhir/test/ValueSet/case-ci-list|5.0.0$"
+  },
+  {
+    "$optional$" : true,
+    "name" : "normalized-code",
+    "valueCode" : "Gamma"
+  },
+  {
+    "name" : "result",
+    "valueBoolean" : false
+  },
+  {
+    "name" : "system",
+    "valueUri" : "http://hl7.org/fhir/test/CodeSystem/case-insensitive-hierarchy"
+  },
+  {
+    "name" : "version",
+    "valueString" : "0.1.0",
+    "$optional$" : "warning:version"
+  }]
+}
