@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
 use super::Part;
-use super::shared::shared_module;
+use super::shared::{self, Shared, shared_module};
 use crate::definitions::{ElementDefinition, ResourceTypes, StructureDefinition};
 use crate::documentation::{format_documentation, generate_doc_attributes};
 use crate::{
@@ -23,10 +23,60 @@ type NestedTypes = IndexMap<String, TokenStream>;
 /// What generating one definition needs to know about the rest of its release.
 #[derive(Clone, Copy)]
 struct Context<'a> {
+    /// The module of the model the definition is of (`r4`).
+    release: &'a str,
+    part: Part<'a>,
     /// Canonical of each value set generated as a bound code type, to that
     /// type's name.
     inlined_terminology: &'a HashMap<String, String>,
     resource_types: &'a ResourceTypes,
+}
+
+/// The element whose types are the values an extension can hold.
+const EXTENSION_VALUE: &str = "Extension.value[x]";
+
+impl<'a> Context<'a> {
+    /// The shared set, when `element` is the value of the shared `Extension`.
+    /// Its values are the shared types, and one variant per release for the
+    /// types that release defines its own way.
+    fn extension_values(self, element: &ElementDefinition) -> Option<&'a Shared> {
+        match self.part {
+            Part::Shared(shared) if element.path.as_deref() == Some(EXTENSION_VALUE) => {
+                Some(shared)
+            }
+            _ => None,
+        }
+    }
+
+    /// The FHIR types a choice element's keys are read for. For the value of
+    /// the shared `Extension` that is every type of every generated release.
+    fn choice_types(self, element: &'a ElementDefinition) -> Vec<&'a str> {
+        match self.extension_values(element) {
+            Some(shared) => shared.extension_value_types().collect(),
+            None => extract::field_types(element),
+        }
+    }
+
+    /// `#[fhir_release(...)]` for a resource of a release that shares types:
+    /// what is parsed inside it is parsed as that release.
+    fn resource_release(self) -> TokenStream {
+        match self.part {
+            Part::Release(_) => {
+                let release = release_path(self.release);
+
+                quote! { #[fhir_release(#release)] }
+            }
+            Part::Everything | Part::Shared(_) => quote! {},
+        }
+    }
+}
+
+/// The path of a release in the shared module's `Release`.
+fn release_path(release: &str) -> TokenStream {
+    let module = shared_module();
+    let variant = format_ident!("{}", shared::release_variant(release));
+
+    quote! { #module::Release::#variant }
 }
 
 fn type_ident(name: &str) -> Ident {
@@ -211,10 +261,10 @@ fn get_reference_target_attribute(element: &ElementDefinition) -> TokenStream {
 fn get_struct_key_value(
     element: &ElementDefinition,
     field_value_type_name: &(TokenStream, bool),
-    resource_types: &ResourceTypes,
+    ctx: Context,
 ) -> TokenStream {
     let description = extract::element_description(element);
-    let formatted_description = format_documentation(&description, resource_types);
+    let formatted_description = format_documentation(&description, ctx.resource_types);
     let doc_attributes = generate_doc_attributes(&formatted_description);
 
     let field_name = extract::field_name(&extract::path(element));
@@ -229,12 +279,20 @@ fn get_struct_key_value(
     };
 
     let type_choice_variants = if conditionals::is_typechoice(element) {
-        let variants = generate::create_type_choice_variants(element);
-        let primitive_variants = generate::create_type_choice_primitive_variants(element);
-
-        let complex_variants = variants
-            .iter()
-            .filter(|variant| !primitive_variants.contains(variant));
+        let (primitive_variants, complex_variants): (Vec<_>, Vec<_>) = ctx
+            .choice_types(element)
+            .into_iter()
+            .partition(|fhir_type| conditionals::is_primitive_type(fhir_type));
+        let variant_names = |types: Vec<&str>| -> Vec<String> {
+            types
+                .into_iter()
+                .map(|fhir_type| generate::type_choice_variant_name(element, fhir_type))
+                .collect()
+        };
+        let (primitive_variants, complex_variants) = (
+            variant_names(primitive_variants),
+            variant_names(complex_variants),
+        );
 
         quote! {
             #[type_choice_variants(
@@ -311,9 +369,51 @@ fn create_type_choice(
     element: &ElementDefinition,
     ctx: Context,
 ) -> TokenStream {
+    let name = generate::type_choice_name(sd, element);
+
+    match ctx.extension_values(element) {
+        Some(shared) => {
+            let release_values = shared.generated_extension_values().map(|release| {
+                let variant = format_ident!("{}", shared::release_variant(release));
+                let module = format_ident!("{release}");
+                let release = release_path(release);
+
+                quote! {
+                    #[fhir_release(#release)]
+                    #variant(Box<crate::#module::generated::types::ExtensionValue>)
+                }
+            });
+
+            type_choice_enum(
+                &name,
+                element,
+                &shared.shared_extension_values().collect::<Vec<_>>(),
+                release_values,
+                ctx,
+            )
+        }
+        None => type_choice_enum(
+            &name,
+            element,
+            &extract::field_types(element),
+            std::iter::empty(),
+            ctx,
+        ),
+    }
+}
+
+/// The enum of a choice element: a variant for each of `types`, then
+/// `more_variants`. `element` is where the types' reference targets and
+/// bindings are read from.
+fn type_choice_enum(
+    name: &str,
+    element: &ElementDefinition,
+    types: &[&str],
+    more_variants: impl Iterator<Item = TokenStream>,
+    ctx: Context,
+) -> TokenStream {
     let field_name = extract::field_name(&extract::path(element));
-    let type_name = type_ident(&generate::type_choice_name(sd, element));
-    let types = extract::field_types(element);
+    let type_name = type_ident(name);
 
     let enum_variants = types.iter().map(|fhir_type| {
         let enum_name = rust_resource_ident(fhir_type);
@@ -343,6 +443,7 @@ fn create_type_choice(
             #enum_name(#rust_type)
         }
     });
+    let enum_variants = enum_variants.chain(more_variants);
 
     let default_enum = rust_resource_ident(types[0]);
 
@@ -394,7 +495,7 @@ fn process_leaf(
         let field_type_name =
             field_typename(sd, content_reference_element, ctx.inlined_terminology);
 
-        return get_struct_key_value(element, &field_type_name, ctx.resource_types);
+        return get_struct_key_value(element, &field_type_name, ctx);
     }
 
     if conditionals::is_typechoice(element) {
@@ -408,7 +509,7 @@ fn process_leaf(
         return get_struct_key_value(
             element,
             &(quote! { #type_choice_name_ident }, should_box),
-            ctx.resource_types,
+            ctx,
         );
     }
 
@@ -416,7 +517,7 @@ fn process_leaf(
 
     let rust_type = fhir_type_to_rust_type(element, fhir_type, ctx.inlined_terminology);
 
-    get_struct_key_value(element, &rust_type, ctx.resource_types)
+    get_struct_key_value(element, &rust_type, ctx)
 }
 
 fn from_rust_type_to_fhir_primitive(
@@ -538,6 +639,7 @@ fn create_complex_struct(
             };
 
             let filter_impl = generate_filter_impl(sd, &struct_ident);
+            let release_attribute = ctx.resource_release();
 
             let derive = quote! {
                 #[derive(
@@ -551,6 +653,7 @@ fn create_complex_struct(
                 #[fhir_type = #fhir_type]
                 #resource_type_attribute
                 #[fhir_serialize_type = "resource"]
+                #release_attribute
             };
 
             (derive, filter_impl)
@@ -583,11 +686,7 @@ fn create_complex_struct(
 
     types.insert(struct_name, generated);
 
-    get_struct_key_value(
-        element,
-        &(quote! { #struct_ident }, false),
-        ctx.resource_types,
-    )
+    get_struct_key_value(element, &(quote! { #struct_ident }, false), ctx)
 }
 
 /// The Rust types of one definition: their names, and their code.
@@ -606,6 +705,8 @@ pub(super) fn generate_definition(
     generate_from_structure_definition(
         sd,
         Context {
+            release: "",
+            part: Part::Everything,
             inlined_terminology,
             resource_types,
         },
@@ -653,7 +754,6 @@ struct ResourceTypeInfo {
 fn generate_fhir_types(
     definitions: &[StructureDefinition],
     level: Option<&'static str>,
-    part: Part,
     ctx: Context,
 ) -> Result<GeneratedTypes, String> {
     let mut resources = vec![];
@@ -663,7 +763,7 @@ fn generate_fhir_types(
     for sd in load::at_level(definitions, level)
         .into_iter()
         .filter(|sd| sd.is_generated())
-        .filter(|sd| match part {
+        .filter(|sd| match ctx.part {
             Part::Everything => true,
             Part::Shared(shared) => shared.has(sd),
             Part::Release(shared) => !shared.has(sd),
@@ -858,19 +958,19 @@ pub fn generate(
     resource_types: &ResourceTypes,
     part: Part,
 ) -> Result<GeneratedCode, String> {
-    let (mut resource_code, mut type_code) = generate_headers(release, part);
+    let (mut resource_code, mut type_code) = generate_headers(part);
 
-    let generated = generate_fhir_types(
-        definitions,
-        level,
+    let ctx = Context {
+        release,
         part,
-        Context {
-            inlined_terminology,
-            resource_types,
-        },
-    )?;
+        inlined_terminology,
+        resource_types,
+    };
+
+    let generated = generate_fhir_types(definitions, level, ctx)?;
 
     type_code.extend(generated.types);
+    type_code.extend(release_extension_values(definitions, level, ctx));
 
     if matches!(part, Part::Shared(_)) {
         return Ok(GeneratedCode {
@@ -891,7 +991,34 @@ pub fn generate(
     })
 }
 
-fn generate_headers(release: &str, part: Part) -> (TokenStream, TokenStream) {
+/// `ExtensionValue`: the values of an extension that this release defines its
+/// own way, which the shared `Extension` holds in the release's variant.
+fn release_extension_values(
+    definitions: &[StructureDefinition],
+    level: Option<&'static str>,
+    ctx: Context,
+) -> Option<TokenStream> {
+    let Part::Release(shared) = ctx.part else {
+        return None;
+    };
+    let types = shared.release_extension_values(ctx.release);
+
+    let element = load::at_level(definitions, level)
+        .into_iter()
+        .filter(|sd| sd.id.as_deref() == Some("Extension") && shared.has(sd))
+        .find_map(|sd| {
+            sd.snapshot
+                .as_ref()?
+                .element
+                .iter()
+                .find(|element| element.path.as_deref() == Some(EXTENSION_VALUE))
+        })?;
+
+    (!types.is_empty())
+        .then(|| type_choice_enum("ExtensionValue", element, &types, std::iter::empty(), ctx))
+}
+
+fn generate_headers(part: Part) -> (TokenStream, TokenStream) {
     // Generated code: every resource match covers all ~150 resource types, so
     // long function bodies are expected.
     let resource_code = quote! {
@@ -927,21 +1054,13 @@ fn generate_headers(release: &str, part: Part) -> (TokenStream, TokenStream) {
                 pub use #module::types::{#(#names),*};
             }
         }
-        // `Extension` is not a shared type, since the values it holds differ
-        // between releases, but every shared type has extensions. They are
-        // the oldest release's.
-        Part::Shared(_) => {
-            let release = format_ident!("{release}");
-
-            quote! {
-                #![allow(non_snake_case)]
-                #![doc = " @generated by `cargo codegen types` - do not edit."]
-                use self::super::terminology;
-                use haste_reflect::{MetaValue, derive::Reflect};
-                use haste_fhir_serialization_json;
-                pub use crate::#release::generated::types::Extension;
-            }
-        }
+        Part::Shared(_) => quote! {
+            #![allow(non_snake_case)]
+            #![doc = " @generated by `cargo codegen types` - do not edit."]
+            use self::super::terminology;
+            use haste_reflect::{MetaValue, derive::Reflect};
+            use haste_fhir_serialization_json;
+        },
     };
 
     (resource_code, type_code)

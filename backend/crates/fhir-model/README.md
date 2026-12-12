@@ -61,7 +61,12 @@ The last five are the same in every FHIR version. The four hand-written ones are
 
 `shared/generated/shared-types.json` lists the shared data types and, for every other data type, what differs between versions. A type keeps its `r4::generated` path either way.
 
-A value set that a shared type binds lists the codes of every version. `QuantityComparator` has R5's `ad`, and `ValueSetDef::ADDED` and `BoundCode::added_in` say R5 added it. Reading JSON and `BoundCode::new` still accept only the codes R4 has.
+Two things about a shared type depend on the version of the resource it is in. A resource is parsed as its version (`shared::generated::Release`), and both are read by it:
+
+- **The value of an `Extension`.** It is a shared type (`ExtensionValueTypeChoice::String`, `::Coding`), or a type the version defines its own way, held in the version's variant: `ExtensionValueTypeChoice::R4(ExtensionValue::Dosage(..))`. Reflection sees the value itself, not the variant that holds it.
+- **The codes of a shared value set.** `QuantityComparator` lists R5's `ad` next to R4's codes, and `ValueSetDef::ADDED` and `BoundCode::added_in` say R5 added it. It is read in an R5 resource and refused in an R4 one.
+
+Outside a resource there is no version: a bare `Extension` or `Quantity` is read with what every version has, and `BoundCode::new` accepts the codes every version has. `Release::R4.enter()` parses a data type on its own as a version.
 
 ## Features
 

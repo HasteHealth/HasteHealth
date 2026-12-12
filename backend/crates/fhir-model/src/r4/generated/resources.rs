@@ -131,6 +131,7 @@ pub struct AccessPolicyV2Target {
 )]
 #[fhir_type = "AccessPolicyV2"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "A set of rules that govern how a system resource is accessed and used."]
 pub struct AccessPolicyV2 {
     #[doc = "The logical id of the resource, as used in the URL for the resource. Once assigned, this value never"]
@@ -202,6 +203,7 @@ impl AccessPolicyV2 {
 )]
 #[fhir_type = "AccessPolicyV2Assignment"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "A set of rules that govern how a system resource is accessed and used."]
 pub struct AccessPolicyV2Assignment {
     #[doc = "The logical id of the resource, as used in the URL for the resource. Once assigned, this value never"]
@@ -479,6 +481,7 @@ pub struct AccessPolicyV3Manifest {
 )]
 #[fhir_type = "AccessPolicyV3"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "`AccessPolicyV3` resource."]
 pub struct AccessPolicyV3 {
     #[doc = "The logical id of the resource, as used in the URL for the resource. Once assigned, this value never"]
@@ -549,6 +552,7 @@ impl AccessPolicyV3 {
 )]
 #[fhir_type = "AccessPolicyV3Assignment"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "`AccessPolicyV3Assignment` resource."]
 pub struct AccessPolicyV3Assignment {
     #[doc = "The logical id of the resource, as used in the URL for the resource. Once assigned, this value never"]
@@ -601,6 +605,7 @@ impl AccessPolicyV3Assignment {
 )]
 #[fhir_type = "ClientApplication"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "`ClientApplication`"]
 pub struct ClientApplication {
     #[doc = "The logical id of the resource, as used in the URL for the resource. Once assigned, this value never"]
@@ -825,6 +830,7 @@ pub struct DeidentificationPolicyRule {
 )]
 #[fhir_type = "DeidentificationPolicy"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "`AccessPolicyV3` resource."]
 pub struct DeidentificationPolicy {
     #[doc = "The logical id of the resource, as used in the URL for the resource. Once assigned, this value never"]
@@ -983,6 +989,7 @@ pub struct HL7V2Segments {
 )]
 #[fhir_type = "HL7V2"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "Parsed `Hl7V2` message."]
 pub struct HL7V2 {
     #[doc = "The logical id of the resource, as used in the URL for the resource. Once assigned, this value never"]
@@ -1101,6 +1108,7 @@ pub struct IdentityProviderOidc {
 )]
 #[fhir_type = "IdentityProvider"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "External identity provider configuration."]
 pub struct IdentityProvider {
     #[doc = "The logical id of the resource, as used in the URL for the resource. Once assigned, this value never"]
@@ -1156,6 +1164,7 @@ impl IdentityProvider {
 )]
 #[fhir_type = "Membership"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "Membership"]
 pub struct Membership {
     #[doc = "The logical id of the resource, as used in the URL for the resource. Once assigned, this value never"]
@@ -1226,6 +1235,7 @@ pub struct ProjectIdentityProviderSetting {
 )]
 #[fhir_type = "Project"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "Project"]
 pub struct Project {
     #[doc = "The logical id of the resource, as used in the URL for the resource. Once assigned, this value never"]
@@ -1294,6 +1304,7 @@ impl Project {
 )]
 #[fhir_type = "User"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "User"]
 pub struct User {
     #[doc = "The logical id of the resource, as used in the URL for the resource. Once assigned, this value never"]
@@ -1446,6 +1457,7 @@ pub struct AccountGuarantor {
 )]
 #[fhir_type = "Account"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "A financial tool for tracking value accrued for a particular purpose. In the healthcare field, used"]
 #[doc = "to track charges for a patient, cost centers, etc."]
 pub struct Account {
@@ -1742,6 +1754,7 @@ pub struct ActivityDefinitionDynamicValue {
 )]
 #[fhir_type = "ActivityDefinition"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "This resource allows for the definition of some activity to be performed, independent of a"]
 #[doc = "particular patient, practitioner, or other performance context."]
 pub struct ActivityDefinition {
@@ -2191,6 +2204,7 @@ pub struct AdverseEventSuspectEntity {
 )]
 #[fhir_type = "AdverseEvent"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "Actual or potential/avoided event causing unintended physical injury resulting from or contributed"]
 #[doc = "to by medical care, a research study or other healthcare setting factors that requires additional"]
 #[doc = "monitoring, treatment, or hospitalization, or that results in death."]
@@ -2481,6 +2495,7 @@ pub struct AllergyIntoleranceReaction {
 )]
 #[fhir_type = "AllergyIntolerance"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "Risk of harmful or undesirable, physiological response which is unique to an individual and"]
 #[doc = "associated with exposure to a substance."]
 pub struct AllergyIntolerance {
@@ -2722,6 +2737,7 @@ pub struct AppointmentParticipant {
 )]
 #[fhir_type = "Appointment"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "A booking of a healthcare event among patient(s), practitioner(s), related person(s) and/or"]
 #[doc = "device(s) for a specific date/time. This may result in one or more Encounter(s)."]
 pub struct Appointment {
@@ -2960,6 +2976,7 @@ impl Appointment {
 )]
 #[fhir_type = "AppointmentResponse"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "A reply to an appointment request for a patient and/or practitioner(s), such as a confirmation or"]
 #[doc = "rejection."]
 pub struct AppointmentResponse {
@@ -3362,6 +3379,7 @@ pub struct AuditEventEntity {
 )]
 #[fhir_type = "AuditEvent"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "A record of an event made for purposes of maintaining a security log. Typical uses include detection"]
 #[doc = "of intrusion attempts and monitoring for inappropriate usage."]
 pub struct AuditEvent {
@@ -3509,6 +3527,7 @@ impl AuditEvent {
 )]
 #[fhir_type = "Basic"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "Basic is used for handling concepts not yet defined in FHIR, narrative-only resources that don't map"]
 #[doc = "to an existing resource, and custom resources not appropriate for inclusion in the FHIR"]
 #[doc = "specification."]
@@ -3629,6 +3648,7 @@ impl Basic {
 )]
 #[fhir_type = "Binary"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "A resource that represents the data of a single raw artifact as digital content accessible in its"]
 #[doc = "native format. A Binary resource can contain any content, whether text, image, pdf, zip archive,"]
 #[doc = "etc."]
@@ -3938,6 +3958,7 @@ pub struct BiologicallyDerivedProductStorage {
 )]
 #[fhir_type = "BiologicallyDerivedProduct"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "A material substance originating from a biological entity intended to be transplanted or infused"]
 #[doc = "into another (possibly the same) biological entity."]
 pub struct BiologicallyDerivedProduct {
@@ -4091,6 +4112,7 @@ impl BiologicallyDerivedProduct {
 )]
 #[fhir_type = "BodyStructure"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "Record details about an anatomical structure. This resource may be used when a coded concept does"]
 #[doc = "not provide the necessary detail needed for the use case."]
 pub struct BodyStructure {
@@ -4466,6 +4488,7 @@ pub struct BundleEntry {
 )]
 #[fhir_type = "Bundle"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "A container for a collection of resources."]
 pub struct Bundle {
     #[doc = "The logical id of the resource, as used in the URL for the resource. Once assigned, this value never"]
@@ -5187,6 +5210,7 @@ pub struct CapabilityStatementDocument {
 )]
 #[fhir_type = "CapabilityStatement"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "A Capability Statement documents a set of capabilities (behaviors) of a FHIR Server for a particular"]
 #[doc = "version of FHIR that may be used as a statement of actual server functionality or a statement of"]
 #[doc = "required or desired server implementation."]
@@ -5625,6 +5649,7 @@ pub struct CarePlanActivity {
 )]
 #[fhir_type = "CarePlan"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "Describes the intention of how one or more practitioners intend to deliver care for a particular"]
 #[doc = "patient, group or community for a period of time, possibly limited to care for a specific condition"]
 #[doc = "or set of conditions."]
@@ -5893,6 +5918,7 @@ pub struct CareTeamParticipant {
 )]
 #[fhir_type = "CareTeam"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "The Care Team includes all the people and organizations who plan to participate in the coordination"]
 #[doc = "and delivery of care for a patient."]
 pub struct CareTeam {
@@ -6092,6 +6118,7 @@ pub struct CatalogEntryRelatedEntry {
 )]
 #[fhir_type = "CatalogEntry"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "Catalog entries are wrappers that contextualize items included in a catalog."]
 pub struct CatalogEntry {
     #[doc = "The logical id of the resource, as used in the URL for the resource. Once assigned, this value never"]
@@ -6335,6 +6362,7 @@ impl Default for ChargeItemProductTypeChoice {
 )]
 #[fhir_type = "ChargeItem"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "The resource `ChargeItem` describes the provision of healthcare provider products for a certain"]
 #[doc = "patient, therefore referring not only to the product, but containing in addition details of the"]
 #[doc = "provision, like date, time, amounts and participating organizations and persons. Main Usage of the"]
@@ -6708,6 +6736,7 @@ pub struct ChargeItemDefinitionPropertyGroup {
 )]
 #[fhir_type = "ChargeItemDefinition"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "The `ChargeItemDefinition` resource provides the properties that apply to the (billing) codes"]
 #[doc = "necessary to calculate costs and prices. The properties may differ largely depending on type and"]
 #[doc = "realm, therefore this resource gives only a rough structure and requires profiling for each type of"]
@@ -7681,6 +7710,7 @@ pub struct ClaimItem {
 )]
 #[fhir_type = "Claim"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "A provider issued list of professional services and products which have been provided, or are to be"]
 #[doc = "provided, to a patient which is sent to an insurer for reimbursement."]
 pub struct Claim {
@@ -8561,6 +8591,7 @@ pub struct ClaimResponseError {
 )]
 #[fhir_type = "ClaimResponse"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "This resource provides the adjudication details from the processing of a Claim resource."]
 pub struct ClaimResponse {
     #[doc = "The logical id of the resource, as used in the URL for the resource. Once assigned, this value never"]
@@ -8895,6 +8926,7 @@ pub struct ClinicalImpressionFinding {
 )]
 #[fhir_type = "ClinicalImpression"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "A record of a clinical assessment performed to determine what problem(s) may affect the patient and"]
 #[doc = "before planning the treatments or management strategies that are best to manage a patient's"]
 #[doc = "condition. Assessments are often 1:1 with a clinical consultation / encounter, but this varies"]
@@ -9363,6 +9395,7 @@ pub struct CodeSystemConcept {
 )]
 #[fhir_type = "CodeSystem"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "The `CodeSystem` resource is used to declare the existence of and describe a code system or code"]
 #[doc = "system supplement and its key properties, and optionally define a part or all of its content."]
 pub struct CodeSystem {
@@ -9672,6 +9705,7 @@ pub struct CommunicationPayload {
 )]
 #[fhir_type = "Communication"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "An occurrence of information being transmitted; e.g. an alert that was sent to a responsible"]
 #[doc = "provider, a public health agency that was notified about a reportable condition."]
 pub struct Communication {
@@ -9971,6 +10005,7 @@ impl Default for CommunicationRequestOccurrenceTypeChoice {
 )]
 #[fhir_type = "CommunicationRequest"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "A request to convey information; e.g. the CDS system proposes that an alert be sent to a responsible"]
 #[doc = "provider, the CDS system proposes that the public health agency be notified about a reportable"]
 #[doc = "condition."]
@@ -10228,6 +10263,7 @@ pub struct CompartmentDefinitionResource {
 )]
 #[fhir_type = "CompartmentDefinition"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "A compartment definition that defines how resources are accessed on a server."]
 pub struct CompartmentDefinition {
     #[doc = "The logical id of the resource, as used in the URL for the resource. Once assigned, this value never"]
@@ -10618,6 +10654,7 @@ pub struct CompositionSection {
 )]
 #[fhir_type = "Composition"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "A set of healthcare-related information that is assembled together into a single logical package"]
 #[doc = "that provides a single coherent statement of meaning, establishes its own context and that has"]
 #[doc = "clinical attestation with regard to who is making the statement. A Composition defines the structure"]
@@ -11083,6 +11120,7 @@ pub struct ConceptMapGroup {
 )]
 #[fhir_type = "ConceptMap"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "A statement of relationships from one set of concepts to one or more other concepts - either"]
 #[doc = "concepts in code systems, or data element/data element concepts, or classes in class models."]
 pub struct ConceptMap {
@@ -11411,6 +11449,7 @@ pub struct ConditionEvidence {
 )]
 #[fhir_type = "Condition"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "A clinical condition, problem, diagnosis, or other event, situation, issue, or clinical concept that"]
 #[doc = "has risen to a level of concern."]
 pub struct Condition {
@@ -11836,6 +11875,7 @@ pub struct ConsentProvision {
 )]
 #[fhir_type = "Consent"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "A record of a healthcare consumer’s choices, which permits or denies identified recipient(s) or"]
 #[doc = "recipient role(s) to perform one or more actions within a given policy context, for specific"]
 #[doc = "purposes and periods of time."]
@@ -12975,6 +13015,7 @@ impl Default for ContractLegallyBindingTypeChoice {
 )]
 #[fhir_type = "Contract"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "Legally enforceable, formally recorded unilateral or bilateral directive i.e., a policy or"]
 #[doc = "agreement."]
 pub struct Contract {
@@ -13410,6 +13451,7 @@ pub struct CoverageCostToBeneficiary {
 )]
 #[fhir_type = "Coverage"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "Financial instrument which may be used to reimburse or pay for health care products and services."]
 #[doc = "Includes both insurance and self-payment."]
 pub struct Coverage {
@@ -13824,6 +13866,7 @@ pub struct CoverageEligibilityRequestItem {
 )]
 #[fhir_type = "CoverageEligibilityRequest"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "The `CoverageEligibilityRequest` provides patient and insurance coverage information to an insurer"]
 #[doc = "for them to respond, in the form of an `CoverageEligibilityResponse`, with information regarding"]
 #[doc = "whether the stated coverage is valid and in-force and optionally to provide the insurance details of"]
@@ -14244,6 +14287,7 @@ pub struct CoverageEligibilityResponseError {
 )]
 #[fhir_type = "CoverageEligibilityResponse"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "This resource provides eligibility and plan details from the processing of an"]
 #[doc = "`CoverageEligibilityRequest` resource."]
 pub struct CoverageEligibilityResponse {
@@ -14517,6 +14561,7 @@ pub struct DetectedIssueMitigation {
 )]
 #[fhir_type = "DetectedIssue"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "Indicates an actual or potential clinical issue with or between one or more active or proposed"]
 #[doc = "clinical actions for a patient; e.g. Drug-drug interaction, Ineffective treatment frequency,"]
 #[doc = "Procedure-condition conflict, etc."]
@@ -14905,6 +14950,7 @@ pub struct DeviceProperty {
 )]
 #[fhir_type = "Device"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "A type of a manufactured item that is used in the provision of healthcare without being"]
 #[doc = "substantially changed through that activity. The device may be a medical or non-medical device."]
 pub struct Device {
@@ -15403,6 +15449,7 @@ pub struct DeviceDefinitionMaterial {
 )]
 #[fhir_type = "DeviceDefinition"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "The characteristics, operational status and capabilities of a medical-related component of a medical"]
 #[doc = "device."]
 pub struct DeviceDefinition {
@@ -15659,6 +15706,7 @@ pub struct DeviceMetricCalibration {
 )]
 #[fhir_type = "DeviceMetric"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "Describes a measurement, calculation or setting capability of a medical device."]
 pub struct DeviceMetric {
     #[doc = "The logical id of the resource, as used in the URL for the resource. Once assigned, this value never"]
@@ -15916,6 +15964,7 @@ impl Default for DeviceRequestOccurrenceTypeChoice {
 )]
 #[fhir_type = "DeviceRequest"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "Represents a request for a patient to employ a medical device. The device may be an implantable"]
 #[doc = "device, or an external assistive device, such as a walker."]
 pub struct DeviceRequest {
@@ -16170,6 +16219,7 @@ impl Default for DeviceUseStatementTimingTypeChoice {
 )]
 #[fhir_type = "DeviceUseStatement"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "A record of a device being used by a patient where the record is the result of a report from the"]
 #[doc = "patient or another clinician."]
 pub struct DeviceUseStatement {
@@ -16392,6 +16442,7 @@ pub struct DiagnosticReportMedia {
 )]
 #[fhir_type = "DiagnosticReport"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "The findings and interpretation of diagnostic tests performed on patients, groups of patients,"]
 #[doc = "devices, and locations, and/or specimens derived from these. The report includes clinical context"]
 #[doc = "such as requesting and provider information, and some mix of atomic results, images, textual and"]
@@ -16637,6 +16688,7 @@ pub struct DocumentManifestRelated {
 )]
 #[fhir_type = "DocumentManifest"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "A collection of documents compiled for a purpose together with metadata that applies to the"]
 #[doc = "collection."]
 pub struct DocumentManifest {
@@ -16929,6 +16981,7 @@ pub struct DocumentReferenceContext {
 )]
 #[fhir_type = "DocumentReference"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "A reference to a document of any kind for any purpose. Provides metadata about the document so that"]
 #[doc = "the document can be discovered and managed. The scope of a document is any seralized object with a"]
 #[doc = "mime-type, so includes formal patient centric documents (CDA), cliical notes, scanned paper, and"]
@@ -17369,6 +17422,7 @@ pub struct EffectEvidenceSynthesisCertainty {
 )]
 #[fhir_type = "EffectEvidenceSynthesis"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "The `EffectEvidenceSynthesis` resource describes the difference in an outcome between exposures"]
 #[doc = "states in a population where the effect estimate is derived from a combination of research studies."]
 pub struct EffectEvidenceSynthesis {
@@ -17910,6 +17964,7 @@ pub struct EncounterLocation {
 )]
 #[fhir_type = "Encounter"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "An interaction between a patient and healthcare provider(s) for the purpose of providing healthcare"]
 #[doc = "service(s) or assessing the health status of a patient."]
 pub struct Encounter {
@@ -18137,6 +18192,7 @@ impl Encounter {
 )]
 #[fhir_type = "Endpoint"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "The technical details of an endpoint that can be used for electronic services, such as for web"]
 #[doc = "services providing XDS.b or a REST endpoint for another FHIR server. This may include any security"]
 #[doc = "context information."]
@@ -18294,6 +18350,7 @@ impl Endpoint {
 )]
 #[fhir_type = "EnrollmentRequest"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "This resource provides the insurance enrollment details to the insurer regarding a specified"]
 #[doc = "coverage."]
 pub struct EnrollmentRequest {
@@ -18423,6 +18480,7 @@ impl EnrollmentRequest {
 )]
 #[fhir_type = "EnrollmentResponse"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "This resource provides enrollment and plan details from the processing of an `EnrollmentRequest`"]
 #[doc = "resource."]
 pub struct EnrollmentResponse {
@@ -18640,6 +18698,7 @@ pub struct EpisodeOfCareDiagnosis {
 )]
 #[fhir_type = "EpisodeOfCare"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "An association between a patient and an organization / healthcare provider(s) during which time"]
 #[doc = "encounters may occur. The managing organization assumes a level of responsibility for the patient"]
 #[doc = "during this time."]
@@ -18820,6 +18879,7 @@ impl Default for EventDefinitionSubjectTypeChoice {
 )]
 #[fhir_type = "EventDefinition"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "The `EventDefinition` resource provides a reusable description of when a particular event can occur."]
 pub struct EventDefinition {
     #[doc = "The logical id of the resource, as used in the URL for the resource. Once assigned, this value never"]
@@ -19078,6 +19138,7 @@ impl EventDefinition {
 )]
 #[fhir_type = "Evidence"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "The Evidence resource describes the conditional state (population and any exposures being compared"]
 #[doc = "within the population) and outcome (if specified) that the knowledge (evidence, assertion,"]
 #[doc = "recommendation) is about."]
@@ -19438,6 +19499,7 @@ pub struct EvidenceVariableCharacteristic {
 )]
 #[fhir_type = "EvidenceVariable"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "The `EvidenceVariable` resource describes a \"PICO\" element that knowledge (evidence, assertion,"]
 #[doc = "recommendation) is about."]
 pub struct EvidenceVariable {
@@ -20054,6 +20116,7 @@ pub struct ExampleScenarioProcess {
 )]
 #[fhir_type = "ExampleScenario"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "Example of workflow instance."]
 pub struct ExampleScenario {
     #[doc = "The logical id of the resource, as used in the URL for the resource. Once assigned, this value never"]
@@ -21518,6 +21581,7 @@ pub struct ExplanationOfBenefitBenefitBalance {
 )]
 #[fhir_type = "ExplanationOfBenefit"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "This resource provides: the claim details; adjudication details from the processing of a Claim; and"]
 #[doc = "optionally account balance information, for informing the subscriber of the benefits provided."]
 pub struct ExplanationOfBenefit {
@@ -21983,6 +22047,7 @@ pub struct FamilyMemberHistoryCondition {
 )]
 #[fhir_type = "FamilyMemberHistory"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "Significant health conditions for a person related to the patient relevant in the context of care"]
 #[doc = "for the patient."]
 pub struct FamilyMemberHistory {
@@ -22179,6 +22244,7 @@ impl FamilyMemberHistory {
 )]
 #[fhir_type = "Flag"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "Prospective warnings of potential issues when providing care to the patient."]
 pub struct Flag {
     #[doc = "The logical id of the resource, as used in the URL for the resource. Once assigned, this value never"]
@@ -22422,6 +22488,7 @@ pub struct GoalTarget {
 )]
 #[fhir_type = "Goal"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "Describes the intended objective(s) for a patient, group or organization care, for example, weight"]
 #[doc = "loss, restoring an activity of daily living, obtaining herd immunity via immunization, meeting a"]
 #[doc = "process improvement objective, etc."]
@@ -22743,6 +22810,7 @@ pub struct GraphDefinitionLink {
 )]
 #[fhir_type = "GraphDefinition"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "A formal computable definition of a graph of resources - that is, a coherent set of resources that"]
 #[doc = "form a graph by following references. The Graph Definition resource defines a set and makes rules"]
 #[doc = "about the set."]
@@ -23034,6 +23102,7 @@ pub struct GroupMember {
 )]
 #[fhir_type = "Group"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "Represents a defined collection of entities that may be discussed or acted upon collectively but"]
 #[doc = "which are not expected to act collectively, and are not formally or legally recognized; i.e. a"]
 #[doc = "collection of entities that isn't an Organization."]
@@ -23204,6 +23273,7 @@ impl Default for GuidanceResponseModuleTypeChoice {
 )]
 #[fhir_type = "GuidanceResponse"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "A guidance response is the formal response to a guidance request, including any output parameters"]
 #[doc = "returned by the evaluation, as well as the description of any proposed actions to be taken."]
 pub struct GuidanceResponse {
@@ -23519,6 +23589,7 @@ pub struct HealthcareServiceNotAvailable {
 )]
 #[fhir_type = "HealthcareService"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "The details of a healthcare service available at a location."]
 pub struct HealthcareService {
     #[doc = "The logical id of the resource, as used in the URL for the resource. Once assigned, this value never"]
@@ -23904,6 +23975,7 @@ pub struct ImagingStudySeries {
 )]
 #[fhir_type = "ImagingStudy"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "Representation of the content produced in a DICOM imaging study. A study comprises a set of series,"]
 #[doc = "each of which includes a set of `Service-Object` Pair Instances (SOP Instances - images or other"]
 #[doc = "data) acquired or produced in a common context. A series is of only one modality (e.g. X-ray, CT,"]
@@ -24346,6 +24418,7 @@ pub struct ImmunizationProtocolApplied {
 )]
 #[fhir_type = "Immunization"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "Describes the event of a patient being administered a vaccine or a record of an immunization as"]
 #[doc = "reported by a patient, a clinician or another party."]
 pub struct Immunization {
@@ -24634,6 +24707,7 @@ impl Default for ImmunizationEvaluationSeriesDosesTypeChoice {
 )]
 #[fhir_type = "ImmunizationEvaluation"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "Describes a comparison of an immunization event against published recommendations to determine if"]
 #[doc = "the administration is \"valid\" in relation to those recommendations."]
 pub struct ImmunizationEvaluation {
@@ -24937,6 +25011,7 @@ pub struct ImmunizationRecommendationRecommendation {
 )]
 #[fhir_type = "ImmunizationRecommendation"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "A patient's point-in-time set of recommendations (i.e. forecasting) according to a published"]
 #[doc = "schedule with optional supporting justification."]
 pub struct ImmunizationRecommendation {
@@ -25595,6 +25670,7 @@ pub struct ImplementationGuideManifest {
 )]
 #[fhir_type = "ImplementationGuide"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "A set of rules of how a particular interoperability or standards problem is solved - typically"]
 #[doc = "through the use of FHIR resources. This resource is used to gather all the parts of an"]
 #[doc = "implementation guide into a logical whole and to publish a computable definition of all the parts."]
@@ -26180,6 +26256,7 @@ pub struct InsurancePlanPlan {
 )]
 #[fhir_type = "InsurancePlan"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "Details of a Health Insurance product/plan provided by an organization."]
 pub struct InsurancePlan {
     #[doc = "The logical id of the resource, as used in the URL for the resource. Once assigned, this value never"]
@@ -26499,6 +26576,7 @@ pub struct InvoiceLineItem {
 )]
 #[fhir_type = "Invoice"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "Invoice containing collected `ChargeItems` from an Account with calculated individual and total"]
 #[doc = "price for Billing purpose."]
 pub struct Invoice {
@@ -26697,6 +26775,7 @@ impl Default for LibrarySubjectTypeChoice {
 )]
 #[fhir_type = "Library"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "The Library resource is a general-purpose container for knowledge asset definitions. It can be used"]
 #[doc = "to describe and expose existing knowledge assets such as logic libraries and information model"]
 #[doc = "descriptions, as well as to describe a collection of knowledge assets."]
@@ -27019,6 +27098,7 @@ pub struct LinkageItem {
 )]
 #[fhir_type = "Linkage"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "Identifies two or more records (resource instances) that refer to the same real-world \"occurrence\"."]
 pub struct Linkage {
     #[doc = "The logical id of the resource, as used in the URL for the resource. Once assigned, this value never"]
@@ -27173,6 +27253,7 @@ pub struct ListEntry {
 )]
 #[fhir_type = "List"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "A list is a curated collection of resources."]
 pub struct List {
     #[doc = "The logical id of the resource, as used in the URL for the resource. Once assigned, this value never"]
@@ -27418,6 +27499,7 @@ pub struct LocationHoursOfOperation {
 )]
 #[fhir_type = "Location"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "Details and position information for a physical place where services are provided and resources and"]
 #[doc = "participants may be stored, found, contained, or accommodated."]
 pub struct Location {
@@ -27850,6 +27932,7 @@ pub struct MeasureSupplementalData {
 )]
 #[fhir_type = "Measure"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "The Measure resource provides the definition of a quality measure."]
 pub struct Measure {
     #[doc = "The logical id of the resource, as used in the URL for the resource. Once assigned, this value never"]
@@ -28441,6 +28524,7 @@ pub struct MeasureReportGroup {
 )]
 #[fhir_type = "MeasureReport"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "The `MeasureReport` resource contains the results of the calculation of a measure; and optionally a"]
 #[doc = "reference to the resources involved in that calculation."]
 pub struct MeasureReport {
@@ -28616,6 +28700,7 @@ impl Default for MediaCreatedTypeChoice {
 )]
 #[fhir_type = "Media"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "A photo, video, or audio recording acquired or used in healthcare. The actual content may be inline"]
 #[doc = "or provided by direct reference."]
 pub struct Media {
@@ -28921,6 +29006,7 @@ pub struct MedicationBatch {
 )]
 #[fhir_type = "Medication"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "This resource is primarily used for the identification and definition of a medication for the"]
 #[doc = "purposes of prescribing, dispensing, and administering a medication as well as for making statements"]
 #[doc = "about medication use."]
@@ -29209,6 +29295,7 @@ pub struct MedicationAdministrationDosage {
 )]
 #[fhir_type = "MedicationAdministration"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "Describes the event of a patient consuming or otherwise being administered a medication. This may be"]
 #[doc = "as simple as swallowing a tablet or it may be a long running infusion. Related resources tie this"]
 #[doc = "event to the authorizing prescription, and the specific encounter between patient and health care"]
@@ -29541,6 +29628,7 @@ pub struct MedicationDispenseSubstitution {
 )]
 #[fhir_type = "MedicationDispense"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "Indicates that a medication product is to be or has been dispensed for a named person/patient. This"]
 #[doc = "includes a description of the medication product (supply) provided and the instructions for"]
 #[doc = "administering the medication. The medication dispense is the result of a pharmacy system responding"]
@@ -30486,6 +30574,7 @@ pub struct MedicationKnowledgeKinetics {
 )]
 #[fhir_type = "MedicationKnowledge"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "Information about a medication that is used to support knowledge."]
 pub struct MedicationKnowledge {
     #[doc = "The logical id of the resource, as used in the URL for the resource. Once assigned, this value never"]
@@ -30895,6 +30984,7 @@ pub struct MedicationRequestSubstitution {
 )]
 #[fhir_type = "MedicationRequest"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "An order or request for both supply of the medication and the instructions for administration of the"]
 #[doc = "medication to a patient. The resource is called \"`MedicationRequest`\" rather than"]
 #[doc = "\"`MedicationPrescription`\" or \"`MedicationOrder`\" to generalize the use across inpatient and"]
@@ -31234,6 +31324,7 @@ impl Default for MedicationStatementEffectiveTypeChoice {
 )]
 #[fhir_type = "MedicationStatement"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "A record of a medication that is being consumed by a patient. A `MedicationStatement` may indicate"]
 #[doc = "that the patient may be taking the medication now or has taken the medication in the past or will be"]
 #[doc = "taking the medication in the future. The source of this information can be the patient, significant"]
@@ -31674,6 +31765,7 @@ pub struct MedicinalProductSpecialDesignation {
 )]
 #[fhir_type = "MedicinalProduct"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "Detailed definition of a medicinal product, typically for uses other than direct patient care (e.g."]
 #[doc = "regulatory use)."]
 pub struct MedicinalProduct {
@@ -31991,6 +32083,7 @@ pub struct MedicinalProductAuthorizationProcedure {
 )]
 #[fhir_type = "MedicinalProductAuthorization"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "The regulatory authorization of a medicinal product."]
 pub struct MedicinalProductAuthorization {
     #[doc = "The logical id of the resource, as used in the URL for the resource. Once assigned, this value never"]
@@ -32234,6 +32327,7 @@ pub struct MedicinalProductContraindicationOtherTherapy {
 )]
 #[fhir_type = "MedicinalProductContraindication"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "The clinical particulars - indications, contraindications etc. of a medicinal product, including for"]
 #[doc = "regulatory purposes."]
 pub struct MedicinalProductContraindication {
@@ -32425,6 +32519,7 @@ pub struct MedicinalProductIndicationOtherTherapy {
 )]
 #[fhir_type = "MedicinalProductIndication"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "Indication for the Medicinal Product."]
 pub struct MedicinalProductIndication {
     #[doc = "The logical id of the resource, as used in the URL for the resource. Once assigned, this value never"]
@@ -32741,6 +32836,7 @@ pub struct MedicinalProductIngredientSubstance {
 )]
 #[fhir_type = "MedicinalProductIngredient"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "An ingredient of a manufactured item or pharmaceutical product."]
 pub struct MedicinalProductIngredient {
     #[doc = "The logical id of the resource, as used in the URL for the resource. Once assigned, this value never"]
@@ -32922,6 +33018,7 @@ pub struct MedicinalProductInteractionInteractant {
 )]
 #[fhir_type = "MedicinalProductInteraction"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "The interactions of the medicinal product with other medicinal products, or other forms of"]
 #[doc = "interactions."]
 pub struct MedicinalProductInteraction {
@@ -33048,6 +33145,7 @@ impl MedicinalProductInteraction {
 )]
 #[fhir_type = "MedicinalProductManufactured"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "The manufactured item as contained in the packaged medicinal product."]
 pub struct MedicinalProductManufactured {
     #[doc = "The logical id of the resource, as used in the URL for the resource. Once assigned, this value never"]
@@ -33278,6 +33376,7 @@ pub struct MedicinalProductPackagedPackageItem {
 )]
 #[fhir_type = "MedicinalProductPackaged"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "A medicinal product in a container or package."]
 pub struct MedicinalProductPackaged {
     #[doc = "The logical id of the resource, as used in the URL for the resource. Once assigned, this value never"]
@@ -33588,6 +33687,7 @@ pub struct MedicinalProductPharmaceuticalRouteOfAdministration {
 )]
 #[fhir_type = "MedicinalProductPharmaceutical"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "A pharmaceutical product described in terms of its composition and dose form."]
 pub struct MedicinalProductPharmaceutical {
     #[doc = "The logical id of the resource, as used in the URL for the resource. Once assigned, this value never"]
@@ -33717,6 +33817,7 @@ impl MedicinalProductPharmaceutical {
 )]
 #[fhir_type = "MedicinalProductUndesirableEffect"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "Describe the undesirable effects of the medicinal product."]
 pub struct MedicinalProductUndesirableEffect {
     #[doc = "The logical id of the resource, as used in the URL for the resource. Once assigned, this value never"]
@@ -33942,6 +34043,7 @@ pub struct MessageDefinitionAllowedResponse {
 )]
 #[fhir_type = "MessageDefinition"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "Defines the characteristics of a message that can be shared between systems, including the type of"]
 #[doc = "event that initiates the message, the content to be transmitted and what response(s), if any, are"]
 #[doc = "permitted."]
@@ -34335,6 +34437,7 @@ pub struct MessageHeaderResponse {
 )]
 #[fhir_type = "MessageHeader"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "The header for a message exchange that is either requesting or responding to an action. The"]
 #[doc = "reference(s) that are the subject of the action as well as other information related to the action"]
 #[doc = "are typically transmitted in a bundle in which the `MessageHeader` resource instance is the first"]
@@ -34950,6 +35053,7 @@ pub struct MolecularSequenceStructureVariant {
 )]
 #[fhir_type = "MolecularSequence"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "Raw data describing a biological sequence."]
 pub struct MolecularSequence {
     #[doc = "The logical id of the resource, as used in the URL for the resource. Once assigned, this value never"]
@@ -35181,6 +35285,7 @@ pub struct NamingSystemUniqueId {
 )]
 #[fhir_type = "NamingSystem"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "A curated namespace that issues unique symbols within that namespace for the identification of"]
 #[doc = "concepts, people, devices, etc. Represents a \"System\" used within the Identifier and Coding data"]
 #[doc = "types."]
@@ -35645,6 +35750,7 @@ pub struct NutritionOrderEnteralFormula {
 )]
 #[fhir_type = "NutritionOrder"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "A request to supply a diet, formula feeding (enteral) or oral nutritional supplement to a"]
 #[doc = "patient/resident."]
 pub struct NutritionOrder {
@@ -36043,6 +36149,7 @@ pub struct ObservationComponent {
 )]
 #[fhir_type = "Observation"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "Measurements and simple assertions made about a patient, device or other subject."]
 pub struct Observation {
     #[doc = "The logical id of the resource, as used in the URL for the resource. Once assigned, this value never"]
@@ -36376,6 +36483,7 @@ pub struct ObservationDefinitionQualifiedInterval {
 )]
 #[fhir_type = "ObservationDefinition"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "Set of definitional characteristics for a kind of observation or measurement produced or consumed by"]
 #[doc = "an orderable health care service."]
 pub struct ObservationDefinition {
@@ -36742,6 +36850,7 @@ pub struct OperationDefinitionOverload {
 )]
 #[fhir_type = "OperationDefinition"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "A formal computable definition of an operation (on the `RESTful` interface) or a named query (using"]
 #[doc = "the search interaction)."]
 pub struct OperationDefinition {
@@ -37052,6 +37161,7 @@ pub struct OperationOutcomeIssue {
 )]
 #[fhir_type = "OperationOutcome"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "A collection of error, warning, or information messages that result from a system action."]
 pub struct OperationOutcome {
     #[doc = "The logical id of the resource, as used in the URL for the resource. Once assigned, this value never"]
@@ -37190,6 +37300,7 @@ pub struct OrganizationContact {
 )]
 #[fhir_type = "Organization"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "A formally or informally recognized grouping of people or organizations formed for the purpose of"]
 #[doc = "achieving some form of collective action. Includes companies, institutions, corporations,"]
 #[doc = "departments, community groups, healthcare practice groups, payer/insurer, etc."]
@@ -37333,6 +37444,7 @@ impl Organization {
 )]
 #[fhir_type = "OrganizationAffiliation"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "Defines an affiliation/assotiation/relationship between 2 distinct oganizations, that is not a"]
 #[doc = "part-of relationship/sub-division relationship."]
 pub struct OrganizationAffiliation {
@@ -37618,6 +37730,7 @@ pub struct ParametersParameter {
 )]
 #[fhir_type = "Parameters"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "This resource is a non-persisted resource used to pass information into and back from an"]
 #[doc = "[`operation`](operations.html). It has no other use, and there is no `RESTful` endpoint associated"]
 #[doc = "with it."]
@@ -37844,6 +37957,7 @@ pub struct PatientLink {
 )]
 #[fhir_type = "Patient"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "Demographics and other administrative information about an individual or animal receiving care or"]
 #[doc = "other health-related services."]
 pub struct Patient {
@@ -38030,6 +38144,7 @@ impl Patient {
 )]
 #[fhir_type = "PaymentNotice"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "This resource provides the status of the payment for goods and services rendered, and the request"]
 #[doc = "and response resource references."]
 pub struct PaymentNotice {
@@ -38284,6 +38399,7 @@ pub struct PaymentReconciliationProcessNote {
 )]
 #[fhir_type = "PaymentReconciliation"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "This resource provides the details including amount of a payment and allocates the payment items"]
 #[doc = "being paid."]
 pub struct PaymentReconciliation {
@@ -38489,6 +38605,7 @@ pub struct PersonLink {
 )]
 #[fhir_type = "Person"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "Demographics and administrative information about a person independent of a specific health-related"]
 #[doc = "context."]
 pub struct Person {
@@ -39120,6 +39237,7 @@ pub struct PlanDefinitionAction {
 )]
 #[fhir_type = "PlanDefinition"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "This resource allows for the definition of various types of plans as a sharable, consumable, and"]
 #[doc = "executable artifact. The resource is general enough to support the description of a broad range of"]
 #[doc = "clinical artifacts such as clinical decision support rules, order sets and protocols."]
@@ -39442,6 +39560,7 @@ pub struct PractitionerQualification {
 )]
 #[fhir_type = "Practitioner"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "A person who is directly or indirectly involved in the provisioning of healthcare."]
 pub struct Practitioner {
     #[doc = "The logical id of the resource, as used in the URL for the resource. Once assigned, this value never"]
@@ -39670,6 +39789,7 @@ pub struct PractitionerRoleNotAvailable {
 )]
 #[fhir_type = "PractitionerRole"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "A specific set of `Roles/Locations/specialties/services` that a practitioner may perform at an"]
 #[doc = "organization for a period of time."]
 pub struct PractitionerRole {
@@ -39948,6 +40068,7 @@ pub struct ProcedureFocalDevice {
 )]
 #[fhir_type = "Procedure"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "An action that is or was performed on or for a patient. This can be a physical intervention like an"]
 #[doc = "operation, or less invasive like long term services, counseling, or hypnotherapy."]
 pub struct Procedure {
@@ -40307,6 +40428,7 @@ pub struct ProvenanceEntity {
 )]
 #[fhir_type = "Provenance"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "Provenance of a resource is a record that describes entities and processes involved in producing and"]
 #[doc = "delivering or otherwise influencing that resource. Provenance provides a critical foundation for"]
 #[doc = "assessing authenticity, enabling trust, and allowing reproducibility. Provenance assertions are a"]
@@ -40775,6 +40897,7 @@ pub struct QuestionnaireItem {
 )]
 #[fhir_type = "Questionnaire"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "A structured set of questions intended to guide the collection of answers from end-users."]
 #[doc = "Questionnaires provide detailed control over order, presentation, phraseology and grouping to allow"]
 #[doc = "coherent, consistent data collection."]
@@ -41125,6 +41248,7 @@ pub struct QuestionnaireResponseItem {
 )]
 #[fhir_type = "QuestionnaireResponse"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "A structured set of questions and their answers. The questions are ordered and grouped into coherent"]
 #[doc = "subsets, corresponding to the structure of the grouping of the questionnaire being responded to."]
 pub struct QuestionnaireResponse {
@@ -41322,6 +41446,7 @@ pub struct RelatedPersonCommunication {
 )]
 #[fhir_type = "RelatedPerson"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "Information about a person that is involved in the care for a patient, but who is not the target of"]
 #[doc = "healthcare, nor has a formal responsibility in the care process."]
 pub struct RelatedPerson {
@@ -41682,6 +41807,7 @@ pub struct RequestGroupAction {
 )]
 #[fhir_type = "RequestGroup"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "A group of related requests that can be used to capture intended activities that have"]
 #[doc = "inter-dependencies such as \"give this medication after that one\"."]
 pub struct RequestGroup {
@@ -41893,6 +42019,7 @@ impl Default for ResearchDefinitionSubjectTypeChoice {
 )]
 #[fhir_type = "ResearchDefinition"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "The `ResearchDefinition` resource describes the conditional state (population and any exposures"]
 #[doc = "being compared within the population) and outcome (if specified) that the knowledge (evidence,"]
 #[doc = "assertion, recommendation) is about."]
@@ -42343,6 +42470,7 @@ pub struct ResearchElementDefinitionCharacteristic {
 )]
 #[fhir_type = "ResearchElementDefinition"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "The `ResearchElementDefinition` resource describes a \"PICO\" element that knowledge (evidence,"]
 #[doc = "assertion, recommendation) is about."]
 pub struct ResearchElementDefinition {
@@ -42724,6 +42852,7 @@ pub struct ResearchStudyObjective {
 )]
 #[fhir_type = "ResearchStudy"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "A process where a researcher or organization plans and then executes a series of steps intended to"]
 #[doc = "increase the field of healthcare-related knowledge. This includes studies of safety, efficacy,"]
 #[doc = "comparative effectiveness and other information about medications, devices, therapies and other"]
@@ -42946,6 +43075,7 @@ impl ResearchStudy {
 )]
 #[fhir_type = "ResearchSubject"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "A physical entity which is the primary unit of operational and/or administrative interest in a"]
 #[doc = "study."]
 pub struct ResearchSubject {
@@ -43186,6 +43316,7 @@ pub struct RiskAssessmentPrediction {
 )]
 #[fhir_type = "RiskAssessment"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "An assessment of the likely outcome(s) for a patient or other subject as well as the likelihood of"]
 #[doc = "each outcome."]
 pub struct RiskAssessment {
@@ -43577,6 +43708,7 @@ pub struct RiskEvidenceSynthesisCertainty {
 )]
 #[fhir_type = "RiskEvidenceSynthesis"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "The `RiskEvidenceSynthesis` resource describes the likelihood of an outcome in a population plus"]
 #[doc = "exposure state where the risk estimate is derived from a combination of research studies."]
 pub struct RiskEvidenceSynthesis {
@@ -43847,6 +43979,7 @@ impl RiskEvidenceSynthesis {
 )]
 #[fhir_type = "Schedule"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "A container for slots of time that may be available for booking appointments."]
 pub struct Schedule {
     #[doc = "The logical id of the resource, as used in the URL for the resource. Once assigned, this value never"]
@@ -44026,6 +44159,7 @@ pub struct SearchParameterComponent {
 )]
 #[fhir_type = "SearchParameter"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "A search parameter that defines a named search item that can be used to search/filter on a resource."]
 pub struct SearchParameter {
     #[doc = "The logical id of the resource, as used in the URL for the resource. Once assigned, this value never"]
@@ -44333,6 +44467,7 @@ impl Default for ServiceRequestAsNeededTypeChoice {
 )]
 #[fhir_type = "ServiceRequest"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "A record of a request for service such as diagnostic investigations, treatments, or operations to be"]
 #[doc = "performed."]
 pub struct ServiceRequest {
@@ -44629,6 +44764,7 @@ impl ServiceRequest {
 )]
 #[fhir_type = "Slot"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "A slot of time on a schedule that may be available for booking appointments."]
 pub struct Slot {
     #[doc = "The logical id of the resource, as used in the URL for the resource. Once assigned, this value never"]
@@ -45003,6 +45139,7 @@ pub struct SpecimenContainer {
 )]
 #[fhir_type = "Specimen"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "A sample to be used for analysis."]
 pub struct Specimen {
     #[doc = "The logical id of the resource, as used in the URL for the resource. Once assigned, this value never"]
@@ -45392,6 +45529,7 @@ pub struct SpecimenDefinitionTypeTested {
 )]
 #[fhir_type = "SpecimenDefinition"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "A kind of specimen with associated set of requirements."]
 pub struct SpecimenDefinition {
     #[doc = "The logical id of the resource, as used in the URL for the resource. Once assigned, this value never"]
@@ -45671,6 +45809,7 @@ pub struct StructureDefinitionDifferential {
 )]
 #[fhir_type = "StructureDefinition"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "A definition of a FHIR structure. This resource is used to describe the underlying resources, data"]
 #[doc = "types defined in FHIR, and also for describing extensions and constraints on resources and data"]
 #[doc = "types."]
@@ -46437,6 +46576,7 @@ pub struct StructureMapGroup {
 )]
 #[fhir_type = "StructureMap"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "A Map of relationships between 2 structures that can be used to transform data."]
 pub struct StructureMap {
     #[doc = "The logical id of the resource, as used in the URL for the resource. Once assigned, this value never"]
@@ -46685,6 +46825,7 @@ pub struct SubscriptionChannel {
 )]
 #[fhir_type = "Subscription"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "The subscription resource is used to define a push-based subscription from a server to another"]
 #[doc = "system. Once a subscription is registered with the server, the server checks every resource that is"]
 #[doc = "created or updated, and if the resource matches the given criteria, it sends a message on the"]
@@ -46914,6 +47055,7 @@ pub struct SubstanceIngredient {
 )]
 #[fhir_type = "Substance"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "A homogeneous material with a definite composition."]
 pub struct Substance {
     #[doc = "The logical id of the resource, as used in the URL for the resource. Once assigned, this value never"]
@@ -47190,6 +47332,7 @@ pub struct SubstanceNucleicAcidSubunit {
 )]
 #[fhir_type = "SubstanceNucleicAcid"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "Nucleic acids are defined by three distinct elements: the base, sugar and linkage. Individual"]
 #[doc = "substance/moiety `IDs` will be created for each of these elements. The nucleotide sequence will be"]
 #[doc = "always entered in the 5’-3’ direction."]
@@ -47562,6 +47705,7 @@ pub struct SubstancePolymerRepeat {
 )]
 #[fhir_type = "SubstancePolymer"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "Todo."]
 pub struct SubstancePolymer {
     #[doc = "The logical id of the resource, as used in the URL for the resource. Once assigned, this value never"]
@@ -47754,6 +47898,7 @@ pub struct SubstanceProteinSubunit {
 )]
 #[fhir_type = "SubstanceProtein"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "A `SubstanceProtein` is defined as a single unit of a linear amino acid sequence, or a combination"]
 #[doc = "of subunits that are either covalently linked or have a defined invariant stoichiometric"]
 #[doc = "relationship. This includes all synthetic, recombinant and purified `SubstanceProteins` of defined"]
@@ -48079,6 +48224,7 @@ pub struct SubstanceReferenceInformationTarget {
 )]
 #[fhir_type = "SubstanceReferenceInformation"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "Todo."]
 pub struct SubstanceReferenceInformation {
     #[doc = "The logical id of the resource, as used in the URL for the resource. Once assigned, this value never"]
@@ -48464,6 +48610,7 @@ pub struct SubstanceSourceMaterialPartDescription {
 )]
 #[fhir_type = "SubstanceSourceMaterial"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "Source material shall capture information on the taxonomic and anatomical origins as well as the"]
 #[doc = "fraction of a material that can result in or can be modified to form a substance. This set of data"]
 #[doc = "elements shall be used to define polymer substances isolated from biological matrices. Taxonomic and"]
@@ -49221,6 +49368,7 @@ pub struct SubstanceSpecificationRelationship {
 )]
 #[fhir_type = "SubstanceSpecification"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "The detailed description of a substance, typically at a level beyond what is used for prescribing."]
 pub struct SubstanceSpecification {
     #[doc = "The logical id of the resource, as used in the URL for the resource. Once assigned, this value never"]
@@ -49485,6 +49633,7 @@ impl Default for SupplyDeliveryOccurrenceTypeChoice {
 )]
 #[fhir_type = "SupplyDelivery"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "Record of delivery of what is supplied."]
 pub struct SupplyDelivery {
     #[doc = "The logical id of the resource, as used in the URL for the resource. Once assigned, this value never"]
@@ -49734,6 +49883,7 @@ impl Default for SupplyRequestOccurrenceTypeChoice {
 )]
 #[fhir_type = "SupplyRequest"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "A record of a request for a medication, substance or device used in the healthcare setting."]
 pub struct SupplyRequest {
     #[doc = "The logical id of the resource, as used in the URL for the resource. Once assigned, this value never"]
@@ -50192,6 +50342,7 @@ pub struct TaskOutput {
 )]
 #[fhir_type = "Task"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "A task to be performed."]
 pub struct Task {
     #[doc = "The logical id of the resource, as used in the URL for the resource. Once assigned, this value never"]
@@ -50862,6 +51013,7 @@ pub struct TerminologyCapabilitiesClosure {
 )]
 #[fhir_type = "TerminologyCapabilities"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "A `TerminologyCapabilities` resource documents a set of capabilities (behaviors) of a FHIR"]
 #[doc = "Terminology Server that may be used as a statement of actual server functionality or a statement of"]
 #[doc = "required or desired server implementation."]
@@ -51442,6 +51594,7 @@ pub struct TestReportTeardown {
 )]
 #[fhir_type = "TestReport"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "A summary of information based on the results of executing a `TestScript`."]
 pub struct TestReport {
     #[doc = "The logical id of the resource, as used in the URL for the resource. Once assigned, this value never"]
@@ -52360,6 +52513,7 @@ pub struct TestScriptTeardown {
 )]
 #[fhir_type = "TestScript"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "A structured set of tests against a FHIR server or client implementation to determine compliance"]
 #[doc = "against the FHIR specification."]
 pub struct TestScript {
@@ -53014,6 +53168,7 @@ pub struct ValueSetExpansion {
 )]
 #[fhir_type = "ValueSet"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "A `ValueSet` resource instance specifies a set of codes drawn from one or more code systems,"]
 #[doc = "intended for use in a particular context. Value sets link between [`CodeSystem`](codesystem.html)"]
 #[doc = "definitions and their use in [`coded elements`](terminologies.html)."]
@@ -53368,6 +53523,7 @@ pub struct VerificationResultValidator {
 )]
 #[fhir_type = "VerificationResult"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "Describes validation requirements, source(s), status and dates for one or more elements."]
 pub struct VerificationResult {
     #[doc = "The logical id of the resource, as used in the URL for the resource. Once assigned, this value never"]
@@ -53648,6 +53804,7 @@ pub struct VisionPrescriptionLensSpecification {
 )]
 #[fhir_type = "VisionPrescription"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "An authorization for the provision of glasses and/or contact lenses to a patient."]
 pub struct VisionPrescription {
     #[doc = "The logical id of the resource, as used in the URL for the resource. Once assigned, this value never"]
@@ -54112,6 +54269,7 @@ pub struct ViewDefinitionWhere {
 )]
 #[fhir_type = "ViewDefinition"]
 #[fhir_serialize_type = "resource"]
+#[fhir_release(crate::shared::generated::Release::R4)]
 #[doc = "A `ViewDefinition` represents a tabular projection of a FHIR resource, where the columns and"]
 #[doc = "inclusion"]
 #[doc = "criteria are defined by `FHIRPath` expressions."]

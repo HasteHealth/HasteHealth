@@ -7,6 +7,10 @@
 //! documentation aside, and it names only shared types. A value set a shared
 //! type binds may gain codes from one release to the next: its bound code type
 //! lists the codes of every release, and which release added a code.
+//!
+//! `Extension` is shared too, though the values it can hold differ between
+//! releases. Its value is the shared types, and for each release with a model
+//! one variant that holds the types the release defines its own way.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
@@ -24,10 +28,44 @@ pub(super) fn shared_module() -> TokenStream {
     quote! { crate::shared::generated }
 }
 
-/// Every shared type has extensions, and `Extension` is not shared: the values
-/// it holds differ between releases. It is the one type a shared type may name
-/// from outside the shared set.
+/// Every shared type has extensions. `Extension` is compared apart from the
+/// other types, since its values differ between releases, so a shared type
+/// may name it whatever the comparison of the rest finds.
 const EXTENSION: &str = "Extension";
+
+/// The element whose types are the values an extension can hold.
+const EXTENSION_VALUE: &str = "Extension.value[x]";
+
+/// The name of a release in the shared module's `Release`: `R4` for `r4`.
+pub(super) fn release_variant(release: &str) -> String {
+    release.to_uppercase()
+}
+
+/// A release whose data types are compared with the others'.
+#[derive(Clone, Copy)]
+pub struct Candidate<'a> {
+    pub name: &'a str,
+    /// What the release's model is generated from.
+    pub definitions: &'a Definitions,
+    /// Whether a model is generated for the release. The shared `Extension`
+    /// holds the release's own values only then: they are types of its model.
+    pub generated: bool,
+}
+
+/// The types an extension's value can be.
+#[derive(Debug, Clone, Default)]
+pub(super) struct ExtensionValues {
+    /// The shared types, in the order the releases list them.
+    shared: Vec<String>,
+    /// For each release, the types it defines its own way.
+    per_release: IndexMap<String, ReleaseValues>,
+}
+
+#[derive(Debug, Clone)]
+struct ReleaseValues {
+    types: Vec<String>,
+    generated: bool,
+}
 
 /// What a set of releases share.
 #[derive(Debug, Clone)]
@@ -42,11 +80,13 @@ pub struct Shared {
     pub(super) value_sets: BTreeMap<String, BoundValueSet>,
     /// Why each other data type is not shared.
     pub(super) per_release: BTreeMap<String, String>,
+    pub(super) extension: ExtensionValues,
 }
 
 /// The data types of one release.
 struct Release<'a> {
     name: &'a str,
+    generated: bool,
     data_types: IndexMap<String, StructureDefinition>,
     bound: BTreeMap<String, BoundValueSet>,
     /// Canonical of each bound value set, to the name of its type.
@@ -63,7 +103,12 @@ struct Generated {
 }
 
 impl<'a> Release<'a> {
-    fn new(name: &'a str, definitions: &Definitions) -> Result<Self, String> {
+    fn new(candidate: Candidate<'a>) -> Result<Self, String> {
+        let Candidate {
+            name,
+            definitions,
+            generated,
+        } = candidate;
         let structure_definitions: Vec<StructureDefinition> = definitions.of_type()?;
         let resource_types = ResourceTypes::new(&structure_definitions);
 
@@ -71,6 +116,7 @@ impl<'a> Release<'a> {
 
         Ok(Self {
             name,
+            generated,
             inlined: bound
                 .iter()
                 .map(|(url, value_set)| (url.clone(), value_set.type_name()))
@@ -104,18 +150,18 @@ impl<'a> Release<'a> {
 }
 
 impl Shared {
-    /// Compares the definitions of `releases`, each a name and what its model
-    /// is generated from, oldest first.
+    /// Compares the definitions of `releases`, oldest first.
     ///
     /// # Errors
     ///
     /// Returns an error if no release is given, a definition cannot be read,
-    /// or generating a data type fails.
-    pub fn compare(releases: &[(&str, &Definitions)]) -> Result<Self, String> {
+    /// generating a data type fails, or `Extension` differs between releases
+    /// in more than its value.
+    pub fn compare(releases: &[Candidate]) -> Result<Self, String> {
         let releases = releases
             .iter()
-            .map(|(name, definitions)| {
-                Release::new(name, definitions).map_err(|e| format!("release '{name}': {e}"))
+            .map(|candidate| {
+                Release::new(*candidate).map_err(|e| format!("release '{}': {e}", candidate.name))
             })
             .collect::<Result<Vec<_>, _>>()?;
 
@@ -165,18 +211,132 @@ impl Shared {
             .map(|url| (url.to_string(), every_code(url, &releases)))
             .collect();
 
+        let extension = ExtensionValues::of(&releases, |name| shared.contains_key(name))?;
+
+        let mut types: IndexMap<String, Vec<String>> = shared
+            .into_iter()
+            .map(|(id, (_, names))| (id.to_string(), names))
+            .collect();
+
+        if let Some(extension) = &extension {
+            per_release.remove(EXTENSION);
+            types.insert(EXTENSION.to_string(), extension.names.clone());
+        }
+
         Ok(Self {
             releases: releases
                 .iter()
                 .map(|release| release.name.to_string())
                 .collect(),
-            types: shared
-                .into_iter()
-                .map(|(id, (_, names))| (id.to_string(), names))
-                .collect(),
+            types,
             value_sets,
             per_release,
+            extension: extension
+                .map(|extension| extension.values)
+                .unwrap_or_default(),
         })
+    }
+
+    /// `Release`: the releases compared, oldest first. A release's number is
+    /// what a resource of it enters while it is parsed, and what a code a
+    /// later release added is compared with.
+    #[must_use]
+    pub fn release_enum(&self) -> TokenStream {
+        let variants: Vec<_> = self
+            .releases
+            .iter()
+            .map(|release| quote::format_ident!("{}", release_variant(release)))
+            .collect();
+        let names = &self.releases;
+        let numbers = (0u8..).take(self.releases.len());
+
+        quote! {
+            /// A FHIR release this model is generated from, oldest first.
+            ///
+            /// The shared types are the same in every one. What differs is
+            /// read by the release of the resource being parsed: the values
+            /// an `Extension` holds, and the codes a later release added to a
+            /// value set.
+            #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+            #[repr(u8)]
+            pub enum Release {
+                #(#variants),*
+            }
+
+            impl Release {
+                /// Every release, oldest first.
+                pub const ALL: &[Release] = &[#(Release::#variants),*];
+
+                /// The release's name: `r4`.
+                #[must_use]
+                pub const fn name(self) -> &'static str {
+                    match self {
+                        #(Release::#variants => #names),*
+                    }
+                }
+
+                /// The release with this number: its place in [`Release::ALL`].
+                #[must_use]
+                pub const fn from_number(number: u8) -> Option<Release> {
+                    match number {
+                        #(#numbers => Some(Release::#variants),)*
+                        _ => None,
+                    }
+                }
+
+                /// The release of the resource being parsed, or `None`
+                /// outside one.
+                #[must_use]
+                pub fn current() -> Option<Release> {
+                    haste_fhir_serialization_json::release::current().and_then(Release::from_number)
+                }
+
+                /// Parses as this release until the scope returned is
+                /// dropped. A resource enters its release itself: this is for
+                /// a data type of the release that is parsed on its own.
+                pub fn enter(self) -> haste_fhir_serialization_json::release::Scope {
+                    haste_fhir_serialization_json::release::enter(self as u8)
+                }
+            }
+        }
+    }
+
+    /// The shared types an extension can hold.
+    pub(super) fn shared_extension_values(&self) -> impl Iterator<Item = &str> {
+        self.extension.shared.iter().map(String::as_str)
+    }
+
+    /// The types an extension of `release` can hold that the release defines
+    /// its own way.
+    pub(super) fn release_extension_values(&self, release: &str) -> Vec<&str> {
+        self.extension
+            .per_release
+            .get(release)
+            .map(|values| values.types.iter().map(String::as_str).collect())
+            .unwrap_or_default()
+    }
+
+    /// The releases with a model and extension values of their own: the ones
+    /// the shared `Extension` has a variant for.
+    pub(super) fn generated_extension_values(&self) -> impl Iterator<Item = &str> {
+        self.extension
+            .per_release
+            .iter()
+            .filter(|(_, values)| values.generated && !values.types.is_empty())
+            .map(|(release, _)| release.as_str())
+    }
+
+    /// Every type the shared `Extension` reads a value of: the shared ones,
+    /// then those of each release it has a variant for, each type once.
+    pub(super) fn extension_value_types(&self) -> impl Iterator<Item = &str> {
+        let mut seen = BTreeSet::new();
+
+        self.shared_extension_values()
+            .chain(
+                self.generated_extension_values()
+                    .flat_map(|release| self.release_extension_values(release)),
+            )
+            .filter(move |fhir_type| seen.insert(*fhir_type))
     }
 
     /// Whether `definition` is of a shared type.
@@ -208,6 +368,15 @@ impl Shared {
             types: BTreeSet<&'a str>,
             value_sets: BTreeMap<&'a str, ValueSet<'a>>,
             per_release: &'a BTreeMap<String, String>,
+            extension_values: ExtensionValueTypes<'a>,
+        }
+
+        /// The types an extension's value can be: the shared ones, and for
+        /// each release the ones it defines its own way.
+        #[derive(Serialize)]
+        struct ExtensionValueTypes<'a> {
+            shared: &'a [String],
+            per_release: BTreeMap<&'a str, &'a [String]>,
         }
 
         #[derive(Serialize)]
@@ -236,11 +405,92 @@ impl Shared {
                 })
                 .collect(),
             per_release: &self.per_release,
+            extension_values: ExtensionValueTypes {
+                shared: &self.extension.shared,
+                per_release: self
+                    .extension
+                    .per_release
+                    .iter()
+                    .map(|(release, values)| (release.as_str(), values.types.as_slice()))
+                    .collect(),
+            },
         };
 
         serde_json::to_string_pretty(&manifest)
             .map(|json| json + "\n")
             .map_err(|e| e.to_string())
+    }
+}
+
+/// `Extension` as the releases define it.
+struct Extension {
+    /// The Rust types generated for it.
+    names: Vec<String>,
+    values: ExtensionValues,
+}
+
+impl ExtensionValues {
+    /// The values of `Extension` in `releases`, split by whether the type is
+    /// shared. `None` when the oldest release defines no `Extension`.
+    ///
+    /// `Extension` may differ between releases in the types of its value and
+    /// nothing else: it is generated from the oldest release's definition.
+    fn of(
+        releases: &[Release],
+        is_shared: impl Fn(&str) -> bool,
+    ) -> Result<Option<Extension>, String> {
+        fn rest(definition: &StructureDefinition) -> Vec<impl PartialEq + '_> {
+            elements(definition)
+                .iter()
+                .filter(|element| element.path.as_deref() != Some(EXTENSION_VALUE))
+                .map(|element| (element.path.as_deref(), shape(element)))
+                .collect()
+        }
+
+        let Some(oldest) = releases[0].data_types.get(EXTENSION) else {
+            return Ok(None);
+        };
+
+        let mut values = Self::default();
+
+        for release in releases {
+            let definition = release
+                .data_types
+                .get(EXTENSION)
+                .ok_or_else(|| format!("release '{}' defines no `Extension`", release.name))?;
+
+            if rest(definition) != rest(oldest) {
+                return Err(format!(
+                    "`Extension` differs in {} in more than its value",
+                    release.name
+                ));
+            }
+
+            let (shared, own): (Vec<&str>, Vec<&str>) = elements(definition)
+                .iter()
+                .filter(|element| element.path.as_deref() == Some(EXTENSION_VALUE))
+                .flat_map(|element| &element.type_)
+                .filter_map(|ty| ty.code.as_deref())
+                .partition(|fhir_type| is_shared(fhir_type));
+
+            for fhir_type in shared {
+                if !values.shared.iter().any(|listed| listed == fhir_type) {
+                    values.shared.push(fhir_type.to_string());
+                }
+            }
+            values.per_release.insert(
+                release.name.to_string(),
+                ReleaseValues {
+                    types: own.into_iter().map(str::to_string).collect(),
+                    generated: release.generated,
+                },
+            );
+        }
+
+        Ok(Some(Extension {
+            names: releases[0].generate(oldest)?.names,
+            values,
+        }))
     }
 }
 
@@ -547,7 +797,39 @@ mod tests {
             Definitions::from_resources(newest),
         );
 
-        Shared::compare(&[("r4", &oldest), ("r5", &newest)]).expect("the releases compare")
+        Shared::compare(&[
+            candidate("r4", &oldest, true),
+            candidate("r5", &newest, false),
+        ])
+        .expect("the releases compare")
+    }
+
+    fn candidate<'a>(
+        name: &'a str,
+        definitions: &'a Definitions,
+        generated: bool,
+    ) -> Candidate<'a> {
+        Candidate {
+            name,
+            definitions,
+            generated,
+        }
+    }
+
+    /// `Extension`, whose value is one of `values`.
+    fn extension(values: &[&str]) -> Value {
+        let mut extension = complex("Extension", &[("url", "string")]);
+        extension["snapshot"]["element"]
+            .as_array_mut()
+            .unwrap()
+            .push(json!({
+                "id": EXTENSION_VALUE,
+                "path": EXTENSION_VALUE,
+                "min": 0,
+                "max": "1",
+                "type": values.iter().map(|value| json!({ "code": value })).collect::<Vec<_>>()
+            }));
+        extension
     }
 
     #[test]
@@ -608,7 +890,7 @@ mod tests {
                 complex("Timing", &[("dose", "Dosage")]),
                 // Names Timing, which names Dosage.
                 complex("Schedule", &[("timing", "Timing")]),
-                complex("Extension", &[(dosage_field, "string")]),
+                extension(&["string", "Dosage"]),
                 complex("Element", &[("extension", "Extension")]),
             ]
         };
@@ -617,7 +899,7 @@ mod tests {
 
         assert_eq!(
             shared.types.keys().collect::<Vec<_>>(),
-            ["string", "Element"]
+            ["string", "Element", "Extension"]
         );
         assert_eq!(
             shared.per_release["Timing"],
@@ -680,6 +962,81 @@ mod tests {
         );
     }
 
+    #[test]
+    fn an_extension_holds_the_shared_types_and_each_releases_own() {
+        // `Dosage` differs between the releases, and only R5 has `RatioRange`.
+        let definitions = |dosage_field: &str, own: &[Value], values: &[&str]| {
+            let mut definitions = vec![
+                string(),
+                complex("Coding", &[("display", "string")]),
+                complex("Dosage", &[(dosage_field, "string")]),
+                extension(values),
+            ];
+            definitions.extend_from_slice(own);
+            definitions
+        };
+        let (r4, r5) = (
+            Definitions::from_resources(definitions("text", &[], &["string", "Dosage"])),
+            Definitions::from_resources(definitions(
+                "note",
+                &[complex("RatioRange", &[("low", "string")])],
+                &["string", "Coding", "Dosage", "RatioRange"],
+            )),
+        );
+
+        // Only R4 has a model, so only R4's own values get a variant.
+        let shared =
+            Shared::compare(&[candidate("r4", &r4, true), candidate("r5", &r5, false)]).unwrap();
+
+        assert_eq!(
+            shared.types["Extension"],
+            ["ExtensionValueTypeChoice", "Extension"]
+        );
+        assert!(!shared.per_release.contains_key("Extension"));
+        assert_eq!(
+            shared.shared_extension_values().collect::<Vec<_>>(),
+            ["string", "Coding"]
+        );
+        assert_eq!(shared.release_extension_values("r4"), ["Dosage"]);
+        assert_eq!(
+            shared.release_extension_values("r5"),
+            ["Dosage", "RatioRange"]
+        );
+        assert_eq!(
+            shared.generated_extension_values().collect::<Vec<_>>(),
+            ["r4"]
+        );
+        assert_eq!(
+            shared.extension_value_types().collect::<Vec<_>>(),
+            ["string", "Coding", "Dosage"]
+        );
+
+        // With an R5 model its own values are read too, each type once.
+        let shared =
+            Shared::compare(&[candidate("r4", &r4, true), candidate("r5", &r5, true)]).unwrap();
+        assert_eq!(
+            shared.extension_value_types().collect::<Vec<_>>(),
+            ["string", "Coding", "Dosage", "RatioRange"]
+        );
+    }
+
+    #[test]
+    fn an_extension_that_differs_in_more_than_its_value_is_an_error() {
+        let mut changed = extension(&["string"]);
+        changed["snapshot"]["element"][1]["max"] = json!("*");
+
+        let (r4, r5) = (
+            Definitions::from_resources(vec![string(), extension(&["string"])]),
+            Definitions::from_resources(vec![string(), changed]),
+        );
+
+        assert_eq!(
+            Shared::compare(&[candidate("r4", &r4, true), candidate("r5", &r5, false)])
+                .unwrap_err(),
+            "`Extension` differs in r5 in more than its value"
+        );
+    }
+
     const HL7: &str = "../../../artifacts";
 
     /// The releases this repository generates from.
@@ -694,7 +1051,8 @@ mod tests {
         };
         let (r4, r5) = (load("r4"), load("r5"));
 
-        let shared = Shared::compare(&[("r4", &r4), ("r5", &r5)]).expect("the releases compare");
+        let shared = Shared::compare(&[candidate("r4", &r4, true), candidate("r5", &r5, false)])
+            .expect("the releases compare");
 
         for id in [
             "string",
@@ -714,11 +1072,26 @@ mod tests {
                 .any(|name| name == "TimingRepeatBoundsTypeChoice")
         );
 
-        // Changed in R5, new in R5, and the type whose values differ.
-        for id in ["Dosage", "Attachment", "CodeableReference", "Extension"] {
+        // Changed in R5, and new in R5.
+        for id in ["Dosage", "Attachment", "CodeableReference"] {
             assert!(!shared.types.contains_key(id), "{id} is not shared");
             assert!(shared.per_release.contains_key(id), "{id} has a reason");
         }
+
+        // An extension holds R4's own types in R4's variant, and R5 has none
+        // until it has a model.
+        assert!(shared.types.contains_key("Extension"));
+        assert!(shared.shared_extension_values().any(|ty| ty == "Coding"));
+        assert!(shared.release_extension_values("r4").contains(&"Dosage"));
+        assert!(
+            shared
+                .release_extension_values("r5")
+                .contains(&"CodeableReference")
+        );
+        assert_eq!(
+            shared.generated_extension_values().collect::<Vec<_>>(),
+            ["r4"]
+        );
 
         let comparator = &shared.value_sets["http://hl7.org/fhir/ValueSet/quantity-comparator"];
         assert_eq!(

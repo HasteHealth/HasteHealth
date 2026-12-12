@@ -59,11 +59,15 @@ output = "crates/fhir-model/src/shared/generated"
 inputs = ["../artifacts/r5/hl7-core/definitions/hl7/profiles-types.min.json"]
 ```
 
-A data type is shared when every release generates the same code for it, documentation aside, and it names only shared types. `Extension` is the exception: its values differ between releases, every type has extensions, and the shared types hold the oldest release's.
+A data type is shared when every release generates the same code for it, documentation aside, and it names only shared types.
 
-A value set a shared type binds may gain codes in a later release. Its bound code type lists the codes of every release, and `ValueSetDef::ADDED` says which release added a code. Reading a code does not know the release it reads for, so a code the oldest release lacks is refused. A value set that loses a code is not shared, nor is a type that binds it.
+`Extension` is shared although the types of its value differ between releases, since every type has extensions. Its value is a shared type, or one variant per release with a model (`R4`) that holds that release's `ExtensionValue`: the types the release defines its own way. `Extension` may differ between releases in nothing but those types.
 
-`shared-types.json` is the review surface when a release is added: it lists the shared types, the added codes, and for every other data type the first element that differs.
+A value set a shared type binds may gain codes in a later release. Its bound code type lists the codes of every release, and `ValueSetDef::ADDED` says which release added a code. A value set that loses a code is not shared, nor is a type that binds it.
+
+The shared module also gets `Release`, the releases oldest first. A resource of a release that shares types is generated with `#[fhir_release(Release::R4)]`, so it is parsed as its release, and an extension value or an added code inside it is read by that release.
+
+`shared-types.json` is the review surface when a release is added: it lists the shared types, the added codes, the extension values each release has of its own, and for every other data type the first element that differs.
 
 ## Install
 
