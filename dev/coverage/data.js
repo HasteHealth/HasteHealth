@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797110478328,
+  "lastUpdate": 1797110630008,
   "repoUrl": "https://github.com/HasteHealth/HasteHealth",
   "entries": {
     "Coverage": [
@@ -2220,6 +2220,36 @@ window.BENCHMARK_DATA = {
             "value": 50.1,
             "unit": "%",
             "extra": "39935 of 79754 lines"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "ralph@haste.health",
+            "name": "RP",
+            "username": "confused-moniker"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "9b206f9a3ce63455282ff7a456c7249a62455176",
+          "message": "Error log: a failed request is logged by method and path (#1666)",
+          "timestamp": "2026-12-12T14:38:58-06:00",
+          "tree_id": "d0f83f8cf20e5435783f2c19e89d2f10ea895762",
+          "url": "https://github.com/HasteHealth/HasteHealth/commit/9b206f9a3ce63455282ff7a456c7249a62455176"
+        },
+        "date": 1797110628156,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "Unit test line coverage",
+            "value": 50.1,
+            "unit": "%",
+            "extra": "39941 of 79775 lines"
           }
         ]
       }
