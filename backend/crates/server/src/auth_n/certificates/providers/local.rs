@@ -144,6 +144,34 @@ fn get_encoding_keys(
     Ok(encoding_keys)
 }
 
+/// Writes a new private key file that only the server's own user can read.
+fn write_private_key(path: &Path, pem: &str) -> std::io::Result<()> {
+    let mut options = std::fs::OpenOptions::new();
+    options.write(true).create_new(true);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+    std::io::Write::write_all(&mut options.open(path)?, pem.as_bytes())
+}
+
+/// Takes a key file written before keys were created private away from the
+/// group and other users. One the server does not own stays as it is.
+#[cfg(unix)]
+fn restrict_to_owner(path: &Path) {
+    use std::os::unix::fs::PermissionsExt;
+
+    let open_to_others =
+        std::fs::metadata(path).is_ok_and(|metadata| metadata.permissions().mode() & 0o077 != 0);
+    if open_to_others
+        && let Err(error) = std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600))
+    {
+        tracing::warn!(
+            %error,
+            path = %path.display(),
+            "A signing key file is readable by other users and could not be restricted."
+        );
+    }
+}
+
 fn create_certifications_if_needed(config: &ServerConfig) -> Result<(), OperationOutcomeError> {
     let certificate_dir = &config.certification_dir;
     let cert_dir: &Path = Path::new(&certificate_dir);
@@ -166,17 +194,22 @@ fn create_certifications_if_needed(config: &ServerConfig) -> Result<(), Operatio
         let priv_key2 = PrivateKey::new(&mut rng, bits).expect("failed to generate a key");
 
         std::fs::create_dir_all(cert_dir).unwrap();
-        std::fs::write(
-            cert_dir.join(private_key_file_name1),
-            priv_key1.to_pkcs1_pem(LineEnding::default()).unwrap(),
+        write_private_key(
+            &cert_dir.join(private_key_file_name1),
+            &priv_key1.to_pkcs1_pem(LineEnding::default()).unwrap(),
         )
         .map_err(|e| OperationOutcomeError::fatal(IssueType::exception(), e.to_string()))?;
-        std::fs::write(
-            cert_dir.join(private_key_file_name2),
-            priv_key2.to_pkcs1_pem(LineEnding::default()).unwrap(),
+        write_private_key(
+            &cert_dir.join(private_key_file_name2),
+            &priv_key2.to_pkcs1_pem(LineEnding::default()).unwrap(),
         )
         .map_err(|e| OperationOutcomeError::fatal(IssueType::exception(), e.to_string()))?;
     }
+
+    #[cfg(unix)]
+    private_key_files
+        .iter()
+        .for_each(|key| restrict_to_owner(key.path()));
 
     Ok(())
 }
