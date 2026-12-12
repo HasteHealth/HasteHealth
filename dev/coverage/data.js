@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797105608216,
+  "lastUpdate": 1797107823988,
   "repoUrl": "https://github.com/HasteHealth/HasteHealth",
   "entries": {
     "Coverage": [
@@ -2130,6 +2130,36 @@ window.BENCHMARK_DATA = {
             "value": 50.1,
             "unit": "%",
             "extra": "39887 of 79677 lines"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "ralph@haste.health",
+            "name": "RP",
+            "username": "confused-moniker"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "6f6b9a9edb991bc74b54196d8c3380843ad04058",
+          "message": "Update as create: a new resource's id is a FHIR id (#1663)",
+          "timestamp": "2026-12-12T14:24:22-06:00",
+          "tree_id": "d416a6a3c982b127cc7e13d4bed608ac13005e66",
+          "url": "https://github.com/HasteHealth/HasteHealth/commit/6f6b9a9edb991bc74b54196d8c3380843ad04058"
+        },
+        "date": 1797107822255,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "Unit test line coverage",
+            "value": 50.1,
+            "unit": "%",
+            "extra": "39937 of 79746 lines"
           }
         ]
       }
