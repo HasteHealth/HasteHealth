@@ -1,8 +1,10 @@
 /// Reference of conversions found here <https://www.hl7.org/fhir/R4/search.html#table>
+use haste_fhir_model::AnyResourceType;
+use haste_fhir_model::r4::generated::resources::ResourceType;
 use haste_fhir_model::r4::{
     datetime::{Date, DateTime, Instant},
     generated::{
-        resources::{ResourceType, ResourceTypeError},
+        resources::ResourceTypeError,
         terminology::SearchParamType,
         types::{
             Address, Age, CodeableConcept, Coding, ContactPoint, Duration, FHIRBoolean,
@@ -1059,7 +1061,7 @@ fn index_reference(value: &dyn MetaValue) -> Result<Vec<ReferenceIndex>, Inserta
         // An embedded resource, as Bundle `composition` and `message` select
         // (`Bundle.entry[0].resource`), is indexed as its own type and id.
         fhir_type => {
-            let resource_type = ResourceType::try_from(fhir_type)
+            let resource_type = AnyResourceType::try_from(fhir_type)
                 .map_err(|_| InsertableIndexError::FailedDowncast(fhir_type.to_string()))?;
             let id = value
                 .get_field("id")

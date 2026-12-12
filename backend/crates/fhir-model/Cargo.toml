@@ -43,3 +43,7 @@ harness = false
 [[bench]]
 name = "reflect_bench"
 harness = false
+
+[[bench]]
+name = "release_bench"
+harness = false

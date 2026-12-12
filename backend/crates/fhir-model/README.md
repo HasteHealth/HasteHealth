@@ -52,7 +52,7 @@ Deserialization validates as it parses. Unknown fields, malformed `_field` exten
 | `shared::generated`          | The `types` and `terminology` every FHIR version defines the same way: the primitives, `Coding`, `Reference`, `Meta` and the like. `r4::generated` re-exports them     |
 | `datetime`                   | `Date`, `DateTime`, `Instant` and `Time` that keep FHIR's partial precision (`Year`, `YearMonth`, `YearMonthDay`, full ISO 8601), their parsers, and chrono conversion |
 | `conversion`                 | Downcasts from a `MetaValue` to `bool`, `String`, `f64` or a datetime string, and the sets of FHIR type names each one covers                                          |
-| `sqlx`                       | `FHIRJson<T>` and `FHIRJsonRef<T>`, which read and write any model type as a PostgreSQL `jsonb` column, and `ResourceType` as a column type (feature `sqlx`)           |
+| `sqlx`                       | `FHIRJson<T>` and `FHIRJsonRef<T>`, which read and write any model type as a PostgreSQL `jsonb` column, and `ResourceType` and `AnyResourceType` as column types (feature `sqlx`)         |
 | `strategies`                 | `proptest` generators for FHIR primitives (feature `testing`)                                                                                                          |
 
 The last five are the same in every FHIR version. The four hand-written ones are also re-exported under `r4::`, where they used to live.

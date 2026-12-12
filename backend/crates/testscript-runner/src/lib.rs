@@ -18,14 +18,15 @@ use haste_fhir_client::{
     },
     url::ParsedParameters,
 };
+use haste_fhir_model::AnyResourceType;
 use haste_fhir_model::r4::generated::{
     resources::{
-        Resource, ResourceType, TestReport, TestReportSetup, TestReportSetupAction,
-        TestReportSetupActionAssert, TestReportSetupActionOperation, TestReportTeardown,
-        TestReportTeardownAction, TestReportTest, TestReportTestAction, TestScript,
-        TestScriptFixture, TestScriptSetup, TestScriptSetupAction, TestScriptSetupActionAssert,
-        TestScriptSetupActionOperation, TestScriptTeardown, TestScriptTeardownAction,
-        TestScriptTest, TestScriptTestAction, TestScriptVariable,
+        Resource, TestReport, TestReportSetup, TestReportSetupAction, TestReportSetupActionAssert,
+        TestReportSetupActionOperation, TestReportTeardown, TestReportTeardownAction,
+        TestReportTest, TestReportTestAction, TestScript, TestScriptFixture, TestScriptSetup,
+        TestScriptSetupAction, TestScriptSetupActionAssert, TestScriptSetupActionOperation,
+        TestScriptTeardown, TestScriptTeardownAction, TestScriptTest, TestScriptTestAction,
+        TestScriptVariable,
     },
     terminology::{
         AssertDirectionCodes, AssertOperatorCodes, BoundCode, BundleType, IssueType,
@@ -103,7 +104,7 @@ struct TestState {
 /// visible every earlier one is too.
 #[derive(Debug, Clone)]
 struct IndexedWrite {
-    resource_type: ResourceType,
+    resource_type: AnyResourceType,
     id: String,
     /// The version search should return; `None` for a delete, which search
     /// should no longer return at all.
@@ -269,16 +270,16 @@ fn derive_resource_type(
     operation: &TestScriptSetupActionOperation,
     target: Option<&dyn MetaValue>,
     path: &str,
-) -> Result<ResourceType, TestScriptError> {
+) -> Result<AnyResourceType, TestScriptError> {
     if let Some(operation_resource_type) = operation.resource.as_ref() {
         let string_type = operation_resource_type.as_str();
-        ResourceType::try_from(string_type.unwrap_or_default()).map_err(|_| {
+        AnyResourceType::try_from(string_type.unwrap_or_default()).map_err(|_| {
             TestScriptError::ExecutionError(format!(
                 "Unsupported resource type '{operation_resource_type:?}' for operation at '{path}'."
             ))
         })
     } else if let Some(target) = target {
-        ResourceType::try_from(target.fhir_type()).map_err(|_| {
+        AnyResourceType::try_from(target.fhir_type()).map_err(|_| {
             TestScriptError::ExecutionError(format!(
                 "Unsupported resource type '{}' for operation at '{path}'.",
                 target.fhir_type()
@@ -1121,7 +1122,7 @@ fn indexed_write(response: &FHIRResponse) -> Option<IndexedWrite> {
 fn resource_write(resource: &Resource, deleted: bool) -> Option<IndexedWrite> {
     let json = serde_json::to_value(resource).ok()?;
     Some(IndexedWrite {
-        resource_type: ResourceType::try_from(json.get("resourceType")?.as_str()?).ok()?,
+        resource_type: AnyResourceType::try_from(json.get("resourceType")?.as_str()?).ok()?,
         id: json.get("id")?.as_str()?.to_string(),
         version_id: if deleted {
             None
@@ -2106,7 +2107,7 @@ async fn setup_fixtures<CTX: Clone + WithRequestHeaders, Client: FHIRHttpExchang
                 let Some(remote_resource) = client
                     .read(
                         ctx.clone(),
-                        ResourceType::try_from(resource_type).map_err(|_| {
+                        AnyResourceType::try_from(resource_type).map_err(|_| {
                             OperationOutcomeError::error(
                                 IssueType::invalid(),
                                 format!(
@@ -2563,7 +2564,7 @@ mod tests {
             resource: patient("p1", "v1"),
         });
         let write = indexed_write(&created).expect("a create is a write");
-        assert_eq!(write.resource_type, ResourceType::Patient);
+        assert_eq!(write.resource_type, AnyResourceType::Patient);
         assert_eq!(write.id, "p1");
         assert_eq!(write.version_id.as_deref(), Some("v1"));
 
@@ -2608,13 +2609,13 @@ mod tests {
     #[test]
     fn only_index_backed_requests_wait() {
         let search = FHIRRequest::Search(SearchRequest::Type(FHIRSearchTypeRequest {
-            resource_type: ResourceType::Patient,
+            resource_type: AnyResourceType::Patient,
             parameters: ParsedParameters::try_from("_tag=x").unwrap(),
         }));
         assert!(reads_search_index(&search));
 
         let read = FHIRRequest::Read(FHIRReadRequest {
-            resource_type: ResourceType::Patient,
+            resource_type: AnyResourceType::Patient,
             id: "p1".to_string(),
         });
         assert!(!reads_search_index(&read), "a read goes to the repository");

@@ -1,5 +1,6 @@
 use haste_fhir_client::FHIRClient;
-use haste_fhir_model::r4::generated::resources::{AccessPolicyV3, Resource, ResourceType};
+use haste_fhir_model::AnyResourceType;
+use haste_fhir_model::r4::generated::resources::{AccessPolicyV3, Resource};
 use haste_fhir_operation_error::OperationOutcomeError;
 use std::sync::Arc;
 use v3::Decision;
@@ -65,7 +66,10 @@ pub async fn evaluate_search<
     context: context::PolicyContext<CTX, Client>,
     principal: &v3::Principal,
     policies: &'p AssignedPolicies,
-) -> (v3::Evaluation<'p>, Option<Vec<(ResourceType, v3::Visible)>>) {
+) -> (
+    v3::Evaluation<'p>,
+    Option<Vec<(AnyResourceType, v3::Visible)>>,
+) {
     let mut granting = Vec::new();
     let evaluation = decide(&context, principal, policies, None, Some(&mut granting)).await;
     if evaluation.0 != Decision::Permit {

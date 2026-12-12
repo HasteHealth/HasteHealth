@@ -29,7 +29,8 @@ use haste_fhir_client::{
     request::{FHIRSearchTypeRequest, SearchRequest},
     url::{Parameter, ParsedParameter, ParsedParameters},
 };
-use haste_fhir_model::r4::generated::resources::{Resource, ResourceType};
+use haste_fhir_model::r4::generated::resources::Resource;
+use haste_fhir_model::{AnyResourceType, Release};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_search::{
     ResolvedParameter, SearchEngine, SearchOptions, SearchParameterResolve, indexing_conversion,
@@ -87,13 +88,13 @@ struct IncludeDirective {
 /// A reference to resolve: a type and an id within this project.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 struct IncludeTarget {
-    resource_type: ResourceType,
+    resource_type: AnyResourceType,
     id: String,
 }
 
 /// Expressions per (directive index, source type). `:iterate` hops repeat the
 /// same lookups, so each pair is resolved once per search.
-type ExpressionCache = HashMap<(usize, ResourceType), Vec<String>>;
+type ExpressionCache = HashMap<(usize, AnyResourceType), Vec<String>>;
 
 /// Everything the `_include` and `_revinclude` parameters add to one page of
 /// matches.
@@ -119,7 +120,7 @@ pub async fn resolve<B: Backend>(
         .iter()
         .filter_map(|m| {
             Some(IncludeTarget {
-                resource_type: m.resource_type(),
+                resource_type: AnyResourceType::from(m.resource_type()),
                 id: m.id().clone()?,
             })
         })
@@ -237,6 +238,7 @@ async fn collect_targets<B: Backend>(
     room: usize,
 ) -> Result<Vec<IncludeTarget>, OperationOutcomeError> {
     let mut targets = Vec::new();
+    let release = ctx.fhir_version.release();
 
     for (index, directive) in directives.iter().enumerate() {
         if iterate_only && !directive.iterate {
@@ -244,7 +246,7 @@ async fn collect_targets<B: Backend>(
         }
 
         for resource in frontier {
-            let resource_type = resource.resource_type();
+            let resource_type = AnyResourceType::from(resource.resource_type());
             if directive.source_type != WILDCARD && resource_type.as_ref() != directive.source_type
             {
                 continue;
@@ -258,7 +260,16 @@ async fn collect_targets<B: Backend>(
                 }
             };
             for expression in expressions {
-                collect_from(resource, expression, directive, &mut targets, emitted, room).await;
+                collect_from(
+                    release,
+                    resource,
+                    expression,
+                    directive,
+                    &mut targets,
+                    emitted,
+                    room,
+                )
+                .await;
             }
         }
     }
@@ -269,6 +280,7 @@ async fn collect_targets<B: Backend>(
 /// Evaluates `expression` on `resource` and pushes each reference that passes
 /// `directive`'s target type and is not yet emitted, while `targets` has room.
 async fn collect_from(
+    release: Release,
     resource: &Resource,
     expression: &str,
     directive: &IncludeDirective,
@@ -303,8 +315,8 @@ async fn collect_from(
             {
                 continue;
             }
-            // A type this server does not store cannot be read.
-            let Ok(resource_type) = ResourceType::try_from(resource_type) else {
+            // A type the project's FHIR version lacks cannot be read.
+            let Ok(resource_type) = AnyResourceType::parse(release, resource_type) else {
                 continue;
             };
 
@@ -324,7 +336,7 @@ async fn collect_from(
 async fn directive_expressions<B: Backend>(
     ctx: &ServerCTX<B>,
     directive: &IncludeDirective,
-    resource_type: &ResourceType,
+    resource_type: &AnyResourceType,
 ) -> Result<Vec<String>, OperationOutcomeError> {
     if directive.parameter != WILDCARD {
         let expression = reference_parameter(ctx, directive).await?;
@@ -353,8 +365,9 @@ async fn directive_expressions<B: Backend>(
 async fn reference_parameter<B: Backend>(
     ctx: &ServerCTX<B>,
     directive: &IncludeDirective,
-) -> Result<Option<(ResourceType, String)>, OperationOutcomeError> {
-    let parameter = match ResourceType::try_from(directive.source_type.as_str()) {
+) -> Result<Option<(AnyResourceType, String)>, OperationOutcomeError> {
+    let parameter = match AnyResourceType::parse(ctx.fhir_version.release(), &directive.source_type)
+    {
         Ok(resource_type) => R4_SEARCH_PARAMETERS_INDEX
             .by_name(
                 &ctx.tenant,
@@ -395,7 +408,7 @@ fn reference_expression(parameter: &ResolvedParameter) -> Option<String> {
 async fn referring_type<B: Backend>(
     ctx: &ServerCTX<B>,
     directive: &IncludeDirective,
-) -> Result<Option<ResourceType>, OperationOutcomeError> {
+) -> Result<Option<AnyResourceType>, OperationOutcomeError> {
     if directive.source_type == WILDCARD || directive.parameter == WILDCARD {
         tracing::debug!(
             "_revinclude does not follow wildcards: '{}:{}'",
@@ -553,7 +566,7 @@ async fn read_targets<B: Backend>(
     ctx: &ServerCTX<B>,
     targets: &[IncludeTarget],
 ) -> Vec<Resource> {
-    let keys: Vec<(ResourceType, ResourceId)> = targets
+    let keys: Vec<(AnyResourceType, ResourceId)> = targets
         .iter()
         .filter(|target| !rows::hidden(&ctx.rows, target.resource_type))
         .map(|target| (target.resource_type, ResourceId::new(target.id.clone())))

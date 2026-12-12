@@ -29,8 +29,9 @@ use haste_fhir_client::{
     FHIRClient,
     request::{FHIRReadRequest, FHIRRequest, FHIRResponse},
 };
+use haste_fhir_model::AnyResourceType;
 use haste_fhir_model::r4::generated::{
-    resources::{ClientApplication, Resource, ResourceType},
+    resources::{ClientApplication, Resource},
     terminology::{BoundCode, ClientapplicationGrantType},
     types::FHIRUrl,
 };
@@ -396,6 +397,20 @@ async fn create_token_response<Repo: Repository>(
         )
     })?
     .fhir_version;
+
+    // A scope names a resource type of any FHIR version. One the project's
+    // version does not define is refused like a type that does not exist.
+    if args
+        .scopes
+        .resource_type_not_in(project_fhir_version.release())
+        .is_some()
+    {
+        return Err(OIDCError::new(
+            OIDCErrorCode::InvalidScope,
+            Some("Invalid scope requested.".to_string()),
+            None,
+        ));
+    }
 
     let issued_at = chrono::Utc::now().timestamp() as usize;
 
@@ -976,7 +991,7 @@ async fn membership_link<
                 state.rate_limit.clone(),
             )),
             FHIRRequest::Read(FHIRReadRequest {
-                resource_type: ResourceType::Membership,
+                resource_type: AnyResourceType::Membership,
                 id: membership_id.to_string(),
             }),
         )

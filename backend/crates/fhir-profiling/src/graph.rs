@@ -17,10 +17,8 @@ use std::{
 };
 
 use haste_fhir_client::canonical_resolver::CanonicalResolver;
-use haste_fhir_model::r4::generated::{
-    resources::{Resource, ResourceType},
-    terminology::IssueType,
-};
+use haste_fhir_model::AnyResourceType;
+use haste_fhir_model::r4::generated::{resources::Resource, terminology::IssueType};
 use haste_fhir_operation_error::OperationOutcomeError;
 
 use crate::{
@@ -270,7 +268,7 @@ async fn link(
     sources: &mut Vec<Weak<Resource>>,
 ) -> Result<Link, OperationOutcomeError> {
     let Some(resource) = resolver
-        .resolve(ResourceType::StructureDefinition, canonical)
+        .resolve(AnyResourceType::StructureDefinition, canonical)
         .await?
     else {
         return Ok(Link::Missing(canonical.to_string()));
@@ -441,7 +439,7 @@ async fn binding_codes(
     let Some(url) = binding.value_set.as_deref().filter(|_| binding.required) else {
         return Ok(BindingCodes::Codes(Arc::new(ValueSetCodes::default())));
     };
-    let codes = match resolver.resolve(ResourceType::ValueSet, url).await? {
+    let codes = match resolver.resolve(AnyResourceType::ValueSet, url).await? {
         None => None,
         Some(resource) => {
             let entry = if let Some(entry) = VALUE_SETS.get(&resource, always) {

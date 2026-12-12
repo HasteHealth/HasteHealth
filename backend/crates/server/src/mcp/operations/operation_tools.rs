@@ -14,8 +14,9 @@ use crate::{
     },
 };
 use haste_fhir_client::FHIRClient;
+use haste_fhir_model::AnyResourceType;
 use haste_fhir_model::r4::generated::resources::{
-    OperationDefinition, OperationDefinitionParameter, Resource, ResourceType,
+    OperationDefinition, OperationDefinitionParameter, Resource,
 };
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_operation_executor::has_custom_code;
@@ -57,14 +58,14 @@ impl OperationTool {
     }
 
     /// Resource types this operation is defined against.
-    pub fn resource_types(&self) -> Vec<ResourceType> {
+    pub fn resource_types(&self) -> Vec<AnyResourceType> {
         self.definition
             .resource
             .as_deref()
             .unwrap_or_default()
             .iter()
             .filter_map(|r| r.as_str())
-            .filter_map(|r| ResourceType::try_from(r).ok())
+            .filter_map(|r| AnyResourceType::try_from(r).ok())
             .collect()
     }
 
@@ -337,7 +338,7 @@ pub async fn discover_operations<
         .client
         .search_type(
             ctx.clone(),
-            ResourceType::OperationDefinition,
+            AnyResourceType::OperationDefinition,
             // Operation codes are unique per project; pull the full set so the
             // tool list reflects everything the caller can actually invoke.
             vec![("_count".to_string(), vec!["1000".to_string()])].into(),

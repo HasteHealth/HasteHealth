@@ -4,7 +4,8 @@ use haste_fhir_client::{
     request::SearchRequest,
     url::{Parameter, ParsedParameter, ParsedParameters},
 };
-use haste_fhir_model::r4::generated::{resources::ResourceType, terminology::IssueType};
+use haste_fhir_model::AnyResourceType;
+use haste_fhir_model::r4::generated::terminology::IssueType;
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_jwt::{ProjectId, TenantId};
 use sqlx::{AssertSqlSafe, Pool, Postgres, Row, postgres::PgRow};
@@ -85,7 +86,7 @@ struct SearchScope<'a, ParameterResolver> {
     schema: Option<&'a ResourceTypeSchema>,
     tenant: &'a TenantId,
     project: &'a ProjectId,
-    resource_type: Option<&'a ResourceType>,
+    resource_type: Option<&'a AnyResourceType>,
     /// Refuse a parameter without an expression, which nothing is indexed for.
     /// A search lets one match nothing; a filter checked before it is kept
     /// must not.
@@ -229,7 +230,7 @@ async fn search_total(
     }
 }
 
-fn request_parts(request: &SearchRequest) -> (Option<&ResourceType>, &ParsedParameters) {
+fn request_parts(request: &SearchRequest) -> (Option<&AnyResourceType>, &ParsedParameters) {
     match request {
         SearchRequest::Type(r) => (Some(&r.resource_type), &r.parameters),
         SearchRequest::System(r) => (None, &r.parameters),
@@ -263,7 +264,7 @@ fn refine_estimate(estimate: i64, returned: usize, offset: u64, limit: u64) -> i
 
 async fn resolve_parameter<ParameterResolver: SearchParameterResolve>(
     scope: &SearchScope<'_, ParameterResolver>,
-    resource_type: Option<&ResourceType>,
+    resource_type: Option<&AnyResourceType>,
     name: &str,
 ) -> Result<ResolvedParameter, OperationOutcomeError> {
     let parameter = scope
@@ -290,7 +291,7 @@ pub(super) async fn plan_filter<ParameterResolver: SearchParameterResolve>(
     registry: &SchemaRegistry,
     tenant: &TenantId,
     project: &ProjectId,
-    resource_type: &ResourceType,
+    resource_type: &AnyResourceType,
     filter: &AnyOf,
 ) -> Result<SqlClause, OperationOutcomeError> {
     let scope = SearchScope {
@@ -355,7 +356,7 @@ async fn list_clause<ParameterResolver: SearchParameterResolve>(
         });
     }
 
-    let item = resolve_parameter(scope, Some(&ResourceType::List), "item").await?;
+    let item = resolve_parameter(scope, Some(&AnyResourceType::List), "item").await?;
     let list_row = ClauseRow {
         anchor: Cow::Borrowed("l"),
         type_table: None,
@@ -394,7 +395,7 @@ async fn list_clause<ParameterResolver: SearchParameterResolve>(
 }
 
 /// `sr.resource_type IN (...)`; empty (`_type=`) is `FALSE`.
-fn type_clause(types: &[ResourceType]) -> SqlClause {
+fn type_clause(types: &[AnyResourceType]) -> SqlClause {
     if types.is_empty() {
         return SqlClause {
             sql: "FALSE".to_string(),
@@ -735,7 +736,7 @@ fn build_final_query(
     registry: &SchemaRegistry,
     tenant: &TenantId,
     project: &ProjectId,
-    resource_type: Option<&ResourceType>,
+    resource_type: Option<&AnyResourceType>,
     schema: Option<&ResourceTypeSchema>,
     state: &QueryState,
 ) -> FinalQuery {
@@ -1059,7 +1060,7 @@ mod tests {
             schema: registry.schemas.get("Observation"),
             tenant: &tenant,
             project: &project,
-            resource_type: Some(&ResourceType::Observation),
+            resource_type: Some(&AnyResourceType::Observation),
             indexed_only: false,
         };
 
@@ -1182,7 +1183,7 @@ mod tests {
                 &registry,
                 &TenantId::new("t".to_string()).unwrap(),
                 &ProjectId::new("p".to_string()).unwrap(),
-                Some(&ResourceType::Patient),
+                Some(&AnyResourceType::Patient),
                 Some(patient),
                 &state,
             );
@@ -1204,7 +1205,7 @@ mod tests {
 
     #[test]
     fn type_clause_binds_each_type() {
-        let clause = type_clause(&[ResourceType::Patient, ResourceType::Observation]);
+        let clause = type_clause(&[AnyResourceType::Patient, AnyResourceType::Observation]);
         assert_eq!(clause.sql, "sr.resource_type IN ($1, $2)");
         assert_eq!(clause.params.len(), 2);
         assert_eq!(type_clause(&[]).sql, "FALSE");
@@ -1263,7 +1264,7 @@ mod tests {
     /// `query` planned as a filter on `resource_type`, over the system's own
     /// search parameters.
     async fn plan(
-        resource_type: ResourceType,
+        resource_type: AnyResourceType,
         query: &str,
     ) -> Result<SqlClause, OperationOutcomeError> {
         plan_filter(
@@ -1277,7 +1278,7 @@ mod tests {
         .await
     }
 
-    async fn planned(resource_type: ResourceType, query: &str) -> SqlClause {
+    async fn planned(resource_type: AnyResourceType, query: &str) -> SqlClause {
         plan(resource_type, query)
             .await
             .unwrap_or_else(|error| panic!("{query} plans: {error}"))
@@ -1288,7 +1289,7 @@ mod tests {
         // A chain is a correlated EXISTS on the referenced row's type table;
         // :not excludes the rows holding the token.
         let restricted = planned(
-            ResourceType::Observation,
+            AnyResourceType::Observation,
             "patient:Patient.organization=Organization/o-1&_security:not=R",
         )
         .await;
@@ -1312,7 +1313,7 @@ mod tests {
             restricted.params.len()
         );
 
-        let encounters = planned(ResourceType::Encounter, "participant=Practitioner/p-1").await;
+        let encounters = planned(AnyResourceType::Encounter, "participant=Practitioner/p-1").await;
         assert_eq!(
             encounters.sql,
             "(EXISTS (SELECT 1 FROM r4_param_reference_idx v WHERE v.res_key = sr.res_key \
@@ -1320,11 +1321,11 @@ mod tests {
         );
 
         // Several values are one array bind.
-        let members = planned(ResourceType::Patient, "_id=a,b").await;
+        let members = planned(AnyResourceType::Patient, "_id=a,b").await;
         assert_eq!(members.sql, r#"((sr."resource_id" = ANY($1::text[])))"#);
         assert_eq!(members.params.len(), 1);
 
-        let listed = planned(ResourceType::Patient, "_list=l-1").await;
+        let listed = planned(AnyResourceType::Patient, "_list=l-1").await;
         assert!(
             listed
                 .sql
@@ -1336,26 +1337,35 @@ mod tests {
     async fn a_filter_the_planner_cannot_index_is_refused() {
         for (resource_type, query) in [
             // Not a parameter of the type.
-            (ResourceType::Patient, "nope=1"),
+            (AnyResourceType::Patient, "nope=1"),
             // No expression, so nothing is indexed.
-            (ResourceType::Patient, "_text=x"),
-            (ResourceType::Patient, "_content=x"),
+            (AnyResourceType::Patient, "_text=x"),
+            (AnyResourceType::Patient, "_content=x"),
             // Modifiers the planner does not search.
-            (ResourceType::Observation, "code:in=http://example.org/vs"),
-            (ResourceType::Observation, "code:below=http://loinc.org|1"),
-            (ResourceType::Patient, "name:text=x"),
-            (ResourceType::Patient, "general-practitioner:identifier=x|1"),
-            // Chains over a non-reference, or past the depth limit.
-            (ResourceType::Patient, "name.family=x"),
             (
-                ResourceType::Observation,
+                AnyResourceType::Observation,
+                "code:in=http://example.org/vs",
+            ),
+            (
+                AnyResourceType::Observation,
+                "code:below=http://loinc.org|1",
+            ),
+            (AnyResourceType::Patient, "name:text=x"),
+            (
+                AnyResourceType::Patient,
+                "general-practitioner:identifier=x|1",
+            ),
+            // Chains over a non-reference, or past the depth limit.
+            (AnyResourceType::Patient, "name.family=x"),
+            (
+                AnyResourceType::Observation,
                 "subject:Patient.organization.partof.partof.name=x",
             ),
             // Types with no table.
-            (ResourceType::Location, "near=1|2|3|km"),
-            (ResourceType::Observation, "code-value-quantity=x$1"),
+            (AnyResourceType::Location, "near=1|2|3|km"),
+            (AnyResourceType::Observation, "code-value-quantity=x$1"),
             // A value the planner cannot read.
-            (ResourceType::Patient, "_list=$current-allergies"),
+            (AnyResourceType::Patient, "_list=$current-allergies"),
         ] {
             assert!(
                 plan(resource_type, query).await.is_err(),
@@ -1373,11 +1383,11 @@ mod tests {
             schema: registry.schemas.get("Patient"),
             tenant: &TenantId::System,
             project: &ProjectId::System,
-            resource_type: Some(&ResourceType::Patient),
+            resource_type: Some(&AnyResourceType::Patient),
             indexed_only: false,
         };
         assert!(
-            resolve_parameter(&scope, Some(&ResourceType::Patient), "_text")
+            resolve_parameter(&scope, Some(&AnyResourceType::Patient), "_text")
                 .await
                 .is_ok()
         );
@@ -1385,7 +1395,7 @@ mod tests {
 
     /// The scope of a search of `resource_type`, or of every type.
     fn scope(
-        resource_type: Option<&ResourceType>,
+        resource_type: Option<&AnyResourceType>,
     ) -> SearchScope<'_, crate::memory::SearchParametersIndex> {
         SearchScope {
             parameter_resolver: &crate::memory::R4_SEARCH_PARAMETERS_INDEX,
@@ -1405,7 +1415,7 @@ mod tests {
     /// The sort a search of Observations has after its `_sort` parameters, each a
     /// list of keys.
     async fn sorted_by(sorts: &[&[&str]]) -> Result<Vec<(String, &'static str)>, String> {
-        let observation = ResourceType::Observation;
+        let observation = AnyResourceType::Observation;
         let scope = scope(Some(&observation));
         let mut state = QueryState {
             max_count: 20,
@@ -1482,7 +1492,7 @@ mod tests {
     /// Patient A's Observations, not patient B's.
     fn a_not_b() -> Rows {
         Rows {
-            resource_type: ResourceType::Observation,
+            resource_type: AnyResourceType::Observation,
             permit: Some(filter("patient=Patient/A")),
             deny: filter("patient=Patient/B"),
         }
@@ -1505,7 +1515,7 @@ mod tests {
 
     #[tokio::test]
     async fn a_search_of_the_type_gets_its_rows_in_the_query() {
-        let observations = ResourceType::Observation;
+        let observations = AnyResourceType::Observation;
         let clauses = rows_clauses(&scope(Some(&observations)), &a_not_b())
             .await
             .unwrap();
@@ -1562,7 +1572,7 @@ mod tests {
 
         // One whose clauses read only the shared rows joins no type table.
         let tagged = Rows {
-            resource_type: ResourceType::Observation,
+            resource_type: AnyResourceType::Observation,
             permit: Some(filter("_tag=a")),
             deny: AnyOf(vec![]),
         };
@@ -1576,7 +1586,7 @@ mod tests {
     /// on it would hide nothing. A chain, which this backend follows, is applied.
     #[tokio::test]
     async fn a_constraint_is_applied_as_strictly_as_it_was_checked() {
-        let observations = ResourceType::Observation;
+        let observations = AnyResourceType::Observation;
         let options = |deny: &str| SearchOptions {
             rows: vec![Rows {
                 deny: filter(deny),
@@ -1603,7 +1613,7 @@ mod tests {
     #[tokio::test]
     async fn a_large_set_of_values_is_one_array_bind_per_type() {
         let mixed = planned(
-            ResourceType::Observation,
+            AnyResourceType::Observation,
             "subject=Patient/a,Patient/b,Group/g,c,d",
         )
         .await;
@@ -1620,12 +1630,12 @@ mod tests {
             .map(|n| format!("Patient/p-{n}"))
             .collect::<Vec<_>>()
             .join(",");
-        let large = planned(ResourceType::Observation, &format!("subject={patients}")).await;
+        let large = planned(AnyResourceType::Observation, &format!("subject={patients}")).await;
         assert!(large.params.len() <= 4, "{} binds", large.params.len());
         assert_eq!(highest_placeholder(&large.sql), large.params.len());
 
         let codes = planned(
-            ResourceType::Observation,
+            AnyResourceType::Observation,
             "code=http://loinc.org|1,http://loinc.org|2,http://snomed.info/sct|3,4",
         )
         .await;
@@ -1654,7 +1664,7 @@ mod tests {
                 &registry,
                 &TenantId::new("t".to_string()).unwrap(),
                 &ProjectId::new("p".to_string()).unwrap(),
-                Some(&ResourceType::Patient),
+                Some(&AnyResourceType::Patient),
                 Some(patient),
                 &state,
             )

@@ -10,7 +10,7 @@
 //! [`SMARTScopeAccessMiddleware`]: crate::fhir_client::middleware::auth_z::scope_check::SMARTScopeAccessMiddleware
 
 use crate::mcp::operations::operation_tools::OperationTool;
-use haste_fhir_model::r4::generated::resources::ResourceType;
+use haste_fhir_model::AnyResourceType;
 use haste_jwt::scopes::{
     Scope, Scopes, SmartResourceScopeLevel, SmartResourceScopePermission, SmartResourceScopeUser,
     SmartScope,
@@ -24,7 +24,7 @@ use haste_jwt::scopes::{
 pub fn allows(
     scopes: &Scopes,
     permission: &SmartResourceScopePermission,
-    resource_type: Option<&ResourceType>,
+    resource_type: Option<&AnyResourceType>,
 ) -> bool {
     scopes.0.iter().any(|scope| {
         let Scope::SMART(SmartScope::Resource(resource_scope)) = scope else {

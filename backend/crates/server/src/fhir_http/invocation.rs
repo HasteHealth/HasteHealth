@@ -16,17 +16,22 @@ use haste_fhir_client::request::{
     FHIRInvokeInstanceRequest, FHIRInvokeSystemRequest, FHIRInvokeTypeRequest, FHIRRequest,
     InvocationRequest, Operation,
 };
+use haste_fhir_model::AnyResourceType;
 use haste_fhir_model::r4::generated::{
-    resources::{OperationDefinition, Parameters, ResourceType},
+    resources::{OperationDefinition, Parameters},
     terminology::{BoundCode, IssueType, OperationParameterUse},
 };
 use haste_fhir_operation_error::OperationOutcomeError;
+use haste_repository::types::SupportedFHIRVersions;
 use serde_json::{Map, Number, Value, json};
 use std::sync::Arc;
 
 /// The operation `url_chunks` invokes, without its parameters, or `None` if
 /// they name no operation.
-pub fn target(url_chunks: &[String]) -> Result<Option<InvocationRequest>, FHIRRequestParsingError> {
+pub fn target(
+    fhir_version: &SupportedFHIRVersions,
+    url_chunks: &[String],
+) -> Result<Option<InvocationRequest>, FHIRRequestParsingError> {
     let parameters = Parameters::default();
     Ok(Some(match url_chunks {
         [operation] if operation.starts_with('$') => {
@@ -37,14 +42,14 @@ pub fn target(url_chunks: &[String]) -> Result<Option<InvocationRequest>, FHIRRe
         }
         [resource_type, operation] if operation.starts_with('$') => {
             InvocationRequest::Type(FHIRInvokeTypeRequest {
-                resource_type: ResourceType::try_from(resource_type.as_str())?,
+                resource_type: AnyResourceType::parse(fhir_version.release(), resource_type)?,
                 operation: Operation::new(operation),
                 parameters,
             })
         }
         [resource_type, id, operation] if operation.starts_with('$') => {
             InvocationRequest::Instance(FHIRInvokeInstanceRequest {
-                resource_type: ResourceType::try_from(resource_type.as_str())?,
+                resource_type: AnyResourceType::parse(fhir_version.release(), resource_type)?,
                 id: id.clone(),
                 operation: Operation::new(operation),
                 parameters,

@@ -21,8 +21,9 @@ use haste_fhir_client::request::{
     SearchRequest, SearchResponse, UpdateRequest,
 };
 use haste_fhir_client::url::{Parameter, ParsedParameter, ParsedParameters};
+use haste_fhir_model::AnyResourceType;
 use haste_fhir_model::r4::generated::{
-    resources::{BundleEntry, BundleEntrySearch, OperationDefinition, Resource, ResourceType},
+    resources::{BundleEntry, BundleEntrySearch, OperationDefinition, Resource},
     terminology::{IssueType, SearchEntryMode},
 };
 use haste_fhir_operation_error::OperationOutcomeError;
@@ -222,7 +223,7 @@ impl<B: Backend> Middleware<B> for OperationDefinitions {
                     // The project's share of the page.
                     let project_search =
                         FHIRRequest::Search(SearchRequest::Type(FHIRSearchTypeRequest {
-                            resource_type: ResourceType::OperationDefinition,
+                            resource_type: AnyResourceType::OperationDefinition,
                             parameters: project_parameters,
                         }));
                     let mut response = next.run(state, ctx, project_search).await?;

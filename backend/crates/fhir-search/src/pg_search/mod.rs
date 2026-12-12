@@ -4,10 +4,8 @@ use std::{
 };
 
 use haste_fhir_client::request::SearchRequest;
-use haste_fhir_model::r4::generated::{
-    resources::{Resource, ResourceType},
-    terminology::IssueType,
-};
+use haste_fhir_model::AnyResourceType;
+use haste_fhir_model::r4::generated::{resources::Resource, terminology::IssueType};
 use haste_fhir_operation_error::{OperationOutcomeError, derive::OperationOutcomeError};
 use haste_fhirpath::FPEngine;
 use haste_jwt::{ProjectId, TenantId};
@@ -279,7 +277,7 @@ impl<SearchParameterResolver: SearchParameterResolve> SearchEngine
         &self,
         tenant: &TenantId,
         project: &ProjectId,
-        resource_type: &ResourceType,
+        resource_type: &AnyResourceType,
         filter: &AnyOf,
     ) -> Result<(), OperationOutcomeError> {
         search::plan_filter(

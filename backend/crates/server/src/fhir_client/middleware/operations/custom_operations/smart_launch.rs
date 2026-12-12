@@ -17,8 +17,9 @@ use crate::{
 };
 use haste_fhir_client::request::InvocationRequest;
 use haste_fhir_generated_ops::generated::HasteHealthSmartLaunch;
+use haste_fhir_model::AnyResourceType;
 use haste_fhir_model::r4::generated::{
-    resources::{Encounter, Resource, ResourceType},
+    resources::{Encounter, Resource},
     terminology::IssueType,
     types::{FHIRString, FHIRUri, Reference},
 };
@@ -50,7 +51,7 @@ fn not_found(message: impl Into<String>) -> OperationOutcomeError {
 /// `resource_type`: `123` for `Patient/123`.
 fn reference_id(
     reference: &Reference,
-    resource_type: ResourceType,
+    resource_type: AnyResourceType,
     parameter: &str,
 ) -> Result<String, OperationOutcomeError> {
     let value = reference
@@ -109,7 +110,7 @@ pub fn smart_launch_op<B: Backend>() -> OperationExecutor<
                 Box::pin(async move {
                     let client_app_id = match &request {
                         InvocationRequest::Instance(instance)
-                            if instance.resource_type == ResourceType::ClientApplication =>
+                            if instance.resource_type == AnyResourceType::ClientApplication =>
                         {
                             instance.id.clone()
                         }
@@ -143,7 +144,7 @@ pub fn smart_launch_op<B: Backend>() -> OperationExecutor<
                         .read_latest(
                             &tenant,
                             &project,
-                            &ResourceType::ClientApplication,
+                            &AnyResourceType::ClientApplication,
                             &ResourceId::new(client_app_id.clone()),
                         )
                         .await?
@@ -168,13 +169,13 @@ pub fn smart_launch_op<B: Backend>() -> OperationExecutor<
                     // Read as the caller, so their scopes and access policies
                     // decide whether they may launch an app for this patient.
                     let patient_id =
-                        reference_id(&input.patient, ResourceType::Patient, "patient")?;
+                        reference_id(&input.patient, AnyResourceType::Patient, "patient")?;
                     if context
                         .ctx
                         .client
                         .read(
                             context.ctx.clone(),
-                            ResourceType::Patient,
+                            AnyResourceType::Patient,
                             patient_id.clone(),
                         )
                         .await?
@@ -187,13 +188,13 @@ pub fn smart_launch_op<B: Backend>() -> OperationExecutor<
                         None => None,
                         Some(reference) => {
                             let encounter_id =
-                                reference_id(reference, ResourceType::Encounter, "encounter")?;
+                                reference_id(reference, AnyResourceType::Encounter, "encounter")?;
                             let Some(Resource::Encounter(encounter)) = context
                                 .ctx
                                 .client
                                 .read(
                                     context.ctx.clone(),
-                                    ResourceType::Encounter,
+                                    AnyResourceType::Encounter,
                                     encounter_id.clone(),
                                 )
                                 .await?

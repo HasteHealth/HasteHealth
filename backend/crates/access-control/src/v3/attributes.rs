@@ -35,10 +35,10 @@ use haste_fhir_client::{
     FHIRClient,
     url::{ParsedParameter, ParsedParameters},
 };
+use haste_fhir_model::AnyResourceType;
+use haste_fhir_model::r4::generated::resources::ResourceType;
 use haste_fhir_model::r4::generated::{
-    resources::{
-        AccessPolicyV3, AccessPolicyV3Attribute, Bundle, BundleEntry, Resource, ResourceType,
-    },
+    resources::{AccessPolicyV3, AccessPolicyV3Attribute, Bundle, BundleEntry, Resource},
     terminology::{
         AccessPolicyAttributeOperationTypes, Accesspolicyv3attributescope, BoundCode, IssueType,
         SearchEntryMode,
@@ -266,12 +266,12 @@ fn no_value(policy: &AccessPolicyV3, attribute: &str, error: &dyn fmt::Display) 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum AttributeQuery {
     Read {
-        resource_type: ResourceType,
+        resource_type: AnyResourceType,
         id: String,
     },
     /// `parameters` as `name=value` pairs, values escaped.
     SearchType {
-        resource_type: ResourceType,
+        resource_type: AnyResourceType,
         parameters: Vec<(String, String)>,
     },
     /// `parameters` as `name=value` pairs, values escaped.
@@ -293,12 +293,12 @@ pub(super) struct Operation<'p> {
 enum Template {
     /// One resource: `Type/id`, or an id of `resource_type`.
     Read {
-        resource_type: Option<ResourceType>,
+        resource_type: Option<AnyResourceType>,
         target: ReadTemplate,
     },
     /// A search of `resource_type`, or of every type when there is none.
     Search {
-        resource_type: Option<ResourceType>,
+        resource_type: Option<AnyResourceType>,
         parameters: SearchTemplate,
     },
 }
@@ -396,7 +396,9 @@ impl Template {
             .as_ref()
             .and_then(|code| code.value.as_deref())
             .map(|name| {
-                ResourceType::try_from(name).map_err(|_| format!("unknown resource type '{name}'"))
+                ResourceType::try_from(name)
+                    .map(AnyResourceType::from)
+                    .map_err(|_| format!("unknown resource type '{name}'"))
             })
             .transpose()?;
         let parameters = operation
@@ -438,9 +440,9 @@ impl Template {
 /// The type a read is of: its operation's `resourceType`, or the one its target names.
 /// When there are both they agree.
 fn read_type(
-    declared: Option<ResourceType>,
-    named: Option<ResourceType>,
-) -> Result<ResourceType, String> {
+    declared: Option<AnyResourceType>,
+    named: Option<AnyResourceType>,
+) -> Result<AnyResourceType, String> {
     match (declared, named) {
         (Some(declared), Some(named)) if declared != named => Err(format!(
             "the read names a {}, not a {}",
@@ -835,7 +837,7 @@ mod tests {
         assert_eq!(
             query,
             Some(AttributeQuery::SearchType {
-                resource_type: ResourceType::CareTeam,
+                resource_type: AnyResourceType::CareTeam,
                 parameters: pairs(&[
                     ("participant", "Practitioner/p-1"),
                     ("status", "active"),
@@ -869,7 +871,7 @@ mod tests {
         };
 
         let expected = Some(AttributeQuery::Read {
-            resource_type: ResourceType::Practitioner,
+            resource_type: AnyResourceType::Practitioner,
             id: "p-1".to_string(),
         });
         assert_eq!(
@@ -894,7 +896,7 @@ mod tests {
         assert_eq!(
             read(Some("User"), "{{%principal.user}}").await.unwrap(),
             Some(AttributeQuery::Read {
-                resource_type: ResourceType::User,
+                resource_type: AnyResourceType::User,
                 id: "user-1".to_string(),
             })
         );
@@ -939,7 +941,7 @@ mod tests {
         assert_eq!(
             of("code={{%loinc}}|1234-5").await.unwrap(),
             Some(AttributeQuery::SearchType {
-                resource_type: ResourceType::Observation,
+                resource_type: AnyResourceType::Observation,
                 parameters: pairs(&[("code", "http://loinc.org|1234-5")]),
             })
         );
@@ -993,7 +995,7 @@ mod tests {
         };
         let (nurse, doctor) = (policy("nurse"), policy("doctor"));
         let read = |id: &str| AttributeQuery::Read {
-            resource_type: ResourceType::CareTeam,
+            resource_type: AnyResourceType::CareTeam,
             id: id.to_string(),
         };
         let asked = std::sync::Mutex::new(Vec::new());

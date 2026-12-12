@@ -9,8 +9,9 @@ use haste_fhir_generated_ops::generated::{
     HasteHealthImplementationguideInstall as Install,
     HasteHealthImplementationguideUninstall as Uninstall,
 };
+use haste_fhir_model::AnyResourceType;
 use haste_fhir_model::r4::generated::{
-    resources::{Parameters, Resource, ResourceType},
+    resources::{Parameters, Resource},
     terminology::IssueType,
     types::{FHIRBase64Binary, FHIRBoolean, FHIRString},
 };
@@ -170,7 +171,7 @@ pub(crate) async fn run(
             let result = fhir_client
                 .invoke_type(
                     (),
-                    ResourceType::ImplementationGuide,
+                    AnyResourceType::ImplementationGuide,
                     "install".to_string(),
                     parameters(input),
                 )
@@ -203,7 +204,7 @@ pub(crate) async fn run(
             let result = fhir_client
                 .invoke_type(
                     (),
-                    ResourceType::ImplementationGuide,
+                    AnyResourceType::ImplementationGuide,
                     "uninstall".to_string(),
                     parameters(input),
                 )
@@ -225,7 +226,7 @@ pub(crate) async fn run(
             let bundle = fhir_client
                 .search_type(
                     (),
-                    ResourceType::ImplementationGuide,
+                    AnyResourceType::ImplementationGuide,
                     ParsedParameters::try_from("_count=1000")?,
                 )
                 .await?;

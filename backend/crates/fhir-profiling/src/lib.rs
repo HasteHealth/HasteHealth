@@ -7,8 +7,9 @@
 //! the same resources. Validating a resource is then a synchronous walk over
 //! the value with no path parsing and no resolver calls.
 use haste_fhir_client::canonical_resolver::CanonicalResolver;
+use haste_fhir_model::AnyResourceType;
 use haste_fhir_model::r4::generated::{
-    resources::{OperationOutcome, Resource, ResourceType, StructureDefinition},
+    resources::{OperationOutcome, Resource, StructureDefinition},
     terminology::{IssueType, TypeDerivationRule},
 };
 use haste_fhir_operation_error::OperationOutcomeError;
@@ -115,7 +116,7 @@ pub async fn validate_profile_by_url(
 ) -> Result<OperationOutcome, OperationOutcomeError> {
     let Some(profile) = args
         .resolver
-        .resolve(ResourceType::StructureDefinition, canonical_url)
+        .resolve(AnyResourceType::StructureDefinition, canonical_url)
         .await?
     else {
         tracing::warn!("Profile with url '{canonical_url}' not found");

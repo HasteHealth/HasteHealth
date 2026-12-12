@@ -12,7 +12,7 @@
 
 pub mod export;
 
-use haste_fhir_model::r4::generated::resources::ResourceType;
+use haste_fhir_model::AnyResourceType;
 use haste_jwt::claims::SubscriptionTier;
 use serde::Serialize;
 
@@ -284,15 +284,18 @@ pub fn limits_for(tier: &SubscriptionTier) -> &'static TierLimits {
 ///
 /// This is the per-type cap only. A tenant is also held to
 /// [`TierLimits::total_resources`] across every type.
-pub fn resource_limit_for(tier: &SubscriptionTier, resource_type: &ResourceType) -> ResourceLimit {
+pub fn resource_limit_for(
+    tier: &SubscriptionTier,
+    resource_type: &AnyResourceType,
+) -> ResourceLimit {
     let limits = limits_for(tier);
 
     match resource_type {
-        ResourceType::Project => limits.projects,
-        ResourceType::SearchParameter => limits.search_parameters,
-        ResourceType::OperationDefinition => limits.operation_definitions,
-        ResourceType::Subscription => limits.subscriptions,
-        ResourceType::IdentityProvider => limits.identity_providers,
+        AnyResourceType::Project => limits.projects,
+        AnyResourceType::SearchParameter => limits.search_parameters,
+        AnyResourceType::OperationDefinition => limits.operation_definitions,
+        AnyResourceType::Subscription => limits.subscriptions,
+        AnyResourceType::IdentityProvider => limits.identity_providers,
         _ => ResourceLimit::Unlimited,
     }
 }
@@ -441,7 +444,7 @@ mod tests {
     #[test]
     fn resource_limit_for_uncapped_type_is_unlimited() {
         assert_eq!(
-            resource_limit_for(&SubscriptionTier::Free, &ResourceType::Patient),
+            resource_limit_for(&SubscriptionTier::Free, &AnyResourceType::Patient),
             ResourceLimit::Unlimited
         );
     }

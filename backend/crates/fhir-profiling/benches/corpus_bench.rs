@@ -11,7 +11,8 @@
 //! outcome (issue codes, diagnostics and locations), to diff two builds.
 use criterion::{Criterion, criterion_group, criterion_main};
 use haste_fhir_client::canonical_resolver::CanonicalResolver;
-use haste_fhir_model::r4::generated::resources::{Bundle, Resource, ResourceType};
+use haste_fhir_model::AnyResourceType;
+use haste_fhir_model::r4::generated::resources::{Bundle, Resource};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_profiling::{FHIRProfileArguments, validate_profile_by_url};
 use haste_reflect::MetaValue;
@@ -32,7 +33,7 @@ struct Canonicals(HashMap<String, Arc<Resource>>);
 impl CanonicalResolver for Canonicals {
     fn resolve(
         &self,
-        _resource_type: ResourceType,
+        _resource_type: AnyResourceType,
         canonical_url: &str,
     ) -> impl Future<Output = Result<Option<Arc<Resource>>, OperationOutcomeError>> + Send {
         let url = canonical_url.split('|').next().unwrap_or_default();

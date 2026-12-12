@@ -9,12 +9,13 @@ use crate::{
 use haste_fhir_client::request::{
     FHIRCreateRequest, FHIRDeleteInstanceRequest, FHIRReadRequest, FHIRRequest,
 };
+use haste_fhir_model::AnyResourceType;
 use haste_fhir_model::r4::generated::resources::AccessPolicyV2RuleTargetExpression as Expression;
 use haste_fhir_model::r4::generated::{
     resources::{
         AccessPolicyV2, AccessPolicyV2Attribute, AccessPolicyV2AttributeOperation,
         AccessPolicyV2Rule, AccessPolicyV2RuleCondition, AccessPolicyV2RuleTarget, AccessPolicyV3,
-        AccessPolicyV3Rule, Observation, Resource, ResourceType,
+        AccessPolicyV3Rule, Observation, Resource,
     },
     terminology::{
         AccessPolicyAttributeOperationTypes, AccessPolicyRuleEffect, AccessPolicyv2CombineBehavior,
@@ -88,7 +89,7 @@ fn rule_engine(rules: Vec<AccessPolicyV2Rule>) -> AccessPolicyV2 {
     }
 }
 
-fn read(resource_type: ResourceType, id: &str) -> RequestReflection {
+fn read(resource_type: AnyResourceType, id: &str) -> RequestReflection {
     RequestReflection::from(FHIRRequest::Read(FHIRReadRequest {
         resource_type,
         id: id.to_string(),
@@ -97,12 +98,12 @@ fn read(resource_type: ResourceType, id: &str) -> RequestReflection {
 
 fn create_observation() -> RequestReflection {
     RequestReflection::from(FHIRRequest::Create(FHIRCreateRequest {
-        resource_type: ResourceType::Observation,
+        resource_type: AnyResourceType::Observation,
         resource: Resource::Observation(Observation::default()),
     }))
 }
 
-fn delete(resource_type: ResourceType) -> RequestReflection {
+fn delete(resource_type: AnyResourceType) -> RequestReflection {
     RequestReflection::from(FHIRRequest::Delete(
         haste_fhir_client::request::DeleteRequest::Instance(FHIRDeleteInstanceRequest {
             resource_type,
@@ -136,11 +137,11 @@ async fn full_access_permits_every_request() {
         ..Default::default()
     };
     assert_eq!(
-        decide(&policy, &read(ResourceType::Patient, "1")).await,
+        decide(&policy, &read(AnyResourceType::Patient, "1")).await,
         Decision::Permit
     );
     assert_eq!(
-        decide(&policy, &delete(ResourceType::Patient)).await,
+        decide(&policy, &delete(AnyResourceType::Patient)).await,
         Decision::Permit
     );
     assert_eq!(
@@ -160,11 +161,11 @@ async fn a_permit_rule_permits_where_its_target_and_condition_hold() {
         "true",
     )]);
     assert_eq!(
-        decide(&policy, &read(ResourceType::Patient, "1")).await,
+        decide(&policy, &read(AnyResourceType::Patient, "1")).await,
         Decision::Permit
     );
     assert_eq!(
-        decide(&policy, &read(ResourceType::Observation, "1")).await,
+        decide(&policy, &read(AnyResourceType::Observation, "1")).await,
         Decision::NotApplicable
     );
 
@@ -181,11 +182,11 @@ async fn a_permit_rule_permits_where_its_target_and_condition_hold() {
 async fn a_deny_rule_whose_condition_is_false_no_longer_permits() {
     let policy = rule_engine(vec![leaf("deny", None, "%request.type = 'delete'")]);
     assert_eq!(
-        decide(&policy, &read(ResourceType::Patient, "1")).await,
+        decide(&policy, &read(AnyResourceType::Patient, "1")).await,
         Decision::NotApplicable
     );
     assert_eq!(
-        decide(&policy, &delete(ResourceType::Patient)).await,
+        decide(&policy, &delete(AnyResourceType::Patient)).await,
         Decision::Deny
     );
 }
@@ -197,11 +198,11 @@ async fn a_deny_rule_ends_the_policy_as_in_v2() {
         leaf("permit", None, "true"),
     ]);
     assert_eq!(
-        decide(&policy, &delete(ResourceType::Patient)).await,
+        decide(&policy, &delete(AnyResourceType::Patient)).await,
         Decision::Deny
     );
     assert_eq!(
-        decide(&policy, &read(ResourceType::Patient, "1")).await,
+        decide(&policy, &read(AnyResourceType::Patient, "1")).await,
         Decision::Permit
     );
 }
@@ -217,15 +218,15 @@ async fn any_permits_when_one_rule_does() {
         ],
     )]);
     assert_eq!(
-        decide(&policy, &read(ResourceType::Patient, "1")).await,
+        decide(&policy, &read(AnyResourceType::Patient, "1")).await,
         Decision::Permit
     );
     assert_eq!(
-        decide(&policy, &read(ResourceType::Observation, "1")).await,
+        decide(&policy, &read(AnyResourceType::Observation, "1")).await,
         Decision::Permit
     );
     assert_eq!(
-        decide(&policy, &read(ResourceType::Encounter, "1")).await,
+        decide(&policy, &read(AnyResourceType::Encounter, "1")).await,
         Decision::NotApplicable
     );
     // The parent's target gates it.
@@ -254,17 +255,17 @@ async fn all_of_applies_where_every_target_holds_and_permits_when_every_rule_doe
         ],
     )]);
     assert_eq!(
-        decide(&policy, &read(ResourceType::Observation, "1")).await,
+        decide(&policy, &read(AnyResourceType::Observation, "1")).await,
         Decision::Permit
     );
     // Every target holds and one condition does not: V2's deny.
     assert_eq!(
-        decide(&policy, &read(ResourceType::Observation, "2")).await,
+        decide(&policy, &read(AnyResourceType::Observation, "2")).await,
         Decision::Deny
     );
     // A target does not hold: V2 left it undetermined, which never ended a policy.
     assert_eq!(
-        decide(&policy, &read(ResourceType::Patient, "1")).await,
+        decide(&policy, &read(AnyResourceType::Patient, "1")).await,
         Decision::NotApplicable
     );
     assert_eq!(
@@ -277,12 +278,12 @@ async fn all_of_applies_where_every_target_holds_and_permits_when_every_rule_doe
 async fn an_empty_all_of_permits_and_an_empty_any_denies_as_in_v2() {
     let all_of = rule_engine(vec![combined("all-of", None, vec![])]);
     assert_eq!(
-        decide(&all_of, &read(ResourceType::Patient, "1")).await,
+        decide(&all_of, &read(AnyResourceType::Patient, "1")).await,
         Decision::Permit
     );
     let any = rule_engine(vec![combined("any", None, vec![])]);
     assert_eq!(
-        decide(&any, &read(ResourceType::Patient, "1")).await,
+        decide(&any, &read(AnyResourceType::Patient, "1")).await,
         Decision::Deny
     );
 }
@@ -291,7 +292,7 @@ async fn an_empty_all_of_permits_and_an_empty_any_denies_as_in_v2() {
 async fn user_id_is_the_principals_user() {
     let policy = rule_engine(vec![leaf("permit", None, "%user.id = 'user-1'")]);
     assert_eq!(
-        decide(&policy, &read(ResourceType::Patient, "1")).await,
+        decide(&policy, &read(AnyResourceType::Patient, "1")).await,
         Decision::Permit
     );
 }

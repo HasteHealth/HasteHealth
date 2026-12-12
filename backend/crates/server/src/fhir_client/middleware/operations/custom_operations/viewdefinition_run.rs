@@ -5,8 +5,9 @@ use crate::fhir_client::{
 use futures_util::{StreamExt as _, TryStreamExt as _, stream};
 use haste_fhir_client::request::InvocationRequest;
 use haste_fhir_generated_ops::generated::ViewDefinitionRun;
+use haste_fhir_model::AnyResourceType;
 use haste_fhir_model::r4::generated::{
-    resources::{Resource, ResourceType},
+    resources::Resource,
     terminology::IssueType,
     types::{FHIRString, Reference},
 };
@@ -22,7 +23,7 @@ const SCOPE_READS_AT_ONCE: usize = 16;
 /// One of the resources that scope a run, read as the caller.
 async fn read_as_caller<B: Backend>(
     ctx: Arc<ServerCTX<B>>,
-    resource_type: ResourceType,
+    resource_type: AnyResourceType,
     id: String,
 ) -> Result<Option<Resource>, OperationOutcomeError> {
     ctx.client.read(ctx.clone(), resource_type, id).await
@@ -33,7 +34,7 @@ async fn read_as_caller<B: Backend>(
 /// policies must allow, and one they refuse fails the run.
 fn read_many<B: Backend>() -> ReadMany<Arc<ServerCTX<B>>> {
     Arc::new(
-        |ctx: Arc<ServerCTX<B>>, keys: Vec<(ResourceType, String)>| {
+        |ctx: Arc<ServerCTX<B>>, keys: Vec<(AnyResourceType, String)>| {
             Box::pin(async move {
                 let reads = keys
                     .into_iter()
@@ -71,7 +72,7 @@ fn with_instance_view(
     Ok(ViewDefinitionRun::Input {
         viewReference: Some(Reference {
             reference: Some(Box::new(FHIRString {
-                value: Some(format!("{}/{id}", ResourceType::ViewDefinition.as_ref())),
+                value: Some(format!("{}/{id}", AnyResourceType::ViewDefinition.as_ref())),
                 ..Default::default()
             })),
             ..Default::default()

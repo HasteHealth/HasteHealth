@@ -18,8 +18,10 @@ use haste_fhir_client::{
     },
     url::{ParsedParameter, ParsedParameters},
 };
+use haste_fhir_model::AnyResourceType;
+use haste_fhir_model::r4::generated::resources::ResourceType;
 use haste_fhir_model::r4::generated::{
-    resources::{Bundle, BundleEntry, BundleEntryResponse, Resource, ResourceType},
+    resources::{Bundle, BundleEntry, BundleEntryResponse, Resource},
     terminology::{BundleType, IssueType},
     types::{FHIRString, FHIRUri, Reference},
 };
@@ -257,9 +259,11 @@ fn for_each_reference(value: &mut dyn MetaValue, found: &mut dyn FnMut(&mut Refe
 /// searches, or `None` when `reference` is not one. Per
 /// [https://hl7.org/fhir/R4/http.html#trules] it is relative to the server's
 /// base and starts with a resource type.
-fn conditional_reference_type(reference: &str) -> Option<ResourceType> {
+fn conditional_reference_type(reference: &str) -> Option<AnyResourceType> {
     let (resource_type, _) = reference.split_once('?')?;
-    ResourceType::try_from(resource_type).ok()
+    ResourceType::try_from(resource_type)
+        .ok()
+        .map(AnyResourceType::from)
 }
 
 /// The search a conditional reference describes.
@@ -991,7 +995,7 @@ mod tests {
     fn conditional_reference_type_needs_a_resource_type_before_the_query() {
         assert_eq!(
             conditional_reference_type("Practitioner?identifier=http://hl7.org/fhir/sid/us-npi|1"),
-            Some(ResourceType::Practitioner)
+            Some(AnyResourceType::Practitioner)
         );
         assert_eq!(conditional_reference_type("Practitioner/123"), None);
         assert_eq!(conditional_reference_type("Practitioner/123?x=y"), None);
@@ -1009,7 +1013,7 @@ mod tests {
         )
         .unwrap();
 
-        assert_eq!(search.resource_type, ResourceType::Organization);
+        assert_eq!(search.resource_type, AnyResourceType::Organization);
         let parameters = search.parameters.parameters();
         assert_eq!(parameters.len(), 1);
         let ParsedParameter::Resource(parameter) = &parameters[0] else {

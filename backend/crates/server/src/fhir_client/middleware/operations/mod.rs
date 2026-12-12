@@ -6,8 +6,9 @@ use haste_fhir_client::request::{
     FHIRInvokeInstanceResponse, FHIRInvokeSystemResponse, FHIRInvokeTypeResponse, FHIRRequest,
     FHIRResponse, InvocationRequest, InvokeResponse,
 };
+use haste_fhir_model::AnyResourceType;
 use haste_fhir_model::r4::generated::{
-    resources::{OperationDefinition, Resource, ResourceType},
+    resources::{OperationDefinition, Resource},
     terminology::IssueType,
 };
 use haste_fhir_operation_error::OperationOutcomeError;
@@ -102,7 +103,7 @@ async fn find_custom_operation<B: Backend>(
         .client
         .search_type(
             ctx.clone(),
-            ResourceType::OperationDefinition,
+            AnyResourceType::OperationDefinition,
             vec![
                 ("code".to_string(), vec![code.to_string()]),
                 (level.to_string(), vec!["true".to_string()]),

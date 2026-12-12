@@ -1,6 +1,7 @@
 use haste_artifacts::ARTIFACT_RESOURCES;
+use haste_fhir_model::AnyResourceType;
 use haste_fhir_model::r4::generated::{
-    resources::{CompartmentDefinition, Resource, ResourceType},
+    resources::{CompartmentDefinition, Resource},
     terminology::{CompartmentType, IssueType},
 };
 use haste_fhir_operation_error::OperationOutcomeError;
@@ -17,9 +18,9 @@ static PATIENT_COMPARTMENT: LazyLock<Option<&CompartmentDefinition>> = LazyLock:
 /// Patient compartment. A Patient is found by its own `_id`. A type outside the compartment
 /// can't be limited to patients, so it is refused.
 pub(crate) fn patient_search_parameters(
-    resource_type: ResourceType,
+    resource_type: AnyResourceType,
 ) -> Result<Vec<String>, OperationOutcomeError> {
-    if resource_type == ResourceType::Patient {
+    if resource_type == AnyResourceType::Patient {
         return Ok(vec!["_id".to_string()]);
     }
 

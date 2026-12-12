@@ -16,10 +16,9 @@ use crate::{
 };
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use derivative::Derivative;
+use haste_fhir_model::AnyResourceType;
 use haste_fhir_model::r4::generated::{
-    resources::{
-        Bundle, CapabilityStatement, OperationOutcome, Parameters, Resource, ResourceType,
-    },
+    resources::{Bundle, CapabilityStatement, OperationOutcome, Parameters, Resource},
     terminology::IssueType,
 };
 use haste_fhir_operation_error::{OperationOutcomeError, derive::OperationOutcomeError};
@@ -1073,7 +1072,7 @@ impl<CTX: 'static + Send + Sync + Debug + HttpRequestHeaders> FHIRClient<CTX, Op
     async fn search_type(
         &self,
         ctx: CTX,
-        resource_type: ResourceType,
+        resource_type: AnyResourceType,
         parameters: crate::ParsedParameters,
     ) -> Result<Bundle, OperationOutcomeError> {
         let request = FHIRRequest::Search(SearchRequest::Type(request::FHIRSearchTypeRequest {
@@ -1089,7 +1088,7 @@ impl<CTX: 'static + Send + Sync + Debug + HttpRequestHeaders> FHIRClient<CTX, Op
     async fn create(
         &self,
         ctx: CTX,
-        resource_type: ResourceType,
+        resource_type: AnyResourceType,
         resource: Resource,
     ) -> Result<Resource, OperationOutcomeError> {
         let request = FHIRRequest::Create(request::FHIRCreateRequest {
@@ -1105,7 +1104,7 @@ impl<CTX: 'static + Send + Sync + Debug + HttpRequestHeaders> FHIRClient<CTX, Op
     async fn update(
         &self,
         ctx: CTX,
-        resource_type: ResourceType,
+        resource_type: AnyResourceType,
         id: String,
         resource: Resource,
     ) -> Result<Resource, OperationOutcomeError> {
@@ -1125,7 +1124,7 @@ impl<CTX: 'static + Send + Sync + Debug + HttpRequestHeaders> FHIRClient<CTX, Op
     async fn conditional_update(
         &self,
         ctx: CTX,
-        resource_type: ResourceType,
+        resource_type: AnyResourceType,
         parameters: crate::ParsedParameters,
         resource: Resource,
     ) -> Result<Resource, OperationOutcomeError> {
@@ -1145,7 +1144,7 @@ impl<CTX: 'static + Send + Sync + Debug + HttpRequestHeaders> FHIRClient<CTX, Op
     async fn patch(
         &self,
         ctx: CTX,
-        resource_type: ResourceType,
+        resource_type: AnyResourceType,
         id: String,
         patch: json_patch::Patch,
     ) -> Result<Resource, OperationOutcomeError> {
@@ -1163,7 +1162,7 @@ impl<CTX: 'static + Send + Sync + Debug + HttpRequestHeaders> FHIRClient<CTX, Op
     async fn read(
         &self,
         ctx: CTX,
-        resource_type: ResourceType,
+        resource_type: AnyResourceType,
         id: String,
     ) -> Result<Option<Resource>, OperationOutcomeError> {
         let request = FHIRRequest::Read(request::FHIRReadRequest { resource_type, id });
@@ -1176,7 +1175,7 @@ impl<CTX: 'static + Send + Sync + Debug + HttpRequestHeaders> FHIRClient<CTX, Op
     async fn vread(
         &self,
         ctx: CTX,
-        resource_type: ResourceType,
+        resource_type: AnyResourceType,
         id: String,
         version_id: String,
     ) -> Result<Option<Resource>, OperationOutcomeError> {
@@ -1194,7 +1193,7 @@ impl<CTX: 'static + Send + Sync + Debug + HttpRequestHeaders> FHIRClient<CTX, Op
     async fn delete_instance(
         &self,
         ctx: CTX,
-        resource_type: ResourceType,
+        resource_type: AnyResourceType,
         id: String,
     ) -> Result<(), OperationOutcomeError> {
         let request = FHIRRequest::Delete(DeleteRequest::Instance(
@@ -1209,7 +1208,7 @@ impl<CTX: 'static + Send + Sync + Debug + HttpRequestHeaders> FHIRClient<CTX, Op
     async fn delete_type(
         &self,
         ctx: CTX,
-        resource_type: ResourceType,
+        resource_type: AnyResourceType,
         parameters: crate::ParsedParameters,
     ) -> Result<(), OperationOutcomeError> {
         let request = FHIRRequest::Delete(DeleteRequest::Type(request::FHIRDeleteTypeRequest {
@@ -1255,7 +1254,7 @@ impl<CTX: 'static + Send + Sync + Debug + HttpRequestHeaders> FHIRClient<CTX, Op
     async fn history_type(
         &self,
         ctx: CTX,
-        resource_type: ResourceType,
+        resource_type: AnyResourceType,
         parameters: crate::ParsedParameters,
     ) -> Result<Bundle, OperationOutcomeError> {
         let request = FHIRRequest::History(HistoryRequest::Type(request::FHIRHistoryTypeRequest {
@@ -1271,7 +1270,7 @@ impl<CTX: 'static + Send + Sync + Debug + HttpRequestHeaders> FHIRClient<CTX, Op
     async fn history_instance(
         &self,
         ctx: CTX,
-        resource_type: ResourceType,
+        resource_type: AnyResourceType,
         id: String,
         parameters: crate::ParsedParameters,
     ) -> Result<Bundle, OperationOutcomeError> {
@@ -1291,7 +1290,7 @@ impl<CTX: 'static + Send + Sync + Debug + HttpRequestHeaders> FHIRClient<CTX, Op
     async fn invoke_instance(
         &self,
         ctx: CTX,
-        resource_type: ResourceType,
+        resource_type: AnyResourceType,
         id: String,
         operation: String,
         parameters: Parameters,
@@ -1313,7 +1312,7 @@ impl<CTX: 'static + Send + Sync + Debug + HttpRequestHeaders> FHIRClient<CTX, Op
     async fn invoke_type(
         &self,
         ctx: CTX,
-        resource_type: ResourceType,
+        resource_type: AnyResourceType,
         operation: String,
         parameters: Parameters,
     ) -> Result<Resource, OperationOutcomeError> {

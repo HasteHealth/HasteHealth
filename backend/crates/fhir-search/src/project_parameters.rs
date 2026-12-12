@@ -12,10 +12,8 @@
 use std::{collections::HashSet, sync::Arc, time::Duration};
 
 use haste_fhir_client::request::{FHIRSearchTypeRequest, SearchRequest};
-use haste_fhir_model::r4::generated::{
-    resources::{Resource, ResourceType},
-    terminology::IssueType,
-};
+use haste_fhir_model::AnyResourceType;
+use haste_fhir_model::r4::generated::{resources::Resource, terminology::IssueType};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_jwt::{ProjectId, TenantId};
 use haste_repository::{Repository, fhir::CachePolicy};
@@ -81,7 +79,7 @@ impl<Index: IndexSearch, Repo: Repository + Send + Sync> ProjectParameterResolve
         project: &ProjectId,
     ) -> Result<Arc<SearchParametersIndex>, OperationOutcomeError> {
         let request = SearchRequest::Type(FHIRSearchTypeRequest {
-            resource_type: ResourceType::SearchParameter,
+            resource_type: AnyResourceType::SearchParameter,
             parameters: vec![("status".to_string(), vec!["active".to_string()])].into(),
         });
         let options = SearchOptions {
@@ -146,7 +144,7 @@ impl<Index: IndexSearch, Repo: Repository + Send + Sync> SearchParameterResolve
         &self,
         tenant: &TenantId,
         project: &ProjectId,
-        resource_type: &ResourceType,
+        resource_type: &AnyResourceType,
     ) -> Result<Vec<ResolvedParameter>, OperationOutcomeError> {
         let mut parameters = R4_SEARCH_PARAMETERS_INDEX
             .by_resource_type(tenant, project, resource_type)
@@ -165,7 +163,7 @@ impl<Index: IndexSearch, Repo: Repository + Send + Sync> SearchParameterResolve
         &self,
         tenant: &TenantId,
         project: &ProjectId,
-        resource_type: Option<&ResourceType>,
+        resource_type: Option<&AnyResourceType>,
         code: &str,
     ) -> Result<Option<ResolvedParameter>, OperationOutcomeError> {
         if let Some(parameter) = R4_SEARCH_PARAMETERS_INDEX
@@ -228,7 +226,7 @@ where
     Indexed: Future<Output = Result<IndexOutcome, OperationOutcomeError>>,
 {
     let is_parameter =
-        |resource: &IndexResource| resource.resource_type == ResourceType::SearchParameter;
+        |resource: &IndexResource| resource.resource_type == AnyResourceType::SearchParameter;
     // Most batches have none, and are indexed as they are.
     if !resources.iter().any(is_parameter) {
         return index(resources, false).await;

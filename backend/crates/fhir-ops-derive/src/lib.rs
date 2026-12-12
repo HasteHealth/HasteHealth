@@ -1,4 +1,4 @@
-use haste_fhir_model::r4::generated::resources::ResourceType;
+use haste_fhir_model::AnyResourceType;
 use proc_macro2::{Ident, TokenStream};
 use quote::{ToTokens, format_ident, quote};
 use syn::{
@@ -99,7 +99,7 @@ fn is_optional(field: &Field) -> bool {
 fn is_resource_type(field: &Field) -> bool {
     let field_type = field_inner_type(field).ident;
 
-    ResourceType::try_from(field_type.to_string()).is_ok()
+    AnyResourceType::try_from(field_type.to_string()).is_ok()
 }
 
 fn build_return_value(fields: &Fields) -> proc_macro2::TokenStream {
