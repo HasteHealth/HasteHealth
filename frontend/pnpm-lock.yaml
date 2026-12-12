@@ -99,7 +99,7 @@ importers:
         specifier: ^4.172.1
         version: 4.172.1(@types/node@26.6.11)
 
-  ../artifacts/r4/hastehealth-core: {}
+  ../artifacts/haste/hastehealth-core: {}
 
   ../artifacts/r4/hl7-core: {}
 
@@ -300,7 +300,7 @@ importers:
         version: link:../generated-ops
       '@haste-health/haste-health.fhir.r4.core':
         specifier: workspace:^
-        version: link:../../../artifacts/r4/hastehealth-core
+        version: link:../../../artifacts/haste/hastehealth-core
       '@haste-health/hl7.fhir.r4.core':
         specifier: workspace:^
         version: link:../../../artifacts/r4/hl7-core
@@ -688,7 +688,7 @@ importers:
         version: link:../artifacts
       '@haste-health/haste-health.fhir.r4.core':
         specifier: workspace:^
-        version: link:../../../artifacts/r4/hastehealth-core
+        version: link:../../../artifacts/haste/hastehealth-core
       '@haste-health/hl7.fhir.r4.core':
         specifier: workspace:^
         version: link:../../../artifacts/r4/hl7-core
@@ -743,7 +743,7 @@ importers:
         version: link:../artifacts
       '@haste-health/haste-health.fhir.r4.core':
         specifier: workspace:^
-        version: link:../../../artifacts/r4/hastehealth-core
+        version: link:../../../artifacts/haste/hastehealth-core
       '@haste-health/hl7.fhir.r4.core':
         specifier: workspace:^
         version: link:../../../artifacts/r4/hl7-core
@@ -780,7 +780,7 @@ importers:
         version: link:../fhir-types
       '@haste-health/haste-health.fhir.r4.core':
         specifier: workspace:^
-        version: link:../../../artifacts/r4/hastehealth-core
+        version: link:../../../artifacts/haste/hastehealth-core
       '@haste-health/hl7.fhir.r4.core':
         specifier: workspace:^
         version: link:../../../artifacts/r4/hl7-core
@@ -990,7 +990,7 @@ importers:
         version: link:../codegen
       '@haste-health/haste-health.fhir.r4.core':
         specifier: workspace:^
-        version: link:../../../artifacts/r4/hastehealth-core
+        version: link:../../../artifacts/haste/hastehealth-core
       '@haste-health/hl7.fhir.r4.core':
         specifier: workspace:^
         version: link:../../../artifacts/r4/hl7-core
@@ -1030,7 +1030,7 @@ importers:
         version: link:../artifacts
       '@haste-health/haste-health.fhir.r4.core':
         specifier: workspace:^
-        version: link:../../../artifacts/r4/hastehealth-core
+        version: link:../../../artifacts/haste/hastehealth-core
       '@haste-health/hl7.fhir.r4.core':
         specifier: workspace:^
         version: link:../../../artifacts/r4/hl7-core

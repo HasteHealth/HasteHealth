@@ -141,9 +141,13 @@ in an issue, a comment, a pull request or a file in the repository.
 - artifacts/ holds the FHIR artifacts (profiles, search parameters, terminology,
   operations, test data) shared by the backend and the frontend. Both stacks read
   these files; there is no second copy under backend/ or frontend/.
-- artifacts/r4/** and artifacts/r4b/**. One directory per FHIR package. Each is
-  both an npm package (package.json + .index.json, part of the frontend pnpm
+- artifacts/r4/**, artifacts/r4b/** and artifacts/haste/**. One directory per FHIR package. Each
+  is both an npm package (package.json + .index.json, part of the frontend pnpm
   workspace) and a source of embedded resources for the haste-artifacts crate.
+- artifacts/haste/hastehealth-core holds Haste Health's own definitions (User, Membership, Project,
+  the access policies and the rest, with their search parameters, operations and terminology). They
+  are the same in every FHIR version, so they are under no version's directory. A Haste Health
+  resource may only use data types every version shares.
 - Upstream (HL7) files are never edited. A package with patches/manifest.toml (e.g.
   artifacts/r4/hl7-core/patches) builds its .min.json outputs - which the server,
   codegen and frontend load - from the upstream .json plus JSON Patch files and
@@ -157,7 +161,7 @@ in an issue, a comment, a pull request or a file in the repository.
 - artifacts/r4/hl7.fhir.us.carin-bb is the CARIN Blue Button 2.2.0 package exactly as HL7
   publishes it, installed (after US Core 7.0.0) for the CARIN Blue Button TestScripts in
   backend/testscripts/carin-bb. Never edited, out of the pnpm workspace for the same reason.
-- artifacts/r4/hastehealth-core/definitions/haste-health/operation-frontend-only -
+- artifacts/haste/hastehealth-core/definitions/haste-health/operation-frontend-only -
   OperationDefinitions used only by the TypeScript packages; excluded from the
   backend's generated ops and embedded resources on purpose.
 

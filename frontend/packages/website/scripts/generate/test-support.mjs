@@ -16,6 +16,7 @@ import path from "node:path";
 import {
   ARTIFACTS,
   BACKEND,
+  HASTE_ARTIFACTS,
   SUPPORT,
   combine,
   jsonFiles,
@@ -36,7 +37,7 @@ const HL7_SEARCH_PARAMETERS = path.join(
   "hl7-core/definitions/hl7/search-parameters.json",
 );
 const HASTE_SEARCH_PARAMETERS = path.join(
-  ARTIFACTS,
+  HASTE_ARTIFACTS,
   "hastehealth-core/definitions/haste-health/search_parameter",
 );
 

@@ -8,16 +8,18 @@
 //   src/fhir-model/<Name>.json, system.json, index.json     page data
 //   static/fhir/R4/<Name>.json                              raw StructureDefinition
 //
-// Inputs: artifacts/r4 (structure definitions and search parameters), the
-// conformance report (test-support step) and the server snapshot (server
-// step): its CapabilityStatement for the interactions, its OperationDefinitions
-// for the operations each resource type and the system level offer.
+// Inputs: artifacts/r4 and artifacts/haste (structure definitions and search
+// parameters), the conformance report (test-support step) and the server
+// snapshot (server step): its CapabilityStatement for the interactions, its
+// OperationDefinitions for the operations each resource type and the system
+// level offer.
 
 import fs from "node:fs";
 import path from "node:path";
 
 import {
   ARTIFACTS,
+  HASTE_ARTIFACTS,
   METADATA,
   OPERATION_DEFINITIONS,
   SUPPORT,
@@ -33,7 +35,7 @@ import {
 } from "./lib.mjs";
 
 const HL7 = path.join(ARTIFACTS, "hl7-core/definitions/hl7");
-const HASTE = path.join(ARTIFACTS, "hastehealth-core/definitions");
+const HASTE = path.join(HASTE_ARTIFACTS, "hastehealth-core/definitions");
 
 const DOCS = site("docs/reference/fhir");
 const DATA = site("src/fhir-model");

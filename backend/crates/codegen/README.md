@@ -32,7 +32,7 @@ output = "crates/fhir-model/src/r4/generated"
 [workspace.metadata.codegen.release.r4.operations]
 # OperationDefinition files or directories. The release's resource types are
 # read from its `types` inputs.
-inputs = ["../artifacts/r4/hastehealth-core/definitions/haste-health/operation"]
+inputs = ["../artifacts/haste/hastehealth-core/definitions/haste-health/operation"]
 output = "crates/fhir-generated-ops/src/generated.rs"
 
 [workspace.metadata.codegen.release.r4.search_param_cardinality]
