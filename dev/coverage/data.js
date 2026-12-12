@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797104884756,
+  "lastUpdate": 1797104890164,
   "repoUrl": "https://github.com/HasteHealth/HasteHealth",
   "entries": {
     "Coverage": [
@@ -2040,6 +2040,36 @@ window.BENCHMARK_DATA = {
             "value": 50.1,
             "unit": "%",
             "extra": "39886 of 79685 lines"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "ralph@haste.health",
+            "name": "RP",
+            "username": "confused-moniker"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "67b379978f192e5cd1e87793bbd82b079c3dd5b5",
+          "message": "Server build: the stylesheet's packages come from the lockfile, without install scripts (#1656)",
+          "timestamp": "2026-12-12T12:53:44-06:00",
+          "tree_id": "38b1a36ff31070f16b75e98e97566237b639c790",
+          "url": "https://github.com/HasteHealth/HasteHealth/commit/67b379978f192e5cd1e87793bbd82b079c3dd5b5"
+        },
+        "date": 1797104888199,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "Unit test line coverage",
+            "value": 50.1,
+            "unit": "%",
+            "extra": "39887 of 79685 lines"
           }
         ]
       }
