@@ -1,0 +1,22 @@
+{
+  "resourceType" : "ValueSet",
+  "id" : "parameters-count-isa",
+  "url" : "http://hl7.org/fhir/test/ValueSet/parameters-count-isa",
+  "version" : "1.0.0",
+  "name" : "ParametersCountIsa",
+  "title" : "is-a c (abstract), including e, a child of c by its parent property",
+  "status" : "active",
+  "experimental" : false,
+  "date" : "2026-12-03",
+  "publisher" : "FHIR Project",
+  "compose" : {
+    "include" : [{
+      "system" : "http://hl7.org/fhir/test/CodeSystem/parameters-count",
+      "filter" : [{
+        "property" : "concept",
+        "op" : "is-a",
+        "value" : "c"
+      }]
+    }]
+  }
+}

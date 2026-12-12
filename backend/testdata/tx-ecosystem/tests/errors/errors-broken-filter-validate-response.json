@@ -1,0 +1,22 @@
+{
+  "resourceType" : "OperationOutcome",
+  "issue" : [{
+    "$optional-properties$" : ["location" ],
+    "extension" : [{
+      "$optional$" : "!tx.fhir.org",
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-message-id",
+      "valueString" : "UNABLE_TO_HANDLE_SYSTEM_FILTER_WITH_NO_VALUE"
+    }],
+    "severity" : "error",
+    "code" : "invalid",
+    "details" : {
+      "coding" : [{
+        "system" : "http://hl7.org/fhir/tools/CodeSystem/tx-issue-type",
+        "code" : "vs-invalid"
+      }],
+      "text" : "$external:1:http://hl7.org/fhir/test/CodeSystem/simple|concept|is-a$"
+    },
+    "location" : ["ValueSet.compose.include[0].filter[0]"],
+    "expression" : ["ValueSet.compose.include[0].filter[0]"]
+  }]
+}

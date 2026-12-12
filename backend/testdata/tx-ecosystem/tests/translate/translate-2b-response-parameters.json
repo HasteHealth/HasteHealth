@@ -1,0 +1,72 @@
+{
+  "resourceType" : "Parameters",
+  "parameter" : [{
+    "name" : "error",
+    "valueString" : "$fragments:code2b|http://hl7.org/fhir/test/CodeSystem/target$"
+  },
+  {
+    "$optional$" : "!tx.fhir.org",
+    "name" : "issues",
+    "resource" : {
+      "resourceType" : "OperationOutcome",
+      "issue" : [{
+        "$optional-properties$" : ["location", "expression", "diagnostics"],
+        "extension" : [{
+          "$optional$" : "!tx.fhir.org",
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-message-id",
+          "valueString" : "TRANSLATE_CONCEPTMAP_NO_MAPPING"
+        }],
+        "severity" : "error",
+        "code" : "business-rule",
+        "details" : {
+          "coding" : [{
+            "system" : "http://hl7.org/fhir/tools/CodeSystem/tx-issue-type",
+            "code" : "code-rule"
+          }],
+          "text" : "$external:1:code-2b|http://hl7.org/fhir/test/ConceptMap/full|0.1.0$"
+        }
+      }]
+    }
+  },
+  {
+    "name" : "match",
+    "part" : [{
+      "name" : "concept",
+      "valueCoding" : {
+        "$optional-properties$" : ["display"],
+        "system" : "http://hl7.org/fhir/test/CodeSystem/target",
+        "code" : "code2b"
+      }
+    },
+    {
+      "$only$" : "version:4",
+      "name" : "equivalence",
+      "valueCode" : "disjoint"
+    },
+    {
+      "name" : "originMap",
+      "valueCanonical" : "http://hl7.org/fhir/test/ConceptMap/full|0.1.0"
+    },
+    {
+      "$only$" : "version:5",
+      "name" : "relationship",
+      "valueCode" : "not-related-to"
+    },
+    {
+      "$only$" : "version:4",
+      "name" : "source",
+      "valueCanonical" : "http://hl7.org/fhir/test/ConceptMap/full|0.1.0"
+    },
+    {
+      "name" : "sourceConcept",
+      "valueCoding" : {
+        "system" : "http://hl7.org/fhir/test/CodeSystem/source",
+        "code" : "code-2b"
+      }
+    }]
+  },
+  {
+    "name" : "result",
+    "valueBoolean" : false
+  }]
+}

@@ -1,0 +1,49 @@
+{
+  "resourceType" : "Parameters",
+  "parameter" : [{
+      "name" : "code",
+      "valueCode" : "code1x"
+    },
+    {
+      "name" : "issues",
+      "resource" : {
+        "resourceType" : "OperationOutcome",
+        "issue" : [{
+            "$optional-properties$" : ["location"],
+            "extension" : [{
+                "$optional$" : "!tx.fhir.org",
+                "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-message-id",
+                "valueString" : "Unknown_Code_in_Version"
+              }],
+            "severity" : "error",
+            "code" : "code-invalid",
+            "details" : {
+              "coding" : [{
+                  "system" : "http://hl7.org/fhir/tools/CodeSystem/tx-issue-type",
+                  "code" : "invalid-code"
+                }],
+              "text" : "$external:1:code1x|http://hl7.org/fhir/test/CodeSystem/simple|0.1.0$"
+            },
+            "location" : ["code"],
+            "expression" : ["code"]
+          }]
+      }
+    },
+    {
+      "name" : "message",
+      "valueString" : "$external:1:code1x|http://hl7.org/fhir/test/CodeSystem/simple|0.1.0$"
+    },
+    {
+      "name" : "result",
+      "valueBoolean" : false
+    },
+    {
+      "name" : "system",
+      "valueUri" : "http://hl7.org/fhir/test/CodeSystem/simple"
+    },
+    {
+      "name" : "version",
+      "valueString" : "0.1.0",
+      "$optional$" : "warning:version"
+    }]
+}

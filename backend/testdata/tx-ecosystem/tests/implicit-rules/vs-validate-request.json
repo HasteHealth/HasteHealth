@@ -1,0 +1,76 @@
+{
+  "resourceType" : "Parameters",
+  "parameter" : [{
+    "name" : "valueSet",
+    "resource" : {
+      "resourceType" : "ValueSet",
+      "id" : "implicit-rules",
+      "implicitRules" : "http://hl7.org/fhir/test/implicit-rules/unknown",
+      "url" : "http://hl7.org/fhir/test/ValueSet/implicit-rules",
+      "version" : "1.0.0",
+      "name" : "ImplicitRulesTest",
+      "title" : "Value set for the implicit rules tests",
+      "status" : "active",
+      "experimental" : false,
+      "date" : "2026-12-03",
+      "publisher" : "FHIR Project",
+      "compose" : {
+        "include" : [{
+          "system" : "http://hl7.org/fhir/test/CodeSystem/implicit-rules"
+        }]
+      }
+    }
+  },{
+    "name" : "system",
+    "valueUri" : "http://hl7.org/fhir/test/CodeSystem/implicit-rules"
+  },{
+    "name" : "code",
+    "valueCode" : "A"
+  },{
+    "name" : "tx-resource",
+    "resource" : {
+      "resourceType" : "CodeSystem",
+      "id" : "implicit-rules",
+      "url" : "http://hl7.org/fhir/test/CodeSystem/implicit-rules",
+      "version" : "1.0.0",
+      "name" : "ImplicitRulesTest",
+      "title" : "Code system for the implicit rules tests",
+      "status" : "active",
+      "experimental" : false,
+      "date" : "2026-12-03",
+      "publisher" : "FHIR Project",
+      "caseSensitive" : true,
+      "hierarchyMeaning" : "is-a",
+      "content" : "complete",
+      "filter" : [{
+        "code" : "prop",
+        "operator" : ["="],
+        "value" : "a code"
+      }],
+      "property" : [{
+        "code" : "prop",
+        "uri" : "http://hl7.org/fhir/test/CodeSystem/properties#prop",
+        "type" : "code"
+      }],
+      "concept" : [{
+        "code" : "A",
+        "display" : "Concept A",
+        "designation" : [{
+          "language" : "de",
+          "value" : "Konzept A"
+        }],
+        "property" : [{
+          "code" : "prop",
+          "valueCode" : "x"
+        }],
+        "concept" : [{
+          "code" : "A1",
+          "display" : "Concept A1"
+        }]
+      },{
+        "code" : "B",
+        "display" : "Concept B"
+      }]
+    }
+  }]
+}

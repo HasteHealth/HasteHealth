@@ -6,6 +6,9 @@ version = { workspace = true }
 edition = { workspace = true }
 license = { workspace = true }
 homepage = { workspace = true }
+# The conformance tests read the HL7 suite from backend/testdata, which a
+# published crate does not carry.
+exclude = ["tests/tx_ecosystem.rs", "tests/tx_ecosystem/"]
 
 [dependencies]
 haste-fhir-client = { path = "../fhir-client", version = "0.*" }
@@ -20,7 +23,9 @@ chrono = { workspace = true }
 
 [dev-dependencies]
 criterion = { workspace = true }
+regex = { workspace = true }
 serde_json = { workspace = true }
+sha2 = { version = "0.11.3", default-features = false }
 tokio = { workspace = true, features = ["rt", "macros"] }
 
 [[bench]]

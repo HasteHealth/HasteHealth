@@ -17,15 +17,120 @@ pub enum DateTime {
     Iso8601(chrono::DateTime<chrono::Utc>),
 }
 
+/// Text of a known greatest length, built on the stack and written in one piece.
+struct Text<const N: usize> {
+    bytes: [u8; N],
+    len: usize,
+}
+
+impl<const N: usize> Text<N> {
+    const fn new() -> Self {
+        Text {
+            bytes: [0; N],
+            len: 0,
+        }
+    }
+
+    fn push(&mut self, byte: u8) {
+        self.bytes[self.len] = byte;
+        self.len += 1;
+    }
+
+    /// `number` in `width` digits, zero-padded. The caller keeps it within `width`.
+    fn push_digits(&mut self, mut number: u32, width: usize) {
+        for slot in self.bytes[self.len..self.len + width].iter_mut().rev() {
+            *slot = b'0' + (number % 10) as u8;
+            number /= 10;
+        }
+        self.len += width;
+    }
+
+    fn write(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        // Only ASCII digits and punctuation are pushed.
+        f.write_str(std::str::from_utf8(&self.bytes[..self.len]).map_err(|_| fmt::Error)?)
+    }
+}
+
+/// `YYYY`, `YYYY-MM` or `YYYY-MM-DD`.
+fn write_date(
+    f: &mut fmt::Formatter<'_>,
+    year: u16,
+    month: Option<u8>,
+    day: Option<u8>,
+) -> fmt::Result {
+    // Parsing gives a year of four digits and a month and day of two. A value
+    // built with more is written by the formatter, which widens the field.
+    if year > 9999 || month.is_some_and(|m| m > 99) || day.is_some_and(|d| d > 99) {
+        write!(f, "{year:04}")?;
+        if let Some(month) = month {
+            write!(f, "-{month:02}")?;
+        }
+        if let Some(day) = day {
+            write!(f, "-{day:02}")?;
+        }
+        return Ok(());
+    }
+    let mut text = Text::<10>::new();
+    text.push_digits(u32::from(year), 4);
+    for part in [month, day].into_iter().flatten() {
+        text.push(b'-');
+        text.push_digits(u32::from(part), 2);
+    }
+    text.write(f)
+}
+
+/// What `to_rfc3339` gives, without the `String` it builds.
+fn write_rfc3339(
+    f: &mut fmt::Formatter<'_>,
+    datetime: &chrono::DateTime<chrono::Utc>,
+) -> fmt::Result {
+    let (date, time) = (datetime.date_naive(), datetime.time());
+    // Only a year of four digits has a fixed layout.
+    let Some(year) = u32::try_from(date.year()).ok().filter(|year| *year <= 9999) else {
+        return f.write_str(&datetime.to_rfc3339());
+    };
+    // Chrono keeps a leap second as second 59 with a second of nanoseconds more.
+    let leap = time.nanosecond() >= 1_000_000_000;
+    let nanosecond = time.nanosecond() % 1_000_000_000;
+
+    let mut text = Text::<35>::new();
+    text.push_digits(year, 4);
+    text.push(b'-');
+    text.push_digits(date.month(), 2);
+    text.push(b'-');
+    text.push_digits(date.day(), 2);
+    text.push(b'T');
+    text.push_digits(time.hour(), 2);
+    text.push(b':');
+    text.push_digits(time.minute(), 2);
+    text.push(b':');
+    text.push_digits(time.second() + u32::from(leap), 2);
+    if nanosecond != 0 {
+        text.push(b'.');
+        // Whole milliseconds, whole microseconds, or nanoseconds.
+        if nanosecond % 1_000_000 == 0 {
+            text.push_digits(nanosecond / 1_000_000, 3);
+        } else if nanosecond % 1_000 == 0 {
+            text.push_digits(nanosecond / 1_000, 6);
+        } else {
+            text.push_digits(nanosecond, 9);
+        }
+    }
+    for byte in *b"+00:00" {
+        text.push(byte);
+    }
+    text.write(f)
+}
+
 impl fmt::Display for DateTime {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            DateTime::Year(year) => write!(f, "{year:04}"),
-            DateTime::YearMonth(year, month) => write!(f, "{year:04}-{month:02}"),
+            DateTime::Year(year) => write_date(f, *year, None, None),
+            DateTime::YearMonth(year, month) => write_date(f, *year, Some(*month), None),
             DateTime::YearMonthDay(year, month, day) => {
-                write!(f, "{year:04}-{month:02}-{day:02}")
+                write_date(f, *year, Some(*month), Some(*day))
             }
-            DateTime::Iso8601(dt) => f.write_str(&dt.to_rfc3339()),
+            DateTime::Iso8601(dt) => write_rfc3339(f, dt),
         }
     }
 }
@@ -75,11 +180,9 @@ pub enum Date {
 impl fmt::Display for Date {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Date::Year(year) => write!(f, "{year:04}"),
-            Date::YearMonth(year, month) => write!(f, "{year:04}-{month:02}"),
-            Date::YearMonthDay(year, month, day) => {
-                write!(f, "{year:04}-{month:02}-{day:02}")
-            }
+            Date::Year(year) => write_date(f, *year, None, None),
+            Date::YearMonth(year, month) => write_date(f, *year, Some(*month), None),
+            Date::YearMonthDay(year, month, day) => write_date(f, *year, Some(*month), Some(*day)),
         }
     }
 }
@@ -128,7 +231,7 @@ impl Instant {
 impl fmt::Display for Instant {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Instant::Iso8601(dt) => f.write_str(&dt.to_rfc3339()),
+            Instant::Iso8601(dt) => write_rfc3339(f, dt),
         }
     }
 }
@@ -409,6 +512,46 @@ pub fn parse(kind: DateKind, input: &str) -> Result<DateResult, ParseError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn utc(seconds: i64, nanoseconds: u32) -> chrono::DateTime<chrono::Utc> {
+        chrono::DateTime::from_timestamp(seconds, nanoseconds).unwrap()
+    }
+
+    #[test]
+    fn dates_and_date_times_render_exact_text() {
+        assert_eq!(Date::Year(987).to_string(), "0987");
+        assert_eq!(Date::YearMonth(2024, 3).to_string(), "2024-03");
+        assert_eq!(DateTime::YearMonthDay(2024, 3, 5).to_string(), "2024-03-05");
+        // 2024-03-15T10:30:00Z
+        let base = 1_710_498_600;
+        assert_eq!(
+            DateTime::Iso8601(utc(base, 0)).to_string(),
+            "2024-03-15T10:30:00+00:00"
+        );
+        assert_eq!(
+            DateTime::Iso8601(utc(base, 120_000_000)).to_string(),
+            "2024-03-15T10:30:00.120+00:00"
+        );
+        assert_eq!(
+            Instant::Iso8601(utc(base, 120_000)).to_string(),
+            "2024-03-15T10:30:00.000120+00:00"
+        );
+        assert_eq!(
+            DateTime::Iso8601(utc(base, 120)).to_string(),
+            "2024-03-15T10:30:00.000000120+00:00"
+        );
+        // 2016-12-31T23:59:59Z with a leap second.
+        assert_eq!(
+            DateTime::Iso8601(utc(1_483_228_799, 1_000_000_000)).to_string(),
+            "2016-12-31T23:59:60+00:00"
+        );
+        // Year 10000 is chrono's `+10000-...`.
+        let far = utc(253_402_300_800, 0);
+        assert_eq!(
+            DateTime::Iso8601(far).to_string(),
+            "+10000-01-01T00:00:00+00:00"
+        );
+    }
 
     #[test]
     fn parse_datetime_reads_each_precision() {

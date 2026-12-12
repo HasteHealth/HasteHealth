@@ -1,0 +1,53 @@
+{
+  "resourceType" : "Parameters",
+  "parameter" : [{
+    "name" : "code",
+    "valueCode" : "syn"
+  },
+  {
+    "$optional$" : true,
+    "fhir_comments" : "the code has no display: a server may return a synonym as the display, or no display",
+    "name" : "display",
+    "valueString" : "Deutsches Synonym"
+  },
+  {
+    "name" : "issues",
+    "resource" : {
+      "resourceType" : "OperationOutcome",
+      "issue" : [{
+        "extension" : [{
+          "$optional$" : "!tx.fhir.org",
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-message-id",
+          "valueString" : "NO_KNOWN_DISPLAY"
+        }],
+        "severity" : "error",
+        "code" : "invalid",
+        "details" : {
+          "coding" : [{
+            "system" : "http://hl7.org/fhir/tools/CodeSystem/tx-issue-type",
+            "code" : "invalid-display"
+          }],
+          "text" : "$external:1:Wrong|syn|Deutsches Synonym$"
+        },
+        "location" : ["display"],
+        "expression" : ["display"]
+      }]
+    }
+  },
+  {
+    "name" : "message",
+    "valueString" : "$external:1:Wrong|syn|Deutsches Synonym$"
+  },
+  {
+    "name" : "result",
+    "valueBoolean" : false
+  },
+  {
+    "name" : "system",
+    "valueUri" : "http://hl7.org/fhir/test/CodeSystem/no-display"
+  },
+  {
+    "name" : "version",
+    "valueString" : "1.0.0"
+  }]
+}

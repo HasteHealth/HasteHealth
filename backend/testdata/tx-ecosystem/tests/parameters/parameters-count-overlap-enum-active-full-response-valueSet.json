@@ -1,0 +1,40 @@
+{
+  "$optional-properties$" : ["id", "date", "publisher", "compose"],
+  "resourceType" : "ValueSet",
+  "id" : "$id$",
+  "url" : "http://hl7.org/fhir/test/ValueSet/parameters-count-overlap-enum",
+  "version" : "1.0.0",
+  "name" : "ParametersCountOverlapEnum",
+  "title" : "Two includes that list overlapping codes: a, b and b, c",
+  "status" : "active",
+  "experimental" : false,
+  "date" : "2026-12-03",
+  "publisher" : "FHIR Project",
+  "expansion" : {
+    "$optional-properties$" : ["id", "offset"],
+    "id" : "$id$",
+    "identifier" : "$uuid$",
+    "timestamp" : "$instant$",
+    "total" : 2,
+    "parameter" : [{
+      "name" : "activeOnly",
+      "valueBoolean" : true
+    },{
+      "name" : "excludeNested",
+      "valueBoolean" : true
+    },{
+      "name" : "used-codesystem",
+      "valueUri" : "http://hl7.org/fhir/test/CodeSystem/parameters-count|1.0.0"
+    }],
+    "contains" : [{
+      "system" : "http://hl7.org/fhir/test/CodeSystem/parameters-count",
+      "code" : "a",
+      "display" : "Alpha"
+    },{
+      "system" : "http://hl7.org/fhir/test/CodeSystem/parameters-count",
+      "code" : "c",
+      "display" : "Gamma",
+      "abstract" : true
+    }]
+  }
+}

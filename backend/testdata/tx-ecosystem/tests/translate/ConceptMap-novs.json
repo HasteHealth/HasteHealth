@@ -1,0 +1,27 @@
+{
+  "resourceType" : "ConceptMap",
+  "id" : "novs",
+  "url" : "http://hl7.org/fhir/test/ConceptMap/novs",
+  "version" : "0.1.0",
+  "name" : "FullConceptMapExampleNoVS",
+  "title" : "Full Concept Map Example (No ValuesSet)",
+  "status" : "draft",
+  "date" : "2024-04-11",
+  "publisher" : "HL7, Inc",
+  "group" : [{
+    "source" : "http://hl7.org/fhir/test/CodeSystem/simple-mod",
+    "target" : "http://hl7.org/fhir/test/CodeSystem/simple",
+    "element" : [{
+      "code" : "code-1",
+      "target" : [{
+        "code" : "code1",
+        "relationship" : "equivalent"
+      }]
+    }],
+    "unmapped" : {
+      "mode" : "fixed",
+      "code" : "temp",
+      "relationship" : "related-to"
+    }
+  }]
+}

@@ -1,0 +1,16 @@
+{
+  "resourceType" : "Parameters",
+  "parameter" : [{
+    "name" : "url",
+    "valueUri" : "http://hl7.org/fhir/test/ValueSet/en-multi"
+  },{
+    "name" : "includeDesignations",
+    "valueBoolean" : true
+  },{
+    "name" : "designation",
+    "valueString" : "urn:ietf:bcp:47|es"
+  },{
+    "name" : "excludeNested",
+    "valueBoolean" : true
+  }]
+}

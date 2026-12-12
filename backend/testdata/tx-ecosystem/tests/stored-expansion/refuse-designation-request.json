@@ -1,0 +1,54 @@
+{
+  "resourceType" : "Parameters",
+  "parameter" : [{
+    "name" : "valueSet",
+    "resource" : {
+      "resourceType" : "ValueSet",
+      "id" : "stored-expansion",
+      "url" : "http://hl7.org/fhir/test/ValueSet/stored-expansion",
+      "version" : "1.0.0",
+      "name" : "StoredExpansionTest",
+      "title" : "Value set with a stored expansion",
+      "status" : "active",
+      "experimental" : false,
+      "date" : "2026-12-03",
+      "publisher" : "FHIR Project",
+      "expansion" : {
+        "identifier" : "urn:uuid:4f2a8c1e-9b3d-4e6f-a1c2-7d8e9f0a1b2c",
+        "timestamp" : "2026-12-01T00:00:00Z",
+        "total" : 4,
+        "parameter" : [{
+          "name" : "used-codesystem",
+          "valueUri" : "http://hl7.org/fhir/test/CodeSystem/stored-expansion|1.0.0"
+        }],
+        "contains" : [{
+          "system" : "http://hl7.org/fhir/test/CodeSystem/stored-expansion",
+          "version" : "1.0.0",
+          "code" : "a",
+          "display" : "Alpha"
+        },{
+          "system" : "http://hl7.org/fhir/test/CodeSystem/stored-expansion",
+          "version" : "1.0.0",
+          "inactive" : true,
+          "code" : "b",
+          "display" : "Beta"
+        },{
+          "system" : "http://hl7.org/fhir/test/CodeSystem/stored-expansion",
+          "version" : "1.0.0",
+          "abstract" : true,
+          "code" : "c",
+          "display" : "Gamma",
+          "contains" : [{
+            "system" : "http://hl7.org/fhir/test/CodeSystem/stored-expansion",
+            "version" : "1.0.0",
+            "code" : "c1",
+            "display" : "Gamma one"
+          }]
+        }]
+      }
+    }
+  },{
+    "name" : "designation",
+    "valueString" : "urn:ietf:bcp:47|de"
+  }]
+}

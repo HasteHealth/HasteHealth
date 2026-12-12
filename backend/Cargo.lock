@@ -2619,7 +2619,9 @@ dependencies = [
  "haste-fhir-model",
  "haste-fhir-operation-error",
  "haste-jwt",
+ "regex",
  "serde_json",
+ "sha2",
  "tokio",
 ]
 

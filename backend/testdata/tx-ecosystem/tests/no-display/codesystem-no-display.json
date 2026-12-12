@@ -1,0 +1,64 @@
+{
+  "resourceType" : "CodeSystem",
+  "id" : "no-display",
+  "url" : "http://hl7.org/fhir/test/CodeSystem/no-display",
+  "version" : "1.0.0",
+  "name" : "TestCodeSystemNoDisplay",
+  "title" : "Test Code System: codes with no display",
+  "status" : "active",
+  "experimental" : false,
+  "date" : "2026-12-04",
+  "publisher" : "FHIR Project",
+  "description" : "Codes with no display, only synonyms (designations that are not displays), and one with a display",
+  "caseSensitive" : true,
+  "content" : "complete",
+  "concept" : [{
+    "code" : "syn",
+    "designation" : [{
+        "language" : "de",
+        "use" : {
+          "system" : "http://snomed.info/sct",
+          "code" : "900000000000013009",
+          "display" : "Synonym"
+        },
+        "value" : "Deutsches Synonym"
+      }]
+  },
+  {
+    "code" : "syn2",
+    "designation" : [{
+        "language" : "de",
+        "use" : {
+          "system" : "http://snomed.info/sct",
+          "code" : "900000000000013009",
+          "display" : "Synonym"
+        },
+        "value" : "Synonym eins"
+      },
+    {
+        "language" : "de",
+        "use" : {
+          "system" : "http://snomed.info/sct",
+          "code" : "900000000000013009",
+          "display" : "Synonym"
+        },
+        "value" : "Synonym zwei"
+      }]
+  },
+  {
+    "code" : "syn3",
+    "designation" : [{
+        "language" : "de",
+        "use" : {
+          "system" : "http://snomed.info/sct",
+          "code" : "900000000000013009",
+          "display" : "Synonym"
+        },
+        "value" : "Drittes Synonym"
+      }]
+  },
+  {
+    "code" : "ok",
+    "display" : "Has a display"
+  }]
+}

@@ -1,0 +1,47 @@
+{
+  "resourceType" : "Parameters",
+  "parameter" : [{
+    "fhir_comments" : "CDALVLONE is under _ActClassRecordOrganizer but not directly under it, which is what separates child-of from descendent-of",
+    "name" : "code",
+    "valueCode" : "CDALVLONE"
+  },
+  {
+    "name" : "display",
+    "valueString" : "CDA Level One clinical document"
+  },
+  {
+    "name" : "issues",
+    "resource" : {
+      "resourceType" : "OperationOutcome",
+      "issue" : [{
+        "extension" : [{
+          "$optional$" : "!tx.fhir.org",
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-message-id",
+          "valueString" : "None_of_the_provided_codes_are_in_the_value_set_one"
+        }],
+        "severity" : "error",
+        "code" : "code-invalid",
+        "details" : {
+          "coding" : [{
+            "system" : "http://hl7.org/fhir/tools/CodeSystem/tx-issue-type",
+            "code" : "not-in-vs"
+          }],
+          "text" : "$external:1:http://hl7.org/fhir/tests/CodeSystem/act-class#CDALVLONE|http://hl7.org/fhir/tests/ValueSet/act-class-child-of|0.1.0$"
+        },
+        "expression" : ["code"]
+      }]
+    }
+  },
+  {
+    "name" : "message",
+    "valueString" : "$external:1:http://hl7.org/fhir/tests/CodeSystem/act-class#CDALVLONE|http://hl7.org/fhir/tests/ValueSet/act-class-child-of|0.1.0$"
+  },
+  {
+    "name" : "result",
+    "valueBoolean" : false
+  },
+  {
+    "name" : "system",
+    "valueUri" : "http://hl7.org/fhir/tests/CodeSystem/act-class"
+  }]
+}

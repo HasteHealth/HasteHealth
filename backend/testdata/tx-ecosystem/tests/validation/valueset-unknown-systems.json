@@ -1,0 +1,23 @@
+{
+  "resourceType" : "ValueSet",
+  "id" : "unknown-systems",
+  "url" : "http://hl7.org/fhir/test/ValueSet/unknown-systems",
+  "version" : "5.0.0",
+  "name" : "UnknownSystems",
+  "title" : "Unknown Systems",
+  "status" : "active",
+  "experimental" : false,
+  "date" : "2026-12-06",
+  "publisher" : "FHIR Project",
+  "description" : "A value set that includes two code systems that no server knows",
+  "compose" : {
+    "include" : [
+      {
+        "system" : "http://hl7.org/fhir/test/CodeSystem/simplex"
+      },
+      {
+        "system" : "http://hl7.org/fhir/test/CodeSystem/simpley"
+      }
+    ]
+  }
+}

@@ -1,0 +1,71 @@
+{
+  "resourceType" : "Parameters",
+  "parameter" : [{
+    "name" : "codeableConcept",
+    "valueCodeableConcept" : {
+      "coding" : [{
+        "system" : "http://hl7.org/fhir/test/CodeSystem/simplex",
+        "code" : "code1",
+        "$optional$" : true
+      },
+      {
+        "$optional-properties$" : ["version"],
+        "system" : "http://hl7.org/fhir/test/CodeSystem/simple",
+        "code" : "code1",
+        "version" : "0.1.0"
+      }]
+    }
+  },
+  {
+    "name" : "issues",
+    "resource" : {
+      "resourceType" : "OperationOutcome",
+      "issue" : [{
+        "extension" : [{
+          "$optional$" : "!tx.fhir.org",
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-message-id",
+          "valueString" : "UNKNOWN_CODESYSTEM"
+        }],
+        "severity" : "error",
+        "code" : "not-found",
+        "details" : {
+          "coding" : [{
+            "system" : "http://hl7.org/fhir/tools/CodeSystem/tx-issue-type",
+            "code" : "not-found"
+          }],
+          "text" : "$external:1:http://hl7.org/fhir/test/CodeSystem/simplex$"
+        },
+        "expression" : ["CodeableConcept.coding[0].system"]
+      },
+      {
+        "extension" : [{
+          "$optional$" : "!tx.fhir.org",
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-message-id",
+          "valueString" : "None_of_the_provided_codes_are_in_the_value_set_one"
+        }],
+        "severity" : "information",
+        "code" : "code-invalid",
+        "details" : {
+          "coding" : [{
+            "system" : "http://hl7.org/fhir/tools/CodeSystem/tx-issue-type",
+            "code" : "this-code-not-in-vs"
+          }],
+          "text" : "$external:2:http://hl7.org/fhir/test/CodeSystem/simple#code1$"
+        },
+        "expression" : ["CodeableConcept.coding[1].code"]
+      }]
+    }
+  },
+  {
+    "name" : "message",
+    "valueString" : "$external:1:http://hl7.org/fhir/test/CodeSystem/simplex$"
+  },
+  {
+    "name" : "result",
+    "valueBoolean" : false
+  },
+  {
+    "name" : "x-caused-by-unknown-system",
+    "valueCanonical" : "http://hl7.org/fhir/test/CodeSystem/simplex"
+  }]
+}

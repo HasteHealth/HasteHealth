@@ -52,6 +52,41 @@ where
 }
 
 proptest! {
+    /// A date-time is written as chrono writes it, leap seconds included.
+    #[test]
+    fn full_date_times_render_as_chrono_does(
+        // 0000-01-01T00:00:00Z up to, not including, 10000-01-01T00:00:00Z.
+        seconds in -62_167_219_200i64..253_402_300_800,
+        nanoseconds in prop_oneof![
+            Just(0u32),
+            (0u32..1_000).prop_map(|milli| milli * 1_000_000),
+            (0u32..1_000_000).prop_map(|micro| micro * 1_000),
+            0u32..1_000_000_000,
+        ],
+        leap in any::<bool>(),
+    ) {
+        // A leap second is the last second of a minute, with a second of nanoseconds more.
+        let (seconds, nanoseconds) = if leap {
+            (seconds - seconds.rem_euclid(60) + 59, nanoseconds + 1_000_000_000)
+        } else {
+            (seconds, nanoseconds)
+        };
+        let datetime = chrono::DateTime::from_timestamp(seconds, nanoseconds).expect("a timestamp");
+        prop_assert_eq!(DateTime::Iso8601(datetime).to_string(), datetime.to_rfc3339());
+        prop_assert_eq!(super::Instant::Iso8601(datetime).to_string(), datetime.to_rfc3339());
+    }
+
+    /// A date is written in zero-padded fields, whatever it was built with.
+    #[test]
+    fn dates_render_zero_padded(year in any::<u16>(), month in any::<u8>(), day in any::<u8>()) {
+        prop_assert_eq!(Date::Year(year).to_string(), format!("{year:04}"));
+        prop_assert_eq!(Date::YearMonth(year, month).to_string(), format!("{year:04}-{month:02}"));
+        prop_assert_eq!(
+            DateTime::YearMonthDay(year, month, day).to_string(),
+            format!("{year:04}-{month:02}-{day:02}")
+        );
+    }
+
     /// Every string the `date` regex accepts parses as a date.
     #[test]
     fn date_regex_and_parser_agree(input in date_string()) {

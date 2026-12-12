@@ -1,0 +1,29 @@
+{
+  "resourceType": "ValueSet",
+  "id": "version-import-group-any",
+  "url": "http://hl7.org/fhir/test/ValueSet/version-import-group-any",
+  "version": "5.0.0",
+  "name": "VersionImportGroupAny",
+  "title": "Version Import Group Any Version",
+  "status": "active",
+  "experimental": false,
+  "date": "2026-12-11",
+  "publisher": "FHIR Project",
+  "compose": {
+    "include": [
+      {
+        "valueSet": [
+          "http://hl7.org/fhir/test/ValueSet/version-import-child"
+        ]
+      },
+      {
+        "system": "http://hl7.org/fhir/test/CodeSystem/version",
+        "concept": [
+          {
+            "code": "code2"
+          }
+        ]
+      }
+    ]
+  }
+}

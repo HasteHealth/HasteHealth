@@ -1,0 +1,19 @@
+{
+  "resourceType" : "OperationOutcome",
+  "issue" : [{
+    "extension" : [{
+      "$optional$" : "!tx.fhir.org",
+      "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-message-id",
+      "valueString" : "SYSTEM_VERSION_MULTIPLE_OVERRIDE"
+    }],
+    "severity" : "error",
+    "code" : "exception",
+    "details" : {
+      "coding" : [{
+        "system" : "http://hl7.org/fhir/tools/CodeSystem/tx-issue-type",
+        "code" : "version-error"
+      }],
+      "text" : "$external:1:http://hl7.org/fhir/test/CodeSystem/version|1.0.0|1.2.0$"
+    }
+  }]
+}

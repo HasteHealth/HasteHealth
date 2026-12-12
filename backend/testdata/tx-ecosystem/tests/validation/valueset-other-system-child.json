@@ -1,0 +1,20 @@
+{
+  "resourceType": "ValueSet",
+  "id": "other-system-child",
+  "url": "http://hl7.org/fhir/test/ValueSet/other-system-child",
+  "version": "5.0.0",
+  "name": "OtherSystemChild",
+  "title": "Other System Child",
+  "status": "active",
+  "experimental": false,
+  "date": "2026-12-11",
+  "publisher": "FHIR Project",
+  "description": "All of the version code system: a code from the simple code system is never in it",
+  "compose": {
+    "include": [
+      {
+        "system": "http://hl7.org/fhir/test/CodeSystem/version"
+      }
+    ]
+  }
+}
