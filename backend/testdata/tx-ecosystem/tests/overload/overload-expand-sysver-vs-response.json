@@ -1,0 +1,54 @@
+{
+  "$optional-properties$" : [
+    "id",
+    "date",
+    "publisher",
+    "compose"
+  ],
+  "resourceType" : "ValueSet",
+  "id" : "$id$",
+  "url" : "http://hl7.org/fhir/test/ValueSet/overload-sysver-default",
+  "version" : "5.0.0",
+  "name" : "OverloadValueSetSysVerDefault",
+  "title" : "Overload ValueSet with a declared system-version default",
+  "status" : "active",
+  "experimental" : false,
+  "date" : "2023-04-01",
+  "expansion" : {
+    "$optional-properties$" : [
+      "id",
+      "offset"
+    ],
+    "id" : "$id$",
+    "identifier" : "$uuid$",
+    "timestamp" : "$instant$",
+    "total" : 3,
+    "parameter" : [
+      {
+        "name" : "system-version",
+        "valueUri" : "http://hl7.org/fhir/test/CodeSystem/overload|1.0.0"
+      },
+      {
+        "name" : "used-codesystem",
+        "valueUri" : "http://hl7.org/fhir/test/CodeSystem/overload|1.0.0"
+      }
+    ],
+    "contains" : [
+      {
+        "system" : "http://hl7.org/fhir/test/CodeSystem/overload",
+        "code" : "code1",
+        "display" : "Display 1"
+      },
+      {
+        "system" : "http://hl7.org/fhir/test/CodeSystem/overload",
+        "code" : "code2",
+        "display" : "Display 2"
+      },
+      {
+        "system" : "http://hl7.org/fhir/test/CodeSystem/overload",
+        "code" : "code3",
+        "display" : "Display 3"
+      }
+    ]
+  }
+}

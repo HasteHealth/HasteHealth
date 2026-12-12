@@ -1,0 +1,72 @@
+{
+  "resourceType" : "Parameters",
+  "parameter" : [{
+    "$optional$" : true,
+    "name" : "code",
+    "valueCode" : "code1"
+  },
+  {
+    "$optional$" : true,
+    "name" : "definition",
+    "valueString" : "$$"
+  },
+  {
+    "$optional$" : true,
+    "name" : "designation",
+    "part" : [{
+      "name" : "language",
+      "valueCode" : "de"
+    },
+    {
+      "name" : "value",
+      "valueString" : "Anzeige 1"
+    }]
+  },
+  {
+    "$optional$" : true,
+    "name" : "designation",
+    "part" : [{
+      "name" : "language",
+      "valueCode" : "en"
+    },
+    {
+      "name" : "use",
+      "$optional$" : true,
+      "valueCoding" : {
+        "$optional-properties$" : ["display"],
+        "system" : "http://terminology.hl7.org/CodeSystem/hl7TermMaintInfra",
+        "code" : "preferredForLanguage",
+        "display" : "Preferred For Language"
+      }
+    },
+    {
+      "name" : "value",
+      "valueString" : "Display 1"
+    }]
+  },
+  {
+    "name" : "display",
+    "valueString" : "Anzeige 1"
+  },
+  {
+    "$optional$" : true,
+    "name" : "name",
+    "valueString" : "$$"
+  },
+  {
+    "$optional$" : true,
+    "name" : "property",
+    "part" : [{
+      "name" : "code",
+      "valueCode" : "inactive"
+    },
+    {
+      "name" : "value",
+      "valueBoolean" : false
+    }]
+  },
+  {
+    "name" : "system",
+    "valueUri" : "http://hl7.org/fhir/test/CodeSystem/en-multi"
+  }]
+}

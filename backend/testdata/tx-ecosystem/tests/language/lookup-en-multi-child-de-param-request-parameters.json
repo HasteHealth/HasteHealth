@@ -1,0 +1,16 @@
+{
+  "resourceType" : "Parameters",
+  "parameter" : [{
+    "name" : "system",
+    "valueUri" : "http://hl7.org/fhir/test/CodeSystem/en-multi"
+  },{
+    "name" : "code",
+    "valueCode" : "code2a"
+  },{
+    "name" : "displayLanguage",
+    "valueCode" : "de"
+  },{
+    "name" : "property",
+    "valueCode" : "parent"
+  }]
+}

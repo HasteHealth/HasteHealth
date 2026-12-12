@@ -1,0 +1,36 @@
+{
+  "$optional-properties$" : ["id", "date", "publisher", "compose"],
+  "resourceType" : "ValueSet",
+  "id" : "$id$",
+  "url" : "http://hl7.org/fhir/test/ValueSet/parameters-count-overlap",
+  "version" : "1.0.0",
+  "name" : "ParametersCountOverlap",
+  "title" : "All of the code system, and is-a c again: the two includes overlap",
+  "status" : "active",
+  "experimental" : false,
+  "date" : "2026-12-03",
+  "publisher" : "FHIR Project",
+  "expansion" : {
+    "$optional-properties$" : ["id", "offset"],
+    "id" : "$id$",
+    "identifier" : "$uuid$",
+    "timestamp" : "$instant$",
+    "total" : 4,
+    "parameter" : [{
+      "name" : "activeOnly",
+      "valueBoolean" : true
+    },{
+      "name" : "count",
+      "valueInteger" : 0
+    },{
+      "name" : "excludeNested",
+      "valueBoolean" : true
+    },{
+      "name" : "excludeNotForUI",
+      "valueBoolean" : true
+    },{
+      "name" : "used-codesystem",
+      "valueUri" : "http://hl7.org/fhir/test/CodeSystem/parameters-count|1.0.0"
+    }]
+  }
+}

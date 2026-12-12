@@ -1,0 +1,74 @@
+{
+  "resourceType" : "Parameters",
+  "parameter" : [{
+      "name" : "code",
+      "valueCode" : "code1"
+    },
+    {
+      "name" : "display",
+      "valueString" : "Display 1 (1.0)"
+    },
+    {
+      "name" : "issues",
+      "resource" : {
+        "resourceType" : "OperationOutcome",
+        "issue" : [{
+            "extension" : [{
+                "$optional$" : "!tx.fhir.org",
+                "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-message-id",
+                "valueString" : "VALUESET_VALUE_MISMATCH_CHANGED"
+              }],
+            "severity" : "error",
+            "code" : "invalid",
+            "details" : {
+              "coding" : [{
+                  "system" : "http://hl7.org/fhir/tools/CodeSystem/tx-issue-type",
+                  "code" : "vs-invalid"
+                }],
+              "text" : "$external:3:http://hl7.org/fhir/test/CodeSystem/version|1.0.x|2.4.0$"
+            },
+            "location" : ["version"],
+            "expression" : ["version"]
+          },
+          {
+            "extension" : [{
+                "$optional$" : "!tx.fhir.org",
+                "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-message-id",
+                "valueString" : "UNKNOWN_CODESYSTEM_VERSION"
+              }],
+            "severity" : "error",
+            "code" : "not-found",
+            "details" : {
+              "coding" : [{
+                  "system" : "http://hl7.org/fhir/tools/CodeSystem/tx-issue-type",
+                  "code" : "not-found"
+                }],
+              "text" : "$external:1:http://hl7.org/fhir/test/CodeSystem/version|2.4.0|1.0.0|1.2.0$"
+            },
+            "location" : ["system"],
+            "expression" : ["system"]
+          }]
+      }
+    },
+    {
+      "name" : "message",
+      "valueString" : "$external:2:http://hl7.org/fhir/test/CodeSystem/version|2.4.0|1.0.x|1.0.0|1.2.0$"
+    },
+    {
+      "name" : "result",
+      "valueBoolean" : false
+    },
+    {
+      "name" : "system",
+      "valueUri" : "http://hl7.org/fhir/test/CodeSystem/version"
+    },
+    {
+      "name" : "version",
+      "valueString" : "1.0.0",
+      "$optional$" : "warning:version"
+    },
+    {
+      "name" : "x-caused-by-unknown-system",
+      "valueCanonical" : "http://hl7.org/fhir/test/CodeSystem/version|2.4.0"
+    }]
+}

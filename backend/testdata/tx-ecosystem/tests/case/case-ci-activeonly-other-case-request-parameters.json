@@ -1,0 +1,20 @@
+{
+  "resourceType" : "Parameters",
+  "parameter" : [
+    {
+      "name" : "url",
+      "valueUri" : "http://hl7.org/fhir/test/ValueSet/case-ci-list"
+    },
+    {
+      "name" : "activeOnly",
+      "valueBoolean" : true
+    },
+    {
+      "name" : "coding",
+      "valueCoding" : {
+        "system" : "http://hl7.org/fhir/test/CodeSystem/case-insensitive-hierarchy",
+        "code" : "alpha"
+      }
+    }
+  ]
+}

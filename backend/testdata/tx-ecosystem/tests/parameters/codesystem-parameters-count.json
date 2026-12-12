@@ -1,0 +1,71 @@
+{
+  "resourceType" : "CodeSystem",
+  "id" : "parameters-count",
+  "url" : "http://hl7.org/fhir/test/CodeSystem/parameters-count",
+  "version" : "1.0.0",
+  "name" : "ParametersCountTest",
+  "title" : "Code system for the count and parameters tests",
+  "status" : "active",
+  "experimental" : false,
+  "date" : "2026-12-03",
+  "publisher" : "FHIR Project",
+  "caseSensitive" : true,
+  "hierarchyMeaning" : "is-a",
+  "content" : "complete",
+  "property" : [{
+    "code" : "status",
+    "uri" : "http://hl7.org/fhir/concept-properties#status",
+    "type" : "code"
+  },{
+    "code" : "notSelectable",
+    "uri" : "http://hl7.org/fhir/concept-properties#notSelectable",
+    "type" : "boolean"
+  },{
+    "code" : "parent",
+    "uri" : "http://hl7.org/fhir/concept-properties#parent",
+    "type" : "code"
+  }],
+  "concept" : [{
+    "code" : "a",
+    "display" : "Alpha",
+    "concept" : [{
+      "code" : "e",
+      "display" : "Epsilon",
+      "property" : [{
+        "code" : "parent",
+        "valueCode" : "c"
+      }]
+    }]
+  },{
+    "code" : "b",
+    "display" : "Beta",
+    "property" : [{
+      "code" : "status",
+      "valueCode" : "retired"
+    }]
+  },{
+    "code" : "c",
+    "display" : "Gamma",
+    "property" : [{
+      "code" : "notSelectable",
+      "valueBoolean" : true
+    }],
+    "concept" : [{
+      "code" : "c1",
+      "display" : "Gamma one"
+    },{
+      "code" : "c2",
+      "display" : "Gamma two"
+    }]
+  },{
+    "code" : "d",
+    "display" : "Delta",
+    "property" : [{
+      "code" : "status",
+      "valueCode" : "retired"
+    },{
+      "code" : "notSelectable",
+      "valueBoolean" : true
+    }]
+  }]
+}

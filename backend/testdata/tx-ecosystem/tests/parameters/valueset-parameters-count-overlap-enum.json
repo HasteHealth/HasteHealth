@@ -1,0 +1,29 @@
+{
+  "resourceType" : "ValueSet",
+  "id" : "parameters-count-overlap-enum",
+  "url" : "http://hl7.org/fhir/test/ValueSet/parameters-count-overlap-enum",
+  "version" : "1.0.0",
+  "name" : "ParametersCountOverlapEnum",
+  "title" : "Two includes that list overlapping codes: a, b and b, c",
+  "status" : "active",
+  "experimental" : false,
+  "date" : "2026-12-03",
+  "publisher" : "FHIR Project",
+  "compose" : {
+    "include" : [{
+      "system" : "http://hl7.org/fhir/test/CodeSystem/parameters-count",
+      "concept" : [{
+        "code" : "a"
+      },{
+        "code" : "b"
+      }]
+    },{
+      "system" : "http://hl7.org/fhir/test/CodeSystem/parameters-count",
+      "concept" : [{
+        "code" : "b"
+      },{
+        "code" : "c"
+      }]
+    }]
+  }
+}

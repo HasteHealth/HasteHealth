@@ -1,0 +1,24 @@
+{
+  "resourceType": "ValueSet",
+  "id": "include-unknown-last",
+  "url": "http://hl7.org/fhir/test/ValueSet/include-unknown-last",
+  "version": "5.0.0",
+  "name": "IncludeUnknownLast",
+  "title": "Include: Unknown Version Last",
+  "status": "active",
+  "experimental": false,
+  "date": "2026-12-11",
+  "publisher": "FHIR Project",
+  "description": "include-unknown-first the other way round: all of the simple code system, then all of version 9.9.9 of it",
+  "compose": {
+    "include": [
+      {
+        "system": "http://hl7.org/fhir/test/CodeSystem/simple"
+      },
+      {
+        "system": "http://hl7.org/fhir/test/CodeSystem/simple",
+        "version": "9.9.9"
+      }
+    ]
+  }
+}
