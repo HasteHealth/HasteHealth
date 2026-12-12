@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797118993797,
+  "lastUpdate": 1797119699591,
   "repoUrl": "https://github.com/HasteHealth/HasteHealth",
   "entries": {
     "Coverage": [
@@ -2430,6 +2430,36 @@ window.BENCHMARK_DATA = {
             "value": 50,
             "unit": "%",
             "extra": "39882 of 79788 lines"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "ralph@haste.health",
+            "name": "RP",
+            "username": "confused-moniker"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "54281c01786fba1f9fc3aa5dee5455d008f2798f",
+          "message": "[Performance] fhir-model: a full date-time is written through a String from chrono, and a date through three padded formats (#1660)",
+          "timestamp": "2026-12-12T17:41:03-06:00",
+          "tree_id": "0cd03203c2999d574122da36aabfd30f5ec1b538",
+          "url": "https://github.com/HasteHealth/HasteHealth/commit/54281c01786fba1f9fc3aa5dee5455d008f2798f"
+        },
+        "date": 1797119698459,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "Unit test line coverage",
+            "value": 50.1,
+            "unit": "%",
+            "extra": "39991 of 79894 lines"
           }
         ]
       }
