@@ -43,7 +43,7 @@ use haste_reflect::MetaValue;
 use haste_repository::{
     Repository,
     fhir::FHIRRepository,
-    utilities::{set_resource_id, set_resource_meta},
+    utilities::{is_fhir_id, set_resource_id, set_resource_meta},
 };
 use std::sync::Arc;
 use url::Url;
@@ -280,6 +280,20 @@ pub fn to_bundle_entry(
     entry.resource = Some(Box::new(resource));
 
     entry
+}
+
+/// Refuses an id a caller gives a resource that does not exist yet unless it
+/// is a FHIR id: any other could not be addressed in a URL afterwards. A
+/// stored resource keeps the id it has.
+fn new_resource_id(id: &str) -> Result<(), OperationOutcomeError> {
+    if is_fhir_id(id) {
+        Ok(())
+    } else {
+        Err(OperationOutcomeError::error(
+            IssueType::invalid(),
+            "A new resource's id must be 1 to 64 letters, digits, '-' or '.'.".to_string(),
+        ))
+    }
 }
 
 /// The options a search runs with. A caller confined to a patient's
@@ -697,8 +711,9 @@ impl<B: Backend> Handler<B> for Storage {
                             &ResourceId::new(update_request.id.clone()),
                         )
                         .await?;
-                    if let Some(current) = &current {
-                        writable(&ctx, current).await?;
+                    match &current {
+                        Some(current) => writable(&ctx, current).await?,
+                        None => new_resource_id(&update_request.id)?,
                     }
                     writable_once_stored(
                         &ctx,
@@ -779,6 +794,7 @@ impl<B: Backend> Handler<B> for Storage {
                                             .to_string(),
                                     ));
                                 }
+                                new_resource_id(&id)?;
                                 writable_once_stored(&ctx, &mut update_request.resource, Some(&id))
                                     .await?;
 
