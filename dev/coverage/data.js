@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797119699591,
+  "lastUpdate": 1797119989723,
   "repoUrl": "https://github.com/HasteHealth/HasteHealth",
   "entries": {
     "Coverage": [
@@ -2460,6 +2460,36 @@ window.BENCHMARK_DATA = {
             "value": 50.1,
             "unit": "%",
             "extra": "39991 of 79894 lines"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "ralph@haste.health",
+            "name": "RP",
+            "username": "confused-moniker"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "1b30d435706aff492eb82551e54e19ed112de1da",
+          "message": "Terminology: the HL7 terminology ecosystem tests run in process against a recorded baseline (#1672)",
+          "timestamp": "2026-12-12T17:43:53-06:00",
+          "tree_id": "548ab84cb3a3a74222fb3a333a4111c5a40792bd",
+          "url": "https://github.com/HasteHealth/HasteHealth/commit/1b30d435706aff492eb82551e54e19ed112de1da"
+        },
+        "date": 1797119988854,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "Unit test line coverage",
+            "value": 50.1,
+            "unit": "%",
+            "extra": "40031 of 79894 lines"
           }
         ]
       }
