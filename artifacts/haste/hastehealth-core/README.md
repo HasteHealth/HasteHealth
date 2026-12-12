@@ -2,6 +2,8 @@
 
 The FHIR R4 (4.0.1) conformance resources that define what is specific to a Haste Health server: the StructureDefinitions for its own resource types (`User`, `Membership`, `Project`, `ClientApplication`, `IdentityProvider`, the access and de-identification policies, `HL7V2`) and for its `secret-set-at` extension, the OperationDefinitions for its custom operations, the search parameters on those types, and the code systems and value sets they bind to. It also carries the SQL on FHIR `ViewDefinition` resource and its `$viewdefinition-run` operation.
 
+These resource types are the same in every FHIR version, which is why the package lives in `artifacts/haste` and not under a version's directory. Its files are written as R4 conformance resources for now, and the package keeps its R4 name.
+
 The package follows the FHIR NPM package layout: `package.json` declares `fhirVersions` and a canonical, and `.index.json` lists every resource file. The Haste Health server embeds these definitions at build time (the `haste-artifacts` crate), Rust and TypeScript code generation read them to produce `haste-fhir-model` and `@haste-health/fhir-types`, and the TypeScript packages load them at runtime through `@haste-health/artifacts`.
 
 ## Install
@@ -43,7 +45,7 @@ Files live under `definitions/haste-health/` (`structure_definition`, `operation
 ## Links
 
 - [npm](https://www.npmjs.com/package/@haste-health/haste-health.fhir.r4.core)
-- [Source](https://github.com/HasteHealth/HasteHealth/tree/main/artifacts/r4/hastehealth-core)
+- [Source](https://github.com/HasteHealth/HasteHealth/tree/main/artifacts/haste/hastehealth-core)
 - Resource reference on haste.health: [User](https://haste.health/docs/reference/fhir/model/resources/User), [Membership](https://haste.health/docs/reference/fhir/model/resources/Membership), [Project](https://haste.health/docs/reference/fhir/model/resources/Project), [ClientApplication](https://haste.health/docs/reference/fhir/model/resources/ClientApplication), [IdentityProvider](https://haste.health/docs/reference/fhir/model/resources/IdentityProvider), [AccessPolicyV2](https://haste.health/docs/reference/fhir/model/resources/AccessPolicyV2), [ViewDefinition](https://haste.health/docs/reference/fhir/model/resources/ViewDefinition)
 - Guides: [Access control](https://haste.health/docs/auth/authorization/access_control), [SQL on FHIR](https://haste.health/docs/guides/sql_on_fhir)
 - Related packages: [@haste-health/artifacts](https://www.npmjs.com/package/@haste-health/artifacts), [@haste-health/fhir-types](https://www.npmjs.com/package/@haste-health/fhir-types), [@haste-health/hl7.fhir.r4.core](https://www.npmjs.com/package/@haste-health/hl7.fhir.r4.core)

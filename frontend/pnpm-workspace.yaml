@@ -9,6 +9,8 @@ packages:
   # out of the workspace for the same reason.
   - "!../artifacts/r4/hl7.fhir.us.carin-bb"
   - "../artifacts/r4b/*"
+  # Haste Health's own definitions, which belong to no FHIR release.
+  - "../artifacts/haste/*"
   - "../artifacts/r5/*"
   - "packages/*"
 overrides:

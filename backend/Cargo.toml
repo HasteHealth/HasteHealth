@@ -89,14 +89,14 @@ output = "crates/fhir-model/src/shared/generated"
 
 [workspace.metadata.codegen.release.r4.types]
 inputs = [
-    "../artifacts/r4/hastehealth-core/definitions/haste-health/structure_definition",
-    "../artifacts/r4/hastehealth-core/definitions/haste-health/terminology",
+    "../artifacts/haste/hastehealth-core/definitions/haste-health/structure_definition",
+    "../artifacts/haste/hastehealth-core/definitions/haste-health/terminology",
     "../artifacts/r4/hl7-core/definitions/hl7/profiles-types.min.json",
     "../artifacts/r4/hl7-core/definitions/hl7/profiles-resources.min.json",
     "../artifacts/r4/hl7-core/definitions/hl7/valuesets.min.json",
     "../artifacts/r4/hl7-core/definitions/hl7/v3-codesystems.min.json",
-    "../artifacts/r4/hastehealth-core/definitions/sql-on-fhir/definitions/ViewDefinition.json",
-    "../artifacts/r4/hastehealth-core/definitions/sql-on-fhir/terminology",
+    "../artifacts/haste/hastehealth-core/definitions/sql-on-fhir/definitions/ViewDefinition.json",
+    "../artifacts/haste/hastehealth-core/definitions/sql-on-fhir/terminology",
 ]
 output = "crates/fhir-model/src/r4/generated"
 
@@ -104,14 +104,15 @@ output = "crates/fhir-model/src/r4/generated"
 # data types are shared.
 [workspace.metadata.codegen.release.r5.types]
 inputs = [
-    # The resources Haste Health defines are the same in every release.
-    "../artifacts/r4/hastehealth-core/definitions/haste-health/structure_definition",
+    # Haste Health's own resources are the same in every release, so they are
+    # not under a release's directory.
+    "../artifacts/haste/hastehealth-core/definitions/haste-health/structure_definition",
     "../artifacts/r5/hl7-core/definitions/hl7/profiles-types.min.json",
     # R5's resources are read for their names: `ResourceType` has every
     # release's.
     "../artifacts/r5/hl7-core/definitions/hl7/profiles-resources.min.json",
     "../artifacts/r5/hl7-core/definitions/hl7/valuesets.min.json",
-    "../artifacts/r4/hastehealth-core/definitions/sql-on-fhir/definitions/ViewDefinition.json",
+    "../artifacts/haste/hastehealth-core/definitions/sql-on-fhir/definitions/ViewDefinition.json",
 ]
 
 [workspace.metadata.codegen.release.r4.operations]
@@ -121,25 +122,25 @@ inputs = [
     # See https://build.fhir.org/ig/HL7/fhir-subscription-backport-ig/artifacts.html#2
     "../artifacts/r4/r5-subscription-backport/operation_definition",
     # Operations only Haste Health has, such as $scopes and $evaluate-policy.
-    "../artifacts/r4/hastehealth-core/definitions/haste-health/operation",
+    "../artifacts/haste/hastehealth-core/definitions/haste-health/operation",
     # The operations the FHIR specification defines, such as $validate,
     # $expand and $everything.
     "../artifacts/r4/hl7-core/definitions/hl7/profiles-resources.min.json",
     # SQL on FHIR operations, such as $viewdefinition-run.
     # See https://build.fhir.org/ig/FHIR/sql-on-fhir-v2/
-    "../artifacts/r4/hastehealth-core/definitions/sql-on-fhir/operations",
+    "../artifacts/haste/hastehealth-core/definitions/sql-on-fhir/operations",
 ]
 output = "crates/fhir-generated-ops/src/generated.rs"
 
 [workspace.metadata.codegen.release.r4.search_param_cardinality]
 definitions = [
-    "../artifacts/r4/hastehealth-core/definitions/haste-health/structure_definition",
+    "../artifacts/haste/hastehealth-core/definitions/haste-health/structure_definition",
     "../artifacts/r4/hl7-core/definitions/hl7/profiles-resources.min.json",
     "../artifacts/r4/hl7-core/definitions/hl7/profiles-types.min.json",
 ]
 parameters = [
     "../artifacts/r4/hl7-core/definitions/hl7/search-parameters.min.json",
-    "../artifacts/r4/hastehealth-core/definitions/haste-health/search_parameter",
+    "../artifacts/haste/hastehealth-core/definitions/haste-health/search_parameter",
 ]
 output = "crates/fhir-search/src/search_parameter_cardinality.rs"
 
