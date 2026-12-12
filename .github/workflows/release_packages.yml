@@ -73,8 +73,13 @@ jobs:
   #         CARGO_REGISTRY_TOKEN: ${{ secrets.CRATES_IO_TOKEN }}
 
   npm:
+    # The same gate as the crates job: the environment's rules decide which
+    # refs may publish.
+    environment: production
     timeout-minutes: 15
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
       - name: Checkout code repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
