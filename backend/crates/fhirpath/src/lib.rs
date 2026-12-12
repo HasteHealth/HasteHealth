@@ -208,7 +208,6 @@ async fn evaluate_invocation<'a>(
         )),
         Invocation::Total => Err(FHIRPathError::NotImplemented("total".to_string())),
         Invocation::Identifier(Identifier(id)) => {
-
             let mut values = Vec::new();
             for value in &context.values {
                 if let Some(field) = value.get_field(id) {
@@ -216,7 +215,6 @@ async fn evaluate_invocation<'a>(
                 }
             }
             Ok(context.new_context_from(values))
-
         }
         Invocation::Function(function) => evaluate_function(function, context, config).await,
     }
