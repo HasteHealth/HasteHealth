@@ -8,6 +8,10 @@ env:
   SERVER_IMAGE_NAME: hastehealth/hastehealth
   ADMIN_APP_IMAGE_NAME: hastehealth/admin-app
 
+# The jobs read the repository; one that needs more says so itself.
+permissions:
+  contents: read
+
 jobs:
   server:
     environment: production
