@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797100198175,
+  "lastUpdate": 1797102652703,
   "repoUrl": "https://github.com/HasteHealth/HasteHealth",
   "entries": {
     "Coverage": [
@@ -1860,6 +1860,36 @@ window.BENCHMARK_DATA = {
             "value": 49.9,
             "unit": "%",
             "extra": "39775 of 79669 lines"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "ralph@haste.health",
+            "name": "RP",
+            "username": "confused-moniker"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "a13f315c0254a09cc7289a7c15aee3eb218d2c47",
+          "message": "Token endpoint: an authorization code or refresh token is spent by one request (#1646)",
+          "timestamp": "2026-12-12T12:34:42-06:00",
+          "tree_id": "e2be991983850b775986571d207c3b621faf300a",
+          "url": "https://github.com/HasteHealth/HasteHealth/commit/a13f315c0254a09cc7289a7c15aee3eb218d2c47"
+        },
+        "date": 1797102651515,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "Unit test line coverage",
+            "value": 50.1,
+            "unit": "%",
+            "extra": "39903 of 79685 lines"
           }
         ]
       }
