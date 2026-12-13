@@ -28,8 +28,9 @@ use haste_fhir_client::request::{
     FHIRPatchResponse, FHIRRequest, FHIRResponse, FHIRUpdateInstanceRequest, HistoryResponse,
     SearchResponse, UpdateRequest,
 };
+use haste_fhir_model::AnyResourceType;
 use haste_fhir_model::r4::generated::{
-    resources::{Binary, Bundle, Resource, ResourceType},
+    resources::{Binary, Bundle, Resource},
     terminology::IssueType,
     types::{Extension, ExtensionValueTypeChoice, FHIRString},
 };
@@ -67,7 +68,7 @@ impl<B: Backend> Middleware<B> for BinaryContent {
             match request {
                 // Storage would patch the row form. Patch the Binary with its
                 // content instead and store the result as an update.
-                FHIRRequest::Patch(patch) if patch.resource_type == ResourceType::Binary => {
+                FHIRRequest::Patch(patch) if patch.resource_type == AnyResourceType::Binary => {
                     let mut current =
                         read_patch_target(state.repo.as_ref(), &ctx.tenant, &ctx.project, &patch)
                             .await?;

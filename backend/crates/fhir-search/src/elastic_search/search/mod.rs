@@ -14,8 +14,9 @@ use haste_fhir_client::{
     request::SearchRequest,
     url::{Parameter, ParsedParameter, ParsedParameters},
 };
+use haste_fhir_model::AnyResourceType;
 use haste_fhir_model::r4::generated::{
-    resources::{ResourceType, SearchParameter},
+    resources::SearchParameter,
     terminology::{BoundCode, IssueType, SearchParamType},
 };
 use haste_fhir_operation_error::OperationOutcomeError;
@@ -160,7 +161,7 @@ fn parameter_to_elasticsearch_clauses(
     })
 }
 
-fn get_resource_type(request: &SearchRequest) -> Option<&ResourceType> {
+fn get_resource_type(request: &SearchRequest) -> Option<&AnyResourceType> {
     match request {
         SearchRequest::Type(type_search_request) => Some(&type_search_request.resource_type),
         SearchRequest::System(_) => None,
@@ -271,7 +272,7 @@ async fn added_clauses<ParameterResolver: SearchParameterResolve>(
     parameter_resolver: &Arc<ParameterResolver>,
     tenant: &TenantId,
     project: &ProjectId,
-    resource_type: Option<&ResourceType>,
+    resource_type: Option<&AnyResourceType>,
     options: Option<&SearchOptions>,
 ) -> Result<Vec<serde_json::Value>, OperationOutcomeError> {
     let mut clauses = Vec::new();
@@ -364,7 +365,7 @@ async fn any_of_clause<ParameterResolver: SearchParameterResolve>(
     parameter_resolver: &Arc<ParameterResolver>,
     tenant: &TenantId,
     project: &ProjectId,
-    resource_type: Option<&ResourceType>,
+    resource_type: Option<&AnyResourceType>,
     any_of: &AnyOf,
     indexed_only: bool,
 ) -> Result<serde_json::Value, OperationOutcomeError> {
@@ -402,7 +403,7 @@ async fn build_resource_clause<ParameterResolver: SearchParameterResolve>(
     parameter_resolver: &Arc<ParameterResolver>,
     tenant: &TenantId,
     project: &ProjectId,
-    resource_type: Option<&ResourceType>,
+    resource_type: Option<&AnyResourceType>,
     resource_param: &Parameter,
 ) -> Result<serde_json::Value, OperationOutcomeError> {
     let parameter = parameter_resolver
@@ -425,7 +426,7 @@ pub async fn check_filter<ParameterResolver: SearchParameterResolve>(
     parameter_resolver: &Arc<ParameterResolver>,
     tenant: &TenantId,
     project: &ProjectId,
-    resource_type: &ResourceType,
+    resource_type: &AnyResourceType,
     filter: &AnyOf,
 ) -> Result<(), OperationOutcomeError> {
     for parameter in filter.0.iter().flat_map(|branch| &branch.0) {
@@ -457,7 +458,7 @@ async fn filter_clause<ParameterResolver: SearchParameterResolve>(
     parameter_resolver: &Arc<ParameterResolver>,
     tenant: &TenantId,
     project: &ProjectId,
-    resource_type: Option<&ResourceType>,
+    resource_type: Option<&AnyResourceType>,
     parameter: &Parameter,
     indexed_only: bool,
 ) -> Result<serde_json::Value, OperationOutcomeError> {
@@ -489,7 +490,7 @@ async fn handle_result_parameter<ParameterResolver: SearchParameterResolve>(
     parameter_resolver: &Arc<ParameterResolver>,
     tenant: &TenantId,
     project: &ProjectId,
-    resource_type: Option<&ResourceType>,
+    resource_type: Option<&AnyResourceType>,
     result_param: &Parameter,
     state: &mut ElasticSearchQueryState,
 ) -> Result<(), OperationOutcomeError> {
@@ -583,7 +584,7 @@ async fn build_sort_parameters<ParameterResolver: SearchParameterResolve>(
     parameter_resolver: &Arc<ParameterResolver>,
     tenant: &TenantId,
     project: &ProjectId,
-    resource_type: Option<&ResourceType>,
+    resource_type: Option<&AnyResourceType>,
     result_param: &Parameter,
     sort: &mut Vec<serde_json::Value>,
 ) -> Result<(), OperationOutcomeError> {
@@ -612,7 +613,7 @@ async fn build_sort_parameters<ParameterResolver: SearchParameterResolve>(
 
 fn add_context_clauses(
     clauses: &mut Vec<serde_json::Value>,
-    resource_type: Option<&ResourceType>,
+    resource_type: Option<&AnyResourceType>,
     tenant: &TenantId,
     project: &ProjectId,
 ) {
@@ -861,7 +862,7 @@ mod tests {
     /// `query`'s parameters as one branch of a filter on `resource_type`,
     /// checked over the system's own search parameters.
     async fn checked(
-        resource_type: ResourceType,
+        resource_type: AnyResourceType,
         query: &str,
     ) -> Result<(), OperationOutcomeError> {
         let parameters = ParsedParameters::try_from(query)
@@ -887,9 +888,9 @@ mod tests {
     #[tokio::test]
     async fn a_filter_the_index_can_apply_is_accepted() {
         for (resource_type, query) in [
-            (ResourceType::Encounter, "participant=Practitioner/p-1"),
-            (ResourceType::Observation, "_security:not=R&status=final"),
-            (ResourceType::Patient, "_id=a,b"),
+            (AnyResourceType::Encounter, "participant=Practitioner/p-1"),
+            (AnyResourceType::Observation, "_security:not=R&status=final"),
+            (AnyResourceType::Patient, "_id=a,b"),
         ] {
             assert!(
                 checked(resource_type, query).await.is_ok(),
@@ -902,19 +903,23 @@ mod tests {
     async fn a_filter_the_index_cannot_apply_is_refused() {
         for (resource_type, query, reason) in [
             // Not a parameter of the type.
-            (ResourceType::Patient, "nope=1", "'nope' not found"),
+            (AnyResourceType::Patient, "nope=1", "'nope' not found"),
             // No expression, so nothing is indexed.
-            (ResourceType::Patient, "_text=x", "nothing is indexed"),
+            (AnyResourceType::Patient, "_text=x", "nothing is indexed"),
             // Only the first link of a chain would be searched.
-            (ResourceType::Observation, "subject.name=smith", "chained"),
             (
-                ResourceType::Observation,
+                AnyResourceType::Observation,
+                "subject.name=smith",
+                "chained",
+            ),
+            (
+                AnyResourceType::Observation,
                 "patient:Patient.organization=Organization/o-1",
                 "chained",
             ),
             // A modifier this backend does not search.
             (
-                ResourceType::Patient,
+                AnyResourceType::Patient,
                 "general-practitioner:identifier=x|1",
                 "modifier",
             ),
@@ -947,7 +952,7 @@ mod tests {
         };
         let options = SearchOptions {
             rows: vec![Rows {
-                resource_type: ResourceType::Observation,
+                resource_type: AnyResourceType::Observation,
                 permit: Some(any_of(permit)),
                 deny: any_of(deny),
             }]
@@ -955,7 +960,7 @@ mod tests {
             ..Default::default()
         };
         let request = SearchRequest::Type(haste_fhir_client::request::FHIRSearchTypeRequest {
-            resource_type: ResourceType::Observation,
+            resource_type: AnyResourceType::Observation,
             parameters: ParsedParameters::new(vec![]),
         });
         build_elastic_search_query(
@@ -1023,7 +1028,7 @@ mod tests {
                 ..Default::default()
             };
             let request = SearchRequest::Type(haste_fhir_client::request::FHIRSearchTypeRequest {
-                resource_type: ResourceType::Observation,
+                resource_type: AnyResourceType::Observation,
                 parameters: ParsedParameters::new(vec![]),
             });
             build_elastic_search_query(

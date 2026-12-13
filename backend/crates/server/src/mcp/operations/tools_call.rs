@@ -16,8 +16,9 @@ use crate::{
     },
 };
 use haste_fhir_client::{FHIRClient, url::ParsedParameters};
+use haste_fhir_model::AnyResourceType;
 use haste_fhir_model::r4::generated::{
-    resources::{Bundle, OperationOutcome, Resource, ResourceType},
+    resources::{Bundle, OperationOutcome, Resource},
     terminology::IssueType,
 };
 use haste_fhir_operation_error::OperationOutcomeError;
@@ -248,7 +249,7 @@ fn closest_resource_type<'a>(requested: &str, candidates: &'a [String]) -> Optio
         .map(|(_, candidate)| candidate.as_str())
 }
 
-/// Helper: parse resource type string into `ResourceType`. A miss names the
+/// Helper: parse resource type string into `AnyResourceType`. A miss names the
 /// closest supported type, since the argument schema no longer lists them.
 async fn parse_resource_type<
     Client: FHIRClient<Arc<ServerCTX<Client>>, OperationOutcomeError> + 'static,
@@ -256,8 +257,8 @@ async fn parse_resource_type<
     ctx: &Arc<ServerCTX<Client>>,
     resource_type: &str,
     request_id: &Option<crate::mcp::schemas::types::RequestId>,
-) -> Result<ResourceType, CallError> {
-    if let Ok(parsed) = ResourceType::try_from(resource_type) {
+) -> Result<AnyResourceType, CallError> {
+    if let Ok(parsed) = AnyResourceType::parse(ctx.fhir_version.release(), resource_type) {
         return Ok(parsed);
     }
 

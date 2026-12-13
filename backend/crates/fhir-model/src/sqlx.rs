@@ -1,4 +1,5 @@
 use crate::r4::generated::resources::ResourceType;
+use crate::shared::generated::resources::AnyResourceType;
 use sqlx::{
     Database, Decode, Encode, Postgres,
     encode::IsNull,
@@ -75,34 +76,43 @@ where
     }
 }
 
-impl<'r, DB: Database> Decode<'r, DB> for ResourceType
-where
-    &'r str: Decode<'r, DB>,
-{
-    fn decode(
-        value: <DB as Database>::ValueRef<'r>,
-    ) -> Result<ResourceType, Box<dyn std::error::Error + 'static + Send + Sync>> {
-        let value = <&str as Decode<DB>>::decode(value)?;
-        Ok(ResourceType::try_from(value).unwrap())
-    }
+/// A resource type is stored as its name, for a version's own type and for
+/// [`AnyResourceType`] alike.
+macro_rules! resource_type_as_text {
+    ($resource_type:ty) => {
+        impl<'r, DB: Database> Decode<'r, DB> for $resource_type
+        where
+            &'r str: Decode<'r, DB>,
+        {
+            fn decode(
+                value: <DB as Database>::ValueRef<'r>,
+            ) -> Result<$resource_type, Box<dyn std::error::Error + 'static + Send + Sync>> {
+                let value = <&str as Decode<DB>>::decode(value)?;
+                Ok(<$resource_type>::try_from(value)?)
+            }
+        }
+
+        impl sqlx::Type<Postgres> for $resource_type {
+            fn type_info() -> PgTypeInfo {
+                <&str as sqlx::Type<Postgres>>::type_info()
+            }
+
+            fn compatible(ty: &PgTypeInfo) -> bool {
+                <&str as sqlx::Type<Postgres>>::compatible(ty)
+            }
+        }
+
+        impl Encode<'_, Postgres> for $resource_type {
+            fn encode_by_ref(
+                &self,
+                buf: &mut PgArgumentBuffer,
+            ) -> Result<sqlx::encode::IsNull, sqlx::error::BoxDynError> {
+                buf.write_all(self.as_ref().as_bytes())?;
+                Ok(sqlx::encode::IsNull::No)
+            }
+        }
+    };
 }
 
-impl sqlx::Type<Postgres> for ResourceType {
-    fn type_info() -> PgTypeInfo {
-        <&str as sqlx::Type<Postgres>>::type_info()
-    }
-
-    fn compatible(ty: &PgTypeInfo) -> bool {
-        <&str as sqlx::Type<Postgres>>::compatible(ty)
-    }
-}
-
-impl Encode<'_, Postgres> for ResourceType {
-    fn encode_by_ref(
-        &self,
-        buf: &mut PgArgumentBuffer,
-    ) -> Result<sqlx::encode::IsNull, sqlx::error::BoxDynError> {
-        buf.write_all(self.as_ref().as_bytes())?;
-        Ok(sqlx::encode::IsNull::No)
-    }
-}
+resource_type_as_text!(ResourceType);
+resource_type_as_text!(AnyResourceType);

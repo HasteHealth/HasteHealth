@@ -34,12 +34,13 @@ use super::{
 use crate::request_reflection::RequestReflection;
 use futures_util::future::join_all;
 use haste_fhir_client::FHIRClient;
+use haste_fhir_model::r4::generated::resources::ResourceType;
 use haste_fhir_model::r4::{
     conversion::downcast_bool,
     generated::{
         resources::{
             AccessPolicyV3, AccessPolicyV3Attribute, AccessPolicyV3Manifest, AccessPolicyV3Rule,
-            Resource, ResourceType,
+            Resource,
         },
         terminology::{Accesspolicyv3attributescope, Accesspolicyv3rulekind},
     },
@@ -163,7 +164,7 @@ impl<'r> Target<'r> {
                     .clone(),
             ),
             (None, Ok(resource_type)) => Pending::Query(AttributeQuery::Read {
-                resource_type,
+                resource_type: resource_type.into(),
                 id: self.id.to_string(),
             }),
             (None, Err(_)) => Pending::Failed(format!(
@@ -429,6 +430,7 @@ fn steps(path: &str) -> impl Iterator<Item = (&str, Option<usize>)> {
 mod tests {
     use super::*;
     use haste_fhir_client::request::{FHIRReadRequest, FHIRRequest};
+    use haste_fhir_model::AnyResourceType;
     use haste_fhir_model::r4::generated::{
         resources::{
             AccessPolicyV3AttributeOperation, AccessPolicyV3Manifest,
@@ -493,7 +495,7 @@ mod tests {
     /// The ids `policy` looks up first, and second, for a read of a Patient.
     async fn planned(policy: &AccessPolicyV3) -> Option<(Vec<&str>, Vec<&str>)> {
         let request = RequestReflection::from(FHIRRequest::Read(FHIRReadRequest {
-            resource_type: ResourceType::Patient,
+            resource_type: AnyResourceType::Patient,
             id: "p1".to_string(),
         }));
         let plan = Plan::of(policy, &request, &Principal::default()).await?;

@@ -9,6 +9,7 @@ use haste_fhir_client::{
     FHIRClient,
     request::{FHIRCapabilitiesResponse, FHIRRequest, FHIRResponse},
 };
+use haste_fhir_model::AnyResourceType;
 use haste_fhir_model::r4::{
     datetime::DateTime,
     generated::{
@@ -16,8 +17,8 @@ use haste_fhir_model::r4::{
             CapabilityStatement, CapabilityStatementRest, CapabilityStatementRestInteraction,
             CapabilityStatementRestResource, CapabilityStatementRestResourceInteraction,
             CapabilityStatementRestResourceOperation, CapabilityStatementRestResourceSearchParam,
-            CapabilityStatementRestSecurity, OperationDefinition, Resource, ResourceType,
-            SearchParameter, StructureDefinition,
+            CapabilityStatementRestSecurity, OperationDefinition, Resource, SearchParameter,
+            StructureDefinition,
         },
         terminology::{
             BoundCode, CapabilityStatementKind, FHIRVersion, IssueType, PublicationStatus,
@@ -212,7 +213,7 @@ async fn generate_capabilities<
             &ctx.tenant,
             &ctx.project,
             &ctx.fhir_version,
-            ResourceType::StructureDefinition,
+            AnyResourceType::StructureDefinition,
             &[("derivation", &["constraint"]), ("status", &["active"])],
         ),
         search_all(
@@ -221,7 +222,7 @@ async fn generate_capabilities<
             &ctx.tenant,
             &ctx.project,
             &ctx.fhir_version,
-            ResourceType::SearchParameter,
+            AnyResourceType::SearchParameter,
             &[("status", &["active"])],
         ),
     )?;

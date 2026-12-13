@@ -2,12 +2,12 @@ use base64::{Engine as _, engine::general_purpose};
 use futures::future::{BoxFuture, try_join};
 use haste_fhir_client::{FHIRClient, url::ParsedParameters};
 use haste_fhir_generated_ops::generated::ViewDefinitionRun;
+use haste_fhir_model::AnyResourceType;
+use haste_fhir_model::r4::generated::resources::ResourceType;
 use haste_fhir_model::r4::{
     datetime::Instant,
     generated::{
-        resources::{
-            Binary, BundleEntry, Resource, ResourceType, ViewDefinition, ViewDefinitionSelect,
-        },
+        resources::{Binary, BundleEntry, Resource, ViewDefinition, ViewDefinitionSelect},
         terminology::{BoundCode, HttpVerb, IssueType, OutputFormatCodes},
         types::{FHIRBase64Binary, FHIRBoolean, FHIRCode, FHIRInstant, FHIRString, Reference},
     },
@@ -83,7 +83,7 @@ fn reference_id<'a>(reference: &'a str, resource_type: &str) -> Option<&'a str> 
 pub type ReadMany<CTX> = Arc<
     dyn Fn(
             CTX,
-            Vec<(ResourceType, String)>,
+            Vec<(AnyResourceType, String)>,
         ) -> BoxFuture<'static, Result<Vec<Resource>, OperationOutcomeError>>
         + Send
         + Sync,
@@ -96,7 +96,7 @@ const SCOPE_KEYS_PER_READ: usize = 1000;
 fn scope_id(
     parameter: &str,
     reference: &Reference,
-    resource_type: ResourceType,
+    resource_type: AnyResourceType,
 ) -> Result<String, OperationOutcomeError> {
     let value = reference_value(reference)?;
     reference_id(&value, resource_type.as_ref())
@@ -128,13 +128,13 @@ async fn patient_scope<CTX: Clone>(
     let patient = input
         .patient
         .as_ref()
-        .map(|reference| scope_id("patient", reference, ResourceType::Patient))
+        .map(|reference| scope_id("patient", reference, AnyResourceType::Patient))
         .transpose()?;
     let groups = input
         .group
         .iter()
         .flatten()
-        .map(|reference| scope_id("group", reference, ResourceType::Group))
+        .map(|reference| scope_id("group", reference, AnyResourceType::Group))
         .collect::<Result<Vec<_>, _>>()?;
     if patient.is_none() && groups.is_empty() {
         return Ok(None);
@@ -142,32 +142,35 @@ async fn patient_scope<CTX: Clone>(
 
     let keys = patient
         .iter()
-        .map(|id| (ResourceType::Patient, id.clone()))
-        .chain(groups.iter().map(|id| (ResourceType::Group, id.clone())))
+        .map(|id| (AnyResourceType::Patient, id.clone()))
+        .chain(groups.iter().map(|id| (AnyResourceType::Group, id.clone())))
         .collect::<Vec<_>>();
     let mut found = HashMap::new();
     for chunk in keys.chunks(SCOPE_KEYS_PER_READ) {
         for resource in read_many(context.clone(), chunk.to_vec()).await? {
             if let Some(id) = resource.id().clone() {
-                found.insert((resource.resource_type(), id), resource);
+                found.insert(
+                    (AnyResourceType::from(resource.resource_type()), id),
+                    resource,
+                );
             }
         }
     }
 
     if let Some(id) = &patient
-        && !found.contains_key(&(ResourceType::Patient, id.clone()))
+        && !found.contains_key(&(AnyResourceType::Patient, id.clone()))
     {
         return Err(invalid(format!("Patient with id '{id}' not found.")));
     }
 
     let mut members = Vec::new();
     for id in &groups {
-        let Some(Resource::Group(group)) = found.get(&(ResourceType::Group, id.clone())) else {
+        let Some(Resource::Group(group)) = found.get(&(AnyResourceType::Group, id.clone())) else {
             return Err(invalid(format!("Group with id '{id}' not found.")));
         };
         members.extend(group.member.iter().flatten().filter_map(|member| {
             let entity = member.entity.reference.as_ref()?.value.as_ref()?;
-            reference_id(entity, ResourceType::Patient.as_ref()).map(str::to_string)
+            reference_id(entity, AnyResourceType::Patient.as_ref()).map(str::to_string)
         }));
     }
     members.sort_unstable();
@@ -234,7 +237,7 @@ async fn resolve_view_definition<
         let result = client
             .read(
                 context,
-                ResourceType::ViewDefinition,
+                AnyResourceType::ViewDefinition,
                 view_definition_id.clone(),
             )
             .await?
@@ -382,7 +385,7 @@ struct Run<'v> {
     variables: Arc<HashMap<String, &'v dyn MetaValue>>,
     view_definition: &'v ViewDefinition,
     where_clauses: Vec<&'v str>,
-    resource_type: ResourceType,
+    resource_type: AnyResourceType,
     /// The caller's `_limit`.
     limit: Option<usize>,
     limits: RunLimits,
@@ -616,7 +619,7 @@ fn compartment_search(
             if parameter == "_id" {
                 id.clone()
             } else {
-                format!("{}/{id}", ResourceType::Patient.as_ref())
+                format!("{}/{id}", AnyResourceType::Patient.as_ref())
             }
         })
         .collect();
@@ -649,7 +652,7 @@ fn requested_limit(input: &ViewDefinitionRun::Input) -> Option<usize> {
 /// The resource type a view runs over (`ViewDefinition.resource`).
 fn view_resource_type(
     view_definition: &ViewDefinition,
-) -> Result<ResourceType, OperationOutcomeError> {
+) -> Result<AnyResourceType, OperationOutcomeError> {
     let Some(resource_type) = view_definition.resource.as_str() else {
         return Err(OperationOutcomeError::error(
             IssueType::invalid(),
@@ -657,9 +660,14 @@ fn view_resource_type(
         ));
     };
 
-    ResourceType::try_from(resource_type).map_err(|e| {
-        OperationOutcomeError::error(IssueType::invalid(), format!("Invalid resource type: {e}"))
-    })
+    ResourceType::try_from(resource_type)
+        .map(AnyResourceType::from)
+        .map_err(|e| {
+            OperationOutcomeError::error(
+                IssueType::invalid(),
+                format!("Invalid resource type: {e}"),
+            )
+        })
 }
 
 /// The current version of each resource in a page of history, newest first as the history is.
@@ -1128,10 +1136,10 @@ async fn column_row<'r, 'v>(
 /// The resources a view runs over: those of its resource type. A Bundle of another type stands
 /// for its entries, so its entries of that type are kept. Resources sent with the request can be
 /// of any type, and a view gives rows only for its own.
-fn resources_of_type(resources: &[Resource], resource_type: ResourceType) -> Vec<&Resource> {
+fn resources_of_type(resources: &[Resource], resource_type: AnyResourceType) -> Vec<&Resource> {
     let mut matching = Vec::new();
     for resource in resources {
-        if resource.resource_type() == resource_type {
+        if AnyResourceType::from(resource.resource_type()) == resource_type {
             matching.push(resource);
         } else if let Resource::Bundle(bundle) = resource {
             matching.extend(
@@ -1140,7 +1148,9 @@ fn resources_of_type(resources: &[Resource], resource_type: ResourceType) -> Vec
                     .iter()
                     .flatten()
                     .filter_map(|entry| entry.resource.as_deref())
-                    .filter(|resource| resource.resource_type() == resource_type),
+                    .filter(|resource| {
+                        AnyResourceType::from(resource.resource_type()) == resource_type
+                    }),
             );
         }
     }

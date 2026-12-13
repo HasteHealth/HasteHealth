@@ -8,7 +8,8 @@ use axum::{
     http::request::Parts,
     response::{IntoResponse, Response},
 };
-use haste_fhir_model::r4::generated::resources::{Resource, ResourceType};
+use haste_fhir_model::AnyResourceType;
+use haste_fhir_model::r4::generated::resources::Resource;
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_search::SearchEngine;
 use haste_fhir_terminology::FHIRTerminology;
@@ -46,7 +47,7 @@ where
             .read_latest(
                 &tenant,
                 &ProjectId::System,
-                &ResourceType::Project,
+                &AnyResourceType::Project,
                 &ResourceId::new(project.as_ref().to_string()),
             )
             .await

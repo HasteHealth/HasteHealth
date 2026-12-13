@@ -11,18 +11,16 @@ use crate::{
     },
 };
 pub use error::FHIRPathError;
+use haste_fhir_model::AnyResourceType;
 use haste_fhir_model::r4::{
     conversion::{
         BOOLEAN_TYPES, DATE_TIME_TYPES, NUMBER_TYPES, STRING_TYPES, downcast_bool,
         downcast_datetime, downcast_number, downcast_string,
     },
     datetime::{Date, DateTime, Time, parse_date, parse_partial_time, parse_time},
-    generated::{
-        resources::ResourceType,
-        types::{
-            FHIRBoolean, FHIRCode, FHIRDate, FHIRDateTime, FHIRDecimal, FHIRId, FHIRInteger,
-            FHIRPositiveInt, FHIRString, FHIRTime, FHIRUnsignedInt, FHIRUri, Quantity, Reference,
-        },
+    generated::types::{
+        FHIRBoolean, FHIRCode, FHIRDate, FHIRDateTime, FHIRDecimal, FHIRId, FHIRInteger,
+        FHIRPositiveInt, FHIRString, FHIRTime, FHIRUnsignedInt, FHIRUri, Quantity, Reference,
     },
 };
 use haste_reflect::MetaValue;
@@ -437,7 +435,7 @@ fn system_type_name(type_name: &str) -> Option<&str> {
 /// does not tell them apart from the input data.
 fn check_type_name(type_name: &str, spec: &TypeSpecifier) -> bool {
     let fhir = || match spec.name {
-        "Resource" | "DomainResource" => ResourceType::try_from(type_name).is_ok(),
+        "Resource" | "DomainResource" => AnyResourceType::try_from(type_name).is_ok(),
         name => type_name == name,
     };
     let system = || system_type_name(type_name) == Some(spec.name);

@@ -13,8 +13,9 @@ use crate::{
     },
 };
 use haste_fhir_client::FHIRClient;
+use haste_fhir_model::AnyResourceType;
 use haste_fhir_model::r4::generated::{
-    resources::{OperationDefinitionParameter, Parameters, Resource, ResourceType},
+    resources::{OperationDefinitionParameter, Parameters, Resource},
     terminology::IssueType,
 };
 use haste_fhir_operation_error::OperationOutcomeError;
@@ -30,7 +31,7 @@ const TARGETING_ARGUMENTS: [&str; 2] = ["id", "resourceType"];
 /// belongs under `resource` instead of `value[x]`.
 fn value_key(fhir_type: &str) -> Option<String> {
     // Resources are carried in `resource`, not `value[x]`.
-    if fhir_type == "Resource" || ResourceType::try_from(fhir_type).is_ok() {
+    if fhir_type == "Resource" || AnyResourceType::try_from(fhir_type).is_ok() {
         return None;
     }
 
@@ -156,11 +157,11 @@ fn resolve_resource_type(
     operation: &OperationTool,
     arguments: &Map<String, Value>,
     request_id: &Option<RequestId>,
-) -> Result<ResourceType, MCPError<Value>> {
+) -> Result<AnyResourceType, MCPError<Value>> {
     let declared = operation.resource_types();
 
     if let Some(requested) = arguments.get("resourceType").and_then(Value::as_str) {
-        let parsed = ResourceType::try_from(requested).map_err(|_| MCPError {
+        let parsed = AnyResourceType::try_from(requested).map_err(|_| MCPError {
             id: request_id.clone(),
             jsonrpc: "2.0".to_string(),
             error: MCPErrorDetail {

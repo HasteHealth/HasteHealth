@@ -1,11 +1,12 @@
 use criterion::{Criterion, criterion_group, criterion_main};
 use haste_fhir_client::canonical_resolver::CanonicalResolver;
 use haste_fhir_generated_ops::generated::ValueSetExpand;
+use haste_fhir_model::AnyResourceType;
 use haste_fhir_model::r4::generated::{
     resources::{
         CodeSystem, CodeSystemConcept, CodeSystemConceptProperty,
-        CodeSystemConceptPropertyValueTypeChoice, Resource, ResourceType, ValueSet,
-        ValueSetCompose, ValueSetComposeInclude,
+        CodeSystemConceptPropertyValueTypeChoice, Resource, ValueSet, ValueSetCompose,
+        ValueSetComposeInclude,
     },
     terminology::CodesystemContentMode,
     types::{FHIRCode, FHIRString, FHIRUri},
@@ -20,10 +21,10 @@ struct R(Arc<Resource>, Arc<Resource>);
 impl CanonicalResolver for R {
     fn resolve(
         &self,
-        t: ResourceType,
+        t: AnyResourceType,
         _u: &str,
     ) -> impl Future<Output = Result<Option<Arc<Resource>>, OperationOutcomeError>> + Send {
-        std::future::ready(Ok(Some(if t == ResourceType::CodeSystem {
+        std::future::ready(Ok(Some(if t == AnyResourceType::CodeSystem {
             self.0.clone()
         } else {
             self.1.clone()

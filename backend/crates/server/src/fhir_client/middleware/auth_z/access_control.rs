@@ -17,8 +17,9 @@ use haste_fhir_client::{
     FHIRClient,
     request::{FHIRReadRequest, FHIRRequest, SearchRequest},
 };
+use haste_fhir_model::AnyResourceType;
 use haste_fhir_model::r4::generated::resources::{
-    AccessPolicyV3RuleObligation, BundleEntry, Resource, ResourceType,
+    AccessPolicyV3RuleObligation, BundleEntry, Resource,
 };
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_search::{AllOf, AnyOf, Rows};
@@ -135,7 +136,7 @@ async fn resource_is_readable<
     };
 
     let read_request = FHIRRequest::Read(FHIRReadRequest {
-        resource_type: resource.resource_type(),
+        resource_type: AnyResourceType::from(resource.resource_type()),
         id,
     });
 
@@ -332,7 +333,7 @@ impl<Client: FHIRClient<Arc<ServerCTX<Client>>, OperationOutcomeError> + 'static
 }
 
 /// The visible sets that narrow a type, as the search backends take them.
-fn rows_of(visible: Vec<(ResourceType, v3::Visible)>) -> Arc<[Rows]> {
+fn rows_of(visible: Vec<(AnyResourceType, v3::Visible)>) -> Arc<[Rows]> {
     let any_of = |branches: Vec<v3::Branch>| AnyOf(branches.into_iter().map(AllOf).collect());
     visible
         .into_iter()
@@ -412,6 +413,7 @@ mod tests {
         request::{FHIRRequest, FHIRResponse, FHIRSearchTypeRequest, SearchRequest},
         url::{ParsedParameter, ParsedParameters},
     };
+    use haste_fhir_model::AnyResourceType;
     use haste_fhir_model::r4::generated::{
         resources::{
             AccessPolicyV2, AccessPolicyV2Attribute, AccessPolicyV2AttributeOperation,
@@ -420,7 +422,7 @@ mod tests {
             AccessPolicyV3Manifest, AccessPolicyV3ManifestAttribute, AccessPolicyV3Rule,
             AccessPolicyV3RuleCondition, AccessPolicyV3RuleTarget, Bundle, BundleEntrySearch,
             CapabilityStatement, CareTeam, Encounter, Observation, Parameters, Patient,
-            Practitioner, ResourceType,
+            Practitioner,
         },
         terminology::{
             AccessPolicyAttributeOperationTypes, AccessPolicyRuleEffect, AccessPolicyv2Engine,
@@ -457,13 +459,13 @@ mod tests {
     /// Postgres/search-engine wiring. Every other method is unused here.
     #[derive(Clone, Default)]
     struct FakeClient {
-        resources: HashMap<(ResourceType, String), Resource>,
+        resources: HashMap<(AnyResourceType, String), Resource>,
         /// What a search of each type matches, whatever its parameters.
-        matches: HashMap<ResourceType, Vec<Resource>>,
+        matches: HashMap<AnyResourceType, Vec<Resource>>,
         /// The parameters of every search, shared by the clones.
         searches: Arc<std::sync::Mutex<Vec<ParsedParameters>>>,
         /// Every read, shared by the clones.
-        reads: Arc<std::sync::Mutex<Vec<(ResourceType, String)>>>,
+        reads: Arc<std::sync::Mutex<Vec<(AnyResourceType, String)>>>,
         /// How long a search takes.
         search_delay: Option<Duration>,
     }
@@ -472,7 +474,7 @@ mod tests {
         async fn read(
             &self,
             _ctx: Arc<ServerCTX<FakeClient>>,
-            resource_type: ResourceType,
+            resource_type: AnyResourceType,
             id: String,
         ) -> Result<Option<Resource>, OperationOutcomeError> {
             self.reads.lock().unwrap().push((resource_type, id.clone()));
@@ -502,7 +504,7 @@ mod tests {
         async fn search_type(
             &self,
             _ctx: Arc<ServerCTX<FakeClient>>,
-            resource_type: ResourceType,
+            resource_type: AnyResourceType,
             parameters: ParsedParameters,
         ) -> Result<Bundle, OperationOutcomeError> {
             self.searches.lock().unwrap().push(parameters);
@@ -531,7 +533,7 @@ mod tests {
         async fn create(
             &self,
             _ctx: Arc<ServerCTX<FakeClient>>,
-            _resource_type: ResourceType,
+            _resource_type: AnyResourceType,
             _resource: Resource,
         ) -> Result<Resource, OperationOutcomeError> {
             unimplemented!("not needed for policy evaluation")
@@ -539,7 +541,7 @@ mod tests {
         async fn update(
             &self,
             _ctx: Arc<ServerCTX<FakeClient>>,
-            _resource_type: ResourceType,
+            _resource_type: AnyResourceType,
             _id: String,
             _resource: Resource,
         ) -> Result<Resource, OperationOutcomeError> {
@@ -548,7 +550,7 @@ mod tests {
         async fn conditional_update(
             &self,
             _ctx: Arc<ServerCTX<FakeClient>>,
-            _resource_type: ResourceType,
+            _resource_type: AnyResourceType,
             _parameters: ParsedParameters,
             _resource: Resource,
         ) -> Result<Resource, OperationOutcomeError> {
@@ -557,7 +559,7 @@ mod tests {
         async fn patch(
             &self,
             _ctx: Arc<ServerCTX<FakeClient>>,
-            _resource_type: ResourceType,
+            _resource_type: AnyResourceType,
             _id: String,
             _patches: Patch,
         ) -> Result<Resource, OperationOutcomeError> {
@@ -566,7 +568,7 @@ mod tests {
         async fn vread(
             &self,
             _ctx: Arc<ServerCTX<FakeClient>>,
-            _resource_type: ResourceType,
+            _resource_type: AnyResourceType,
             _id: String,
             _version_id: String,
         ) -> Result<Option<Resource>, OperationOutcomeError> {
@@ -575,7 +577,7 @@ mod tests {
         async fn delete_instance(
             &self,
             _ctx: Arc<ServerCTX<FakeClient>>,
-            _resource_type: ResourceType,
+            _resource_type: AnyResourceType,
             _id: String,
         ) -> Result<(), OperationOutcomeError> {
             unimplemented!("not needed for policy evaluation")
@@ -583,7 +585,7 @@ mod tests {
         async fn delete_type(
             &self,
             _ctx: Arc<ServerCTX<FakeClient>>,
-            _resource_type: ResourceType,
+            _resource_type: AnyResourceType,
             _parameters: ParsedParameters,
         ) -> Result<(), OperationOutcomeError> {
             unimplemented!("not needed for policy evaluation")
@@ -605,7 +607,7 @@ mod tests {
         async fn history_type(
             &self,
             _ctx: Arc<ServerCTX<FakeClient>>,
-            _resource_type: ResourceType,
+            _resource_type: AnyResourceType,
             _parameters: ParsedParameters,
         ) -> Result<Bundle, OperationOutcomeError> {
             unimplemented!("not needed for policy evaluation")
@@ -613,7 +615,7 @@ mod tests {
         async fn history_instance(
             &self,
             _ctx: Arc<ServerCTX<FakeClient>>,
-            _resource_type: ResourceType,
+            _resource_type: AnyResourceType,
             _id: String,
             _parameters: ParsedParameters,
         ) -> Result<Bundle, OperationOutcomeError> {
@@ -622,7 +624,7 @@ mod tests {
         async fn invoke_instance(
             &self,
             _ctx: Arc<ServerCTX<FakeClient>>,
-            _resource_type: ResourceType,
+            _resource_type: AnyResourceType,
             _id: String,
             _operation: String,
             _parameters: Parameters,
@@ -632,7 +634,7 @@ mod tests {
         async fn invoke_type(
             &self,
             _ctx: Arc<ServerCTX<FakeClient>>,
-            _resource_type: ResourceType,
+            _resource_type: AnyResourceType,
             _operation: String,
             _parameters: Parameters,
         ) -> Result<Resource, OperationOutcomeError> {
@@ -712,7 +714,7 @@ mod tests {
     }
 
     fn member_auth(
-        client_resources: HashMap<(ResourceType, String), Resource>,
+        client_resources: HashMap<(AnyResourceType, String), Resource>,
         user_id: &str,
     ) -> IncludeAuthContext<FakeClient> {
         member_auth_with(
@@ -806,7 +808,7 @@ mod tests {
         };
         let policies = v2_only(policy);
         let read_request = FHIRRequest::Read(FHIRReadRequest {
-            resource_type: ResourceType::Observation,
+            resource_type: AnyResourceType::Observation,
             id: "whatever".to_string(),
         });
         let result = evaluate_request_policy(&auth, &read_request, &policies).await;
@@ -836,11 +838,11 @@ mod tests {
         };
 
         let read = FHIRRequest::Read(FHIRReadRequest {
-            resource_type: ResourceType::Practitioner,
+            resource_type: AnyResourceType::Practitioner,
             id: "whatever".to_string(),
         });
         let search = FHIRRequest::Search(SearchRequest::Type(FHIRSearchTypeRequest {
-            resource_type: ResourceType::Practitioner,
+            resource_type: AnyResourceType::Practitioner,
             parameters: ParsedParameters::try_from("identifier=http://hl7.org/fhir/sid/us-npi|1")
                 .unwrap(),
         }));
@@ -853,7 +855,7 @@ mod tests {
     async fn a_compartment_policy_permits_reading_the_callers_own_resource() {
         let mut resources = HashMap::new();
         resources.insert(
-            (ResourceType::Observation, "auth-obs".to_string()),
+            (AnyResourceType::Observation, "auth-obs".to_string()),
             observation("auth-obs", "auth-patient"),
         );
         let auth = member_auth(resources, "auth-patient");
@@ -867,7 +869,7 @@ mod tests {
     async fn a_compartment_policy_denies_reading_someone_elses_resource() {
         let mut resources = HashMap::new();
         resources.insert(
-            (ResourceType::Observation, "other-obs".to_string()),
+            (AnyResourceType::Observation, "other-obs".to_string()),
             observation("other-obs", "other-patient"),
         );
         let auth = member_auth(resources, "auth-patient");
@@ -881,11 +883,11 @@ mod tests {
     async fn filter_unauthorized_includes_drops_only_the_denied_resource() {
         let mut resources = HashMap::new();
         resources.insert(
-            (ResourceType::Observation, "auth-obs".to_string()),
+            (AnyResourceType::Observation, "auth-obs".to_string()),
             observation("auth-obs", "auth-patient"),
         );
         resources.insert(
-            (ResourceType::Observation, "other-obs".to_string()),
+            (AnyResourceType::Observation, "other-obs".to_string()),
             observation("other-obs", "other-patient"),
         );
         let auth = member_auth(resources, "auth-patient");
@@ -978,7 +980,7 @@ mod tests {
             ],
             ..Default::default()
         };
-        let request = read(ResourceType::Patient);
+        let request = read(AnyResourceType::Patient);
 
         for (channel, denied, permitted) in [
             (Channel::Rest, "mcp", true),
@@ -1012,12 +1014,12 @@ mod tests {
 
     fn create_observation() -> FHIRRequest {
         FHIRRequest::Create(FHIRCreateRequest {
-            resource_type: ResourceType::Observation,
+            resource_type: AnyResourceType::Observation,
             resource: observation("new-obs", "auth-patient"),
         })
     }
 
-    fn read(resource_type: ResourceType) -> FHIRRequest {
+    fn read(resource_type: AnyResourceType) -> FHIRRequest {
         FHIRRequest::Read(FHIRReadRequest {
             resource_type,
             id: "whatever".to_string(),
@@ -1052,7 +1054,12 @@ mod tests {
         let error = policy.check(&create_observation()).await.unwrap_err();
         assert_eq!(error.outcome().issue[0].code, IssueType::forbidden());
         assert_eq!(diagnostics(&error), "An access policy denies your request.");
-        assert!(policy.check(&read(ResourceType::Observation)).await.is_ok());
+        assert!(
+            policy
+                .check(&read(AnyResourceType::Observation))
+                .await
+                .is_ok()
+        );
     }
 
     #[tokio::test]
@@ -1066,7 +1073,7 @@ mod tests {
         });
 
         assert!(policy.check(&create_observation()).await.is_err());
-        assert!(policy.check(&read(ResourceType::Patient)).await.is_ok());
+        assert!(policy.check(&read(AnyResourceType::Patient)).await.is_ok());
     }
 
     #[tokio::test]
@@ -1084,7 +1091,7 @@ mod tests {
         });
 
         let error = policy
-            .check(&read(ResourceType::Practitioner))
+            .check(&read(AnyResourceType::Practitioner))
             .await
             .unwrap_err();
         assert_eq!(error.outcome().issue[0].code, IssueType::forbidden());
@@ -1098,7 +1105,7 @@ mod tests {
     async fn no_policy_at_all_is_forbidden() {
         let policy = request_policy(AssignedPolicies::default());
 
-        assert!(policy.check(&read(ResourceType::Patient)).await.is_err());
+        assert!(policy.check(&read(AnyResourceType::Patient)).await.is_err());
     }
 
     /// No obligation is enforced yet, so a permit that carries one does not
@@ -1116,7 +1123,7 @@ mod tests {
         });
 
         let error = policy
-            .check(&read(ResourceType::Patient))
+            .check(&read(AnyResourceType::Patient))
             .await
             .unwrap_err();
         assert_eq!(
@@ -1147,7 +1154,7 @@ mod tests {
 
         assert!(
             policy
-                .check(&read(ResourceType::Practitioner))
+                .check(&read(AnyResourceType::Practitioner))
                 .await
                 .is_ok()
         );
@@ -1189,12 +1196,12 @@ mod tests {
             )
         };
         let delete = FHIRRequest::Delete(DeleteRequest::Instance(FHIRDeleteInstanceRequest {
-            resource_type: ResourceType::Patient,
+            resource_type: AnyResourceType::Patient,
             id: "p".to_string(),
         }));
 
         let alone = request_policy(v2_only(no_deletes()));
-        assert!(alone.check(&read(ResourceType::Patient)).await.is_err());
+        assert!(alone.check(&read(AnyResourceType::Patient)).await.is_err());
         assert!(alone.check(&delete).await.is_err());
 
         let beside_full_access = request_policy(AssignedPolicies {
@@ -1238,7 +1245,7 @@ mod tests {
         .await;
 
         let search = FHIRRequest::Search(SearchRequest::Type(FHIRSearchTypeRequest {
-            resource_type: ResourceType::Patient,
+            resource_type: AnyResourceType::Patient,
             parameters: ParsedParameters::try_from("name=a").unwrap(),
         }));
         assert!(
@@ -1261,7 +1268,7 @@ mod tests {
             _project: &ProjectId,
             _fhir_version: &SupportedFHIRVersions,
             _principal: &str,
-        ) -> Result<Vec<(ResourceType, String)>, OperationOutcomeError> {
+        ) -> Result<Vec<(AnyResourceType, String)>, OperationOutcomeError> {
             Ok(vec![])
         }
 
@@ -1269,7 +1276,7 @@ mod tests {
             &self,
             _tenant: &TenantId,
             _project: &ProjectId,
-            _keys: &[(ResourceType, ResourceId)],
+            _keys: &[(AnyResourceType, ResourceId)],
         ) -> Result<Vec<Resource>, OperationOutcomeError> {
             Ok(vec![])
         }
@@ -1334,7 +1341,7 @@ mod tests {
 
     fn read_patient(id: &str) -> FHIRRequest {
         FHIRRequest::Read(FHIRReadRequest {
-            resource_type: ResourceType::Patient,
+            resource_type: AnyResourceType::Patient,
             id: id.to_string(),
         })
     }
@@ -1351,7 +1358,7 @@ mod tests {
     /// A client whose CareTeam searches match `teams`.
     fn finding(teams: Vec<Resource>) -> FakeClient {
         FakeClient {
-            matches: HashMap::from([(ResourceType::CareTeam, teams)]),
+            matches: HashMap::from([(AnyResourceType::CareTeam, teams)]),
             ..Default::default()
         }
     }
@@ -1636,7 +1643,7 @@ mod tests {
     async fn rules_reading_target_cost_one_read() {
         let client = FakeClient {
             resources: HashMap::from([(
-                (ResourceType::Patient, "p1".to_string()),
+                (AnyResourceType::Patient, "p1".to_string()),
                 patient("p1", "Practitioner/p-1"),
             )]),
             ..Default::default()
@@ -1653,7 +1660,7 @@ mod tests {
         );
         assert_eq!(
             *reads.lock().unwrap(),
-            [(ResourceType::Patient, "p1".to_string())]
+            [(AnyResourceType::Patient, "p1".to_string())]
         );
     }
 
@@ -1664,7 +1671,7 @@ mod tests {
         let auth = nurse_with(client);
         let policies = v3_only(vec![own_patients("a")]);
         let search = FHIRRequest::Search(SearchRequest::Type(FHIRSearchTypeRequest {
-            resource_type: ResourceType::Patient,
+            resource_type: AnyResourceType::Patient,
             parameters: ParsedParameters::new(vec![]),
         }));
 
@@ -1685,7 +1692,7 @@ mod tests {
         let policies = v3_only(vec![own_patients("a")]);
 
         assert!(
-            evaluate_request_policy(&auth, &read(ResourceType::Observation), &policies)
+            evaluate_request_policy(&auth, &read(AnyResourceType::Observation), &policies)
                 .await
                 .is_err()
         );
@@ -1708,7 +1715,7 @@ mod tests {
     async fn a_request_attribute_search_matching_over_100_denies() {
         let within = FakeClient {
             matches: HashMap::from([(
-                ResourceType::Encounter,
+                AnyResourceType::Encounter,
                 encounters(v3::Limits::REQUEST.resources),
             )]),
             ..Default::default()
@@ -1729,7 +1736,7 @@ mod tests {
 
         let over = FakeClient {
             matches: HashMap::from([(
-                ResourceType::Encounter,
+                AnyResourceType::Encounter,
                 encounters(v3::Limits::REQUEST.resources + 1),
             )]),
             ..Default::default()
@@ -1743,7 +1750,7 @@ mod tests {
     #[tokio::test]
     async fn a_request_attribute_search_slower_than_its_timeout_denies() {
         let slow = FakeClient {
-            matches: HashMap::from([(ResourceType::Encounter, encounters(1))]),
+            matches: HashMap::from([(AnyResourceType::Encounter, encounters(1))]),
             search_delay: v3::Limits::REQUEST
                 .search_timeout
                 .map(|timeout| timeout * 5),
@@ -1767,11 +1774,11 @@ mod tests {
         let client = FakeClient {
             resources: HashMap::from([
                 (
-                    (ResourceType::Patient, "p1".to_string()),
+                    (AnyResourceType::Patient, "p1".to_string()),
                     patient("p1", "Practitioner/p-9"),
                 ),
                 (
-                    (ResourceType::Practitioner, "p-9".to_string()),
+                    (AnyResourceType::Practitioner, "p-9".to_string()),
                     practitioner,
                 ),
             ]),
@@ -1801,8 +1808,8 @@ mod tests {
         assert_eq!(
             *reads.lock().unwrap(),
             [
-                (ResourceType::Patient, "p1".to_string()),
-                (ResourceType::Practitioner, "p-9".to_string()),
+                (AnyResourceType::Patient, "p1".to_string()),
+                (AnyResourceType::Practitioner, "p-9".to_string()),
             ]
         );
     }
@@ -1863,7 +1870,7 @@ mod tests {
         use haste_fhir_search::memory::search::satisfies;
 
         let search = SearchRequest::Type(FHIRSearchTypeRequest {
-            resource_type: ResourceType::Observation,
+            resource_type: AnyResourceType::Observation,
             parameters: ParsedParameters::try_from("status=final").unwrap(),
         });
         let narrowed = request_policy(policies.clone())
@@ -1873,7 +1880,7 @@ mod tests {
 
         let mut ids = Vec::new();
         for row in rows {
-            let visible = match Rows::of(&narrowed, &row.resource_type()) {
+            let visible = match Rows::of(&narrowed, &AnyResourceType::from(row.resource_type())) {
                 None => true,
                 Some(rows) => {
                     let permitted = match &rows.permit {
@@ -1932,7 +1939,7 @@ mod tests {
     #[tokio::test]
     async fn only_constrained_types_narrow_a_search() {
         let search = SearchRequest::Type(FHIRSearchTypeRequest {
-            resource_type: ResourceType::Patient,
+            resource_type: AnyResourceType::Patient,
             parameters: ParsedParameters::try_from("name=a").unwrap(),
         });
         let plain = request_policy(v3_only(vec![v3_policy("plain", "permit", "true")]));
@@ -1944,7 +1951,7 @@ mod tests {
             rows.iter()
                 .map(|rows| rows.resource_type)
                 .collect::<Vec<_>>(),
-            [ResourceType::Observation]
+            [AnyResourceType::Observation]
         );
 
         let refused = request_policy(v3_only(vec![hides_b()]));
@@ -1969,7 +1976,7 @@ mod tests {
             rows.iter()
                 .map(|rows| rows.resource_type)
                 .collect::<Vec<_>>(),
-            [ResourceType::Observation]
+            [AnyResourceType::Observation]
         );
     }
 }

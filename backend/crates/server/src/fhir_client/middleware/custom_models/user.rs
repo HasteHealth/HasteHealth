@@ -9,8 +9,9 @@ use crate::{
 use haste_fhir_client::request::{
     DeleteRequest, DeleteResponse, FHIRRequest, FHIRResponse, UpdateRequest,
 };
+use haste_fhir_model::AnyResourceType;
 use haste_fhir_model::r4::generated::{
-    resources::{Resource, ResourceType, User},
+    resources::{Resource, User},
     terminology::IssueType,
 };
 use haste_fhir_operation_error::OperationOutcomeError;
@@ -193,7 +194,7 @@ impl<B: Backend> Middleware<B> for UserSync {
         mut request: FHIRRequest,
         next: Next<'a, B>,
     ) -> Output<'a> {
-        if request_to_resource_type(&request) != Some(&ResourceType::User) {
+        if request_to_resource_type(&request) != Some(&AnyResourceType::User) {
             return next.run(state, ctx, request);
         }
 

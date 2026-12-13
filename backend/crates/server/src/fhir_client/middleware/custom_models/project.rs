@@ -7,8 +7,9 @@ use haste_fhir_client::request::{
     DeleteRequest, FHIRRequest, FHIRUpdateInstanceRequest, HistoryRequest, SearchRequest,
     UpdateRequest,
 };
+use haste_fhir_model::AnyResourceType;
 use haste_fhir_model::r4::generated::{
-    resources::{Project, Resource, ResourceType},
+    resources::{Project, Resource},
     terminology::{BoundCode, IssueType, SupportedFhirVersion},
 };
 use haste_fhir_operation_error::OperationOutcomeError;
@@ -64,7 +65,7 @@ impl<B: Backend> Middleware<B> for ProjectSync {
     ) -> Output<'a> {
         // Skip if not a project resource.
         if request_to_resource_type(&request)
-            .is_some_and(|resource_type| *resource_type != ResourceType::Project)
+            .is_some_and(|resource_type| *resource_type != AnyResourceType::Project)
         {
             return next.run(state, ctx, request);
         }
@@ -99,7 +100,7 @@ impl<B: Backend> Middleware<B> for ProjectSync {
                     let id = id.as_ref().to_string();
                     let update =
                         FHIRRequest::Update(UpdateRequest::Instance(FHIRUpdateInstanceRequest {
-                            resource_type: ResourceType::Project,
+                            resource_type: AnyResourceType::Project,
                             id: id.clone(),
                             resource: Resource::Project(Project {
                                 id: Some(id),

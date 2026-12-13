@@ -4,10 +4,8 @@
 
 use haste_artifacts::ARTIFACT_RESOURCES;
 use haste_fhir_client::canonical_resolver::CanonicalResolver;
-use haste_fhir_model::r4::generated::{
-    resources::{Resource, ResourceType},
-    types::Extension,
-};
+use haste_fhir_model::AnyResourceType;
+use haste_fhir_model::r4::generated::{resources::Resource, types::Extension};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_profiling::{FHIRProfileArguments, validate_profile_by_url};
 use serde_json::{Value, json};
@@ -29,7 +27,7 @@ struct Embedded;
 impl CanonicalResolver for Embedded {
     fn resolve(
         &self,
-        _resource_type: ResourceType,
+        _resource_type: AnyResourceType,
         canonical_url: &str,
     ) -> impl Future<Output = Result<Option<Arc<Resource>>, OperationOutcomeError>> + Send {
         let found = ARTIFACT_RESOURCES

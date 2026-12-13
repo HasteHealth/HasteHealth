@@ -321,7 +321,7 @@ mod tests {
         },
         url::ParsedParameters,
     };
-    use haste_fhir_model::r4::generated::resources::ResourceType;
+    use haste_fhir_model::AnyResourceType;
 
     fn resource_type(request: HistoryRequest) -> Option<String> {
         RequestReflection::from(FHIRRequest::History(request))
@@ -332,12 +332,12 @@ mod tests {
     #[test]
     fn the_history_of_an_instance_or_a_type_names_its_resource_type() {
         let instance = HistoryRequest::Instance(FHIRHistoryInstanceRequest {
-            resource_type: ResourceType::Patient,
+            resource_type: AnyResourceType::Patient,
             id: "p1".to_string(),
             parameters: ParsedParameters::new(vec![]),
         });
         let type_ = HistoryRequest::Type(FHIRHistoryTypeRequest {
-            resource_type: ResourceType::Observation,
+            resource_type: AnyResourceType::Observation,
             parameters: ParsedParameters::new(vec![]),
         });
 
@@ -360,7 +360,7 @@ mod tests {
 
     fn search_observations() -> SearchRequest {
         SearchRequest::Type(FHIRSearchTypeRequest {
-            resource_type: ResourceType::Observation,
+            resource_type: AnyResourceType::Observation,
             parameters: ParsedParameters::new(vec![]),
         })
     }
@@ -373,7 +373,7 @@ mod tests {
             parameters: ParsedParameters::new(vec![]),
         });
         let compartment = FHIRRequest::Compartment(CompartmentRequest {
-            resource_type: ResourceType::Patient,
+            resource_type: AnyResourceType::Patient,
             id: "p1".to_string(),
             request: Box::new(FHIRRequest::Search(search_observations())),
         });

@@ -1,8 +1,10 @@
 use std::sync::Arc;
 
 use haste_fhir_client::url::{ParsedParameter, ParsedParameters};
+use haste_fhir_model::AnyResourceType;
+use haste_fhir_model::r4::generated::resources::ResourceType;
 use haste_fhir_model::r4::generated::{
-    resources::{Resource, ResourceType, Subscription},
+    resources::{Resource, Subscription},
     terminology::IssueType,
 };
 use haste_fhir_operation_error::{OperationOutcomeError, derive::OperationOutcomeError};
@@ -34,7 +36,7 @@ pub struct SubscriptionParameter {
 pub enum SubscriptionTrigger {
     // Based around simple Subscription.criteria.
     QueryFilter {
-        resource_type: ResourceType,
+        resource_type: AnyResourceType,
         parameters: Vec<SubscriptionParameter>,
     },
     // This could come from a subscriptiontopic which
@@ -90,12 +92,14 @@ impl MemorySubscriptionFilter {
                 ));
             };
 
-            let resource_type = ResourceType::try_from(*path).map_err(|_| {
-                OperationOutcomeError::error(
-                    IssueType::exception(),
-                    "Invalid resource type".to_string(),
-                )
-            })?;
+            let resource_type: AnyResourceType = ResourceType::try_from(*path)
+                .map(AnyResourceType::from)
+                .map_err(|_| {
+                    OperationOutcomeError::error(
+                        IssueType::exception(),
+                        "Invalid resource type".to_string(),
+                    )
+                })?;
 
             let parsed_parameters = ParsedParameters::try_from(*parameters)?;
             let mut subscription_parsed_parameters = vec![];
@@ -255,7 +259,7 @@ async fn fits_subscription_parameter(
 
 impl traits::SubscriptionFilter for MemorySubscriptionFilter {
     async fn matches(&self, resource: &Resource) -> Result<bool, OperationOutcomeError> {
-        let resource_resource_type = resource.resource_type();
+        let resource_resource_type = AnyResourceType::from(resource.resource_type());
 
         if let Some(trigger) = self.triggers.first() {
             match trigger {
@@ -331,7 +335,7 @@ mod tests {
                 resource_type,
                 parameters,
             } => {
-                assert_eq!(resource_type, &ResourceType::Patient);
+                assert_eq!(resource_type, &AnyResourceType::Patient);
                 assert_eq!(parameters[0].fp_extract_expression, "Patient.name");
                 assert_eq!(parameters[0].value, vec!["Smith".to_string()]);
             }
@@ -366,7 +370,7 @@ mod tests {
                 resource_type,
                 parameters,
             } => {
-                assert_eq!(resource_type, &ResourceType::Observation);
+                assert_eq!(resource_type, &AnyResourceType::Observation);
                 assert_eq!(parameters[0].fp_extract_expression, "Observation.category");
                 assert_eq!(parameters[0].value, vec!["true".to_string()]);
                 assert_eq!(parameters[0].modifier, Some("missing".to_string()));

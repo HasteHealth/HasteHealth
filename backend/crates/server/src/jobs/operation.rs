@@ -17,10 +17,8 @@ use haste_fhir_client::{
         Operation,
     },
 };
-use haste_fhir_model::r4::generated::{
-    resources::{Parameters, ResourceType},
-    terminology::IssueType,
-};
+use haste_fhir_model::AnyResourceType;
+use haste_fhir_model::r4::generated::{resources::Parameters, terminology::IssueType};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_search::SearchEngine;
 use haste_fhir_terminology::FHIRTerminology;
@@ -90,7 +88,7 @@ impl TryFrom<StoredInvocation> for InvocationRequest {
 
     fn try_from(stored: StoredInvocation) -> Result<Self, Self::Error> {
         let resource_type = |name: Option<String>| {
-            ResourceType::try_from(name.unwrap_or_default()).map_err(|_| {
+            AnyResourceType::try_from(name.unwrap_or_default()).map_err(|_| {
                 OperationOutcomeError::error(
                     IssueType::invalid(),
                     "The stored invocation names an unknown resource type.".to_string(),

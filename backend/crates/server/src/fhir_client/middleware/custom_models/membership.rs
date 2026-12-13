@@ -4,10 +4,8 @@ use crate::fhir_client::{
     utilities::request_to_resource_type,
 };
 use haste_fhir_client::request::{DeleteResponse, FHIRRequest, FHIRResponse};
-use haste_fhir_model::r4::generated::{
-    resources::{Resource, ResourceType},
-    terminology::IssueType,
-};
+use haste_fhir_model::AnyResourceType;
+use haste_fhir_model::r4::generated::{resources::Resource, terminology::IssueType};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_repository::{
     admin::ProjectModelAdmin,
@@ -46,7 +44,7 @@ impl<B: Backend> Middleware<B> for MembershipSync {
         request: FHIRRequest,
         next: Next<'a, B>,
     ) -> Output<'a> {
-        if request_to_resource_type(&request) != Some(&ResourceType::Membership) {
+        if request_to_resource_type(&request) != Some(&AnyResourceType::Membership) {
             return next.run(state, ctx, request);
         }
 

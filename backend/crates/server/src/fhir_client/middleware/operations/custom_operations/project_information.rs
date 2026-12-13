@@ -1,10 +1,8 @@
 use crate::fhir_client::middleware::{Backend, operations::ServerOperationContext};
 use haste_fhir_client::request::InvocationRequest;
 use haste_fhir_generated_ops::generated::ProjectInformation;
-use haste_fhir_model::r4::generated::{
-    resources::{Resource, ResourceType},
-    terminology::IssueType,
-};
+use haste_fhir_model::AnyResourceType;
+use haste_fhir_model::r4::generated::{resources::Resource, terminology::IssueType};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_ops::OperationExecutor;
 use haste_jwt::{ProjectId, ResourceId, TenantId};
@@ -30,7 +28,7 @@ pub fn project_information_op<B: Backend>() -> OperationExecutor<
                         .read_latest(
                             &tenant,
                             &ProjectId::System,
-                            &ResourceType::Project,
+                            &AnyResourceType::Project,
                             &ResourceId::new(project.to_string()),
                         )
                         .await?;

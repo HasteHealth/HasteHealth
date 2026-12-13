@@ -8,7 +8,8 @@
 
 use haste_fhir_client::canonical_resolver::CanonicalResolver;
 use haste_fhir_generated_ops::generated::{ValueSetExpand, ValueSetValidateCode};
-use haste_fhir_model::r4::generated::resources::{Parameters, Resource, ResourceType};
+use haste_fhir_model::AnyResourceType;
+use haste_fhir_model::r4::generated::resources::{Parameters, Resource};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_terminology::{FHIRTerminology, client::FHIRCanonicalTerminology};
 use serde_json::{Value, json};
@@ -128,7 +129,7 @@ impl Resolver {
     /// its latest version, the request's own on a tie.
     fn find(
         &self,
-        resource_type: ResourceType,
+        resource_type: AnyResourceType,
         canonical: &str,
     ) -> Result<Option<Arc<Resource>>, OperationOutcomeError> {
         let (url, version) = match canonical.split_once('|') {
@@ -169,7 +170,7 @@ impl Resolver {
 impl CanonicalResolver for Resolver {
     fn resolve(
         &self,
-        resource_type: ResourceType,
+        resource_type: AnyResourceType,
         canonical_url: &str,
     ) -> impl Future<Output = Result<Option<Arc<Resource>>, OperationOutcomeError>> + Send {
         std::future::ready(self.find(resource_type, canonical_url))

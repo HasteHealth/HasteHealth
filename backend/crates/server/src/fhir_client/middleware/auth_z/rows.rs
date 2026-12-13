@@ -4,11 +4,12 @@
 //! returns, or `$everything` reads of the Patient itself. A search applies them
 //! in its query instead.
 
-use haste_fhir_model::r4::generated::resources::{Resource, ResourceType};
+use haste_fhir_model::AnyResourceType;
+use haste_fhir_model::r4::generated::resources::Resource;
 use haste_fhir_search::{Rows, memory::search::satisfies};
 
 /// Whether `rows` let a search of `resource_type` reach none of its rows.
-pub(crate) fn hidden(rows: &[Rows], resource_type: ResourceType) -> bool {
+pub(crate) fn hidden(rows: &[Rows], resource_type: AnyResourceType) -> bool {
     Rows::of(rows, &resource_type).is_some_and(Rows::is_none)
 }
 
@@ -17,7 +18,7 @@ pub(crate) fn hidden(rows: &[Rows], resource_type: ResourceType) -> bool {
 /// One that cannot be checked in hand (a chained parameter, one of the project's
 /// own) is not reached.
 pub(crate) async fn reaches(rows: &[Rows], resource: &Resource) -> bool {
-    let Some(rows) = Rows::of(rows, &resource.resource_type()) else {
+    let Some(rows) = Rows::of(rows, &AnyResourceType::from(resource.resource_type())) else {
         return true;
     };
     let permitted = match &rows.permit {
@@ -96,12 +97,12 @@ mod tests {
     fn rows() -> Vec<Rows> {
         vec![
             Rows {
-                resource_type: ResourceType::Observation,
+                resource_type: AnyResourceType::Observation,
                 permit: Some(any_of("patient=Patient/A,Patient/B")),
                 deny: any_of("patient=Patient/B"),
             },
             Rows {
-                resource_type: ResourceType::Encounter,
+                resource_type: AnyResourceType::Encounter,
                 permit: Some(AnyOf(vec![])),
                 deny: AnyOf(vec![]),
             },
@@ -132,9 +133,9 @@ mod tests {
         // A type no constraint names is not narrowed.
         assert_eq!(ids, ["a", "A"]);
 
-        assert!(hidden(&rows(), ResourceType::Encounter));
-        assert!(!hidden(&rows(), ResourceType::Observation));
-        assert!(!hidden(&rows(), ResourceType::Patient));
+        assert!(hidden(&rows(), AnyResourceType::Encounter));
+        assert!(!hidden(&rows(), AnyResourceType::Observation));
+        assert!(!hidden(&rows(), AnyResourceType::Patient));
         // Nothing narrows a caller without rows.
         assert_eq!(
             reached(&[], vec![observation("b", "B")], |resource| resource)

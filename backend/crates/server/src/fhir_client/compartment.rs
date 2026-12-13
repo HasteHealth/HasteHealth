@@ -8,8 +8,9 @@ use haste_fhir_client::{
     },
     url::{Parameter, ParsedParameter, ParsedParameters},
 };
+use haste_fhir_model::AnyResourceType;
 use haste_fhir_model::r4::generated::{
-    resources::{Bundle, CompartmentDefinition, Resource, ResourceType},
+    resources::{Bundle, CompartmentDefinition, Resource},
     terminology::{BoundCode, BundleType, CompartmentType, IssueType},
 };
 use haste_fhir_operation_error::OperationOutcomeError;
@@ -93,7 +94,9 @@ static PATIENT_COMPARTMENT_EXPRESSIONS: LazyLock<HashMap<String, Vec<String>>> =
 /// The search parameters that place a `resource_type` in a Patient
 /// compartment; `None` when the type is not a member.
 #[must_use]
-pub fn patient_compartment_parameters(resource_type: &ResourceType) -> Option<&'static [String]> {
+pub fn patient_compartment_parameters(
+    resource_type: &AnyResourceType,
+) -> Option<&'static [String]> {
     PATIENT_COMPARTMENT_PARAMETERS
         .get(resource_type.as_ref())
         .map(Vec::as_slice)
@@ -103,8 +106,8 @@ pub fn patient_compartment_parameters(resource_type: &ResourceType) -> Option<&'
 /// a resource one of its compartment parameters, evaluated as indexing does,
 /// points at `Patient/{patient_id}`.
 pub async fn in_patient_compartment(resource: &Resource, patient_id: &str) -> bool {
-    let resource_type = resource.resource_type();
-    if resource_type == ResourceType::Patient && resource.id().as_deref() == Some(patient_id) {
+    let resource_type = AnyResourceType::from(resource.resource_type());
+    if resource_type == AnyResourceType::Patient && resource.id().as_deref() == Some(patient_id) {
         return true;
     }
 
@@ -133,13 +136,13 @@ pub async fn in_patient_compartment(resource: &Resource, patient_id: &str) -> bo
 
 fn compartment_type_to_resource_type(
     compartment_type: &BoundCode<CompartmentType>,
-) -> Option<ResourceType> {
+) -> Option<AnyResourceType> {
     match compartment_type {
-        c if c == &CompartmentType::device() => Some(ResourceType::Device),
-        c if c == &CompartmentType::encounter() => Some(ResourceType::Encounter),
-        c if c == &CompartmentType::patient() => Some(ResourceType::Patient),
-        c if c == &CompartmentType::practitioner() => Some(ResourceType::Practitioner),
-        c if c == &CompartmentType::related_person() => Some(ResourceType::RelatedPerson),
+        c if c == &CompartmentType::device() => Some(AnyResourceType::Device),
+        c if c == &CompartmentType::encounter() => Some(AnyResourceType::Encounter),
+        c if c == &CompartmentType::patient() => Some(AnyResourceType::Patient),
+        c if c == &CompartmentType::practitioner() => Some(AnyResourceType::Practitioner),
+        c if c == &CompartmentType::related_person() => Some(AnyResourceType::RelatedPerson),
         _ => None,
     }
 }

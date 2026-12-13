@@ -1,5 +1,6 @@
 use haste_fhir_client::canonical_resolver::CanonicalResolver;
-use haste_fhir_model::r4::generated::resources::{OperationOutcomeIssue, Resource, ResourceType};
+use haste_fhir_model::AnyResourceType;
+use haste_fhir_model::r4::generated::resources::{OperationOutcomeIssue, Resource};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_profiling::{FHIRProfileArguments, validate_profile_by_url};
 use serde_json::{Value, json};
@@ -43,7 +44,7 @@ struct UsCore;
 impl CanonicalResolver for UsCore {
     fn resolve(
         &self,
-        _resource_type: ResourceType,
+        _resource_type: AnyResourceType,
         canonical_url: &str,
     ) -> impl Future<Output = Result<Option<Arc<Resource>>, OperationOutcomeError>> + Send {
         std::future::ready(Ok(US_CORE.get(canonical_url).cloned()))
@@ -173,7 +174,7 @@ async fn a_replaced_profile_is_recompiled() {
     impl CanonicalResolver for Replaceable {
         fn resolve(
             &self,
-            _resource_type: ResourceType,
+            _resource_type: AnyResourceType,
             _canonical_url: &str,
         ) -> impl Future<Output = Result<Option<Arc<Resource>>, OperationOutcomeError>> + Send
         {
@@ -255,7 +256,7 @@ impl Fixed {
 impl CanonicalResolver for Fixed {
     fn resolve(
         &self,
-        _resource_type: ResourceType,
+        _resource_type: AnyResourceType,
         canonical_url: &str,
     ) -> impl Future<Output = Result<Option<Arc<Resource>>, OperationOutcomeError>> + Send {
         self.resolved

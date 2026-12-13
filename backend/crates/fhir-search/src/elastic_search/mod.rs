@@ -16,8 +16,9 @@ use elasticsearch::{
     params::Refresh,
 };
 use haste_fhir_client::request::SearchRequest;
+use haste_fhir_model::AnyResourceType;
 use haste_fhir_model::r4::generated::{
-    resources::{Resource, ResourceType},
+    resources::Resource,
     terminology::{BoundCode, IssueType, SearchParamType},
 };
 use haste_fhir_operation_error::{OperationOutcomeError, derive::OperationOutcomeError};
@@ -34,7 +35,7 @@ pub mod search_parameter_resolver;
 #[derive(Deserialize, Debug)]
 struct SearchEntryPrivate {
     pub id: Vec<ResourceId>,
-    pub resource_type: Vec<ResourceType>,
+    pub resource_type: Vec<AnyResourceType>,
     pub version_id: Vec<VersionId>,
     pub project: Vec<ProjectId>,
 }
@@ -764,7 +765,7 @@ struct ElasticSearchResponse {
 fn unique_index_id(
     tenant: &TenantId,
     project: &ProjectId,
-    resource_type: ResourceType,
+    resource_type: AnyResourceType,
     id: &ResourceId,
 ) -> String {
     let unique_index_id = format!(
@@ -804,7 +805,7 @@ impl<SearchParameterResolver: SearchParameterResolve> SearchEngine
         &self,
         tenant: &TenantId,
         project: &ProjectId,
-        resource_type: &ResourceType,
+        resource_type: &AnyResourceType,
         filter: &AnyOf,
     ) -> Result<(), OperationOutcomeError> {
         search::check_filter(
@@ -860,7 +861,7 @@ mod tests {
             .by_resource_type(
                 &TenantId::System,
                 &ProjectId::System,
-                &ResourceType::Observation,
+                &AnyResourceType::Observation,
             )
             .await
             .expect("system parameters resolve");
@@ -1057,7 +1058,7 @@ WiqMJDeiOPDQ1AIgIz42qTedyb4B+Hl7coBkQWEy7YXIQ71RNWfWkJGp6vQ=\n\
         let fields = &response.hits.hits[0].fields;
         assert_eq!(fields.id[0].as_ref(), "123");
         assert_eq!(fields.version_id[0].as_ref(), "7");
-        assert_eq!(fields.resource_type[0], ResourceType::Patient);
+        assert_eq!(fields.resource_type[0], AnyResourceType::Patient);
         assert_eq!(fields.project[0].as_ref(), "p");
     }
 }

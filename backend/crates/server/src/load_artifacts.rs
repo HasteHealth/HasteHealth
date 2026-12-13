@@ -7,10 +7,11 @@ use haste_fhir_client::{
     FHIRClient,
     request::{FHIRSearchTypeRequest, SearchRequest},
 };
+use haste_fhir_model::AnyResourceType;
 use haste_fhir_model::r4::generated::{
     resources::{
-        Bundle, BundleEntry, BundleEntryRequest, OperationDefinition, Resource, ResourceType,
-        SearchParameter, StructureDefinition,
+        Bundle, BundleEntry, BundleEntryRequest, OperationDefinition, Resource, SearchParameter,
+        StructureDefinition,
     },
     terminology::{BundleType, HttpVerb, IssueType},
     types::{Coding, FHIRCode, FHIRUri, Meta},
@@ -89,12 +90,12 @@ fn get_id(resource: &Resource) -> String {
     }
 }
 
-pub fn get_resource_type(resource: &Resource) -> ResourceType {
+pub fn get_resource_type(resource: &Resource) -> AnyResourceType {
     match resource {
-        Resource::StructureDefinition(_) => ResourceType::StructureDefinition,
-        Resource::CodeSystem(_) => ResourceType::CodeSystem,
-        Resource::ValueSet(_) => ResourceType::ValueSet,
-        Resource::SearchParameter(_) => ResourceType::SearchParameter,
+        Resource::StructureDefinition(_) => AnyResourceType::StructureDefinition,
+        Resource::CodeSystem(_) => AnyResourceType::CodeSystem,
+        Resource::ValueSet(_) => AnyResourceType::ValueSet,
+        Resource::SearchParameter(_) => AnyResourceType::SearchParameter,
         _ => todo!(
             "Unsupported resource type '{}'",
             resource.resource_type().as_ref()
@@ -121,7 +122,7 @@ pub async fn reset_artifacts(config: Arc<ServerConfig>) -> Result<(), OperationO
         ctx.client
             .delete_type(
                 ctx.clone(),
-                ResourceType::CodeSystem,
+                AnyResourceType::CodeSystem,
                 (vec![] as Vec<(String, Vec<String>)>).into(),
             )
             .await?;
@@ -129,7 +130,7 @@ pub async fn reset_artifacts(config: Arc<ServerConfig>) -> Result<(), OperationO
         ctx.client
             .delete_type(
                 ctx.clone(),
-                ResourceType::ValueSet,
+                AnyResourceType::ValueSet,
                 (vec![] as Vec<(String, Vec<String>)>).into(),
             )
             .await?;
@@ -137,7 +138,7 @@ pub async fn reset_artifacts(config: Arc<ServerConfig>) -> Result<(), OperationO
         ctx.client
             .delete_type(
                 ctx.clone(),
-                ResourceType::StructureDefinition,
+                AnyResourceType::StructureDefinition,
                 (vec![] as Vec<(String, Vec<String>)>).into(),
             )
             .await?;
@@ -145,7 +146,7 @@ pub async fn reset_artifacts(config: Arc<ServerConfig>) -> Result<(), OperationO
         ctx.client
             .delete_type(
                 ctx.clone(),
-                ResourceType::SearchParameter,
+                AnyResourceType::SearchParameter,
                 (vec![] as Vec<(String, Vec<String>)>).into(),
             )
             .await?;
@@ -163,7 +164,7 @@ async fn _load_artifacts<Client: FHIRClient<Arc<ServerCTX<Client>>, OperationOut
 ) -> Result<(), OperationOutcomeError> {
     let mut hashes = HashSet::new();
     let mut artifact_transaction_bundle_entries: Vec<BundleEntry> = vec![];
-    let mut entry_meta: Vec<(ResourceType, String, String)> = vec![];
+    let mut entry_meta: Vec<(AnyResourceType, String, String)> = vec![];
 
     for resource in ARTIFACT_RESOURCES.iter() {
         let sha_hash = generate_sha256_hash(resource);
@@ -293,7 +294,7 @@ pub async fn search_all<Repo: Repository, Search: SearchEngine>(
     tenant: &TenantId,
     project: &ProjectId,
     fhir_version: &SupportedFHIRVersions,
-    resource_type: ResourceType,
+    resource_type: AnyResourceType,
     parameters: &[(&str, &[&str])],
 ) -> Result<Vec<Resource>, OperationOutcomeError> {
     let parameters: Vec<(String, Vec<String>)> = parameters
@@ -338,7 +339,7 @@ pub async fn get_all_sds<Repo: Repository, Search: SearchEngine>(
         &TenantId::System,
         &ProjectId::System,
         &SupportedFHIRVersions::SYSTEM_PROJECT,
-        ResourceType::StructureDefinition,
+        AnyResourceType::StructureDefinition,
         &[
             ("kind", kinds),
             ("abstract", &["false"]),
@@ -367,7 +368,7 @@ pub async fn get_all_sps<Repo: Repository, Search: SearchEngine>(
         &TenantId::System,
         &ProjectId::System,
         &SupportedFHIRVersions::SYSTEM_PROJECT,
-        ResourceType::SearchParameter,
+        AnyResourceType::SearchParameter,
         &[],
     )
     .await?;
@@ -392,7 +393,7 @@ pub async fn get_all_operation_definitions<
         .client
         .search_type(
             ctx.clone(),
-            ResourceType::OperationDefinition,
+            AnyResourceType::OperationDefinition,
             (vec![] as Vec<(String, Vec<String>)>).into(),
         )
         .await?

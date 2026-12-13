@@ -1,13 +1,13 @@
 use crate::FHIRTerminology;
 use haste_fhir_client::canonical_resolver::CanonicalResolver;
 use haste_fhir_generated_ops::generated::{CodeSystemLookup, ValueSetExpand, ValueSetValidateCode};
+use haste_fhir_model::AnyResourceType;
 use haste_fhir_model::r4::{
     datetime::DateTime,
     generated::{
         resources::{
-            CodeSystem, CodeSystemConcept, Resource, ResourceType, ValueSet,
-            ValueSetComposeInclude, ValueSetComposeIncludeConceptDesignation, ValueSetExpansion,
-            ValueSetExpansionContains,
+            CodeSystem, CodeSystemConcept, Resource, ValueSet, ValueSetComposeInclude,
+            ValueSetComposeIncludeConceptDesignation, ValueSetExpansion, ValueSetExpansionContains,
         },
         terminology::{CodesystemContentMode, IssueType},
         types::{FHIRBoolean, FHIRDateTime, FHIRString, FHIRUri},
@@ -76,7 +76,7 @@ async fn resolve_valueset<Resolver: CanonicalResolver>(
         Ok(valueset.map(|v| Arc::new(Resource::ValueSet(v))))
     } else if let Some(url) = &input.url.as_ref().and_then(|u| u.value.as_ref()) {
         let resolved_resource = canonical_resolution
-            .resolve(ResourceType::ValueSet, url)
+            .resolve(AnyResourceType::ValueSet, url)
             .await?;
 
         Ok(resolved_resource)
@@ -186,7 +186,7 @@ async fn resolve_codesystem<Resolver: CanonicalResolver>(
     url: &str,
 ) -> Result<Option<Arc<Resource>>, OperationOutcomeError> {
     let code_system = canonical_resolution
-        .resolve(ResourceType::CodeSystem, url)
+        .resolve(AnyResourceType::CodeSystem, url)
         .await?;
 
     Ok(code_system)
@@ -353,7 +353,7 @@ fn expand_included_valueset<'a, Resolver: CanonicalResolver + Sync + Send + Clon
         state.enter(canonical)?;
 
         let resolved = canonical_resolution
-            .resolve(ResourceType::ValueSet, canonical)
+            .resolve(AnyResourceType::ValueSet, canonical)
             .await?;
         let Some(Resource::ValueSet(value_set)) = resolved.as_deref() else {
             return Err(valueset_not_resolved());
@@ -520,11 +520,11 @@ mod tests {
     impl CanonicalResolver for InMemoryResolver {
         fn resolve(
             &self,
-            resource_type: ResourceType,
+            resource_type: AnyResourceType,
             _canonical_url: &str,
         ) -> impl Future<Output = Result<Option<Arc<Resource>>, OperationOutcomeError>> + Send
         {
-            std::future::ready(Ok(Some(if resource_type == ResourceType::CodeSystem {
+            std::future::ready(Ok(Some(if resource_type == AnyResourceType::CodeSystem {
                 self.code_system.clone()
             } else {
                 self.value_set.clone()
@@ -764,7 +764,7 @@ mod tests {
     impl CanonicalResolver for Canonicals {
         fn resolve(
             &self,
-            _resource_type: ResourceType,
+            _resource_type: AnyResourceType,
             canonical_url: &str,
         ) -> impl Future<Output = Result<Option<Arc<Resource>>, OperationOutcomeError>> + Send
         {

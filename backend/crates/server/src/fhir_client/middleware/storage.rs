@@ -1082,7 +1082,8 @@ impl<B: Backend> Handler<B> for Storage {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use haste_fhir_model::r4::generated::resources::{Patient, ResourceType};
+    use haste_fhir_model::AnyResourceType;
+    use haste_fhir_model::r4::generated::resources::Patient;
 
     /// `fullUrl` has to address the resource under the FHIR root. The root's
     /// last segment is `fhir`, which `Url::join` would treat as the document to
@@ -1127,7 +1128,7 @@ mod tests {
             )
         };
         vec![Rows {
-            resource_type: ResourceType::Patient,
+            resource_type: AnyResourceType::Patient,
             permit: Some(AnyOf(vec![
                 branch("_id=a"),
                 branch("organization=Organization/1"),
@@ -1202,7 +1203,7 @@ mod tests {
         patch_resource(
             &patient,
             &FHIRPatchRequest {
-                resource_type: ResourceType::Patient,
+                resource_type: AnyResourceType::Patient,
                 id: "jp".to_string(),
                 patch: serde_json::from_value(operations).unwrap(),
             },
@@ -1224,7 +1225,7 @@ mod tests {
         patch_resource(
             &basic,
             &FHIRPatchRequest {
-                resource_type: ResourceType::Basic,
+                resource_type: AnyResourceType::Basic,
                 id: "big".to_string(),
                 patch: serde_json::from_value(operations).unwrap(),
             },

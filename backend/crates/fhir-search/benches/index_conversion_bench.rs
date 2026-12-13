@@ -4,7 +4,8 @@
 use std::hint::black_box;
 
 use criterion::{Criterion, criterion_group, criterion_main};
-use haste_fhir_model::r4::generated::resources::{Resource, ResourceType};
+use haste_fhir_model::AnyResourceType;
+use haste_fhir_model::r4::generated::resources::Resource;
 use haste_fhir_search::{
     SearchParameterResolve, expression_branches::for_resource_type,
     indexing_conversion::to_insertable_index, memory::R4_SEARCH_PARAMETERS_INDEX,
@@ -35,7 +36,7 @@ fn bench(c: &mut Criterion, group_name: &str, prune: bool) {
     let mut group = c.benchmark_group(group_name);
     for (name, json) in RESOURCES {
         let resource: Resource = serde_json::from_str(json).unwrap();
-        let resource_type: ResourceType = resource.resource_type();
+        let resource_type: AnyResourceType = AnyResourceType::from(resource.resource_type());
         let params = rt
             .block_on(R4_SEARCH_PARAMETERS_INDEX.by_resource_type(
                 &TenantId::new("tenant".into()).unwrap(),

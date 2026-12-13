@@ -1,7 +1,8 @@
 /// FHIR Access
 use crate::types::SupportedFHIRVersions;
 use haste_fhir_client::request::HistoryRequest;
-use haste_fhir_model::r4::generated::resources::{Resource, ResourceType};
+use haste_fhir_model::AnyResourceType;
+use haste_fhir_model::r4::generated::resources::Resource;
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_jwt::{ProjectId, ResourceId, TenantId, VersionId, claims::UserTokenClaims};
 
@@ -61,7 +62,7 @@ pub trait FHIRRepository: Sized {
         &self,
         tenant_id: &TenantId,
         project_id: &ProjectId,
-        resource_type: &ResourceType,
+        resource_type: &AnyResourceType,
         resource_id: &ResourceId,
         version_id: &VersionId,
     ) -> impl Future<Output = Result<Option<Resource>, OperationOutcomeError>> + Send;
@@ -69,7 +70,7 @@ pub trait FHIRRepository: Sized {
         &self,
         tenant_id: &TenantId,
         project_id: &ProjectId,
-        resource_type: &ResourceType,
+        resource_type: &AnyResourceType,
         resource_id: &ResourceId,
     ) -> impl Future<Output = Result<Option<Resource>, OperationOutcomeError>> + Send;
     /// [`Self::read_latest`] for many keys in one round trip: the current
@@ -79,7 +80,7 @@ pub trait FHIRRepository: Sized {
         &self,
         tenant_id: &TenantId,
         project_id: &ProjectId,
-        keys: &[(ResourceType, ResourceId)],
+        keys: &[(AnyResourceType, ResourceId)],
     ) -> impl Future<Output = Result<Vec<Resource>, OperationOutcomeError>> + Send;
     fn history(
         &self,
