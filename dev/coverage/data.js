@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797147506504,
+  "lastUpdate": 1797147657975,
   "repoUrl": "https://github.com/HasteHealth/HasteHealth",
   "entries": {
     "Coverage": [
@@ -2670,6 +2670,36 @@ window.BENCHMARK_DATA = {
             "value": 50.6,
             "unit": "%",
             "extra": "40642 of 80298 lines"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "ralph@haste.health",
+            "name": "RP",
+            "username": "confused-moniker"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "ea5779d4295a9ea97e27cea56043e19eff806b1c",
+          "message": "[Performance] fhir-serialization-json: a list of primitives and its `_field` key are written without allocating (#1679)",
+          "timestamp": "2026-12-13T01:24:33-06:00",
+          "tree_id": "709803ced71ee2857b05a900e56d6b640bc45a98",
+          "url": "https://github.com/HasteHealth/HasteHealth/commit/ea5779d4295a9ea97e27cea56043e19eff806b1c"
+        },
+        "date": 1797147656801,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "Unit test line coverage",
+            "value": 50.6,
+            "unit": "%",
+            "extra": "40623 of 80298 lines"
           }
         ]
       }
