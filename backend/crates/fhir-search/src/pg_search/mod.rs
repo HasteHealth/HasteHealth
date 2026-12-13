@@ -21,7 +21,7 @@ use crate::{
     SearchOptions, SearchParameterResolve, SearchReturn,
     elastic_search::is_mapped_search_parameter_type,
     indexing_conversion::{self, InsertableIndex},
-    memory::{R4_SEARCH_PARAMETERS_INDEX, R4_SEARCH_PARAMETERS_VERSION},
+    memory::R4_SEARCH_PARAMETERS_INDEX,
     pg_search::schema::{SchemaRegistry, generate_schemas},
 };
 
@@ -74,7 +74,7 @@ pub struct PgSearchEngine<SearchParameterResolver: SearchParameterResolve + 'sta
 /// Built once per process; it walks every HL7 `SearchParameter`.
 pub(crate) static R4_SCHEMA_REGISTRY: LazyLock<Arc<SchemaRegistry>> = LazyLock::new(|| {
     Arc::new(generate_schemas(
-        R4_SEARCH_PARAMETERS_VERSION,
+        SupportedFHIRVersions::R4,
         &R4_SEARCH_PARAMETERS_INDEX.all_parameters(),
     ))
 });

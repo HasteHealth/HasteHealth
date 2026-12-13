@@ -4,11 +4,12 @@ use elasticsearch::Elasticsearch;
 use haste_fhir_client::request::SearchRequest;
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_jwt::{ProjectId, TenantId};
+use haste_repository::types::SupportedFHIRVersions;
 
 use crate::{
     SearchOptions, SearchReturn,
     elastic_search::search,
-    memory::{R4_SEARCH_PARAMETERS_INDEX, R4_SEARCH_PARAMETERS_VERSION},
+    memory::R4_SEARCH_PARAMETERS_INDEX,
     project_parameters::{IndexSearch, ProjectParameterResolver},
 };
 
@@ -42,7 +43,7 @@ impl IndexSearch for ElasticIndexSearch {
             R4_SEARCH_PARAMETERS_INDEX.clone(),
             tenant,
             project,
-            R4_SEARCH_PARAMETERS_VERSION.release(),
+            SupportedFHIRVersions::R4.release(),
             request,
             Some(options),
         )

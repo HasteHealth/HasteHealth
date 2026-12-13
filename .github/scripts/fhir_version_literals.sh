@@ -37,14 +37,16 @@ fi
 # - jwt: the enum's own list of versions, the `system` project's version,
 #   each version's name in a URL and its release of the model.
 # - project.rs: the `Project.fhirVersion` code, mapped each way.
-# - fhir-search memory: the version of the compiled-in search parameters, which
-#   the Postgres search registry is built from, until there is an index per
-#   version.
+# - pg_search: the Postgres search registry, until there is one per version.
+# - search_parameter_resolver.rs: the search for a project's own
+#   SearchParameters, which reads by the compiled-in R4 parameters, until
+#   there is an index per version.
 allowed() {
   cat <<'EOF'
 4 crates/jwt/src/lib.rs
 2 crates/server/src/fhir_client/middleware/custom_models/project.rs
-1 crates/fhir-search/src/memory/mod.rs
+1 crates/fhir-search/src/pg_search/mod.rs
+1 crates/fhir-search/src/elastic_search/search_parameter_resolver.rs
 EOF
 }
 
