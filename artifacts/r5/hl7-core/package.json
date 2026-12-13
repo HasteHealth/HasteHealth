@@ -1,6 +1,6 @@
 {
   "name": "@haste-health/hl7.fhir.r5.core",
-  "version": "0.131.15",
+  "version": "0.131.16",
   "homepage": "https://haste.health",
   "repository": {
     "type": "git",
