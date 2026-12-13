@@ -8,7 +8,7 @@ use haste_jwt::{ProjectId, TenantId};
 use crate::{
     SearchOptions, SearchReturn,
     elastic_search::search,
-    memory::R4_SEARCH_PARAMETERS_INDEX,
+    memory::{R4_SEARCH_PARAMETERS_INDEX, R4_SEARCH_PARAMETERS_VERSION},
     project_parameters::{IndexSearch, ProjectParameterResolver},
 };
 
@@ -42,6 +42,7 @@ impl IndexSearch for ElasticIndexSearch {
             R4_SEARCH_PARAMETERS_INDEX.clone(),
             tenant,
             project,
+            R4_SEARCH_PARAMETERS_VERSION.release(),
             request,
             Some(options),
         )

@@ -6,6 +6,7 @@ use haste_fhir_model::AnyResourceType;
 use haste_fhir_model::r4::generated::resources::{Resource, SearchParameter};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_jwt::{ProjectId, TenantId};
+use haste_repository::types::SupportedFHIRVersions;
 use std::{
     collections::HashMap,
     sync::{Arc, LazyLock},
@@ -167,6 +168,10 @@ fn build_search_parameter_index_map(
         )),
     }
 }
+
+/// The FHIR version [`R4_SEARCH_PARAMETERS_INDEX`] holds the parameters of.
+/// What is built from that index, or searches by it alone, is of this version.
+pub(crate) const R4_SEARCH_PARAMETERS_VERSION: SupportedFHIRVersions = SupportedFHIRVersions::R4;
 
 pub static R4_SEARCH_PARAMETERS_INDEX: LazyLock<Arc<SearchParametersIndex>> = LazyLock::new(|| {
     Arc::new(create_index_map(

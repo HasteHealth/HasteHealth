@@ -4,8 +4,8 @@ use std::{
 };
 
 use haste_fhir_client::request::SearchRequest;
-use haste_fhir_model::AnyResourceType;
 use haste_fhir_model::r4::generated::{resources::Resource, terminology::IssueType};
+use haste_fhir_model::{AnyResourceType, Release};
 use haste_fhir_operation_error::{OperationOutcomeError, derive::OperationOutcomeError};
 use haste_fhirpath::FPEngine;
 use haste_jwt::{ProjectId, TenantId};
@@ -21,7 +21,7 @@ use crate::{
     SearchOptions, SearchParameterResolve, SearchReturn,
     elastic_search::is_mapped_search_parameter_type,
     indexing_conversion::{self, InsertableIndex},
-    memory::R4_SEARCH_PARAMETERS_INDEX,
+    memory::{R4_SEARCH_PARAMETERS_INDEX, R4_SEARCH_PARAMETERS_VERSION},
     pg_search::schema::{SchemaRegistry, generate_schemas},
 };
 
@@ -46,6 +46,11 @@ pub enum PgSearchError {
     UnsupportedFHIRMethod(FHIRMethod),
     #[fatal(code = "exception", diagnostic = "PG search database error.")]
     SqlxError(String),
+    #[fatal(
+        code = "exception",
+        diagnostic = "PG search has no schema for FHIR version '{arg0}'"
+    )]
+    UnsupportedVersion(SupportedFHIRVersions),
 }
 
 impl From<sqlx::Error> for PgSearchError {
@@ -69,10 +74,24 @@ pub struct PgSearchEngine<SearchParameterResolver: SearchParameterResolve + 'sta
 /// Built once per process; it walks every HL7 `SearchParameter`.
 pub(crate) static R4_SCHEMA_REGISTRY: LazyLock<Arc<SchemaRegistry>> = LazyLock::new(|| {
     Arc::new(generate_schemas(
-        SupportedFHIRVersions::R4,
+        R4_SEARCH_PARAMETERS_VERSION,
         &R4_SEARCH_PARAMETERS_INDEX.all_parameters(),
     ))
 });
+
+/// `registry` when it is the schema of `fhir_version`. Its tables are the ones
+/// searched and written, and a type name is read as one of its version's, so a
+/// project of another version is refused rather than served as this one.
+fn registry_of<'a>(
+    registry: &'a Arc<SchemaRegistry>,
+    fhir_version: &SupportedFHIRVersions,
+) -> Result<&'a Arc<SchemaRegistry>, PgSearchError> {
+    if registry.version == *fhir_version {
+        Ok(registry)
+    } else {
+        Err(PgSearchError::UnsupportedVersion(fhir_version.clone()))
+    }
+}
 
 impl<Resolver: SearchParameterResolve + 'static> PgSearchEngine<Resolver> {
     pub fn new(
@@ -191,6 +210,7 @@ pub(crate) struct ResourceSearchIndex {
 /// splits the results by where they are stored.
 pub(crate) async fn resource_to_search_index(
     fp_engine: Arc<FPEngine>,
+    release: Release,
     parameters: &[ResolvedParameter],
     expressions: &[Option<Arc<str>>],
     resource: &Resource,
@@ -216,9 +236,13 @@ pub(crate) async fn resource_to_search_index(
                     );
                     PgSearchError::from(e)
                 })?;
-            indexing_conversion::to_insertable_index(param, &evaluated.iter().collect::<Vec<_>>())?
+            indexing_conversion::to_insertable_index(
+                release,
+                param,
+                &evaluated.iter().collect::<Vec<_>>(),
+            )?
         } else {
-            indexing_conversion::to_insertable_index(param, &[])?
+            indexing_conversion::to_insertable_index(release, param, &[])?
         };
 
         // Cardinality, not level, decides the destination: a column only
@@ -255,7 +279,7 @@ impl<SearchParameterResolver: SearchParameterResolve> SearchEngine
 {
     async fn search(
         &self,
-        _fhir_version: &SupportedFHIRVersions,
+        fhir_version: &SupportedFHIRVersions,
         tenant: &TenantId,
         project: &ProjectId,
         search_request: &SearchRequest,
@@ -264,7 +288,7 @@ impl<SearchParameterResolver: SearchParameterResolve> SearchEngine
         search::execute_search(
             &self.pool,
             self.parameter_resolver.clone(),
-            &self.schema_registry,
+            registry_of(&self.schema_registry, fhir_version)?,
             tenant,
             project,
             search_request,
@@ -275,6 +299,7 @@ impl<SearchParameterResolver: SearchParameterResolve> SearchEngine
 
     async fn check_filter(
         &self,
+        fhir_version: &SupportedFHIRVersions,
         tenant: &TenantId,
         project: &ProjectId,
         resource_type: &AnyResourceType,
@@ -282,7 +307,7 @@ impl<SearchParameterResolver: SearchParameterResolve> SearchEngine
     ) -> Result<(), OperationOutcomeError> {
         search::plan_filter(
             &self.parameter_resolver,
-            &self.schema_registry,
+            registry_of(&self.schema_registry, fhir_version)?,
             tenant,
             project,
             resource_type,
@@ -294,9 +319,10 @@ impl<SearchParameterResolver: SearchParameterResolve> SearchEngine
 
     async fn index(
         &self,
-        _fhir_version: SupportedFHIRVersions,
+        fhir_version: SupportedFHIRVersions,
         resources: Vec<IndexResource>,
     ) -> Result<IndexOutcome, OperationOutcomeError> {
+        let schema_registry = registry_of(&self.schema_registry, &fhir_version)?;
         // Each part commits before it returns, so it is searchable at once.
         crate::project_parameters::index_search_parameters_first(
             self.parameter_resolver.as_ref(),
@@ -305,7 +331,7 @@ impl<SearchParameterResolver: SearchParameterResolve> SearchEngine
                 indexing::index_resources(
                     &self.pool,
                     &self.parameter_resolver,
-                    &self.schema_registry,
+                    schema_registry,
                     self.fp_engine.clone(),
                     resources,
                 )
@@ -322,6 +348,20 @@ impl<SearchParameterResolver: SearchParameterResolve> SearchEngine
         _fhir_version: &SupportedFHIRVersions,
     ) -> Result<(), OperationOutcomeError> {
         migration::check(&self.pool).await
+    }
+}
+
+#[cfg(test)]
+mod registry_tests {
+    use super::{R4_SCHEMA_REGISTRY, SupportedFHIRVersions, registry_of};
+
+    /// The registry is the schema of the version it was built for. No other
+    /// version exists yet, so the refusal of one cannot be built here.
+    #[test]
+    fn the_registry_serves_its_own_version() {
+        let registry = registry_of(&R4_SCHEMA_REGISTRY, &SupportedFHIRVersions::R4)
+            .expect("the registry is R4's");
+        assert_eq!(registry.version, SupportedFHIRVersions::R4);
     }
 }
 

@@ -10,6 +10,7 @@ use haste_fhir_model::r4::generated::{
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_search::SearchEngine;
 use haste_jwt::{ProjectId, TenantId};
+use haste_repository::types::SupportedFHIRVersions;
 use std::sync::Arc;
 
 mod constraints;
@@ -74,12 +75,14 @@ async fn prepare<Search: SearchEngine>(
 /// What a save of the policy would be refused for.
 pub(crate) async fn check_draft<B: Backend>(
     state: &ClientState<B>,
+    fhir_version: &SupportedFHIRVersions,
     tenant: &TenantId,
     project: &ProjectId,
     policy: &mut AccessPolicyV3,
 ) -> Result<(), OperationOutcomeError> {
     let planner = constraints::Planner {
         search: state.search.as_ref(),
+        fhir_version,
         tenant,
         project,
     };
@@ -129,6 +132,7 @@ impl<B: Backend> Middleware<B> for AccessPolicyV3Validation {
             if let Some(Resource::AccessPolicyV3(policy)) = resource {
                 let planner = constraints::Planner {
                     search: state.search.as_ref(),
+                    fhir_version: &ctx.fhir_version,
                     tenant: &ctx.tenant,
                     project: &ctx.project,
                 };

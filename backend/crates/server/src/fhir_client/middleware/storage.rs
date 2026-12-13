@@ -394,7 +394,7 @@ async fn writable<B: Backend>(
     ctx: &ServerCTX<B>,
     resource: &Resource,
 ) -> Result<(), OperationOutcomeError> {
-    if rows::reaches(&ctx.rows, resource).await {
+    if rows::reaches(ctx.fhir_version.release(), &ctx.rows, resource).await {
         Ok(())
     } else {
         Err(forbidden(
@@ -658,8 +658,13 @@ impl<B: Backend> Handler<B> for Storage {
                     // Only the versions the caller's access policies let a search
                     // of their type reach, each checked as it was written. A
                     // hidden resource's history is empty, as a missing one's is.
-                    let history_resources =
-                        rows::reached(&ctx.rows, history_resources, |entry| &entry.resource).await;
+                    let history_resources = rows::reached(
+                        ctx.fhir_version.release(),
+                        &ctx.rows,
+                        history_resources,
+                        |entry| &entry.resource,
+                    )
+                    .await;
 
                     let fhir_api_root =
                         api_fhir_root_url(&state.config.api_uri, &ctx.tenant, &ctx.project)?;
@@ -1146,7 +1151,12 @@ mod tests {
         let author = AuthorId::new("member-1".to_string());
         let mut stored = resource.clone();
         stamp_as_stored(&mut stored, id, &AuthorKind::Membership, &author).unwrap();
-        rows::reaches(&patient_a_or_organization_1(), &stored).await
+        rows::reaches(
+            haste_fhir_model::Release::R4,
+            &patient_a_or_organization_1(),
+            &stored,
+        )
+        .await
     }
 
     #[tokio::test]
@@ -1157,7 +1167,14 @@ mod tests {
             "managingOrganization": {"reference": "Organization/2"}
         }));
         // As sent it looks like the Patient the caller may reach.
-        assert!(rows::reaches(&patient_a_or_organization_1(), &outside).await);
+        assert!(
+            rows::reaches(
+                haste_fhir_model::Release::R4,
+                &patient_a_or_organization_1(),
+                &outside
+            )
+            .await
+        );
         assert!(!reaches_as_stored(&outside, None).await);
 
         let inside = patient(serde_json::json!({

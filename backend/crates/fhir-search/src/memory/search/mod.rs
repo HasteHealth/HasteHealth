@@ -26,8 +26,8 @@ use haste_fhir_client::{
     request::SearchRequest,
     url::{Parameter, ParsedParameter, ParsedParameters},
 };
-use haste_fhir_model::AnyResourceType;
 use haste_fhir_model::r4::generated::resources::Resource;
+use haste_fhir_model::{AnyResourceType, Release};
 use haste_fhir_operation_error::{OperationOutcomeError, derive::OperationOutcomeError};
 use haste_fhirpath::FPEngine;
 use haste_jwt::{ProjectId, ResourceId, TenantId, VersionId};
@@ -60,6 +60,8 @@ struct Criterion<'a> {
     definition: &'static ResolvedParameter,
     expression: &'static str,
     predicate: Predicate<'a>,
+    /// The release of the resources it is evaluated on.
+    release: Release,
 }
 
 /// What a resource must satisfy: every criterion, and, for each filter the
@@ -111,7 +113,7 @@ impl MemorySearch {
 impl SearchEngine for MemorySearch {
     async fn search(
         &self,
-        _fhir_version: &SupportedFHIRVersions,
+        fhir_version: &SupportedFHIRVersions,
         _tenant: &TenantId,
         project: &ProjectId,
         search_request: &SearchRequest,
@@ -123,7 +125,14 @@ impl SearchEngine for MemorySearch {
             .read()
             .unwrap_or_else(PoisonError::into_inner)
             .clone();
-        search(&resources, project, search_request, options).await
+        search(
+            &resources,
+            fhir_version.release(),
+            project,
+            search_request,
+            options,
+        )
+        .await
     }
 
     /// A filter is checked against the R4 search parameters, as a search
@@ -131,12 +140,13 @@ impl SearchEngine for MemorySearch {
     /// refused.
     fn check_filter(
         &self,
+        fhir_version: &SupportedFHIRVersions,
         _tenant: &TenantId,
         _project: &ProjectId,
         resource_type: &AnyResourceType,
         filter: &AnyOf,
     ) -> impl Future<Output = Result<(), OperationOutcomeError>> + Send {
-        std::future::ready(branches(Some(resource_type), filter).map(drop))
+        std::future::ready(branches(fhir_version.release(), Some(resource_type), filter).map(drop))
     }
 
     /// Adds, replaces or removes each resource by type and id. The resources
@@ -213,6 +223,7 @@ fn indexed(existing: &[Stored], batch: Vec<IndexResource>) -> Vec<Stored> {
 /// are stamped with `project`: the resources are the same in every project.
 async fn search(
     resources: &[Stored],
+    release: Release,
     project: &ProjectId,
     request: &SearchRequest,
     options: Option<SearchOptions>,
@@ -225,13 +236,13 @@ async fn search(
             .parameters()
             .iter()
             .filter_map(resource_parameter)
-            .map(|parameter| criterion(resource_type, parameter))
+            .map(|parameter| criterion(release, resource_type, parameter))
             .collect::<Result<_, _>>()?,
         // `ANDed` with the client's parameters; an empty filter matches nothing.
         filters: options
             .iter()
             .flat_map(|options| &options.filters)
-            .map(|any_of| branches(resource_type, any_of))
+            .map(|any_of| branches(release, resource_type, any_of))
             .collect::<Result<_, _>>()?,
         rows: options
             .iter()
@@ -244,9 +255,9 @@ async fn search(
                     permit: rows
                         .permit
                         .as_ref()
-                        .map(|permit| branches(of_type, permit))
+                        .map(|permit| branches(release, of_type, permit))
                         .transpose()?,
-                    deny: branches(of_type, &rows.deny)?,
+                    deny: branches(release, of_type, &rows.deny)?,
                 })
             })
             .collect::<Result<_, _>>()?,
@@ -257,7 +268,7 @@ async fn search(
         .filter_map(result_parameter)
         .try_fold(Page { count, offset: 0 }, paged)?;
 
-    let types = type_filter(request)?;
+    let types = type_filter(release, request)?;
     let candidates = resources
         .iter()
         .filter(|stored| resource_type.is_none_or(|rt| *rt == stored.resource_type))
@@ -301,8 +312,9 @@ fn result_parameter(parameter: &ParsedParameter) -> Option<&Parameter> {
     }
 }
 
-/// The criteria of a filter's branches on `resource_type`.
+/// The criteria of a filter's branches on `resource_type`, a type of `release`.
 fn branches<'a>(
+    release: Release,
     resource_type: Option<&AnyResourceType>,
     any_of: &'a AnyOf,
 ) -> Result<Vec<Vec<Criterion<'a>>>, OperationOutcomeError> {
@@ -313,14 +325,14 @@ fn branches<'a>(
             branch
                 .0
                 .iter()
-                .map(|parameter| criterion(resource_type, parameter))
+                .map(|parameter| criterion(release, resource_type, parameter))
                 .collect()
         })
         .collect()
 }
 
-/// Whether `resource` satisfies `filter`: every parameter of one of its
-/// branches, by the R4 search parameters of the resource's type, evaluated
+/// Whether `resource`, of `release`, satisfies `filter`: every parameter of one
+/// of its branches, by the R4 search parameters of the resource's type, evaluated
 /// as this backend searches. For checking one resource already in hand (a
 /// read) against a filter the searches run with.
 ///
@@ -329,14 +341,19 @@ fn branches<'a>(
 /// A parameter the R4 index does not define for the type, or one only a
 /// query can evaluate (a chain), is an error rather than a miss, so a caller
 /// can fail closed on it.
-pub async fn satisfies(resource: &Resource, filter: &AnyOf) -> Result<bool, OperationOutcomeError> {
+pub async fn satisfies(
+    release: Release,
+    resource: &Resource,
+    filter: &AnyOf,
+) -> Result<bool, OperationOutcomeError> {
     let resource_type = AnyResourceType::from(resource.resource_type());
-    let branches = branches(Some(&resource_type), filter)?;
+    let branches = branches(release, Some(&resource_type), filter)?;
     satisfies_any(&branches, resource).await
 }
 
 /// The criterion for one resource parameter on `resource_type`.
 fn criterion<'a>(
+    release: Release,
     resource_type: Option<&AnyResourceType>,
     parameter: &'a Parameter,
 ) -> Result<Criterion<'a>, OperationOutcomeError> {
@@ -359,7 +376,8 @@ fn criterion<'a>(
     Ok(Criterion {
         definition,
         expression,
-        predicate: Predicate::new(Values::parse(parameter, &search_parameter.type_)?)?,
+        predicate: Predicate::new(Values::parse(release, parameter, &search_parameter.type_)?)?,
+        release,
     })
 }
 
@@ -436,7 +454,11 @@ async fn matches(
         .evaluate(criterion.expression, vec![resource])
         .await
         .map_err(MemorySearchError::from)?;
-    let index = to_insertable_index(criterion.definition, &found.iter().collect::<Vec<_>>())?;
+    let index = to_insertable_index(
+        criterion.release,
+        criterion.definition,
+        &found.iter().collect::<Vec<_>>(),
+    )?;
     Ok(criterion.predicate.holds(&index))
 }
 
@@ -510,6 +532,7 @@ mod tests {
         let check = async |resource_type: AnyResourceType, query: &str| {
             search
                 .check_filter(
+                    &SupportedFHIRVersions::R4,
                     &TenantId::System,
                     &ProjectId::System,
                     &resource_type,

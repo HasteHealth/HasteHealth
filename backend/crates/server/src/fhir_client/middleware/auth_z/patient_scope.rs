@@ -17,8 +17,8 @@ use haste_fhir_client::{
     request::{FHIRRequest, InvocationRequest, SearchRequest},
     url::{Parameter, ParsedParameter, ParsedParameters},
 };
-use haste_fhir_model::AnyResourceType;
 use haste_fhir_model::r4::generated::resources::Resource;
+use haste_fhir_model::{AnyResourceType, Release};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_search::AnyOf;
 
@@ -125,9 +125,9 @@ pub fn search_filter(patient_id: &str, resource_type: Option<&AnyResourceType>) 
 }
 
 /// Whether `resource` may be returned: a shared type or a compartment member.
-pub async fn resource_in_scope(patient_id: &str, resource: &Resource) -> bool {
+pub async fn resource_in_scope(release: Release, patient_id: &str, resource: &Resource) -> bool {
     SHARED_TYPES.contains(&AnyResourceType::from(resource.resource_type()))
-        || in_patient_compartment(resource, patient_id).await
+        || in_patient_compartment(release, resource, patient_id).await
 }
 
 fn check_type(resource_type: &AnyResourceType) -> Result<(), OperationOutcomeError> {

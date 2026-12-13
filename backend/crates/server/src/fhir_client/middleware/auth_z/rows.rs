@@ -5,6 +5,7 @@
 //! in its query instead.
 
 use haste_fhir_model::AnyResourceType;
+use haste_fhir_model::Release;
 use haste_fhir_model::r4::generated::resources::Resource;
 use haste_fhir_search::{Rows, memory::search::satisfies};
 
@@ -17,18 +18,18 @@ pub(crate) fn hidden(rows: &[Rows], resource_type: AnyResourceType) -> bool {
 /// its type and none of the deny branches, checked as the search backends would.
 /// One that cannot be checked in hand (a chained parameter, one of the project's
 /// own) is not reached.
-pub(crate) async fn reaches(rows: &[Rows], resource: &Resource) -> bool {
+pub(crate) async fn reaches(release: Release, rows: &[Rows], resource: &Resource) -> bool {
     let Some(rows) = Rows::of(rows, &AnyResourceType::from(resource.resource_type())) else {
         return true;
     };
     let permitted = match &rows.permit {
         None => Ok(true),
-        Some(permit) => satisfies(resource, permit).await,
+        Some(permit) => satisfies(release, resource, permit).await,
     };
     let denied = if rows.deny.0.is_empty() {
         Ok(false)
     } else {
-        satisfies(resource, &rows.deny).await
+        satisfies(release, resource, &rows.deny).await
     };
     match (permitted, denied) {
         (Ok(permitted), Ok(denied)) => permitted && !denied,
@@ -41,6 +42,7 @@ pub(crate) async fn reaches(rows: &[Rows], resource: &Resource) -> bool {
 
 /// Of `resources`, those `rows` let a search reach, in order.
 pub(crate) async fn reached<T>(
+    release: Release,
     rows: &[Rows],
     resources: Vec<T>,
     resource: impl Fn(&T) -> &Resource,
@@ -50,7 +52,7 @@ pub(crate) async fn reached<T>(
     }
     let mut kept = Vec::with_capacity(resources.len());
     for item in resources {
-        if reaches(rows, resource(&item)).await {
+        if reaches(release, rows, resource(&item)).await {
             kept.push(item);
         }
     }
@@ -116,6 +118,7 @@ mod tests {
             ..Default::default()
         });
         let kept = reached(
+            Release::R4,
             &rows(),
             vec![
                 observation("a", "A"),
@@ -138,9 +141,11 @@ mod tests {
         assert!(!hidden(&rows(), AnyResourceType::Patient));
         // Nothing narrows a caller without rows.
         assert_eq!(
-            reached(&[], vec![observation("b", "B")], |resource| resource)
-                .await
-                .len(),
+            reached(Release::R4, &[], vec![observation("b", "B")], |resource| {
+                resource
+            })
+            .await
+            .len(),
             1
         );
     }

@@ -34,6 +34,7 @@ use haste_fhir_client::{
     url::{ParsedParameter, ParsedParameters},
 };
 use haste_fhir_model::AnyResourceType;
+use haste_fhir_model::Release;
 use haste_fhir_model::r4::generated::{
     resources::{BundleEntry, Resource},
     terminology::IssueType,
@@ -292,17 +293,18 @@ fn only_patient_scopes(scopes: &Scopes) -> bool {
 /// Whether the caller may see `resource`: in the `compartment` the request
 /// was confined to, if any, and reached by the `granular` filter, if any.
 async fn resource_allowed(
+    release: Release,
     resource: &Resource,
     compartment: Option<&str>,
     granular: Option<&AnyOf>,
 ) -> bool {
     let in_compartment = match compartment {
-        Some(patient_id) => patient_scope::resource_in_scope(patient_id, resource).await,
+        Some(patient_id) => patient_scope::resource_in_scope(release, patient_id, resource).await,
         None => true,
     };
     in_compartment
         && match granular {
-            Some(filter) => granular_scope::resource_in_scope(filter, resource).await,
+            Some(filter) => granular_scope::resource_in_scope(release, filter, resource).await,
             None => true,
         }
 }
@@ -312,6 +314,7 @@ async fn resource_allowed(
 /// patient level it must be in the compartment of `patient`, the token's
 /// patient, and under granular read scopes alone it must match one of them.
 async fn filter_entries(
+    release: Release,
     entries: Vec<BundleEntry>,
     scopes: &Scopes,
     patient: Option<&str>,
@@ -344,7 +347,7 @@ async fn filter_entries(
             (Some(SmartResourceScopeUser::User | SmartResourceScopeUser::System), _) => None,
         };
         let granular = granular_scope::filter_of(&granting);
-        if resource_allowed(resource, compartment, granular.as_ref()).await {
+        if resource_allowed(release, resource, compartment, granular.as_ref()).await {
             kept.push(entry);
         }
     }
@@ -359,6 +362,7 @@ async fn filter_entries(
 ///
 /// A version read of such a resource is not found.
 async fn filter_read(
+    release: Release,
     response: FHIRResponse,
     compartment: Option<&str>,
     granular: Option<&AnyOf>,
@@ -366,7 +370,9 @@ async fn filter_read(
     match response {
         FHIRResponse::Read(read) => {
             let resource = match read.resource {
-                Some(resource) if resource_allowed(&resource, compartment, granular).await => {
+                Some(resource)
+                    if resource_allowed(release, &resource, compartment, granular).await =>
+                {
                     Some(resource)
                 }
                 _ => None,
@@ -374,7 +380,7 @@ async fn filter_read(
             Ok(FHIRResponse::Read(FHIRReadResponse { resource }))
         }
         FHIRResponse::VersionRead(vread) => {
-            if resource_allowed(&vread.resource, compartment, granular).await {
+            if resource_allowed(release, &vread.resource, compartment, granular).await {
                 Ok(FHIRResponse::VersionRead(vread))
             } else {
                 Err(StorageError::NotFound(
@@ -392,6 +398,7 @@ async fn filter_read(
 /// `compartment` the request was confined to and the `granular` filter its
 /// searches ran with, a search page's includes against the caller's scopes.
 async fn filter_response(
+    release: Release,
     response: FHIRResponse,
     scopes: &Scopes,
     patient: Option<&str>,
@@ -402,14 +409,12 @@ async fn filter_response(
         response @ (FHIRResponse::Read(_) | FHIRResponse::VersionRead(_))
             if compartment.is_some() || granular.is_some() =>
         {
-            filter_read(response, compartment, granular).await
+            filter_read(release, response, compartment, granular).await
         }
-        response => {
-            Ok(
-                map_search_entries(response, |entries| filter_entries(entries, scopes, patient))
-                    .await,
-            )
-        }
+        response => Ok(map_search_entries(response, |entries| {
+            filter_entries(release, entries, scopes, patient)
+        })
+        .await),
     }
 }
 
@@ -499,8 +504,10 @@ impl<B: Backend> Middleware<B> for SmartScopeAccess {
                     check_search_parameters(&claims.scope, parameters)?;
                 }
 
+                let release = ctx.fhir_version.release();
                 let response = next.run(state, ctx, request).await?;
                 filter_response(
+                    release,
                     response,
                     &claims.scope,
                     patient,

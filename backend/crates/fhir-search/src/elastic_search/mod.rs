@@ -16,11 +16,11 @@ use elasticsearch::{
     params::Refresh,
 };
 use haste_fhir_client::request::SearchRequest;
-use haste_fhir_model::AnyResourceType;
 use haste_fhir_model::r4::generated::{
     resources::Resource,
     terminology::{BoundCode, IssueType, SearchParamType},
 };
+use haste_fhir_model::{AnyResourceType, Release};
 use haste_fhir_operation_error::{OperationOutcomeError, derive::OperationOutcomeError};
 use haste_fhirpath::FPEngine;
 use haste_jwt::{ProjectId, ResourceId, TenantId, VersionId};
@@ -424,6 +424,7 @@ impl<SearchParameterResolver: SearchParameterResolve + 'static>
     /// [`Self::send_bulk_operations`].
     async fn index_part(
         &self,
+        release: Release,
         resources: Vec<IndexResource>,
         searchable: bool,
     ) -> Result<IndexOutcome, OperationOutcomeError> {
@@ -436,7 +437,7 @@ impl<SearchParameterResolver: SearchParameterResolve + 'static>
             search_index_name
         );
 
-        let tasks = self.spawn_index_tasks(resources, search_index_name);
+        let tasks = self.spawn_index_tasks(release, resources, search_index_name);
         let CollectedOperations {
             bulk_lines,
             sent_resources,
@@ -473,6 +474,7 @@ impl<SearchParameterResolver: SearchParameterResolve + 'static>
 
     fn spawn_index_tasks(
         &self,
+        release: Release,
         resources: Vec<IndexResource>,
         search_index_name: &'static str,
     ) -> Vec<Tasks> {
@@ -483,8 +485,14 @@ impl<SearchParameterResolver: SearchParameterResolve + 'static>
                 let parameter_resolver = self.parameter_resolver.clone();
 
                 tokio::spawn(async move {
-                    Self::build_bulk_operation(engine, parameter_resolver, r, search_index_name)
-                        .await
+                    Self::build_bulk_operation(
+                        engine,
+                        parameter_resolver,
+                        release,
+                        r,
+                        search_index_name,
+                    )
+                    .await
                 })
             })
             .collect()
@@ -530,6 +538,7 @@ impl<SearchParameterResolver: SearchParameterResolve + 'static>
     async fn build_bulk_operation<ParameterResolver: SearchParameterResolve>(
         engine: Arc<FPEngine>,
         parameter_resolver: Arc<ParameterResolver>,
+        release: Release,
         resource: IndexResource,
         search_index_name: &'static str,
     ) -> (IndexResource, Result<Bytes, OperationOutcomeError>) {
@@ -538,6 +547,7 @@ impl<SearchParameterResolver: SearchParameterResolve + 'static>
                 Self::build_index_operation(
                     engine,
                     parameter_resolver,
+                    release,
                     &resource,
                     search_index_name,
                 )
@@ -570,6 +580,7 @@ impl<SearchParameterResolver: SearchParameterResolve + 'static>
     async fn build_index_operation<ParameterResolver: SearchParameterResolve>(
         engine: Arc<FPEngine>,
         parameter_resolver: Arc<ParameterResolver>,
+        release: Release,
         resource: &IndexResource,
         search_index_name: &'static str,
     ) -> Result<Bytes, OperationOutcomeError> {
@@ -587,7 +598,7 @@ impl<SearchParameterResolver: SearchParameterResolve + 'static>
             .await?;
 
         let mut elastic_index =
-            resource_to_elastic_index(engine, &params, &resource.resource).await?;
+            resource_to_elastic_index(engine, release, &params, &resource.resource).await?;
 
         Self::add_index_metadata(&mut elastic_index, resource);
 
@@ -647,6 +658,7 @@ pub(crate) fn is_mapped_search_parameter_type(type_: &BoundCode<SearchParamType>
 
 async fn resource_to_elastic_index(
     fp_engine: Arc<FPEngine>,
+    release: Release,
     parameters: &[ResolvedParameter],
     resource: &Resource,
 ) -> Result<HashMap<String, InsertableIndex>, OperationOutcomeError> {
@@ -685,6 +697,7 @@ async fn resource_to_elastic_index(
             }
 
             let result_vec = indexing_conversion::to_insertable_index(
+                release,
                 param,
                 &result?.iter().collect::<Vec<_>>(),
             )?;
@@ -784,7 +797,7 @@ impl<SearchParameterResolver: SearchParameterResolve> SearchEngine
 {
     async fn search(
         &self,
-        _fhir_version: &SupportedFHIRVersions,
+        fhir_version: &SupportedFHIRVersions,
         tenant: &TenantId,
         project: &ProjectId,
         search_request: &SearchRequest,
@@ -795,6 +808,7 @@ impl<SearchParameterResolver: SearchParameterResolve> SearchEngine
             self.parameter_resolver.clone(),
             tenant,
             project,
+            fhir_version.release(),
             search_request,
             options.as_ref(),
         )
@@ -803,6 +817,7 @@ impl<SearchParameterResolver: SearchParameterResolve> SearchEngine
 
     async fn check_filter(
         &self,
+        fhir_version: &SupportedFHIRVersions,
         tenant: &TenantId,
         project: &ProjectId,
         resource_type: &AnyResourceType,
@@ -812,6 +827,7 @@ impl<SearchParameterResolver: SearchParameterResolve> SearchEngine
             &self.parameter_resolver,
             tenant,
             project,
+            fhir_version.release(),
             resource_type,
             filter,
         )
@@ -820,13 +836,13 @@ impl<SearchParameterResolver: SearchParameterResolve> SearchEngine
 
     async fn index(
         &self,
-        _fhir_version: SupportedFHIRVersions,
+        fhir_version: SupportedFHIRVersions,
         resources: Vec<IndexResource>,
     ) -> Result<IndexOutcome, OperationOutcomeError> {
         crate::project_parameters::index_search_parameters_first(
             self.parameter_resolver.as_ref(),
             resources,
-            |resources, searchable| self.index_part(resources, searchable),
+            |resources, searchable| self.index_part(fhir_version.release(), resources, searchable),
         )
         .await
     }
@@ -866,9 +882,14 @@ mod tests {
             .await
             .expect("system parameters resolve");
 
-        let document = resource_to_elastic_index(Arc::new(FPEngine::new()), &parameters, &resource)
-            .await
-            .expect("the document builds");
+        let document = resource_to_elastic_index(
+            Arc::new(FPEngine::new()),
+            Release::R4,
+            &parameters,
+            &resource,
+        )
+        .await
+        .expect("the document builds");
 
         assert!(
             document.contains_key(&flatten_parameter_field_name(
