@@ -378,9 +378,12 @@ fn create_type_choice(
                 let module = format_ident!("{release}");
                 let release = release_path(release);
 
+                // Not boxed: each value of a release is boxed already, so a
+                // box around them would be a second allocation for every one,
+                // and they are no larger than the shared values without it.
                 quote! {
                     #[fhir_release(#release)]
-                    #variant(Box<crate::#module::generated::types::ExtensionValue>)
+                    #variant(crate::#module::generated::types::ExtensionValue)
                 }
             });
 

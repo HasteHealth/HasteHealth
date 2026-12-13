@@ -112,6 +112,20 @@ fn patient_with(extension: &str) -> String {
     format!(r#"{{"resourceType":"Patient","extension":[{extension}]}}"#)
 }
 
+/// A release's own values are held inline, each one boxed as a shared value
+/// is: an extension with one costs the allocations one with a shared value
+/// does, and neither `Extension` nor its value grows for it.
+#[test]
+fn a_releases_own_extension_values_add_no_allocation_and_no_size() {
+    use haste_fhir_model::shared::generated::types::Extension;
+    use std::mem::size_of;
+
+    assert_eq!(size_of::<r4::types::ExtensionValue>(), 16);
+    assert_eq!(size_of::<ExtensionValueTypeChoice>(), 16);
+    assert_eq!(size_of::<Option<ExtensionValueTypeChoice>>(), 16);
+    assert_eq!(size_of::<Extension>(), 88);
+}
+
 /// `Dosage` differs between releases, so a `valueDosage` is R4's `Dosage` in
 /// an R4 resource, and that is the only place it is read.
 #[test]
@@ -124,7 +138,7 @@ fn an_extension_holds_a_value_of_the_resources_release() {
     let Some(ExtensionValueTypeChoice::R4(value)) = &extension.value else {
         panic!("a value of R4's own: {:?}", extension.value);
     };
-    let r4::types::ExtensionValue::Dosage(dosage) = value.as_ref() else {
+    let r4::types::ExtensionValue::Dosage(dosage) = value else {
         panic!("a Dosage: {value:?}");
     };
     assert_eq!(

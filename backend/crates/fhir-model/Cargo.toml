@@ -41,6 +41,10 @@ name = "datetime_bench"
 harness = false
 
 [[bench]]
+name = "extension_values_bench"
+harness = false
+
+[[bench]]
 name = "reflect_bench"
 harness = false
 
