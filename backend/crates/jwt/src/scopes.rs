@@ -141,7 +141,9 @@ impl TryFrom<&str> for SmartResourceScopeLevel {
         match value {
             "*" => Ok(SmartResourceScopeLevel::AllResources),
             resource_type => {
-                let resource_type = AnyResourceType::try_from(value).map_err(|_e| {
+                // A scope is read before its project is known. A token is refused a
+                // type its project's release lacks (`resource_type_not_in`).
+                let resource_type = AnyResourceType::parse_any_release(value).map_err(|_e| {
                     OperationOutcomeError::error(
                         IssueType::not_supported(),
                         format!(

@@ -88,7 +88,8 @@ impl TryFrom<StoredInvocation> for InvocationRequest {
 
     fn try_from(stored: StoredInvocation) -> Result<Self, Self::Error> {
         let resource_type = |name: Option<String>| {
-            AnyResourceType::try_from(name.unwrap_or_default()).map_err(|_| {
+            // A job is stored for any project, so its type is of any release.
+            AnyResourceType::parse_any_release(&name.unwrap_or_default()).map_err(|_| {
                 OperationOutcomeError::error(
                     IssueType::invalid(),
                     "The stored invocation names an unknown resource type.".to_string(),

@@ -31,7 +31,7 @@ const TARGETING_ARGUMENTS: [&str; 2] = ["id", "resourceType"];
 /// belongs under `resource` instead of `value[x]`.
 fn value_key(fhir_type: &str) -> Option<String> {
     // Resources are carried in `resource`, not `value[x]`.
-    if fhir_type == "Resource" || AnyResourceType::try_from(fhir_type).is_ok() {
+    if fhir_type == "Resource" || AnyResourceType::parse_any_release(fhir_type).is_ok() {
         return None;
     }
 
@@ -161,7 +161,7 @@ fn resolve_resource_type(
     let declared = operation.resource_types();
 
     if let Some(requested) = arguments.get("resourceType").and_then(Value::as_str) {
-        let parsed = AnyResourceType::try_from(requested).map_err(|_| MCPError {
+        let parsed = AnyResourceType::parse_any_release(requested).map_err(|_| MCPError {
             id: request_id.clone(),
             jsonrpc: "2.0".to_string(),
             error: MCPErrorDetail {

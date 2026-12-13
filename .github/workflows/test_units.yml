@@ -32,6 +32,10 @@ jobs:
       - name: Check FHIR version literals
         run: bash .github/scripts/fhir_version_literals.sh
 
+      # A resource type's name is read for the project's release.
+      - name: Check R4's ResourceType stays in the model
+        run: bash .github/scripts/r4_resource_type.sh
+
       - name: Run rustfmt
         working-directory: ./backend
         run: cargo fmt --all -- --check --verbose

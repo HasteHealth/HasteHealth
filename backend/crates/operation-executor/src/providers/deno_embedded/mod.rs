@@ -403,8 +403,10 @@ fn runtime_state<CTX: Clone + 'static, Client: FHIRClient<CTX, OperationOutcomeE
         .clone()
 }
 
-fn parse_resource_type(resource_type: String) -> Result<AnyResourceType, JsErrorBox> {
-    AnyResourceType::try_from(resource_type)
+/// A type a script names. The request made with it is held to the project's
+/// release by the client it goes through.
+fn parse_resource_type(resource_type: &str) -> Result<AnyResourceType, JsErrorBox> {
+    AnyResourceType::parse_any_release(resource_type)
         .map_err(|_| JsErrorBox::type_error("Invalid resource type"))
 }
 
@@ -468,7 +470,7 @@ pub async fn fhir_search_type<
     #[string] resource_type: String,
     #[string] query: String,
 ) -> Result<serde_json::Value, JsErrorBox> {
-    let resource_type = parse_resource_type(resource_type)?;
+    let resource_type = parse_resource_type(&resource_type)?;
     let query = parse_query(&query)?;
     let app_state = runtime_state::<CTX, Client>(&state);
     let app_state = app_state.lock().await;
@@ -514,7 +516,7 @@ pub async fn fhir_create<
     #[string] resource_type: String,
     #[serde] resource: serde_json::Value,
 ) -> Result<serde_json::Value, JsErrorBox> {
-    let resource_type = parse_resource_type(resource_type)?;
+    let resource_type = parse_resource_type(&resource_type)?;
     let resource: Resource = parse_body(resource, "resource")?;
     let app_state = runtime_state::<CTX, Client>(&state);
     let app_state = app_state.lock().await;
@@ -539,7 +541,7 @@ pub async fn fhir_update<
     #[string] id: String,
     #[serde] resource: serde_json::Value,
 ) -> Result<serde_json::Value, JsErrorBox> {
-    let resource_type = parse_resource_type(resource_type)?;
+    let resource_type = parse_resource_type(&resource_type)?;
     let resource: Resource = parse_body(resource, "resource")?;
     let app_state = runtime_state::<CTX, Client>(&state);
     let app_state = app_state.lock().await;
@@ -564,7 +566,7 @@ pub async fn fhir_conditional_update<
     #[string] query: String,
     #[serde] resource: serde_json::Value,
 ) -> Result<serde_json::Value, JsErrorBox> {
-    let resource_type = parse_resource_type(resource_type)?;
+    let resource_type = parse_resource_type(&resource_type)?;
     let query = parse_query(&query)?;
     let resource: Resource = parse_body(resource, "resource")?;
     let app_state = runtime_state::<CTX, Client>(&state);
@@ -590,7 +592,7 @@ pub async fn fhir_patch<
     #[string] id: String,
     #[serde] patch: serde_json::Value,
 ) -> Result<serde_json::Value, JsErrorBox> {
-    let resource_type = parse_resource_type(resource_type)?;
+    let resource_type = parse_resource_type(&resource_type)?;
     let patch: Patch = parse_body(patch, "patch")?;
     let app_state = runtime_state::<CTX, Client>(&state);
     let app_state = app_state.lock().await;
@@ -614,7 +616,7 @@ pub async fn fhir_read<
     #[string] resource_type: String,
     #[string] id: String,
 ) -> Result<serde_json::Value, JsErrorBox> {
-    let resource_type = parse_resource_type(resource_type)?;
+    let resource_type = parse_resource_type(&resource_type)?;
     let app_state = runtime_state::<CTX, Client>(&state);
     let app_state = app_state.lock().await;
 
@@ -641,7 +643,7 @@ pub async fn fhir_vread<
     #[string] id: String,
     #[string] version_id: String,
 ) -> Result<serde_json::Value, JsErrorBox> {
-    let resource_type = parse_resource_type(resource_type)?;
+    let resource_type = parse_resource_type(&resource_type)?;
     let app_state = runtime_state::<CTX, Client>(&state);
     let app_state = app_state.lock().await;
 
@@ -666,7 +668,7 @@ pub async fn fhir_delete_instance<
     #[string] resource_type: String,
     #[string] id: String,
 ) -> Result<(), JsErrorBox> {
-    let resource_type = parse_resource_type(resource_type)?;
+    let resource_type = parse_resource_type(&resource_type)?;
     let app_state = runtime_state::<CTX, Client>(&state);
     let app_state = app_state.lock().await;
 
@@ -686,7 +688,7 @@ pub async fn fhir_delete_type<
     #[string] resource_type: String,
     #[string] query: String,
 ) -> Result<(), JsErrorBox> {
-    let resource_type = parse_resource_type(resource_type)?;
+    let resource_type = parse_resource_type(&resource_type)?;
     let query = parse_query(&query)?;
     let app_state = runtime_state::<CTX, Client>(&state);
     let app_state = app_state.lock().await;
@@ -728,7 +730,7 @@ pub async fn fhir_history_instance<
     #[string] id: String,
     #[string] query: String,
 ) -> Result<serde_json::Value, JsErrorBox> {
-    let resource_type = parse_resource_type(resource_type)?;
+    let resource_type = parse_resource_type(&resource_type)?;
     let query = parse_query(&query)?;
     let app_state = runtime_state::<CTX, Client>(&state);
     let app_state = app_state.lock().await;
@@ -752,7 +754,7 @@ pub async fn fhir_history_type<
     #[string] resource_type: String,
     #[string] query: String,
 ) -> Result<serde_json::Value, JsErrorBox> {
-    let resource_type = parse_resource_type(resource_type)?;
+    let resource_type = parse_resource_type(&resource_type)?;
     let query = parse_query(&query)?;
     let app_state = runtime_state::<CTX, Client>(&state);
     let app_state = app_state.lock().await;
@@ -800,7 +802,7 @@ pub async fn fhir_invoke_instance<
     #[string] operation: String,
     #[serde] parameters: serde_json::Value,
 ) -> Result<serde_json::Value, JsErrorBox> {
-    let resource_type = parse_resource_type(resource_type)?;
+    let resource_type = parse_resource_type(&resource_type)?;
     let parameters: Parameters = parse_body(parameters, "parameters")?;
     let app_state = runtime_state::<CTX, Client>(&state);
     let app_state = app_state.lock().await;
@@ -831,7 +833,7 @@ pub async fn fhir_invoke_type<
     #[string] operation: String,
     #[serde] parameters: serde_json::Value,
 ) -> Result<serde_json::Value, JsErrorBox> {
-    let resource_type = parse_resource_type(resource_type)?;
+    let resource_type = parse_resource_type(&resource_type)?;
     let parameters: Parameters = parse_body(parameters, "parameters")?;
     let app_state = runtime_state::<CTX, Client>(&state);
     let app_state = app_state.lock().await;

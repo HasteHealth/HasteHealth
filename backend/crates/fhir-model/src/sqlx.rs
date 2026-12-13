@@ -77,9 +77,9 @@ where
 }
 
 /// A resource type is stored as its name, for a version's own type and for
-/// [`AnyResourceType`] alike.
+/// [`AnyResourceType`] alike. `$named` reads the name back.
 macro_rules! resource_type_as_text {
-    ($resource_type:ty) => {
+    ($resource_type:ty, $named:path) => {
         impl<'r, DB: Database> Decode<'r, DB> for $resource_type
         where
             &'r str: Decode<'r, DB>,
@@ -88,7 +88,7 @@ macro_rules! resource_type_as_text {
                 value: <DB as Database>::ValueRef<'r>,
             ) -> Result<$resource_type, Box<dyn std::error::Error + 'static + Send + Sync>> {
                 let value = <&str as Decode<DB>>::decode(value)?;
-                Ok(<$resource_type>::try_from(value)?)
+                Ok($named(value)?)
             }
         }
 
@@ -114,5 +114,6 @@ macro_rules! resource_type_as_text {
     };
 }
 
-resource_type_as_text!(ResourceType);
-resource_type_as_text!(AnyResourceType);
+resource_type_as_text!(ResourceType, ResourceType::try_from);
+// A column holds the type of a row of any project, so of any release.
+resource_type_as_text!(AnyResourceType, AnyResourceType::parse_any_release);

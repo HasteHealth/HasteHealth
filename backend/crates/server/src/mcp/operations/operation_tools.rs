@@ -65,7 +65,7 @@ impl OperationTool {
             .unwrap_or_default()
             .iter()
             .filter_map(|r| r.as_str())
-            .filter_map(|r| AnyResourceType::try_from(r).ok())
+            .filter_map(|r| AnyResourceType::parse_any_release(r).ok())
             .collect()
     }
 

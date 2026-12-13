@@ -99,7 +99,8 @@ fn is_optional(field: &Field) -> bool {
 fn is_resource_type(field: &Field) -> bool {
     let field_type = field_inner_type(field).ident;
 
-    AnyResourceType::try_from(field_type.to_string()).is_ok()
+    // An operation's parameter may be a resource of any release.
+    AnyResourceType::parse_any_release(&field_type.to_string()).is_ok()
 }
 
 fn build_return_value(fields: &Fields) -> proc_macro2::TokenStream {
