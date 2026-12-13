@@ -14,7 +14,7 @@ pub use error::FHIRPathError;
 use haste_fhir_model::AnyResourceType;
 use haste_fhir_model::r4::{
     conversion::{
-        BOOLEAN_TYPES, DATE_TIME_TYPES, NUMBER_TYPES, STRING_TYPES, downcast_bool,
+        BOOLEAN_TYPES, DATE_TIME_TYPES, DowncastError, NUMBER_TYPES, STRING_TYPES, downcast_bool,
         downcast_datetime, downcast_number, downcast_string,
     },
     datetime::{Date, DateTime, Time, parse_date, parse_partial_time, parse_time},
@@ -2571,6 +2571,58 @@ fn quantity_order(left: &Quantity, right: &Quantity) -> Option<Ordering> {
         .and_then(|(left, right)| left.partial_cmp(&right))
 }
 
+/// What `=` compares by value, whichever FHIR or System type holds it.
+#[derive(Clone, Copy, PartialEq)]
+enum Primitive {
+    Number,
+    String,
+    Boolean,
+}
+
+impl Primitive {
+    /// The kind of a `fhir_type`: the members of `NUMBER_TYPES`,
+    /// `STRING_TYPES` and `BOOLEAN_TYPES`, matched instead of hashed.
+    fn of(fhir_type: &str) -> Option<Self> {
+        match fhir_type {
+            "integer"
+            | "decimal"
+            | "positiveInt"
+            | "unsignedInt"
+            | "http://hl7.org/fhirpath/System.Decimal"
+            | "http://hl7.org/fhirpath/System.Integer" => Some(Self::Number),
+            "base64Binary"
+            | "canonical"
+            | "id"
+            | "code"
+            | "string"
+            | "oid"
+            | "uri"
+            | "url"
+            | "uuid"
+            | "xhtml"
+            | "http://hl7.org/fhirpath/System.String" => Some(Self::String),
+            "boolean" | "http://hl7.org/fhirpath/System.Boolean" => Some(Self::Boolean),
+            _ => None,
+        }
+    }
+}
+
+/// The text `downcast_string` copies, borrowed from the value. A primitive
+/// without a value reads as the empty string.
+fn string_text(value: &dyn MetaValue) -> Result<&str, FHIRPathError> {
+    let text = match value.fhir_type() {
+        "http://hl7.org/fhirpath/System.String" => value,
+        _ => match value.get_field("value") {
+            Some(text) => text,
+            None => return Ok(""),
+        },
+    };
+    text.as_any()
+        .downcast_ref::<String>()
+        .map(String::as_str)
+        .ok_or_else(|| DowncastError::FailedDowncast(text.fhir_type().to_string()).into())
+}
+
 /// `=` on two items, `None` for dates and times that cannot be compared.
 fn equality(left: &dyn MetaValue, right: &dyn MetaValue) -> Result<Option<bool>, FHIRPathError> {
     // An element equals itself. Other complex values are unequal until
@@ -2579,17 +2631,18 @@ fn equality(left: &dyn MetaValue, right: &dyn MetaValue) -> Result<Option<bool>,
         return Ok(Some(true));
     }
 
-    if NUMBER_TYPES.contains(left.fhir_type()) && NUMBER_TYPES.contains(right.fhir_type()) {
+    // The kind both sides share, if they share one.
+    let kind = Primitive::of(left.fhir_type())
+        .filter(|kind| Primitive::of(right.fhir_type()) == Some(*kind));
+
+    if kind == Some(Primitive::Number) {
         let left_value = downcast_number(left)?;
         let right_value = downcast_number(right)?;
         #[allow(clippy::float_cmp)]
         Ok(Some(left_value == right_value))
-    } else if STRING_TYPES.contains(left.fhir_type()) && STRING_TYPES.contains(right.fhir_type()) {
-        let left_value = downcast_string(left)?;
-        let right_value = downcast_string(right)?;
-        Ok(Some(left_value == right_value))
-    } else if BOOLEAN_TYPES.contains(left.fhir_type()) && BOOLEAN_TYPES.contains(right.fhir_type())
-    {
+    } else if kind == Some(Primitive::String) {
+        Ok(Some(string_text(left)? == string_text(right)?))
+    } else if kind == Some(Primitive::Boolean) {
         let left_value = downcast_bool(left)?;
         let right_value = downcast_bool(right)?;
         // Suppress clippy warning because strict equality comparison for float values
@@ -4178,6 +4231,34 @@ mod tests {
                 .value
                 .unwrap();
             assert!(b);
+        }
+    }
+
+    /// `=` compares the text of two string types, whichever they are, and
+    /// reads a primitive without a value as the empty string.
+    #[tokio::test]
+    async fn equality_compares_text_across_string_types() {
+        let engine = FPEngine::new();
+        let mut patient: Patient =
+            serde_json::from_str(r#"{"resourceType":"Patient","gender":"male"}"#).unwrap();
+        patient.name = Some(vec![HumanName {
+            family: Some(Box::new(FHIRString::default())),
+            ..Default::default()
+        }]);
+
+        for (expression, expected) in [
+            ("Patient.gender = 'male'", true),
+            ("Patient.gender != 'male'", false),
+            ("Patient.gender = 'female'", false),
+            ("Patient.name.family = ''", true),
+            ("Patient.name.family != 'Chalmers'", true),
+        ] {
+            let result = engine.evaluate(expression, vec![&patient]).await.unwrap();
+            let truth: Vec<bool> = result
+                .iter()
+                .map(|value| downcast_bool(value).unwrap())
+                .collect();
+            assert_eq!(truth, [expected], "{expression}");
         }
     }
 
