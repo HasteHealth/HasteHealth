@@ -135,7 +135,7 @@ async fn everything<Client: FHIRClient<Arc<ServerCTX<Client>>, OperationOutcomeE
             .read(ctx.clone(), AnyResourceType::Patient, patient_id.clone())
             .await?;
         let reached = match &patient {
-            Some(patient) => rows::reaches(&ctx.rows, patient).await,
+            Some(patient) => rows::reaches(ctx.fhir_version.release(), &ctx.rows, patient).await,
             None => false,
         };
         if let Some(patient) = patient.filter(|_| reached) {

@@ -10,23 +10,29 @@ use std::{
     sync::{Arc, LazyLock, PoisonError, RwLock},
 };
 
-use haste_fhir_model::r4::generated::resources::ResourceType;
+use haste_fhir_model::{AnyResourceType, Release};
 
 /// What [`for_resource_type`] answered for a system parameter's expression, by
-/// resource type and then by expression.
+/// resource type and then by expression, for each release.
 ///
 /// System parameters are compiled in, so this holds a fixed number of entries
 /// and none is ever dropped. A project's own expression is text from a request
 /// and must not be put here.
 type Pruned = HashMap<String, HashMap<String, Option<Arc<str>>>>;
 
-static SYSTEM: LazyLock<RwLock<Pruned>> = LazyLock::new(RwLock::default);
+static SYSTEM: [LazyLock<RwLock<Pruned>>; Release::ALL.len()] =
+    [const { LazyLock::new(RwLock::default) }; Release::ALL.len()];
 
 /// [`for_resource_type`] for a system parameter's expression. The expression
 /// is split the first time it is asked about for a resource type, and answered
 /// from memory after that.
-pub(crate) fn for_system_parameter(expression: &str, resource_type: &str) -> Option<Arc<str>> {
-    let cached = SYSTEM
+pub(crate) fn for_system_parameter(
+    release: Release,
+    expression: &str,
+    resource_type: &str,
+) -> Option<Arc<str>> {
+    let system = &SYSTEM[release as usize];
+    let cached = system
         .read()
         .unwrap_or_else(PoisonError::into_inner)
         .get(resource_type)
@@ -38,8 +44,9 @@ pub(crate) fn for_system_parameter(expression: &str, resource_type: &str) -> Opt
 
     // Two callers can prune one expression at the same time; both get the same
     // answer.
-    let pruned: Option<Arc<str>> = for_resource_type(expression, resource_type).map(Arc::from);
-    SYSTEM
+    let pruned: Option<Arc<str>> =
+        for_resource_type(release, expression, resource_type).map(Arc::from);
+    system
         .write()
         .unwrap_or_else(PoisonError::into_inner)
         .entry(resource_type.to_string())
@@ -78,26 +85,31 @@ fn union_branches(expression: &str) -> Vec<&str> {
 }
 
 /// A branch can select from `resource_type` unless it is rooted at another
-/// resource type. `Resource`, `DomainResource` and non-type roots are kept.
-fn applies_to(branch: &str, resource_type: &str) -> bool {
+/// resource type of `release`. `Resource`, `DomainResource` and non-type roots
+/// are kept.
+fn applies_to(release: Release, branch: &str, resource_type: &str) -> bool {
     let root = branch.trim_start_matches(|c: char| c == '(' || c.is_whitespace());
     let end = root
         .find(|c: char| !(c.is_ascii_alphanumeric() || c == '_'))
         .unwrap_or(root.len());
     let root = &root[..end];
 
-    root == resource_type || ResourceType::try_from(root).is_err()
+    root == resource_type || AnyResourceType::parse(release, root).is_err()
 }
 
-/// `expression` reduced to the branches that apply to `resource_type`, or
-/// `None` when none do (it selects nothing).
+/// `expression` reduced to the branches that apply to `resource_type`, a type
+/// of `release`, or `None` when none do (it selects nothing).
 #[must_use]
-pub fn for_resource_type(expression: &str, resource_type: &str) -> Option<String> {
+pub fn for_resource_type(
+    release: Release,
+    expression: &str,
+    resource_type: &str,
+) -> Option<String> {
     let branches = union_branches(expression);
     let kept: Vec<&str> = branches
         .iter()
         .copied()
-        .filter(|branch| applies_to(branch, resource_type))
+        .filter(|branch| applies_to(release, branch, resource_type))
         .collect();
 
     match kept.len() {
@@ -117,7 +129,7 @@ mod tests {
     fn no_union_is_unchanged() {
         let expr = "Observation.code";
         assert_eq!(
-            for_resource_type(expr, "Observation").as_deref(),
+            for_resource_type(Release::R4, expr, "Observation").as_deref(),
             Some(expr)
         );
     }
@@ -126,7 +138,22 @@ mod tests {
     fn all_branches_kept_is_unchanged() {
         let expr = "Observation.code | Observation.value.as(CodeableConcept)";
         assert_eq!(
-            for_resource_type(expr, "Observation").as_deref(),
+            for_resource_type(Release::R4, expr, "Observation").as_deref(),
+            Some(expr)
+        );
+    }
+
+    /// A branch rooted at a type only another release has is rooted at no
+    /// resource type, so it is kept as a non-type root is.
+    #[test]
+    fn a_root_is_a_resource_type_of_the_release() {
+        let expr = "DeviceAssociation.subject | Observation.subject";
+        assert_eq!(
+            for_resource_type(Release::R5, expr, "Observation").as_deref(),
+            Some("(Observation.subject).distinct()")
+        );
+        assert_eq!(
+            for_resource_type(Release::R4, expr, "Observation").as_deref(),
             Some(expr)
         );
     }
@@ -134,7 +161,11 @@ mod tests {
     #[test]
     fn all_foreign_branches_select_nothing() {
         assert_eq!(
-            for_resource_type("Condition.code | Procedure.code", "Observation"),
+            for_resource_type(
+                Release::R4,
+                "Condition.code | Procedure.code",
+                "Observation"
+            ),
             None
         );
     }
@@ -143,6 +174,7 @@ mod tests {
     fn one_kept_branch_is_distinct() {
         assert_eq!(
             for_resource_type(
+                Release::R4,
                 "Condition.code | Observation.code | Procedure.code",
                 "Observation"
             )
@@ -155,6 +187,7 @@ mod tests {
     fn several_kept_branches_are_rejoined() {
         assert_eq!(
             for_resource_type(
+                Release::R4,
                 "Condition.code | Observation.code | Observation.value",
                 "Observation"
             )
@@ -168,7 +201,7 @@ mod tests {
         let expr = "Observation.where(code = 'a|b' | code = \"c|d\") | Observation.code[0 | 1]";
         assert_eq!(union_branches(expr).len(), 2);
         assert_eq!(
-            for_resource_type(expr, "Observation").as_deref(),
+            for_resource_type(Release::R4, expr, "Observation").as_deref(),
             Some(expr)
         );
         assert_eq!(
@@ -181,6 +214,7 @@ mod tests {
     fn leading_parentheses_are_skipped() {
         assert_eq!(
             for_resource_type(
+                Release::R4,
                 "(Condition.onset as dateTime) | (Observation.value as dateTime)",
                 "Observation"
             )
@@ -194,12 +228,12 @@ mod tests {
         // An expression no other test asks about, so the first call here prunes it.
         let expr = "Condition.note | Observation.note | Procedure.note";
 
-        let first = for_system_parameter(expr, "Observation");
+        let first = for_system_parameter(Release::R4, expr, "Observation");
         assert_eq!(
             first.as_deref(),
-            for_resource_type(expr, "Observation").as_deref()
+            for_resource_type(Release::R4, expr, "Observation").as_deref()
         );
-        let second = for_system_parameter(expr, "Observation");
+        let second = for_system_parameter(Release::R4, expr, "Observation");
         assert!(Arc::ptr_eq(
             first.as_ref().unwrap(),
             second.as_ref().unwrap()
@@ -207,18 +241,18 @@ mod tests {
 
         // Each resource type has its own answer, including "selects nothing".
         assert_eq!(
-            for_system_parameter(expr, "Procedure").as_deref(),
+            for_system_parameter(Release::R4, expr, "Procedure").as_deref(),
             Some("(Procedure.note).distinct()")
         );
-        assert_eq!(for_system_parameter(expr, "Patient"), None);
-        assert_eq!(for_system_parameter(expr, "Patient"), None);
+        assert_eq!(for_system_parameter(Release::R4, expr, "Patient"), None);
+        assert_eq!(for_system_parameter(Release::R4, expr, "Patient"), None);
     }
 
     #[test]
     fn resource_rooted_branches_are_kept() {
         let expr = "Resource.meta.tag | DomainResource.text | Condition.code";
         assert_eq!(
-            for_resource_type(expr, "Observation").as_deref(),
+            for_resource_type(Release::R4, expr, "Observation").as_deref(),
             Some("Resource.meta.tag | DomainResource.text")
         );
     }

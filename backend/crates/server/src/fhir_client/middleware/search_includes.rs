@@ -302,7 +302,7 @@ async fn collect_from(
     };
 
     for value in &values {
-        for reference in indexing_conversion::index_reference_values(value) {
+        for reference in indexing_conversion::index_reference_values(release, value) {
             // A canonical or absolute URL is not a row in this project.
             let (Some(resource_type), Some(id)) = (reference.resource_type(), reference.id())
             else {
@@ -588,7 +588,13 @@ async fn read_targets<B: Backend>(
                     keys.len()
                 );
             }
-            rows::reached(&ctx.rows, resources, |resource| resource).await
+            rows::reached(
+                ctx.fhir_version.release(),
+                &ctx.rows,
+                resources,
+                |resource| resource,
+            )
+            .await
         }
         Err(e) => {
             tracing::warn!("_include: {} targets could not be read: {e}", targets.len());

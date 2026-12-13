@@ -204,9 +204,10 @@ pub trait SearchEngine: Send + Sync {
     ) -> impl Future<Output = Result<SearchReturn, OperationOutcomeError>> + Send;
 
     /// Refuses `filter` unless this backend can apply it, from what it
-    /// indexes, to a search of `resource_type` in `tenant` and `project`. The
-    /// filter's query is built as [`SearchEngine::search`] builds it and not
-    /// run. An access policy's constraint is checked this way before the
+    /// indexes, to a search of `resource_type` in `tenant` and `project`,
+    /// which is of `fhir_version`. The filter's query is built as
+    /// [`SearchEngine::search`] builds it and not run. An access policy's
+    /// constraint is checked this way before the
     /// policy is kept, on the backend that will apply it.
     ///
     /// Stricter than a search in one way: a parameter without an expression
@@ -218,6 +219,7 @@ pub trait SearchEngine: Send + Sync {
     /// modifier, value or chain is one this backend does not search.
     fn check_filter(
         &self,
+        fhir_version: &SupportedFHIRVersions,
         tenant: &TenantId,
         project: &ProjectId,
         resource_type: &AnyResourceType,

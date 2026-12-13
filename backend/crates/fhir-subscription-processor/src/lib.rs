@@ -1,12 +1,11 @@
 use std::sync::Arc;
 
 use haste_fhir_client::url::{ParsedParameter, ParsedParameters};
-use haste_fhir_model::AnyResourceType;
-use haste_fhir_model::r4::generated::resources::ResourceType;
 use haste_fhir_model::r4::generated::{
     resources::{Resource, Subscription},
     terminology::IssueType,
 };
+use haste_fhir_model::{AnyResourceType, Release};
 use haste_fhir_operation_error::{OperationOutcomeError, derive::OperationOutcomeError};
 use haste_fhir_search::{
     ResolvedParameter, SearchParameterResolve,
@@ -51,6 +50,8 @@ pub enum SubscriptionTrigger {
 #[allow(dead_code)]
 pub struct MemorySubscriptionFilter {
     fp_engine: haste_fhirpath::FPEngine,
+    /// The FHIR release of the project the subscription is in.
+    release: Release,
     triggers: Vec<SubscriptionTrigger>,
 }
 
@@ -73,11 +74,13 @@ impl MemorySubscriptionFilter {
     ///
     /// # Arguments
     ///
+    /// * `release` - The FHIR release of the project owning the subscription.
     /// * `tenant_id` - The tenant owning the subscription.
     /// * `project_id` - The project owning the subscription.
     /// * `resolver` - Resolver used to look up search parameters.
     /// * `value` - The subscription from which to construct the filter.
     pub async fn new<Resolver: SearchParameterResolve>(
+        release: Release,
         tenant_id: &TenantId,
         project_id: &ProjectId,
         resolver: Arc<Resolver>,
@@ -92,14 +95,12 @@ impl MemorySubscriptionFilter {
                 ));
             };
 
-            let resource_type: AnyResourceType = ResourceType::try_from(*path)
-                .map(AnyResourceType::from)
-                .map_err(|_| {
-                    OperationOutcomeError::error(
-                        IssueType::exception(),
-                        "Invalid resource type".to_string(),
-                    )
-                })?;
+            let resource_type = AnyResourceType::parse(release, path).map_err(|_| {
+                OperationOutcomeError::error(
+                    IssueType::exception(),
+                    "Invalid resource type".to_string(),
+                )
+            })?;
 
             let parsed_parameters = ParsedParameters::try_from(*parameters)?;
             let mut subscription_parsed_parameters = vec![];
@@ -170,6 +171,7 @@ impl MemorySubscriptionFilter {
             }
 
             Ok(MemorySubscriptionFilter {
+                release,
                 fp_engine: haste_fhirpath::FPEngine::new(),
                 triggers: vec![SubscriptionTrigger::QueryFilter {
                     resource_type,
@@ -187,6 +189,7 @@ impl MemorySubscriptionFilter {
 
 async fn fits_subscription_parameter(
     fp_engine: &haste_fhirpath::FPEngine,
+    release: Release,
     subscription_parameter: &SubscriptionParameter,
     resource: &Resource,
 ) -> Result<bool, OperationOutcomeError> {
@@ -199,6 +202,7 @@ async fn fits_subscription_parameter(
         .map_err(SubscriptionFilterError::from)?;
 
     let conversions = indexing_conversion::to_insertable_index(
+        release,
         &subscription_parameter.parameter,
         &result.iter().collect::<Vec<_>>(),
     )?;
@@ -272,9 +276,13 @@ impl traits::SubscriptionFilter for MemorySubscriptionFilter {
                     }
 
                     for sub_parameter in parameters {
-                        let fits_criteria =
-                            fits_subscription_parameter(&self.fp_engine, sub_parameter, resource)
-                                .await?;
+                        let fits_criteria = fits_subscription_parameter(
+                            &self.fp_engine,
+                            self.release,
+                            sub_parameter,
+                            resource,
+                        )
+                        .await?;
                         if !fits_criteria {
                             return Ok(false);
                         }
@@ -320,6 +328,7 @@ mod tests {
         let resolver = R4_SEARCH_PARAMETERS_INDEX.clone();
 
         let sub_filter = MemorySubscriptionFilter::new(
+            Release::R4,
             &TenantId::System,
             &ProjectId::System,
             resolver,
@@ -355,6 +364,7 @@ mod tests {
 
         let resolver = R4_SEARCH_PARAMETERS_INDEX.clone();
         let sub_filter = MemorySubscriptionFilter::new(
+            Release::R4,
             &TenantId::System,
             &ProjectId::System,
             resolver,
@@ -383,6 +393,7 @@ mod tests {
     async fn test_run_fhirpath() {
         let resolver = R4_SEARCH_PARAMETERS_INDEX.clone();
         let sub_filter = MemorySubscriptionFilter::new(
+            Release::R4,
             &TenantId::System,
             &ProjectId::System,
             resolver.clone(),
@@ -410,6 +421,7 @@ mod tests {
         assert!(sub_filter.matches(&patient).await.unwrap());
 
         let sub_filter_partial = MemorySubscriptionFilter::new(
+            Release::R4,
             &TenantId::System,
             &ProjectId::System,
             resolver.clone(),
@@ -427,6 +439,7 @@ mod tests {
         assert!(sub_filter_partial.matches(&patient).await.unwrap());
 
         let sub_filter_casing = MemorySubscriptionFilter::new(
+            Release::R4,
             &TenantId::System,
             &ProjectId::System,
             resolver.clone(),

@@ -8,11 +8,11 @@ use haste_fhir_client::{
     },
     url::{Parameter, ParsedParameter, ParsedParameters},
 };
-use haste_fhir_model::AnyResourceType;
 use haste_fhir_model::r4::generated::{
     resources::{Bundle, CompartmentDefinition, Resource},
     terminology::{BoundCode, BundleType, CompartmentType, IssueType},
 };
+use haste_fhir_model::{AnyResourceType, Release};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_search::{indexing_conversion, memory::R4_SEARCH_PARAMETERS_INDEX};
 use haste_fhirpath::FPEngine;
@@ -102,10 +102,14 @@ pub fn patient_compartment_parameters(
         .map(Vec::as_slice)
 }
 
-/// Whether `resource` is in `patient_id`'s compartment: the Patient itself, or
+/// Whether `resource`, of `release`, is in `patient_id`'s compartment: the Patient itself, or
 /// a resource one of its compartment parameters, evaluated as indexing does,
 /// points at `Patient/{patient_id}`.
-pub async fn in_patient_compartment(resource: &Resource, patient_id: &str) -> bool {
+pub async fn in_patient_compartment(
+    release: Release,
+    resource: &Resource,
+    patient_id: &str,
+) -> bool {
     let resource_type = AnyResourceType::from(resource.resource_type());
     if resource_type == AnyResourceType::Patient && resource.id().as_deref() == Some(patient_id) {
         return true;
@@ -119,7 +123,7 @@ pub async fn in_patient_compartment(resource: &Resource, patient_id: &str) -> bo
             Ok(values) => {
                 let references_patient = values
                     .iter()
-                    .flat_map(indexing_conversion::index_reference_values)
+                    .flat_map(|value| indexing_conversion::index_reference_values(release, value))
                     .any(|r| r.resource_type() == Some("Patient") && r.id() == Some(patient_id));
                 if references_patient {
                     return true;

@@ -171,6 +171,7 @@ impl SearchEngine for SearchEngineBackend {
 
     async fn check_filter(
         &self,
+        fhir_version: &haste_repository::types::SupportedFHIRVersions,
         tenant: &haste_jwt::TenantId,
         project: &haste_jwt::ProjectId,
         resource_type: &AnyResourceType,
@@ -178,10 +179,12 @@ impl SearchEngine for SearchEngineBackend {
     ) -> Result<(), OperationOutcomeError> {
         match self {
             SearchEngineBackend::Elasticsearch(e) => {
-                e.check_filter(tenant, project, resource_type, filter).await
+                e.check_filter(fhir_version, tenant, project, resource_type, filter)
+                    .await
             }
             SearchEngineBackend::Postgres(e) => {
-                e.check_filter(tenant, project, resource_type, filter).await
+                e.check_filter(fhir_version, tenant, project, resource_type, filter)
+                    .await
             }
         }
     }

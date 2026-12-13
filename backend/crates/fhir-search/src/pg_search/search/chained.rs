@@ -20,9 +20,8 @@
 use std::{borrow::Cow, fmt::Write as _};
 
 use haste_fhir_client::url::Parameter;
-use haste_fhir_model::AnyResourceType;
-use haste_fhir_model::r4::generated::resources::ResourceType;
 use haste_fhir_model::r4::generated::{resources::SearchParameter, terminology::BoundCode};
+use haste_fhir_model::{AnyResourceType, Release};
 use haste_fhir_operation_error::OperationOutcomeError;
 
 use crate::{
@@ -150,6 +149,7 @@ pub(super) async fn chained_clause<ParameterResolver: SearchParameterResolve>(
     // The final parameter, searched on the innermost level's row.
     let target = clause_target(scope, &row, &parameter);
     let clause = parameter_to_sql_clause(
+        scope.release,
         &parameter,
         &target,
         &Parameter {
@@ -187,7 +187,7 @@ async fn resolve_chain<'a, ParameterResolver: SearchParameterResolve>(
             ))
             .into());
         }
-        let target_type = link_target_type(&reference.search_parameter, modifier)?;
+        let target_type = link_target_type(scope.release, &reference.search_parameter, modifier)?;
         resource_type = Some(target_type);
         resolved.push((reference, target_type));
     }
@@ -196,10 +196,11 @@ async fn resolve_chain<'a, ParameterResolver: SearchParameterResolve>(
     Ok((resolved, parameter))
 }
 
-/// The type a reference is followed into: its `:Type` modifier, or its only
-/// target. A modifier must be one of the declared targets, and a reference
-/// with several targets needs one.
+/// The type of `release` a reference is followed into: its `:Type` modifier,
+/// or its only target. A modifier must be one of the declared targets, and a
+/// reference with several targets needs one.
 fn link_target_type(
+    release: Release,
     reference: &SearchParameter,
     modifier: Option<&str>,
 ) -> Result<AnyResourceType, QueryBuildError> {
@@ -231,9 +232,7 @@ fn link_target_type(
         }
     };
 
-    ResourceType::try_from(target)
-        .map(AnyResourceType::from)
-        .map_err(|_| {
-            QueryBuildError::InvalidParameterValue(format!("'{target}' is not a resource type"))
-        })
+    AnyResourceType::parse(release, target).map_err(|_| {
+        QueryBuildError::InvalidParameterValue(format!("'{target}' is not a resource type"))
+    })
 }

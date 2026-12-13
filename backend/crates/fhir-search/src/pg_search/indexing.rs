@@ -12,6 +12,7 @@ use std::collections::HashMap;
 use std::fmt::Write as _;
 use std::sync::Arc;
 
+use haste_fhir_model::Release;
 use haste_fhir_model::r4::generated::terminology::IssueType;
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhirpath::FPEngine;
@@ -79,7 +80,9 @@ pub async fn index_resources<Resolver: SearchParameterResolve + 'static>(
     let (resources, superseded) = dedupe_keep_last(resources);
 
     // Resolve once per (tenant, project, type): a cold cache hits the database.
-    let parameter_sets = resolve_parameter_sets(parameter_resolver.as_ref(), &resources).await?;
+    let release = schema_registry.version.release();
+    let parameter_sets =
+        resolve_parameter_sets(parameter_resolver.as_ref(), release, &resources).await?;
 
     let (converted, mut failed) = convert_batch(
         fp_engine,
@@ -212,6 +215,7 @@ struct ParameterSet {
 /// skipped.
 async fn resolve_parameter_sets<Resolver: SearchParameterResolve>(
     resolver: &Resolver,
+    release: Release,
     resources: &[IndexResource],
 ) -> Result<HashMap<GroupKey, Arc<ParameterSet>>, OperationOutcomeError> {
     let mut sets = HashMap::new();
@@ -225,7 +229,7 @@ async fn resolve_parameter_sets<Resolver: SearchParameterResolve>(
         let parameters = resolver
             .by_resource_type(&resource.tenant, &resource.project, &resource.resource_type)
             .await?;
-        let set = parameter_set(resource, parameters)?;
+        let set = parameter_set(release, resource, parameters)?;
         sets.insert(group, Arc::new(set));
     }
 
@@ -235,6 +239,7 @@ async fn resolve_parameter_sets<Resolver: SearchParameterResolve>(
 /// Fails if two parameters share an identity, since each would answer the
 /// other's searches.
 fn parameter_set(
+    release: Release,
     resource: &IndexResource,
     parameters: Vec<ResolvedParameter>,
 ) -> Result<ParameterSet, OperationOutcomeError> {
@@ -273,7 +278,7 @@ fn parameter_set(
             // kept for the life of the process.
             match p.level {
                 ParameterLevel::System => {
-                    expression_branches::for_system_parameter(expression, resource_type)
+                    expression_branches::for_system_parameter(release, expression, resource_type)
                 }
                 ParameterLevel::Project => Some(Arc::from(expression.as_str())),
             }
@@ -394,6 +399,9 @@ async fn convert_write(
 ) -> Result<ConvertedWrite, OperationOutcomeError> {
     let index = resource_to_search_index(
         fp_engine.clone(),
+        // A reference in the resource names a type of the release the
+        // registry's tables are of.
+        schema_registry.version.release(),
         &set.parameters,
         &set.expressions,
         &resource.resource,

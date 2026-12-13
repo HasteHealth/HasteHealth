@@ -4,8 +4,8 @@ use haste_fhir_client::{
     request::SearchRequest,
     url::{Parameter, ParsedParameter, ParsedParameters},
 };
-use haste_fhir_model::AnyResourceType;
 use haste_fhir_model::r4::generated::terminology::IssueType;
+use haste_fhir_model::{AnyResourceType, Release};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_jwt::{ProjectId, TenantId};
 use sqlx::{AssertSqlSafe, Pool, Postgres, Row, postgres::PgRow};
@@ -87,6 +87,9 @@ struct SearchScope<'a, ParameterResolver> {
     tenant: &'a TenantId,
     project: &'a ProjectId,
     resource_type: Option<&'a AnyResourceType>,
+    /// The FHIR release of the registry's tables: a type name in the query
+    /// is one of its.
+    release: Release,
     /// Refuse a parameter without an expression, which nothing is indexed for.
     /// A search lets one match nothing; a filter checked before it is kept
     /// must not.
@@ -140,6 +143,7 @@ pub async fn execute_search<ParameterResolver: SearchParameterResolve>(
         tenant,
         project,
         resource_type,
+        release: schema_registry.version.release(),
         indexed_only: false,
     };
 
@@ -161,7 +165,7 @@ pub async fn execute_search<ParameterResolver: SearchParameterResolve>(
         }
     }
 
-    if let Some(types) = type_filter(search_request)? {
+    if let Some(types) = type_filter(scope.release, search_request)? {
         where_clauses.push(type_clause(&types));
     }
 
@@ -301,6 +305,7 @@ pub(super) async fn plan_filter<ParameterResolver: SearchParameterResolve>(
         tenant,
         project,
         resource_type: Some(resource_type),
+        release: registry.version.release(),
         indexed_only: true,
     };
     any_of_clause(&scope, filter).await
@@ -319,7 +324,12 @@ async fn resource_clause<ParameterResolver: SearchParameterResolve>(
 
     let parameter = resolve_parameter(scope, scope.resource_type, &param.name).await?;
     let target = clause_target(scope, &scope.root_row(), &parameter);
-    Ok(parameter_to_sql_clause(&parameter, &target, param)?)
+    Ok(parameter_to_sql_clause(
+        scope.release,
+        &parameter,
+        &target,
+        param,
+    )?)
 }
 
 /// `_list=id[,id]`: rows named by an `entry.item` of one of the `List`s, as
@@ -624,12 +634,13 @@ fn clause_target<ParameterResolver>(
 }
 
 fn parameter_to_sql_clause(
+    release: Release,
     parameter: &ResolvedParameter,
     target: &ClauseTarget,
     param: &Parameter,
 ) -> Result<SqlClause, QueryBuildError> {
     // Parsed as every backend parses them; the type chooses the clause.
-    match &Values::parse(param, &parameter.search_parameter.type_)? {
+    match &Values::parse(release, param, &parameter.search_parameter.type_)? {
         // `:missing` works the same for every stored type.
         Values::Missing(missing) => Ok(clauses::missing_clause(target, *missing)),
         Values::String(values) => clauses::string_clause(values, target),
@@ -1061,6 +1072,7 @@ mod tests {
             tenant: &tenant,
             project: &project,
             resource_type: Some(&AnyResourceType::Observation),
+            release: Release::R4,
             indexed_only: false,
         };
 
@@ -1384,6 +1396,7 @@ mod tests {
             tenant: &TenantId::System,
             project: &ProjectId::System,
             resource_type: Some(&AnyResourceType::Patient),
+            release: Release::R4,
             indexed_only: false,
         };
         assert!(
@@ -1408,6 +1421,7 @@ mod tests {
             tenant: &TenantId::System,
             project: &ProjectId::System,
             resource_type,
+            release: Release::R4,
             indexed_only: false,
         }
     }

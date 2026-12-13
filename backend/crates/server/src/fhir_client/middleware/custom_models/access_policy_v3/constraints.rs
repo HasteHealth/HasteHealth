@@ -24,13 +24,13 @@
 use super::invalid;
 use haste_fhir_client::url::{Parameter, ParsedParameter};
 use haste_fhir_model::AnyResourceType;
-use haste_fhir_model::r4::generated::resources::ResourceType;
 use haste_fhir_model::r4::generated::resources::{
     AccessPolicyV3, AccessPolicyV3Rule, AccessPolicyV3RuleData,
 };
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_search::{AllOf, AnyOf, SearchEngine};
 use haste_jwt::{ProjectId, TenantId};
+use haste_repository::types::SupportedFHIRVersions;
 use haste_x_fhir_query::SearchTemplate;
 use std::collections::HashMap;
 
@@ -43,6 +43,8 @@ const STAND_IN: &str = "2000";
 /// project whose search parameters it may name.
 pub(super) struct Planner<'a, Search> {
     pub(super) search: &'a Search,
+    /// The FHIR version of the project the policy is in.
+    pub(super) fhir_version: &'a SupportedFHIRVersions,
     pub(super) tenant: &'a TenantId,
     pub(super) project: &'a ProjectId,
 }
@@ -93,9 +95,8 @@ async fn check_entry<Search: SearchEngine>(
     data: &AccessPolicyV3RuleData,
 ) -> Result<(), OperationOutcomeError> {
     let code = data.resourceType.value.as_deref().unwrap_or_default();
-    let resource_type = ResourceType::try_from(code)
-        .map(AnyResourceType::from)
-        .map_err(|_| {
+    let resource_type =
+        AnyResourceType::parse(planner.fhir_version.release(), code).map_err(|_| {
             invalid(
                 &format!("{path}.resourceType"),
                 &format!("'{code}' is not a resource type"),
@@ -108,6 +109,7 @@ async fn check_entry<Search: SearchEngine>(
     planner
         .search
         .check_filter(
+            planner.fhir_version,
             planner.tenant,
             planner.project,
             &resource_type,
@@ -197,6 +199,7 @@ mod tests {
         policy: &AccessPolicyV3,
     ) -> Result<(), OperationOutcomeError> {
         let planner = Planner {
+            fhir_version: &SupportedFHIRVersions::R4,
             search,
             tenant: &TenantId::System,
             project: &ProjectId::System,

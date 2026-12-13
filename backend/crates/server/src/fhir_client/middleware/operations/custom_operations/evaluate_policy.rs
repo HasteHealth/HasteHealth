@@ -637,7 +637,14 @@ async fn run<B: Backend>(
                     "Invoked on the type, EvaluatePolicy requires the draft as 'policy'",
                 ));
             };
-            check_draft(&context.state, &tenant, &project, &mut policy).await?;
+            check_draft(
+                &context.state,
+                &context.ctx.fhir_version,
+                &tenant,
+                &project,
+                &mut policy,
+            )
+            .await?;
             evaluate_v3(
                 &context, tenant, project, &policy, requests, principal, explained,
             )

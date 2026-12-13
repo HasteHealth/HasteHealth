@@ -14,11 +14,11 @@ use haste_fhir_client::{
     request::SearchRequest,
     url::{Parameter, ParsedParameter, ParsedParameters},
 };
-use haste_fhir_model::AnyResourceType;
 use haste_fhir_model::r4::generated::{
     resources::SearchParameter,
     terminology::{BoundCode, IssueType, SearchParamType},
 };
+use haste_fhir_model::{AnyResourceType, Release};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_jwt::{ProjectId, TenantId};
 use serde::{Deserialize, Serialize};
@@ -104,6 +104,7 @@ fn has_value(field: &str, param_type: &BoundCode<SearchParamType>) -> serde_json
 }
 
 fn parameter_to_elasticsearch_clauses(
+    release: Release,
     parameter: &ResolvedParameter,
     parsed_parameter: &Parameter,
 ) -> Result<serde_json::Value, QueryBuildError> {
@@ -118,7 +119,7 @@ fn parameter_to_elasticsearch_clauses(
     // clause, outside any `nested` query. Negating inside `nested` would match
     // a resource if *any* of its values failed to match, and never match one
     // with no values at all.
-    let (clause, negate) = match &Values::parse(parsed_parameter, &search_param.type_)? {
+    let (clause, negate) = match &Values::parse(release, parsed_parameter, &search_param.type_)? {
         Values::Missing(missing) => (has_value(&field, &search_param.type_), *missing),
         Values::String(values) => (clauses::string(&field, values)?, false),
         Values::Token(values) => clauses::token(&field, values)?,
@@ -179,6 +180,7 @@ async fn build_elastic_search_query<ParameterResolver: SearchParameterResolve>(
     parameter_resolver: Arc<ParameterResolver>,
     tenant: &TenantId,
     project: &ProjectId,
+    release: Release,
     request: &SearchRequest,
     options: Option<&SearchOptions>,
 ) -> Result<serde_json::Value, OperationOutcomeError> {
@@ -200,6 +202,7 @@ async fn build_elastic_search_query<ParameterResolver: SearchParameterResolve>(
                     &parameter_resolver,
                     tenant,
                     project,
+                    release,
                     resource_type,
                     resource_param,
                 )
@@ -224,12 +227,19 @@ async fn build_elastic_search_query<ParameterResolver: SearchParameterResolve>(
     // `ANDed` with the client's parameters like any other clause, so nothing in
     // the URL can widen them.
     clauses.extend(
-        added_clauses(&parameter_resolver, tenant, project, resource_type, options)
-            .await
-            .map_err(|error| unapplied_filter(&error))?,
+        added_clauses(
+            &parameter_resolver,
+            tenant,
+            project,
+            release,
+            resource_type,
+            options,
+        )
+        .await
+        .map_err(|error| unapplied_filter(&error))?,
     );
 
-    if let Some(types) = type_filter(request)? {
+    if let Some(types) = type_filter(release, request)? {
         let types = types.iter().map(AsRef::as_ref).collect::<Vec<&str>>();
         clauses.push(json!({ "terms": { "resource_type": types } }));
     }
@@ -272,6 +282,7 @@ async fn added_clauses<ParameterResolver: SearchParameterResolve>(
     parameter_resolver: &Arc<ParameterResolver>,
     tenant: &TenantId,
     project: &ProjectId,
+    release: Release,
     resource_type: Option<&AnyResourceType>,
     options: Option<&SearchOptions>,
 ) -> Result<Vec<serde_json::Value>, OperationOutcomeError> {
@@ -285,6 +296,7 @@ async fn added_clauses<ParameterResolver: SearchParameterResolve>(
                 parameter_resolver,
                 tenant,
                 project,
+                release,
                 resource_type,
                 any_of,
                 false,
@@ -296,9 +308,12 @@ async fn added_clauses<ParameterResolver: SearchParameterResolve>(
     for rows in options.map(|options| &*options.rows).unwrap_or_default() {
         match resource_type {
             Some(searched) if *searched != rows.resource_type => {}
-            Some(_) => clauses.push(rows_clause(parameter_resolver, tenant, project, rows).await?),
+            Some(_) => {
+                clauses
+                    .push(rows_clause(parameter_resolver, tenant, project, release, rows).await?);
+            }
             None => {
-                let met = rows_clause(parameter_resolver, tenant, project, rows).await?;
+                let met = rows_clause(parameter_resolver, tenant, project, release, rows).await?;
                 let of_type = json!({ "term": { "resource_type": rows.resource_type.as_ref() } });
                 clauses.push(json!({
                     "bool": {
@@ -321,6 +336,7 @@ async fn rows_clause<ParameterResolver: SearchParameterResolve>(
     parameter_resolver: &Arc<ParameterResolver>,
     tenant: &TenantId,
     project: &ProjectId,
+    release: Release,
     rows: &Rows,
 ) -> Result<serde_json::Value, OperationOutcomeError> {
     let resource_type = Some(&rows.resource_type);
@@ -330,6 +346,7 @@ async fn rows_clause<ParameterResolver: SearchParameterResolve>(
                 parameter_resolver,
                 tenant,
                 project,
+                release,
                 resource_type,
                 permit,
                 true,
@@ -346,6 +363,7 @@ async fn rows_clause<ParameterResolver: SearchParameterResolve>(
                 parameter_resolver,
                 tenant,
                 project,
+                release,
                 resource_type,
                 &rows.deny,
                 true,
@@ -365,6 +383,7 @@ async fn any_of_clause<ParameterResolver: SearchParameterResolve>(
     parameter_resolver: &Arc<ParameterResolver>,
     tenant: &TenantId,
     project: &ProjectId,
+    release: Release,
     resource_type: Option<&AnyResourceType>,
     any_of: &AnyOf,
     indexed_only: bool,
@@ -382,6 +401,7 @@ async fn any_of_clause<ParameterResolver: SearchParameterResolve>(
                     parameter_resolver,
                     tenant,
                     project,
+                    release,
                     resource_type,
                     param,
                     indexed_only,
@@ -403,6 +423,7 @@ async fn build_resource_clause<ParameterResolver: SearchParameterResolve>(
     parameter_resolver: &Arc<ParameterResolver>,
     tenant: &TenantId,
     project: &ProjectId,
+    release: Release,
     resource_type: Option<&AnyResourceType>,
     resource_param: &Parameter,
 ) -> Result<serde_json::Value, OperationOutcomeError> {
@@ -412,6 +433,7 @@ async fn build_resource_clause<ParameterResolver: SearchParameterResolve>(
         .ok_or_else(|| QueryBuildError::MissingParameter(resource_param.name.clone()))?;
 
     Ok(parameter_to_elasticsearch_clauses(
+        release,
         &parameter,
         resource_param,
     )?)
@@ -426,6 +448,7 @@ pub async fn check_filter<ParameterResolver: SearchParameterResolve>(
     parameter_resolver: &Arc<ParameterResolver>,
     tenant: &TenantId,
     project: &ProjectId,
+    release: Release,
     resource_type: &AnyResourceType,
     filter: &AnyOf,
 ) -> Result<(), OperationOutcomeError> {
@@ -434,6 +457,7 @@ pub async fn check_filter<ParameterResolver: SearchParameterResolve>(
             parameter_resolver,
             tenant,
             project,
+            release,
             Some(resource_type),
             parameter,
             true,
@@ -458,6 +482,7 @@ async fn filter_clause<ParameterResolver: SearchParameterResolve>(
     parameter_resolver: &Arc<ParameterResolver>,
     tenant: &TenantId,
     project: &ProjectId,
+    release: Release,
     resource_type: Option<&AnyResourceType>,
     parameter: &Parameter,
     indexed_only: bool,
@@ -476,7 +501,9 @@ async fn filter_clause<ParameterResolver: SearchParameterResolve>(
     if indexed_only {
         require_expression(&parameter.name, &resolved)?;
     }
-    Ok(parameter_to_elasticsearch_clauses(&resolved, parameter)?)
+    Ok(parameter_to_elasticsearch_clauses(
+        release, &resolved, parameter,
+    )?)
 }
 
 struct ElasticSearchQueryState {
@@ -671,6 +698,7 @@ pub async fn execute_search<ParameterResolver: SearchParameterResolve>(
     parameter_resolver: Arc<ParameterResolver>,
     tenant: &TenantId,
     project: &ProjectId,
+    release: Release,
     search_request: &SearchRequest,
     options: Option<&SearchOptions>,
 ) -> Result<SearchReturn, haste_fhir_operation_error::OperationOutcomeError> {
@@ -678,6 +706,7 @@ pub async fn execute_search<ParameterResolver: SearchParameterResolve>(
         parameter_resolver.clone(),
         tenant,
         project,
+        release,
         search_request,
         options,
     )
@@ -769,8 +798,12 @@ mod tests {
         modifier: Option<&str>,
         values: &[&str],
     ) -> serde_json::Value {
-        parameter_to_elasticsearch_clauses(&parameter(level, type_), &parsed(modifier, values))
-            .expect("clause builds")
+        parameter_to_elasticsearch_clauses(
+            Release::R4,
+            &parameter(level, type_),
+            &parsed(modifier, values),
+        )
+        .expect("clause builds")
     }
 
     /// Negating inside `nested` matches a resource with any non-matching
@@ -850,6 +883,7 @@ mod tests {
         for (type_, modifier) in [("reference", "foo"), ("date", "exact"), ("number", "not")] {
             assert!(
                 parameter_to_elasticsearch_clauses(
+                    Release::R4,
                     &parameter(ParameterLevel::System, type_),
                     &parsed(Some(modifier), &["1"]),
                 )
@@ -879,6 +913,7 @@ mod tests {
             &crate::memory::R4_SEARCH_PARAMETERS_INDEX,
             &TenantId::System,
             &ProjectId::System,
+            Release::R4,
             &resource_type,
             &AnyOf(vec![crate::AllOf(parameters)]),
         )
@@ -967,6 +1002,7 @@ mod tests {
             crate::memory::R4_SEARCH_PARAMETERS_INDEX.clone(),
             &TenantId::System,
             &ProjectId::System,
+            Release::R4,
             &request,
             Some(&options),
         )
@@ -1035,6 +1071,7 @@ mod tests {
                 crate::memory::R4_SEARCH_PARAMETERS_INDEX.clone(),
                 &TenantId::System,
                 &ProjectId::System,
+                Release::R4,
                 &request,
                 Some(&options),
             )
