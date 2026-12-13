@@ -9,9 +9,9 @@
 use haste_fhir_client::canonical_resolver::CanonicalResolver;
 use haste_fhir_model::r4::generated::{
     resources::{OperationOutcome, StructureDefinition},
-    terminology::{IssueType, TypeDerivationRule},
+    terminology::TypeDerivationRule,
 };
-use haste_fhir_model::{AnyResourceType, Resource};
+use haste_fhir_model::{AnyResourceType, IssueType, Resource};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_reflect::MetaValue;
 use std::sync::Arc;

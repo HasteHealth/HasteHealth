@@ -2,7 +2,7 @@
 //! Turnstile token when configured. Rate limits are the caller's job.
 
 use crate::config::SignupConfig;
-use haste_fhir_model::r4::generated::terminology::IssueType;
+use haste_fhir_model::IssueType;
 use haste_fhir_operation_error::OperationOutcomeError;
 use serde::Deserialize;
 use std::{net::IpAddr, sync::LazyLock, time::Duration};

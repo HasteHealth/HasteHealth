@@ -3,7 +3,8 @@
 //! `OperationOutcomeError`, and a `#[from]` field makes it convert from the
 //! error it wraps.
 
-use haste_fhir_model::r4::generated::terminology::{IssueType, ValueSetDef};
+use haste_fhir_model::IssueType;
+use haste_fhir_model::r4::generated::terminology::ValueSetDef;
 use proc_macro::TokenStream;
 use proc_macro2::Span;
 use quote::{format_ident, quote};
@@ -88,7 +89,7 @@ fn issue_expr(issue: &Issue) -> proc_macro2::TokenStream {
     quote! {
         haste_fhir_model::r4::generated::resources::OperationOutcomeIssue {
             severity: haste_fhir_model::r4::generated::terminology::IssueSeverity::#severity(),
-            code: haste_fhir_model::r4::generated::terminology::IssueType::#code(),
+            code: haste_fhir_model::IssueType::#code(),
             diagnostics: #diagnostics,
             ..Default::default()
         }

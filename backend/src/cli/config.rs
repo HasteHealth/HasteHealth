@@ -5,7 +5,7 @@
 //! Secret material (client secrets, cached OAuth tokens) is never stored here — see
 //! [`crate::cli::secrets`] — so this file is safe to inspect, back up, or share.
 
-use haste_fhir_model::r4::generated::terminology::IssueType;
+use haste_fhir_model::IssueType;
 use haste_fhir_operation_error::OperationOutcomeError;
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;

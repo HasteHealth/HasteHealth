@@ -10,7 +10,7 @@
 //! of memory. It takes a byte at a time from the reader it is given, so give
 //! it a buffered one (see [`read_frame`]).
 
-use haste_fhir_model::r4::generated::terminology::IssueType;
+use haste_fhir_model::IssueType;
 use haste_fhir_operation_error::OperationOutcomeError;
 use tokio::io::{AsyncRead, AsyncReadExt};
 

@@ -28,12 +28,12 @@ use haste_fhir_model::r4::generated::{
         TestScriptVariable,
     },
     terminology::{
-        AssertDirectionCodes, AssertOperatorCodes, BoundCode, BundleType, IssueType,
-        ReportActionResultCodes, ReportResultCodes, ReportStatusCodes, TestscriptOperationCodes,
+        AssertDirectionCodes, AssertOperatorCodes, BoundCode, BundleType, ReportActionResultCodes,
+        ReportResultCodes, ReportStatusCodes, TestscriptOperationCodes,
     },
     types::{ExtensionValueTypeChoice, FHIRId, FHIRMarkdown, FHIRString, Reference},
 };
-use haste_fhir_model::{AnyResourceType, Resource};
+use haste_fhir_model::{AnyResourceType, IssueType, Resource};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_pointer::{Key, TypedPointer};
 use haste_reflect::MetaValue;

@@ -16,11 +16,11 @@ use haste_fhir_model::r4::{
     conversion::downcast_string,
     generated::{
         resources::ValueSetComposeInclude,
-        terminology::{BoundCode, IssueType},
+        terminology::BoundCode,
         types::{CodeableConcept, Coding},
     },
 };
-use haste_fhir_model::{AnyResourceType, Resource};
+use haste_fhir_model::{AnyResourceType, IssueType, Resource};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_reflect::MetaValue;
 

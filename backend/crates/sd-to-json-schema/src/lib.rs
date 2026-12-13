@@ -5,7 +5,8 @@ use haste_codegen::{
     traversal,
     utilities::{self, conditionals::is_typechoice, extract::Max},
 };
-use haste_fhir_model::r4::generated::{resources, terminology::IssueType};
+use haste_fhir_model::IssueType;
+use haste_fhir_model::r4::generated::resources;
 use haste_fhir_operation_error::OperationOutcomeError;
 use serde_json::json;
 

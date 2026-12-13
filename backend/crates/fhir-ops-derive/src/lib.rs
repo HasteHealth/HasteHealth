@@ -117,7 +117,7 @@ fn build_return_value(fields: &Fields) -> proc_macro2::TokenStream {
             quote!{
                 #field: #field.ok_or_else(||
                     OperationOutcomeError::error(
-                        haste_fhir_model::r4::generated::terminology::IssueType::invalid(), format!("Field '{}' is required.", stringify!(#field_name))))?
+                        haste_fhir_model::IssueType::invalid(), format!("Field '{}' is required.", stringify!(#field_name))))?
              }
         }
 
@@ -332,14 +332,14 @@ fn derive_from_parameters(struct_name: &Ident, data: &DataStruct) -> proc_macro2
 
                         Some(k) => {
                             return Err(OperationOutcomeError::error(
-                                haste_fhir_model::r4::generated::terminology::IssueType::invalid(),
+                                haste_fhir_model::IssueType::invalid(),
                                 format!("Parameter '{}' is not allowed.", k),
                             ));
                         }
 
                         None => {
                             return Err(OperationOutcomeError::error(
-                                haste_fhir_model::r4::generated::terminology::IssueType::invalid(),
+                                haste_fhir_model::IssueType::invalid(),
                                 "Parameter must have a name on it".to_string(),
                             ));
                         }
@@ -389,7 +389,7 @@ fn generate_parameter_match_arm(field: &Field) -> syn::Result<proc_macro2::Token
         quote! {
             if #field_name.is_some() {
                 return Err(OperationOutcomeError::error(
-                    haste_fhir_model::r4::generated::terminology::IssueType::invalid(),
+                    haste_fhir_model::IssueType::invalid(),
                     format!("Parameter '{}' is not allowed to be repeated.", #expected_parameter_name)
                 ));
             }
@@ -434,7 +434,7 @@ fn generate_value_extraction(field: &Field) -> proc_macro2::TokenStream {
                 Ok(Some(resource))
             } else {
                 Err(OperationOutcomeError::error(
-                    haste_fhir_model::r4::generated::terminology::IssueType::invalid(),
+                    haste_fhir_model::IssueType::invalid(),
                     format!(
                         "Parameter '{}' does not contain correct value type.",
                         #expected_parameter_name
@@ -453,7 +453,7 @@ fn generate_value_extraction(field: &Field) -> proc_macro2::TokenStream {
                 Ok(Some(*value))
             } else {
                 Err(OperationOutcomeError::error(
-                    haste_fhir_model::r4::generated::terminology::IssueType::invalid(),
+                    haste_fhir_model::IssueType::invalid(),
                     format!(
                         "Parameter '{}' does not contain correct value type.",
                         #expected_parameter_name

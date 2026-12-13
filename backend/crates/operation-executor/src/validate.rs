@@ -1,9 +1,10 @@
+use haste_fhir_model::IssueType;
 use haste_fhir_model::r4::generated::{
     resources::{
         OperationDefinitionParameter, OperationOutcome, OperationOutcomeIssue, Parameters,
         ParametersParameter,
     },
-    terminology::{BoundCode, IssueSeverity, IssueType, OperationParameterUse},
+    terminology::{BoundCode, IssueSeverity, OperationParameterUse},
 };
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_reflect::MetaValue as _;

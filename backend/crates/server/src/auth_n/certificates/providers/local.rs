@@ -1,5 +1,5 @@
 use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
-use haste_fhir_model::r4::generated::terminology::IssueType;
+use haste_fhir_model::IssueType;
 use haste_fhir_operation_error::OperationOutcomeError;
 use rand::rngs::SysRng;
 use rsa::{

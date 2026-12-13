@@ -4,8 +4,7 @@ use std::{
 };
 
 use haste_fhir_client::request::SearchRequest;
-use haste_fhir_model::r4::generated::terminology::IssueType;
-use haste_fhir_model::{AnyResourceType, FHIRRelease, Resource};
+use haste_fhir_model::{AnyResourceType, FHIRRelease, IssueType, Resource};
 use haste_fhir_operation_error::{OperationOutcomeError, derive::OperationOutcomeError};
 use haste_fhirpath::FPEngine;
 use haste_jwt::{ProjectId, TenantId};

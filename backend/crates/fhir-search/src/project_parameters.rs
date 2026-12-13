@@ -12,8 +12,7 @@
 use std::{collections::HashSet, sync::Arc, time::Duration};
 
 use haste_fhir_client::request::{FHIRSearchTypeRequest, SearchRequest};
-use haste_fhir_model::r4::generated::terminology::IssueType;
-use haste_fhir_model::{AnyResourceType, Resource};
+use haste_fhir_model::{AnyResourceType, IssueType, Resource};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_jwt::{ProjectId, TenantId};
 use haste_repository::{Repository, fhir::CachePolicy};

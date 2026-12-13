@@ -13,8 +13,8 @@ use haste_fhir_client::{
     request::HistoryRequest,
     url::{ParsedParameter, ParsedParameters},
 };
-use haste_fhir_model::r4::{datetime::parse_datetime, generated::terminology::IssueType};
-use haste_fhir_model::{AnyResourceType, Resource};
+use haste_fhir_model::r4::datetime::parse_datetime;
+use haste_fhir_model::{AnyResourceType, IssueType, Resource};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_jwt::{ProjectId, ResourceId, TenantId, VersionId, claims::UserTokenClaims};
 use sqlx::{

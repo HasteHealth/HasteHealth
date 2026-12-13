@@ -1,8 +1,9 @@
 use std::collections::{HashMap, HashSet};
 
+use haste_fhir_model::IssueType;
 use haste_fhir_model::r4::generated::{
     resources::{SearchParameter, StructureDefinition},
-    terminology::{IssueType, SearchParamType, StructureDefinitionKind},
+    terminology::{SearchParamType, StructureDefinitionKind},
 };
 use haste_fhir_operation_error::OperationOutcomeError;
 use serde::{Deserialize, Serialize};

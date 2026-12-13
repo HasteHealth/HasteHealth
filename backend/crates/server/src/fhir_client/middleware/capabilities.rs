@@ -20,14 +20,14 @@ use haste_fhir_model::r4::{
             StructureDefinition,
         },
         terminology::{
-            BoundCode, CapabilityStatementKind, FHIRVersion, IssueType, PublicationStatus,
-            ResourceTypes, RestfulCapabilityMode, SystemRestfulInteraction, TypeRestfulInteraction,
+            BoundCode, CapabilityStatementKind, FHIRVersion, PublicationStatus, ResourceTypes,
+            RestfulCapabilityMode, SystemRestfulInteraction, TypeRestfulInteraction,
             VersioningPolicy,
         },
         types::{FHIRBoolean, FHIRCanonical, FHIRCode, FHIRDateTime, FHIRString},
     },
 };
-use haste_fhir_model::{AnyResourceType, Resource};
+use haste_fhir_model::{AnyResourceType, IssueType, Resource};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_search::SearchEngine;
 use haste_jwt::{ProjectId, TenantId};

@@ -8,11 +8,11 @@ use haste_fhir_model::r4::{
             CodeSystem, CodeSystemConcept, ValueSet, ValueSetComposeInclude,
             ValueSetComposeIncludeConceptDesignation, ValueSetExpansion, ValueSetExpansionContains,
         },
-        terminology::{CodesystemContentMode, IssueType},
+        terminology::CodesystemContentMode,
         types::{FHIRBoolean, FHIRDateTime, FHIRString, FHIRUri},
     },
 };
-use haste_fhir_model::{AnyResourceType, Resource};
+use haste_fhir_model::{AnyResourceType, IssueType, Resource};
 use haste_fhir_operation_error::OperationOutcomeError;
 use std::{borrow::Cow, pin::Pin, sync::Arc};
 

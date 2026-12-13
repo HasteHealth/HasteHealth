@@ -7,8 +7,9 @@ use haste_fhir_client::request::InvocationRequest;
 use haste_fhir_generated_ops::generated::{
     HasteHealthTenantBranding, HasteHealthTenantCustomization,
 };
+use haste_fhir_model::IssueType;
+use haste_fhir_model::r4::generated::types::FHIRBase64Binary;
 use haste_fhir_model::r4::generated::types::{Attachment, FHIRCode, FHIRString};
-use haste_fhir_model::r4::generated::{terminology::IssueType, types::FHIRBase64Binary};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_ops::OperationExecutor;
 use haste_jwt::{ProjectId, TenantId, UserRole};

@@ -1,10 +1,8 @@
-use haste_fhir_model::r4::generated::{
-    terminology::IssueType,
-    types::{
-        FHIRBase64Binary, FHIRBoolean, FHIRCanonical, FHIRCode, FHIRDate, FHIRDateTime,
-        FHIRDecimal, FHIRId, FHIRInstant, FHIRInteger, FHIRMarkdown, FHIROid, FHIRPositiveInt,
-        FHIRString, FHIRTime, FHIRUnsignedInt, FHIRUri, FHIRUrl, FHIRUuid,
-    },
+use haste_fhir_model::IssueType;
+use haste_fhir_model::r4::generated::types::{
+    FHIRBase64Binary, FHIRBoolean, FHIRCanonical, FHIRCode, FHIRDate, FHIRDateTime, FHIRDecimal,
+    FHIRId, FHIRInstant, FHIRInteger, FHIRMarkdown, FHIROid, FHIRPositiveInt, FHIRString, FHIRTime,
+    FHIRUnsignedInt, FHIRUri, FHIRUrl, FHIRUuid,
 };
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_reflect::MetaValue;

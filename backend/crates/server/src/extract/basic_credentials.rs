@@ -1,7 +1,7 @@
 use crate::auth_n::error::AuthError;
 use axum::{extract::FromRequestParts, http::request::Parts};
 use base64::prelude::*;
-use haste_fhir_model::r4::generated::terminology::IssueType;
+use haste_fhir_model::IssueType;
 use haste_fhir_operation_error::OperationOutcomeError;
 
 #[derive(Debug, PartialEq, Eq, Clone)]

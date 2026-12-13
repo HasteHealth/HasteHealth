@@ -12,10 +12,10 @@ use haste_fhir_model::r4::generated::{
         Bundle, BundleEntry, BundleEntryRequest, OperationDefinition, SearchParameter,
         StructureDefinition,
     },
-    terminology::{BundleType, HttpVerb, IssueType},
+    terminology::{BundleType, HttpVerb},
     types::{Coding, FHIRCode, FHIRUri, Meta},
 };
-use haste_fhir_model::{AnyResourceType, Resource};
+use haste_fhir_model::{AnyResourceType, IssueType, Resource};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_search::{MAX_COUNT, SearchEngine, SearchOptions};
 use haste_jwt::{ProjectId, TenantId};

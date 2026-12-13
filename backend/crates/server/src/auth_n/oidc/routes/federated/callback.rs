@@ -10,10 +10,10 @@ use haste_fhir_model::r4::generated::{
         AccessPolicyV2Assignment, Bundle, BundleEntry, BundleEntryRequest, IdentityProvider,
         Membership, User,
     },
-    terminology::{BundleType, HttpVerb, IssueType, UserRole},
+    terminology::{BundleType, HttpVerb, UserRole},
     types::{FHIRBoolean, FHIRString, FHIRUri, HumanName, Reference},
 };
-use haste_fhir_model::{AnyResourceType, Resource};
+use haste_fhir_model::{AnyResourceType, IssueType, Resource};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_search::SearchEngine;
 use haste_fhir_terminology::FHIRTerminology;

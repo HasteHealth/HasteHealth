@@ -1,12 +1,12 @@
 use std::borrow::Cow;
 
+use haste_fhir_model::IssueType;
 use haste_fhir_model::r4::{
     conversion::{
         BOOLEAN_TYPES, DATE_TIME_TYPES, DowncastError, NUMBER_TYPES, STRING_TYPES, downcast_bool,
         downcast_number, downcast_string,
     },
     datetime::{Date, DateTime, Time},
-    generated::terminology::IssueType,
 };
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_reflect::MetaValue;

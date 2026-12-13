@@ -1,7 +1,6 @@
 use derivative::Derivative;
-use haste_fhir_model::r4::generated::terminology::{
-    BoundCode, IssueType, UserRole as FHIRUserRole,
-};
+use haste_fhir_model::IssueType;
+use haste_fhir_model::r4::generated::terminology::{BoundCode, UserRole as FHIRUserRole};
 use haste_fhir_model::shared::generated::FHIRRelease;
 use haste_fhir_operation_error::OperationOutcomeError;
 use serde::{Deserialize, Serialize};

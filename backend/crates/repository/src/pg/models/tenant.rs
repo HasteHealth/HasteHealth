@@ -16,7 +16,7 @@ fn validate_tenant_customization(
 ) -> Result<(), OperationOutcomeError> {
     if logo_data.is_some() != logo_content_type.is_some() {
         return Err(OperationOutcomeError::error(
-            haste_fhir_model::r4::generated::terminology::IssueType::invalid(),
+            haste_fhir_model::IssueType::invalid(),
             "Tenant logo data and content type must be provided together".to_string(),
         ));
     }
@@ -25,7 +25,7 @@ fn validate_tenant_customization(
         && !content_type.starts_with("image/")
     {
         return Err(OperationOutcomeError::error(
-            haste_fhir_model::r4::generated::terminology::IssueType::invalid(),
+            haste_fhir_model::IssueType::invalid(),
             "Tenant logo content type must be an image MIME type".to_string(),
         ));
     }
@@ -39,7 +39,7 @@ fn validate_tenant_customization(
 
         if !haste_subscription::allows_tenant_customization(&tier) {
             return Err(OperationOutcomeError::error(
-                haste_fhir_model::r4::generated::terminology::IssueType::forbidden(),
+                haste_fhir_model::IssueType::forbidden(),
                 "Tenant customization requires a paid subscription tier".to_string(),
             ));
         }
@@ -60,7 +60,7 @@ where
     // The system tenant only ever comes from a migration.
     if id == TenantId::System {
         return Err(OperationOutcomeError::error(
-            haste_fhir_model::r4::generated::terminology::IssueType::forbidden(),
+            haste_fhir_model::IssueType::forbidden(),
             "The system tenant cannot be created".to_string(),
         ));
     }
