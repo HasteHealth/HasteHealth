@@ -18,13 +18,12 @@ use haste_fhir_client::{
     },
     url::{ParsedParameter, ParsedParameters},
 };
-use haste_fhir_model::AnyResourceType;
-use haste_fhir_model::r4::generated::resources::ResourceType;
 use haste_fhir_model::r4::generated::{
     resources::{Bundle, BundleEntry, BundleEntryResponse, Resource},
     terminology::{BundleType, IssueType},
     types::{FHIRString, FHIRUri, Reference},
 };
+use haste_fhir_model::{AnyResourceType, FHIRRelease};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_search::{SearchEngine, SearchOptions};
 use haste_reflect::MetaValue;
@@ -258,12 +257,10 @@ fn for_each_reference(value: &mut dyn MetaValue, found: &mut dyn FnMut(&mut Refe
 /// The resource type a conditional reference (`Practitioner?identifier=...`)
 /// searches, or `None` when `reference` is not one. Per
 /// [https://hl7.org/fhir/R4/http.html#trules] it is relative to the server's
-/// base and starts with a resource type.
-fn conditional_reference_type(reference: &str) -> Option<AnyResourceType> {
+/// base and starts with a resource type, one of `release`.
+fn conditional_reference_type(release: FHIRRelease, reference: &str) -> Option<AnyResourceType> {
     let (resource_type, _) = reference.split_once('?')?;
-    ResourceType::try_from(resource_type)
-        .ok()
-        .map(AnyResourceType::from)
+    AnyResourceType::parse(release, resource_type).ok()
 }
 
 /// The search a conditional reference describes.
@@ -274,6 +271,7 @@ fn conditional_reference_type(reference: &str) -> Option<AnyResourceType> {
 /// not parse or holds anything but filtering parameters (none of `_count`,
 /// `_sort` and the like apply), or none at all.
 fn conditional_reference_search(
+    release: FHIRRelease,
     reference: &str,
 ) -> Result<FHIRSearchTypeRequest, OperationOutcomeError> {
     let invalid = |reason: &str| {
@@ -283,7 +281,7 @@ fn conditional_reference_search(
         )
     };
     let (Some(resource_type), Some((_, query))) = (
-        conditional_reference_type(reference),
+        conditional_reference_type(release, reference),
         reference.split_once('?'),
     ) else {
         return Err(invalid("is not a resource type followed by a search"));
@@ -541,7 +539,7 @@ async fn conditional_reference_match<B: Backend>(
     search_uri: String,
     references: Vec<ReferenceHandle>,
 ) -> Result<(Vec<ReferenceHandle>, String), OperationOutcomeError> {
-    let search = conditional_reference_search(&search_uri)?;
+    let search = conditional_reference_search(ctx.fhir_version.release(), &search_uri)?;
     let filters = scope_check::search_filters(&ctx.user.claims, &search)?;
     let search = SearchRequest::Type(search);
     // Held to the member's policies as their own search is, rows included, so a
@@ -594,15 +592,17 @@ pub async fn build_sorted_transaction_graph<B: Backend>(
     ctx: &ServerCTX<B>,
     request_bundle_entries: Vec<BundleEntry>,
 ) -> Result<SortedTransaction, OperationOutcomeError> {
-    let mut sorted_transaction = sort_entries(request_bundle_entries)?;
+    let mut sorted_transaction = sort_entries(ctx.fhir_version.release(), request_bundle_entries)?;
     resolve_conditional_references(state, ctx, &mut sorted_transaction).await?;
 
     Ok(sorted_transaction)
 }
 
 /// The entries in dependency order, with the references among them to point at
-/// a resource: those to another entry, and the conditional ones.
+/// a resource: those to another entry, and the conditional ones, each a search
+/// of a resource type of `release`.
 fn sort_entries(
+    release: FHIRRelease,
     request_bundle_entries: Vec<BundleEntry>,
 ) -> Result<SortedTransaction, OperationOutcomeError> {
     let mut graph = DiGraph::<Option<BundleEntry>, Option<ReferenceHandle>>::new();
@@ -642,7 +642,7 @@ fn sort_entries(
                     cur_index,
                     ReferenceHandle::of(cur_index, reference),
                 ));
-            } else if conditional_reference_type(reference_string).is_some() {
+            } else if conditional_reference_type(release, reference_string).is_some() {
                 conditional_references
                     .entry(reference_string.clone())
                     .or_default()
@@ -861,7 +861,7 @@ mod tests {
         ];
         let holder = NodeIndex::new(2);
 
-        let mut sorted = sort_entries(entries).unwrap();
+        let mut sorted = sort_entries(FHIRRelease::R4, entries).unwrap();
         assert_eq!(sorted.graph.edge_count(), 2);
         // `b` is processed first, so the outer reference is pointed while the
         // handle on the one it holds is still waiting for `a`.
@@ -901,7 +901,7 @@ mod tests {
             patient_entry(Some("urn:uuid:a"), &[]),
             patient_entry(None, &["urn:uuid:a"]),
         ];
-        let mut sorted = sort_entries(entries).unwrap();
+        let mut sorted = sort_entries(FHIRRelease::R4, entries).unwrap();
         let to_a = sorted.take_references_to(NodeIndex::new(0));
         assert_eq!(to_a.len(), 1);
 
@@ -994,21 +994,50 @@ mod tests {
     #[test]
     fn conditional_reference_type_needs_a_resource_type_before_the_query() {
         assert_eq!(
-            conditional_reference_type("Practitioner?identifier=http://hl7.org/fhir/sid/us-npi|1"),
+            conditional_reference_type(
+                FHIRRelease::R4,
+                "Practitioner?identifier=http://hl7.org/fhir/sid/us-npi|1"
+            ),
             Some(AnyResourceType::Practitioner)
         );
-        assert_eq!(conditional_reference_type("Practitioner/123"), None);
-        assert_eq!(conditional_reference_type("Practitioner/123?x=y"), None);
-        assert_eq!(conditional_reference_type("NotAType?identifier=1"), None);
         assert_eq!(
-            conditional_reference_type("https://example.com/fhir/Practitioner?identifier=1"),
+            conditional_reference_type(FHIRRelease::R4, "Practitioner/123"),
             None
         );
+        assert_eq!(
+            conditional_reference_type(FHIRRelease::R4, "Practitioner/123?x=y"),
+            None
+        );
+        assert_eq!(
+            conditional_reference_type(FHIRRelease::R4, "NotAType?identifier=1"),
+            None
+        );
+        assert_eq!(
+            conditional_reference_type(
+                FHIRRelease::R4,
+                "https://example.com/fhir/Practitioner?identifier=1"
+            ),
+            None
+        );
+    }
+
+    /// R5 added `DeviceAssociation`, which no reference in an R4 project searches.
+    #[test]
+    fn a_conditional_reference_searches_a_resource_type_of_the_release() {
+        let reference = "DeviceAssociation?identifier=1";
+        assert_eq!(conditional_reference_type(FHIRRelease::R4, reference), None);
+        assert_eq!(
+            conditional_reference_type(FHIRRelease::R5, reference),
+            Some(AnyResourceType::DeviceAssociation)
+        );
+        assert!(conditional_reference_search(FHIRRelease::R4, reference).is_err());
+        assert!(conditional_reference_search(FHIRRelease::R5, reference).is_ok());
     }
 
     #[test]
     fn conditional_reference_search_parses_the_filter() {
         let search = conditional_reference_search(
+            FHIRRelease::R4,
             "Organization?identifier=https://github.com/synthetichealth/synthea|be96eec8",
         )
         .unwrap();
@@ -1028,9 +1057,12 @@ mod tests {
 
     #[test]
     fn conditional_reference_search_rejects_result_parameters_and_empty_queries() {
-        assert!(conditional_reference_search("Practitioner?identifier=1&_count=1").is_err());
-        assert!(conditional_reference_search("Practitioner?").is_err());
-        assert!(conditional_reference_search("Practitioner/123").is_err());
+        assert!(
+            conditional_reference_search(FHIRRelease::R4, "Practitioner?identifier=1&_count=1")
+                .is_err()
+        );
+        assert!(conditional_reference_search(FHIRRelease::R4, "Practitioner?").is_err());
+        assert!(conditional_reference_search(FHIRRelease::R4, "Practitioner/123").is_err());
     }
 
     #[test]
@@ -1041,7 +1073,7 @@ mod tests {
             patient_entry(None, &[npi]),
         ];
 
-        let mut sorted = sort_entries(entries).unwrap();
+        let mut sorted = sort_entries(FHIRRelease::R4, entries).unwrap();
         assert_eq!(
             sorted.conditional_references.keys().collect::<Vec<_>>(),
             vec![&npi.to_string()]
@@ -1126,7 +1158,7 @@ mod tests {
             patient_entry(None, &["urn:uuid:1"]),
         ];
 
-        let sorted = sort_entries(entries).unwrap();
+        let sorted = sort_entries(FHIRRelease::R4, entries).unwrap();
 
         assert!(sorted.conditional_references.is_empty());
         assert_eq!(sorted.graph.edge_count(), 1);
