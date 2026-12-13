@@ -30,6 +30,16 @@ fn extension_derive() -> proc_macro2::TokenStream {
                 m.end()
             }
         }
+
+        // The key of a primitive's id and extensions: its value's key after
+        // `_`, written without a `String` of the two.
+        struct ElementKey<'a>(&'a str);
+
+        impl serde::Serialize for ElementKey<'_> {
+            fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+                serializer.collect_str(&format_args!("_{}", self.0))
+            }
+        }
     }
 }
 
@@ -82,13 +92,11 @@ pub fn fhir_primitive_serialization(input: DeriveInput) -> TokenStream {
                         }
 
                         if self.extension.is_some() || self.id.is_some() {
-                            let element_key = format!("_{}", field_name);
-
                             // Inline companion serializer so we don't depend on Element type here.
                             #extension_derive
 
                             serializer.serialize_entry(
-                                &element_key,
+                                &ElementKey(field_name),
                                 &Companion { id: &self.id, extension: &self.extension },
                             )?;
                         }
@@ -97,35 +105,37 @@ pub fn fhir_primitive_serialization(input: DeriveInput) -> TokenStream {
                     }
 
                     pub fn serialize_as_vector<M: serde::ser::SerializeMap>(field_name: &str, values: &[Self], serializer: &mut M) -> Result<(), M::Error> {
-                        let has_extensions = values.iter().any(|item| item.extension.is_some() || item.id.is_some());
+                        // Inline companion serializer so we don't depend on Element type here.
+                        #extension_derive
 
-                        if has_extensions {
-                            let element_key = format!("_{}", field_name);
+                        // The id and extensions of each item that has either, `null` for the others.
+                        struct Companions<'a>(&'a [#name]);
 
-                            // Inline companion serializer so we don't depend on Element type here.
-                            #extension_derive
-
-                            let extension_serializations: Vec<Option<_>> = values
-                                .iter()
-                                .map(|item| {
-                                    if item.extension.is_some() || item.id.is_some() {
-                                        Some(Companion { id: &item.id, extension: &item.extension })
-                                    } else {
-                                        None
-                                    }
-                                })
-                                .collect();
-
-                            serializer.serialize_entry(&element_key, &extension_serializations)?;
+                        impl serde::Serialize for Companions<'_> {
+                            fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+                                serializer.collect_seq(self.0.iter().map(|item| {
+                                    (item.extension.is_some() || item.id.is_some())
+                                        .then_some(Companion { id: &item.id, extension: &item.extension })
+                                }))
+                            }
                         }
 
-                        let value_array: Vec<_> = values.iter().map(|v| &v.value).collect();
+                        // The value of each item, written from the items themselves.
+                        struct Values<'a>(&'a [#name]);
 
-                        if value_array.iter().any(|v| !v.#function_to_check_empty) {
-                            serializer.serialize_entry(field_name, &value_array)?;
+                        impl serde::Serialize for Values<'_> {
+                            fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+                                serializer.collect_seq(self.0.iter().map(|item| &item.value))
+                            }
                         }
 
+                        if values.iter().any(|item| item.extension.is_some() || item.id.is_some()) {
+                            serializer.serialize_entry(&ElementKey(field_name), &Companions(values))?;
+                        }
 
+                        if values.iter().any(|item| !item.value.#function_to_check_empty) {
+                            serializer.serialize_entry(field_name, &Values(values))?;
+                        }
 
                         Ok(())
                     }
