@@ -7,11 +7,11 @@ use haste_fhir_client::request::{
     DeleteRequest, FHIRRequest, FHIRUpdateInstanceRequest, HistoryRequest, SearchRequest,
     UpdateRequest,
 };
-use haste_fhir_model::AnyResourceType;
 use haste_fhir_model::r4::generated::{
-    resources::{Project, Resource},
+    resources::Project,
     terminology::{BoundCode, IssueType, SupportedFhirVersion},
 };
+use haste_fhir_model::{AnyResourceType, Resource};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_jwt::{AuthorKind, ProjectId};
 use haste_repository::{

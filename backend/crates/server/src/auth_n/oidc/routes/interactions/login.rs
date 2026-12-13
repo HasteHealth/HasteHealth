@@ -132,9 +132,7 @@ async fn resolve_identity_providers<
                 .into_iter()
                 .filter_map(|entry| entry.resource)
                 .filter_map(|res| match *res {
-                    haste_fhir_model::r4::generated::resources::Resource::IdentityProvider(idp) => {
-                        Some(idp)
-                    }
+                    haste_fhir_model::Resource::IdentityProvider(idp) => Some(idp),
                     _ => None,
                 })
                 .collect::<Vec<_>>(),

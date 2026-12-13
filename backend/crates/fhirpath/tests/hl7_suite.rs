@@ -7,12 +7,10 @@
 //! `HL7_UPDATE_KNOWN_FAILURES=1 cargo test -p haste-fhirpath --test hl7_suite`
 //! and print the full report with `-- --nocapture`.
 
-use haste_fhir_model::r4::{
-    conversion::{
-        BOOLEAN_TYPES, DATE_TIME_TYPES, NUMBER_TYPES, STRING_TYPES, downcast_bool,
-        downcast_datetime, downcast_number, downcast_string,
-    },
-    generated::resources::Resource,
+use haste_fhir_model::Resource;
+use haste_fhir_model::r4::conversion::{
+    BOOLEAN_TYPES, DATE_TIME_TYPES, NUMBER_TYPES, STRING_TYPES, downcast_bool, downcast_datetime,
+    downcast_number, downcast_string,
 };
 use haste_fhirpath::FPEngine;
 use haste_reflect::MetaValue;

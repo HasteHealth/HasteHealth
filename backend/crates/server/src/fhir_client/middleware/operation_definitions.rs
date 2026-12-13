@@ -21,11 +21,11 @@ use haste_fhir_client::request::{
     SearchRequest, SearchResponse, UpdateRequest,
 };
 use haste_fhir_client::url::{Parameter, ParsedParameter, ParsedParameters};
-use haste_fhir_model::AnyResourceType;
 use haste_fhir_model::r4::generated::{
-    resources::{BundleEntry, BundleEntrySearch, OperationDefinition, Resource},
+    resources::{BundleEntry, BundleEntrySearch, OperationDefinition},
     terminology::{IssueType, SearchEntryMode},
 };
+use haste_fhir_model::{AnyResourceType, Resource};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_ops::overlaps;
 use haste_fhir_search::{

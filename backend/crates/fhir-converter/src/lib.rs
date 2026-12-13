@@ -1,6 +1,7 @@
 use std::{path::Path, sync::Arc};
 
-use haste_fhir_model::r4::generated::{resources::Resource, terminology::IssueType};
+use haste_fhir_model::Resource;
+use haste_fhir_model::r4::generated::terminology::IssueType;
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_hl7v2::parser::ParsedHL7V2Message;
 use minijinja::{Environment, Template, Value};

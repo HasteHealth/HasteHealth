@@ -1,8 +1,7 @@
 /// FHIR Access
 use crate::types::SupportedFHIRVersions;
 use haste_fhir_client::request::HistoryRequest;
-use haste_fhir_model::AnyResourceType;
-use haste_fhir_model::r4::generated::resources::Resource;
+use haste_fhir_model::{AnyResourceType, Resource};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_jwt::{ProjectId, ResourceId, TenantId, VersionId, claims::UserTokenClaims};
 

@@ -14,10 +14,10 @@ use crate::{
     },
 };
 use haste_fhir_client::FHIRClient;
-use haste_fhir_model::AnyResourceType;
 use haste_fhir_model::r4::generated::resources::{
-    OperationDefinition, OperationDefinitionParameter, Resource,
+    OperationDefinition, OperationDefinitionParameter,
 };
+use haste_fhir_model::{AnyResourceType, Resource};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_operation_executor::has_custom_code;
 use serde_json::json;

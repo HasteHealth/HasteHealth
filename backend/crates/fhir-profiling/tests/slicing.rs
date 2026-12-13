@@ -1,6 +1,6 @@
 use haste_fhir_client::canonical_resolver::CanonicalResolver;
-use haste_fhir_model::AnyResourceType;
-use haste_fhir_model::r4::generated::resources::{OperationOutcomeIssue, Resource};
+use haste_fhir_model::r4::generated::resources::OperationOutcomeIssue;
+use haste_fhir_model::{AnyResourceType, Resource};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_profiling::{FHIRProfileArguments, validate_profile_by_url};
 use serde_json::{Value, json};

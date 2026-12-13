@@ -28,12 +28,12 @@ use haste_fhir_client::request::{
     FHIRPatchResponse, FHIRRequest, FHIRResponse, FHIRUpdateInstanceRequest, HistoryResponse,
     SearchResponse, UpdateRequest,
 };
-use haste_fhir_model::AnyResourceType;
 use haste_fhir_model::r4::generated::{
-    resources::{Binary, Bundle, Resource},
+    resources::{Binary, Bundle},
     terminology::IssueType,
     types::{Extension, ExtensionValueTypeChoice, FHIRString},
 };
+use haste_fhir_model::{AnyResourceType, Resource};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_jwt::{ProjectId, TenantId};
 

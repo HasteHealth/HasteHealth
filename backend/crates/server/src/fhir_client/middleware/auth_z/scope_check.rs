@@ -34,11 +34,8 @@ use haste_fhir_client::{
     url::{ParsedParameter, ParsedParameters},
 };
 use haste_fhir_model::AnyResourceType;
-use haste_fhir_model::FHIRRelease;
-use haste_fhir_model::r4::generated::{
-    resources::{BundleEntry, Resource},
-    terminology::IssueType,
-};
+use haste_fhir_model::r4::generated::{resources::BundleEntry, terminology::IssueType};
+use haste_fhir_model::{FHIRRelease, Resource};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_search::AnyOf;
 use haste_jwt::{

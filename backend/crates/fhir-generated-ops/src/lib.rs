@@ -2,8 +2,9 @@ pub mod generated;
 
 #[cfg(test)]
 mod tests {
+    use haste_fhir_model::Resource;
     use haste_fhir_model::r4::generated::{
-        resources::{Parameters, Patient, Resource},
+        resources::{Parameters, Patient},
         types::{CodeableConcept, Coding, FHIRString, FHIRUri},
     };
 

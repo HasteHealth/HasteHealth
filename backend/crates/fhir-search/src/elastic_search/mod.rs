@@ -16,11 +16,8 @@ use elasticsearch::{
     params::Refresh,
 };
 use haste_fhir_client::request::SearchRequest;
-use haste_fhir_model::r4::generated::{
-    resources::Resource,
-    terminology::{BoundCode, IssueType, SearchParamType},
-};
-use haste_fhir_model::{AnyResourceType, FHIRRelease};
+use haste_fhir_model::r4::generated::terminology::{BoundCode, IssueType, SearchParamType};
+use haste_fhir_model::{AnyResourceType, FHIRRelease, Resource};
 use haste_fhir_operation_error::{OperationOutcomeError, derive::OperationOutcomeError};
 use haste_fhirpath::FPEngine;
 use haste_jwt::{ProjectId, ResourceId, TenantId, VersionId};

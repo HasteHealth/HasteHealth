@@ -4,10 +4,11 @@ use figment::{
     providers::{Env, Format, Toml},
 };
 use haste_fhir_client::FHIRClient;
+use haste_fhir_model::Resource;
 use haste_fhir_model::r4::generated::{
     resources::{
         AccessPolicyV2, AccessPolicyV2Assignment, Bundle, BundleEntry, BundleEntryRequest,
-        ClientApplication, Resource,
+        ClientApplication,
     },
     terminology::{
         AccessPolicyv2Engine, BundleType, ClientapplicationGrantType,

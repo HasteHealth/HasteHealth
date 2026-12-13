@@ -381,10 +381,7 @@ mod test {
             .into_iter()
             .filter_map(|entry| entry.resource)
             .filter_map(|resource| {
-                if let haste_fhir_model::r4::generated::resources::Resource::StructureDefinition(
-                    sd,
-                ) = *resource
-                {
+                if let haste_fhir_model::Resource::StructureDefinition(sd) = *resource {
                     Some(sd)
                 } else {
                     None
@@ -410,31 +407,26 @@ mod test {
                 serde_json::from_str(sd_str).expect("Failed to parse StructureDefinitions");
 
             bundle
-            .entry
-            .unwrap_or_default()
-            .into_iter()
-            .filter_map(|entry| entry.resource)
-            .filter_map(|resource| {
-                if let haste_fhir_model::r4::generated::resources::Resource::StructureDefinition(
-                    sd,
-                ) = *resource
-                {
-                    Some(sd)
-                } else {
-                    None
-                }
-            })
-            .filter(|sd|
-                sd.kind  == StructureDefinitionKind::complex_type()
-            )
-            .map(|sd| {
-                let type_name = sd.type_.value.clone().unwrap();
-                (
-                    format!("{TEST_SCHEMA_BASE_URL}/{type_name}"),
-                    isolated_schema(TEST_SCHEMA_BASE_URL, &sd).unwrap(),
-                )
-            })
-            .collect::<HashMap<String, _>>()
+                .entry
+                .unwrap_or_default()
+                .into_iter()
+                .filter_map(|entry| entry.resource)
+                .filter_map(|resource| {
+                    if let haste_fhir_model::Resource::StructureDefinition(sd) = *resource {
+                        Some(sd)
+                    } else {
+                        None
+                    }
+                })
+                .filter(|sd| sd.kind == StructureDefinitionKind::complex_type())
+                .map(|sd| {
+                    let type_name = sd.type_.value.clone().unwrap();
+                    (
+                        format!("{TEST_SCHEMA_BASE_URL}/{type_name}"),
+                        isolated_schema(TEST_SCHEMA_BASE_URL, &sd).unwrap(),
+                    )
+                })
+                .collect::<HashMap<String, _>>()
         });
 
     /// Resolves the external `$ref`s complex types are generated with by

@@ -1,16 +1,16 @@
 use criterion::{Criterion, criterion_group, criterion_main};
 use haste_fhir_client::canonical_resolver::CanonicalResolver;
 use haste_fhir_generated_ops::generated::ValueSetExpand;
-use haste_fhir_model::AnyResourceType;
 use haste_fhir_model::r4::generated::{
     resources::{
         CodeSystem, CodeSystemConcept, CodeSystemConceptProperty,
-        CodeSystemConceptPropertyValueTypeChoice, Resource, ValueSet, ValueSetCompose,
+        CodeSystemConceptPropertyValueTypeChoice, ValueSet, ValueSetCompose,
         ValueSetComposeInclude,
     },
     terminology::CodesystemContentMode,
     types::{FHIRCode, FHIRString, FHIRUri},
 };
+use haste_fhir_model::{AnyResourceType, Resource};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_terminology::{FHIRTerminology, client::FHIRCanonicalTerminology};
 use std::sync::Arc;

@@ -23,10 +23,8 @@ use haste_fhir_client::{
     },
     url::ParsedParameters,
 };
-use haste_fhir_model::r4::generated::resources::{
-    Bundle, CapabilityStatement, Parameters, Resource,
-};
-use haste_fhir_model::{AnyResourceType, FHIRRelease};
+use haste_fhir_model::r4::generated::resources::{Bundle, CapabilityStatement, Parameters};
+use haste_fhir_model::{AnyResourceType, FHIRRelease, Resource};
 use haste_fhir_operation_error::{OperationOutcomeError, derive::OperationOutcomeError};
 use haste_fhir_search::SearchEngine;
 use haste_fhir_terminology::FHIRTerminology;

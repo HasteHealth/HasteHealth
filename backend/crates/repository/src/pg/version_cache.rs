@@ -1,6 +1,6 @@
 //! The cache of resource versions read by version id.
 
-use haste_fhir_model::r4::generated::resources::Resource;
+use haste_fhir_model::Resource;
 use haste_jwt::{ProjectId, TenantId, VersionId};
 use moka::future::Cache;
 use std::sync::Arc;

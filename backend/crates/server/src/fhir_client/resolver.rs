@@ -1,7 +1,7 @@
 use crate::fhir_client::ServerCTX;
 use haste_fhir_client::{FHIRClient, canonical_resolver::CanonicalResolver};
-use haste_fhir_model::AnyResourceType;
-use haste_fhir_model::r4::generated::{resources::Resource, types::FHIRString};
+use haste_fhir_model::r4::generated::types::FHIRString;
+use haste_fhir_model::{AnyResourceType, Resource};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_jwt::{ProjectId, TenantId};
 use haste_reflect::MetaValue;

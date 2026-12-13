@@ -1,9 +1,9 @@
 use haste_artifacts::ARTIFACT_RESOURCES;
-use haste_fhir_model::AnyResourceType;
 use haste_fhir_model::r4::generated::{
-    resources::{CompartmentDefinition, Resource},
+    resources::CompartmentDefinition,
     terminology::{CompartmentType, IssueType},
 };
+use haste_fhir_model::{AnyResourceType, Resource};
 use haste_fhir_operation_error::OperationOutcomeError;
 use std::sync::LazyLock;
 

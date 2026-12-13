@@ -19,8 +19,8 @@ use axum::{
 };
 use axum_extra::extract::Cached;
 use haste_fhir_client::FHIRClient;
-use haste_fhir_model::AnyResourceType;
-use haste_fhir_model::r4::generated::resources::{ClientApplication, Resource};
+use haste_fhir_model::r4::generated::resources::ClientApplication;
+use haste_fhir_model::{AnyResourceType, Resource};
 
 use haste_fhir_search::SearchEngine;
 use haste_fhir_terminology::FHIRTerminology;

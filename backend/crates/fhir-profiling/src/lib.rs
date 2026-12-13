@@ -7,11 +7,11 @@
 //! the same resources. Validating a resource is then a synchronous walk over
 //! the value with no path parsing and no resolver calls.
 use haste_fhir_client::canonical_resolver::CanonicalResolver;
-use haste_fhir_model::AnyResourceType;
 use haste_fhir_model::r4::generated::{
-    resources::{OperationOutcome, Resource, StructureDefinition},
+    resources::{OperationOutcome, StructureDefinition},
     terminology::{IssueType, TypeDerivationRule},
 };
+use haste_fhir_model::{AnyResourceType, Resource};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_reflect::MetaValue;
 use std::sync::Arc;

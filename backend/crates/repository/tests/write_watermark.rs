@@ -9,7 +9,8 @@
 //!
 //! Requires a reachable Postgres instance, see `version_read.rs`.
 
-use haste_fhir_model::r4::generated::resources::{Resource, ResourceType};
+use haste_fhir_model::Resource;
+use haste_fhir_model::r4::generated::resources::ResourceType;
 use haste_jwt::{
     AuthorId, AuthorKind, ProjectId, TenantId, UserRole,
     claims::{SubscriptionTier, UserTokenClaims},

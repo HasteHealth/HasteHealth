@@ -1,11 +1,8 @@
 use std::sync::Arc;
 
 use haste_fhir_client::url::{ParsedParameter, ParsedParameters};
-use haste_fhir_model::r4::generated::{
-    resources::{Resource, Subscription},
-    terminology::IssueType,
-};
-use haste_fhir_model::{AnyResourceType, FHIRRelease};
+use haste_fhir_model::r4::generated::{resources::Subscription, terminology::IssueType};
+use haste_fhir_model::{AnyResourceType, FHIRRelease, Resource};
 use haste_fhir_operation_error::{OperationOutcomeError, derive::OperationOutcomeError};
 use haste_fhir_search::{
     ResolvedParameter, SearchParameterResolve,

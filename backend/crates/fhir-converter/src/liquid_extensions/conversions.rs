@@ -1,11 +1,9 @@
+use haste_fhir_model::Resource;
 use haste_fhir_model::r4::{
     conversion::{
         BOOLEAN_TYPES, NUMBER_TYPES, STRING_TYPES, downcast_bool, downcast_number, downcast_string,
     },
-    generated::{
-        resources::Resource,
-        types::{FHIRBoolean, FHIRDecimal, FHIRInteger, FHIRString},
-    },
+    generated::types::{FHIRBoolean, FHIRDecimal, FHIRInteger, FHIRString},
 };
 use haste_reflect::MetaValue;
 use liquid::{Error, Object};

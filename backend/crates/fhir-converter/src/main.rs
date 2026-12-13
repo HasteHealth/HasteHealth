@@ -4,7 +4,7 @@ use clap::{Arg, Command};
 use haste_fhir_converter::{
     Input, Output, OutputFormat, convert_input, create_environment, transform,
 };
-use haste_fhir_model::r4::generated::resources::Resource;
+use haste_fhir_model::Resource;
 use minijinja::Value;
 
 #[derive(Clone, Copy, Debug)]

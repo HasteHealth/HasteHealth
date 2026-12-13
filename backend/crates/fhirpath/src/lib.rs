@@ -3725,12 +3725,13 @@ impl FPEngine {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use haste_fhir_model::Resource;
     use haste_fhir_model::r4::{
         datetime::DateTime,
         generated::{
             resources::{
                 Bundle, Group, GroupMember, Patient, PatientDeceasedTypeChoice, PatientLink,
-                Resource, SearchParameter,
+                SearchParameter,
             },
             types::{
                 Extension, ExtensionValueTypeChoice, FHIRDateTime, FHIRString, FHIRUri, HumanName,

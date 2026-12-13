@@ -6,11 +6,8 @@ use haste_fhir_client::request::{
     FHIRInvokeInstanceResponse, FHIRInvokeSystemResponse, FHIRInvokeTypeResponse, FHIRRequest,
     FHIRResponse, InvocationRequest, InvokeResponse,
 };
-use haste_fhir_model::AnyResourceType;
-use haste_fhir_model::r4::generated::{
-    resources::{OperationDefinition, Resource},
-    terminology::IssueType,
-};
+use haste_fhir_model::r4::generated::{resources::OperationDefinition, terminology::IssueType};
+use haste_fhir_model::{AnyResourceType, Resource};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_ops::{OperationInvocation, defines};
 use haste_operation_executor::{

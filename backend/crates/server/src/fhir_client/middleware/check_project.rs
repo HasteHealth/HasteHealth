@@ -138,7 +138,8 @@ impl<B: Backend> Middleware<B> for MoveReadsToProject {
 mod tests {
     use super::*;
     use haste_fhir_client::request::{FHIRCreateRequest, FHIRReadRequest, FHIRVersionReadRequest};
-    use haste_fhir_model::r4::generated::resources::{Resource, User};
+    use haste_fhir_model::Resource;
+    use haste_fhir_model::r4::generated::resources::User;
     use haste_jwt::VersionId;
 
     fn tenant_auth() -> MoveReadsToProject {
