@@ -796,13 +796,25 @@ fn generate_fhir_types(
 /// are its `ResourceType`.
 const ANY_RESOURCE_TYPE: &str = "AnyResourceType";
 
+/// How a resource type enum reads one of its types from a name.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Named {
+    /// By `TryFrom`: the types are one release's, so the name says enough.
+    OneRelease,
+    /// By `named`, which [`resource_type_releases`] builds `parse` and
+    /// `parse_any_release` on: the types are every release's, so whoever reads
+    /// a name says for which release.
+    EveryRelease,
+}
+
 /// An enum of `resource_types` named `name`, their names, and reading one from
-/// its name. `error` defines `ResourceTypeError` beside it: a release's
-/// `ResourceType` uses the shared module's.
+/// its name as `named` says. `error` defines `ResourceTypeError` beside it: a
+/// release's `ResourceType` uses the shared module's.
 fn resource_type_definition(
     name: &Ident,
     resource_types: &[ResourceTypeInfo],
     error: bool,
+    named: Named,
 ) -> TokenStream {
     let enum_variants = resource_types.iter().map(|resource_type_info| {
         let variant = rust_resource_ident(&resource_type_info.rust_type_name);
@@ -829,17 +841,60 @@ fn resource_type_definition(
         quote! { #name::#variant => #resource_name }
     });
 
-    let from_str_arms = resource_types.iter().map(|resource_type_info| {
+    // Each name a type is read from, and the type.
+    let readers = resource_types.iter().map(|resource_type_info| {
         let rust_type_name = &resource_type_info.rust_type_name;
         let resource_name = &resource_type_info.resource_type;
         let variant = rust_resource_ident(rust_type_name);
-
-        if rust_type_name == resource_name {
-            quote! { #resource_name => Ok(#name::#variant) }
+        let pattern = if rust_type_name == resource_name {
+            quote! { #resource_name }
         } else {
-            quote! { #rust_type_name | #resource_name => Ok(#name::#variant) }
-        }
+            quote! { #rust_type_name | #resource_name }
+        };
+
+        (pattern, quote! { #name::#variant })
     });
+    let from_name = match named {
+        Named::OneRelease => {
+            let arms = readers.map(|(pattern, variant)| quote! { #pattern => Ok(#variant) });
+
+            quote! {
+                impl TryFrom<String> for #name {
+                    type Error = ResourceTypeError;
+
+                    fn try_from(s: String) -> Result<Self, Self::Error> {
+                        Self::try_from(s.as_str())
+                    }
+                }
+
+                impl TryFrom<&str> for #name {
+                    type Error = ResourceTypeError;
+
+                    fn try_from(s: &str) -> Result<Self, Self::Error> {
+                        match s {
+                            #(#arms),*,
+                            _ => Err(ResourceTypeError::Invalid(s.to_string())),
+                        }
+                    }
+                }
+            }
+        }
+        Named::EveryRelease => {
+            let arms = readers.map(|(pattern, variant)| quote! { #pattern => Some(#variant) });
+
+            quote! {
+                impl #name {
+                    /// The resource type named `name`, whichever release defines it.
+                    fn named(name: &str) -> Option<Self> {
+                        match name {
+                            #(#arms),*,
+                            _ => None,
+                        }
+                    }
+                }
+            }
+        }
+    };
 
     let error = error.then(|| {
         quote! {
@@ -872,24 +927,7 @@ fn resource_type_definition(
             }
         }
 
-        impl TryFrom<String> for #name {
-            type Error = ResourceTypeError;
-
-            fn try_from(s: String) -> Result<Self, Self::Error> {
-                Self::try_from(s.as_str())
-            }
-        }
-
-        impl TryFrom<&str> for #name {
-            type Error = ResourceTypeError;
-
-            fn try_from(s: &str) -> Result<Self, Self::Error> {
-                match s {
-                    #(#from_str_arms),*,
-                    _ => Err(ResourceTypeError::Invalid(s.to_string())),
-                }
-            }
-        }
+        #from_name
     }
 }
 
@@ -946,10 +984,22 @@ fn resource_type_releases(shared: &Shared) -> TokenStream {
             /// Returns [`ResourceTypeError::Invalid`] if `name` is no resource
             /// type, or one `release` does not define.
             pub fn parse(release: FHIRRelease, name: &str) -> Result<Self, ResourceTypeError> {
-                Self::try_from(name)
-                    .ok()
+                Self::named(name)
                     .filter(|resource_type| resource_type.defined_in(release))
                     .ok_or_else(|| ResourceTypeError::Invalid(name.to_string()))
+            }
+
+            /// The resource type named `name` in any release, for what belongs
+            /// to no one project: a scope, a stored job, a tool's arguments.
+            /// What serves a project reads a name with [`Self::parse`], as a
+            /// type of the project's release.
+            ///
+            /// # Errors
+            ///
+            /// Returns [`ResourceTypeError::Invalid`] if `name` is no resource
+            /// type of any release.
+            pub fn parse_any_release(name: &str) -> Result<Self, ResourceTypeError> {
+                Self::named(name).ok_or_else(|| ResourceTypeError::Invalid(name.to_string()))
             }
         }
     }
@@ -965,8 +1015,12 @@ fn shared_resources(shared: &Shared) -> TokenStream {
         })
         .collect();
 
-    let definition =
-        resource_type_definition(&format_ident!("{ANY_RESOURCE_TYPE}"), &resource_types, true);
+    let definition = resource_type_definition(
+        &format_ident!("{ANY_RESOURCE_TYPE}"),
+        &resource_types,
+        true,
+        Named::EveryRelease,
+    );
     let releases = resource_type_releases(shared);
 
     // Generated code: a match on a resource type has an arm for each of them.
@@ -1151,6 +1205,7 @@ pub fn generate(
                 &format_ident!("ResourceType"),
                 &generated.resource_types,
                 false,
+                Named::OneRelease,
             );
             let conversions = resource_type_conversions(
                 &generated.resource_types,
@@ -1170,6 +1225,7 @@ pub fn generate(
                 &format_ident!("ResourceType"),
                 &generated.resource_types,
                 true,
+                Named::OneRelease,
             );
             let resources = resource_type_resources(&generated.resource_types);
 

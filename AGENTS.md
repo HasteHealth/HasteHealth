@@ -184,6 +184,11 @@ in an issue, a comment, a pull request or a file in the repository.
   names a version (`SupportedFHIRVersions::R4`, or any other variant) outside tests:
   `.github/scripts/fhir_version_literals.sh`, run in CI, fails on it. The few places that name one on
   purpose are listed in that script.
+- A resource type's name is read as a type of the project's release:
+  `AnyResourceType::parse(release, name)`, the release from `fhir_version.release()`. Only what belongs to
+  no one project (a scope, a stored job, a tool's arguments) reads any release's name, and says so:
+  `AnyResourceType::parse_any_release(name)`. R4's own `ResourceType` is not imported outside the model
+  and tests: `.github/scripts/r4_resource_type.sh`, run in CI, fails on it.
 - Database migrations are sqlx migrations, and all of them live in backend/crates/migrations
   (`haste-migrations`, not published): the repository's under `sql/repository`, the PG search index's
   under `sql/search`, the Postgres document storage's under `sql/document-storage`. The crates that use

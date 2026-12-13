@@ -22,7 +22,6 @@ use haste_fhir_client::{
     url::{Parameter, ParsedParameter, ParsedParameters},
 };
 use haste_fhir_generated_ops::generated::PatientEverything;
-use haste_fhir_model::AnyResourceType;
 use haste_fhir_model::r4::generated::{
     resources::{
         Bundle, BundleEntry, CompartmentDefinition, CompartmentDefinitionResource, Resource,
@@ -30,6 +29,7 @@ use haste_fhir_model::r4::generated::{
     terminology::{BundleType, CompartmentType, IssueType},
     types::FHIRUnsignedInt,
 };
+use haste_fhir_model::{AnyResourceType, FHIRRelease};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_ops::OperationExecutor;
 use haste_jwt::{ProjectId, TenantId};
@@ -154,7 +154,10 @@ async fn everything<Client: FHIRClient<Arc<ServerCTX<Client>>, OperationOutcomeE
     // is incomplete rather than silently looking whole.
     let mut truncated = false;
 
-    for (resource_type, parameter_name) in compartment_searches(compartment, &requested_types) {
+    let release = ctx.fhir_version.release();
+    for (resource_type, parameter_name) in
+        compartment_searches(release, compartment, &requested_types)
+    {
         if entries.len() >= max_entries {
             truncated = true;
             break;
@@ -291,6 +294,7 @@ fn requested_types(input: &PatientEverything::Input) -> Option<HashSet<String>> 
 /// the searches are OR-ed by union, since a single search cannot express
 /// `subject OR performer`.
 fn compartment_searches(
+    release: FHIRRelease,
     compartment: &CompartmentDefinition,
     requested_types: &Option<HashSet<String>>,
 ) -> Vec<(AnyResourceType, String)> {
@@ -311,7 +315,7 @@ fn compartment_searches(
             {
                 return None;
             }
-            let resource_type: AnyResourceType = code.try_into().ok()?;
+            let resource_type = AnyResourceType::parse(release, code).ok()?;
 
             // No param means the type is named in the compartment but has no
             // link to it, so nothing can be searched for.

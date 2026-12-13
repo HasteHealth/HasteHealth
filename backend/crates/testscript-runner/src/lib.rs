@@ -273,13 +273,13 @@ fn derive_resource_type(
 ) -> Result<AnyResourceType, TestScriptError> {
     if let Some(operation_resource_type) = operation.resource.as_ref() {
         let string_type = operation_resource_type.as_str();
-        AnyResourceType::try_from(string_type.unwrap_or_default()).map_err(|_| {
+        AnyResourceType::parse_any_release(string_type.unwrap_or_default()).map_err(|_| {
             TestScriptError::ExecutionError(format!(
                 "Unsupported resource type '{operation_resource_type:?}' for operation at '{path}'."
             ))
         })
     } else if let Some(target) = target {
-        AnyResourceType::try_from(target.fhir_type()).map_err(|_| {
+        AnyResourceType::parse_any_release(target.fhir_type()).map_err(|_| {
             TestScriptError::ExecutionError(format!(
                 "Unsupported resource type '{}' for operation at '{path}'.",
                 target.fhir_type()
@@ -1122,7 +1122,8 @@ fn indexed_write(response: &FHIRResponse) -> Option<IndexedWrite> {
 fn resource_write(resource: &Resource, deleted: bool) -> Option<IndexedWrite> {
     let json = serde_json::to_value(resource).ok()?;
     Some(IndexedWrite {
-        resource_type: AnyResourceType::try_from(json.get("resourceType")?.as_str()?).ok()?,
+        resource_type: AnyResourceType::parse_any_release(json.get("resourceType")?.as_str()?)
+            .ok()?,
         id: json.get("id")?.as_str()?.to_string(),
         version_id: if deleted {
             None
@@ -2107,7 +2108,7 @@ async fn setup_fixtures<CTX: Clone + WithRequestHeaders, Client: FHIRHttpExchang
                 let Some(remote_resource) = client
                     .read(
                         ctx.clone(),
-                        AnyResourceType::try_from(resource_type).map_err(|_| {
+                        AnyResourceType::parse_any_release(resource_type).map_err(|_| {
                             OperationOutcomeError::error(
                                 IssueType::invalid(),
                                 format!(

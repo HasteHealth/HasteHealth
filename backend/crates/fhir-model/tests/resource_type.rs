@@ -33,7 +33,7 @@ fn a_resource_type_knows_the_releases_that_define_it() {
 
 #[test]
 fn a_name_is_read_for_a_release_that_defines_the_type() {
-    assert!(AnyResourceType::try_from("DeviceAssociation").is_ok());
+    assert!(AnyResourceType::parse_any_release("DeviceAssociation").is_ok());
     assert!(AnyResourceType::parse(FHIRRelease::R5, "DeviceAssociation").is_ok());
 
     let error = AnyResourceType::parse(FHIRRelease::R4, "DeviceAssociation").unwrap_err();
@@ -52,6 +52,26 @@ fn a_name_is_read_for_a_release_that_defines_the_type() {
     assert_eq!(
         AnyResourceType::parse(FHIRRelease::R4, "Patient").unwrap(),
         AnyResourceType::Patient
+    );
+}
+
+/// What belongs to no one project reads the types of every release, and says
+/// so: R5 added `DeviceAssociation` and dropped R4's `CatalogEntry`.
+#[test]
+fn a_name_is_read_for_any_release_by_saying_so() {
+    assert_eq!(
+        AnyResourceType::parse_any_release("DeviceAssociation").unwrap(),
+        AnyResourceType::DeviceAssociation
+    );
+    assert_eq!(
+        AnyResourceType::parse_any_release("CatalogEntry").unwrap(),
+        AnyResourceType::CatalogEntry
+    );
+    assert_eq!(
+        AnyResourceType::parse_any_release("Nonsense")
+            .unwrap_err()
+            .to_string(),
+        "Invalid resource type: Nonsense"
     );
 }
 

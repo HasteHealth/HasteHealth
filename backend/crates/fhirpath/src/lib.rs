@@ -471,7 +471,8 @@ fn system_type_name(type_name: &str) -> Option<&str> {
 /// does not tell them apart from the input data.
 fn check_type_name(type_name: &str, spec: &TypeSpecifier) -> bool {
     let fhir = || match spec.name {
-        "Resource" | "DomainResource" => AnyResourceType::try_from(type_name).is_ok(),
+        // A value is of its own release, whichever that is.
+        "Resource" | "DomainResource" => AnyResourceType::parse_any_release(type_name).is_ok(),
         name => type_name == name,
     };
     let system = || system_type_name(type_name) == Some(spec.name);

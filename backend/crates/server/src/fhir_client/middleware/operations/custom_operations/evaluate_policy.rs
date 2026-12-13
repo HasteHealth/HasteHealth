@@ -505,7 +505,7 @@ fn placeholder(release: FHIRRelease, request: &BundleEntryRequest) -> Option<Res
         [resource_type, id] if request.method == HttpVerb::put() => (resource_type, Some(id)),
         _ => return None,
     };
-    let mut resource = release.empty(AnyResourceType::try_from(resource_type).ok()?)?;
+    let mut resource = release.empty(AnyResourceType::parse(release, resource_type).ok()?)?;
     if let Some(id) = id {
         set_resource_id(&mut resource, Some(id.to_string())).ok()?;
     }

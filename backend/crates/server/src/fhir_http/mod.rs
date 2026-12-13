@@ -559,7 +559,7 @@ mod tests {
     /// one of R5's is refused as a name that is no resource type at all is.
     #[test]
     fn a_resource_type_the_projects_version_lacks_is_no_resource_type() {
-        assert!(AnyResourceType::try_from("DeviceAssociation").is_ok());
+        assert!(AnyResourceType::parse_any_release("DeviceAssociation").is_ok());
 
         for path in [
             &["DeviceAssociation"][..],

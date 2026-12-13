@@ -1018,13 +1018,12 @@ fn parse_plan_rows(plan_line: &str) -> Option<i64> {
 }
 
 fn search_entry(row: &PgRow) -> SearchEntry {
-    let resource_type: String = row.get("resource_type");
+    // The index holds the type a row was written as, of whichever release.
+    let resource_type: &str = row.get("resource_type");
 
     SearchEntry {
         id: haste_jwt::ResourceId::new(row.get("resource_id")),
-        resource_type: resource_type
-            .as_str()
-            .try_into()
+        resource_type: AnyResourceType::parse_any_release(resource_type)
             .expect("Invalid resource type in search index"),
         version_id: haste_jwt::VersionId::new(row.get("version_id")),
         project: ProjectId::new(row.get("project")).expect("Invalid project id in search index"),

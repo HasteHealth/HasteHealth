@@ -198,7 +198,8 @@ pub(crate) enum ApiCommands {
 
 /// Parses a `resource_type` argument, so clap rejects an unknown type before the command runs.
 fn parse_resource_type(value: &str) -> Result<AnyResourceType, String> {
-    AnyResourceType::try_from(value).map_err(|_| "not a valid FHIR resource type".to_string())
+    AnyResourceType::parse_any_release(value)
+        .map_err(|_| "not a valid FHIR resource type".to_string())
 }
 
 /// Shell completion candidates for a `resource_type` argument.
