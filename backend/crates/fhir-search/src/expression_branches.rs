@@ -10,7 +10,7 @@ use std::{
     sync::{Arc, LazyLock, PoisonError, RwLock},
 };
 
-use haste_fhir_model::{AnyResourceType, Release};
+use haste_fhir_model::{AnyResourceType, FHIRRelease};
 
 /// What [`for_resource_type`] answered for a system parameter's expression, by
 /// resource type and then by expression, for each release.
@@ -20,14 +20,14 @@ use haste_fhir_model::{AnyResourceType, Release};
 /// and must not be put here.
 type Pruned = HashMap<String, HashMap<String, Option<Arc<str>>>>;
 
-static SYSTEM: [LazyLock<RwLock<Pruned>>; Release::ALL.len()] =
-    [const { LazyLock::new(RwLock::default) }; Release::ALL.len()];
+static SYSTEM: [LazyLock<RwLock<Pruned>>; FHIRRelease::ALL.len()] =
+    [const { LazyLock::new(RwLock::default) }; FHIRRelease::ALL.len()];
 
 /// [`for_resource_type`] for a system parameter's expression. The expression
 /// is split the first time it is asked about for a resource type, and answered
 /// from memory after that.
 pub(crate) fn for_system_parameter(
-    release: Release,
+    release: FHIRRelease,
     expression: &str,
     resource_type: &str,
 ) -> Option<Arc<str>> {
@@ -87,7 +87,7 @@ fn union_branches(expression: &str) -> Vec<&str> {
 /// A branch can select from `resource_type` unless it is rooted at another
 /// resource type of `release`. `Resource`, `DomainResource` and non-type roots
 /// are kept.
-fn applies_to(release: Release, branch: &str, resource_type: &str) -> bool {
+fn applies_to(release: FHIRRelease, branch: &str, resource_type: &str) -> bool {
     let root = branch.trim_start_matches(|c: char| c == '(' || c.is_whitespace());
     let end = root
         .find(|c: char| !(c.is_ascii_alphanumeric() || c == '_'))
@@ -101,7 +101,7 @@ fn applies_to(release: Release, branch: &str, resource_type: &str) -> bool {
 /// of `release`, or `None` when none do (it selects nothing).
 #[must_use]
 pub fn for_resource_type(
-    release: Release,
+    release: FHIRRelease,
     expression: &str,
     resource_type: &str,
 ) -> Option<String> {
@@ -129,7 +129,7 @@ mod tests {
     fn no_union_is_unchanged() {
         let expr = "Observation.code";
         assert_eq!(
-            for_resource_type(Release::R4, expr, "Observation").as_deref(),
+            for_resource_type(FHIRRelease::R4, expr, "Observation").as_deref(),
             Some(expr)
         );
     }
@@ -138,7 +138,7 @@ mod tests {
     fn all_branches_kept_is_unchanged() {
         let expr = "Observation.code | Observation.value.as(CodeableConcept)";
         assert_eq!(
-            for_resource_type(Release::R4, expr, "Observation").as_deref(),
+            for_resource_type(FHIRRelease::R4, expr, "Observation").as_deref(),
             Some(expr)
         );
     }
@@ -149,11 +149,11 @@ mod tests {
     fn a_root_is_a_resource_type_of_the_release() {
         let expr = "DeviceAssociation.subject | Observation.subject";
         assert_eq!(
-            for_resource_type(Release::R5, expr, "Observation").as_deref(),
+            for_resource_type(FHIRRelease::R5, expr, "Observation").as_deref(),
             Some("(Observation.subject).distinct()")
         );
         assert_eq!(
-            for_resource_type(Release::R4, expr, "Observation").as_deref(),
+            for_resource_type(FHIRRelease::R4, expr, "Observation").as_deref(),
             Some(expr)
         );
     }
@@ -162,7 +162,7 @@ mod tests {
     fn all_foreign_branches_select_nothing() {
         assert_eq!(
             for_resource_type(
-                Release::R4,
+                FHIRRelease::R4,
                 "Condition.code | Procedure.code",
                 "Observation"
             ),
@@ -174,7 +174,7 @@ mod tests {
     fn one_kept_branch_is_distinct() {
         assert_eq!(
             for_resource_type(
-                Release::R4,
+                FHIRRelease::R4,
                 "Condition.code | Observation.code | Procedure.code",
                 "Observation"
             )
@@ -187,7 +187,7 @@ mod tests {
     fn several_kept_branches_are_rejoined() {
         assert_eq!(
             for_resource_type(
-                Release::R4,
+                FHIRRelease::R4,
                 "Condition.code | Observation.code | Observation.value",
                 "Observation"
             )
@@ -201,7 +201,7 @@ mod tests {
         let expr = "Observation.where(code = 'a|b' | code = \"c|d\") | Observation.code[0 | 1]";
         assert_eq!(union_branches(expr).len(), 2);
         assert_eq!(
-            for_resource_type(Release::R4, expr, "Observation").as_deref(),
+            for_resource_type(FHIRRelease::R4, expr, "Observation").as_deref(),
             Some(expr)
         );
         assert_eq!(
@@ -214,7 +214,7 @@ mod tests {
     fn leading_parentheses_are_skipped() {
         assert_eq!(
             for_resource_type(
-                Release::R4,
+                FHIRRelease::R4,
                 "(Condition.onset as dateTime) | (Observation.value as dateTime)",
                 "Observation"
             )
@@ -228,12 +228,12 @@ mod tests {
         // An expression no other test asks about, so the first call here prunes it.
         let expr = "Condition.note | Observation.note | Procedure.note";
 
-        let first = for_system_parameter(Release::R4, expr, "Observation");
+        let first = for_system_parameter(FHIRRelease::R4, expr, "Observation");
         assert_eq!(
             first.as_deref(),
-            for_resource_type(Release::R4, expr, "Observation").as_deref()
+            for_resource_type(FHIRRelease::R4, expr, "Observation").as_deref()
         );
-        let second = for_system_parameter(Release::R4, expr, "Observation");
+        let second = for_system_parameter(FHIRRelease::R4, expr, "Observation");
         assert!(Arc::ptr_eq(
             first.as_ref().unwrap(),
             second.as_ref().unwrap()
@@ -241,18 +241,18 @@ mod tests {
 
         // Each resource type has its own answer, including "selects nothing".
         assert_eq!(
-            for_system_parameter(Release::R4, expr, "Procedure").as_deref(),
+            for_system_parameter(FHIRRelease::R4, expr, "Procedure").as_deref(),
             Some("(Procedure.note).distinct()")
         );
-        assert_eq!(for_system_parameter(Release::R4, expr, "Patient"), None);
-        assert_eq!(for_system_parameter(Release::R4, expr, "Patient"), None);
+        assert_eq!(for_system_parameter(FHIRRelease::R4, expr, "Patient"), None);
+        assert_eq!(for_system_parameter(FHIRRelease::R4, expr, "Patient"), None);
     }
 
     #[test]
     fn resource_rooted_branches_are_kept() {
         let expr = "Resource.meta.tag | DomainResource.text | Condition.code";
         assert_eq!(
-            for_resource_type(Release::R4, expr, "Observation").as_deref(),
+            for_resource_type(FHIRRelease::R4, expr, "Observation").as_deref(),
             Some("Resource.meta.tag | DomainResource.text")
         );
     }

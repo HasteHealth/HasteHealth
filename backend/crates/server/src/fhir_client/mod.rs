@@ -26,7 +26,7 @@ use haste_fhir_client::{
 use haste_fhir_model::r4::generated::resources::{
     Bundle, CapabilityStatement, Parameters, Resource,
 };
-use haste_fhir_model::{AnyResourceType, Release};
+use haste_fhir_model::{AnyResourceType, FHIRRelease};
 use haste_fhir_operation_error::{OperationOutcomeError, derive::OperationOutcomeError};
 use haste_fhir_search::SearchEngine;
 use haste_fhir_terminology::FHIRTerminology;
@@ -438,7 +438,7 @@ fn check_body_type(request: &FHIRRequest) -> Result<(), StorageError> {
 /// Rejects a request for a resource type the project's FHIR version does not
 /// define. A request names its type by `AnyResourceType`, the types of every
 /// version, and only a request read from a URL was asked the version before.
-fn check_release(release: Release, request: &FHIRRequest) -> Result<(), StorageError> {
+fn check_release(release: FHIRRelease, request: &FHIRRequest) -> Result<(), StorageError> {
     match request_to_resource_type(request) {
         Some(resource_type) if !resource_type.defined_in(release) => Err(StorageError::InvalidType),
         _ => Ok(()),
@@ -1104,12 +1104,12 @@ mod tests {
         // R5 added `DeviceAssociation` and dropped `CatalogEntry`.
         for (release, defined, lacking) in [
             (
-                Release::R4,
+                FHIRRelease::R4,
                 AnyResourceType::CatalogEntry,
                 AnyResourceType::DeviceAssociation,
             ),
             (
-                Release::R5,
+                FHIRRelease::R5,
                 AnyResourceType::DeviceAssociation,
                 AnyResourceType::CatalogEntry,
             ),

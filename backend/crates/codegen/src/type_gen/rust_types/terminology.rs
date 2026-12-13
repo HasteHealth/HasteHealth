@@ -135,7 +135,7 @@ fn generate_const_variants(
             let release = format_ident!("{}", release_variant(value_set.added.get(&c.code)?));
             let index = u16::try_from(i).expect("too many code variants");
 
-            Some(quote! { (#index, Release::#release as u8) })
+            Some(quote! { (#index, FHIRRelease::#release as u8) })
         })
         .collect::<Vec<_>>();
 
@@ -846,15 +846,15 @@ pub(super) fn generate(
 
             (
                 quote! {
-                    use super::Release;
+                    use super::FHIRRelease;
                     #prebuilt
 
                     impl<VS: ValueSetDef> BoundCode<VS> {
                         /// The first release that has the code, when the
                         /// oldest release lacks it.
                         #[must_use]
-                        pub fn added_in(&self) -> Option<Release> {
-                            self.added_in_release().and_then(Release::from_number)
+                        pub fn added_in(&self) -> Option<FHIRRelease> {
+                            self.added_in_release().and_then(FHIRRelease::from_number)
                         }
                     }
                 },
@@ -1129,7 +1129,8 @@ mod tests {
         let generated = bound_code_type("quantity-comparator", codes.clone(), &[("ad", "r5")]);
 
         assert!(
-            generated.contains("const ADDED : & [(u16 , u8)] = & [(1u16 , Release :: R5 as u8)]"),
+            generated
+                .contains("const ADDED : & [(u16 , u8)] = & [(1u16 , FHIRRelease :: R5 as u8)]"),
             "{generated}"
         );
         assert!(generated.contains("Not in releases before `r5`."));

@@ -1885,13 +1885,13 @@ mod tests {
                 Some(rows) => {
                     let permitted = match &rows.permit {
                         None => true,
-                        Some(permit) => satisfies(haste_fhir_model::Release::R4, row, permit)
+                        Some(permit) => satisfies(haste_fhir_model::FHIRRelease::R4, row, permit)
                             .await
                             .unwrap(),
                     };
                     permitted
                         && (rows.deny.0.is_empty()
-                            || !satisfies(haste_fhir_model::Release::R4, row, &rows.deny)
+                            || !satisfies(haste_fhir_model::FHIRRelease::R4, row, &rows.deny)
                                 .await
                                 .unwrap())
                 }

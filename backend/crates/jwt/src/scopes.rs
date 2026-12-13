@@ -1,6 +1,6 @@
 use haste_fhir_model::AnyResourceType;
 use haste_fhir_model::r4::generated::terminology::IssueType;
-use haste_fhir_model::shared::generated::Release;
+use haste_fhir_model::shared::generated::FHIRRelease;
 use haste_fhir_operation_error::OperationOutcomeError;
 use serde::{Deserialize, Serialize};
 
@@ -629,7 +629,7 @@ impl Scopes {
     /// `AnyResourceType` has the types of every release, and a scope for a type
     /// a project's release lacks reaches nothing in the project.
     #[must_use]
-    pub fn resource_type_not_in(&self, release: Release) -> Option<AnyResourceType> {
+    pub fn resource_type_not_in(&self, release: FHIRRelease) -> Option<AnyResourceType> {
         self.0.iter().find_map(|scope| match scope {
             Scope::SMART(SmartScope::Resource(SMARTResourceScope {
                 level: SmartResourceScopeLevel::ResourceType(resource_type),
@@ -739,19 +739,19 @@ mod tests {
 
         let r5_only = scopes("openid user/Patient.read user/DeviceAssociation.read");
         assert_eq!(
-            r5_only.resource_type_not_in(Release::R4),
+            r5_only.resource_type_not_in(FHIRRelease::R4),
             Some(AnyResourceType::DeviceAssociation)
         );
-        assert_eq!(r5_only.resource_type_not_in(Release::R5), None);
+        assert_eq!(r5_only.resource_type_not_in(FHIRRelease::R5), None);
 
         // R5 dropped `CatalogEntry`.
         assert_eq!(
-            scopes("system/CatalogEntry.rs").resource_type_not_in(Release::R5),
+            scopes("system/CatalogEntry.rs").resource_type_not_in(FHIRRelease::R5),
             Some(AnyResourceType::CatalogEntry)
         );
 
         for every_release in ["openid fhirUser", "user/*.cruds", "patient/Observation.rs"] {
-            for release in Release::ALL {
+            for release in FHIRRelease::ALL {
                 assert_eq!(scopes(every_release).resource_type_not_in(*release), None);
             }
         }

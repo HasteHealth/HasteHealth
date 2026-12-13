@@ -5,7 +5,7 @@ use haste_fhir_client::{
     url::{Parameter, ParsedParameter, ParsedParameters},
 };
 use haste_fhir_model::r4::generated::terminology::IssueType;
-use haste_fhir_model::{AnyResourceType, Release};
+use haste_fhir_model::{AnyResourceType, FHIRRelease};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_jwt::{ProjectId, TenantId};
 use sqlx::{AssertSqlSafe, Pool, Postgres, Row, postgres::PgRow};
@@ -89,7 +89,7 @@ struct SearchScope<'a, ParameterResolver> {
     resource_type: Option<&'a AnyResourceType>,
     /// The FHIR release of the registry's tables: a type name in the query
     /// is one of its.
-    release: Release,
+    release: FHIRRelease,
     /// Refuse a parameter without an expression, which nothing is indexed for.
     /// A search lets one match nothing; a filter checked before it is kept
     /// must not.
@@ -634,7 +634,7 @@ fn clause_target<ParameterResolver>(
 }
 
 fn parameter_to_sql_clause(
-    release: Release,
+    release: FHIRRelease,
     parameter: &ResolvedParameter,
     target: &ClauseTarget,
     param: &Parameter,
@@ -1072,7 +1072,7 @@ mod tests {
             tenant: &tenant,
             project: &project,
             resource_type: Some(&AnyResourceType::Observation),
-            release: Release::R4,
+            release: FHIRRelease::R4,
             indexed_only: false,
         };
 
@@ -1396,7 +1396,7 @@ mod tests {
             tenant: &TenantId::System,
             project: &ProjectId::System,
             resource_type: Some(&AnyResourceType::Patient),
-            release: Release::R4,
+            release: FHIRRelease::R4,
             indexed_only: false,
         };
         assert!(
@@ -1421,7 +1421,7 @@ mod tests {
             tenant: &TenantId::System,
             project: &ProjectId::System,
             resource_type,
-            release: Release::R4,
+            release: FHIRRelease::R4,
             indexed_only: false,
         }
     }

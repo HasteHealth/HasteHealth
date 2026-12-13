@@ -67,7 +67,7 @@ A value set a shared type binds may gain codes in a later release. Its bound cod
 
 `AnyResourceType` is generated in the shared module from the resources of every release listed: the oldest release's types in its order, then the ones each later release adds. Each type records the releases that define it, so a release that is only compared still needs its resource definitions in its `types.inputs`. A release with an `output` also gets its own `ResourceType`, with its types only, and the conversions between the two: to `AnyResourceType` always succeeds, and from it fails for a type the release lacks.
 
-The shared module also gets `Release`, the releases oldest first. A resource of a release that shares types is generated with `#[fhir_release(Release::R4)]`, so it is parsed as its release, and an extension value or an added code inside it is read by that release.
+The shared module also gets `FHIRRelease`, the releases oldest first. A resource of a release that shares types is generated with `#[fhir_release(FHIRRelease::R4)]`, so it is parsed as its release, and an extension value or an added code inside it is read by that release.
 
 `shared-types.json` is the review surface when a release is added: it lists the shared types, the added codes, the extension values each release has of its own, the resource types some release lacks, and for every other data type the first element that differs.
 

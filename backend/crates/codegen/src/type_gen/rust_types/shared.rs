@@ -36,7 +36,7 @@ const EXTENSION: &str = "Extension";
 /// The element whose types are the values an extension can hold.
 const EXTENSION_VALUE: &str = "Extension.value[x]";
 
-/// The name of a release in the shared module's `Release`: `R4` for `r4`.
+/// The name of a release in the shared module's `FHIRRelease`: `R4` for `r4`.
 pub(super) fn release_variant(release: &str) -> String {
     release.to_uppercase()
 }
@@ -286,7 +286,7 @@ impl Shared {
             })
     }
 
-    /// `Release`: the releases compared, oldest first. A release's number is
+    /// `FHIRRelease`: the releases compared, oldest first. A release's number is
     /// what a resource of it enters while it is parsed, and what a code a
     /// later release added is compared with.
     #[must_use]
@@ -308,27 +308,27 @@ impl Shared {
             /// value set.
             #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
             #[repr(u8)]
-            pub enum Release {
+            pub enum FHIRRelease {
                 #(#variants),*
             }
 
-            impl Release {
+            impl FHIRRelease {
                 /// Every release, oldest first.
-                pub const ALL: &[Release] = &[#(Release::#variants),*];
+                pub const ALL: &[FHIRRelease] = &[#(FHIRRelease::#variants),*];
 
                 /// The release's name: `r4`.
                 #[must_use]
                 pub const fn name(self) -> &'static str {
                     match self {
-                        #(Release::#variants => #names),*
+                        #(FHIRRelease::#variants => #names),*
                     }
                 }
 
-                /// The release with this number: its place in [`Release::ALL`].
+                /// The release with this number: its place in [`FHIRRelease::ALL`].
                 #[must_use]
-                pub const fn from_number(number: u8) -> Option<Release> {
+                pub const fn from_number(number: u8) -> Option<FHIRRelease> {
                     match number {
-                        #(#numbers => Some(Release::#variants),)*
+                        #(#numbers => Some(FHIRRelease::#variants),)*
                         _ => None,
                     }
                 }
@@ -336,8 +336,8 @@ impl Shared {
                 /// The release of the resource being parsed, or `None`
                 /// outside one.
                 #[must_use]
-                pub fn current() -> Option<Release> {
-                    haste_fhir_serialization_json::release::current().and_then(Release::from_number)
+                pub fn current() -> Option<FHIRRelease> {
+                    haste_fhir_serialization_json::release::current().and_then(FHIRRelease::from_number)
                 }
 
                 /// Parses as this release until the scope returned is

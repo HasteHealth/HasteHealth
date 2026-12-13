@@ -6,7 +6,7 @@ use std::any::TypeId;
 use haste_fhir_model::r4::generated as r4;
 use haste_fhir_model::shared::generated as shared;
 use haste_reflect::MetaValue;
-use shared::Release;
+use shared::FHIRRelease;
 use shared::terminology::{AddressUse, BoundCode, EventTiming, QuantityComparator, ValueSetDef};
 use shared::types::{Extension, ExtensionValueTypeChoice};
 
@@ -57,7 +57,7 @@ fn a_code_a_later_release_added_is_read_in_that_release_only() {
     const AD: &str = r#"{"value":2.5,"comparator":"ad"}"#;
 
     assert_eq!(QuantityComparator::CODES, ["<", "<=", ">", ">=", "ad"]);
-    assert_eq!(QuantityComparator::ADDED, [(4, Release::R5 as u8)]);
+    assert_eq!(QuantityComparator::ADDED, [(4, FHIRRelease::R5 as u8)]);
     assert!(AddressUse::ADDED.is_empty());
 
     // Outside a resource there is no release, and only the codes every
@@ -83,13 +83,13 @@ fn a_code_a_later_release_added_is_read_in_that_release_only() {
         "{error}"
     );
     {
-        let _r4 = Release::R4.enter();
+        let _r4 = FHIRRelease::R4.enter();
         refused(AD);
     }
 
     // R5 has it.
     {
-        let _r5 = Release::R5.enter();
+        let _r5 = FHIRRelease::R5.enter();
         let quantity = serde_json::from_str::<r4::types::Quantity>(AD).unwrap();
         assert_eq!(quantity.comparator, Some(QuantityComparator::ad()));
     }
@@ -102,8 +102,8 @@ fn a_code_a_later_release_added_is_read_in_that_release_only() {
         assert_eq!(read.added_in(), None);
     }
 
-    assert_eq!(QuantityComparator::ad().added_in(), Some(Release::R5));
-    assert_eq!(EventTiming::imd().added_in(), Some(Release::R5));
+    assert_eq!(QuantityComparator::ad().added_in(), Some(FHIRRelease::R5));
+    assert_eq!(EventTiming::imd().added_in(), Some(FHIRRelease::R5));
 }
 
 const DOSAGE: &str = r#"{"url":"http://example.org/dose","valueDosage":{"text":"one a day"}}"#;
@@ -154,7 +154,7 @@ fn an_extension_holds_a_value_of_the_resources_release() {
     assert_eq!(serde_json::to_string(&resource).unwrap(), json);
 
     // The release is left when the resource has been read.
-    assert_eq!(Release::current(), None);
+    assert_eq!(FHIRRelease::current(), None);
 }
 
 #[test]
@@ -177,11 +177,11 @@ fn an_extension_outside_a_resource_holds_shared_values_only() {
     // Parsed as R4 it is R4's. No R5 model is generated yet, so R5 has no
     // values of its own to read it as.
     {
-        let _r4 = Release::R4.enter();
+        let _r4 = FHIRRelease::R4.enter();
         assert!(serde_json::from_str::<Extension>(DOSAGE).is_ok());
     }
     {
-        let _r5 = Release::R5.enter();
+        let _r5 = FHIRRelease::R5.enter();
         assert!(serde_json::from_str::<Extension>(DOSAGE).is_err());
     }
 }

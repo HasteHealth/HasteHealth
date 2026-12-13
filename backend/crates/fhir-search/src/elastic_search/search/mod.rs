@@ -18,7 +18,7 @@ use haste_fhir_model::r4::generated::{
     resources::SearchParameter,
     terminology::{BoundCode, IssueType, SearchParamType},
 };
-use haste_fhir_model::{AnyResourceType, Release};
+use haste_fhir_model::{AnyResourceType, FHIRRelease};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_jwt::{ProjectId, TenantId};
 use serde::{Deserialize, Serialize};
@@ -104,7 +104,7 @@ fn has_value(field: &str, param_type: &BoundCode<SearchParamType>) -> serde_json
 }
 
 fn parameter_to_elasticsearch_clauses(
-    release: Release,
+    release: FHIRRelease,
     parameter: &ResolvedParameter,
     parsed_parameter: &Parameter,
 ) -> Result<serde_json::Value, QueryBuildError> {
@@ -180,7 +180,7 @@ async fn build_elastic_search_query<ParameterResolver: SearchParameterResolve>(
     parameter_resolver: Arc<ParameterResolver>,
     tenant: &TenantId,
     project: &ProjectId,
-    release: Release,
+    release: FHIRRelease,
     request: &SearchRequest,
     options: Option<&SearchOptions>,
 ) -> Result<serde_json::Value, OperationOutcomeError> {
@@ -282,7 +282,7 @@ async fn added_clauses<ParameterResolver: SearchParameterResolve>(
     parameter_resolver: &Arc<ParameterResolver>,
     tenant: &TenantId,
     project: &ProjectId,
-    release: Release,
+    release: FHIRRelease,
     resource_type: Option<&AnyResourceType>,
     options: Option<&SearchOptions>,
 ) -> Result<Vec<serde_json::Value>, OperationOutcomeError> {
@@ -336,7 +336,7 @@ async fn rows_clause<ParameterResolver: SearchParameterResolve>(
     parameter_resolver: &Arc<ParameterResolver>,
     tenant: &TenantId,
     project: &ProjectId,
-    release: Release,
+    release: FHIRRelease,
     rows: &Rows,
 ) -> Result<serde_json::Value, OperationOutcomeError> {
     let resource_type = Some(&rows.resource_type);
@@ -383,7 +383,7 @@ async fn any_of_clause<ParameterResolver: SearchParameterResolve>(
     parameter_resolver: &Arc<ParameterResolver>,
     tenant: &TenantId,
     project: &ProjectId,
-    release: Release,
+    release: FHIRRelease,
     resource_type: Option<&AnyResourceType>,
     any_of: &AnyOf,
     indexed_only: bool,
@@ -423,7 +423,7 @@ async fn build_resource_clause<ParameterResolver: SearchParameterResolve>(
     parameter_resolver: &Arc<ParameterResolver>,
     tenant: &TenantId,
     project: &ProjectId,
-    release: Release,
+    release: FHIRRelease,
     resource_type: Option<&AnyResourceType>,
     resource_param: &Parameter,
 ) -> Result<serde_json::Value, OperationOutcomeError> {
@@ -448,7 +448,7 @@ pub async fn check_filter<ParameterResolver: SearchParameterResolve>(
     parameter_resolver: &Arc<ParameterResolver>,
     tenant: &TenantId,
     project: &ProjectId,
-    release: Release,
+    release: FHIRRelease,
     resource_type: &AnyResourceType,
     filter: &AnyOf,
 ) -> Result<(), OperationOutcomeError> {
@@ -482,7 +482,7 @@ async fn filter_clause<ParameterResolver: SearchParameterResolve>(
     parameter_resolver: &Arc<ParameterResolver>,
     tenant: &TenantId,
     project: &ProjectId,
-    release: Release,
+    release: FHIRRelease,
     resource_type: Option<&AnyResourceType>,
     parameter: &Parameter,
     indexed_only: bool,
@@ -698,7 +698,7 @@ pub async fn execute_search<ParameterResolver: SearchParameterResolve>(
     parameter_resolver: Arc<ParameterResolver>,
     tenant: &TenantId,
     project: &ProjectId,
-    release: Release,
+    release: FHIRRelease,
     search_request: &SearchRequest,
     options: Option<&SearchOptions>,
 ) -> Result<SearchReturn, haste_fhir_operation_error::OperationOutcomeError> {
@@ -799,7 +799,7 @@ mod tests {
         values: &[&str],
     ) -> serde_json::Value {
         parameter_to_elasticsearch_clauses(
-            Release::R4,
+            FHIRRelease::R4,
             &parameter(level, type_),
             &parsed(modifier, values),
         )
@@ -883,7 +883,7 @@ mod tests {
         for (type_, modifier) in [("reference", "foo"), ("date", "exact"), ("number", "not")] {
             assert!(
                 parameter_to_elasticsearch_clauses(
-                    Release::R4,
+                    FHIRRelease::R4,
                     &parameter(ParameterLevel::System, type_),
                     &parsed(Some(modifier), &["1"]),
                 )
@@ -913,7 +913,7 @@ mod tests {
             &crate::memory::R4_SEARCH_PARAMETERS_INDEX,
             &TenantId::System,
             &ProjectId::System,
-            Release::R4,
+            FHIRRelease::R4,
             &resource_type,
             &AnyOf(vec![crate::AllOf(parameters)]),
         )
@@ -1002,7 +1002,7 @@ mod tests {
             crate::memory::R4_SEARCH_PARAMETERS_INDEX.clone(),
             &TenantId::System,
             &ProjectId::System,
-            Release::R4,
+            FHIRRelease::R4,
             &request,
             Some(&options),
         )
@@ -1071,7 +1071,7 @@ mod tests {
                 crate::memory::R4_SEARCH_PARAMETERS_INDEX.clone(),
                 &TenantId::System,
                 &ProjectId::System,
-                Release::R4,
+                FHIRRelease::R4,
                 &request,
                 Some(&options),
             )

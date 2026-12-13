@@ -33,7 +33,7 @@ use haste_fhir_model::r4::generated::{
     terminology::{Accesspolicyv3attributescope, HttpVerb, IssueSeverity, IssueType},
     types::{CodeableConcept, FHIRString, Reference},
 };
-use haste_fhir_model::{AnyResourceType, Release};
+use haste_fhir_model::{AnyResourceType, FHIRRelease};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_ops::OperationExecutor;
 use haste_jwt::{ProjectId, ResourceId, TenantId};
@@ -491,7 +491,7 @@ async fn evaluate_v3<B: Backend>(
 /// A resource is read strictly, so one that is given must have every element its
 /// type requires. A caller asking only whether a policy lets a type be written has
 /// no such resource, and need not make one up.
-fn placeholder(release: Release, request: &BundleEntryRequest) -> Option<Resource> {
+fn placeholder(release: FHIRRelease, request: &BundleEntryRequest) -> Option<Resource> {
     let url = request.url.value.as_deref()?;
     let path = url.split_once('?').map_or(url, |(path, _)| path);
     let (resource_type, id) = match path.split_terminator('/').collect::<Vec<_>>()[..] {
@@ -700,7 +700,7 @@ mod tests {
 
     /// The type and id of the placeholder for `method url`.
     fn placeholder_of(method: BoundCode<HttpVerb>, url: &str) -> Option<(String, Option<String>)> {
-        placeholder(Release::R4, &request(method, url))
+        placeholder(FHIRRelease::R4, &request(method, url))
             .map(|resource| (resource.fhir_type().to_string(), resource.id().clone()))
     }
 

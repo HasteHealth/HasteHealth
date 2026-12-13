@@ -12,7 +12,7 @@ use haste_fhir_model::r4::{
     },
 };
 /// Reference of conversions found here <https://www.hl7.org/fhir/R4/search.html#table>
-use haste_fhir_model::{AnyResourceType, Release};
+use haste_fhir_model::{AnyResourceType, FHIRRelease};
 use haste_fhir_operation_error::{OperationOutcomeError, derive::OperationOutcomeError};
 use haste_reflect::MetaValue;
 use haste_repository::utilities::parse_haste_canonical;
@@ -991,14 +991,14 @@ fn index_date(value: &dyn MetaValue) -> Result<Vec<DateRange>, InsertableIndexEr
 /// for callers resolving `_include` and `_revinclude` outside the indexing
 /// path.
 #[must_use]
-pub fn index_reference_values(release: Release, value: &dyn MetaValue) -> Vec<ReferenceIndex> {
+pub fn index_reference_values(release: FHIRRelease, value: &dyn MetaValue) -> Vec<ReferenceIndex> {
     index_reference(release, value).unwrap_or_default()
 }
 
 /// A reference names its target by a resource type of `release`, the release
 /// of the resource it is in.
 fn index_reference(
-    release: Release,
+    release: FHIRRelease,
     value: &dyn MetaValue,
 ) -> Result<Vec<ReferenceIndex>, InsertableIndexError> {
     match value.fhir_type() {
@@ -1094,7 +1094,7 @@ fn index_reference(
 /// Returns [`OperationOutcomeError`](struct@OperationOutcomeError) if the search parameter has an
 /// unsupported or invalid type.
 pub fn to_insertable_index(
-    release: Release,
+    release: FHIRRelease,
     parameter: &ResolvedParameter,
     result: &[&dyn MetaValue],
 ) -> Result<InsertableIndex, OperationOutcomeError> {
@@ -1481,7 +1481,7 @@ mod tests {
             })),
         };
 
-        let result = index_reference(Release::R4, &reference).unwrap();
+        let result = index_reference(FHIRRelease::R4, &reference).unwrap();
         assert_eq!(result.len(), 1);
         assert_eq!(result[0].resource_type, Some("Patient".to_string()));
         assert_eq!(result[0].id, Some("123".to_string()));
@@ -1503,7 +1503,7 @@ mod tests {
             })),
         };
 
-        let result = index_reference(Release::R4, &reference);
+        let result = index_reference(FHIRRelease::R4, &reference);
 
         assert!(result.is_err());
     }
@@ -1520,8 +1520,8 @@ mod tests {
             ..Default::default()
         };
 
-        assert!(index_reference(Release::R4, &reference).is_err());
-        let indexed = index_reference(Release::R5, &reference).unwrap();
+        assert!(index_reference(FHIRRelease::R4, &reference).is_err());
+        let indexed = index_reference(FHIRRelease::R5, &reference).unwrap();
         assert_eq!(indexed[0].resource_type(), Some("DeviceAssociation"));
         assert_eq!(indexed[0].id(), Some("123"));
     }
@@ -1533,7 +1533,7 @@ mod tests {
             extension: None,
             value: Some("http://example.com/CanonicalResource".to_string()),
         };
-        let result = index_reference(Release::R4, &canonical).unwrap();
+        let result = index_reference(FHIRRelease::R4, &canonical).unwrap();
         assert_eq!(result.len(), 1);
         assert!(result[0].id.is_none());
         assert!(result[0].resource_type.is_none());
@@ -1550,7 +1550,7 @@ mod tests {
             extension: None,
             value: Some("http://example.com/URIResource".to_string()),
         };
-        let result = index_reference(Release::R4, &uri).unwrap();
+        let result = index_reference(FHIRRelease::R4, &uri).unwrap();
         assert_eq!(result.len(), 1);
         assert!(result[0].id.is_none());
         assert!(result[0].resource_type.is_none());

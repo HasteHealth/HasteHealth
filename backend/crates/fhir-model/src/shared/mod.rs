@@ -15,7 +15,7 @@
 //!
 //! Two things about a shared type depend on the version of the resource it is
 //! in, and are read by that version while the resource is parsed (see
-//! [`generated::Release`]):
+//! [`generated::FHIRRelease`]):
 //!
 //! - The value of an `Extension`. It is one of the shared types, or a type the
 //!   version defines its own way (`Dosage`, `Attachment`), held in the

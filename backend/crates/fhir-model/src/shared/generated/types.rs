@@ -1277,7 +1277,7 @@ pub enum ExtensionValueTypeChoice {
     Contributor(Box<Contributor>),
     UsageContext(Box<UsageContext>),
     Meta(Box<Meta>),
-    #[fhir_release(crate::shared::generated::Release::R4)]
+    #[fhir_release(crate::shared::generated::FHIRRelease::R4)]
     R4(crate::r4::generated::types::ExtensionValue),
 }
 impl Default for ExtensionValueTypeChoice {

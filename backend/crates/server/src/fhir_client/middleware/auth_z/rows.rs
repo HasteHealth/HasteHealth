@@ -5,7 +5,7 @@
 //! in its query instead.
 
 use haste_fhir_model::AnyResourceType;
-use haste_fhir_model::Release;
+use haste_fhir_model::FHIRRelease;
 use haste_fhir_model::r4::generated::resources::Resource;
 use haste_fhir_search::{Rows, memory::search::satisfies};
 
@@ -18,7 +18,7 @@ pub(crate) fn hidden(rows: &[Rows], resource_type: AnyResourceType) -> bool {
 /// its type and none of the deny branches, checked as the search backends would.
 /// One that cannot be checked in hand (a chained parameter, one of the project's
 /// own) is not reached.
-pub(crate) async fn reaches(release: Release, rows: &[Rows], resource: &Resource) -> bool {
+pub(crate) async fn reaches(release: FHIRRelease, rows: &[Rows], resource: &Resource) -> bool {
     let Some(rows) = Rows::of(rows, &AnyResourceType::from(resource.resource_type())) else {
         return true;
     };
@@ -42,7 +42,7 @@ pub(crate) async fn reaches(release: Release, rows: &[Rows], resource: &Resource
 
 /// Of `resources`, those `rows` let a search reach, in order.
 pub(crate) async fn reached<T>(
-    release: Release,
+    release: FHIRRelease,
     rows: &[Rows],
     resources: Vec<T>,
     resource: impl Fn(&T) -> &Resource,
@@ -118,7 +118,7 @@ mod tests {
             ..Default::default()
         });
         let kept = reached(
-            Release::R4,
+            FHIRRelease::R4,
             &rows(),
             vec![
                 observation("a", "A"),
@@ -141,9 +141,12 @@ mod tests {
         assert!(!hidden(&rows(), AnyResourceType::Patient));
         // Nothing narrows a caller without rows.
         assert_eq!(
-            reached(Release::R4, &[], vec![observation("b", "B")], |resource| {
-                resource
-            })
+            reached(
+                FHIRRelease::R4,
+                &[],
+                vec![observation("b", "B")],
+                |resource| { resource }
+            )
             .await
             .len(),
             1
