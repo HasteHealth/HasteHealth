@@ -154,6 +154,73 @@ fn datetime_result<'b>(context: &Context<'b>, value: AnyDateTime) -> Context<'b>
     }])
 }
 
+/// `$index`: the position of the item an iteration function is on.
+fn index_accessor<'a>(context: &Context<'a>) -> Context<'a> {
+    context.new_context_from(
+        context
+            .index
+            .map(|index| {
+                context.allocate_literal(FHIRInteger {
+                    value: Some(i64::try_from(index).unwrap_or(i64::MAX)),
+                    ..Default::default()
+                })
+            })
+            .into_iter()
+            .collect(),
+    )
+}
+
+/// The `name` member of every item.
+fn member<'a>(name: &str, context: &Context<'a>) -> Context<'a> {
+    let mut values = Vec::new();
+    for value in &context.values {
+        if let Some(field) = value.get_field(name) {
+            field.flatten_into(&mut values);
+        }
+    }
+    context.new_context_from(values)
+}
+
+/// A name that starts an expression: a type filter when it is the type of an
+/// item, as in `Patient.name`, else a member.
+fn first_member<'a>(name: &str, context: &Context<'a>) -> Context<'a> {
+    let spec = TypeSpecifier {
+        model: TypeModel::Fhir,
+        name,
+    };
+    let type_filter = filter_by_type(&spec, context);
+    if type_filter.values.is_empty() {
+        member(name, context)
+    } else {
+        type_filter
+    }
+}
+
+/// Whether evaluating `term` awaits nothing: a literal, `$this`, `$index` or a member.
+fn is_plain(term: &Term) -> bool {
+    matches!(
+        term,
+        Term::Literal(_)
+            | Term::Invocation(
+                Invocation::This | Invocation::IndexAccessor | Invocation::Identifier(_)
+            )
+    )
+}
+
+/// What `evaluate_singular` gives for terms that are all `is_plain`, without a future.
+fn evaluate_plain<'a>(terms: &[Term], context: Context<'a>) -> Result<Context<'a>, FHIRPathError> {
+    (terms.iter().enumerate()).try_fold(context, |context, (position, term)| match term {
+        Term::Literal(literal) => evaluate_literal(literal, &context),
+        Term::Invocation(Invocation::IndexAccessor) => Ok(index_accessor(&context)),
+        Term::Invocation(Invocation::Identifier(Identifier(name))) if position == 0 => {
+            Ok(first_member(name, &context))
+        }
+        Term::Invocation(Invocation::Identifier(Identifier(name))) => Ok(member(name, &context)),
+        // `$this`: `is_plain` lets nothing else through.
+        _ => Ok(context),
+    })
+}
+
 async fn evaluate_invocation<'a>(
     invocation: &Invocation,
     context: Context<'a>,
@@ -192,28 +259,9 @@ async fn evaluate_invocation<'a>(
                 Ok(context.new_context_from(vec![]))
             }
         }
-        Invocation::IndexAccessor => Ok(context.new_context_from(
-            context
-                .index
-                .map(|index| {
-                    context.allocate_literal(FHIRInteger {
-                        value: Some(i64::try_from(index).unwrap_or(i64::MAX)),
-                        ..Default::default()
-                    })
-                })
-                .into_iter()
-                .collect(),
-        )),
+        Invocation::IndexAccessor => Ok(index_accessor(&context)),
         Invocation::Total => Err(FHIRPathError::NotImplemented("total".to_string())),
-        Invocation::Identifier(Identifier(id)) => {
-            let mut values = Vec::new();
-            for value in &context.values {
-                if let Some(field) = value.get_field(id) {
-                    field.flatten_into(&mut values);
-                }
-            }
-            Ok(context.new_context_from(values))
-        }
+        Invocation::Identifier(Identifier(id)) => Ok(member(id, &context)),
         Invocation::Function(function) => evaluate_function(function, context, config).await,
     }
 }
@@ -246,21 +294,9 @@ async fn evaluate_first_term<'a>(
     config: Option<Arc<Config<'a>>>,
 ) -> Result<Context<'a>, FHIRPathError> {
     match term {
-        Term::Invocation(invocation) => match invocation {
-            Invocation::Identifier(identifier) => {
-                let spec = TypeSpecifier {
-                    model: TypeModel::Fhir,
-                    name: &identifier.0,
-                };
-                let type_filter = filter_by_type(&spec, &context);
-                if type_filter.values.is_empty() {
-                    evaluate_invocation(invocation, context, config).await
-                } else {
-                    Ok(type_filter)
-                }
-            }
-            _ => evaluate_invocation(invocation, context, config).await,
-        },
+        Term::Invocation(Invocation::Identifier(Identifier(name))) => {
+            Ok(first_member(name, &context))
+        }
         _ => evaluate_term(term, context, config).await,
     }
 }
@@ -3245,13 +3281,25 @@ async fn evaluate_as<'a>(
     evaluate_type_operation(expression, type_name, context, config, true).await
 }
 
-fn evaluate_expression<'a>(
+async fn evaluate_expression<'a>(
+    ast: &Expression,
+    context: Context<'a>,
+    config: Option<Arc<Config<'a>>>,
+) -> Result<Context<'a>, FHIRPathError> {
+    context.check_bytes(0)?;
+    match ast {
+        Expression::Singular(terms) if terms.iter().all(is_plain) => evaluate_plain(terms, context),
+        _ => evaluate_boxed(ast, context, config).await,
+    }
+}
+
+/// An expression that can await, in the box the recursion goes through.
+fn evaluate_boxed<'a>(
     ast: &Expression,
     context: Context<'a>,
     config: Option<Arc<Config<'a>>>,
 ) -> Pin<Box<impl Future<Output = Result<Context<'a>, FHIRPathError>>>> {
     Box::pin(async move {
-        context.check_bytes(0)?;
         match ast {
             Expression::Operation(operation) => {
                 evaluate_operation(operation, context, config).await
