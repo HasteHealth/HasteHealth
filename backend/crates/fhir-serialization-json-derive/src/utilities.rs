@@ -37,7 +37,7 @@ pub fn get_release(attrs: &[Attribute]) -> Option<Expr> {
         .find(|attr| attr.path().is_ident("fhir_release"))
         .map(|attr| {
             attr.parse_args::<Expr>()
-                .expect("fhir_release takes one expression: #[fhir_release(Release::R4)]")
+                .expect("fhir_release takes one expression: #[fhir_release(FHIRRelease::R4)]")
         })
 }
 

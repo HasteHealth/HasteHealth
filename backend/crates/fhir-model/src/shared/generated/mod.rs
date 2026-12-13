@@ -10,35 +10,35 @@ pub mod types;
 #[doc = r" value set."]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[repr(u8)]
-pub enum Release {
+pub enum FHIRRelease {
     R4,
     R5,
 }
-impl Release {
+impl FHIRRelease {
     #[doc = r" Every release, oldest first."]
-    pub const ALL: &[Release] = &[Release::R4, Release::R5];
+    pub const ALL: &[FHIRRelease] = &[FHIRRelease::R4, FHIRRelease::R5];
     #[doc = r" The release's name: `r4`."]
     #[must_use]
     pub const fn name(self) -> &'static str {
         match self {
-            Release::R4 => "r4",
-            Release::R5 => "r5",
+            FHIRRelease::R4 => "r4",
+            FHIRRelease::R5 => "r5",
         }
     }
-    #[doc = r" The release with this number: its place in [`Release::ALL`]."]
+    #[doc = r" The release with this number: its place in [`FHIRRelease::ALL`]."]
     #[must_use]
-    pub const fn from_number(number: u8) -> Option<Release> {
+    pub const fn from_number(number: u8) -> Option<FHIRRelease> {
         match number {
-            0u8 => Some(Release::R4),
-            1u8 => Some(Release::R5),
+            0u8 => Some(FHIRRelease::R4),
+            1u8 => Some(FHIRRelease::R5),
             _ => None,
         }
     }
     #[doc = r" The release of the resource being parsed, or `None`"]
     #[doc = r" outside one."]
     #[must_use]
-    pub fn current() -> Option<Release> {
-        haste_fhir_serialization_json::release::current().and_then(Release::from_number)
+    pub fn current() -> Option<FHIRRelease> {
+        haste_fhir_serialization_json::release::current().and_then(FHIRRelease::from_number)
     }
     #[doc = r" Parses as this release until the scope returned is"]
     #[doc = r" dropped. A resource enters its release itself: this is for"]

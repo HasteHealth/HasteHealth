@@ -66,7 +66,7 @@ enum DeserializeComplexType {
 /// - `fhir_resource_type` - Overrides the FHIR resource type name.
 /// - `fhir_release` - On a resource, the release it is parsed as: an
 ///   expression that casts to the release's number,
-///   `#[fhir_release(Release::R4)]`. On a variant of a type choice, the
+///   `#[fhir_release(FHIRRelease::R4)]`. On a variant of a type choice, the
 ///   release whose own values the variant holds: the variant's type is that
 ///   release's type choice of them, boxed, and its keys are read only while
 ///   that release is being parsed.

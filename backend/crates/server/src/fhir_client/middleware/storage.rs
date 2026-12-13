@@ -1154,7 +1154,7 @@ mod tests {
         let mut stored = resource.clone();
         stamp_as_stored(&mut stored, id, &AuthorKind::Membership, &author).unwrap();
         rows::reaches(
-            haste_fhir_model::Release::R4,
+            haste_fhir_model::FHIRRelease::R4,
             &patient_a_or_organization_1(),
             &stored,
         )
@@ -1171,7 +1171,7 @@ mod tests {
         // As sent it looks like the Patient the caller may reach.
         assert!(
             rows::reaches(
-                haste_fhir_model::Release::R4,
+                haste_fhir_model::FHIRRelease::R4,
                 &patient_a_or_organization_1(),
                 &outside
             )

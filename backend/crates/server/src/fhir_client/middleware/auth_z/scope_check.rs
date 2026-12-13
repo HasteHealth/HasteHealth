@@ -34,7 +34,7 @@ use haste_fhir_client::{
     url::{ParsedParameter, ParsedParameters},
 };
 use haste_fhir_model::AnyResourceType;
-use haste_fhir_model::Release;
+use haste_fhir_model::FHIRRelease;
 use haste_fhir_model::r4::generated::{
     resources::{BundleEntry, Resource},
     terminology::IssueType,
@@ -293,7 +293,7 @@ fn only_patient_scopes(scopes: &Scopes) -> bool {
 /// Whether the caller may see `resource`: in the `compartment` the request
 /// was confined to, if any, and reached by the `granular` filter, if any.
 async fn resource_allowed(
-    release: Release,
+    release: FHIRRelease,
     resource: &Resource,
     compartment: Option<&str>,
     granular: Option<&AnyOf>,
@@ -314,7 +314,7 @@ async fn resource_allowed(
 /// patient level it must be in the compartment of `patient`, the token's
 /// patient, and under granular read scopes alone it must match one of them.
 async fn filter_entries(
-    release: Release,
+    release: FHIRRelease,
     entries: Vec<BundleEntry>,
     scopes: &Scopes,
     patient: Option<&str>,
@@ -362,7 +362,7 @@ async fn filter_entries(
 ///
 /// A version read of such a resource is not found.
 async fn filter_read(
-    release: Release,
+    release: FHIRRelease,
     response: FHIRResponse,
     compartment: Option<&str>,
     granular: Option<&AnyOf>,
@@ -398,7 +398,7 @@ async fn filter_read(
 /// `compartment` the request was confined to and the `granular` filter its
 /// searches ran with, a search page's includes against the caller's scopes.
 async fn filter_response(
-    release: Release,
+    release: FHIRRelease,
     response: FHIRResponse,
     scopes: &Scopes,
     patient: Option<&str>,

@@ -20,7 +20,7 @@ use haste_fhir_model::r4::generated::{
     resources::Resource,
     terminology::{BoundCode, IssueType, SearchParamType},
 };
-use haste_fhir_model::{AnyResourceType, Release};
+use haste_fhir_model::{AnyResourceType, FHIRRelease};
 use haste_fhir_operation_error::{OperationOutcomeError, derive::OperationOutcomeError};
 use haste_fhirpath::FPEngine;
 use haste_jwt::{ProjectId, ResourceId, TenantId, VersionId};
@@ -424,7 +424,7 @@ impl<SearchParameterResolver: SearchParameterResolve + 'static>
     /// [`Self::send_bulk_operations`].
     async fn index_part(
         &self,
-        release: Release,
+        release: FHIRRelease,
         resources: Vec<IndexResource>,
         searchable: bool,
     ) -> Result<IndexOutcome, OperationOutcomeError> {
@@ -474,7 +474,7 @@ impl<SearchParameterResolver: SearchParameterResolve + 'static>
 
     fn spawn_index_tasks(
         &self,
-        release: Release,
+        release: FHIRRelease,
         resources: Vec<IndexResource>,
         search_index_name: &'static str,
     ) -> Vec<Tasks> {
@@ -538,7 +538,7 @@ impl<SearchParameterResolver: SearchParameterResolve + 'static>
     async fn build_bulk_operation<ParameterResolver: SearchParameterResolve>(
         engine: Arc<FPEngine>,
         parameter_resolver: Arc<ParameterResolver>,
-        release: Release,
+        release: FHIRRelease,
         resource: IndexResource,
         search_index_name: &'static str,
     ) -> (IndexResource, Result<Bytes, OperationOutcomeError>) {
@@ -580,7 +580,7 @@ impl<SearchParameterResolver: SearchParameterResolve + 'static>
     async fn build_index_operation<ParameterResolver: SearchParameterResolve>(
         engine: Arc<FPEngine>,
         parameter_resolver: Arc<ParameterResolver>,
-        release: Release,
+        release: FHIRRelease,
         resource: &IndexResource,
         search_index_name: &'static str,
     ) -> Result<Bytes, OperationOutcomeError> {
@@ -658,7 +658,7 @@ pub(crate) fn is_mapped_search_parameter_type(type_: &BoundCode<SearchParamType>
 
 async fn resource_to_elastic_index(
     fp_engine: Arc<FPEngine>,
-    release: Release,
+    release: FHIRRelease,
     parameters: &[ResolvedParameter],
     resource: &Resource,
 ) -> Result<HashMap<String, InsertableIndex>, OperationOutcomeError> {
@@ -884,7 +884,7 @@ mod tests {
 
         let document = resource_to_elastic_index(
             Arc::new(FPEngine::new()),
-            Release::R4,
+            FHIRRelease::R4,
             &parameters,
             &resource,
         )

@@ -5,7 +5,7 @@ use std::hint::black_box;
 
 use criterion::{Criterion, criterion_group, criterion_main};
 use haste_fhir_model::AnyResourceType;
-use haste_fhir_model::Release;
+use haste_fhir_model::FHIRRelease;
 use haste_fhir_model::r4::generated::resources::Resource;
 use haste_fhir_search::{
     SearchParameterResolve, expression_branches::for_resource_type,
@@ -50,7 +50,7 @@ fn bench(c: &mut Criterion, group_name: &str, prune: bool) {
             .filter_map(|p| {
                 let expr = p.search_parameter.expression.as_ref()?.value.clone()?;
                 let expr = if prune {
-                    for_resource_type(Release::R4, &expr, resource_type.as_ref())
+                    for_resource_type(FHIRRelease::R4, &expr, resource_type.as_ref())
                 } else {
                     Some(expr)
                 };
@@ -65,14 +65,14 @@ fn bench(c: &mut Criterion, group_name: &str, prune: bool) {
                             let evaluated = engine.evaluate(expr, vec![&resource]).await.unwrap();
                             black_box(
                                 to_insertable_index(
-                                    Release::R4,
+                                    FHIRRelease::R4,
                                     p,
                                     &evaluated.iter().collect::<Vec<_>>(),
                                 )
                                 .ok(),
                             );
                         } else {
-                            black_box(to_insertable_index(Release::R4, p, &[]).ok());
+                            black_box(to_insertable_index(FHIRRelease::R4, p, &[]).ok());
                         }
                     }
                 });

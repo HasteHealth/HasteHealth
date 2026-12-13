@@ -1,12 +1,12 @@
 //! A resource is read through its release.
 
 use haste_fhir_model::r4::generated::resources::Resource as R4Resource;
-use haste_fhir_model::{AnyResourceType, Release, Resource};
+use haste_fhir_model::{AnyResourceType, FHIRRelease, Resource};
 use haste_reflect::MetaValue;
 
 #[test]
 fn a_release_reads_a_resource_of_a_type_it_defines() {
-    let patient = Release::R4
+    let patient = FHIRRelease::R4
         .parse(
             AnyResourceType::Patient,
             br#"{"resourceType":"Patient","id":"p1"}"#,
@@ -21,7 +21,7 @@ fn a_release_reads_a_resource_of_a_type_it_defines() {
 /// R4 has no resource to read one of R5's types as.
 #[test]
 fn a_release_refuses_a_type_it_does_not_define() {
-    let error = Release::R4
+    let error = FHIRRelease::R4
         .parse(
             AnyResourceType::DeviceAssociation,
             br#"{"resourceType":"DeviceAssociation"}"#,
@@ -33,7 +33,7 @@ fn a_release_refuses_a_type_it_does_not_define() {
         "Invalid type encountered: DeviceAssociation"
     );
     assert!(
-        Release::R4
+        FHIRRelease::R4
             .empty(AnyResourceType::DeviceAssociation)
             .is_none()
     );
@@ -42,7 +42,7 @@ fn a_release_refuses_a_type_it_does_not_define() {
 /// The JSON is read as the type asked for, not the one it names.
 #[test]
 fn json_of_another_type_is_refused() {
-    let error = Release::R4
+    let error = FHIRRelease::R4
         .parse(
             AnyResourceType::Patient,
             br#"{"resourceType":"Observation","status":"final","code":{}}"#,
@@ -63,7 +63,7 @@ fn a_release_reads_what_its_own_resource_type_reads() {
         r#"{"resourceType":"Observation"}"#,
         "not json",
     ] {
-        let through_release = Release::R4.parse(AnyResourceType::Observation, json.as_bytes());
+        let through_release = FHIRRelease::R4.parse(AnyResourceType::Observation, json.as_bytes());
         let through_type = ResourceType::Observation.deserialize(json);
 
         assert_eq!(
@@ -80,12 +80,12 @@ fn a_release_reads_what_its_own_resource_type_reads() {
 #[test]
 fn an_empty_resource_is_of_its_type_for_every_type_the_release_defines() {
     for resource_type in AnyResourceType::ALL {
-        let empty: Option<Resource> = Release::R4.empty(*resource_type);
+        let empty: Option<Resource> = FHIRRelease::R4.empty(*resource_type);
 
         assert_eq!(
             empty.as_ref().map(MetaValue::fhir_type),
             resource_type
-                .defined_in(Release::R4)
+                .defined_in(FHIRRelease::R4)
                 .then(|| resource_type.as_ref()),
             "{resource_type:?}"
         );
@@ -95,9 +95,9 @@ fn an_empty_resource_is_of_its_type_for_every_type_the_release_defines() {
 /// R5 has no model yet: nothing is read as it, not even a type it defines.
 #[test]
 fn a_release_without_a_model_reads_nothing() {
-    assert!(Release::R5.empty(AnyResourceType::Patient).is_none());
+    assert!(FHIRRelease::R5.empty(AnyResourceType::Patient).is_none());
     assert_eq!(
-        Release::R5
+        FHIRRelease::R5
             .parse(AnyResourceType::Patient, br#"{"resourceType":"Patient"}"#)
             .unwrap_err()
             .to_string(),

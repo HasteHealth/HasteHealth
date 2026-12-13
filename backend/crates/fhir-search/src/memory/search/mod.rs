@@ -27,7 +27,7 @@ use haste_fhir_client::{
     url::{Parameter, ParsedParameter, ParsedParameters},
 };
 use haste_fhir_model::r4::generated::resources::Resource;
-use haste_fhir_model::{AnyResourceType, Release};
+use haste_fhir_model::{AnyResourceType, FHIRRelease};
 use haste_fhir_operation_error::{OperationOutcomeError, derive::OperationOutcomeError};
 use haste_fhirpath::FPEngine;
 use haste_jwt::{ProjectId, ResourceId, TenantId, VersionId};
@@ -61,7 +61,7 @@ struct Criterion<'a> {
     expression: &'static str,
     predicate: Predicate<'a>,
     /// The release of the resources it is evaluated on.
-    release: Release,
+    release: FHIRRelease,
 }
 
 /// What a resource must satisfy: every criterion, and, for each filter the
@@ -223,7 +223,7 @@ fn indexed(existing: &[Stored], batch: Vec<IndexResource>) -> Vec<Stored> {
 /// are stamped with `project`: the resources are the same in every project.
 async fn search(
     resources: &[Stored],
-    release: Release,
+    release: FHIRRelease,
     project: &ProjectId,
     request: &SearchRequest,
     options: Option<SearchOptions>,
@@ -314,7 +314,7 @@ fn result_parameter(parameter: &ParsedParameter) -> Option<&Parameter> {
 
 /// The criteria of a filter's branches on `resource_type`, a type of `release`.
 fn branches<'a>(
-    release: Release,
+    release: FHIRRelease,
     resource_type: Option<&AnyResourceType>,
     any_of: &'a AnyOf,
 ) -> Result<Vec<Vec<Criterion<'a>>>, OperationOutcomeError> {
@@ -342,7 +342,7 @@ fn branches<'a>(
 /// query can evaluate (a chain), is an error rather than a miss, so a caller
 /// can fail closed on it.
 pub async fn satisfies(
-    release: Release,
+    release: FHIRRelease,
     resource: &Resource,
     filter: &AnyOf,
 ) -> Result<bool, OperationOutcomeError> {
@@ -353,7 +353,7 @@ pub async fn satisfies(
 
 /// The criterion for one resource parameter on `resource_type`.
 fn criterion<'a>(
-    release: Release,
+    release: FHIRRelease,
     resource_type: Option<&AnyResourceType>,
     parameter: &'a Parameter,
 ) -> Result<Criterion<'a>, OperationOutcomeError> {

@@ -30,7 +30,7 @@ use haste_fhir_client::{
     url::{Parameter, ParsedParameter, ParsedParameters},
 };
 use haste_fhir_model::r4::generated::resources::Resource;
-use haste_fhir_model::{AnyResourceType, Release};
+use haste_fhir_model::{AnyResourceType, FHIRRelease};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_search::{
     ResolvedParameter, SearchEngine, SearchOptions, SearchParameterResolve, indexing_conversion,
@@ -280,7 +280,7 @@ async fn collect_targets<B: Backend>(
 /// Evaluates `expression` on `resource` and pushes each reference that passes
 /// `directive`'s target type and is not yet emitted, while `targets` has room.
 async fn collect_from(
-    release: Release,
+    release: FHIRRelease,
     resource: &Resource,
     expression: &str,
     directive: &IncludeDirective,

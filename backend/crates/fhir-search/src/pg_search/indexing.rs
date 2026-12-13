@@ -12,7 +12,7 @@ use std::collections::HashMap;
 use std::fmt::Write as _;
 use std::sync::Arc;
 
-use haste_fhir_model::Release;
+use haste_fhir_model::FHIRRelease;
 use haste_fhir_model::r4::generated::terminology::IssueType;
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhirpath::FPEngine;
@@ -215,7 +215,7 @@ struct ParameterSet {
 /// skipped.
 async fn resolve_parameter_sets<Resolver: SearchParameterResolve>(
     resolver: &Resolver,
-    release: Release,
+    release: FHIRRelease,
     resources: &[IndexResource],
 ) -> Result<HashMap<GroupKey, Arc<ParameterSet>>, OperationOutcomeError> {
     let mut sets = HashMap::new();
@@ -239,7 +239,7 @@ async fn resolve_parameter_sets<Resolver: SearchParameterResolve>(
 /// Fails if two parameters share an identity, since each would answer the
 /// other's searches.
 fn parameter_set(
-    release: Release,
+    release: FHIRRelease,
     resource: &IndexResource,
     parameters: Vec<ResolvedParameter>,
 ) -> Result<ParameterSet, OperationOutcomeError> {

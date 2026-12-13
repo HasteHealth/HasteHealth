@@ -2,7 +2,7 @@ use derivative::Derivative;
 use haste_fhir_model::r4::generated::terminology::{
     BoundCode, IssueType, UserRole as FHIRUserRole,
 };
-use haste_fhir_model::shared::generated::Release;
+use haste_fhir_model::shared::generated::FHIRRelease;
 use haste_fhir_operation_error::OperationOutcomeError;
 use serde::{Deserialize, Serialize};
 use std::fmt::Display;
@@ -115,9 +115,9 @@ impl SupportedFHIRVersions {
     /// The release of the model the version's resources are of. A resource
     /// type, an extension value or a code is asked of it.
     #[must_use]
-    pub fn release(&self) -> Release {
+    pub fn release(&self) -> FHIRRelease {
         match self {
-            SupportedFHIRVersions::R4 => Release::R4,
+            SupportedFHIRVersions::R4 => FHIRRelease::R4,
         }
     }
 

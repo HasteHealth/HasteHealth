@@ -5,7 +5,7 @@ use std::{
 
 use haste_fhir_client::request::SearchRequest;
 use haste_fhir_model::r4::generated::{resources::Resource, terminology::IssueType};
-use haste_fhir_model::{AnyResourceType, Release};
+use haste_fhir_model::{AnyResourceType, FHIRRelease};
 use haste_fhir_operation_error::{OperationOutcomeError, derive::OperationOutcomeError};
 use haste_fhirpath::FPEngine;
 use haste_jwt::{ProjectId, TenantId};
@@ -210,7 +210,7 @@ pub(crate) struct ResourceSearchIndex {
 /// splits the results by where they are stored.
 pub(crate) async fn resource_to_search_index(
     fp_engine: Arc<FPEngine>,
-    release: Release,
+    release: FHIRRelease,
     parameters: &[ResolvedParameter],
     expressions: &[Option<Arc<str>>],
     resource: &Resource,

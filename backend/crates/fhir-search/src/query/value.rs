@@ -18,7 +18,7 @@ use haste_fhir_model::r4::{
     datetime::parse_datetime,
     generated::terminology::{BoundCode, SearchParamType},
 };
-use haste_fhir_model::{AnyResourceType, Release};
+use haste_fhir_model::{AnyResourceType, FHIRRelease};
 use haste_repository::utilities::parse_haste_canonical;
 
 use crate::{
@@ -223,7 +223,7 @@ impl<'a> Values<'a> {
     /// specification doesn't define for the type, no values, and a value the
     /// type or modifier can't read.
     pub fn parse(
-        release: Release,
+        release: FHIRRelease,
         parameter: &'a Parameter,
         param_type: &BoundCode<SearchParamType>,
     ) -> Result<Self, QueryBuildError> {
@@ -421,7 +421,7 @@ impl<'a> ReferenceValues<'a> {
     /// `:above`, `:below`, `:identifier` or `:[type]`, the name of a resource
     /// type of `release`.
     fn parse(
-        release: Release,
+        release: FHIRRelease,
         modifier: Option<&'a str>,
         parameter: &'a Parameter,
     ) -> Result<Self, QueryBuildError> {
@@ -680,7 +680,7 @@ mod tests {
             value: values.iter().map(|v| (*v).to_string()).collect(),
             chains: Vec::new(),
         }));
-        Values::parse(Release::R4, parameter, type_)
+        Values::parse(FHIRRelease::R4, parameter, type_)
     }
 
     /// R5 added `DeviceAssociation`, which is no `:[type]` to an R4 search.
@@ -694,9 +694,9 @@ mod tests {
         };
         let reference = SearchParamType::reference();
 
-        assert!(Values::parse(Release::R4, &parameter, &reference).is_err());
+        assert!(Values::parse(FHIRRelease::R4, &parameter, &reference).is_err());
         assert!(matches!(
-            Values::parse(Release::R5, &parameter, &reference),
+            Values::parse(FHIRRelease::R5, &parameter, &reference),
             Ok(Values::Reference(_))
         ));
     }

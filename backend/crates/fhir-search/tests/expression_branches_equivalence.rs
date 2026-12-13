@@ -2,7 +2,7 @@
 use std::path::Path;
 
 use haste_fhir_model::AnyResourceType;
-use haste_fhir_model::Release;
+use haste_fhir_model::FHIRRelease;
 use haste_fhir_model::r4::generated::resources::Resource;
 use haste_fhir_search::{
     ParameterLevel, SearchParameterResolve, expression_branches::for_resource_type,
@@ -57,17 +57,17 @@ async fn pruned_expressions_index_the_same_values() {
                     continue;
                 };
                 let Ok(full) =
-                    to_insertable_index(Release::R4, p, &full.iter().collect::<Vec<_>>())
+                    to_insertable_index(FHIRRelease::R4, p, &full.iter().collect::<Vec<_>>())
                 else {
                     continue;
                 };
-                let pruned_expr = for_resource_type(Release::R4, expr, resource_type.as_ref());
+                let pruned_expr = for_resource_type(FHIRRelease::R4, expr, resource_type.as_ref());
                 let pruned = match &pruned_expr {
                     Some(e) => {
                         let v = engine.evaluate(e, vec![&resource]).await.unwrap();
-                        to_insertable_index(Release::R4, p, &v.iter().collect::<Vec<_>>())
+                        to_insertable_index(FHIRRelease::R4, p, &v.iter().collect::<Vec<_>>())
                     }
-                    None => to_insertable_index(Release::R4, p, &[]),
+                    None => to_insertable_index(FHIRRelease::R4, p, &[]),
                 }
                 .unwrap();
 

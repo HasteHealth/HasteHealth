@@ -5,7 +5,7 @@ use haste_fhir_model::r4::generated::{
     resources::{Resource, Subscription},
     terminology::IssueType,
 };
-use haste_fhir_model::{AnyResourceType, Release};
+use haste_fhir_model::{AnyResourceType, FHIRRelease};
 use haste_fhir_operation_error::{OperationOutcomeError, derive::OperationOutcomeError};
 use haste_fhir_search::{
     ResolvedParameter, SearchParameterResolve,
@@ -51,7 +51,7 @@ pub enum SubscriptionTrigger {
 pub struct MemorySubscriptionFilter {
     fp_engine: haste_fhirpath::FPEngine,
     /// The FHIR release of the project the subscription is in.
-    release: Release,
+    release: FHIRRelease,
     triggers: Vec<SubscriptionTrigger>,
 }
 
@@ -80,7 +80,7 @@ impl MemorySubscriptionFilter {
     /// * `resolver` - Resolver used to look up search parameters.
     /// * `value` - The subscription from which to construct the filter.
     pub async fn new<Resolver: SearchParameterResolve>(
-        release: Release,
+        release: FHIRRelease,
         tenant_id: &TenantId,
         project_id: &ProjectId,
         resolver: Arc<Resolver>,
@@ -189,7 +189,7 @@ impl MemorySubscriptionFilter {
 
 async fn fits_subscription_parameter(
     fp_engine: &haste_fhirpath::FPEngine,
-    release: Release,
+    release: FHIRRelease,
     subscription_parameter: &SubscriptionParameter,
     resource: &Resource,
 ) -> Result<bool, OperationOutcomeError> {
@@ -328,7 +328,7 @@ mod tests {
         let resolver = R4_SEARCH_PARAMETERS_INDEX.clone();
 
         let sub_filter = MemorySubscriptionFilter::new(
-            Release::R4,
+            FHIRRelease::R4,
             &TenantId::System,
             &ProjectId::System,
             resolver,
@@ -364,7 +364,7 @@ mod tests {
 
         let resolver = R4_SEARCH_PARAMETERS_INDEX.clone();
         let sub_filter = MemorySubscriptionFilter::new(
-            Release::R4,
+            FHIRRelease::R4,
             &TenantId::System,
             &ProjectId::System,
             resolver,
@@ -393,7 +393,7 @@ mod tests {
     async fn test_run_fhirpath() {
         let resolver = R4_SEARCH_PARAMETERS_INDEX.clone();
         let sub_filter = MemorySubscriptionFilter::new(
-            Release::R4,
+            FHIRRelease::R4,
             &TenantId::System,
             &ProjectId::System,
             resolver.clone(),
@@ -421,7 +421,7 @@ mod tests {
         assert!(sub_filter.matches(&patient).await.unwrap());
 
         let sub_filter_partial = MemorySubscriptionFilter::new(
-            Release::R4,
+            FHIRRelease::R4,
             &TenantId::System,
             &ProjectId::System,
             resolver.clone(),
@@ -439,7 +439,7 @@ mod tests {
         assert!(sub_filter_partial.matches(&patient).await.unwrap());
 
         let sub_filter_casing = MemorySubscriptionFilter::new(
-            Release::R4,
+            FHIRRelease::R4,
             &TenantId::System,
             &ProjectId::System,
             resolver.clone(),

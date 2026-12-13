@@ -20,7 +20,7 @@ use haste_fhir_client::{
     url::{ParsedParameter, ParsedParameters},
 };
 use haste_fhir_model::AnyResourceType;
-use haste_fhir_model::Release;
+use haste_fhir_model::FHIRRelease;
 use haste_fhir_model::r4::generated::resources::Resource;
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_search::{AllOf, AnyOf, memory::search::satisfies};
@@ -119,7 +119,7 @@ pub fn check_request(request: &FHIRRequest) -> Result<(), OperationOutcomeError>
 /// parameters evaluated on the resource itself, as storage would index it.
 /// A parameter that cannot be evaluated this way (one a project defines, a
 /// chain) fails closed: the resource is not in scope.
-pub async fn resource_in_scope(release: Release, filter: &AnyOf, resource: &Resource) -> bool {
+pub async fn resource_in_scope(release: FHIRRelease, filter: &AnyOf, resource: &Resource) -> bool {
     match satisfies(release, resource, filter).await {
         Ok(reached) => reached,
         Err(error) => {

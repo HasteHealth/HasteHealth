@@ -12,7 +12,7 @@ use haste_fhir_model::r4::generated::{
     resources::{Bundle, CompartmentDefinition, Resource},
     terminology::{BoundCode, BundleType, CompartmentType, IssueType},
 };
-use haste_fhir_model::{AnyResourceType, Release};
+use haste_fhir_model::{AnyResourceType, FHIRRelease};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_search::{indexing_conversion, memory::R4_SEARCH_PARAMETERS_INDEX};
 use haste_fhirpath::FPEngine;
@@ -106,7 +106,7 @@ pub fn patient_compartment_parameters(
 /// a resource one of its compartment parameters, evaluated as indexing does,
 /// points at `Patient/{patient_id}`.
 pub async fn in_patient_compartment(
-    release: Release,
+    release: FHIRRelease,
     resource: &Resource,
     patient_id: &str,
 ) -> bool {
