@@ -1,6 +1,7 @@
 use derivative::Derivative;
+use haste_fhir_model::AnyResourceType;
 use haste_fhir_model::r4::generated::resources::{
-    Bundle, CapabilityStatement, Parameters, Resource, ResourceType,
+    Bundle, CapabilityStatement, Parameters, Resource,
 };
 use haste_jwt::VersionId;
 use json_patch::Patch;
@@ -11,7 +12,7 @@ use crate::url::ParsedParameters;
 #[derive(Derivative, Clone)]
 #[derivative(Debug)]
 pub struct FHIRCreateRequest {
-    pub resource_type: ResourceType,
+    pub resource_type: AnyResourceType,
     #[derivative(Debug(format_with = "crate::redact"))]
     pub resource: Resource,
 }
@@ -19,7 +20,7 @@ pub struct FHIRCreateRequest {
 #[derive(Derivative, Clone)]
 #[derivative(Debug)]
 pub struct FHIRReadRequest {
-    pub resource_type: ResourceType,
+    pub resource_type: AnyResourceType,
     #[derivative(Debug(format_with = "crate::redact"))]
     pub id: String,
 }
@@ -27,7 +28,7 @@ pub struct FHIRReadRequest {
 #[derive(Derivative, Clone)]
 #[derivative(Debug)]
 pub struct FHIRVersionReadRequest {
-    pub resource_type: ResourceType,
+    pub resource_type: AnyResourceType,
     #[derivative(Debug(format_with = "crate::redact"))]
     pub id: String,
     #[derivative(Debug(format_with = "crate::redact"))]
@@ -37,7 +38,7 @@ pub struct FHIRVersionReadRequest {
 #[derive(Derivative, Clone)]
 #[derivative(Debug)]
 pub struct FHIRUpdateInstanceRequest {
-    pub resource_type: ResourceType,
+    pub resource_type: AnyResourceType,
     #[derivative(Debug(format_with = "crate::redact"))]
     pub id: String,
     #[derivative(Debug(format_with = "crate::redact"))]
@@ -47,7 +48,7 @@ pub struct FHIRUpdateInstanceRequest {
 #[derive(Derivative, Clone)]
 #[derivative(Debug)]
 pub struct FHIRConditionalUpdateRequest {
-    pub resource_type: ResourceType,
+    pub resource_type: AnyResourceType,
     pub parameters: ParsedParameters,
     #[derivative(Debug(format_with = "crate::redact"))]
     pub resource: Resource,
@@ -56,7 +57,7 @@ pub struct FHIRConditionalUpdateRequest {
 #[derive(Derivative, Clone)]
 #[derivative(Debug)]
 pub struct FHIRPatchRequest {
-    pub resource_type: ResourceType,
+    pub resource_type: AnyResourceType,
     #[derivative(Debug(format_with = "crate::redact"))]
     pub id: String,
     #[derivative(Debug(format_with = "crate::redact"))]
@@ -66,7 +67,7 @@ pub struct FHIRPatchRequest {
 #[derive(Derivative, Clone)]
 #[derivative(Debug)]
 pub struct FHIRHistoryInstanceRequest {
-    pub resource_type: ResourceType,
+    pub resource_type: AnyResourceType,
     #[derivative(Debug(format_with = "crate::redact"))]
     pub id: String,
     pub parameters: ParsedParameters,
@@ -75,7 +76,7 @@ pub struct FHIRHistoryInstanceRequest {
 #[derive(Derivative, Clone)]
 #[derivative(Debug)]
 pub struct FHIRHistoryTypeRequest {
-    pub resource_type: ResourceType,
+    pub resource_type: AnyResourceType,
     pub parameters: ParsedParameters,
 }
 
@@ -88,7 +89,7 @@ pub struct FHIRHistorySystemRequest {
 #[derive(Derivative, Clone)]
 #[derivative(Debug)]
 pub struct FHIRDeleteInstanceRequest {
-    pub resource_type: ResourceType,
+    pub resource_type: AnyResourceType,
     #[derivative(Debug(format_with = "crate::redact"))]
     pub id: String,
 }
@@ -96,7 +97,7 @@ pub struct FHIRDeleteInstanceRequest {
 #[derive(Derivative, Clone)]
 #[derivative(Debug)]
 pub struct FHIRDeleteTypeRequest {
-    pub resource_type: ResourceType,
+    pub resource_type: AnyResourceType,
     pub parameters: ParsedParameters,
 }
 
@@ -109,7 +110,7 @@ pub struct FHIRDeleteSystemRequest {
 #[derive(Derivative, Clone)]
 #[derivative(Debug)]
 pub struct FHIRSearchTypeRequest {
-    pub resource_type: ResourceType,
+    pub resource_type: AnyResourceType,
     pub parameters: ParsedParameters,
 }
 
@@ -144,7 +145,7 @@ impl Operation {
 #[derivative(Debug)]
 pub struct FHIRInvokeInstanceRequest {
     pub operation: Operation,
-    pub resource_type: ResourceType,
+    pub resource_type: AnyResourceType,
     #[derivative(Debug(format_with = "crate::redact"))]
     pub id: String,
     #[derivative(Debug(format_with = "crate::redact"))]
@@ -155,7 +156,7 @@ pub struct FHIRInvokeInstanceRequest {
 #[derivative(Debug)]
 pub struct FHIRInvokeTypeRequest {
     pub operation: Operation,
-    pub resource_type: ResourceType,
+    pub resource_type: AnyResourceType,
     #[derivative(Debug(format_with = "crate::redact"))]
     pub parameters: Parameters,
 }
@@ -236,7 +237,7 @@ pub enum UpdateRequest {
 #[derive(Derivative, Clone)]
 #[derivative(Debug)]
 pub struct CompartmentRequest {
-    pub resource_type: ResourceType,
+    pub resource_type: AnyResourceType,
     #[derivative(Debug(format_with = "crate::redact"))]
     pub id: String,
     pub request: Box<FHIRRequest>,

@@ -1,0 +1,39 @@
+{
+  "resourceType" : "Parameters",
+  "parameter" : [{
+      "name" : "codeableConcept",
+      "valueCodeableConcept" : {
+        "text" : "Display 1"
+      }
+    },
+    {
+      "name" : "issues",
+      "resource" : {
+        "resourceType" : "OperationOutcome",
+        "issue" : [{
+            "extension" : [{
+                "$optional$" : "!tx.fhir.org",
+                "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-message-id",
+                "valueString" : "TX_GENERAL_CC_ERROR_MESSAGE"
+              }],
+            "severity" : "error",
+            "code" : "code-invalid",
+            "details" : {
+              "coding" : [{
+                  "system" : "http://hl7.org/fhir/tools/CodeSystem/tx-issue-type",
+                  "code" : "not-in-vs"
+                }],
+              "text" : "$external:1:http://hl7.org/fhir/test/ValueSet/simple-all|5.0.0$"
+            }
+          }]
+      }
+    },
+    {
+      "name" : "message",
+      "valueString" : "$external:1:http://hl7.org/fhir/test/ValueSet/simple-all|5.0.0$"
+    },
+    {
+      "name" : "result",
+      "valueBoolean" : false
+    }]
+}

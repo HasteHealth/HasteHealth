@@ -8,7 +8,9 @@ use haste_fhir_client::{
     request::SearchRequest,
     url::{Parameter, ParsedParameter},
 };
-use haste_fhir_model::r4::generated::{resources::ResourceType, terminology::IssueType};
+use haste_fhir_model::AnyResourceType;
+use haste_fhir_model::r4::generated::resources::ResourceType;
+use haste_fhir_model::r4::generated::terminology::IssueType;
 use haste_fhir_operation_error::{OperationOutcomeError, derive::OperationOutcomeError};
 
 #[derive(OperationOutcomeError, Debug)]
@@ -136,7 +138,7 @@ pub(crate) fn parse_u64(parameter: &Parameter) -> Result<u64, OperationOutcomeEr
 /// Returns an error for a value that is not a resource type.
 pub(crate) fn type_filter(
     request: &SearchRequest,
-) -> Result<Option<Vec<ResourceType>>, QueryBuildError> {
+) -> Result<Option<Vec<AnyResourceType>>, QueryBuildError> {
     let SearchRequest::System(request) = request else {
         return Ok(None);
     };
@@ -151,6 +153,7 @@ pub(crate) fn type_filter(
         .filter(|value| !value.is_empty())
         .map(|value| {
             ResourceType::try_from(value.as_str())
+                .map(AnyResourceType::from)
                 .map_err(|_| QueryBuildError::InvalidParameterValue(format!("_type={value}")))
         })
         .collect::<Result<Vec<_>, _>>()
@@ -175,7 +178,7 @@ mod tests {
     fn type_filter_reads_the_named_types() {
         assert_eq!(
             type_filter(&system("_type=Patient,Observation")).expect("valid"),
-            Some(vec![ResourceType::Patient, ResourceType::Observation])
+            Some(vec![AnyResourceType::Patient, AnyResourceType::Observation])
         );
         assert_eq!(type_filter(&system("_tag=x")).expect("valid"), None);
     }
@@ -188,7 +191,7 @@ mod tests {
     #[test]
     fn type_filter_ignores_a_type_level_search() {
         let request = SearchRequest::Type(FHIRSearchTypeRequest {
-            resource_type: ResourceType::Patient,
+            resource_type: AnyResourceType::Patient,
             parameters: ParsedParameters::try_from("_type=Observation").expect("query parses"),
         });
         assert_eq!(type_filter(&request).expect("valid"), None);

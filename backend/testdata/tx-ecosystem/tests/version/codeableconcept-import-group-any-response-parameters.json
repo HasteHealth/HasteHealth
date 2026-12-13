@@ -1,0 +1,90 @@
+{
+  "resourceType": "Parameters",
+  "parameter": [
+    {
+      "name": "codeableConcept",
+      "valueCodeableConcept": {
+        "coding": [
+          {
+            "$optional-properties$": [
+              "version"
+            ],
+            "system": "http://hl7.org/fhir/test/CodeSystem/version",
+            "code": "code3",
+            "version": "1.2.0"
+          }
+        ]
+      }
+    },
+    {
+      "$optional$": true,
+      "name": "display",
+      "valueString": "Display 3 (1.2)"
+    },
+    {
+      "name": "issues",
+      "resource": {
+        "resourceType": "OperationOutcome",
+        "issue": [
+          {
+            "extension": [
+              {
+                "$optional$": "!tx.fhir.org",
+                "url": "http://hl7.org/fhir/StructureDefinition/operationoutcome-message-id",
+                "valueString": "TX_GENERAL_CC_ERROR_MESSAGE"
+              }
+            ],
+            "severity": "error",
+            "code": "code-invalid",
+            "details": {
+              "coding": [
+                {
+                  "system": "http://hl7.org/fhir/tools/CodeSystem/tx-issue-type",
+                  "code": "not-in-vs"
+                }
+              ],
+              "text": "$external:1:http://hl7.org/fhir/test/ValueSet/version-import-group-any$"
+            }
+          },
+          {
+            "$optional-properties$": [
+              "location"
+            ],
+            "extension": [
+              {
+                "$optional$": "!tx.fhir.org",
+                "url": "http://hl7.org/fhir/StructureDefinition/operationoutcome-message-id",
+                "valueString": "None_of_the_provided_codes_are_in_the_value_set_one"
+              }
+            ],
+            "severity": "information",
+            "code": "code-invalid",
+            "details": {
+              "coding": [
+                {
+                  "system": "http://hl7.org/fhir/tools/CodeSystem/tx-issue-type",
+                  "code": "this-code-not-in-vs"
+                }
+              ],
+              "text": "$external:2:http://hl7.org/fhir/test/CodeSystem/version#code3|http://hl7.org/fhir/test/ValueSet/version-import-group-any$"
+            },
+            "location": [
+              "CodeableConcept.coding[0].code"
+            ],
+            "expression": [
+              "CodeableConcept.coding[0].code"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "message",
+      "valueString": "$external:1:http://hl7.org/fhir/test/ValueSet/version-import-group-any$"
+    },
+    {
+      "name": "result",
+      "valueBoolean": false
+    }
+  ]
+}

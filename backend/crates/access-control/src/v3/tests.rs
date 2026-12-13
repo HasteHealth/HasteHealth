@@ -13,12 +13,12 @@ use haste_fhir_client::{
     },
     url::ParsedParameters,
 };
+use haste_fhir_model::AnyResourceType;
 use haste_fhir_model::r4::generated::{
     resources::{
         AccessPolicyV3, AccessPolicyV3Attribute, AccessPolicyV3Manifest,
         AccessPolicyV3ManifestAttribute, AccessPolicyV3Rule, AccessPolicyV3RuleCondition,
         AccessPolicyV3RuleObligation, AccessPolicyV3RuleTarget, CareTeam, Observation, Resource,
-        ResourceType,
     },
     terminology::{
         Accesspolicyv3attributescope, Accesspolicyv3combining, Accesspolicyv3obligation,
@@ -105,7 +105,7 @@ fn broken() -> AccessPolicyV3 {
     )
 }
 
-fn read(resource_type: ResourceType) -> RequestReflection {
+fn read(resource_type: AnyResourceType) -> RequestReflection {
     RequestReflection::from(FHIRRequest::Read(FHIRReadRequest {
         resource_type,
         id: "1".to_string(),
@@ -114,7 +114,7 @@ fn read(resource_type: ResourceType) -> RequestReflection {
 
 fn create_observation() -> RequestReflection {
     RequestReflection::from(FHIRRequest::Create(FHIRCreateRequest {
-        resource_type: ResourceType::Observation,
+        resource_type: AnyResourceType::Observation,
         resource: Resource::Observation(Observation::default()),
     }))
 }
@@ -182,7 +182,7 @@ async fn a_policy_tells_a_search_across_every_type_from_a_search_of_one() {
     )));
     let observations = RequestReflection::from(FHIRRequest::Search(SearchRequest::Type(
         FHIRSearchTypeRequest {
-            resource_type: ResourceType::Observation,
+            resource_type: AnyResourceType::Observation,
             parameters: ParsedParameters::new(vec![]),
         },
     )));
@@ -223,7 +223,7 @@ async fn a_policy_combining_permit_overrides_does_not_change_the_set() {
 #[tokio::test]
 async fn a_guardrail_does_not_deny_what_it_does_not_target() {
     let (decision, _) = decide(
-        &read(ResourceType::Observation),
+        &read(AnyResourceType::Observation),
         &[permissive(), guardrail()],
     )
     .await;
@@ -232,13 +232,17 @@ async fn a_guardrail_does_not_deny_what_it_does_not_target() {
 
 #[tokio::test]
 async fn a_broken_policy_denies_the_requests_its_rule_reaches() {
-    let (decision, _) = decide(&read(ResourceType::Observation), &[permissive(), broken()]).await;
+    let (decision, _) = decide(
+        &read(AnyResourceType::Observation),
+        &[permissive(), broken()],
+    )
+    .await;
     assert_eq!(decision, Decision::Indeterminate);
 }
 
 #[tokio::test]
 async fn a_broken_policy_leaves_other_requests_to_the_other_policies() {
-    let (decision, _) = decide(&read(ResourceType::Patient), &[broken(), permissive()]).await;
+    let (decision, _) = decide(&read(AnyResourceType::Patient), &[broken(), permissive()]).await;
     assert_eq!(decision, Decision::Permit);
 }
 
@@ -250,7 +254,7 @@ async fn the_policies_after_a_broken_one_are_still_evaluated() {
 
 #[tokio::test]
 async fn no_applicable_rule_is_not_applicable() {
-    let request = read(ResourceType::Practitioner);
+    let request = read(AnyResourceType::Practitioner);
 
     assert_eq!(
         decide(&request, &[permissive(), guardrail()]).await.0,
@@ -284,8 +288,11 @@ async fn a_permit_carries_the_obligations_of_every_permitting_policy() {
         )],
     );
 
-    let (decision, obligations) =
-        decide(&read(ResourceType::Patient), &[capped, other, capped_more]).await;
+    let (decision, obligations) = decide(
+        &read(AnyResourceType::Patient),
+        &[capped, other, capped_more],
+    )
+    .await;
     assert_eq!(decision, Decision::Permit);
     assert_eq!(obligations, vec!["50".to_string(), "10".to_string()]);
 }
@@ -358,7 +365,7 @@ async fn a_principal_attribute_is_a_list_by_either_name() {
         vec![care_team("ct-1"), care_team("ct-2")],
     )]);
 
-    let (decision, _) = decide_as(&principal, &read(ResourceType::Patient), &[policy]).await;
+    let (decision, _) = decide_as(&principal, &read(AnyResourceType::Patient), &[policy]).await;
     assert_eq!(decision, Decision::Permit);
 }
 
@@ -382,13 +389,14 @@ async fn an_attribute_without_a_value_makes_the_rules_reading_it_indeterminate()
     // Not an empty list: the rule cannot tell.
     let (decision, _) = decide_as(
         &principal,
-        &read(ResourceType::Patient),
+        &read(AnyResourceType::Patient),
         std::slice::from_ref(&reads_it),
     )
     .await;
     assert_eq!(decision, Decision::Indeterminate);
     // A rule that does not read it still decides.
-    let (decision, _) = decide_as(&principal, &read(ResourceType::Observation), &[reads_it]).await;
+    let (decision, _) =
+        decide_as(&principal, &read(AnyResourceType::Observation), &[reads_it]).await;
     assert_eq!(decision, Decision::Permit);
 }
 
@@ -407,7 +415,7 @@ async fn a_deny_reading_an_attribute_without_a_value_still_denies() {
 
     let (decision, _) = decide_as(
         &principal_with(&[]),
-        &read(ResourceType::Observation),
+        &read(AnyResourceType::Observation),
         &[permissive(), blocked],
     )
     .await;
@@ -441,8 +449,12 @@ async fn each_policy_sees_its_own_attributes() {
         (&denies, "teams", vec![]),
     ]);
 
-    let (decision, _) =
-        decide_as(&principal, &read(ResourceType::Patient), &[permits, denies]).await;
+    let (decision, _) = decide_as(
+        &principal,
+        &read(AnyResourceType::Patient),
+        &[permits, denies],
+    )
+    .await;
     assert_eq!(decision, Decision::Permit);
 }
 
@@ -489,7 +501,7 @@ async fn a_condition_reads_the_request_attributes_looked_up() {
         ),
         &["target"],
     );
-    let request = read(ResourceType::CareTeam);
+    let request = read(AnyResourceType::CareTeam);
 
     let mut found = AttributeValues::default();
     found.insert(&policy, "target", Arc::new(vec![care_team("ct-1")]));
@@ -519,7 +531,12 @@ async fn each_policy_sees_its_own_request_attributes() {
     let mut found = AttributeValues::default();
     found.insert(&looked_up, "target", Arc::new(vec![care_team("ct-1")]));
 
-    let decision = decide_with(&found, &read(ResourceType::CareTeam), &[looked_up, missed]).await;
+    let decision = decide_with(
+        &found,
+        &read(AnyResourceType::CareTeam),
+        &[looked_up, missed],
+    )
+    .await;
     assert_eq!(decision, Decision::Indeterminate);
 }
 
@@ -558,7 +575,7 @@ async fn an_explained_evaluation_says_what_each_rule_decided_and_why() {
         ],
     );
 
-    let request = read(ResourceType::Patient);
+    let request = read(AnyResourceType::Patient);
     let principal = Principal::default();
     let request_attributes = AttributeValues::default();
     let environment = Environment {
@@ -621,7 +638,7 @@ async fn an_explained_evaluation_names_the_attributes_without_a_value() {
         policy("p", vec![rule("permit", "%careTeams.exists()")]),
         &["careTeams"],
     );
-    let request = read(ResourceType::Patient);
+    let request = read(AnyResourceType::Patient);
     let principal = Principal::default();
     let request_attributes = AttributeValues::default();
     let environment = Environment {

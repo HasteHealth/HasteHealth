@@ -26,12 +26,14 @@ use haste_fhir_generated_ops::generated::{
     HasteHealthImplementationguideInstall as Install,
     HasteHealthImplementationguideUninstall as Uninstall,
 };
+use haste_fhir_model::AnyResourceType;
+use haste_fhir_model::r4::generated::resources::ResourceType;
 use haste_fhir_model::r4::generated::{
     resources::{
         Bundle, BundleEntry, BundleEntryRequest, ImplementationGuide,
         ImplementationGuideDefinition, ImplementationGuideDefinitionResource,
         ImplementationGuideDefinitionResourceExampleTypeChoice, ImplementationGuideDependsOn,
-        OperationOutcome, OperationOutcomeIssue, Resource, ResourceType,
+        OperationOutcome, OperationOutcomeIssue, Resource,
     },
     terminology::{
         BoundCode, BundleType, FHIRVersion, HttpVerb, IssueSeverity, IssueType, PublicationStatus,
@@ -61,33 +63,33 @@ pub const PACKAGE_TAG_SYSTEM: &str = "https://haste.health/fhir/CodeSystem/fhir-
 /// The conformance resource types installed from a package. HAPI's default
 /// set, without Subscription: an installed Subscription would start sending
 /// notifications.
-const INSTALL_TYPES: [ResourceType; 6] = [
-    ResourceType::StructureDefinition,
-    ResourceType::ValueSet,
-    ResourceType::CodeSystem,
-    ResourceType::SearchParameter,
-    ResourceType::ConceptMap,
-    ResourceType::NamingSystem,
+const INSTALL_TYPES: [AnyResourceType; 6] = [
+    AnyResourceType::StructureDefinition,
+    AnyResourceType::ValueSet,
+    AnyResourceType::CodeSystem,
+    AnyResourceType::SearchParameter,
+    AnyResourceType::ConceptMap,
+    AnyResourceType::NamingSystem,
 ];
 
 /// Example resource types never installed, as they would change what the
 /// server does rather than add data: custom operations, subscriptions,
 /// search parameters, and Haste Health's own administrative types.
-const EXAMPLE_SKIP_TYPES: [ResourceType; 14] = [
-    ResourceType::OperationDefinition,
-    ResourceType::Subscription,
-    ResourceType::SearchParameter,
-    ResourceType::ImplementationGuide,
-    ResourceType::AccessPolicyV2,
-    ResourceType::AccessPolicyV2Assignment,
-    ResourceType::AccessPolicyV3,
-    ResourceType::AccessPolicyV3Assignment,
-    ResourceType::ClientApplication,
-    ResourceType::DeidentificationPolicy,
-    ResourceType::IdentityProvider,
-    ResourceType::Membership,
-    ResourceType::Project,
-    ResourceType::User,
+const EXAMPLE_SKIP_TYPES: [AnyResourceType; 14] = [
+    AnyResourceType::OperationDefinition,
+    AnyResourceType::Subscription,
+    AnyResourceType::SearchParameter,
+    AnyResourceType::ImplementationGuide,
+    AnyResourceType::AccessPolicyV2,
+    AnyResourceType::AccessPolicyV2Assignment,
+    AnyResourceType::AccessPolicyV3,
+    AnyResourceType::AccessPolicyV3Assignment,
+    AnyResourceType::ClientApplication,
+    AnyResourceType::DeidentificationPolicy,
+    AnyResourceType::IdentityProvider,
+    AnyResourceType::Membership,
+    AnyResourceType::Project,
+    AnyResourceType::User,
 ];
 
 /// The most warnings one response lists; the rest are counted.
@@ -226,7 +228,7 @@ fn entry(method: BoundCode<HttpVerb>, key: &Key, resource: Option<Resource>) -> 
 }
 
 /// A resource in the project: its type and id.
-type Key = (ResourceType, String);
+type Key = (AnyResourceType, String);
 
 /// The resources a package record lists in `definition.resource`.
 fn record_resources(record: &ImplementationGuide) -> Vec<Key> {
@@ -237,7 +239,10 @@ fn record_resources(record: &ImplementationGuide) -> Vec<Key> {
         .filter_map(|resource| resource.reference.reference.as_ref()?.value.as_deref())
         .filter_map(|reference| {
             let (resource_type, id) = reference.split_once('/')?;
-            Some((ResourceType::try_from(resource_type).ok()?, id.to_string()))
+            Some((
+                ResourceType::try_from(resource_type).ok()?.into(),
+                id.to_string(),
+            ))
         })
         .collect()
 }
@@ -255,7 +260,7 @@ async fn installed_record<B: Backend>(
         .read_latest(
             tenant,
             project,
-            &ResourceType::ImplementationGuide,
+            &AnyResourceType::ImplementationGuide,
             &ResourceId::new(record_id(name)),
         )
         .await?;
@@ -292,7 +297,10 @@ async fn read_existing<B: Backend>(
             .await?
         {
             if let Some(id) = resource.id().clone() {
-                existing.insert((resource.resource_type(), id), resource);
+                existing.insert(
+                    (AnyResourceType::from(resource.resource_type()), id),
+                    resource,
+                );
             }
         }
     }
@@ -818,7 +826,7 @@ fn package_writes(
         let Some(resource) = parse_file(&file, example, &label, &mut retargeted, report) else {
             continue;
         };
-        let resource_type = resource.resource_type();
+        let resource_type = AnyResourceType::from(resource.resource_type());
         if let Resource::ImplementationGuide(guide) = resource {
             own_guide.get_or_insert(guide);
             continue;
@@ -908,11 +916,14 @@ fn parse_file(
         }
     };
     // Not a resource (an index, say), or a type from another FHIR version.
-    let resource_type = ResourceType::try_from(head.resource_type?.as_str()).ok()?;
+    let resource_type: AnyResourceType = ResourceType::try_from(head.resource_type?.as_str())
+        .ok()?
+        .into();
     let wanted = if example {
         !EXAMPLE_SKIP_TYPES.contains(&resource_type)
     } else {
-        INSTALL_TYPES.contains(&resource_type) || resource_type == ResourceType::ImplementationGuide
+        INSTALL_TYPES.contains(&resource_type)
+            || resource_type == AnyResourceType::ImplementationGuide
     };
     if !wanted {
         return None;
@@ -920,7 +931,7 @@ fn parse_file(
 
     let foreign_version = match &head.fhir_version {
         Some(serde_json::Value::String(version))
-            if resource_type == ResourceType::StructureDefinition
+            if resource_type == AnyResourceType::StructureDefinition
                 && BoundCode::<FHIRVersion>::new(version).is_none() =>
         {
             Some(version.clone())
@@ -943,7 +954,7 @@ fn parse_file(
         }
         // A package's own ImplementationGuide only seeds its record, which
         // is made from package.json when it cannot be read.
-        Err(_) if resource_type == ResourceType::ImplementationGuide => None,
+        Err(_) if resource_type == AnyResourceType::ImplementationGuide => None,
         Err(error) => {
             unreadable(report, &error);
             None
@@ -1304,7 +1315,10 @@ async fn install<B: Backend>(
         }
 
         let record = package_record(manifest, own_guide, &written, &canonicals);
-        let record_key = (ResourceType::ImplementationGuide, record_id(&manifest.name));
+        let record_key = (
+            AnyResourceType::ImplementationGuide,
+            record_id(&manifest.name),
+        );
         entries.push(entry(
             HttpVerb::put(),
             &record_key,
@@ -1435,7 +1449,7 @@ async fn uninstall<B: Backend>(
     let deleted = entries.len();
     entries.push(entry(
         HttpVerb::delete(),
-        &(ResourceType::ImplementationGuide, record_id(name)),
+        &(AnyResourceType::ImplementationGuide, record_id(name)),
         None,
     ));
 

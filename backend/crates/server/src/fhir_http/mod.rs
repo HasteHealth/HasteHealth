@@ -10,9 +10,8 @@ use haste_fhir_client::request::{
     OperationParseError, SearchRequest, UpdateRequest,
 };
 use haste_fhir_client::url::{ParseError, ParsedParameters};
-use haste_fhir_model::r4::generated::resources::{
-    Bundle, Parameters, Resource, ResourceType, ResourceTypeError,
-};
+use haste_fhir_model::AnyResourceType;
+use haste_fhir_model::r4::generated::resources::{Bundle, Parameters, Resource, ResourceTypeError};
 use haste_fhir_model::r4::generated::terminology::BundleType;
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_operation_error::derive::OperationOutcomeError;
@@ -80,24 +79,26 @@ pub enum FHIRRequestParsingError {
     InvalidQueryParameters(#[from] ParseError),
 }
 
-/// The resource type a URL names. The project's FHIR version has to define
-/// it: `ResourceType` has the types of every version.
+/// The resource type a URL names, which the project's FHIR version has to
+/// define: `AnyResourceType` has the types of every version.
 fn resource_type(
     fhir_version: &SupportedFHIRVersions,
     name: &str,
-) -> Result<ResourceType, ResourceTypeError> {
-    ResourceType::parse(fhir_version.release(), name)
+) -> Result<AnyResourceType, ResourceTypeError> {
+    AnyResourceType::parse(fhir_version.release(), name)
 }
 
+/// The resource a request carries, read as `resource_type` of the project's
+/// FHIR version.
 fn get_resource(
-    resource_type: &ResourceType,
+    fhir_version: &SupportedFHIRVersions,
+    resource_type: AnyResourceType,
     req: HTTPRequest,
 ) -> Result<Resource, FHIRRequestParsingError> {
-    let resource = match req.body {
+    Ok(match req.body {
         HTTPBody::Resource(resource) => resource,
-        HTTPBody::Bytes(body) => resource_type.deserialize(&body)?,
-    };
-    Ok(resource)
+        HTTPBody::Bytes(body) => fhir_version.release().parse(resource_type, &body)?,
+    })
 }
 
 fn get_parameters(req: HTTPRequest) -> Result<Parameters, FHIRRequestParsingError> {
@@ -189,7 +190,7 @@ fn parse_request_1_non_empty(
                 ))),
                 _ => {
                     let resource_type = resource_type(fhir_version, &url_chunks[0])?;
-                    let resource = get_resource(&resource_type, req)?;
+                    let resource = get_resource(fhir_version, resource_type, req)?;
                     // Handle create request
                     Ok(FHIRRequest::Create(FHIRCreateRequest {
                         resource_type,
@@ -201,7 +202,7 @@ fn parse_request_1_non_empty(
         Method::PUT => {
             let resource_type = resource_type(fhir_version, &url_chunks[0])?;
             let parameters = parse_query(req.query)?;
-            let resource = get_resource(&resource_type, req)?;
+            let resource = get_resource(fhir_version, resource_type, req)?;
             Ok(FHIRRequest::Update(UpdateRequest::Conditional(
                 FHIRConditionalUpdateRequest {
                     parameters,
@@ -354,7 +355,7 @@ fn parse_request_2(
         }
         Method::PUT => {
             let resource_type = resource_type(fhir_version, &url_chunks[0])?;
-            let resource = get_resource(&resource_type, req)?;
+            let resource = get_resource(fhir_version, resource_type, req)?;
             Ok(FHIRRequest::Update(UpdateRequest::Instance(
                 FHIRUpdateInstanceRequest {
                     resource_type,
@@ -554,11 +555,11 @@ mod tests {
         }
     }
 
-    /// `ResourceType` has R5's types too. An R4 project's URLs name R4's, and
+    /// `AnyResourceType` has R5's types too. An R4 project's URLs name R4's, and
     /// one of R5's is refused as a name that is no resource type at all is.
     #[test]
     fn a_resource_type_the_projects_version_lacks_is_no_resource_type() {
-        assert!(ResourceType::try_from("DeviceAssociation").is_ok());
+        assert!(AnyResourceType::try_from("DeviceAssociation").is_ok());
 
         for path in [
             &["DeviceAssociation"][..],

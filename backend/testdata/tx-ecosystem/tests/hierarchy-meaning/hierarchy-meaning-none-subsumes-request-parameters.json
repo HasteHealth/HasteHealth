@@ -1,0 +1,15 @@
+{
+  "resourceType" : "Parameters",
+  "parameter" : [{
+    "name" : "system",
+    "valueUri" : "http://hl7.org/fhir/test/CodeSystem/hierarchy-none"
+  },
+  {
+    "name" : "codeA",
+    "valueCode" : "parent"
+  },
+  {
+    "name" : "codeB",
+    "valueCode" : "child"
+  }]
+}

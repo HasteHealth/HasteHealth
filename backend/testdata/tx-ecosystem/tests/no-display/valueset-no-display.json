@@ -1,0 +1,26 @@
+{
+  "resourceType" : "ValueSet",
+  "id" : "no-display",
+  "url" : "http://hl7.org/fhir/test/ValueSet/no-display",
+  "version" : "1.0.0",
+  "name" : "TestValueSetNoDisplay",
+  "title" : "Test Value Set: codes with no display",
+  "status" : "active",
+  "experimental" : false,
+  "date" : "2026-12-04",
+  "publisher" : "FHIR Project",
+  "compose" : {
+    "include" : [{
+      "system" : "http://hl7.org/fhir/test/CodeSystem/no-display",
+      "concept" : [{
+        "code" : "syn"
+      },
+      {
+        "code" : "syn2"
+      },
+      {
+        "code" : "ok"
+      }]
+    }]
+  }
+}

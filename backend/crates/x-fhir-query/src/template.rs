@@ -13,7 +13,9 @@
 
 use crate::conversion::stringify_meta_value;
 use haste_fhir_client::url::{ParsedParameters, escape};
-use haste_fhir_model::r4::generated::{resources::ResourceType, terminology::IssueType};
+use haste_fhir_model::AnyResourceType;
+use haste_fhir_model::r4::generated::resources::ResourceType;
+use haste_fhir_model::r4::generated::terminology::IssueType;
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhirpath::{Config, FPEngine};
 use haste_reflect::MetaValue;
@@ -204,7 +206,7 @@ impl SearchTemplate {
 /// The resource a read names: its type, when the target names one, and its id.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ReadTarget {
-    pub resource_type: Option<ResourceType>,
+    pub resource_type: Option<AnyResourceType>,
     pub id: String,
 }
 
@@ -221,7 +223,7 @@ impl ReadTarget {
                 let resource_type = ResourceType::try_from(name).map_err(|_| {
                     invalid(&TemplateError::UnknownResourceType(name.to_string()).to_string())
                 })?;
-                (Some(resource_type), id)
+                (Some(AnyResourceType::from(resource_type)), id)
             }
             None => (None, text),
         };
@@ -290,11 +292,12 @@ impl ReadTemplate {
     /// The resource type written before the `/`, when the target starts with
     /// one: `Practitioner` in `Practitioner/{{%id}}`, none in `{{%reference}}`.
     #[must_use]
-    pub fn resource_type(&self) -> Option<ResourceType> {
+    pub fn resource_type(&self) -> Option<AnyResourceType> {
         match self.segments.first() {
             Some(Segment::Text(text)) => text
                 .split_once('/')
-                .and_then(|(name, _)| ResourceType::try_from(name).ok()),
+                .and_then(|(name, _)| ResourceType::try_from(name).ok())
+                .map(AnyResourceType::from),
             _ => None,
         }
     }
@@ -776,7 +779,7 @@ mod tests {
             })
     }
 
-    fn target(resource_type: Option<ResourceType>, id: &str) -> Option<ReadTarget> {
+    fn target(resource_type: Option<AnyResourceType>, id: &str) -> Option<ReadTarget> {
         Some(ReadTarget {
             resource_type,
             id: id.to_string(),
@@ -787,12 +790,12 @@ mod tests {
     async fn a_read_names_a_type_and_an_id_or_an_id_alone() {
         assert_eq!(
             read_target("Practitioner/{{%name.given}}", &["p-1"]).await,
-            Ok(target(Some(ResourceType::Practitioner), "p-1"))
+            Ok(target(Some(AnyResourceType::Practitioner), "p-1"))
         );
         // One expression may give the whole reference.
         assert_eq!(
             read_target(" {{%name.given}} ", &["Practitioner/p-1"]).await,
-            Ok(target(Some(ResourceType::Practitioner), "p-1"))
+            Ok(target(Some(AnyResourceType::Practitioner), "p-1"))
         );
         assert_eq!(
             read_target("{{%name.given}}", &["p.1"]).await,
@@ -800,7 +803,7 @@ mod tests {
         );
         assert_eq!(
             read_target("Patient/example", &[]).await,
-            Ok(target(Some(ResourceType::Patient), "example"))
+            Ok(target(Some(AnyResourceType::Patient), "example"))
         );
     }
 
@@ -856,7 +859,7 @@ mod tests {
 
         let template = ReadTemplate::parse("Patient/{{%a}}{{%b}}").unwrap();
         assert_eq!(template.expressions().collect::<Vec<_>>(), ["%a", "%b"]);
-        assert_eq!(template.resource_type(), Some(ResourceType::Patient));
+        assert_eq!(template.resource_type(), Some(AnyResourceType::Patient));
         assert_eq!(
             ReadTemplate::parse("{{%reference}}")
                 .unwrap()

@@ -481,7 +481,7 @@ where
             }
         },
         resource => {
-            let resource_type = resource.resource_type();
+            let resource_type = resource.resource_type().into();
             fhir_client
                 .create((), resource_type, resource)
                 .await

@@ -33,8 +33,9 @@ use haste_access_control::{
     v3::{AttributeQuery, AttributeValue},
 };
 use haste_fhir_client::request::{FHIRSearchTypeRequest, SearchRequest};
+use haste_fhir_model::AnyResourceType;
 use haste_fhir_model::r4::generated::{
-    resources::{AccessPolicyV3, Resource, ResourceType},
+    resources::{AccessPolicyV3, Resource},
     types::{Meta, Reference},
 };
 use haste_fhir_operation_error::OperationOutcomeError;
@@ -75,7 +76,7 @@ struct PrincipalFacts {
 struct PolicyKey {
     tenant: TenantId,
     project: ProjectId,
-    resource_type: ResourceType,
+    resource_type: AnyResourceType,
     id: String,
 }
 
@@ -131,14 +132,14 @@ pub trait PolicySource: Send + Sync {
         project: &ProjectId,
         fhir_version: &SupportedFHIRVersions,
         principal: &str,
-    ) -> impl Future<Output = Result<Vec<(ResourceType, String)>, OperationOutcomeError>> + Send;
+    ) -> impl Future<Output = Result<Vec<(AnyResourceType, String)>, OperationOutcomeError>> + Send;
 
     /// The current version of each of `keys` that exists and is not deleted.
     fn read_current(
         &self,
         tenant: &TenantId,
         project: &ProjectId,
-        keys: &[(ResourceType, ResourceId)],
+        keys: &[(AnyResourceType, ResourceId)],
     ) -> impl Future<Output = Result<Vec<Resource>, OperationOutcomeError>> + Send;
 }
 
@@ -156,9 +157,9 @@ impl<Repo, Search: SearchEngine> Store<Repo, Search> {
         tenant: &TenantId,
         project: &ProjectId,
         fhir_version: &SupportedFHIRVersions,
-        resource_type: ResourceType,
+        resource_type: AnyResourceType,
         principal: &str,
-    ) -> Result<Vec<(ResourceType, String)>, OperationOutcomeError> {
+    ) -> Result<Vec<(AnyResourceType, String)>, OperationOutcomeError> {
         let request = SearchRequest::Type(FHIRSearchTypeRequest {
             resource_type,
             parameters: vec![
@@ -190,14 +191,14 @@ impl<Repo: Repository + Send + Sync, Search: SearchEngine + Send + Sync> PolicyS
         project: &ProjectId,
         fhir_version: &SupportedFHIRVersions,
         principal: &str,
-    ) -> Result<Vec<(ResourceType, String)>, OperationOutcomeError> {
+    ) -> Result<Vec<(AnyResourceType, String)>, OperationOutcomeError> {
         let search = |resource_type| {
             self.search_linked(tenant, project, fhir_version, resource_type, principal)
         };
         let (v2_assignments, v3_assignments, v2_policies) = tokio::try_join!(
-            search(ResourceType::AccessPolicyV2Assignment),
-            search(ResourceType::AccessPolicyV3Assignment),
-            search(ResourceType::AccessPolicyV2),
+            search(AnyResourceType::AccessPolicyV2Assignment),
+            search(AnyResourceType::AccessPolicyV3Assignment),
+            search(AnyResourceType::AccessPolicyV2),
         )?;
 
         Ok(v2_assignments
@@ -211,7 +212,7 @@ impl<Repo: Repository + Send + Sync, Search: SearchEngine + Send + Sync> PolicyS
         &self,
         tenant: &TenantId,
         project: &ProjectId,
-        keys: &[(ResourceType, ResourceId)],
+        keys: &[(AnyResourceType, ResourceId)],
     ) -> Result<Vec<Resource>, OperationOutcomeError> {
         self.repo.read_latest_many(tenant, project, keys).await
     }
@@ -413,7 +414,7 @@ async fn principal_facts<Source: PolicySource>(
     fhir_version: &SupportedFHIRVersions,
     principal: &str,
 ) -> Result<PrincipalFacts, OperationOutcomeError> {
-    let policy_key = |resource_type: ResourceType, id: &str| PolicyKey {
+    let policy_key = |resource_type: AnyResourceType, id: &str| PolicyKey {
         tenant: tenant.clone(),
         project: project.clone(),
         resource_type,
@@ -427,11 +428,12 @@ async fn principal_facts<Source: PolicySource>(
         .await?
     {
         match resource_type {
-            ResourceType::AccessPolicyV2Assignment | ResourceType::AccessPolicyV3Assignment => {
+            AnyResourceType::AccessPolicyV2Assignment
+            | AnyResourceType::AccessPolicyV3Assignment => {
                 assignments.push((resource_type, ResourceId::new(id)));
             }
             // The deprecated `AccessPolicyV2.target.link`, as the index has it.
-            ResourceType::AccessPolicyV2 => policies.push(policy_key(resource_type, &id)),
+            AnyResourceType::AccessPolicyV2 => policies.push(policy_key(resource_type, &id)),
             _ => {}
         }
     }
@@ -443,7 +445,7 @@ async fn principal_facts<Source: PolicySource>(
     keys.extend(
         principal
             .strip_prefix("Membership/")
-            .map(|id| (ResourceType::Membership, ResourceId::new(id.to_string()))),
+            .map(|id| (AnyResourceType::Membership, ResourceId::new(id.to_string()))),
     );
     let stored = if keys.is_empty() {
         Vec::new()
@@ -465,12 +467,12 @@ async fn principal_facts<Source: PolicySource>(
             Resource::AccessPolicyV2Assignment(assignment) => (
                 &assignment.link,
                 &assignment.accessPolicy,
-                ResourceType::AccessPolicyV2,
+                AnyResourceType::AccessPolicyV2,
             ),
             Resource::AccessPolicyV3Assignment(assignment) => (
                 &assignment.link,
                 &assignment.accessPolicy,
-                ResourceType::AccessPolicyV3,
+                AnyResourceType::AccessPolicyV3,
             ),
             _ => continue,
         };
@@ -508,7 +510,7 @@ fn cached_policy(
     tenant: &TenantId,
     project: &ProjectId,
     resource: Resource,
-) -> Option<((ResourceType, String), CachedPolicy)> {
+) -> Option<((AnyResourceType, String), CachedPolicy)> {
     match resource {
         Resource::AccessPolicyV2(policy) => {
             let id = policy.id.clone()?;
@@ -527,13 +529,13 @@ fn cached_policy(
                     CachedPolicy::Absent
                 }
             };
-            Some(((ResourceType::AccessPolicyV2, id), loaded))
+            Some(((AnyResourceType::AccessPolicyV2, id), loaded))
         }
         Resource::AccessPolicyV3(policy) => {
             let id = policy.id.clone()?;
             let version_id = version_id(policy.meta.as_deref());
             Some((
-                (ResourceType::AccessPolicyV3, id),
+                (AnyResourceType::AccessPolicyV3, id),
                 CachedPolicy::V3(version_id, Arc::new(policy)),
             ))
         }
@@ -574,9 +576,9 @@ mod tests {
     #[derive(Default)]
     struct FakeSource {
         /// What the index finds, by principal.
-        linked: Mutex<HashMap<String, Vec<(ResourceType, String)>>>,
+        linked: Mutex<HashMap<String, Vec<(AnyResourceType, String)>>>,
         /// What is stored now, by type and id.
-        stored: Mutex<HashMap<(ResourceType, String), Resource>>,
+        stored: Mutex<HashMap<(AnyResourceType, String), Resource>>,
         /// Index lookups that fail before one succeeds.
         failures: AtomicUsize,
         finds: AtomicUsize,
@@ -584,7 +586,7 @@ mod tests {
     }
 
     impl FakeSource {
-        fn index(&self, principal: &str, resource_type: ResourceType, id: &str) {
+        fn index(&self, principal: &str, resource_type: AnyResourceType, id: &str) {
             self.linked
                 .lock()
                 .unwrap()
@@ -594,11 +596,14 @@ mod tests {
         }
 
         fn store(&self, resource: Resource) {
-            let key = (resource.resource_type(), resource.id().clone().unwrap());
+            let key = (
+                AnyResourceType::from(resource.resource_type()),
+                resource.id().clone().unwrap(),
+            );
             self.stored.lock().unwrap().insert(key, resource);
         }
 
-        fn delete(&self, resource_type: ResourceType, id: &str) {
+        fn delete(&self, resource_type: AnyResourceType, id: &str) {
             self.stored
                 .lock()
                 .unwrap()
@@ -621,7 +626,7 @@ mod tests {
             _project: &ProjectId,
             _fhir_version: &SupportedFHIRVersions,
             principal: &str,
-        ) -> Result<Vec<(ResourceType, String)>, OperationOutcomeError> {
+        ) -> Result<Vec<(AnyResourceType, String)>, OperationOutcomeError> {
             self.finds.fetch_add(1, Ordering::SeqCst);
             // Lets a concurrent request reach the cache while this lookup runs.
             tokio::task::yield_now().await;
@@ -648,7 +653,7 @@ mod tests {
             &self,
             _tenant: &TenantId,
             _project: &ProjectId,
-            keys: &[(ResourceType, ResourceId)],
+            keys: &[(AnyResourceType, ResourceId)],
         ) -> impl Future<Output = Result<Vec<Resource>, OperationOutcomeError>> + Send {
             self.reads.fetch_add(1, Ordering::SeqCst);
             let stored = self.stored.lock().unwrap();
@@ -749,7 +754,7 @@ mod tests {
     /// Alice is assigned `AccessPolicyV3/p` (version `1`).
     fn assigned_to_alice() -> FakeSource {
         let source = FakeSource::default();
-        source.index(ALICE, ResourceType::AccessPolicyV3Assignment, "a");
+        source.index(ALICE, AnyResourceType::AccessPolicyV3Assignment, "a");
         source.store(v3_assignment("a", "p", ALICE));
         source.store(v3_policy("p", "1"));
         source
@@ -787,9 +792,9 @@ mod tests {
     #[tokio::test]
     async fn resolves_v2_v3_and_deprecated_target_link_policies() {
         let source = FakeSource::default();
-        source.index(ALICE, ResourceType::AccessPolicyV2Assignment, "a2");
-        source.index(ALICE, ResourceType::AccessPolicyV3Assignment, "a3");
-        source.index(ALICE, ResourceType::AccessPolicyV2, "legacy");
+        source.index(ALICE, AnyResourceType::AccessPolicyV2Assignment, "a2");
+        source.index(ALICE, AnyResourceType::AccessPolicyV3Assignment, "a3");
+        source.index(ALICE, AnyResourceType::AccessPolicyV2, "legacy");
         source.store(v2_assignment("a2", "p2", ALICE));
         source.store(v3_assignment("a3", "p3", ALICE));
         source.store(v2_policy("p2", "2"));
@@ -820,7 +825,7 @@ mod tests {
     #[tokio::test]
     async fn a_v2_policy_that_does_not_load_grants_nothing_and_is_kept_as_such() {
         let source = FakeSource::default();
-        source.index(ALICE, ResourceType::AccessPolicyV2Assignment, "a2");
+        source.index(ALICE, AnyResourceType::AccessPolicyV2Assignment, "a2");
         source.store(v2_assignment("a2", "p2", ALICE));
         source.store(Resource::AccessPolicyV2(AccessPolicyV2 {
             id: Some("p2".to_string()),
@@ -838,7 +843,7 @@ mod tests {
     #[tokio::test]
     async fn a_deleted_assignment_stops_applying_while_the_index_still_lists_it() {
         let source = assigned_to_alice();
-        source.delete(ResourceType::AccessPolicyV3Assignment, "a");
+        source.delete(AnyResourceType::AccessPolicyV3Assignment, "a");
         let cache = PolicyCache::with_source(source, LIFETIME);
 
         assert!(resolve(&cache, &alice()).await.is_empty());
@@ -880,7 +885,7 @@ mod tests {
         // Unassigned: the same, while the index still lists the assignment.
         cache
             .source
-            .delete(ResourceType::AccessPolicyV3Assignment, "a");
+            .delete(AnyResourceType::AccessPolicyV3Assignment, "a");
         assert_eq!(resolve(&cache, &alice()).await, ["2"]);
 
         tokio::time::sleep(lifetime + Duration::from_millis(100)).await;
@@ -900,7 +905,7 @@ mod tests {
     #[tokio::test]
     async fn a_policy_that_does_not_exist_is_kept_as_such() {
         let source = assigned_to_alice();
-        source.delete(ResourceType::AccessPolicyV3, "p");
+        source.delete(AnyResourceType::AccessPolicyV3, "p");
         let cache = PolicyCache::with_source(source, LIFETIME);
 
         assert!(resolve(&cache, &alice()).await.is_empty());
@@ -914,7 +919,7 @@ mod tests {
         let source = assigned_to_alice();
         source.index(
             "Membership/bob",
-            ResourceType::AccessPolicyV3Assignment,
+            AnyResourceType::AccessPolicyV3Assignment,
             "b",
         );
         source.store(v3_assignment("b", "p", "Membership/bob"));
@@ -1042,7 +1047,7 @@ mod tests {
 
     fn care_teams_of(practitioner: &str) -> AttributeQuery {
         AttributeQuery::SearchType {
-            resource_type: ResourceType::CareTeam,
+            resource_type: AnyResourceType::CareTeam,
             parameters: vec![("participant".to_string(), practitioner.to_string())],
         }
     }
@@ -1222,7 +1227,11 @@ mod tests {
         let source = FakeSource::default();
         for n in 0..5 {
             let (assignment, policy) = (format!("a{n}"), format!("p{n}"));
-            source.index(ALICE, ResourceType::AccessPolicyV3Assignment, &assignment);
+            source.index(
+                ALICE,
+                AnyResourceType::AccessPolicyV3Assignment,
+                &assignment,
+            );
             source.store(v3_assignment(&assignment, &policy, ALICE));
             source.store(v3_policy(&policy, "1"));
         }

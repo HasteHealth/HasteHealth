@@ -11,15 +11,13 @@
 //! the parameter's accessors, which resolve it: nothing here reads a
 //! backslash.
 
-use std::borrow::Cow;
+use std::{borrow::Cow, collections::HashMap, hash::Hash};
 
 use haste_fhir_client::url::{Parameter, Prefix, Segments, parse_prefix};
+use haste_fhir_model::r4::generated::resources::ResourceType;
 use haste_fhir_model::r4::{
     datetime::parse_datetime,
-    generated::{
-        resources::ResourceType,
-        terminology::{BoundCode, SearchParamType},
-    },
+    generated::terminology::{BoundCode, SearchParamType},
 };
 use haste_repository::utilities::parse_haste_canonical;
 
@@ -137,7 +135,7 @@ pub struct TokenValue<'a> {
 }
 
 /// What a token value says of the system.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum TokenSystem<'a> {
     /// Nothing (`code`, `|`): any system.
     Any,
@@ -261,6 +259,40 @@ impl<'a> Values<'a> {
             }
         })
     }
+}
+
+/// The number of groups up to which a scan of them finds a key faster than a
+/// map does. A search rarely names more systems, or types, than this.
+const SCANNED_GROUPS: usize = 8;
+
+/// `pairs` grouped by key, groups in the order their keys first appear. The
+/// first few groups are found by a scan and the rest through a map, so the
+/// work per pair does not grow with the number of keys.
+pub fn grouped<K: Hash + Eq + Copy, V>(
+    pairs: impl IntoIterator<Item = (K, V)>,
+) -> Vec<(K, Vec<V>)> {
+    let mut index: HashMap<K, usize> = HashMap::new();
+    let mut groups: Vec<(K, Vec<V>)> = Vec::new();
+    for (key, value) in pairs {
+        let mapped = groups.len() >= SCANNED_GROUPS;
+        if mapped && index.is_empty() {
+            index.extend(groups.iter().enumerate().map(|(at, (key, _))| (*key, at)));
+        }
+        let found = if mapped {
+            index.get(&key).copied()
+        } else {
+            groups.iter().position(|(known, _)| *known == key)
+        };
+        if let Some(at) = found {
+            groups[at].1.push(value);
+        } else {
+            if mapped {
+                index.insert(key, groups.len());
+            }
+            groups.push((key, vec![value]));
+        }
+    }
+    groups
 }
 
 /// `:missing`'s value: exactly `true` or `false`.
@@ -751,5 +783,26 @@ mod tests {
         assert!(parse(&SearchParamType::token(), "exact", &["a"]).is_err());
         assert!(parse(&SearchParamType::reference(), "foo", &["a"]).is_err());
         assert!(parse(&SearchParamType::date(), "exact", &["2020"]).is_err());
+    }
+
+    /// Groups come in the order their keys first appear and hold their values
+    /// in order, for a few keys and for more than are scanned.
+    #[test]
+    fn grouping_keeps_the_order_of_keys_and_values() {
+        assert_eq!(
+            grouped([("b", 1), ("a", 2), ("b", 3), ("c", 4), ("a", 5)]),
+            vec![("b", vec![1, 3]), ("a", vec![2, 5]), ("c", vec![4])]
+        );
+
+        let keys = 3 * SCANNED_GROUPS;
+        let pairs = (0..4 * keys).map(|i| (i * 7 % keys, i));
+        let expected = (0..keys)
+            .map(|at| {
+                let key = at * 7 % keys;
+                let values = (0..4 * keys).filter(|i| i * 7 % keys == key).collect();
+                (key, values)
+            })
+            .collect::<Vec<(usize, Vec<usize>)>>();
+        assert_eq!(grouped(pairs), expected);
     }
 }

@@ -19,7 +19,8 @@ use haste_fhir_client::{
     request::{FHIRRequest, SearchRequest},
     url::{ParsedParameter, ParsedParameters},
 };
-use haste_fhir_model::r4::generated::resources::{Resource, ResourceType};
+use haste_fhir_model::AnyResourceType;
+use haste_fhir_model::r4::generated::resources::Resource;
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_search::{AllOf, AnyOf, memory::search::satisfies};
 use haste_jwt::scopes::{SMARTResourceScope, Scopes, SmartResourceScopePermission};
@@ -31,7 +32,7 @@ use haste_jwt::scopes::{SMARTResourceScope, Scopes, SmartResourceScopePermission
 #[must_use]
 pub fn search_filter(
     scopes: &Scopes,
-    resource_type: &ResourceType,
+    resource_type: &AnyResourceType,
     permission: &SmartResourceScopePermission,
 ) -> Option<AnyOf> {
     filter_of(&granting_scopes(scopes, Some(resource_type), permission))

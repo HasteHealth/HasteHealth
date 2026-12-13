@@ -24,8 +24,9 @@ use haste_fhir_client::{
     url::ParsedParameters,
 };
 use haste_fhir_model::r4::generated::resources::{
-    Bundle, CapabilityStatement, Parameters, Resource, ResourceType,
+    Bundle, CapabilityStatement, Parameters, Resource,
 };
+use haste_fhir_model::{AnyResourceType, Release};
 use haste_fhir_operation_error::{OperationOutcomeError, derive::OperationOutcomeError};
 use haste_fhir_search::SearchEngine;
 use haste_fhir_terminology::FHIRTerminology;
@@ -94,7 +95,7 @@ pub enum StorageError {
         code = "not-found",
         diagnostic = "Resource '{arg0:?}' with id '{arg1}' not found."
     )]
-    NotFound(ResourceType, String),
+    NotFound(AnyResourceType, String),
     #[error(code = "invalid", diagnostic = "Invalid resource type.")]
     InvalidType,
     #[error(
@@ -167,6 +168,31 @@ impl<Client: FHIRClient<Arc<Self>, OperationOutcomeError>> ServerCTX<Client> {
             rate_limit: self.rate_limit.clone(),
             tracing_id: self.tracing_id.clone(),
             compartment: Some(patient_id),
+            prefer_async: self.prefer_async,
+            rows: self.rows.clone(),
+            channel: self.channel,
+        }
+    }
+
+    /// This context in another tenant and project. What the request was
+    /// granted with (the compartment, the rows its searches may reach, the
+    /// channel) goes with it.
+    #[must_use]
+    pub fn moved_to(
+        &self,
+        tenant: TenantId,
+        project: ProjectId,
+        fhir_version: SupportedFHIRVersions,
+    ) -> Self {
+        ServerCTX {
+            tenant,
+            project,
+            fhir_version,
+            user: self.user.clone(),
+            client: self.client.clone(),
+            rate_limit: self.rate_limit.clone(),
+            tracing_id: self.tracing_id.clone(),
+            compartment: self.compartment.clone(),
             prefer_async: self.prefer_async,
             rows: self.rows.clone(),
             channel: self.channel,
@@ -347,19 +373,19 @@ enum Lane {
 
 impl Lane {
     /// The lane that stores `resource_type`.
-    fn of(resource_type: &ResourceType) -> Lane {
+    fn of(resource_type: &AnyResourceType) -> Lane {
         match resource_type {
-            ResourceType::ValueSet
-            | ResourceType::CodeSystem
-            | ResourceType::StructureDefinition
-            | ResourceType::SearchParameter => Lane::Artifact,
-            ResourceType::OperationDefinition => Lane::OperationDefinition,
-            ResourceType::Membership => Lane::ProjectAuth,
-            ResourceType::AccessPolicyV3 => Lane::AccessPolicy,
-            ResourceType::DeidentificationPolicy => Lane::DeidentificationPolicy,
-            ResourceType::User | ResourceType::Project | ResourceType::IdentityProvider => {
-                Lane::TenantAuth
-            }
+            AnyResourceType::ValueSet
+            | AnyResourceType::CodeSystem
+            | AnyResourceType::StructureDefinition
+            | AnyResourceType::SearchParameter => Lane::Artifact,
+            AnyResourceType::OperationDefinition => Lane::OperationDefinition,
+            AnyResourceType::Membership => Lane::ProjectAuth,
+            AnyResourceType::AccessPolicyV3 => Lane::AccessPolicy,
+            AnyResourceType::DeidentificationPolicy => Lane::DeidentificationPolicy,
+            AnyResourceType::User
+            | AnyResourceType::Project
+            | AnyResourceType::IdentityProvider => Lane::TenantAuth,
             _ => Lane::Clinical,
         }
     }
@@ -398,7 +424,7 @@ fn check_body_type(request: &FHIRRequest) -> Result<(), StorageError> {
         _ => return Ok(()),
     };
 
-    let actual = resource.resource_type();
+    let actual = AnyResourceType::from(resource.resource_type());
     if &actual == requested {
         Ok(())
     } else {
@@ -406,6 +432,16 @@ fn check_body_type(request: &FHIRRequest) -> Result<(), StorageError> {
             actual.as_ref().to_string(),
             requested.as_ref().to_string(),
         ))
+    }
+}
+
+/// Rejects a request for a resource type the project's FHIR version does not
+/// define. A request names its type by `AnyResourceType`, the types of every
+/// version, and only a request read from a URL was asked the version before.
+fn check_release(release: Release, request: &FHIRRequest) -> Result<(), StorageError> {
+    match request_to_resource_type(request) {
+        Some(resource_type) if !resource_type.defined_in(release) => Err(StorageError::InvalidType),
+        _ => Ok(()),
     }
 }
 
@@ -620,7 +656,7 @@ impl<
                     Box::new(MoveReadsToProject::new(
                         ProjectId::System,
                         SupportedFHIRVersions::SYSTEM_PROJECT,
-                        vec![ResourceType::User, ResourceType::Project],
+                        vec![AnyResourceType::User, AnyResourceType::Project],
                     )),
                     // Outside the system project, refuses what the line
                     // above does not move: writes, history and
@@ -706,7 +742,9 @@ impl<
 
     /// Runs `request` through the pipeline.
     fn run(&self, ctx: Arc<ServerCTX<Self>>, request: FHIRRequest) -> Output<'_> {
-        if let Err(error) = check_body_type(&request) {
+        if let Err(error) = check_release(ctx.fhir_version.release(), &request)
+            .and_then(|()| check_body_type(&request))
+        {
             return Box::pin(async move { Err(error.into()) });
         }
         self.pipeline.run(&self.state, ctx, request)
@@ -757,7 +795,7 @@ impl<
     async fn search_type(
         &self,
         ctx: Arc<ServerCTX<Self>>,
-        resource_type: ResourceType,
+        resource_type: AnyResourceType,
         parameters: ParsedParameters,
     ) -> Result<Bundle, OperationOutcomeError> {
         let request = FHIRRequest::Search(SearchRequest::Type(FHIRSearchTypeRequest {
@@ -773,7 +811,7 @@ impl<
     async fn create(
         &self,
         ctx: Arc<ServerCTX<Self>>,
-        resource_type: ResourceType,
+        resource_type: AnyResourceType,
         resource: Resource,
     ) -> Result<Resource, OperationOutcomeError> {
         let request = FHIRRequest::Create(FHIRCreateRequest {
@@ -789,7 +827,7 @@ impl<
     async fn update(
         &self,
         ctx: Arc<ServerCTX<Self>>,
-        resource_type: ResourceType,
+        resource_type: AnyResourceType,
         id: String,
         resource: Resource,
     ) -> Result<Resource, OperationOutcomeError> {
@@ -808,7 +846,7 @@ impl<
     async fn conditional_update(
         &self,
         ctx: Arc<ServerCTX<Self>>,
-        resource_type: ResourceType,
+        resource_type: AnyResourceType,
         parameters: ParsedParameters,
         resource: Resource,
     ) -> Result<Resource, OperationOutcomeError> {
@@ -828,7 +866,7 @@ impl<
     async fn patch(
         &self,
         ctx: Arc<ServerCTX<Self>>,
-        resource_type: ResourceType,
+        resource_type: AnyResourceType,
         id: String,
         patches: json_patch::Patch,
     ) -> Result<Resource, OperationOutcomeError> {
@@ -846,7 +884,7 @@ impl<
     async fn read(
         &self,
         ctx: Arc<ServerCTX<Self>>,
-        resource_type: ResourceType,
+        resource_type: AnyResourceType,
         id: String,
     ) -> Result<Option<Resource>, OperationOutcomeError> {
         let request = FHIRRequest::Read(FHIRReadRequest { resource_type, id });
@@ -859,7 +897,7 @@ impl<
     async fn vread(
         &self,
         ctx: Arc<ServerCTX<Self>>,
-        resource_type: ResourceType,
+        resource_type: AnyResourceType,
         id: String,
         version_id: String,
     ) -> Result<Option<Resource>, OperationOutcomeError> {
@@ -877,7 +915,7 @@ impl<
     async fn delete_instance(
         &self,
         ctx: Arc<ServerCTX<Self>>,
-        resource_type: ResourceType,
+        resource_type: AnyResourceType,
         id: String,
     ) -> Result<(), OperationOutcomeError> {
         let request = FHIRRequest::Delete(DeleteRequest::Instance(FHIRDeleteInstanceRequest {
@@ -893,7 +931,7 @@ impl<
     async fn delete_type(
         &self,
         ctx: Arc<ServerCTX<Self>>,
-        resource_type: ResourceType,
+        resource_type: AnyResourceType,
         parameters: ParsedParameters,
     ) -> Result<(), OperationOutcomeError> {
         let request = FHIRRequest::Delete(DeleteRequest::Type(FHIRDeleteTypeRequest {
@@ -937,7 +975,7 @@ impl<
     async fn history_type(
         &self,
         ctx: Arc<ServerCTX<Self>>,
-        resource_type: ResourceType,
+        resource_type: AnyResourceType,
         parameters: ParsedParameters,
     ) -> Result<Bundle, OperationOutcomeError> {
         let request = FHIRRequest::History(HistoryRequest::Type(FHIRHistoryTypeRequest {
@@ -953,7 +991,7 @@ impl<
     async fn history_instance(
         &self,
         ctx: Arc<ServerCTX<Self>>,
-        resource_type: ResourceType,
+        resource_type: AnyResourceType,
         id: String,
         parameters: ParsedParameters,
     ) -> Result<Bundle, OperationOutcomeError> {
@@ -971,7 +1009,7 @@ impl<
     async fn invoke_instance(
         &self,
         ctx: Arc<ServerCTX<Self>>,
-        resource_type: ResourceType,
+        resource_type: AnyResourceType,
         id: String,
         operation: String,
         parameters: Parameters,
@@ -992,7 +1030,7 @@ impl<
     async fn invoke_type(
         &self,
         ctx: Arc<ServerCTX<Self>>,
-        resource_type: ResourceType,
+        resource_type: AnyResourceType,
         operation: String,
         parameters: Parameters,
     ) -> Result<Resource, OperationOutcomeError> {
@@ -1044,6 +1082,46 @@ impl<
         match self.run(ctx, request).await? {
             FHIRResponse::Batch(response) => Ok(response.resource),
             _ => Err(StorageError::UnexpectedResponse.into()),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn read(resource_type: AnyResourceType) -> FHIRRequest {
+        FHIRRequest::Read(FHIRReadRequest {
+            resource_type,
+            id: "1".to_string(),
+        })
+    }
+
+    /// A request is not always read from a URL (a bundle entry, an operation,
+    /// a job), so the type it names is checked where every request starts.
+    #[test]
+    fn a_request_for_a_type_the_projects_version_lacks_is_refused() {
+        // R5 added `DeviceAssociation` and dropped `CatalogEntry`.
+        for (release, defined, lacking) in [
+            (
+                Release::R4,
+                AnyResourceType::CatalogEntry,
+                AnyResourceType::DeviceAssociation,
+            ),
+            (
+                Release::R5,
+                AnyResourceType::DeviceAssociation,
+                AnyResourceType::CatalogEntry,
+            ),
+        ] {
+            assert!(check_release(release, &read(defined)).is_ok());
+            assert!(check_release(release, &read(AnyResourceType::Patient)).is_ok());
+            assert!(matches!(
+                check_release(release, &read(lacking)),
+                Err(StorageError::InvalidType)
+            ));
+            // A request that names no type has none to refuse.
+            assert!(check_release(release, &FHIRRequest::Capabilities).is_ok());
         }
     }
 }

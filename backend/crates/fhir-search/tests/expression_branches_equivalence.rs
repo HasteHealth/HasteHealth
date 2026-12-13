@@ -1,6 +1,7 @@
 //! Pruning a system parameter's expression must not change what is indexed.
 use std::path::Path;
 
+use haste_fhir_model::AnyResourceType;
 use haste_fhir_model::r4::generated::resources::Resource;
 use haste_fhir_search::{
     ParameterLevel, SearchParameterResolve, expression_branches::for_resource_type,
@@ -33,7 +34,7 @@ async fn pruned_expressions_index_the_same_values() {
             else {
                 continue;
             };
-            let resource_type = resource.resource_type();
+            let resource_type = AnyResourceType::from(resource.resource_type());
             let params = R4_SEARCH_PARAMETERS_INDEX
                 .by_resource_type(&tenant, &project, &resource_type)
                 .await

@@ -2,7 +2,8 @@ pub mod search;
 
 use crate::{ParameterLevel, ResolvedParameter, SearchParameterResolve};
 use haste_artifacts::R4_SEARCH_PARAMETERS;
-use haste_fhir_model::r4::generated::resources::{Resource, ResourceType, SearchParameter};
+use haste_fhir_model::AnyResourceType;
+use haste_fhir_model::r4::generated::resources::{Resource, SearchParameter};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_jwt::{ProjectId, TenantId};
 use std::{
@@ -39,7 +40,7 @@ impl SearchParametersIndex {
     #[must_use]
     pub fn get(
         &self,
-        resource_type: Option<&ResourceType>,
+        resource_type: Option<&AnyResourceType>,
         name: &str,
     ) -> Option<&ResolvedParameter> {
         resource_type
@@ -55,7 +56,7 @@ impl SearchParameterResolve for SearchParametersIndex {
         &self,
         _tenant: &TenantId,
         _project: &ProjectId,
-        resource_type: &ResourceType,
+        resource_type: &AnyResourceType,
     ) -> impl Future<Output = Result<Vec<ResolvedParameter>, OperationOutcomeError>> {
         let mut return_vec = Vec::new();
 
@@ -86,7 +87,7 @@ impl SearchParameterResolve for SearchParametersIndex {
         &self,
         _tenant: &TenantId,
         _project: &ProjectId,
-        resource_type: Option<&ResourceType>,
+        resource_type: Option<&AnyResourceType>,
         name: &str,
     ) -> impl Future<Output = Result<Option<ResolvedParameter>, OperationOutcomeError>> {
         std::future::ready(Ok(self.get(resource_type, name).cloned()))

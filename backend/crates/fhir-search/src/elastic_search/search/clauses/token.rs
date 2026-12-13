@@ -2,7 +2,7 @@ use crate::{
     elastic_search::search::clauses::{all_of, any_of, match_any, match_query, nested},
     query::{
         QueryBuildError,
-        value::{TokenSystem, TokenValue, TokenValues},
+        value::{TokenSystem, TokenValue, TokenValues, grouped},
     },
 };
 use serde_json::json;
@@ -30,24 +30,14 @@ pub fn token(
 
     // The codes of one system together, one query each ([`match_any`]),
     // however many there are; a token without a code on its own.
-    let mut codeless: Vec<&TokenValue<'_>> = Vec::new();
-    let mut by_system: Vec<(&TokenSystem<'_>, Vec<String>)> = Vec::new();
-    for token in tokens {
-        match &token.code {
-            None => codeless.push(token),
-            Some(code) => match by_system
-                .iter_mut()
-                .find(|(system, _)| **system == token.system)
-            {
-                Some((_, codes)) => codes.push(code.to_string()),
-                None => by_system.push((&token.system, vec![code.to_string()])),
-            },
-        }
-    }
+    let codeless = tokens.iter().filter(|token| token.code.is_none());
+    let by_system = grouped(
+        tokens
+            .iter()
+            .filter_map(|token| Some((&token.system, token.code.as_deref()?.to_string()))),
+    );
 
-    let codeless = codeless
-        .into_iter()
-        .map(|token| nested(field, token_query(field, token)));
+    let codeless = codeless.map(|token| nested(field, token_query(field, token)));
     let by_system = by_system.into_iter().map(|(system, codes)| {
         let (mut filter, must_not) = system_query(field, system);
         filter.push(match_any(field, "code", &codes));

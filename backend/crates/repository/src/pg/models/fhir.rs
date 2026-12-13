@@ -3,7 +3,7 @@ use crate::{
     pg::{
         PGConnection, StoreError, VersionCache, decode_resource,
         pending::{self, PendingRows},
-        row_resource_type,
+        row_resource_type, stored_type,
         transaction::{commit_transaction, create_transaction},
     },
     types::{FHIRMethod, SupportedFHIRVersions},
@@ -13,12 +13,10 @@ use haste_fhir_client::{
     request::HistoryRequest,
     url::{ParsedParameter, ParsedParameters},
 };
+use haste_fhir_model::AnyResourceType;
 use haste_fhir_model::r4::{
     datetime::parse_datetime,
-    generated::{
-        resources::{Resource, ResourceType},
-        terminology::IssueType,
-    },
+    generated::{resources::Resource, terminology::IssueType},
 };
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_jwt::{ProjectId, ResourceId, TenantId, VersionId, claims::UserTokenClaims};
@@ -203,7 +201,7 @@ impl FHIRRepository for PGConnection {
         &self,
         tenant_id: &TenantId,
         project_id: &ProjectId,
-        resource_type: &ResourceType,
+        resource_type: &AnyResourceType,
         resource_id: &ResourceId,
         version_id: &VersionId,
     ) -> Result<Option<Resource>, OperationOutcomeError> {
@@ -239,7 +237,7 @@ impl FHIRRepository for PGConnection {
         &self,
         tenant_id: &TenantId,
         project_id: &ProjectId,
-        resource_type: &ResourceType,
+        resource_type: &AnyResourceType,
         resource_id: &ResourceId,
     ) -> Result<Option<Resource>, OperationOutcomeError> {
         match self {
@@ -268,7 +266,7 @@ impl FHIRRepository for PGConnection {
         &self,
         tenant_id: &TenantId,
         project_id: &ProjectId,
-        keys: &[(ResourceType, ResourceId)],
+        keys: &[(AnyResourceType, ResourceId)],
     ) -> Result<Vec<Resource>, OperationOutcomeError> {
         if keys.is_empty() {
             return Ok(Vec::new());
@@ -459,13 +457,14 @@ async fn read_version<'a, 'e, E>(
     executor: E,
     tenant_id: &'a TenantId,
     project_id: &'a ProjectId,
-    resource_type: &'a ResourceType,
+    resource_type: &'a AnyResourceType,
     resource_id: &'a ResourceId,
     version_id: &'a VersionId,
 ) -> Result<Option<Resource>, OperationOutcomeError>
 where
     E: PgExecutor<'e>,
 {
+    let stored_type = stored_type(*resource_type).map_err(StoreError::from)?;
     let response = sqlx::query(
         r"
             SELECT resource
@@ -479,7 +478,7 @@ where
     .bind(version_id.as_ref())
     .bind(resource_type.as_ref())
     .bind(resource_id.as_ref())
-    .try_map(|row: PgRow| decode_resource(&row, *resource_type))
+    .try_map(|row: PgRow| decode_resource(&row, stored_type))
     .fetch_optional(executor)
     .await
     .map_err(StoreError::from)?;
@@ -491,12 +490,13 @@ async fn read_latest<'a, 'e, E>(
     executor: E,
     tenant_id: &'a TenantId,
     project_id: &'a ProjectId,
-    resource_type: &'a ResourceType,
+    resource_type: &'a AnyResourceType,
     resource_id: &'a ResourceId,
 ) -> Result<Option<Resource>, OperationOutcomeError>
 where
     E: PgExecutor<'e>,
 {
+    let stored_type = stored_type(*resource_type).map_err(StoreError::from)?;
     let response = sqlx::query(
         r"
             SELECT resource, deleted
@@ -514,7 +514,7 @@ where
         if row.try_get("deleted")? {
             return Ok(None);
         }
-        decode_resource(&row, *resource_type).map(Some)
+        decode_resource(&row, stored_type).map(Some)
     })
     .fetch_optional(executor)
     .await
@@ -531,7 +531,7 @@ async fn read_latest_many<'a, 'e, E>(
     executor: E,
     tenant_id: &'a TenantId,
     project_id: &'a ProjectId,
-    keys: &'a [(ResourceType, ResourceId)],
+    keys: &'a [(AnyResourceType, ResourceId)],
 ) -> Result<Vec<Resource>, OperationOutcomeError>
 where
     E: PgExecutor<'e>,

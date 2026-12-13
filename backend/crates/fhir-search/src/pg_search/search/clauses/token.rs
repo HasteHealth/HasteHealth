@@ -4,7 +4,7 @@ use super::{
 };
 use crate::query::{
     QueryBuildError,
-    value::{TokenSystem, TokenValue, TokenValues},
+    value::{TokenSystem, TokenValue, TokenValues, grouped},
 };
 
 /// Matches any of the tokens, or with `:not` excludes them. System and code
@@ -31,23 +31,15 @@ pub fn token_clause(
     let (system_column, code_column) = token_exprs(target)?;
     // The codes of one system together, one condition each ([`equals_any`]),
     // however many there are; a token without a code on its own.
-    let mut codeless: Vec<&TokenValue<'_>> = Vec::new();
-    let mut by_system: Vec<(&TokenSystem<'_>, Vec<String>)> = Vec::new();
-    for token in tokens {
-        match &token.code {
-            None => codeless.push(token),
-            Some(code) => match by_system
-                .iter_mut()
-                .find(|(system, _)| **system == token.system)
-            {
-                Some((_, codes)) => codes.push(code.to_string()),
-                None => by_system.push((&token.system, vec![code.to_string()])),
-            },
-        }
-    }
+    let codeless = tokens.iter().filter(|token| token.code.is_none());
+    let by_system = grouped(
+        tokens
+            .iter()
+            .filter_map(|token| Some((&token.system, token.code.as_deref()?.to_string()))),
+    );
 
     let mut params = target_params(target);
-    let mut fragments = Vec::with_capacity(codeless.len() + by_system.len());
+    let mut fragments = Vec::with_capacity(by_system.len());
     for token in codeless {
         let (fragment, bound) = token_predicate(token, &system_column, &code_column, params);
         params = bound;
@@ -128,6 +120,34 @@ mod tests {
             search(&target, &["a", "b"]),
             r#"(sr."resource_id" = ANY($1::text[]))"#
         );
+    }
+
+    /// The codes of a system are one condition, systems in the order first
+    /// named, and time grows with the values, not with values times systems.
+    #[test]
+    fn codes_group_by_system_in_one_pass() {
+        let target = ClauseTarget::Dynamic {
+            table: "r4_param_token_idx".to_string(),
+            param_identity: 7,
+            correlate: std::borrow::Cow::Borrowed(ANCHOR_TABLE_ALIAS),
+        };
+
+        assert_eq!(
+            search(&target, &["s|a", "t|b", "c", "s|d", "|e", "s|"]),
+            "EXISTS (SELECT 1 FROM r4_param_token_idx v \
+             WHERE v.res_key = sr.res_key AND v.param_identity = $1 AND (\
+             v.system = $2 OR \
+             (v.system = $3 AND v.code = ANY($4::text[])) OR \
+             (v.system = $5 AND v.code = $6) OR \
+             v.code = $7 OR \
+             (v.system IS NULL AND v.code = $8)))"
+        );
+
+        let values = (0..100_000).map(|i| format!("{i}|1")).collect::<Vec<_>>();
+        let values = values.iter().map(String::as_str).collect::<Vec<_>>();
+        let started = std::time::Instant::now();
+        search(&target, &values);
+        assert!(started.elapsed() < std::time::Duration::from_secs(10));
     }
 
     /// A repeating token is a correlated `EXISTS` on the shared table.

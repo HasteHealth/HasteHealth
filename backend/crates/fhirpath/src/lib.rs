@@ -11,18 +11,16 @@ use crate::{
     },
 };
 pub use error::FHIRPathError;
+use haste_fhir_model::AnyResourceType;
 use haste_fhir_model::r4::{
     conversion::{
         BOOLEAN_TYPES, DATE_TIME_TYPES, NUMBER_TYPES, STRING_TYPES, downcast_bool,
         downcast_datetime, downcast_number, downcast_string,
     },
     datetime::{Date, DateTime, Time, parse_date, parse_partial_time, parse_time},
-    generated::{
-        resources::ResourceType,
-        types::{
-            FHIRBoolean, FHIRCode, FHIRDate, FHIRDateTime, FHIRDecimal, FHIRId, FHIRInteger,
-            FHIRPositiveInt, FHIRString, FHIRTime, FHIRUnsignedInt, FHIRUri, Quantity, Reference,
-        },
+    generated::types::{
+        FHIRBoolean, FHIRCode, FHIRDate, FHIRDateTime, FHIRDecimal, FHIRId, FHIRInteger,
+        FHIRPositiveInt, FHIRString, FHIRTime, FHIRUnsignedInt, FHIRUri, Quantity, Reference,
     },
 };
 use haste_reflect::MetaValue;
@@ -207,13 +205,15 @@ async fn evaluate_invocation<'a>(
                 .collect(),
         )),
         Invocation::Total => Err(FHIRPathError::NotImplemented("total".to_string())),
-        Invocation::Identifier(Identifier(id)) => Ok(context.new_context_from(
-            context
-                .values
-                .iter()
-                .flat_map(|v| v.get_field(id).map_or_else(Vec::new, |v| v.flatten()))
-                .collect(),
-        )),
+        Invocation::Identifier(Identifier(id)) => {
+            let mut values = Vec::new();
+            for value in &context.values {
+                if let Some(field) = value.get_field(id) {
+                    field.flatten_into(&mut values);
+                }
+            }
+            Ok(context.new_context_from(values))
+        }
         Invocation::Function(function) => evaluate_function(function, context, config).await,
     }
 }
@@ -435,7 +435,7 @@ fn system_type_name(type_name: &str) -> Option<&str> {
 /// does not tell them apart from the input data.
 fn check_type_name(type_name: &str, spec: &TypeSpecifier) -> bool {
     let fhir = || match spec.name {
-        "Resource" | "DomainResource" => ResourceType::try_from(type_name).is_ok(),
+        "Resource" | "DomainResource" => AnyResourceType::try_from(type_name).is_ok(),
         name => type_name == name,
     };
     let system = || system_type_name(type_name) == Some(spec.name);
@@ -871,17 +871,15 @@ async fn evaluate_exists<'a>(
 }
 
 fn children_of<'a>(values: &[&'a dyn MetaValue]) -> Vec<&'a dyn MetaValue> {
-    values
-        .iter()
-        .flat_map(|value| {
-            value
-                .fields()
-                .iter()
-                .filter_map(|f| value.get_field(f).map(|v| v.flatten()))
-                .flatten()
-                .collect::<Vec<_>>()
-        })
-        .collect()
+    let mut children = Vec::new();
+    for value in values {
+        for field in value.fields() {
+            if let Some(child) = value.get_field(field) {
+                child.flatten_into(&mut children);
+            }
+        }
+    }
+    children
 }
 
 fn evaluate_children<'a>(

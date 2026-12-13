@@ -26,7 +26,8 @@ use haste_fhir_client::{
     request::SearchRequest,
     url::{Parameter, ParsedParameter, ParsedParameters},
 };
-use haste_fhir_model::r4::generated::resources::{Resource, ResourceType};
+use haste_fhir_model::AnyResourceType;
+use haste_fhir_model::r4::generated::resources::Resource;
 use haste_fhir_operation_error::{OperationOutcomeError, derive::OperationOutcomeError};
 use haste_fhirpath::FPEngine;
 use haste_jwt::{ProjectId, ResourceId, TenantId, VersionId};
@@ -48,7 +49,7 @@ enum MemorySearchError {
 struct Stored {
     id: ResourceId,
     version_id: VersionId,
-    resource_type: ResourceType,
+    resource_type: AnyResourceType,
     resource: Resource,
 }
 
@@ -72,7 +73,7 @@ struct Criteria<'a> {
 
 /// [`Rows`](crate::Rows) as criteria on its type.
 struct TypeRows<'a> {
-    resource_type: ResourceType,
+    resource_type: AnyResourceType,
     /// `None` lets every row through.
     permit: Option<Vec<Vec<Criterion<'a>>>>,
     deny: Vec<Vec<Criterion<'a>>>,
@@ -132,7 +133,7 @@ impl SearchEngine for MemorySearch {
         &self,
         _tenant: &TenantId,
         _project: &ProjectId,
-        resource_type: &ResourceType,
+        resource_type: &AnyResourceType,
         filter: &AnyOf,
     ) -> impl Future<Output = Result<(), OperationOutcomeError>> + Send {
         std::future::ready(branches(Some(resource_type), filter).map(drop))
@@ -181,7 +182,7 @@ fn stored(resource: Resource, version_id: VersionId) -> Option<Stored> {
     Some(Stored {
         id: ResourceId::new(id),
         version_id,
-        resource_type: resource.resource_type(),
+        resource_type: AnyResourceType::from(resource.resource_type()),
         resource,
     })
 }
@@ -279,7 +280,7 @@ async fn search(
     })
 }
 
-fn request_parts(request: &SearchRequest) -> (Option<&ResourceType>, &ParsedParameters) {
+fn request_parts(request: &SearchRequest) -> (Option<&AnyResourceType>, &ParsedParameters) {
     match request {
         SearchRequest::Type(request) => (Some(&request.resource_type), &request.parameters),
         SearchRequest::System(request) => (None, &request.parameters),
@@ -302,7 +303,7 @@ fn result_parameter(parameter: &ParsedParameter) -> Option<&Parameter> {
 
 /// The criteria of a filter's branches on `resource_type`.
 fn branches<'a>(
-    resource_type: Option<&ResourceType>,
+    resource_type: Option<&AnyResourceType>,
     any_of: &'a AnyOf,
 ) -> Result<Vec<Vec<Criterion<'a>>>, OperationOutcomeError> {
     any_of
@@ -329,14 +330,14 @@ fn branches<'a>(
 /// query can evaluate (a chain), is an error rather than a miss, so a caller
 /// can fail closed on it.
 pub async fn satisfies(resource: &Resource, filter: &AnyOf) -> Result<bool, OperationOutcomeError> {
-    let resource_type = resource.resource_type();
+    let resource_type = AnyResourceType::from(resource.resource_type());
     let branches = branches(Some(&resource_type), filter)?;
     satisfies_any(&branches, resource).await
 }
 
 /// The criterion for one resource parameter on `resource_type`.
 fn criterion<'a>(
-    resource_type: Option<&ResourceType>,
+    resource_type: Option<&AnyResourceType>,
     parameter: &'a Parameter,
 ) -> Result<Criterion<'a>, OperationOutcomeError> {
     // Following a reference needs the referenced resource, which only a
@@ -506,7 +507,7 @@ mod tests {
     #[tokio::test]
     async fn a_filter_is_checked_as_a_search_here_evaluates_it() {
         let search = MemorySearch::new([]);
-        let check = async |resource_type: ResourceType, query: &str| {
+        let check = async |resource_type: AnyResourceType, query: &str| {
             search
                 .check_filter(
                     &TenantId::System,
@@ -517,14 +518,14 @@ mod tests {
                 .await
         };
 
-        assert!(check(ResourceType::Patient, "active=true").await.is_ok());
+        assert!(check(AnyResourceType::Patient, "active=true").await.is_ok());
         for (resource_type, query) in [
             // Not a parameter of the type.
-            (ResourceType::Patient, "nope=1"),
+            (AnyResourceType::Patient, "nope=1"),
             // No expression, so nothing to evaluate.
-            (ResourceType::Patient, "_text=x"),
+            (AnyResourceType::Patient, "_text=x"),
             // Following a reference needs a query.
-            (ResourceType::Observation, "subject.name=smith"),
+            (AnyResourceType::Observation, "subject.name=smith"),
         ] {
             assert!(
                 check(resource_type, query).await.is_err(),
@@ -562,7 +563,7 @@ mod tests {
             }),
         ]);
         let rows = crate::Rows {
-            resource_type: ResourceType::Observation,
+            resource_type: AnyResourceType::Observation,
             permit: Some(filter("patient=Patient/A,Patient/B")),
             deny: filter("patient=Patient/B"),
         };
@@ -598,7 +599,7 @@ mod tests {
     async fn a_search_returns_only_the_rows_the_caller_may_see() {
         use haste_fhir_client::request::{FHIRSearchSystemRequest, FHIRSearchTypeRequest};
         let of_type = SearchRequest::Type(FHIRSearchTypeRequest {
-            resource_type: ResourceType::Observation,
+            resource_type: AnyResourceType::Observation,
             parameters: ParsedParameters::new(vec![]),
         });
         assert_eq!(found(of_type).await, ["obs-a"]);

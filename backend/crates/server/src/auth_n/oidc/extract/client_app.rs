@@ -19,7 +19,8 @@ use axum::{
 };
 use axum_extra::extract::Cached;
 use haste_fhir_client::FHIRClient;
-use haste_fhir_model::r4::generated::resources::{ClientApplication, Resource, ResourceType};
+use haste_fhir_model::AnyResourceType;
+use haste_fhir_model::r4::generated::resources::{ClientApplication, Resource};
 
 use haste_fhir_search::SearchEngine;
 use haste_fhir_terminology::FHIRTerminology;
@@ -80,7 +81,7 @@ pub async fn find_client_app<
                     state.fhir_client.clone(),
                     state.rate_limit.clone(),
                 )),
-                ResourceType::ClientApplication,
+                AnyResourceType::ClientApplication,
                 client_id,
             )
             .await

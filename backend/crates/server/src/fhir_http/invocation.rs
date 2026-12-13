@@ -16,8 +16,9 @@ use haste_fhir_client::request::{
     FHIRInvokeInstanceRequest, FHIRInvokeSystemRequest, FHIRInvokeTypeRequest, FHIRRequest,
     InvocationRequest, Operation,
 };
+use haste_fhir_model::AnyResourceType;
 use haste_fhir_model::r4::generated::{
-    resources::{OperationDefinition, Parameters, ResourceType},
+    resources::{OperationDefinition, Parameters},
     terminology::{BoundCode, IssueType, OperationParameterUse},
 };
 use haste_fhir_operation_error::OperationOutcomeError;
@@ -41,14 +42,14 @@ pub fn target(
         }
         [resource_type, operation] if operation.starts_with('$') => {
             InvocationRequest::Type(FHIRInvokeTypeRequest {
-                resource_type: ResourceType::parse(fhir_version.release(), resource_type)?,
+                resource_type: AnyResourceType::parse(fhir_version.release(), resource_type)?,
                 operation: Operation::new(operation),
                 parameters,
             })
         }
         [resource_type, id, operation] if operation.starts_with('$') => {
             InvocationRequest::Instance(FHIRInvokeInstanceRequest {
-                resource_type: ResourceType::parse(fhir_version.release(), resource_type)?,
+                resource_type: AnyResourceType::parse(fhir_version.release(), resource_type)?,
                 id: id.clone(),
                 operation: Operation::new(operation),
                 parameters,

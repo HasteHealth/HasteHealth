@@ -33,8 +33,9 @@ use haste_fhir_client::{
     },
     url::{ParsedParameter, ParsedParameters},
 };
+use haste_fhir_model::AnyResourceType;
 use haste_fhir_model::r4::generated::{
-    resources::{BundleEntry, Resource, ResourceType},
+    resources::{BundleEntry, Resource},
     terminology::IssueType,
 };
 use haste_fhir_operation_error::OperationOutcomeError;
@@ -81,7 +82,7 @@ fn request_type_to_permission(
 
 fn fits_resource_type(
     scope: &SMARTResourceScope,
-    request_resource_type: Option<&ResourceType>,
+    request_resource_type: Option<&AnyResourceType>,
 ) -> bool {
     match &scope.level {
         SmartResourceScopeLevel::AllResources => true,
@@ -113,7 +114,7 @@ fn resource_scopes(scopes: &Scopes) -> impl Iterator<Item = &SMARTResourceScope>
 /// level, so the first one's `user` is the level of the grant.
 pub(super) fn granting_scopes<'a>(
     scopes: &'a Scopes,
-    resource_type: Option<&ResourceType>,
+    resource_type: Option<&AnyResourceType>,
     permission: &SmartResourceScopePermission,
 ) -> Vec<&'a SMARTResourceScope> {
     let fitting: Vec<&SMARTResourceScope> = resource_scopes(scopes)
@@ -183,7 +184,7 @@ pub(crate) fn search_filters(
 /// search parameters. A type no scope names is decided by the `*` scopes
 /// alone, so only the named types need a look of their own.
 fn searches_every_resource(scopes: &Scopes) -> bool {
-    let in_full = |resource_type: Option<&ResourceType>| searches_all_of(scopes, resource_type);
+    let in_full = |resource_type: Option<&AnyResourceType>| searches_all_of(scopes, resource_type);
     in_full(None)
     // If in full but later scope limits than limit to that lower scope.
         && resource_scopes(scopes).all(|scope| match &scope.level {
@@ -195,7 +196,7 @@ fn searches_every_resource(scopes: &Scopes) -> bool {
 /// Whether the scopes let the caller search every resource of `resource_type`
 /// (of the types no scope names, for `None`): its search is granted above
 /// patient level by a scope with no search parameters.
-fn searches_all_of(scopes: &Scopes, resource_type: Option<&ResourceType>) -> bool {
+fn searches_all_of(scopes: &Scopes, resource_type: Option<&AnyResourceType>) -> bool {
     // The granting scopes share one level, and a plain one among them lifts
     // the filter the granular ones set.
     granting_scopes(scopes, resource_type, &SmartResourceScopePermission::Search)
@@ -226,7 +227,7 @@ pub(crate) fn check_search_parameters(
             continue;
         };
         if param.name == "_list" {
-            if searches_all_of(scopes, Some(&ResourceType::List)) {
+            if searches_all_of(scopes, Some(&AnyResourceType::List)) {
                 continue;
             }
             return Err(forbidden(
@@ -334,7 +335,7 @@ async fn filter_entries(
         };
         let granting = granting_scopes(
             scopes,
-            Some(&resource.resource_type()),
+            Some(&AnyResourceType::from(resource.resource_type())),
             &SmartResourceScopePermission::Read,
         );
         let compartment = match (granting.first().map(|scope| &scope.user), patient) {
@@ -377,7 +378,7 @@ async fn filter_read(
                 Ok(FHIRResponse::VersionRead(vread))
             } else {
                 Err(StorageError::NotFound(
-                    vread.resource.resource_type(),
+                    AnyResourceType::from(vread.resource.resource_type()),
                     vread.resource.id().clone().unwrap_or_default(),
                 )
                 .into())
@@ -628,17 +629,17 @@ mod tests {
         };
 
         let delete = FHIRRequest::Delete(DeleteRequest::Type(FHIRDeleteTypeRequest {
-            resource_type: ResourceType::Observation,
+            resource_type: AnyResourceType::Observation,
             parameters: parameters(),
         }));
         assert!(chained(&delete));
 
         let compartment = FHIRRequest::Compartment(CompartmentRequest {
-            resource_type: ResourceType::Patient,
+            resource_type: AnyResourceType::Patient,
             id: "p1".to_string(),
             request: Box::new(FHIRRequest::Search(SearchRequest::Type(
                 FHIRSearchTypeRequest {
-                    resource_type: ResourceType::Observation,
+                    resource_type: AnyResourceType::Observation,
                     parameters: parameters(),
                 },
             ))),

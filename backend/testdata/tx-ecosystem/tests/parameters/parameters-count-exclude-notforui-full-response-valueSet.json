@@ -1,0 +1,56 @@
+{
+  "$optional-properties$" : ["id", "date", "publisher", "compose"],
+  "resourceType" : "ValueSet",
+  "id" : "$id$",
+  "url" : "http://hl7.org/fhir/test/ValueSet/parameters-count-exclude",
+  "version" : "1.0.0",
+  "name" : "ParametersCountExclude",
+  "title" : "All of the code system, but c1",
+  "status" : "active",
+  "experimental" : false,
+  "date" : "2026-12-03",
+  "publisher" : "FHIR Project",
+  "expansion" : {
+    "$optional-properties$" : ["id", "offset"],
+    "id" : "$id$",
+    "identifier" : "$uuid$",
+    "timestamp" : "$instant$",
+    "total" : 4,
+    "parameter" : [{
+      "name" : "excludeNested",
+      "valueBoolean" : true
+    },{
+      "name" : "excludeNotForUI",
+      "valueBoolean" : true
+    },{
+      "name" : "used-codesystem",
+      "valueUri" : "http://hl7.org/fhir/test/CodeSystem/parameters-count|1.0.0"
+    }],
+    "property" : [{
+      "code" : "status",
+      "uri" : "http://hl7.org/fhir/concept-properties#status"
+    }],
+    "contains" : [{
+      "system" : "http://hl7.org/fhir/test/CodeSystem/parameters-count",
+      "code" : "a",
+      "display" : "Alpha"
+    },{
+      "system" : "http://hl7.org/fhir/test/CodeSystem/parameters-count",
+      "code" : "b",
+      "display" : "Beta",
+      "inactive" : true,
+      "property" : [{
+        "code" : "status",
+        "valueCode" : "retired"
+      }]
+    },{
+      "system" : "http://hl7.org/fhir/test/CodeSystem/parameters-count",
+      "code" : "c2",
+      "display" : "Gamma two"
+    },{
+      "system" : "http://hl7.org/fhir/test/CodeSystem/parameters-count",
+      "code" : "e",
+      "display" : "Epsilon"
+    }]
+  }
+}

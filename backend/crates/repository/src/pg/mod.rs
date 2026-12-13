@@ -1,3 +1,4 @@
+use haste_fhir_model::AnyResourceType;
 use haste_fhir_model::r4::generated::resources::{Resource, ResourceType};
 use haste_fhir_operation_error::derive::OperationOutcomeError;
 use sqlx::{Postgres, Row, postgres::PgRow};
@@ -72,6 +73,12 @@ pub(crate) fn row_resource_type(row: &PgRow) -> Result<ResourceType, sqlx::Error
     let name: &str = row.try_get("resource_type")?;
     ResourceType::try_from(name)
         .map_err(|_| sqlx::Error::Decode(format!("unknown resource type '{name}'").into()))
+}
+
+/// The type a row of `resource_type` is read as. Rows are read as R4's
+/// resources, so a type R4 lacks has none to read.
+pub(crate) fn stored_type(resource_type: AnyResourceType) -> Result<ResourceType, sqlx::Error> {
+    ResourceType::try_from(resource_type).map_err(|error| sqlx::Error::Decode(error.into()))
 }
 
 /// Connection types supported by the repository traits.

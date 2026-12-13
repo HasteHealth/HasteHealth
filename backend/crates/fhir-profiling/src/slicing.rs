@@ -12,10 +12,11 @@ use std::{
 };
 
 use haste_fhir_client::canonical_resolver::CanonicalResolver;
+use haste_fhir_model::AnyResourceType;
 use haste_fhir_model::r4::{
     conversion::downcast_string,
     generated::{
-        resources::{Resource, ResourceType, ValueSetComposeInclude},
+        resources::{Resource, ValueSetComposeInclude},
         terminology::{BoundCode, IssueType},
         types::{CodeableConcept, Coding},
     },
@@ -314,7 +315,7 @@ pub(crate) async fn value_set_codes(
         return Ok(None);
     };
     walk.remaining = remaining;
-    let resource = resolver.resolve(ResourceType::ValueSet, url).await?;
+    let resource = resolver.resolve(AnyResourceType::ValueSet, url).await?;
     let Some(resource) = resource else {
         return Ok(None);
     };

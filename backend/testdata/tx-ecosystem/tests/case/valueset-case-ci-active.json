@@ -1,0 +1,20 @@
+{
+  "resourceType" : "ValueSet",
+  "id" : "case-ci-active",
+  "url" : "http://hl7.org/fhir/test/ValueSet/case-ci-active",
+  "version" : "5.0.0",
+  "name" : "CaseCiActiveTestValueSet",
+  "title" : "Case test value set: all the active codes (compose.inactive = false)",
+  "status" : "active",
+  "experimental" : false,
+  "date" : "2026-12-03",
+  "publisher" : "FHIR Project",
+  "compose" : {
+    "inactive" : false,
+    "include" : [
+      {
+        "system" : "http://hl7.org/fhir/test/CodeSystem/case-insensitive-hierarchy"
+      }
+    ]
+  }
+}

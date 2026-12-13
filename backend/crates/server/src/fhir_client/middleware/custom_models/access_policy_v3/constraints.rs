@@ -23,8 +23,10 @@
 
 use super::invalid;
 use haste_fhir_client::url::{Parameter, ParsedParameter};
+use haste_fhir_model::AnyResourceType;
+use haste_fhir_model::r4::generated::resources::ResourceType;
 use haste_fhir_model::r4::generated::resources::{
-    AccessPolicyV3, AccessPolicyV3Rule, AccessPolicyV3RuleData, ResourceType,
+    AccessPolicyV3, AccessPolicyV3Rule, AccessPolicyV3RuleData,
 };
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_search::{AllOf, AnyOf, SearchEngine};
@@ -91,12 +93,14 @@ async fn check_entry<Search: SearchEngine>(
     data: &AccessPolicyV3RuleData,
 ) -> Result<(), OperationOutcomeError> {
     let code = data.resourceType.value.as_deref().unwrap_or_default();
-    let resource_type = ResourceType::try_from(code).map_err(|_| {
-        invalid(
-            &format!("{path}.resourceType"),
-            &format!("'{code}' is not a resource type"),
-        )
-    })?;
+    let resource_type = ResourceType::try_from(code)
+        .map(AnyResourceType::from)
+        .map_err(|_| {
+            invalid(
+                &format!("{path}.resourceType"),
+                &format!("'{code}' is not a resource type"),
+            )
+        })?;
 
     let search = data.search.value.as_deref().unwrap_or_default();
     let refuse = |message: &str| invalid(&format!("{path}.search"), message);

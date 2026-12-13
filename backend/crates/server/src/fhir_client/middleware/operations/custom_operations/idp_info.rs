@@ -5,9 +5,8 @@ use crate::{
 };
 use haste_fhir_client::request::{FHIRInvokeInstanceRequest, InvocationRequest};
 use haste_fhir_generated_ops::generated::HasteHealthIdpRegistrationInfo;
-use haste_fhir_model::r4::generated::{
-    resources::ResourceType, terminology::IssueType, types::FHIRString,
-};
+use haste_fhir_model::AnyResourceType;
+use haste_fhir_model::r4::generated::{terminology::IssueType, types::FHIRString};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_ops::OperationExecutor;
 use haste_jwt::{ProjectId, TenantId};
@@ -40,7 +39,7 @@ pub fn idp_registration_info_op<B: Backend>() -> OperationExecutor<
                     });
                 };
 
-                if resource_type != &ResourceType::IdentityProvider {
+                if resource_type != &AnyResourceType::IdentityProvider {
                     return Box::pin(async move {
                         Err(OperationOutcomeError::error(
                             IssueType::invalid(),

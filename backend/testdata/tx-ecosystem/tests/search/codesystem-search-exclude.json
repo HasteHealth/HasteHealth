@@ -1,0 +1,26 @@
+{
+  "resourceType" : "CodeSystem",
+  "url" : "http://hl7.org/fhir/test/CodeSystem/search-exclude",
+  "version" : "6.0.0",
+  "name" : "SearchExcludeTestSystem",
+  "status" : "active",
+  "experimental" : false,
+  "caseSensitive" : true,
+  "content" : "complete",
+  "concept" : [{
+    "code" : "c1",
+    "display" : "Red Apple"
+  },
+  {
+    "code" : "c2",
+    "display" : "Green Apple"
+  },
+  {
+    "code" : "c3",
+    "display" : "Apple Pie"
+  },
+  {
+    "code" : "c4",
+    "display" : "Banana"
+  }]
+}

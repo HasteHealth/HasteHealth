@@ -1,0 +1,77 @@
+{
+  "resourceType" : "Parameters",
+  "parameter" : [{
+    "name" : "codeableConcept",
+    "valueCodeableConcept" : {
+      "coding" : [{
+        "system" : "http://hl7.org/fhir/test/CodeSystem/simple",
+        "code" : "codeXXX",
+        "display" : "Wrong Display"
+      }]
+    }
+  },
+  {
+    "name" : "issues",
+    "resource" : {
+      "resourceType" : "OperationOutcome",
+      "issue" : [{
+        "extension" : [{
+          "$optional$" : "!tx.fhir.org",
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-message-id",
+          "valueString" : "TX_GENERAL_CC_ERROR_MESSAGE"
+        }],
+        "severity" : "error",
+        "code" : "code-invalid",
+        "details" : {
+          "coding" : [{
+            "system" : "http://hl7.org/fhir/tools/CodeSystem/tx-issue-type",
+            "code" : "not-in-vs"
+          }],
+          "text" : "$external:5:http://hl7.org/fhir/test/ValueSet/simple-exclude-list|5.0.0$"
+        }
+      },
+      {
+        "extension" : [{
+          "$optional$" : "!tx.fhir.org",
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-message-id",
+          "valueString" : "Unknown_Code_in_Version"
+        }],
+        "severity" : "error",
+        "code" : "code-invalid",
+        "details" : {
+          "coding" : [{
+            "system" : "http://hl7.org/fhir/tools/CodeSystem/tx-issue-type",
+            "code" : "invalid-code"
+          }],
+          "text" : "$external:2:codeXXX|http://hl7.org/fhir/test/CodeSystem/simple|0.1.0$"
+        },
+        "expression" : ["CodeableConcept.coding[0].code"]
+      },
+      {
+        "extension" : [{
+          "$optional$" : "!tx.fhir.org",
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-message-id",
+          "valueString" : "None_of_the_provided_codes_are_in_the_value_set_one"
+        }],
+        "severity" : "information",
+        "code" : "code-invalid",
+        "details" : {
+          "coding" : [{
+            "system" : "http://hl7.org/fhir/tools/CodeSystem/tx-issue-type",
+            "code" : "this-code-not-in-vs"
+          }],
+          "text" : "$external:3:http://hl7.org/fhir/test/CodeSystem/simple#codeXXX|http://hl7.org/fhir/test/ValueSet/simple-exclude-list|5.0.0$"
+        },
+        "expression" : ["CodeableConcept.coding[0].code"]
+      }]
+    }
+  },
+  {
+    "name" : "message",
+    "valueString" : "$external:4:http://hl7.org/fhir/test/ValueSet/simple-exclude-list|5.0.0|codeXXX|http://hl7.org/fhir/test/CodeSystem/simple|0.1.0$"
+  },
+  {
+    "name" : "result",
+    "valueBoolean" : false
+  }]
+}

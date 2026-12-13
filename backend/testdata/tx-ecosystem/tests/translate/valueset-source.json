@@ -1,0 +1,30 @@
+{
+  "resourceType" : "ValueSet",
+  "id" : "source",
+  "url" : "http://hl7.org/fhir/test/ValueSet/source",
+  "version" : "5.0.0",
+  "name" : "SourceValueSet",
+  "title" : "Source ValueSet",
+  "status" : "active",
+  "experimental" : false,
+  "date" : "2023-04-01",
+  "publisher" : "FHIR Project",
+  "compose" : {
+    "include" : [{
+      "system" : "http://hl7.org/fhir/test/CodeSystem/source",
+      "concept" : [{
+        "code" : "code-1"
+      },{
+        "code" : "code-2"
+      },{
+        "code" : "code-2b"
+      },{
+        "code" : "code-3"
+      },{
+        "code" : "code-4"
+      },{
+        "code" : "code-5"
+      }]
+    }]
+  }
+}

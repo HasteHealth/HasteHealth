@@ -11,7 +11,8 @@ use deno_core::{
 use deno_core::error::AnyError;
 use haste_fhir_client::FHIRClient;
 use haste_fhir_client::url::ParsedParameters;
-use haste_fhir_model::r4::generated::resources::{Bundle, Parameters, Resource, ResourceType};
+use haste_fhir_model::AnyResourceType;
+use haste_fhir_model::r4::generated::resources::{Bundle, Parameters, Resource};
 use haste_fhir_operation_error::OperationOutcomeError;
 use json_patch::Patch;
 use std::alloc::Layout;
@@ -402,8 +403,8 @@ fn runtime_state<CTX: Clone + 'static, Client: FHIRClient<CTX, OperationOutcomeE
         .clone()
 }
 
-fn parse_resource_type(resource_type: String) -> Result<ResourceType, JsErrorBox> {
-    ResourceType::try_from(resource_type)
+fn parse_resource_type(resource_type: String) -> Result<AnyResourceType, JsErrorBox> {
+    AnyResourceType::try_from(resource_type)
         .map_err(|_| JsErrorBox::type_error("Invalid resource type"))
 }
 
@@ -1131,7 +1132,7 @@ pub(crate) mod tests {
         async fn search_type(
             &self,
             _ctx: TestCtx,
-            _resource_type: ResourceType,
+            _resource_type: AnyResourceType,
             _parameters: ParsedParameters,
         ) -> Result<Bundle, OperationOutcomeError> {
             Ok(Bundle::default())
@@ -1140,7 +1141,7 @@ pub(crate) mod tests {
         async fn create(
             &self,
             _ctx: TestCtx,
-            _resource_type: ResourceType,
+            _resource_type: AnyResourceType,
             resource: Resource,
         ) -> Result<Resource, OperationOutcomeError> {
             Ok(resource)
@@ -1149,7 +1150,7 @@ pub(crate) mod tests {
         async fn update(
             &self,
             _ctx: TestCtx,
-            _resource_type: ResourceType,
+            _resource_type: AnyResourceType,
             _id: String,
             _resource: Resource,
         ) -> Result<Resource, OperationOutcomeError> {
@@ -1159,7 +1160,7 @@ pub(crate) mod tests {
         async fn conditional_update(
             &self,
             _ctx: TestCtx,
-            _resource_type: ResourceType,
+            _resource_type: AnyResourceType,
             _parameters: ParsedParameters,
             _resource: Resource,
         ) -> Result<Resource, OperationOutcomeError> {
@@ -1169,7 +1170,7 @@ pub(crate) mod tests {
         async fn patch(
             &self,
             _ctx: TestCtx,
-            _resource_type: ResourceType,
+            _resource_type: AnyResourceType,
             _id: String,
             _patches: Patch,
         ) -> Result<Resource, OperationOutcomeError> {
@@ -1179,7 +1180,7 @@ pub(crate) mod tests {
         async fn read(
             &self,
             _ctx: TestCtx,
-            _resource_type: ResourceType,
+            _resource_type: AnyResourceType,
             _id: String,
         ) -> Result<Option<Resource>, OperationOutcomeError> {
             Ok(None)
@@ -1188,7 +1189,7 @@ pub(crate) mod tests {
         async fn vread(
             &self,
             _ctx: TestCtx,
-            _resource_type: ResourceType,
+            _resource_type: AnyResourceType,
             _id: String,
             _version_id: String,
         ) -> Result<Option<Resource>, OperationOutcomeError> {
@@ -1198,7 +1199,7 @@ pub(crate) mod tests {
         async fn delete_instance(
             &self,
             _ctx: TestCtx,
-            _resource_type: ResourceType,
+            _resource_type: AnyResourceType,
             _id: String,
         ) -> Result<(), OperationOutcomeError> {
             Ok(())
@@ -1207,7 +1208,7 @@ pub(crate) mod tests {
         async fn delete_type(
             &self,
             _ctx: TestCtx,
-            _resource_type: ResourceType,
+            _resource_type: AnyResourceType,
             _parameters: ParsedParameters,
         ) -> Result<(), OperationOutcomeError> {
             unimplemented!("not used by these tests")
@@ -1232,7 +1233,7 @@ pub(crate) mod tests {
         async fn history_type(
             &self,
             _ctx: TestCtx,
-            _resource_type: ResourceType,
+            _resource_type: AnyResourceType,
             _parameters: ParsedParameters,
         ) -> Result<Bundle, OperationOutcomeError> {
             unimplemented!("not used by these tests")
@@ -1241,7 +1242,7 @@ pub(crate) mod tests {
         async fn history_instance(
             &self,
             _ctx: TestCtx,
-            _resource_type: ResourceType,
+            _resource_type: AnyResourceType,
             _id: String,
             _parameters: ParsedParameters,
         ) -> Result<Bundle, OperationOutcomeError> {
@@ -1251,7 +1252,7 @@ pub(crate) mod tests {
         async fn invoke_instance(
             &self,
             _ctx: TestCtx,
-            _resource_type: ResourceType,
+            _resource_type: AnyResourceType,
             _id: String,
             _operation: String,
             _parameters: Parameters,
@@ -1262,7 +1263,7 @@ pub(crate) mod tests {
         async fn invoke_type(
             &self,
             _ctx: TestCtx,
-            _resource_type: ResourceType,
+            _resource_type: AnyResourceType,
             _operation: String,
             _parameters: Parameters,
         ) -> Result<Resource, OperationOutcomeError> {

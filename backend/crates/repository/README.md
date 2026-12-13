@@ -13,7 +13,7 @@ The crate is on the path of every read and write, so it has high performance req
 ## Usage
 
 ```rust
-use haste_fhir_model::r4::generated::resources::ResourceType;
+use haste_fhir_model::AnyResourceType;
 use haste_repository::config::{PostgresRepoConfig, RepoConfig, create_repo};
 use haste_repository::fhir::FHIRRepository;
 
@@ -25,7 +25,7 @@ let repo = create_repo(&RepoConfig::Postgres(PostgresRepoConfig {
 
 // Every FHIR call is scoped to a tenant and project and attributed to the caller's token claims.
 let created = repo.create(&tenant, &project, &claims, &fhir_version, resource).await?;
-let latest = repo.read_latest(&tenant, &project, &ResourceType::Patient, &resource_id).await?;
+let latest = repo.read_latest(&tenant, &project, &AnyResourceType::Patient, &resource_id).await?;
 
 // A transaction is a second connection value: writes stay invisible until commit.
 let tx = repo.transaction(true).await?;

@@ -3,6 +3,10 @@ on:
   release:
     types: [published]
 
+# The jobs read the repository; one that needs more says so itself.
+permissions:
+  contents: read
+
 jobs:
   rust_book:
     environment: production

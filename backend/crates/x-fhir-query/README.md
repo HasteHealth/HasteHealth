@@ -64,7 +64,7 @@ use haste_x_fhir_query::ReadTemplate;
 let template = ReadTemplate::parse("Practitioner/{{$this.generalPractitioner.getReferenceKey(Practitioner)}}")?;
 // `None` when an expression yields nothing: there is nothing to read.
 if let Some(target) = template.evaluate(vec![&patient], Arc::new(Config::default())).await? {
-    // target.resource_type: Some(ResourceType::Practitioner), target.id: the id
+    // target.resource_type: Some(AnyResourceType::Practitioner), target.id: the id
 }
 ```
 

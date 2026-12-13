@@ -52,7 +52,7 @@ Deserialization validates as it parses. Unknown fields, malformed `_field` exten
 | `shared::generated`          | The `types` and `terminology` every FHIR version defines the same way: the primitives, `Coding`, `Reference`, `Meta` and the like. `r4::generated` re-exports them     |
 | `datetime`                   | `Date`, `DateTime`, `Instant` and `Time` that keep FHIR's partial precision (`Year`, `YearMonth`, `YearMonthDay`, full ISO 8601), their parsers, and chrono conversion |
 | `conversion`                 | Downcasts from a `MetaValue` to `bool`, `String`, `f64` or a datetime string, and the sets of FHIR type names each one covers                                          |
-| `sqlx`                       | `FHIRJson<T>` and `FHIRJsonRef<T>`, which read and write any model type as a PostgreSQL `jsonb` column, and `ResourceType` as a column type (feature `sqlx`)           |
+| `sqlx`                       | `FHIRJson<T>` and `FHIRJsonRef<T>`, which read and write any model type as a PostgreSQL `jsonb` column, and `ResourceType` and `AnyResourceType` as column types (feature `sqlx`)         |
 | `strategies`                 | `proptest` generators for FHIR primitives (feature `testing`)                                                                                                          |
 
 The last five are the same in every FHIR version. The four hand-written ones are also re-exported under `r4::`, where they used to live.
@@ -68,7 +68,7 @@ Two things about a shared type depend on the version of the resource it is in. A
 
 Outside a resource there is no version: a bare `Extension` or `Quantity` is read with what every version has, and `BoundCode::new` accepts the codes every version has. `Release::R4.enter()` parses a data type on its own as a version.
 
-`ResourceType` is one enum for every version: R4's resource types, the ones R5 adds and Haste Health's own. `ResourceType::try_from("DeviceAssociation")` reads a name of any version. `ResourceType::parse(Release::R4, name)` reads it only if R4 defines the type, which is what a request to an R4 project is held to, and `ResourceType::of(Release::R4)` lists R4's. `deserialize` and `default_resource` are R4's: they have no resource for a type only another version defines.
+Each version has its own `ResourceType`: `r4::generated::resources::ResourceType` is R4's resource types and no others, so `ResourceType::try_from("DeviceAssociation")`, a type only R5 defines, is an error, and `deserialize` and `default_resource` always have a resource to answer with. `AnyResourceType`, in the shared module, is the resource types of every version together: R4's, the ones R5 adds and Haste Health's own. It is what names a type where the version is not fixed. `AnyResourceType::from(resource_type)` always succeeds, and `ResourceType::try_from(any)` is where a type is asked whether the version defines it: once, and code that holds a version's `ResourceType` afterwards does not ask again. `AnyResourceType::defined_in(Release::R4)` answers the same without converting, and `AnyResourceType::of(Release::R4)` lists R4's.
 
 ## Features
 

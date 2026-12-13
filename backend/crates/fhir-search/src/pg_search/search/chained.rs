@@ -20,10 +20,9 @@
 use std::{borrow::Cow, fmt::Write as _};
 
 use haste_fhir_client::url::Parameter;
-use haste_fhir_model::r4::generated::{
-    resources::{ResourceType, SearchParameter},
-    terminology::BoundCode,
-};
+use haste_fhir_model::AnyResourceType;
+use haste_fhir_model::r4::generated::resources::ResourceType;
+use haste_fhir_model::r4::generated::{resources::SearchParameter, terminology::BoundCode};
 use haste_fhir_operation_error::OperationOutcomeError;
 
 use crate::{
@@ -177,7 +176,7 @@ async fn resolve_chain<'a, ParameterResolver: SearchParameterResolve>(
     scope: &SearchScope<'_, ParameterResolver>,
     links: impl Iterator<Item = (&'a str, Option<&'a str>)>,
     last: &str,
-) -> Result<(Vec<(ResolvedParameter, ResourceType)>, ResolvedParameter), OperationOutcomeError> {
+) -> Result<(Vec<(ResolvedParameter, AnyResourceType)>, ResolvedParameter), OperationOutcomeError> {
     let mut resolved = Vec::new();
     let mut resource_type = scope.resource_type.copied();
     for (name, modifier) in links {
@@ -203,7 +202,7 @@ async fn resolve_chain<'a, ParameterResolver: SearchParameterResolve>(
 fn link_target_type(
     reference: &SearchParameter,
     modifier: Option<&str>,
-) -> Result<ResourceType, QueryBuildError> {
+) -> Result<AnyResourceType, QueryBuildError> {
     let code = reference.code.value.as_deref().unwrap_or_default();
     let targets: Vec<&str> = reference
         .target
@@ -232,7 +231,9 @@ fn link_target_type(
         }
     };
 
-    ResourceType::try_from(target).map_err(|_| {
-        QueryBuildError::InvalidParameterValue(format!("'{target}' is not a resource type"))
-    })
+    ResourceType::try_from(target)
+        .map(AnyResourceType::from)
+        .map_err(|_| {
+            QueryBuildError::InvalidParameterValue(format!("'{target}' is not a resource type"))
+        })
 }
