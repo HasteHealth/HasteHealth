@@ -32,6 +32,24 @@ fn view(selects: &Value) -> ViewDefinition {
     .unwrap()
 }
 
+/// R5 has no `CatalogEntry`, which R4 defines: a view over it runs in an R4 project only.
+#[test]
+fn a_view_runs_over_a_resource_type_of_the_release() {
+    let view: ViewDefinition = serde_json::from_value(json!({
+        "resourceType": "ViewDefinition",
+        "resource": "CatalogEntry",
+        "status": "active",
+        "select": [no_rows()],
+    }))
+    .unwrap();
+
+    assert_eq!(
+        view_resource_type(FHIRRelease::R4, &view).unwrap(),
+        AnyResourceType::CatalogEntry
+    );
+    assert!(view_resource_type(FHIRRelease::R5, &view).is_err());
+}
+
 /// A select with a row per identifier: its value, in column `name`.
 fn per_identifier(name: &str) -> Value {
     json!({"forEach": "identifier", "column": [{"name": name, "path": "value"}]})
@@ -91,7 +109,7 @@ async fn run(
         variables: Arc::new(build_hashmap_fp_variables(view)),
         view_definition: view,
         where_clauses: Vec::new(),
-        resource_type: view_resource_type(view).unwrap(),
+        resource_type: view_resource_type(FHIRRelease::R4, view).unwrap(),
         limit,
         limits,
         steps: Steps::new(limits.max_steps),

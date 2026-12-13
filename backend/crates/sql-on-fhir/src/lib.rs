@@ -2,8 +2,6 @@ use base64::{Engine as _, engine::general_purpose};
 use futures::future::{BoxFuture, try_join};
 use haste_fhir_client::{FHIRClient, url::ParsedParameters};
 use haste_fhir_generated_ops::generated::ViewDefinitionRun;
-use haste_fhir_model::AnyResourceType;
-use haste_fhir_model::r4::generated::resources::ResourceType;
 use haste_fhir_model::r4::{
     datetime::Instant,
     generated::{
@@ -12,6 +10,7 @@ use haste_fhir_model::r4::{
         types::{FHIRBase64Binary, FHIRBoolean, FHIRCode, FHIRInstant, FHIRString, Reference},
     },
 };
+use haste_fhir_model::{AnyResourceType, FHIRRelease};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhirpath::{Config, Context, FPEngine};
 use haste_reflect::MetaValue;
@@ -649,8 +648,9 @@ fn requested_limit(input: &ViewDefinitionRun::Input) -> Option<usize> {
         .and_then(|limit| usize::try_from(limit).ok())
 }
 
-/// The resource type a view runs over (`ViewDefinition.resource`).
+/// The resource type a view runs over (`ViewDefinition.resource`), one of `release`.
 fn view_resource_type(
+    release: FHIRRelease,
     view_definition: &ViewDefinition,
 ) -> Result<AnyResourceType, OperationOutcomeError> {
     let Some(resource_type) = view_definition.resource.as_str() else {
@@ -660,14 +660,9 @@ fn view_resource_type(
         ));
     };
 
-    ResourceType::try_from(resource_type)
-        .map(AnyResourceType::from)
-        .map_err(|e| {
-            OperationOutcomeError::error(
-                IssueType::invalid(),
-                format!("Invalid resource type: {e}"),
-            )
-        })
+    AnyResourceType::parse(release, resource_type).map_err(|e| {
+        OperationOutcomeError::error(IssueType::invalid(), format!("Invalid resource type: {e}"))
+    })
 }
 
 /// The current version of each resource in a page of history, newest first as the history is.
@@ -1220,8 +1215,8 @@ async fn process_view_definition<
     Client: FHIRClient<CTX, OperationOutcomeError> + Send + Sync + 'static,
 >(
     context: CTX,
-    output_format: &BoundCode<OutputFormatCodes>,
     client: Arc<Client>,
+    release: FHIRRelease,
     view_definition: &ViewDefinition,
     input: &ViewDefinitionRun::Input,
     scope: Option<Vec<String>>,
@@ -1240,7 +1235,7 @@ async fn process_view_definition<
             .flatten()
             .filter_map(|w| w.path.value.as_deref())
             .collect(),
-        resource_type: view_resource_type(view_definition)?,
+        resource_type: view_resource_type(release, view_definition)?,
         limit: requested_limit(input),
         limits,
         steps: Steps::new(limits.max_steps),
@@ -1254,9 +1249,16 @@ async fn process_view_definition<
         .and_then(|header| header.value)
         .unwrap_or(true);
 
+    let output_format = input
+        .format
+        .as_ref()
+        .and_then(|v| v.value.as_ref())
+        .and_then(|s| BoundCode::<OutputFormatCodes>::new(s))
+        .unwrap_or(OutputFormatCodes::ndjson());
+
     // `contentType` is required on Binary; without it a client cannot read
     // the result back.
-    let (content_type, data) = match output_format {
+    let (content_type, data) = match &output_format {
         binding if binding == &OutputFormatCodes::csv() => {
             ("text/csv", output::csv::csv(&results, include_header)?)
         }
@@ -1297,7 +1299,8 @@ async fn process_view_definition<
 /// A run that would pass `limits` is refused with `too-costly`.
 ///
 /// The view is read through `client`; the `patient` and `group` resources that scope the run
-/// through `read_many`, in one batch.
+/// through `read_many`, in one batch. `release` is the project's FHIR release: the view
+/// runs over one of its resource types.
 ///
 /// # Errors
 ///
@@ -1309,18 +1312,12 @@ pub async fn view_definition_run<
 >(
     context: CTX,
     client: Arc<Client>,
+    release: FHIRRelease,
     read_many: &ReadMany<CTX>,
     input: &ViewDefinitionRun::Input,
     limits: RunLimits,
 ) -> Result<ViewDefinitionRun::Output, OperationOutcomeError> {
     check_parameters(input, &limits)?;
-
-    let output_format = input
-        .format
-        .as_ref()
-        .and_then(|v| v.value.as_ref())
-        .and_then(|s| BoundCode::<OutputFormatCodes>::new(s))
-        .unwrap_or(OutputFormatCodes::ndjson());
 
     // The view and the scope don't depend on each other, so they are looked up at once.
     let (view_definition, scope) = try_join(
@@ -1331,8 +1328,8 @@ pub async fn view_definition_run<
 
     let output = process_view_definition(
         context,
-        &output_format,
         client,
+        release,
         &view_definition,
         input,
         scope,

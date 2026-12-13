@@ -26,8 +26,6 @@ use haste_fhir_generated_ops::generated::{
     HasteHealthImplementationguideInstall as Install,
     HasteHealthImplementationguideUninstall as Uninstall,
 };
-use haste_fhir_model::AnyResourceType;
-use haste_fhir_model::r4::generated::resources::ResourceType;
 use haste_fhir_model::r4::generated::{
     resources::{
         Bundle, BundleEntry, BundleEntryRequest, ImplementationGuide,
@@ -43,6 +41,7 @@ use haste_fhir_model::r4::generated::{
         FHIRString, FHIRUri, Meta, Reference,
     },
 };
+use haste_fhir_model::{AnyResourceType, FHIRRelease};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_ops::OperationExecutor;
 use haste_fhir_package::{Limits, Manifest, Package, PackageError, PackageFile, PackageSpec};
@@ -230,8 +229,9 @@ fn entry(method: BoundCode<HttpVerb>, key: &Key, resource: Option<Resource>) -> 
 /// A resource in the project: its type and id.
 type Key = (AnyResourceType, String);
 
-/// The resources a package record lists in `definition.resource`.
-fn record_resources(record: &ImplementationGuide) -> Vec<Key> {
+/// The resources a package record lists in `definition.resource`, each of a
+/// resource type of `release`.
+fn record_resources(release: FHIRRelease, record: &ImplementationGuide) -> Vec<Key> {
     record
         .definition
         .iter()
@@ -240,7 +240,7 @@ fn record_resources(record: &ImplementationGuide) -> Vec<Key> {
         .filter_map(|reference| {
             let (resource_type, id) = reference.split_once('/')?;
             Some((
-                ResourceType::try_from(resource_type).ok()?.into(),
+                AnyResourceType::parse(release, resource_type).ok()?,
                 id.to_string(),
             ))
         })
@@ -798,6 +798,7 @@ struct Write {
 /// install already wrote, or whose type the caller's plan does not allow
 /// (`SearchParameter` on the Free tier) are reported and left out.
 fn package_writes(
+    release: FHIRRelease,
     selected: &mut Selected,
     examples: bool,
     tier: &SubscriptionTier,
@@ -823,7 +824,8 @@ fn package_writes(
     let mut retargeted = HashSet::new();
     let mut withheld = BTreeMap::<String, usize>::new();
     for (file, example) in files {
-        let Some(resource) = parse_file(&file, example, &label, &mut retargeted, report) else {
+        let Some(resource) = parse_file(release, &file, example, &label, &mut retargeted, report)
+        else {
             continue;
         };
         let resource_type = AnyResourceType::from(resource.resource_type());
@@ -896,6 +898,7 @@ struct FileHead {
 /// versions named). `hl7.fhir.uv.extensions.r4@1.0.0`, which US Core 6
 /// depends on, labels every extension 5.0.0.
 fn parse_file(
+    release: FHIRRelease,
     file: &PackageFile,
     example: bool,
     label: &str,
@@ -916,9 +919,7 @@ fn parse_file(
         }
     };
     // Not a resource (an index, say), or a type from another FHIR version.
-    let resource_type: AnyResourceType = ResourceType::try_from(head.resource_type?.as_str())
-        .ok()?
-        .into();
+    let resource_type = AnyResourceType::parse(release, head.resource_type?.as_str()).ok()?;
     let wanted = if example {
         !EXAMPLE_SKIP_TYPES.contains(&resource_type)
     } else {
@@ -1163,13 +1164,14 @@ async fn write_examples<B: Backend>(
 /// Deletes for what the replaced version of package `name` installed and
 /// this one does not (`written`), limited to what the package still owns.
 fn removals(
+    release: FHIRRelease,
     previous: &ImplementationGuide,
     written: &[(Key, bool)],
     existing: &HashMap<Key, Resource>,
     name: &str,
 ) -> Vec<BundleEntry> {
     let kept = written.iter().map(|(key, _)| key).collect::<HashSet<_>>();
-    record_resources(previous)
+    record_resources(release, previous)
         .into_iter()
         .filter(|key| {
             !kept.contains(key)
@@ -1189,6 +1191,7 @@ async fn install<B: Backend>(
 ) -> Result<Install::Output, OperationOutcomeError> {
     let config = &context.state.config.packages;
     let tier = context.ctx.user.claims.subscription_tier.clone();
+    let release = context.ctx.fhir_version.release();
     let dependencies = input
         .dependencies
         .and_then(|value| value.value)
@@ -1260,7 +1263,16 @@ async fn install<B: Backend>(
     let mut claimed = HashMap::new();
     let planned = selected
         .iter_mut()
-        .map(|selected| package_writes(selected, examples, &tier, &mut claimed, &mut report))
+        .map(|selected| {
+            package_writes(
+                release,
+                selected,
+                examples,
+                &tier,
+                &mut claimed,
+                &mut report,
+            )
+        })
         .collect::<Vec<_>>();
 
     // What is in the project now: every id about to be written, and
@@ -1272,7 +1284,7 @@ async fn install<B: Backend>(
             selected
                 .iter()
                 .filter_map(|selected| selected.previous.as_ref())
-                .flat_map(record_resources),
+                .flat_map(|record| record_resources(release, record)),
         )
         .collect::<Vec<_>>();
     let existing = read_existing(&context, &tenant, &project, keys).await?;
@@ -1311,7 +1323,13 @@ async fn install<B: Backend>(
         }
 
         if let Some(previous) = &selected.previous {
-            entries.extend(removals(previous, &written, &existing, &manifest.name));
+            entries.extend(removals(
+                release,
+                previous,
+                &written,
+                &existing,
+                &manifest.name,
+            ));
         }
 
         let record = package_record(manifest, own_guide, &written, &canonicals);
@@ -1435,7 +1453,7 @@ async fn uninstall<B: Backend>(
         ));
     }
 
-    let keys = record_resources(&record);
+    let keys = record_resources(context.ctx.fhir_version.release(), &record);
     let existing = read_existing(&context, &tenant, &project, keys.clone()).await?;
     let mut entries = keys
         .iter()

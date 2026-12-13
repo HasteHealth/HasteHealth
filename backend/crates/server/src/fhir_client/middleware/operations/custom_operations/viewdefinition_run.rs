@@ -104,6 +104,7 @@ pub fn view_definition_run<B: Backend>()
                     let output = haste_sql_on_fhir::view_definition_run(
                         context.ctx.clone(),
                         context.ctx.client.clone(),
+                        context.ctx.fhir_version.release(),
                         &read_many,
                         &input,
                         context.state.config.sql_on_fhir.run_limits(),
