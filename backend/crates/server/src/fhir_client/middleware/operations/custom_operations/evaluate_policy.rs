@@ -246,8 +246,9 @@ async fn decide<B: Backend>(
         context.ctx.rate_limit.clone(),
     ));
     let client = context.ctx.client.as_ref();
+    let release = context.ctx.fhir_version.release();
 
-    principal.attributes = v3::principal_attributes(&principal, [policy], |query| {
+    principal.attributes = v3::principal_attributes(release, &principal, [policy], |query| {
         let system_ctx = system_ctx.clone();
         async move {
             v3::run_attribute_query(client, system_ctx, &query, v3::Limits::PRINCIPAL)
@@ -263,6 +264,7 @@ async fn decide<B: Backend>(
         let request_attributes = v3::request_attributes(
             client,
             system_ctx.clone(),
+            release,
             &request,
             &principal,
             [policy],
@@ -304,7 +306,7 @@ async fn evaluate_v2<B: Backend>(
     request: FHIRRequest,
     principal: v3::Principal,
 ) -> Result<String, OperationOutcomeError> {
-    let policy = load_v2(policy)?;
+    let policy = load_v2(context.ctx.fhir_version.release(), policy)?;
     let (_, decided) = decide(
         context,
         tenant,

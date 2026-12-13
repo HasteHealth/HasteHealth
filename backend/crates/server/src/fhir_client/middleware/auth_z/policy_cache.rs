@@ -33,11 +33,11 @@ use haste_access_control::{
     v3::{AttributeQuery, AttributeValue},
 };
 use haste_fhir_client::request::{FHIRSearchTypeRequest, SearchRequest};
-use haste_fhir_model::AnyResourceType;
 use haste_fhir_model::r4::generated::{
     resources::{AccessPolicyV3, Resource},
     types::{Meta, Reference},
 };
+use haste_fhir_model::{AnyResourceType, FHIRRelease};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_search::{MAX_COUNT, SearchEngine};
 use haste_jwt::{AuthorKind, ProjectId, ResourceId, TenantId, VersionId, claims::UserTokenClaims};
@@ -275,8 +275,8 @@ impl<Source: PolicySource> PolicyCache<Source> {
 
     /// The policies that apply to the caller `claims` describe, in `tenant`
     /// and `project`, and the practitioner its membership links. None for a
-    /// caller no assignment can name. The project is searched as the FHIR
-    /// version `claims` carry, which is the project's.
+    /// caller no assignment can name. The project is searched, and its
+    /// policies read, as the FHIR version `claims` carry, which is the project's.
     pub async fn resolve(
         &self,
         tenant: &TenantId,
@@ -290,7 +290,9 @@ impl<Source: PolicySource> PolicyCache<Source> {
         let facts = self
             .assigned(tenant, project, &claims.fhir_version, principal)
             .await?;
-        let policies = self.current(&facts.policies).await?;
+        let policies = self
+            .current(claims.fhir_version.release(), &facts.policies)
+            .await?;
 
         let mut resolved: ResolvedPolicies = policies.into_iter().collect();
         resolved.practitioner.clone_from(&facts.practitioner);
@@ -343,9 +345,11 @@ impl<Source: PolicySource> PolicyCache<Source> {
         }
     }
 
-    /// The current version of each of `keys`, those not kept read in one go.
+    /// The current version of each of `keys`, policies of a project of `release`,
+    /// those not kept read in one go.
     async fn current(
         &self,
+        release: FHIRRelease,
         keys: &[PolicyKey],
     ) -> Result<Vec<CachedPolicy>, OperationOutcomeError> {
         let mut found = Vec::with_capacity(keys.len());
@@ -375,7 +379,7 @@ impl<Source: PolicySource> PolicyCache<Source> {
             .read_current(&first.tenant, &first.project, &read_keys)
             .await?
             .into_iter()
-            .filter_map(|resource| cached_policy(&first.tenant, &first.project, resource))
+            .filter_map(|resource| cached_policy(release, &first.tenant, &first.project, resource))
             .collect::<HashMap<_, _>>();
 
         for key in missing {
@@ -504,9 +508,10 @@ fn reference(reference: &Reference) -> Option<&str> {
         .and_then(|reference| reference.value.as_deref())
 }
 
-/// A stored policy in `tenant` and `project`, keyed by type and id. An
+/// A stored policy in `tenant` and `project`, which is of `release`, keyed by type and id. An
 /// `AccessPolicyV2` that does not load is logged, and kept as none: it grants nothing.
 fn cached_policy(
+    release: FHIRRelease,
     tenant: &TenantId,
     project: &ProjectId,
     resource: Resource,
@@ -515,7 +520,7 @@ fn cached_policy(
         Resource::AccessPolicyV2(policy) => {
             let id = policy.id.clone()?;
             let version_id = version_id(policy.meta.as_deref());
-            let loaded = match load_v2(&policy) {
+            let loaded = match load_v2(release, &policy) {
                 Ok(translated) => CachedPolicy::V2(version_id, Arc::new(translated)),
                 Err(error) => {
                     tracing::warn!(

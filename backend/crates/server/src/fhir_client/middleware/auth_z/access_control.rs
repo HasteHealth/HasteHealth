@@ -92,6 +92,7 @@ fn policy_context<Client: FHIRClient<Arc<ServerCTX<Client>>, OperationOutcomeErr
         PolicyEnvironment::new(
             auth.tenant.clone(),
             auth.project.clone(),
+            auth.system_ctx.fhir_version.release(),
             request,
             auth.channel,
         ),
@@ -276,6 +277,7 @@ where
             .await
     };
     v3::principal_attributes(
+        system_ctx.fhir_version.release(),
         principal,
         policies.v3.iter().chain(&policies.v2).map(AsRef::as_ref),
         kept_or_looked_up,
@@ -777,7 +779,7 @@ mod tests {
 
     /// `policy` as the server loads it.
     fn v2(policy: &AccessPolicyV2) -> Arc<AccessPolicyV3> {
-        Arc::new(load_v2(policy).unwrap())
+        Arc::new(load_v2(haste_fhir_model::FHIRRelease::R4, policy).unwrap())
     }
 
     fn v2_only(policy: AccessPolicyV2) -> AssignedPolicies {

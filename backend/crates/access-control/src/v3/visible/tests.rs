@@ -1,7 +1,7 @@
 //! The visible set: per granting policy, deny constraints from every policy, gates,
 //! substitution, failing closed, and normalization.
 
-use super::{Branch, Visible, visible};
+use super::{Branch, Visible, constrained_types, visible};
 use crate::{
     request_reflection::RequestReflection,
     v3::{AttributeValues, Environment, Principal},
@@ -10,7 +10,6 @@ use haste_fhir_client::{
     request::{FHIRRequest, FHIRSearchTypeRequest, SearchRequest},
     url::ParsedParameters,
 };
-use haste_fhir_model::AnyResourceType;
 use haste_fhir_model::r4::generated::{
     resources::{
         AccessPolicyV3, AccessPolicyV3Rule, AccessPolicyV3RuleData, AccessPolicyV3RuleTarget,
@@ -18,6 +17,7 @@ use haste_fhir_model::r4::generated::{
     terminology::{Accesspolicyv3combining, Accesspolicyv3rulekind, Accesspolicyv3ruletype},
     types::{FHIRCode, FHIRString},
 };
+use haste_fhir_model::{AnyResourceType, FHIRRelease};
 
 fn type_of(
     type_: &str,
@@ -290,6 +290,31 @@ async fn what_cannot_be_read_hides_rows() {
         ],
     )];
     assert!(observations(&unread_deny, &[0]).await.is_nothing());
+}
+
+/// R5 added `DeviceAssociation`: a constraint on it narrows nothing in an R4 project,
+/// which has no such rows.
+#[test]
+fn the_constrained_types_are_types_of_the_release() {
+    let policy = policy(
+        "p",
+        vec![
+            constraint("permit", "Observation", "status=final"),
+            constraint("permit", "DeviceAssociation", "status=active"),
+            constraint("deny", "Observation", "status=cancelled"),
+        ],
+    );
+    assert_eq!(
+        constrained_types(FHIRRelease::R4, [&policy]),
+        [AnyResourceType::Observation]
+    );
+    assert_eq!(
+        constrained_types(FHIRRelease::R5, [&policy]),
+        [
+            AnyResourceType::Observation,
+            AnyResourceType::DeviceAssociation
+        ]
+    );
 }
 
 #[test]

@@ -3,6 +3,7 @@
 //! scopes. Deciding what to load from the policy text, once, keeps evaluation free of
 //! discovery.
 
+use haste_fhir_model::FHIRRelease;
 use haste_fhir_model::r4::generated::{
     resources::{
         AccessPolicyV3, AccessPolicyV3Attribute, AccessPolicyV3AttributeOperation,
@@ -84,10 +85,11 @@ fn invalid(path: &str, message: &str) -> OperationOutcomeError {
 /// beyond the one hop a request-scope attribute may take, invalid `FHIRPath` or
 /// operation, or of too many request-scope attributes.
 pub fn manifest(
+    release: FHIRRelease,
     policy: &AccessPolicyV3,
 ) -> Result<Vec<AccessPolicyV3Manifest>, OperationOutcomeError> {
     let declared = declared_attributes(policy)?;
-    let dependencies = operation_dependencies(policy, &declared)?;
+    let dependencies = operation_dependencies(release, policy, &declared)?;
     check_one_hop(&dependencies)?;
     let mut manifest = Vec::new();
     walk_rules(
@@ -157,6 +159,7 @@ struct Dependency<'p> {
 /// Checks the operation of every attribute ([`operation_reads`]) and returns the
 /// attributes they read.
 fn operation_dependencies<'p>(
+    release: FHIRRelease,
     policy: &'p AccessPolicyV3,
     declared: &Declared<'p>,
 ) -> Result<Vec<Dependency<'p>>, OperationOutcomeError> {
@@ -164,7 +167,7 @@ fn operation_dependencies<'p>(
         Vec::new(),
         |mut dependencies, (index, attribute)| {
             let id = attribute.attributeId.value.as_deref().unwrap_or_default();
-            let reads = operation_reads(index, attribute, declared)?;
+            let reads = operation_reads(release, index, attribute, declared)?;
             dependencies.extend(reads.into_iter().map(|on| Dependency {
                 index,
                 attribute: id,
@@ -180,6 +183,7 @@ fn operation_dependencies<'p>(
 /// request-scope attributes as well ([`check_one_hop`] says how far). Returns the
 /// attributes the parameters read.
 fn operation_reads<'p>(
+    release: FHIRRelease,
     index: usize,
     attribute: &AccessPolicyV3Attribute,
     declared: &Declared<'p>,
@@ -204,14 +208,18 @@ fn operation_reads<'p>(
     let site = Site::Operation(declared[id]);
     let element = format!("{path}.parameters");
     let read = operation.type_.as_str() == Some("read");
-    let form = if read { Form::Read } else { Form::Search };
+    let form = if read {
+        Form::Read(release)
+    } else {
+        Form::Search
+    };
     let resolved = query_references(parameters, &element, form)?
         .iter()
         .map(|reference| check(reference, site, declared, parameters))
         .collect::<Result<Vec<_>, _>>()
         .map_err(|message| invalid(&element, &message))?;
     if read {
-        check_read_type(operation, parameters, &element)?;
+        check_read_type(release, operation, parameters, &element)?;
     }
     Ok(resolved
         .into_iter()
@@ -254,6 +262,7 @@ fn check_one_hop(dependencies: &[Dependency<'_>]) -> Result<(), OperationOutcome
 /// A read whose target is written `Type/...` must name the operation's
 /// `resourceType`, when it has one.
 fn check_read_type(
+    release: FHIRRelease,
     operation: &AccessPolicyV3AttributeOperation,
     target: &str,
     element: &str,
@@ -262,7 +271,7 @@ fn check_read_type(
         .resourceType
         .as_ref()
         .and_then(|code| code.value.as_deref());
-    let named = ReadTemplate::parse(target)
+    let named = ReadTemplate::parse(release, target)
         .ok()
         .and_then(|template| template.resource_type());
     if let (Some(declared), Some(named)) = (declared, named)
@@ -474,7 +483,8 @@ const fn site_name(site: Site) -> &'static str {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Form {
     Search,
-    Read,
+    /// A read in this release, which its target's type is one of.
+    Read(FHIRRelease),
 }
 
 /// The `%name` and `%name.member` references of the `{{ }}` expressions in the
@@ -500,7 +510,7 @@ fn query_references(
     let expressions: Vec<String> = match form {
         Form::Search => SearchTemplate::parse(query)
             .map(|template| template.expressions().map(str::to_string).collect()),
-        Form::Read => ReadTemplate::parse(query)
+        Form::Read(release) => ReadTemplate::parse(release, query)
             .map(|template| template.expressions().map(str::to_string).collect()),
     }
     .map_err(|error| invalid(element, &format!("invalid x-fhir-query '{query}': {error}")))?;
@@ -632,7 +642,7 @@ mod tests {
 
     /// Why `policy` is refused.
     fn refusal(policy: &AccessPolicyV3) -> String {
-        let error = manifest(policy).unwrap_err();
+        let error = manifest(FHIRRelease::R4, policy).unwrap_err();
         error.outcome().issue[0]
             .diagnostics
             .as_ref()
@@ -650,7 +660,7 @@ mod tests {
             ],
         );
 
-        let manifest = manifest(&policy).unwrap();
+        let manifest = manifest(FHIRRelease::R4, &policy).unwrap();
 
         assert_eq!(manifest.len(), 1);
         assert_eq!(manifest[0].rule.value.as_deref(), Some("rule[0]"));
@@ -670,7 +680,7 @@ mod tests {
     #[test]
     fn a_percent_in_text_is_literal() {
         let policy = care_team_policy(CARE_TEAMS, &["code:text=100%25"]);
-        assert!(manifest(&policy).unwrap().is_empty());
+        assert!(manifest(FHIRRelease::R4, &policy).unwrap().is_empty());
     }
 
     #[test]
@@ -736,7 +746,7 @@ mod tests {
             (None, "Patient/example"),
         ] {
             assert!(
-                manifest(&read_policy(resource_type, target)).is_ok(),
+                manifest(FHIRRelease::R4, &read_policy(resource_type, target)).is_ok(),
                 "{target}"
             );
         }
@@ -839,7 +849,7 @@ mod tests {
             "{{%target.subject.reference}}",
         );
         let policy = read_condition_policy(vec![subject], "%subject.active = true");
-        let entries = manifest(&policy).unwrap();
+        let entries = manifest(FHIRRelease::R4, &policy).unwrap();
         assert_eq!(listed(&entries[0]), ["subject"]);
 
         // A declared attribute, read through another.
@@ -856,7 +866,7 @@ mod tests {
             "_id={{%encounter.participant.individual.getReferenceKey(Practitioner)}}",
         );
         let policy = read_condition_policy(vec![encounter, participants], "%participants.exists()");
-        assert!(manifest(&policy).is_ok());
+        assert!(manifest(FHIRRelease::R4, &policy).is_ok());
     }
 
     #[test]
