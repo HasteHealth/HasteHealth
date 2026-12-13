@@ -9,12 +9,12 @@ use haste_fhir_generated_ops::generated::{
     HasteHealthImplementationguideInstall as Install,
     HasteHealthImplementationguideUninstall as Uninstall,
 };
-use haste_fhir_model::AnyResourceType;
 use haste_fhir_model::r4::generated::{
-    resources::{Parameters, Resource},
+    resources::Parameters,
     terminology::IssueType,
     types::{FHIRBase64Binary, FHIRBoolean, FHIRString},
 };
+use haste_fhir_model::{AnyResourceType, Resource};
 use haste_fhir_operation_error::OperationOutcomeError;
 use std::{path::Path, sync::Arc};
 use tokio::sync::Mutex;

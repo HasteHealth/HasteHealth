@@ -6,7 +6,8 @@
 use chrono::NaiveDate;
 use haste_artifacts::ARTIFACT_RESOURCES;
 use haste_deidentify::{CompiledPolicy, PolicyError, Schema, Trace};
-use haste_fhir_model::r4::generated::resources::{DeidentificationPolicy, Resource};
+use haste_fhir_model::Resource;
+use haste_fhir_model::r4::generated::resources::DeidentificationPolicy;
 use serde_json::Value;
 use std::sync::LazyLock;
 

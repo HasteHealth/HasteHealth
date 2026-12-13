@@ -1,18 +1,18 @@
 use crate::FHIRTerminology;
 use haste_fhir_client::canonical_resolver::CanonicalResolver;
 use haste_fhir_generated_ops::generated::{CodeSystemLookup, ValueSetExpand, ValueSetValidateCode};
-use haste_fhir_model::AnyResourceType;
 use haste_fhir_model::r4::{
     datetime::DateTime,
     generated::{
         resources::{
-            CodeSystem, CodeSystemConcept, Resource, ValueSet, ValueSetComposeInclude,
+            CodeSystem, CodeSystemConcept, ValueSet, ValueSetComposeInclude,
             ValueSetComposeIncludeConceptDesignation, ValueSetExpansion, ValueSetExpansionContains,
         },
         terminology::{CodesystemContentMode, IssueType},
         types::{FHIRBoolean, FHIRDateTime, FHIRString, FHIRUri},
     },
 };
+use haste_fhir_model::{AnyResourceType, Resource};
 use haste_fhir_operation_error::OperationOutcomeError;
 use std::{borrow::Cow, pin::Pin, sync::Arc};
 

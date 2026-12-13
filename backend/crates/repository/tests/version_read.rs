@@ -9,8 +9,7 @@
 //! DATABASE_URL=postgresql://postgres:postgres@127.0.0.1/haste_health cargo test -p haste-repository
 //! ```
 
-use haste_fhir_model::AnyResourceType;
-use haste_fhir_model::r4::generated::resources::Resource;
+use haste_fhir_model::{AnyResourceType, Resource};
 use haste_jwt::{ProjectId, ResourceId, TenantId, VersionId};
 use haste_repository::{
     fhir::{CachePolicy, FHIRRepository},

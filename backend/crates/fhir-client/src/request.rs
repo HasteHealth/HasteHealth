@@ -1,8 +1,6 @@
 use derivative::Derivative;
-use haste_fhir_model::AnyResourceType;
-use haste_fhir_model::r4::generated::resources::{
-    Bundle, CapabilityStatement, Parameters, Resource,
-};
+use haste_fhir_model::r4::generated::resources::{Bundle, CapabilityStatement, Parameters};
+use haste_fhir_model::{AnyResourceType, Resource};
 use haste_jwt::VersionId;
 use json_patch::Patch;
 use thiserror::Error;

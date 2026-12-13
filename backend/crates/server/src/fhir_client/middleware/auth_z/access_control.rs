@@ -17,10 +17,8 @@ use haste_fhir_client::{
     FHIRClient,
     request::{FHIRReadRequest, FHIRRequest, SearchRequest},
 };
-use haste_fhir_model::AnyResourceType;
-use haste_fhir_model::r4::generated::resources::{
-    AccessPolicyV3RuleObligation, BundleEntry, Resource,
-};
+use haste_fhir_model::r4::generated::resources::{AccessPolicyV3RuleObligation, BundleEntry};
+use haste_fhir_model::{AnyResourceType, Resource};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_search::{AllOf, AnyOf, Rows};
 use haste_jwt::{ProjectId, TenantId, UserRole, VersionId};

@@ -14,7 +14,7 @@ use haste_fhir_model::r4::generated::{
     resources::{
         AccessPolicyV2, AccessPolicyV2Attribute, AccessPolicyV2AttributeOperation,
         AccessPolicyV2Rule, AccessPolicyV2RuleCondition, AccessPolicyV2RuleTarget, AccessPolicyV3,
-        AccessPolicyV3Rule, Observation, Resource,
+        AccessPolicyV3Rule, Observation,
     },
     terminology::{
         AccessPolicyAttributeOperationTypes, AccessPolicyRuleEffect, AccessPolicyv2CombineBehavior,
@@ -22,7 +22,7 @@ use haste_fhir_model::r4::generated::{
     },
     types::{FHIRCode, FHIRId, FHIRString},
 };
-use haste_fhir_model::{AnyResourceType, FHIRRelease};
+use haste_fhir_model::{AnyResourceType, FHIRRelease, Resource};
 
 fn written(language: &str, expression: &str) -> Expression {
     Expression {

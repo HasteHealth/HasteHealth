@@ -29,8 +29,7 @@ use haste_fhir_client::{
     request::{FHIRSearchTypeRequest, SearchRequest},
     url::{Parameter, ParsedParameter, ParsedParameters},
 };
-use haste_fhir_model::r4::generated::resources::Resource;
-use haste_fhir_model::{AnyResourceType, FHIRRelease};
+use haste_fhir_model::{AnyResourceType, FHIRRelease, Resource};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_search::{
     ResolvedParameter, SearchEngine, SearchOptions, SearchParameterResolve, indexing_conversion,

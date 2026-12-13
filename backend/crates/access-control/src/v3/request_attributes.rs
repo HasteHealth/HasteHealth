@@ -39,12 +39,11 @@ use haste_fhir_model::r4::{
     generated::{
         resources::{
             AccessPolicyV3, AccessPolicyV3Attribute, AccessPolicyV3Manifest, AccessPolicyV3Rule,
-            Resource,
         },
         terminology::{Accesspolicyv3attributescope, Accesspolicyv3rulekind},
     },
 };
-use haste_fhir_model::{AnyResourceType, FHIRRelease};
+use haste_fhir_model::{AnyResourceType, FHIRRelease, Resource};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhirpath::{Config, FPEngine};
 use haste_reflect::MetaValue;

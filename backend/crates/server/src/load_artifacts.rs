@@ -7,15 +7,15 @@ use haste_fhir_client::{
     FHIRClient,
     request::{FHIRSearchTypeRequest, SearchRequest},
 };
-use haste_fhir_model::AnyResourceType;
 use haste_fhir_model::r4::generated::{
     resources::{
-        Bundle, BundleEntry, BundleEntryRequest, OperationDefinition, Resource, SearchParameter,
+        Bundle, BundleEntry, BundleEntryRequest, OperationDefinition, SearchParameter,
         StructureDefinition,
     },
     terminology::{BundleType, HttpVerb, IssueType},
     types::{Coding, FHIRCode, FHIRUri, Meta},
 };
+use haste_fhir_model::{AnyResourceType, Resource};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_search::{MAX_COUNT, SearchEngine, SearchOptions};
 use haste_jwt::{ProjectId, TenantId};

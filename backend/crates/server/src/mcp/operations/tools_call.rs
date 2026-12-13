@@ -16,11 +16,11 @@ use crate::{
     },
 };
 use haste_fhir_client::{FHIRClient, url::ParsedParameters};
-use haste_fhir_model::AnyResourceType;
 use haste_fhir_model::r4::generated::{
-    resources::{Bundle, OperationOutcome, Resource},
+    resources::{Bundle, OperationOutcome},
     terminology::IssueType,
 };
+use haste_fhir_model::{AnyResourceType, Resource};
 use haste_fhir_operation_error::OperationOutcomeError;
 use json_patch::Patch;
 use std::{collections::HashMap, sync::Arc};

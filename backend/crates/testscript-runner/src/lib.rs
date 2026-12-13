@@ -18,10 +18,9 @@ use haste_fhir_client::{
     },
     url::ParsedParameters,
 };
-use haste_fhir_model::AnyResourceType;
 use haste_fhir_model::r4::generated::{
     resources::{
-        Resource, TestReport, TestReportSetup, TestReportSetupAction, TestReportSetupActionAssert,
+        TestReport, TestReportSetup, TestReportSetupAction, TestReportSetupActionAssert,
         TestReportSetupActionOperation, TestReportTeardown, TestReportTeardownAction,
         TestReportTest, TestReportTestAction, TestScript, TestScriptFixture, TestScriptSetup,
         TestScriptSetupAction, TestScriptSetupActionAssert, TestScriptSetupActionOperation,
@@ -34,6 +33,7 @@ use haste_fhir_model::r4::generated::{
     },
     types::{ExtensionValueTypeChoice, FHIRId, FHIRMarkdown, FHIRString, Reference},
 };
+use haste_fhir_model::{AnyResourceType, Resource};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_pointer::{Key, TypedPointer};
 use haste_reflect::MetaValue;

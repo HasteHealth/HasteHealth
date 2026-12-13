@@ -182,10 +182,11 @@ pub fn validate_parameters(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use haste_fhir_model::Resource;
     use haste_fhir_model::r4::generated::{
         resources::{
             OperationDefinitionParameter, Parameters, ParametersParameter,
-            ParametersParameterValueTypeChoice, Patient, Practitioner, Resource,
+            ParametersParameterValueTypeChoice, Patient, Practitioner,
         },
         terminology::{AllTypes, OperationParameterUse},
         types::{FHIRCode, FHIRInteger, FHIRString},

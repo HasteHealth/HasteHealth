@@ -31,7 +31,7 @@ use haste_fhir_model::r4::generated::{
         Bundle, BundleEntry, BundleEntryRequest, ImplementationGuide,
         ImplementationGuideDefinition, ImplementationGuideDefinitionResource,
         ImplementationGuideDefinitionResourceExampleTypeChoice, ImplementationGuideDependsOn,
-        OperationOutcome, OperationOutcomeIssue, Resource,
+        OperationOutcome, OperationOutcomeIssue,
     },
     terminology::{
         BoundCode, BundleType, FHIRVersion, HttpVerb, IssueSeverity, IssueType, PublicationStatus,
@@ -41,7 +41,7 @@ use haste_fhir_model::r4::generated::{
         FHIRString, FHIRUri, Meta, Reference,
     },
 };
-use haste_fhir_model::{AnyResourceType, FHIRRelease};
+use haste_fhir_model::{AnyResourceType, FHIRRelease, Resource};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_ops::OperationExecutor;
 use haste_fhir_package::{Limits, Manifest, Package, PackageError, PackageFile, PackageSpec};

@@ -29,8 +29,9 @@ use haste_fhir_client::{
     },
     url::{ParsedParameter, ParsedParameters},
 };
+use haste_fhir_model::Resource;
 use haste_fhir_model::r4::generated::{
-    resources::{Bundle, BundleEntry, BundleEntryRequest, BundleEntrySearch, Resource},
+    resources::{Bundle, BundleEntry, BundleEntryRequest, BundleEntrySearch},
     terminology::{BoundCode, BundleType, HttpVerb, IssueType, SearchEntryMode},
     types::{FHIRUnsignedInt, FHIRUri},
 };

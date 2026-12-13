@@ -17,12 +17,12 @@ use crate::{
 };
 use haste_fhir_client::request::InvocationRequest;
 use haste_fhir_generated_ops::generated::HasteHealthSmartLaunch;
-use haste_fhir_model::AnyResourceType;
 use haste_fhir_model::r4::generated::{
-    resources::{Encounter, Resource},
+    resources::Encounter,
     terminology::IssueType,
     types::{FHIRString, FHIRUri, Reference},
 };
+use haste_fhir_model::{AnyResourceType, Resource};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_ops::OperationExecutor;
 use haste_jwt::{AuthorId, AuthorKind, ProjectId, ResourceId, TenantId};

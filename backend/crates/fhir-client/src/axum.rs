@@ -3,8 +3,8 @@ use crate::request::{
     SearchResponse,
 };
 use axum::response::IntoResponse;
+use haste_fhir_model::Resource;
 use haste_fhir_model::r4::generated::{
-    resources::Resource,
     terminology::IssueType,
     types::{FHIRId, FHIRInstant},
 };

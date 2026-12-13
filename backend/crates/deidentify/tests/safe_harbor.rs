@@ -5,7 +5,7 @@ mod common;
 
 use common::{SAFE_HARBOR, SYNTHEA, compile, json, today};
 use haste_deidentify::{Source, Trace};
-use haste_fhir_model::r4::generated::resources::Resource;
+use haste_fhir_model::Resource;
 use serde_json::Value;
 
 fn transformed() -> Value {

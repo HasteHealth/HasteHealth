@@ -28,12 +28,12 @@ use std::sync::Arc;
 use haste_fhir_model::r4::generated::{
     resources::{
         AccessPolicyV2, AccessPolicyV3, AccessPolicyV3RuleObligation, Bundle, BundleEntryRequest,
-        OperationOutcome, OperationOutcomeIssue, Resource,
+        OperationOutcome, OperationOutcomeIssue,
     },
     terminology::{Accesspolicyv3attributescope, HttpVerb, IssueSeverity, IssueType},
     types::{CodeableConcept, FHIRString, Reference},
 };
-use haste_fhir_model::{AnyResourceType, FHIRRelease};
+use haste_fhir_model::{AnyResourceType, FHIRRelease, Resource};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_ops::OperationExecutor;
 use haste_jwt::{ProjectId, ResourceId, TenantId};

@@ -1,4 +1,5 @@
-use haste_fhir_model::r4::generated::resources::{Resource, SearchParameter};
+use haste_fhir_model::Resource;
+use haste_fhir_model::r4::generated::resources::SearchParameter;
 use rust_embed::Embed;
 use std::{collections::HashMap, sync::LazyLock};
 

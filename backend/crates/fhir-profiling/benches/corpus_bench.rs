@@ -11,8 +11,8 @@
 //! outcome (issue codes, diagnostics and locations), to diff two builds.
 use criterion::{Criterion, criterion_group, criterion_main};
 use haste_fhir_client::canonical_resolver::CanonicalResolver;
-use haste_fhir_model::AnyResourceType;
-use haste_fhir_model::r4::generated::resources::{Bundle, Resource};
+use haste_fhir_model::r4::generated::resources::Bundle;
+use haste_fhir_model::{AnyResourceType, Resource};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_profiling::{FHIRProfileArguments, validate_profile_by_url};
 use haste_reflect::MetaValue;

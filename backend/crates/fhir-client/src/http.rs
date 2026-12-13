@@ -16,11 +16,11 @@ use crate::{
 };
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use derivative::Derivative;
-use haste_fhir_model::AnyResourceType;
 use haste_fhir_model::r4::generated::{
-    resources::{Bundle, CapabilityStatement, OperationOutcome, Parameters, Resource},
+    resources::{Bundle, CapabilityStatement, OperationOutcome, Parameters},
     terminology::IssueType,
 };
+use haste_fhir_model::{AnyResourceType, Resource};
 use haste_fhir_operation_error::{OperationOutcomeError, derive::OperationOutcomeError};
 use haste_jwt::VersionId;
 pub use http::{HeaderMap, HeaderName, HeaderValue, Method, StatusCode, header};

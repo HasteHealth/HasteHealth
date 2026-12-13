@@ -11,8 +11,8 @@ use deno_core::{
 use deno_core::error::AnyError;
 use haste_fhir_client::FHIRClient;
 use haste_fhir_client::url::ParsedParameters;
-use haste_fhir_model::AnyResourceType;
-use haste_fhir_model::r4::generated::resources::{Bundle, Parameters, Resource};
+use haste_fhir_model::r4::generated::resources::{Bundle, Parameters};
+use haste_fhir_model::{AnyResourceType, Resource};
 use haste_fhir_operation_error::OperationOutcomeError;
 use json_patch::Patch;
 use std::alloc::Layout;
@@ -1092,9 +1092,8 @@ pub(crate) mod tests {
     use deno_core::serde_json::json;
     use haste_fhir_client::request::{FHIRRequest, FHIRResponse};
     use haste_fhir_client::url::ParsedParameters;
-    use haste_fhir_model::r4::generated::resources::{
-        Bundle, CapabilityStatement, Parameters, Resource,
-    };
+    use haste_fhir_model::Resource;
+    use haste_fhir_model::r4::generated::resources::{Bundle, CapabilityStatement, Parameters};
     use haste_fhir_model::r4::generated::terminology::IssueType;
     use json_patch::Patch;
     use std::time::Instant;

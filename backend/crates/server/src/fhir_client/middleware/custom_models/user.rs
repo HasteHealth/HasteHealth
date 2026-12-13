@@ -9,11 +9,8 @@ use crate::{
 use haste_fhir_client::request::{
     DeleteRequest, DeleteResponse, FHIRRequest, FHIRResponse, UpdateRequest,
 };
-use haste_fhir_model::AnyResourceType;
-use haste_fhir_model::r4::generated::{
-    resources::{Resource, User},
-    terminology::IssueType,
-};
+use haste_fhir_model::r4::generated::{resources::User, terminology::IssueType};
+use haste_fhir_model::{AnyResourceType, Resource};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_jwt::{AuthorKind, TenantId, UserRole, claims::UserTokenClaims};
 use haste_repository::{

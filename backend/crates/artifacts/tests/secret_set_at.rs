@@ -4,8 +4,8 @@
 
 use haste_artifacts::ARTIFACT_RESOURCES;
 use haste_fhir_client::canonical_resolver::CanonicalResolver;
-use haste_fhir_model::AnyResourceType;
-use haste_fhir_model::r4::generated::{resources::Resource, types::Extension};
+use haste_fhir_model::r4::generated::types::Extension;
+use haste_fhir_model::{AnyResourceType, Resource};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_profiling::{FHIRProfileArguments, validate_profile_by_url};
 use serde_json::{Value, json};

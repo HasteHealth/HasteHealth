@@ -9,12 +9,13 @@ use haste_fhir_client::{
         InvocationRequest, InvokeResponse, SearchRequest, SearchResponse, UpdateRequest,
     },
 };
+use haste_fhir_model::Resource;
 use haste_fhir_model::r4::{
     datetime::Instant,
     generated::{
         resources::{
             AuditEvent, AuditEventAgent, AuditEventEntity, AuditEventEntityDetail,
-            AuditEventEntityDetailValueTypeChoice, AuditEventSource, Resource,
+            AuditEventEntityDetailValueTypeChoice, AuditEventSource,
         },
         terminology::{self, AuditEventSubType, BoundCode},
         types::{Coding, FHIRBoolean, FHIRInstant, FHIRString, FHIRUri, Reference},

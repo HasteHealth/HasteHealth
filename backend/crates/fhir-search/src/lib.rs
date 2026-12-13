@@ -1,8 +1,8 @@
 use std::sync::Arc;
 
 use haste_fhir_client::{request::SearchRequest, url::Parameter};
-use haste_fhir_model::AnyResourceType;
-use haste_fhir_model::r4::generated::resources::{Resource, SearchParameter};
+use haste_fhir_model::r4::generated::resources::SearchParameter;
+use haste_fhir_model::{AnyResourceType, Resource};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_jwt::{ProjectId, ResourceId, TenantId, VersionId};
 use haste_repository::types::{FHIRMethod, SupportedFHIRVersions};

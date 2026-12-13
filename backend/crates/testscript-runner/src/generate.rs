@@ -6,11 +6,11 @@ use std::path::Path;
 
 use walkdir::WalkDir;
 
+use haste_fhir_model::Resource;
 use haste_fhir_model::r4::generated::{
     resources::{
-        Resource, TestScript, TestScriptFixture, TestScriptSetupActionAssert,
-        TestScriptSetupActionOperation, TestScriptTeardown, TestScriptTeardownAction,
-        TestScriptTest, TestScriptTestAction,
+        TestScript, TestScriptFixture, TestScriptSetupActionAssert, TestScriptSetupActionOperation,
+        TestScriptTeardown, TestScriptTeardownAction, TestScriptTest, TestScriptTestAction,
     },
     terminology::{AssertDirectionCodes, BoundCode, DefinedTypes, PublicationStatus},
     types::{Coding, Meta, Reference},

@@ -7,7 +7,7 @@ mod common;
 
 use common::{SAFE_HARBOR, SYNTHEA, compile, json, resource, today};
 use haste_deidentify::CompiledPolicy;
-use haste_fhir_model::r4::generated::resources::Resource;
+use haste_fhir_model::Resource;
 use serde_json::Value;
 use std::sync::LazyLock;
 

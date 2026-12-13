@@ -2,8 +2,7 @@
 use std::path::Path;
 
 use haste_fhir_model::AnyResourceType;
-use haste_fhir_model::FHIRRelease;
-use haste_fhir_model::r4::generated::resources::Resource;
+use haste_fhir_model::{FHIRRelease, Resource};
 use haste_fhir_search::{
     ParameterLevel, SearchParameterResolve, expression_branches::for_resource_type,
     indexing_conversion::to_insertable_index, memory::R4_SEARCH_PARAMETERS_INDEX,

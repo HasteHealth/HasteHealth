@@ -1,9 +1,9 @@
 use std::sync::LazyLock;
 
+use haste_fhir_model::Resource;
 use haste_fhir_model::r4::{
     datetime::Instant,
     generated::{
-        resources::Resource,
         terminology::IssueType,
         types::{Extension, ExtensionValueTypeChoice, FHIRId, Meta},
     },

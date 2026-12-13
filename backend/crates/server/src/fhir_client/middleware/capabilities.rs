@@ -9,7 +9,6 @@ use haste_fhir_client::{
     FHIRClient,
     request::{FHIRCapabilitiesResponse, FHIRRequest, FHIRResponse},
 };
-use haste_fhir_model::AnyResourceType;
 use haste_fhir_model::r4::{
     datetime::DateTime,
     generated::{
@@ -17,7 +16,7 @@ use haste_fhir_model::r4::{
             CapabilityStatement, CapabilityStatementRest, CapabilityStatementRestInteraction,
             CapabilityStatementRestResource, CapabilityStatementRestResourceInteraction,
             CapabilityStatementRestResourceOperation, CapabilityStatementRestResourceSearchParam,
-            CapabilityStatementRestSecurity, OperationDefinition, Resource, SearchParameter,
+            CapabilityStatementRestSecurity, OperationDefinition, SearchParameter,
             StructureDefinition,
         },
         terminology::{
@@ -28,6 +27,7 @@ use haste_fhir_model::r4::{
         types::{FHIRBoolean, FHIRCanonical, FHIRCode, FHIRDateTime, FHIRString},
     },
 };
+use haste_fhir_model::{AnyResourceType, Resource};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_search::SearchEngine;
 use haste_jwt::{ProjectId, TenantId};

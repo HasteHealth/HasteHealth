@@ -10,11 +10,8 @@ use crate::{
 };
 use email_address::EmailAddress;
 use haste_fhir_client::FHIRClient;
-use haste_fhir_model::AnyResourceType;
-use haste_fhir_model::r4::generated::{
-    resources::{Resource, User as UserResource},
-    terminology::IssueType,
-};
+use haste_fhir_model::r4::generated::{resources::User as UserResource, terminology::IssueType};
+use haste_fhir_model::{AnyResourceType, Resource};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_search::SearchEngine;
 use haste_fhir_terminology::FHIRTerminology;

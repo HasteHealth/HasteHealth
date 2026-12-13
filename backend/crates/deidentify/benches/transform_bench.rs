@@ -8,7 +8,7 @@ mod common;
 use common::{SAFE_HARBOR, SCHEMA, SYNTHEA, compile, policy_resource, resource, today};
 use criterion::{BatchSize, Criterion, criterion_group, criterion_main};
 use haste_deidentify::{CompiledPolicy, Trace};
-use haste_fhir_model::r4::generated::resources::Resource;
+use haste_fhir_model::Resource;
 use std::hint::black_box;
 
 fn entries(bundle: Resource) -> Vec<Resource> {

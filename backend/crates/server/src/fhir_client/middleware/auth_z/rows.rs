@@ -5,8 +5,7 @@
 //! in its query instead.
 
 use haste_fhir_model::AnyResourceType;
-use haste_fhir_model::FHIRRelease;
-use haste_fhir_model::r4::generated::resources::Resource;
+use haste_fhir_model::{FHIRRelease, Resource};
 use haste_fhir_search::{Rows, memory::search::satisfies};
 
 /// Whether `rows` let a search of `resource_type` reach none of its rows.

@@ -1,8 +1,9 @@
 use std::{pin::Pin, sync::Arc};
 
 use haste_fhir_client::request::InvocationRequest;
+use haste_fhir_model::Resource;
 use haste_fhir_model::r4::generated::{
-    resources::{OperationDefinition, Parameters, ParametersParameter, Resource},
+    resources::{OperationDefinition, Parameters, ParametersParameter},
     terminology::{BoundCode, ResourceTypes},
     types::FHIRBoolean,
 };

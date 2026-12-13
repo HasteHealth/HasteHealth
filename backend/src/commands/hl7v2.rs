@@ -30,7 +30,7 @@ use crate::cli::state::CliState;
 use clap::Subcommand;
 use haste_fhir_client::FHIRClient;
 use haste_fhir_converter::Input;
-use haste_fhir_model::r4::generated::resources::Resource;
+use haste_fhir_model::Resource;
 use haste_fhir_model::r4::generated::terminology::{BundleType, IssueType};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_hl7v2::ack::{AckCode, InboundHeader, build_ack};

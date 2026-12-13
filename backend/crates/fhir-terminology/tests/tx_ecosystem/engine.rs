@@ -8,8 +8,8 @@
 
 use haste_fhir_client::canonical_resolver::CanonicalResolver;
 use haste_fhir_generated_ops::generated::{ValueSetExpand, ValueSetValidateCode};
-use haste_fhir_model::AnyResourceType;
-use haste_fhir_model::r4::generated::resources::{Parameters, Resource};
+use haste_fhir_model::r4::generated::resources::Parameters;
+use haste_fhir_model::{AnyResourceType, Resource};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_terminology::{FHIRTerminology, client::FHIRCanonicalTerminology};
 use serde_json::{Value, json};
