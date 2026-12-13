@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797146723663,
+  "lastUpdate": 1797147506504,
   "repoUrl": "https://github.com/HasteHealth/HasteHealth",
   "entries": {
     "Coverage": [
@@ -2640,6 +2640,36 @@ window.BENCHMARK_DATA = {
             "value": 50.6,
             "unit": "%",
             "extra": "40564 of 80225 lines"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "ralph@haste.health",
+            "name": "RP",
+            "username": "confused-moniker"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "cbec038862fbfa8de816476f4fde3f9c0fc4ef10",
+          "message": "[Performance] fhirpath: = and != compare strings in place and match the type names instead of hashing them (#1678)",
+          "timestamp": "2026-12-13T01:17:16-06:00",
+          "tree_id": "f98b673a072b6f59d82178690c06535a79fe7889",
+          "url": "https://github.com/HasteHealth/HasteHealth/commit/cbec038862fbfa8de816476f4fde3f9c0fc4ef10"
+        },
+        "date": 1797147504886,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "Unit test line coverage",
+            "value": 50.6,
+            "unit": "%",
+            "extra": "40642 of 80298 lines"
           }
         ]
       }
