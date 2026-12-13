@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797135159933,
+  "lastUpdate": 1797146723663,
   "repoUrl": "https://github.com/HasteHealth/HasteHealth",
   "entries": {
     "Coverage": [
@@ -2610,6 +2610,36 @@ window.BENCHMARK_DATA = {
             "value": 50.5,
             "unit": "%",
             "extra": "40538 of 80194 lines"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "ralph@haste.health",
+            "name": "RP",
+            "username": "confused-moniker"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "90b9889bb444ec6c48525e3b0a165e1d11e55c1c",
+          "message": "[Performance] fhirpath: a plain path or a literal is evaluated without a boxed future (#1677)",
+          "timestamp": "2026-12-13T01:11:26-06:00",
+          "tree_id": "cfa35a69e6e9689f335d93f45ff767e77bc0d385",
+          "url": "https://github.com/HasteHealth/HasteHealth/commit/90b9889bb444ec6c48525e3b0a165e1d11e55c1c"
+        },
+        "date": 1797146722653,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "Unit test line coverage",
+            "value": 50.6,
+            "unit": "%",
+            "extra": "40564 of 80225 lines"
           }
         ]
       }
