@@ -4,7 +4,6 @@ use figment::{
     providers::{Env, Format, Toml},
 };
 use haste_fhir_client::FHIRClient;
-use haste_fhir_model::Resource;
 use haste_fhir_model::r4::generated::{
     resources::{
         AccessPolicyV2, AccessPolicyV2Assignment, Bundle, BundleEntry, BundleEntryRequest,
@@ -12,10 +11,11 @@ use haste_fhir_model::r4::generated::{
     },
     terminology::{
         AccessPolicyv2Engine, BundleType, ClientapplicationGrantType,
-        ClientapplicationResponseTypes, HttpVerb, IssueType, UserRole,
+        ClientapplicationResponseTypes, HttpVerb, UserRole,
     },
     types::{FHIRString, FHIRUri, Reference},
 };
+use haste_fhir_model::{IssueType, Resource};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_search::{SearchEngine, config::SearchConfig, pg_search::create_pg_search_pool};
 use haste_jwt::{ProjectId, SupportedFHIRVersions, TenantId, claims::SubscriptionTier};

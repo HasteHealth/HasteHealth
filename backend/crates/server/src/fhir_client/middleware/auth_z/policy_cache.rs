@@ -561,12 +561,13 @@ fn version_id(meta: Option<&Meta>) -> VersionId {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use haste_fhir_model::IssueType;
     use haste_fhir_model::r4::generated::{
         resources::{
             AccessPolicyV2, AccessPolicyV2Assignment, AccessPolicyV3Assignment, CareTeam,
             Membership,
         },
-        terminology::{AccessPolicyv2Engine, IssueType},
+        terminology::AccessPolicyv2Engine,
         types::{FHIRId, FHIRString},
     };
     use haste_jwt::{AuthorId, UserRole, claims::SubscriptionTier, scopes::Scopes};

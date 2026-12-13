@@ -9,7 +9,9 @@
 //!
 //! Code that serves every version reads a resource through its [`FHIRRelease`]:
 //! [`FHIRRelease::parse`] reads JSON as the release's resource of an
-//! [`AnyResourceType`].
+//! [`AnyResourceType`]. It names [`Resource`] and [`IssueType`] by their paths
+//! here, which name no version: both are R4's until the any-version resource
+//! and the shared issue codes replace them.
 
 pub mod conversion;
 pub mod datetime;
@@ -17,6 +19,7 @@ pub mod r4;
 mod release;
 pub mod shared;
 
+pub use r4::generated::terminology::IssueType;
 pub use release::Resource;
 pub use shared::generated::FHIRRelease;
 pub use shared::generated::resources::{AnyResourceType, ResourceTypeError};

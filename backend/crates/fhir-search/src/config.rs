@@ -8,8 +8,7 @@
 
 use std::{path::PathBuf, sync::Arc};
 
-use haste_fhir_model::AnyResourceType;
-use haste_fhir_model::r4::generated::terminology::IssueType;
+use haste_fhir_model::{AnyResourceType, IssueType};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhirpath::FPEngine;
 use haste_repository::pg::PGConnection;

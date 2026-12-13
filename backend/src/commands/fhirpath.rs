@@ -1,5 +1,4 @@
-use haste_fhir_model::Resource;
-use haste_fhir_model::r4::generated::terminology::IssueType;
+use haste_fhir_model::{IssueType, Resource};
 use haste_fhir_operation_error::OperationOutcomeError;
 
 use crate::utilities;

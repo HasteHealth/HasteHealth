@@ -9,9 +9,9 @@ use haste_fhir_client::request::{
 };
 use haste_fhir_model::r4::generated::{
     resources::Project,
-    terminology::{BoundCode, IssueType, SupportedFhirVersion},
+    terminology::{BoundCode, SupportedFhirVersion},
 };
-use haste_fhir_model::{AnyResourceType, Resource};
+use haste_fhir_model::{AnyResourceType, IssueType, Resource};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_jwt::{AuthorKind, ProjectId};
 use haste_repository::{

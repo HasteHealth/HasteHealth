@@ -10,7 +10,7 @@ use haste_fhir_client::http::{
     BasicCredentials, FHIRHttpAuthenticationMethod, FHIRHttpClient, FHIRHttpState,
     HttpRequestHeaders,
 };
-use haste_fhir_model::r4::generated::terminology::IssueType;
+use haste_fhir_model::IssueType;
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_server::auth_n::oidc::routes::discovery::WellKnownDiscoveryDocument;
 use serde::Deserialize;

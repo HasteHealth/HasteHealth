@@ -1092,9 +1092,8 @@ pub(crate) mod tests {
     use deno_core::serde_json::json;
     use haste_fhir_client::request::{FHIRRequest, FHIRResponse};
     use haste_fhir_client::url::ParsedParameters;
-    use haste_fhir_model::Resource;
     use haste_fhir_model::r4::generated::resources::{Bundle, CapabilityStatement, Parameters};
-    use haste_fhir_model::r4::generated::terminology::IssueType;
+    use haste_fhir_model::{IssueType, Resource};
     use json_patch::Patch;
     use std::time::Instant;
 

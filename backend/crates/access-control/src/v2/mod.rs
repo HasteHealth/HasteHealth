@@ -39,6 +39,7 @@
 mod tests;
 mod text;
 
+use haste_fhir_model::IssueType;
 use haste_fhir_model::r4::generated::{
     resources::{
         AccessPolicyV2, AccessPolicyV2Attribute, AccessPolicyV2Rule, AccessPolicyV3,
@@ -48,7 +49,7 @@ use haste_fhir_model::r4::generated::{
     terminology::{
         AccessPolicyAttributeOperationTypes, AccessPolicyRuleEffect, AccessPolicyv2CombineBehavior,
         AccessPolicyv2Engine, Accesspolicyv3attributescope, Accesspolicyv3combining,
-        Accesspolicyv3rulekind, Accesspolicyv3ruletype, BoundCode, IssueType,
+        Accesspolicyv3rulekind, Accesspolicyv3ruletype, BoundCode,
     },
     types::{FHIRCode, FHIRId, FHIRString},
 };

@@ -7,12 +7,11 @@ use haste_fhir_client::{
     request::{FHIRRequest, FHIRResponse, SearchRequest, SearchResponse},
     url::{ParsedParameter, ParsedParameters},
 };
-use haste_fhir_model::Resource;
 use haste_fhir_model::r4::generated::{
     resources::Bundle,
-    terminology::IssueType,
     types::{Coding, FHIRUri, Meta, Narrative},
 };
+use haste_fhir_model::{IssueType, Resource};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_reflect::MetaValue;
 use std::sync::Arc;

@@ -6,11 +6,11 @@ use haste_fhir_model::r4::{
     datetime::Instant,
     generated::{
         resources::{Binary, BundleEntry, ViewDefinition, ViewDefinitionSelect},
-        terminology::{BoundCode, HttpVerb, IssueType, OutputFormatCodes},
+        terminology::{BoundCode, HttpVerb, OutputFormatCodes},
         types::{FHIRBase64Binary, FHIRBoolean, FHIRCode, FHIRInstant, FHIRString, Reference},
     },
 };
-use haste_fhir_model::{AnyResourceType, FHIRRelease, Resource};
+use haste_fhir_model::{AnyResourceType, FHIRRelease, IssueType, Resource};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhirpath::{Config, Context, FPEngine};
 use haste_reflect::MetaValue;

@@ -10,9 +10,10 @@ use std::{
     sync::atomic::{AtomicBool, Ordering},
 };
 
+use haste_fhir_model::IssueType;
 use haste_fhir_model::r4::generated::{
     resources::{OperationOutcome, OperationOutcomeIssue},
-    terminology::{BoundCode, IssueSeverity, IssueType},
+    terminology::{BoundCode, IssueSeverity},
     types::FHIRString,
 };
 

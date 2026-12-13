@@ -24,10 +24,10 @@ use haste_fhir_client::{
 use haste_fhir_generated_ops::generated::PatientEverything;
 use haste_fhir_model::r4::generated::{
     resources::{Bundle, BundleEntry, CompartmentDefinition, CompartmentDefinitionResource},
-    terminology::{BundleType, CompartmentType, IssueType},
+    terminology::{BundleType, CompartmentType},
     types::FHIRUnsignedInt,
 };
-use haste_fhir_model::{AnyResourceType, FHIRRelease, Resource};
+use haste_fhir_model::{AnyResourceType, FHIRRelease, IssueType, Resource};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_ops::OperationExecutor;
 use haste_jwt::{ProjectId, TenantId};

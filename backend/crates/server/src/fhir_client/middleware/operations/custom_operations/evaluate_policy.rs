@@ -30,10 +30,10 @@ use haste_fhir_model::r4::generated::{
         AccessPolicyV2, AccessPolicyV3, AccessPolicyV3RuleObligation, Bundle, BundleEntryRequest,
         OperationOutcome, OperationOutcomeIssue,
     },
-    terminology::{Accesspolicyv3attributescope, HttpVerb, IssueSeverity, IssueType},
+    terminology::{Accesspolicyv3attributescope, HttpVerb, IssueSeverity},
     types::{CodeableConcept, FHIRString, Reference},
 };
-use haste_fhir_model::{AnyResourceType, FHIRRelease, Resource};
+use haste_fhir_model::{AnyResourceType, FHIRRelease, IssueType, Resource};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_ops::OperationExecutor;
 use haste_jwt::{ProjectId, ResourceId, TenantId};

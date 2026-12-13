@@ -413,7 +413,6 @@ mod tests {
         request::{FHIRRequest, FHIRResponse, FHIRSearchTypeRequest, SearchRequest},
         url::{ParsedParameter, ParsedParameters},
     };
-    use haste_fhir_model::AnyResourceType;
     use haste_fhir_model::r4::generated::{
         resources::{
             AccessPolicyV2, AccessPolicyV2Attribute, AccessPolicyV2AttributeOperation,
@@ -427,11 +426,12 @@ mod tests {
         terminology::{
             AccessPolicyAttributeOperationTypes, AccessPolicyRuleEffect, AccessPolicyv2Engine,
             Accesspolicyv3attributescope, Accesspolicyv3combining, Accesspolicyv3obligation,
-            Accesspolicyv3rulekind, Accesspolicyv3ruletype, BoundCode, IssueType,
-            ObservationStatus, SearchEntryMode,
+            Accesspolicyv3rulekind, Accesspolicyv3ruletype, BoundCode, ObservationStatus,
+            SearchEntryMode,
         },
         types::{CodeableConcept, FHIRBoolean, FHIRCode, FHIRId, FHIRString, Reference},
     };
+    use haste_fhir_model::{AnyResourceType, IssueType};
     use haste_jwt::{
         AuthorId, AuthorKind, ProjectId, ResourceId, TenantId, UserRole,
         claims::{SubscriptionTier, UserTokenClaims},

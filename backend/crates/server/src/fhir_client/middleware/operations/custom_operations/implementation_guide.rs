@@ -33,15 +33,13 @@ use haste_fhir_model::r4::generated::{
         ImplementationGuideDefinitionResourceExampleTypeChoice, ImplementationGuideDependsOn,
         OperationOutcome, OperationOutcomeIssue,
     },
-    terminology::{
-        BoundCode, BundleType, FHIRVersion, HttpVerb, IssueSeverity, IssueType, PublicationStatus,
-    },
+    terminology::{BoundCode, BundleType, FHIRVersion, HttpVerb, IssueSeverity, PublicationStatus},
     types::{
         Coding, FHIRBoolean, FHIRCanonical, FHIRCode, FHIRId, FHIRInteger, FHIRMarkdown,
         FHIRString, FHIRUri, Meta, Reference,
     },
 };
-use haste_fhir_model::{AnyResourceType, FHIRRelease, Resource};
+use haste_fhir_model::{AnyResourceType, FHIRRelease, IssueType, Resource};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_ops::OperationExecutor;
 use haste_fhir_package::{Limits, Manifest, Package, PackageError, PackageFile, PackageSpec};

@@ -20,10 +20,10 @@ use haste_fhir_client::{
 };
 use haste_fhir_model::r4::generated::{
     resources::{Bundle, BundleEntry, BundleEntryResponse},
-    terminology::{BundleType, IssueType},
+    terminology::BundleType,
     types::{FHIRString, FHIRUri, Reference},
 };
-use haste_fhir_model::{AnyResourceType, FHIRRelease, Resource};
+use haste_fhir_model::{AnyResourceType, FHIRRelease, IssueType, Resource};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_search::{SearchEngine, SearchOptions};
 use haste_reflect::MetaValue;

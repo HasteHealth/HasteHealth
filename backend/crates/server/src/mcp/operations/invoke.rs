@@ -13,11 +13,8 @@ use crate::{
     },
 };
 use haste_fhir_client::FHIRClient;
-use haste_fhir_model::r4::generated::{
-    resources::{OperationDefinitionParameter, Parameters},
-    terminology::IssueType,
-};
-use haste_fhir_model::{AnyResourceType, Resource};
+use haste_fhir_model::r4::generated::resources::{OperationDefinitionParameter, Parameters};
+use haste_fhir_model::{AnyResourceType, IssueType, Resource};
 use haste_fhir_operation_error::OperationOutcomeError;
 use serde_json::{Map, Value};
 use std::sync::Arc;

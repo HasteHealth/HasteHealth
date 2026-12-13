@@ -3,15 +3,15 @@
 //! scopes. Deciding what to load from the policy text, once, keeps evaluation free of
 //! discovery.
 
-use haste_fhir_model::FHIRRelease;
 use haste_fhir_model::r4::generated::{
     resources::{
         AccessPolicyV3, AccessPolicyV3Attribute, AccessPolicyV3AttributeOperation,
         AccessPolicyV3Manifest, AccessPolicyV3ManifestAttribute, AccessPolicyV3Rule,
     },
-    terminology::{Accesspolicyv3attributescope, IssueType},
+    terminology::Accesspolicyv3attributescope,
     types::{FHIRId, FHIRString},
 };
+use haste_fhir_model::{FHIRRelease, IssueType};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhirpath::{ExternalConstant, external_constants, fhir_environment_variable};
 use haste_x_fhir_query::{ReadTemplate, SearchTemplate};
