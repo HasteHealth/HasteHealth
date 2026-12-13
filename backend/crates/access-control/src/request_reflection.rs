@@ -1,6 +1,7 @@
 use haste_fhir_client::request::{
     DeleteRequest, FHIRRequest, HistoryRequest, InvocationRequest, SearchRequest, UpdateRequest,
 };
+use haste_fhir_model::AnyResourceType;
 use haste_reflect::MetaValue;
 
 /// How a request reached the server, as `%request.channel`.
@@ -42,11 +43,18 @@ impl RequestReflection {
         let local_data = LocalData {
             request_level: request_to_level(&request).to_string(),
             request_type: request_to_request_type(&request).to_string(),
-            resource_type: request_resource_type_string(&request),
+            resource_type: request_resource_type(&request)
+                .map(|resource_type| resource_type.as_ref().to_string()),
             channel: channel.as_str().to_string(),
         };
 
         RequestReflection(request, local_data)
+    }
+
+    /// The resource type the request names, as the request carries it.
+    #[must_use]
+    pub fn resource_type(&self) -> Option<AnyResourceType> {
+        request_resource_type(&self.0)
     }
 }
 
@@ -65,57 +73,39 @@ impl From<RequestReflection> for FHIRRequest {
     }
 }
 
-/// The resource type a request names, as `%request.resource_type`: absent for a
-/// request made of the whole system (a search or a history across all types, a
+/// The resource type a request names, whose name is `%request.resource_type`: absent
+/// for a request made of the whole system (a search or a history across all types, a
 /// batch) and for an operation.
-fn request_resource_type_string(fhir_request: &FHIRRequest) -> Option<String> {
+fn request_resource_type(fhir_request: &FHIRRequest) -> Option<AnyResourceType> {
     match fhir_request {
-        FHIRRequest::Create(fhircreate_request) => {
-            Some(fhircreate_request.resource_type.as_ref().to_string())
-        }
-        FHIRRequest::Read(fhirread_request) => {
-            Some(fhirread_request.resource_type.as_ref().to_string())
-        }
+        FHIRRequest::Create(fhircreate_request) => Some(fhircreate_request.resource_type),
+        FHIRRequest::Read(fhirread_request) => Some(fhirread_request.resource_type),
         FHIRRequest::VersionRead(fhirversion_read_request) => {
-            Some(fhirversion_read_request.resource_type.as_ref().to_string())
+            Some(fhirversion_read_request.resource_type)
         }
         FHIRRequest::Update(update_request) => match update_request {
             UpdateRequest::Conditional(conditional_update) => {
-                Some(conditional_update.resource_type.as_ref().to_string())
+                Some(conditional_update.resource_type)
             }
-            UpdateRequest::Instance(instance_update) => {
-                Some(instance_update.resource_type.as_ref().to_string())
-            }
+            UpdateRequest::Instance(instance_update) => Some(instance_update.resource_type),
         },
-        FHIRRequest::Patch(fhirpatch_request) => {
-            Some(fhirpatch_request.resource_type.as_ref().to_string())
-        }
+        FHIRRequest::Patch(fhirpatch_request) => Some(fhirpatch_request.resource_type),
         FHIRRequest::Delete(delete_request) => match delete_request {
-            DeleteRequest::Instance(instance_delete) => {
-                Some(instance_delete.resource_type.as_ref().to_string())
-            }
-            DeleteRequest::Type(type_delete) => {
-                Some(type_delete.resource_type.as_ref().to_string())
-            }
+            DeleteRequest::Instance(instance_delete) => Some(instance_delete.resource_type),
+            DeleteRequest::Type(type_delete) => Some(type_delete.resource_type),
             DeleteRequest::System(_) => None,
         },
         FHIRRequest::Search(search_request) => match search_request {
             SearchRequest::System(_) => None,
-            SearchRequest::Type(type_search_request) => {
-                Some(type_search_request.resource_type.as_ref().to_string())
-            }
+            SearchRequest::Type(type_search_request) => Some(type_search_request.resource_type),
         },
         FHIRRequest::History(history_request) => match history_request {
-            HistoryRequest::Instance(instance_history) => {
-                Some(instance_history.resource_type.as_ref().to_string())
-            }
-            HistoryRequest::Type(type_history) => {
-                Some(type_history.resource_type.as_ref().to_string())
-            }
+            HistoryRequest::Instance(instance_history) => Some(instance_history.resource_type),
+            HistoryRequest::Type(type_history) => Some(type_history.resource_type),
             HistoryRequest::System(_) => None,
         },
         FHIRRequest::Compartment(compartment_request) => {
-            request_resource_type_string(&compartment_request.request)
+            request_resource_type(&compartment_request.request)
         }
         _ => None,
     }

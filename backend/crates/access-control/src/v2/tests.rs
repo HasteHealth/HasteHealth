@@ -9,7 +9,6 @@ use crate::{
 use haste_fhir_client::request::{
     FHIRCreateRequest, FHIRDeleteInstanceRequest, FHIRReadRequest, FHIRRequest,
 };
-use haste_fhir_model::AnyResourceType;
 use haste_fhir_model::r4::generated::resources::AccessPolicyV2RuleTargetExpression as Expression;
 use haste_fhir_model::r4::generated::{
     resources::{
@@ -23,6 +22,7 @@ use haste_fhir_model::r4::generated::{
     },
     types::{FHIRCode, FHIRId, FHIRString},
 };
+use haste_fhir_model::{AnyResourceType, FHIRRelease};
 
 fn written(language: &str, expression: &str) -> Expression {
     Expression {
@@ -114,7 +114,7 @@ fn delete(resource_type: AnyResourceType) -> RequestReflection {
 
 /// What `policy`, translated, decides for `request` from user-1.
 async fn decide(policy: &AccessPolicyV2, request: &RequestReflection) -> Decision {
-    let translated = translate(policy).unwrap();
+    let translated = translate(FHIRRelease::R4, policy).unwrap();
     let principal = Principal {
         user: "user-1".to_string(),
         ..Default::default()
@@ -145,7 +145,7 @@ async fn full_access_permits_every_request() {
         Decision::Permit
     );
     assert_eq!(
-        translate(&policy).unwrap().id.as_deref(),
+        translate(FHIRRelease::R4, &policy).unwrap().id.as_deref(),
         Some("AccessPolicyV2/admin")
     );
 }
@@ -402,7 +402,7 @@ fn attributes_become_principal_or_request_scope_x_fhir_query() {
         ),
     ]);
 
-    let translated = translate(&policy).unwrap();
+    let translated = translate(FHIRRelease::R4, &policy).unwrap();
     assert_eq!(
         attributes(&translated),
         [
@@ -450,7 +450,8 @@ fn attributes_become_principal_or_request_scope_x_fhir_query() {
 
 #[test]
 fn what_v3_cannot_express_does_not_translate() {
-    let refused = |policy: AccessPolicyV2| translate(&policy).unwrap_err().to_string();
+    let refused =
+        |policy: AccessPolicyV2| translate(FHIRRelease::R4, &policy).unwrap_err().to_string();
 
     let no_engine = AccessPolicyV2 {
         name: name("p"),
@@ -491,6 +492,17 @@ fn what_v3_cannot_express_does_not_translate() {
         Some(fhirpath("'_id=' + %request.id")),
     )]);
     assert!(refused(computed_type).contains("must be written as it is, not computed"));
+
+    // R5 added `DeviceAssociation`: a search of it translates for an R5 project only.
+    let mut later_type = rule_engine(vec![]);
+    later_type.attribute = Some(vec![attribute(
+        "devices",
+        "search-type",
+        Some(fhirpath("'DeviceAssociation'")),
+        Some(written("application/x-fhir-query", "status=active")),
+    )]);
+    assert!(translate(FHIRRelease::R5, &later_type).is_ok());
+    assert!(refused(later_type).contains("'DeviceAssociation' is not a resource type"));
 
     let mut computed_query = rule_engine(vec![]);
     computed_query.attribute = Some(vec![attribute(
