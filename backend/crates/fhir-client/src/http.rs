@@ -689,9 +689,10 @@ fn http_response_to_fhir_response<'a>(
         }
 
         let response_request = FHIRResponseRequest::response_request(fhir_request);
+        let status = response.status();
         let body = read_response(response).await?;
 
-        build_response(&response_request, &body)
+        build_response(&response_request, status, &body)
     })
 }
 
@@ -729,6 +730,7 @@ async fn read_response(response: reqwest::Response) -> Result<bytes::Bytes, Oper
 
 fn build_response(
     request: &FHIRResponseRequest<'_>,
+    status: StatusCode,
     body: &[u8],
 ) -> Result<FHIRResponse, OperationOutcomeError> {
     match request {
@@ -737,7 +739,7 @@ fn build_response(
         FHIRResponseRequest::Patch => build_patch_response(body),
         FHIRResponseRequest::Transaction => build_transaction_response(body),
         FHIRResponseRequest::VersionRead => build_version_read_response(body),
-        FHIRResponseRequest::Update(request) => build_update_response(request, body),
+        FHIRResponseRequest::Update(request) => build_update_response(request, status, body),
         FHIRResponseRequest::Delete(request) => build_delete_response(request, body),
         FHIRResponseRequest::Capabilities => build_capabilities_response(body),
         FHIRResponseRequest::Search(request) => build_search_response(request, body),
@@ -793,13 +795,19 @@ fn build_version_read_response(body: &[u8]) -> Result<FHIRResponse, OperationOut
     ))
 }
 
+/// An update that created the resource (`201 Created`) answers as a create,
+/// as it does inside the server.
 fn build_update_response(
     _request: &UpdateRequest,
+    status: StatusCode,
     body: &[u8],
 ) -> Result<FHIRResponse, OperationOutcomeError> {
-    Ok(FHIRResponse::Update(request::FHIRUpdateResponse {
-        resource: deserialize(body)?,
-    }))
+    let resource = deserialize(body)?;
+    Ok(if status == StatusCode::CREATED {
+        FHIRResponse::Create(FHIRCreateResponse { resource })
+    } else {
+        FHIRResponse::Update(request::FHIRUpdateResponse { resource })
+    })
 }
 
 fn build_capabilities_response(body: &[u8]) -> Result<FHIRResponse, OperationOutcomeError> {
@@ -1116,7 +1124,9 @@ impl<CTX: 'static + Send + Sync + Debug + HttpRequestHeaders> FHIRClient<CTX, Op
             },
         ));
         match self.request(ctx, request).await? {
-            FHIRResponse::Update(response) => Ok(response.resource),
+            // An update that created the resource answers as a create.
+            FHIRResponse::Create(FHIRCreateResponse { resource })
+            | FHIRResponse::Update(request::FHIRUpdateResponse { resource }) => Ok(resource),
             _ => Err(FHIRHTTPError::UnexpectedResponse.into()),
         }
     }
@@ -1136,7 +1146,9 @@ impl<CTX: 'static + Send + Sync + Debug + HttpRequestHeaders> FHIRClient<CTX, Op
             },
         ));
         match self.request(ctx, request).await? {
-            FHIRResponse::Update(response) => Ok(response.resource),
+            // An update that created the resource answers as a create.
+            FHIRResponse::Create(FHIRCreateResponse { resource })
+            | FHIRResponse::Update(request::FHIRUpdateResponse { resource }) => Ok(resource),
             _ => Err(FHIRHTTPError::UnexpectedResponse.into()),
         }
     }
@@ -1361,5 +1373,74 @@ impl<CTX: 'static + Send + Sync + Debug + HttpRequestHeaders> FHIRClient<CTX, Op
             FHIRResponse::Batch(response) => Ok(response.resource),
             _ => Err(FHIRHTTPError::UnexpectedResponse.into()),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use haste_fhir_model::r4::generated::resources::Patient;
+
+    const PATIENT: &str = r#"{"resourceType":"Patient","id":"p1"}"#;
+
+    /// A client of a server that answers every request with `status` and a
+    /// Patient.
+    async fn client_answered(status: StatusCode) -> FHIRHttpClient<()> {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}/", listener.local_addr().unwrap());
+        let app = axum::Router::new().fallback(move || async move { (status, PATIENT) });
+        tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        FHIRHttpClient::new(FHIRHttpState::new(&url, None).unwrap())
+    }
+
+    fn patient() -> Resource {
+        serde_json::from_str(PATIENT).unwrap()
+    }
+
+    fn update_request() -> FHIRRequest {
+        FHIRRequest::Update(UpdateRequest::Instance(FHIRUpdateInstanceRequest {
+            resource_type: AnyResourceType::Patient,
+            id: "p1".to_string(),
+            resource: patient(),
+        }))
+    }
+
+    fn is_patient_p1(resource: &Resource) -> bool {
+        matches!(resource, Resource::Patient(Patient { id: Some(id), .. }) if id == "p1")
+    }
+
+    #[tokio::test]
+    async fn update_answered_created_is_a_create() {
+        let client = client_answered(StatusCode::CREATED).await;
+        let response = client.request((), update_request()).await.unwrap();
+        assert!(matches!(response, FHIRResponse::Create(_)));
+    }
+
+    #[tokio::test]
+    async fn update_answered_ok_is_an_update() {
+        let client = client_answered(StatusCode::OK).await;
+        let response = client.request((), update_request()).await.unwrap();
+        assert!(matches!(response, FHIRResponse::Update(_)));
+    }
+
+    #[tokio::test]
+    async fn update_and_conditional_update_return_a_created_resource() {
+        let client = client_answered(StatusCode::CREATED).await;
+        let updated = client
+            .update((), AnyResourceType::Patient, "p1".to_string(), patient())
+            .await
+            .unwrap();
+        assert!(is_patient_p1(&updated));
+
+        let updated = client
+            .conditional_update(
+                (),
+                AnyResourceType::Patient,
+                ParsedParameters::new(vec![]),
+                patient(),
+            )
+            .await
+            .unwrap();
+        assert!(is_patient_p1(&updated));
     }
 }
