@@ -9,9 +9,9 @@
 //!
 //! Code that serves every version reads a resource through its [`FHIRRelease`]:
 //! [`FHIRRelease::parse`] reads JSON as the release's resource of an
-//! [`AnyResourceType`]. It names [`Resource`] and [`IssueType`] by their paths
-//! here, which name no version: a resource of any release, and the issue
-//! codes of every release.
+//! [`AnyResourceType`]. It names [`Resource`] by its path here and the issue
+//! codes as [`terminology::IssueType`], which name no version: a resource of
+//! any release, and the issue codes of every release.
 
 pub mod conversion;
 pub mod datetime;
@@ -25,7 +25,6 @@ pub use shared::generated::resources::{AnyResourceType, ResourceTypeError};
 /// `BoundCode`, `ValueSetDef` and the value sets every release shares. A
 /// release's own value sets are under its module (`r4::generated::terminology`).
 pub use shared::generated::terminology;
-pub use shared::generated::terminology::IssueType;
 #[cfg(feature = "sqlx")]
 pub mod sqlx;
 #[cfg(any(test, feature = "testing"))]

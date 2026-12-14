@@ -16,7 +16,7 @@ use haste_fhir_client::request::{
     FHIRInvokeInstanceRequest, FHIRInvokeSystemRequest, FHIRInvokeTypeRequest, FHIRRequest,
     InvocationRequest, Operation,
 };
-use haste_fhir_model::{AnyResourceType, IssueType};
+use haste_fhir_model::{AnyResourceType, terminology::IssueType};
 use haste_fhir_model::{
     r4::generated::resources::{OperationDefinition, Parameters},
     terminology::{BoundCode, OperationParameterUse},

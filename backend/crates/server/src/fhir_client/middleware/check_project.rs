@@ -7,7 +7,7 @@ use haste_fhir_client::{
     request::{FHIRRequest, FHIRSearchTypeRequest, SearchRequest},
     url::ParsedParameters,
 };
-use haste_fhir_model::{AnyResourceType, IssueType};
+use haste_fhir_model::{AnyResourceType, terminology::IssueType};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_jwt::{ProjectId, SupportedFHIRVersions};
 use std::sync::Arc;

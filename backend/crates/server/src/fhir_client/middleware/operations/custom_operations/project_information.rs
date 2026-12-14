@@ -2,7 +2,7 @@ use crate::fhir_client::middleware::{Backend, operations::ServerOperationContext
 use haste_fhir_client::request::InvocationRequest;
 use haste_fhir_generated_ops::generated::ProjectInformation;
 use haste_fhir_model::r4::generated::resources as r4;
-use haste_fhir_model::{AnyResourceType, IssueType, Resource};
+use haste_fhir_model::{AnyResourceType, Resource, terminology::IssueType};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_ops::OperationExecutor;
 use haste_jwt::{ProjectId, ResourceId, TenantId};

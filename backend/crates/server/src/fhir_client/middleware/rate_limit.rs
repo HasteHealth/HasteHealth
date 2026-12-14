@@ -5,7 +5,7 @@ use crate::fhir_client::{
 };
 use chrono::{SecondsFormat, TimeDelta, Utc};
 use haste_fhir_client::request::FHIRRequest;
-use haste_fhir_model::IssueType;
+use haste_fhir_model::terminology::IssueType;
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_jwt::claims::SubscriptionTier;
 use haste_rate_limit::RateLimitError;

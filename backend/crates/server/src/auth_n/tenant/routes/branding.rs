@@ -31,7 +31,7 @@ pub async fn logo<
         .filter(|content_type| content_type.starts_with("image/"))
         .ok_or_else(|| {
             OperationOutcomeError::error(
-                haste_fhir_model::IssueType::invalid(),
+                haste_fhir_model::terminology::IssueType::invalid(),
                 "Tenant logo has an invalid image content type.".to_string(),
             )
         })?;
@@ -41,7 +41,7 @@ pub async fn logo<
         CONTENT_TYPE,
         HeaderValue::from_str(content_type).map_err(|_| {
             OperationOutcomeError::error(
-                haste_fhir_model::IssueType::invalid(),
+                haste_fhir_model::terminology::IssueType::invalid(),
                 "Tenant logo has an invalid content type header.".to_string(),
             )
         })?,

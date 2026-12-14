@@ -5,7 +5,7 @@ use crate::fhir_client::{
 use haste_fhir_client::request::{
     FHIRRequest, FHIRResponse, FHIRSearchTypeResponse, SearchRequest, SearchResponse,
 };
-use haste_fhir_model::IssueType;
+use haste_fhir_model::terminology::IssueType;
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_jwt::{ProjectId, SupportedFHIRVersions, TenantId};
 use std::sync::Arc;

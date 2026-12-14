@@ -19,7 +19,7 @@ use haste_fhir_client::{
     url::ParsedParameters,
 };
 use haste_fhir_model::r4::generated::resources as r4;
-use haste_fhir_model::{AnyResourceType, IssueType, Resource};
+use haste_fhir_model::{AnyResourceType, Resource, terminology::IssueType};
 use haste_fhir_model::{
     r4::generated::{
         resources::{
@@ -2609,7 +2609,7 @@ mod tests {
     #[tokio::test]
     async fn an_assertion_reads_an_errors_outcome_as_an_operation_outcome() {
         let response = Response::OperationError(Arc::new(OperationOutcomeError::error(
-            haste_fhir_model::IssueType::not_found(),
+            haste_fhir_model::terminology::IssueType::not_found(),
             "Patient/1 was not found.".to_string(),
         )));
         let outcome = response_to_meta_value(&response).expect("an error has an outcome");

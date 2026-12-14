@@ -14,7 +14,7 @@ use haste_fhir_client::{
     request::SearchRequest,
     url::{Parameter, ParsedParameter, ParsedParameters},
 };
-use haste_fhir_model::{AnyResourceType, FHIRRelease, IssueType};
+use haste_fhir_model::{AnyResourceType, FHIRRelease, terminology::IssueType};
 use haste_fhir_model::{
     r4::generated::resources::SearchParameter,
     terminology::{BoundCode, SearchParamType},

@@ -27,7 +27,7 @@ use haste_fhir_generated_ops::generated::{
     HasteHealthImplementationguideUninstall as Uninstall,
 };
 use haste_fhir_model::r4::generated::resources as r4;
-use haste_fhir_model::{AnyResourceType, FHIRRelease, IssueType, Resource};
+use haste_fhir_model::{AnyResourceType, FHIRRelease, Resource, terminology::IssueType};
 use haste_fhir_model::{
     r4::generated::{
         resources::{

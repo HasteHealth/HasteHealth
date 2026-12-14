@@ -118,7 +118,7 @@ fn codes(c: &mut Criterion) {
     });
     group.bench_function("an issue type", |b| {
         b.iter(|| {
-            serde_json::from_str::<BoundCode<haste_fhir_model::IssueType>>(black_box(
+            serde_json::from_str::<BoundCode<haste_fhir_model::terminology::IssueType>>(black_box(
                 r#""not-found""#,
             ))
         });

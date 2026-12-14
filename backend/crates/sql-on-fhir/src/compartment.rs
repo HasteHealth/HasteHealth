@@ -1,6 +1,6 @@
 use haste_artifacts::ARTIFACT_RESOURCES;
 use haste_fhir_model::r4::generated::resources as r4;
-use haste_fhir_model::{AnyResourceType, IssueType};
+use haste_fhir_model::{AnyResourceType, terminology::IssueType};
 use haste_fhir_model::{
     r4::generated::resources::CompartmentDefinition, terminology::CompartmentType,
 };

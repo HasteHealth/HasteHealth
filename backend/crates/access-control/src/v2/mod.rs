@@ -39,7 +39,6 @@
 mod tests;
 mod text;
 
-use haste_fhir_model::IssueType;
 use haste_fhir_model::{
     r4::generated::{
         resources::{
@@ -52,7 +51,7 @@ use haste_fhir_model::{
     terminology::{
         AccessPolicyAttributeOperationTypes, AccessPolicyRuleEffect, AccessPolicyv2CombineBehavior,
         AccessPolicyv2Engine, Accesspolicyv3attributescope, Accesspolicyv3combining,
-        Accesspolicyv3rulekind, Accesspolicyv3ruletype, BoundCode,
+        Accesspolicyv3rulekind, Accesspolicyv3ruletype, BoundCode, IssueType,
     },
 };
 // AccessPolicyV2's own expression element. It reads as FHIR's `Expression`

@@ -118,15 +118,11 @@ fn a_code_a_later_release_added_is_read_in_that_release_only() {
 /// `success` and `limited-filter` in R5.
 #[test]
 fn a_value_set_a_resource_binds_is_shared() {
-    use haste_fhir_model::IssueType;
+    use haste_fhir_model::terminology::IssueType;
 
     assert_eq!(
         TypeId::of::<IssueType>(),
         TypeId::of::<shared::terminology::IssueType>()
-    );
-    assert_eq!(
-        TypeId::of::<haste_fhir_model::terminology::IssueType>(),
-        TypeId::of::<IssueType>()
     );
     assert_eq!(IssueType::success().added_in(), Some(FHIRRelease::R5));
     assert_eq!(IssueType::not_found().added_in(), None);

@@ -6,8 +6,8 @@ use crate::{
         styles::{CARD, CARD_BODY, CHOICE},
     },
 };
-use haste_fhir_model::IssueType;
 use haste_fhir_model::r4::generated::resources::Project;
+use haste_fhir_model::terminology::IssueType;
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_jwt::{ProjectId, TenantId};
 use maud::{Markup, html};

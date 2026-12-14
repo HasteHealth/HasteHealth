@@ -1,5 +1,5 @@
 use crate::Row;
-use haste_fhir_model::IssueType;
+use haste_fhir_model::terminology::IssueType;
 use haste_fhir_operation_error::OperationOutcomeError;
 
 pub fn json(results: &[Row]) -> Result<Vec<u8>, OperationOutcomeError> {

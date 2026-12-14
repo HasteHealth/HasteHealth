@@ -3,7 +3,7 @@
 //! scopes. Deciding what to load from the policy text, once, keeps evaluation free of
 //! discovery.
 
-use haste_fhir_model::{FHIRRelease, IssueType};
+use haste_fhir_model::{FHIRRelease, terminology::IssueType};
 use haste_fhir_model::{
     r4::generated::{
         resources::{

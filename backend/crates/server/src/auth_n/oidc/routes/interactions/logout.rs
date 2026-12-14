@@ -1,6 +1,6 @@
 use axum::{Extension, response::Redirect};
 use axum_extra::{extract::Cached, routing::TypedPath};
-use haste_fhir_model::IssueType;
+use haste_fhir_model::terminology::IssueType;
 use haste_fhir_operation_error::OperationOutcomeError;
 use tower_sessions::Session;
 

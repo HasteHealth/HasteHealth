@@ -562,7 +562,6 @@ fn version_id(meta: Option<&Meta>) -> VersionId {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use haste_fhir_model::IssueType;
     use haste_fhir_model::{
         r4::generated::{
             resources::{
@@ -571,7 +570,7 @@ mod tests {
             },
             types::{FHIRId, FHIRString},
         },
-        terminology::AccessPolicyv2Engine,
+        terminology::{AccessPolicyv2Engine, IssueType},
     };
     use haste_jwt::{AuthorId, UserRole, claims::SubscriptionTier, scopes::Scopes};
     use std::sync::{

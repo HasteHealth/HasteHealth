@@ -4,8 +4,8 @@ use figment::{
     providers::{Env, Format, Toml},
 };
 use haste_fhir_client::FHIRClient;
-use haste_fhir_model::IssueType;
 use haste_fhir_model::r4::generated::resources as r4;
+use haste_fhir_model::terminology::IssueType;
 use haste_fhir_model::{
     r4::generated::{
         resources::{

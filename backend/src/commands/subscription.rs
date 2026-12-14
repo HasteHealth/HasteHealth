@@ -1,5 +1,5 @@
 use clap::Subcommand;
-use haste_fhir_model::IssueType;
+use haste_fhir_model::terminology::IssueType;
 use haste_fhir_operation_error::OperationOutcomeError;
 use std::path::{Path, PathBuf};
 

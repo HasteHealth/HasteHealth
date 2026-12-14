@@ -12,7 +12,7 @@
 
 use std::collections::HashSet;
 
-use haste_fhir_model::IssueType;
+use haste_fhir_model::terminology::IssueType;
 use haste_fhir_operation_error::OperationOutcomeError;
 use sqlx::{Pool, Postgres};
 

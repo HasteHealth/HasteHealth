@@ -1,8 +1,8 @@
 use crate::cli::state::CliState;
 use clap::Subcommand;
 use haste_fhir_client::http::{HeaderMap, HttpRequestHeaders, WithRequestHeaders};
-use haste_fhir_model::IssueType;
 use haste_fhir_model::r4::generated::resources as r4;
+use haste_fhir_model::terminology::IssueType;
 use haste_fhir_model::{
     r4::generated::{
         resources::{Bundle, BundleEntry, BundleEntryRequest, TestReport, TestScript},

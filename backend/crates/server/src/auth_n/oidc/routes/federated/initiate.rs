@@ -18,7 +18,7 @@ use axum::{
 use axum_extra::{extract::Cached, routing::TypedPath};
 use haste_fhir_client::FHIRClient;
 use haste_fhir_model::r4::generated::resources as r4;
-use haste_fhir_model::{AnyResourceType, IssueType, Resource};
+use haste_fhir_model::{AnyResourceType, Resource, terminology::IssueType};
 use haste_fhir_model::{
     r4::generated::resources::{IdentityProvider, IdentityProviderOidc, Project as FHIRProject},
     terminology::{BoundCode, IdentityProviderPkceChallengeMethod},

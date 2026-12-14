@@ -2,7 +2,7 @@
 //! Nothing touches the tenant or user tables until the address is verified,
 //! and a code only works in the browser that asked for it.
 
-use haste_fhir_model::IssueType;
+use haste_fhir_model::terminology::IssueType;
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_rate_limit::{RateLimit, RateLimitError};
 use haste_repository::utilities::generate_id;

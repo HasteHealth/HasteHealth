@@ -32,7 +32,7 @@ use haste_fhir_client::FHIRClient;
 use haste_fhir_converter::Input;
 use haste_fhir_model::r4::generated::resources as r4;
 use haste_fhir_model::terminology::BundleType;
-use haste_fhir_model::{IssueType, Resource};
+use haste_fhir_model::{Resource, terminology::IssueType};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_hl7v2::ack::{AckCode, InboundHeader, build_ack};
 use haste_hl7v2::mllp_async::{FrameEnd, encode_frame, read_frame};

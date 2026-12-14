@@ -59,7 +59,7 @@ where
             Ok(Self(project))
         } else {
             Err(OperationOutcomeError::fatal(
-                haste_fhir_model::IssueType::not_found(),
+                haste_fhir_model::terminology::IssueType::not_found(),
                 format!(
                     "Project resource '{}' not found for tenant '{}'",
                     project.as_ref(),

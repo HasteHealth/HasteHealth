@@ -35,7 +35,7 @@ use haste_fhir_client::{
     FHIRClient,
     url::{ParsedParameter, ParsedParameters},
 };
-use haste_fhir_model::{AnyResourceType, FHIRRelease, IssueType, Resource};
+use haste_fhir_model::{AnyResourceType, FHIRRelease, Resource, terminology::IssueType};
 use haste_fhir_model::{
     r4::generated::resources::{AccessPolicyV3, AccessPolicyV3Attribute, Bundle, BundleEntry},
     terminology::{
