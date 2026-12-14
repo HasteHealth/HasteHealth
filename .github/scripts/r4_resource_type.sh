@@ -14,13 +14,10 @@ set -euo pipefail
 cd "$(dirname "$0")/../../backend"
 
 # Where it is named on purpose, as "<uses> <file>". A file must name it exactly
-# that many times, so an entry cannot outlive the code it allows.
-#
-# - repository pg: a stored row is decoded as R4's resource, until rows are
-#   decoded by the release of their project.
+# that many times, so an entry cannot outlive the code it allows. Nothing
+# names it today.
 allowed() {
   cat <<'ALLOWED'
-1 crates/repository/src/pg/mod.rs
 ALLOWED
 }
 
