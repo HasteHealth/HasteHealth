@@ -56,8 +56,9 @@ fn a_shared_type_reads_and_writes_as_before() {
 fn a_code_a_later_release_added_is_read_in_that_release_only() {
     const AD: &str = r#"{"value":2.5,"comparator":"ad"}"#;
 
+    // The codes R5 added come after R4's.
     assert_eq!(QuantityComparator::CODES, ["<", "<=", ">", ">=", "ad"]);
-    assert_eq!(QuantityComparator::ADDED, [(4, FHIRRelease::R5 as u8)]);
+    assert_eq!(QuantityComparator::ADDED, [FHIRRelease::R5 as u8]);
     assert!(AddressUse::ADDED.is_empty());
 
     // Outside a resource there is no release, and only the codes every
@@ -122,6 +123,12 @@ fn a_value_set_a_resource_binds_is_shared() {
     );
     assert_eq!(IssueType::success().added_in(), Some(FHIRRelease::R5));
     assert_eq!(IssueType::not_found().added_in(), None);
+    assert_eq!(
+        IssueType::CODES[IssueType::CODES.len() - 2..],
+        ["limited-filter", "success"]
+    );
+    assert_eq!(IssueType::success().as_str(), Some("success"));
+    assert_eq!(IssueType::value().as_str(), Some("value"));
 
     let outcome = |code: &str| {
         format!(
