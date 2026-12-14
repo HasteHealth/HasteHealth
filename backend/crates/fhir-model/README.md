@@ -59,9 +59,11 @@ The last five are the same in every FHIR version. The four hand-written ones are
 
 ### Shared types
 
-`shared/generated/shared-types.json` lists the shared data types and value sets and, for every other one, what differs between versions. A type keeps its `r4::generated` path either way.
+`shared/generated/shared-types.json` lists the shared data types, value sets and types generated inside resources and, for every other one, what differs between versions. A type keeps its `r4::generated` path either way.
 
 A value set is shared when every version gives it a bound code type of the same name and no version takes a code from it, whatever binds it: `IssueType`, which only `OperationOutcome` binds, is shared.
+
+No resource is shared, but the types generated inside one are, by the rule of a data type: a backbone element or the choice of a `value[x]` that every version defines the same way from shared types. `OperationOutcomeIssue` and `BundleEntryRequest` are shared; `BundleEntry` is not, because it holds a resource. They are in `shared::generated::resources`, next to `AnyResourceType`.
 
 Two things about a shared type depend on the version of the resource it is in. A resource is parsed as its version (`shared::generated::Release`), and both are read by it:
 
