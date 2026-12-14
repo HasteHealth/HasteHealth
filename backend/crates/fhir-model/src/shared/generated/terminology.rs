@@ -8,12 +8,13 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use std::{any::Any, fmt, marker::PhantomData, sync::OnceLock};
 pub trait ValueSetDef: 'static + Send + Sync {
     const URL: &str;
-    #[doc = r" The codes, sorted. For a value set shared between FHIR releases,"]
-    #[doc = r" the codes of every release."]
+    #[doc = r" The codes, sorted. For a value set shared between FHIR releases:"]
+    #[doc = r" the oldest release's, sorted, then the ones later releases"]
+    #[doc = r" added, sorted."]
     const CODES: &[&str];
-    #[doc = r" The codes the oldest release lacks: the index in `CODES`, and the"]
-    #[doc = r" number of the first release that has the code."]
-    const ADDED: &[(u16, u8)] = &[];
+    #[doc = r" For each code a later release added, the number of the first"]
+    #[doc = r" release that has it. They are the last `ADDED.len()` of `CODES`."]
+    const ADDED: &[u8] = &[];
 }
 pub struct BoundCode<VS: ValueSetDef> {
     code: Option<u16>,
@@ -46,22 +47,19 @@ impl<VS: ValueSetDef> BoundCode<VS> {
     #[doc = r" codes of the resource's release."]
     #[must_use]
     pub fn new(s: &str) -> Option<Self> {
-        VS::CODES
+        VS::CODES[..VS::CODES.len() - VS::ADDED.len()]
             .binary_search(&s)
             .ok()
             .and_then(|i| u16::try_from(i).ok())
-            .filter(|i| VS::ADDED.iter().all(|(added, _)| added != i))
             .map(Self::from_index)
     }
     #[doc = r" The number of the first release that has the code, when the"]
     #[doc = r" oldest release lacks it."]
     #[must_use]
     pub fn added_in_release(&self) -> Option<u8> {
-        let code = self.code?;
-        VS::ADDED
-            .iter()
-            .find(|(added, _)| *added == code)
-            .map(|(_, release)| *release)
+        usize::from(self.code?)
+            .checked_sub(VS::CODES.len() - VS::ADDED.len())
+            .map(|added| VS::ADDED[added])
     }
     pub fn as_str(&self) -> Option<&'static str> {
         self.code.map(|i| VS::CODES[i as usize])
@@ -212,22 +210,31 @@ impl<VS: ValueSetDef> MetaValue for BoundCode<VS> {
 }
 fn parse_code<E: serde::de::Error>(
     codes: &[&str],
-    added: &[(u16, u8)],
+    added: &[u8],
     url: &str,
     s: &str,
 ) -> Result<u16, E> {
-    codes
+    codes[..codes.len() - added.len()]
         .binary_search(&s)
         .ok()
+        .or_else(|| added_code(codes, added, s))
         .and_then(|i| u16::try_from(i).ok())
-        .filter(|i| {
-            added.iter().all(|(added, since)| {
-                added != i
-                    || haste_fhir_serialization_json::release::current()
-                        .is_some_and(|release| release >= *since)
-            })
-        })
         .ok_or_else(|| E::custom(format_args!("'{s}' is not a valid code in ValueSet {url}")))
+}
+#[doc = r" The index of `s` among the codes later releases added, when the"]
+#[doc = r" release being parsed has it. A code a later release added is valid"]
+#[doc = r" in a resource of that release or a newer one. Outside a resource"]
+#[doc = r" only the codes every release has are."]
+#[doc = r""]
+#[doc = r" Out of line: reading a code of the oldest release never gets here."]
+#[cold]
+#[inline(never)]
+fn added_code(codes: &[&str], added: &[u8], s: &str) -> Option<usize> {
+    let oldest = codes.len() - added.len();
+    let i = codes[oldest..].binary_search(&s).ok()?;
+    haste_fhir_serialization_json::release::current()
+        .is_some_and(|release| release >= added[i])
+        .then_some(oldest + i)
 }
 struct BoundCodeVisitor<VS>(PhantomData<VS>);
 impl<VS: ValueSetDef> serde::de::Visitor<'_> for BoundCodeVisitor<VS> {
@@ -270,7 +277,6 @@ pub struct FHIRVersion;
 impl ValueSetDef for FHIRVersion {
     const URL: &str = "http://hl7.org/fhir/ValueSet/FHIR-version";
     const CODES: &[&str] = &[
-        "0.0",
         "0.0.80",
         "0.0.81",
         "0.0.82",
@@ -278,33 +284,34 @@ impl ValueSetDef for FHIRVersion {
         "0.05",
         "0.06",
         "0.11",
-        "0.4",
         "0.4.0",
-        "0.5",
         "0.5.0",
-        "1.0",
         "1.0.0",
         "1.0.1",
         "1.0.2",
-        "1.1",
         "1.1.0",
-        "1.4",
         "1.4.0",
-        "1.6",
         "1.6.0",
-        "1.8",
         "1.8.0",
-        "3.0",
         "3.0.0",
         "3.0.1",
-        "3.0.2",
-        "3.3",
         "3.3.0",
-        "3.5",
         "3.5.0",
-        "4.0",
         "4.0.0",
         "4.0.1",
+        "0.0",
+        "0.4",
+        "0.5",
+        "1.0",
+        "1.1",
+        "1.4",
+        "1.6",
+        "1.8",
+        "3.0",
+        "3.0.2",
+        "3.3",
+        "3.5",
+        "4.0",
         "4.1",
         "4.1.0",
         "4.2",
@@ -328,94 +335,184 @@ impl ValueSetDef for FHIRVersion {
         "5.0.0-snapshot2",
         "5.0.0-snapshot3",
     ];
-    const ADDED: &[(u16, u8)] = &[
-        (0u16, FHIRRelease::R5 as u8),
-        (8u16, FHIRRelease::R5 as u8),
-        (10u16, FHIRRelease::R5 as u8),
-        (12u16, FHIRRelease::R5 as u8),
-        (16u16, FHIRRelease::R5 as u8),
-        (18u16, FHIRRelease::R5 as u8),
-        (20u16, FHIRRelease::R5 as u8),
-        (22u16, FHIRRelease::R5 as u8),
-        (24u16, FHIRRelease::R5 as u8),
-        (27u16, FHIRRelease::R5 as u8),
-        (28u16, FHIRRelease::R5 as u8),
-        (30u16, FHIRRelease::R5 as u8),
-        (32u16, FHIRRelease::R5 as u8),
-        (35u16, FHIRRelease::R5 as u8),
-        (36u16, FHIRRelease::R5 as u8),
-        (37u16, FHIRRelease::R5 as u8),
-        (38u16, FHIRRelease::R5 as u8),
-        (39u16, FHIRRelease::R5 as u8),
-        (40u16, FHIRRelease::R5 as u8),
-        (41u16, FHIRRelease::R5 as u8),
-        (42u16, FHIRRelease::R5 as u8),
-        (43u16, FHIRRelease::R5 as u8),
-        (44u16, FHIRRelease::R5 as u8),
-        (45u16, FHIRRelease::R5 as u8),
-        (46u16, FHIRRelease::R5 as u8),
-        (47u16, FHIRRelease::R5 as u8),
-        (48u16, FHIRRelease::R5 as u8),
-        (49u16, FHIRRelease::R5 as u8),
-        (50u16, FHIRRelease::R5 as u8),
-        (51u16, FHIRRelease::R5 as u8),
-        (52u16, FHIRRelease::R5 as u8),
-        (53u16, FHIRRelease::R5 as u8),
-        (54u16, FHIRRelease::R5 as u8),
-        (55u16, FHIRRelease::R5 as u8),
-        (56u16, FHIRRelease::R5 as u8),
+    const ADDED: &[u8] = &[
+        FHIRRelease::R5 as u8,
+        FHIRRelease::R5 as u8,
+        FHIRRelease::R5 as u8,
+        FHIRRelease::R5 as u8,
+        FHIRRelease::R5 as u8,
+        FHIRRelease::R5 as u8,
+        FHIRRelease::R5 as u8,
+        FHIRRelease::R5 as u8,
+        FHIRRelease::R5 as u8,
+        FHIRRelease::R5 as u8,
+        FHIRRelease::R5 as u8,
+        FHIRRelease::R5 as u8,
+        FHIRRelease::R5 as u8,
+        FHIRRelease::R5 as u8,
+        FHIRRelease::R5 as u8,
+        FHIRRelease::R5 as u8,
+        FHIRRelease::R5 as u8,
+        FHIRRelease::R5 as u8,
+        FHIRRelease::R5 as u8,
+        FHIRRelease::R5 as u8,
+        FHIRRelease::R5 as u8,
+        FHIRRelease::R5 as u8,
+        FHIRRelease::R5 as u8,
+        FHIRRelease::R5 as u8,
+        FHIRRelease::R5 as u8,
+        FHIRRelease::R5 as u8,
+        FHIRRelease::R5 as u8,
+        FHIRRelease::R5 as u8,
+        FHIRRelease::R5 as u8,
+        FHIRRelease::R5 as u8,
+        FHIRRelease::R5 as u8,
+        FHIRRelease::R5 as u8,
+        FHIRRelease::R5 as u8,
+        FHIRRelease::R5 as u8,
+        FHIRRelease::R5 as u8,
     ];
 }
 impl FHIRVersion {
+    #[doc = "0.0.80"]
+    #[inline]
+    #[must_use]
+    pub fn v0080() -> BoundCode<Self> {
+        BoundCode::from_index(0u16)
+    }
+    #[doc = "0.0.81"]
+    #[inline]
+    #[must_use]
+    pub fn v0081() -> BoundCode<Self> {
+        BoundCode::from_index(1u16)
+    }
+    #[doc = "0.0.82"]
+    #[inline]
+    #[must_use]
+    pub fn v0082() -> BoundCode<Self> {
+        BoundCode::from_index(2u16)
+    }
+    #[doc = "0.01"]
+    #[inline]
+    #[must_use]
+    pub fn v001() -> BoundCode<Self> {
+        BoundCode::from_index(3u16)
+    }
+    #[doc = "0.05"]
+    #[inline]
+    #[must_use]
+    pub fn v005() -> BoundCode<Self> {
+        BoundCode::from_index(4u16)
+    }
+    #[doc = "0.06"]
+    #[inline]
+    #[must_use]
+    pub fn v006() -> BoundCode<Self> {
+        BoundCode::from_index(5u16)
+    }
+    #[doc = "0.11"]
+    #[inline]
+    #[must_use]
+    pub fn v011() -> BoundCode<Self> {
+        BoundCode::from_index(6u16)
+    }
+    #[doc = "0.4.0"]
+    #[inline]
+    #[must_use]
+    pub fn v040() -> BoundCode<Self> {
+        BoundCode::from_index(7u16)
+    }
+    #[doc = "0.5.0"]
+    #[inline]
+    #[must_use]
+    pub fn v050() -> BoundCode<Self> {
+        BoundCode::from_index(8u16)
+    }
+    #[doc = "1.0.0"]
+    #[inline]
+    #[must_use]
+    pub fn v100() -> BoundCode<Self> {
+        BoundCode::from_index(9u16)
+    }
+    #[doc = "1.0.1"]
+    #[inline]
+    #[must_use]
+    pub fn v101() -> BoundCode<Self> {
+        BoundCode::from_index(10u16)
+    }
+    #[doc = "1.0.2"]
+    #[inline]
+    #[must_use]
+    pub fn v102() -> BoundCode<Self> {
+        BoundCode::from_index(11u16)
+    }
+    #[doc = "1.1.0"]
+    #[inline]
+    #[must_use]
+    pub fn v110() -> BoundCode<Self> {
+        BoundCode::from_index(12u16)
+    }
+    #[doc = "1.4.0"]
+    #[inline]
+    #[must_use]
+    pub fn v140() -> BoundCode<Self> {
+        BoundCode::from_index(13u16)
+    }
+    #[doc = "1.6.0"]
+    #[inline]
+    #[must_use]
+    pub fn v160() -> BoundCode<Self> {
+        BoundCode::from_index(14u16)
+    }
+    #[doc = "1.8.0"]
+    #[inline]
+    #[must_use]
+    pub fn v180() -> BoundCode<Self> {
+        BoundCode::from_index(15u16)
+    }
+    #[doc = "3.0.0"]
+    #[inline]
+    #[must_use]
+    pub fn v300() -> BoundCode<Self> {
+        BoundCode::from_index(16u16)
+    }
+    #[doc = "3.0.1"]
+    #[inline]
+    #[must_use]
+    pub fn v301() -> BoundCode<Self> {
+        BoundCode::from_index(17u16)
+    }
+    #[doc = "3.3.0"]
+    #[inline]
+    #[must_use]
+    pub fn v330() -> BoundCode<Self> {
+        BoundCode::from_index(18u16)
+    }
+    #[doc = "3.5.0"]
+    #[inline]
+    #[must_use]
+    pub fn v350() -> BoundCode<Self> {
+        BoundCode::from_index(19u16)
+    }
+    #[doc = "4.0.0"]
+    #[inline]
+    #[must_use]
+    pub fn v400() -> BoundCode<Self> {
+        BoundCode::from_index(20u16)
+    }
+    #[doc = "4.0.1"]
+    #[inline]
+    #[must_use]
+    pub fn v401() -> BoundCode<Self> {
+        BoundCode::from_index(21u16)
+    }
     #[doc = "0.0"]
     #[doc = ""]
     #[doc = "Not in releases before `r5`."]
     #[inline]
     #[must_use]
     pub fn v00() -> BoundCode<Self> {
-        BoundCode::from_index(0u16)
-    }
-    #[doc = "0.0.80"]
-    #[inline]
-    #[must_use]
-    pub fn v0080() -> BoundCode<Self> {
-        BoundCode::from_index(1u16)
-    }
-    #[doc = "0.0.81"]
-    #[inline]
-    #[must_use]
-    pub fn v0081() -> BoundCode<Self> {
-        BoundCode::from_index(2u16)
-    }
-    #[doc = "0.0.82"]
-    #[inline]
-    #[must_use]
-    pub fn v0082() -> BoundCode<Self> {
-        BoundCode::from_index(3u16)
-    }
-    #[doc = "0.01"]
-    #[inline]
-    #[must_use]
-    pub fn v001() -> BoundCode<Self> {
-        BoundCode::from_index(4u16)
-    }
-    #[doc = "0.05"]
-    #[inline]
-    #[must_use]
-    pub fn v005() -> BoundCode<Self> {
-        BoundCode::from_index(5u16)
-    }
-    #[doc = "0.06"]
-    #[inline]
-    #[must_use]
-    pub fn v006() -> BoundCode<Self> {
-        BoundCode::from_index(6u16)
-    }
-    #[doc = "0.11"]
-    #[inline]
-    #[must_use]
-    pub fn v011() -> BoundCode<Self> {
-        BoundCode::from_index(7u16)
+        BoundCode::from_index(22u16)
     }
     #[doc = "0.4"]
     #[doc = ""]
@@ -423,13 +520,7 @@ impl FHIRVersion {
     #[inline]
     #[must_use]
     pub fn v04() -> BoundCode<Self> {
-        BoundCode::from_index(8u16)
-    }
-    #[doc = "0.4.0"]
-    #[inline]
-    #[must_use]
-    pub fn v040() -> BoundCode<Self> {
-        BoundCode::from_index(9u16)
+        BoundCode::from_index(23u16)
     }
     #[doc = "0.5"]
     #[doc = ""]
@@ -437,13 +528,7 @@ impl FHIRVersion {
     #[inline]
     #[must_use]
     pub fn v05() -> BoundCode<Self> {
-        BoundCode::from_index(10u16)
-    }
-    #[doc = "0.5.0"]
-    #[inline]
-    #[must_use]
-    pub fn v050() -> BoundCode<Self> {
-        BoundCode::from_index(11u16)
+        BoundCode::from_index(24u16)
     }
     #[doc = "1.0"]
     #[doc = ""]
@@ -451,25 +536,7 @@ impl FHIRVersion {
     #[inline]
     #[must_use]
     pub fn v10() -> BoundCode<Self> {
-        BoundCode::from_index(12u16)
-    }
-    #[doc = "1.0.0"]
-    #[inline]
-    #[must_use]
-    pub fn v100() -> BoundCode<Self> {
-        BoundCode::from_index(13u16)
-    }
-    #[doc = "1.0.1"]
-    #[inline]
-    #[must_use]
-    pub fn v101() -> BoundCode<Self> {
-        BoundCode::from_index(14u16)
-    }
-    #[doc = "1.0.2"]
-    #[inline]
-    #[must_use]
-    pub fn v102() -> BoundCode<Self> {
-        BoundCode::from_index(15u16)
+        BoundCode::from_index(25u16)
     }
     #[doc = "1.1"]
     #[doc = ""]
@@ -477,13 +544,7 @@ impl FHIRVersion {
     #[inline]
     #[must_use]
     pub fn v11() -> BoundCode<Self> {
-        BoundCode::from_index(16u16)
-    }
-    #[doc = "1.1.0"]
-    #[inline]
-    #[must_use]
-    pub fn v110() -> BoundCode<Self> {
-        BoundCode::from_index(17u16)
+        BoundCode::from_index(26u16)
     }
     #[doc = "1.4"]
     #[doc = ""]
@@ -491,13 +552,7 @@ impl FHIRVersion {
     #[inline]
     #[must_use]
     pub fn v14() -> BoundCode<Self> {
-        BoundCode::from_index(18u16)
-    }
-    #[doc = "1.4.0"]
-    #[inline]
-    #[must_use]
-    pub fn v140() -> BoundCode<Self> {
-        BoundCode::from_index(19u16)
+        BoundCode::from_index(27u16)
     }
     #[doc = "1.6"]
     #[doc = ""]
@@ -505,13 +560,7 @@ impl FHIRVersion {
     #[inline]
     #[must_use]
     pub fn v16() -> BoundCode<Self> {
-        BoundCode::from_index(20u16)
-    }
-    #[doc = "1.6.0"]
-    #[inline]
-    #[must_use]
-    pub fn v160() -> BoundCode<Self> {
-        BoundCode::from_index(21u16)
+        BoundCode::from_index(28u16)
     }
     #[doc = "1.8"]
     #[doc = ""]
@@ -519,13 +568,7 @@ impl FHIRVersion {
     #[inline]
     #[must_use]
     pub fn v18() -> BoundCode<Self> {
-        BoundCode::from_index(22u16)
-    }
-    #[doc = "1.8.0"]
-    #[inline]
-    #[must_use]
-    pub fn v180() -> BoundCode<Self> {
-        BoundCode::from_index(23u16)
+        BoundCode::from_index(29u16)
     }
     #[doc = "3.0"]
     #[doc = ""]
@@ -533,19 +576,7 @@ impl FHIRVersion {
     #[inline]
     #[must_use]
     pub fn v30() -> BoundCode<Self> {
-        BoundCode::from_index(24u16)
-    }
-    #[doc = "3.0.0"]
-    #[inline]
-    #[must_use]
-    pub fn v300() -> BoundCode<Self> {
-        BoundCode::from_index(25u16)
-    }
-    #[doc = "3.0.1"]
-    #[inline]
-    #[must_use]
-    pub fn v301() -> BoundCode<Self> {
-        BoundCode::from_index(26u16)
+        BoundCode::from_index(30u16)
     }
     #[doc = "3.0.2"]
     #[doc = ""]
@@ -553,7 +584,7 @@ impl FHIRVersion {
     #[inline]
     #[must_use]
     pub fn v302() -> BoundCode<Self> {
-        BoundCode::from_index(27u16)
+        BoundCode::from_index(31u16)
     }
     #[doc = "3.3"]
     #[doc = ""]
@@ -561,13 +592,7 @@ impl FHIRVersion {
     #[inline]
     #[must_use]
     pub fn v33() -> BoundCode<Self> {
-        BoundCode::from_index(28u16)
-    }
-    #[doc = "3.3.0"]
-    #[inline]
-    #[must_use]
-    pub fn v330() -> BoundCode<Self> {
-        BoundCode::from_index(29u16)
+        BoundCode::from_index(32u16)
     }
     #[doc = "3.5"]
     #[doc = ""]
@@ -575,13 +600,7 @@ impl FHIRVersion {
     #[inline]
     #[must_use]
     pub fn v35() -> BoundCode<Self> {
-        BoundCode::from_index(30u16)
-    }
-    #[doc = "3.5.0"]
-    #[inline]
-    #[must_use]
-    pub fn v350() -> BoundCode<Self> {
-        BoundCode::from_index(31u16)
+        BoundCode::from_index(33u16)
     }
     #[doc = "4.0"]
     #[doc = ""]
@@ -589,18 +608,6 @@ impl FHIRVersion {
     #[inline]
     #[must_use]
     pub fn v40() -> BoundCode<Self> {
-        BoundCode::from_index(32u16)
-    }
-    #[doc = "4.0.0"]
-    #[inline]
-    #[must_use]
-    pub fn v400() -> BoundCode<Self> {
-        BoundCode::from_index(33u16)
-    }
-    #[doc = "4.0.1"]
-    #[inline]
-    #[must_use]
-    pub fn v401() -> BoundCode<Self> {
         BoundCode::from_index(34u16)
     }
     #[doc = "4.1"]
@@ -1509,13 +1516,13 @@ impl ValueSetDef for AssertOperatorCodes {
         "greaterThan",
         "in",
         "lessThan",
-        "manualEval",
         "notContains",
         "notEmpty",
         "notEquals",
         "notIn",
+        "manualEval",
     ];
-    const ADDED: &[(u16, u8)] = &[(7u16, FHIRRelease::R5 as u8)];
+    const ADDED: &[u8] = &[FHIRRelease::R5 as u8];
 }
 impl AssertOperatorCodes {
     #[doc = "contains"]
@@ -1560,36 +1567,36 @@ impl AssertOperatorCodes {
     pub fn less_than() -> BoundCode<Self> {
         BoundCode::from_index(6u16)
     }
+    #[doc = "notContains"]
+    #[inline]
+    #[must_use]
+    pub fn not_contains() -> BoundCode<Self> {
+        BoundCode::from_index(7u16)
+    }
+    #[doc = "notEmpty"]
+    #[inline]
+    #[must_use]
+    pub fn not_empty() -> BoundCode<Self> {
+        BoundCode::from_index(8u16)
+    }
+    #[doc = "notEquals"]
+    #[inline]
+    #[must_use]
+    pub fn not_equals() -> BoundCode<Self> {
+        BoundCode::from_index(9u16)
+    }
+    #[doc = "notIn"]
+    #[inline]
+    #[must_use]
+    pub fn not_in() -> BoundCode<Self> {
+        BoundCode::from_index(10u16)
+    }
     #[doc = "manualEvaluate"]
     #[doc = ""]
     #[doc = "Not in releases before `r5`."]
     #[inline]
     #[must_use]
     pub fn manual_eval() -> BoundCode<Self> {
-        BoundCode::from_index(7u16)
-    }
-    #[doc = "notContains"]
-    #[inline]
-    #[must_use]
-    pub fn not_contains() -> BoundCode<Self> {
-        BoundCode::from_index(8u16)
-    }
-    #[doc = "notEmpty"]
-    #[inline]
-    #[must_use]
-    pub fn not_empty() -> BoundCode<Self> {
-        BoundCode::from_index(9u16)
-    }
-    #[doc = "notEquals"]
-    #[inline]
-    #[must_use]
-    pub fn not_equals() -> BoundCode<Self> {
-        BoundCode::from_index(10u16)
-    }
-    #[doc = "notIn"]
-    #[inline]
-    #[must_use]
-    pub fn not_in() -> BoundCode<Self> {
         BoundCode::from_index(11u16)
     }
     #[inline]
@@ -1709,11 +1716,11 @@ impl ValueSetDef for BundleType {
         "history",
         "message",
         "searchset",
-        "subscription-notification",
         "transaction",
         "transaction-response",
+        "subscription-notification",
     ];
-    const ADDED: &[(u16, u8)] = &[(7u16, FHIRRelease::R5 as u8)];
+    const ADDED: &[u8] = &[FHIRRelease::R5 as u8];
 }
 impl BundleType {
     #[doc = "Batch"]
@@ -1758,24 +1765,24 @@ impl BundleType {
     pub fn searchset() -> BoundCode<Self> {
         BoundCode::from_index(6u16)
     }
+    #[doc = "Transaction"]
+    #[inline]
+    #[must_use]
+    pub fn transaction() -> BoundCode<Self> {
+        BoundCode::from_index(7u16)
+    }
+    #[doc = "Transaction Response"]
+    #[inline]
+    #[must_use]
+    pub fn transaction_response() -> BoundCode<Self> {
+        BoundCode::from_index(8u16)
+    }
     #[doc = "Subscription Notification"]
     #[doc = ""]
     #[doc = "Not in releases before `r5`."]
     #[inline]
     #[must_use]
     pub fn subscription_notification() -> BoundCode<Self> {
-        BoundCode::from_index(7u16)
-    }
-    #[doc = "Transaction"]
-    #[inline]
-    #[must_use]
-    pub fn transaction() -> BoundCode<Self> {
-        BoundCode::from_index(8u16)
-    }
-    #[doc = "Transaction Response"]
-    #[inline]
-    #[must_use]
-    pub fn transaction_response() -> BoundCode<Self> {
         BoundCode::from_index(9u16)
     }
     #[inline]
@@ -3205,40 +3212,40 @@ impl CapabilityStatementKind {
 pub struct CarePlanIntent;
 impl ValueSetDef for CarePlanIntent {
     const URL: &str = "http://hl7.org/fhir/ValueSet/care-plan-intent";
-    const CODES: &[&str] = &["directive", "option", "order", "plan", "proposal"];
-    const ADDED: &[(u16, u8)] = &[(0u16, FHIRRelease::R5 as u8)];
+    const CODES: &[&str] = &["option", "order", "plan", "proposal", "directive"];
+    const ADDED: &[u8] = &[FHIRRelease::R5 as u8];
 }
 impl CarePlanIntent {
+    #[doc = "option"]
+    #[inline]
+    #[must_use]
+    pub fn option() -> BoundCode<Self> {
+        BoundCode::from_index(0u16)
+    }
+    #[doc = "order"]
+    #[inline]
+    #[must_use]
+    pub fn order() -> BoundCode<Self> {
+        BoundCode::from_index(1u16)
+    }
+    #[doc = "plan"]
+    #[inline]
+    #[must_use]
+    pub fn plan() -> BoundCode<Self> {
+        BoundCode::from_index(2u16)
+    }
+    #[doc = "proposal"]
+    #[inline]
+    #[must_use]
+    pub fn proposal() -> BoundCode<Self> {
+        BoundCode::from_index(3u16)
+    }
     #[doc = "directive"]
     #[doc = ""]
     #[doc = "Not in releases before `r5`."]
     #[inline]
     #[must_use]
     pub fn directive() -> BoundCode<Self> {
-        BoundCode::from_index(0u16)
-    }
-    #[doc = "option"]
-    #[inline]
-    #[must_use]
-    pub fn option() -> BoundCode<Self> {
-        BoundCode::from_index(1u16)
-    }
-    #[doc = "order"]
-    #[inline]
-    #[must_use]
-    pub fn order() -> BoundCode<Self> {
-        BoundCode::from_index(2u16)
-    }
-    #[doc = "plan"]
-    #[inline]
-    #[must_use]
-    pub fn plan() -> BoundCode<Self> {
-        BoundCode::from_index(3u16)
-    }
-    #[doc = "proposal"]
-    #[inline]
-    #[must_use]
-    pub fn proposal() -> BoundCode<Self> {
         BoundCode::from_index(4u16)
     }
     #[inline]
@@ -3545,12 +3552,12 @@ impl ValueSetDef for CompartmentType {
     const CODES: &[&str] = &[
         "Device",
         "Encounter",
-        "EpisodeOfCare",
         "Patient",
         "Practitioner",
         "RelatedPerson",
+        "EpisodeOfCare",
     ];
-    const ADDED: &[(u16, u8)] = &[(2u16, FHIRRelease::R5 as u8)];
+    const ADDED: &[u8] = &[FHIRRelease::R5 as u8];
 }
 impl CompartmentType {
     #[doc = "Device"]
@@ -3565,30 +3572,30 @@ impl CompartmentType {
     pub fn encounter() -> BoundCode<Self> {
         BoundCode::from_index(1u16)
     }
+    #[doc = "Patient"]
+    #[inline]
+    #[must_use]
+    pub fn patient() -> BoundCode<Self> {
+        BoundCode::from_index(2u16)
+    }
+    #[doc = "Practitioner"]
+    #[inline]
+    #[must_use]
+    pub fn practitioner() -> BoundCode<Self> {
+        BoundCode::from_index(3u16)
+    }
+    #[doc = "`RelatedPerson`"]
+    #[inline]
+    #[must_use]
+    pub fn related_person() -> BoundCode<Self> {
+        BoundCode::from_index(4u16)
+    }
     #[doc = "`EpisodeOfCare`"]
     #[doc = ""]
     #[doc = "Not in releases before `r5`."]
     #[inline]
     #[must_use]
     pub fn episode_of_care() -> BoundCode<Self> {
-        BoundCode::from_index(2u16)
-    }
-    #[doc = "Patient"]
-    #[inline]
-    #[must_use]
-    pub fn patient() -> BoundCode<Self> {
-        BoundCode::from_index(3u16)
-    }
-    #[doc = "Practitioner"]
-    #[inline]
-    #[must_use]
-    pub fn practitioner() -> BoundCode<Self> {
-        BoundCode::from_index(4u16)
-    }
-    #[doc = "`RelatedPerson`"]
-    #[inline]
-    #[must_use]
-    pub fn related_person() -> BoundCode<Self> {
         BoundCode::from_index(5u16)
     }
     #[inline]
@@ -3640,25 +3647,25 @@ impl ValueSetDef for CompositionStatus {
     const URL: &str = "http://hl7.org/fhir/ValueSet/composition-status";
     const CODES: &[&str] = &[
         "amended",
+        "entered-in-error",
+        "final",
+        "preliminary",
         "appended",
         "cancelled",
         "corrected",
         "deprecated",
-        "entered-in-error",
-        "final",
         "partial",
-        "preliminary",
         "registered",
         "unknown",
     ];
-    const ADDED: &[(u16, u8)] = &[
-        (1u16, FHIRRelease::R5 as u8),
-        (2u16, FHIRRelease::R5 as u8),
-        (3u16, FHIRRelease::R5 as u8),
-        (4u16, FHIRRelease::R5 as u8),
-        (7u16, FHIRRelease::R5 as u8),
-        (9u16, FHIRRelease::R5 as u8),
-        (10u16, FHIRRelease::R5 as u8),
+    const ADDED: &[u8] = &[
+        FHIRRelease::R5 as u8,
+        FHIRRelease::R5 as u8,
+        FHIRRelease::R5 as u8,
+        FHIRRelease::R5 as u8,
+        FHIRRelease::R5 as u8,
+        FHIRRelease::R5 as u8,
+        FHIRRelease::R5 as u8,
     ];
 }
 impl CompositionStatus {
@@ -3668,13 +3675,31 @@ impl CompositionStatus {
     pub fn amended() -> BoundCode<Self> {
         BoundCode::from_index(0u16)
     }
+    #[doc = "Entered in Error"]
+    #[inline]
+    #[must_use]
+    pub fn entered_in_error() -> BoundCode<Self> {
+        BoundCode::from_index(1u16)
+    }
+    #[doc = "Final"]
+    #[inline]
+    #[must_use]
+    pub fn final_() -> BoundCode<Self> {
+        BoundCode::from_index(2u16)
+    }
+    #[doc = "Preliminary"]
+    #[inline]
+    #[must_use]
+    pub fn preliminary() -> BoundCode<Self> {
+        BoundCode::from_index(3u16)
+    }
     #[doc = "Appended"]
     #[doc = ""]
     #[doc = "Not in releases before `r5`."]
     #[inline]
     #[must_use]
     pub fn appended() -> BoundCode<Self> {
-        BoundCode::from_index(1u16)
+        BoundCode::from_index(4u16)
     }
     #[doc = "Cancelled"]
     #[doc = ""]
@@ -3682,7 +3707,7 @@ impl CompositionStatus {
     #[inline]
     #[must_use]
     pub fn cancelled() -> BoundCode<Self> {
-        BoundCode::from_index(2u16)
+        BoundCode::from_index(5u16)
     }
     #[doc = "Corrected"]
     #[doc = ""]
@@ -3690,7 +3715,7 @@ impl CompositionStatus {
     #[inline]
     #[must_use]
     pub fn corrected() -> BoundCode<Self> {
-        BoundCode::from_index(3u16)
+        BoundCode::from_index(6u16)
     }
     #[doc = "Deprecated"]
     #[doc = ""]
@@ -3698,19 +3723,7 @@ impl CompositionStatus {
     #[inline]
     #[must_use]
     pub fn deprecated() -> BoundCode<Self> {
-        BoundCode::from_index(4u16)
-    }
-    #[doc = "Entered in Error"]
-    #[inline]
-    #[must_use]
-    pub fn entered_in_error() -> BoundCode<Self> {
-        BoundCode::from_index(5u16)
-    }
-    #[doc = "Final"]
-    #[inline]
-    #[must_use]
-    pub fn final_() -> BoundCode<Self> {
-        BoundCode::from_index(6u16)
+        BoundCode::from_index(7u16)
     }
     #[doc = "Partial"]
     #[doc = ""]
@@ -3718,12 +3731,6 @@ impl CompositionStatus {
     #[inline]
     #[must_use]
     pub fn partial() -> BoundCode<Self> {
-        BoundCode::from_index(7u16)
-    }
-    #[doc = "Preliminary"]
-    #[inline]
-    #[must_use]
-    pub fn preliminary() -> BoundCode<Self> {
         BoundCode::from_index(8u16)
     }
     #[doc = "Registered"]
@@ -4962,29 +4969,29 @@ impl ValueSetDef for DefinitionResourceTypes {
     const URL: &str = "http://hl7.org/fhir/ValueSet/definition-resource-types";
     const CODES: &[&str] = &[
         "ActivityDefinition",
-        "ChargeItemDefinition",
-        "ClinicalUseDefinition",
         "EventDefinition",
         "Measure",
-        "MessageDefinition",
-        "ObservationDefinition",
         "OperationDefinition",
         "PlanDefinition",
         "Questionnaire",
+        "ChargeItemDefinition",
+        "ClinicalUseDefinition",
+        "MessageDefinition",
+        "ObservationDefinition",
         "Requirements",
         "SubscriptionTopic",
         "TestPlan",
         "TestScript",
     ];
-    const ADDED: &[(u16, u8)] = &[
-        (1u16, FHIRRelease::R5 as u8),
-        (2u16, FHIRRelease::R5 as u8),
-        (5u16, FHIRRelease::R5 as u8),
-        (6u16, FHIRRelease::R5 as u8),
-        (10u16, FHIRRelease::R5 as u8),
-        (11u16, FHIRRelease::R5 as u8),
-        (12u16, FHIRRelease::R5 as u8),
-        (13u16, FHIRRelease::R5 as u8),
+    const ADDED: &[u8] = &[
+        FHIRRelease::R5 as u8,
+        FHIRRelease::R5 as u8,
+        FHIRRelease::R5 as u8,
+        FHIRRelease::R5 as u8,
+        FHIRRelease::R5 as u8,
+        FHIRRelease::R5 as u8,
+        FHIRRelease::R5 as u8,
+        FHIRRelease::R5 as u8,
     ];
 }
 impl DefinitionResourceTypes {
@@ -4994,13 +5001,43 @@ impl DefinitionResourceTypes {
     pub fn activity_definition() -> BoundCode<Self> {
         BoundCode::from_index(0u16)
     }
+    #[doc = "`EventDefinition`"]
+    #[inline]
+    #[must_use]
+    pub fn event_definition() -> BoundCode<Self> {
+        BoundCode::from_index(1u16)
+    }
+    #[doc = "Measure"]
+    #[inline]
+    #[must_use]
+    pub fn measure() -> BoundCode<Self> {
+        BoundCode::from_index(2u16)
+    }
+    #[doc = "`OperationDefinition`"]
+    #[inline]
+    #[must_use]
+    pub fn operation_definition() -> BoundCode<Self> {
+        BoundCode::from_index(3u16)
+    }
+    #[doc = "`PlanDefinition`"]
+    #[inline]
+    #[must_use]
+    pub fn plan_definition() -> BoundCode<Self> {
+        BoundCode::from_index(4u16)
+    }
+    #[doc = "Questionnaire"]
+    #[inline]
+    #[must_use]
+    pub fn questionnaire() -> BoundCode<Self> {
+        BoundCode::from_index(5u16)
+    }
     #[doc = "`ChargeItemDefinition`"]
     #[doc = ""]
     #[doc = "Not in releases before `r5`."]
     #[inline]
     #[must_use]
     pub fn charge_item_definition() -> BoundCode<Self> {
-        BoundCode::from_index(1u16)
+        BoundCode::from_index(6u16)
     }
     #[doc = "`ClinicalUseDefinition`"]
     #[doc = ""]
@@ -5008,19 +5045,7 @@ impl DefinitionResourceTypes {
     #[inline]
     #[must_use]
     pub fn clinical_use_definition() -> BoundCode<Self> {
-        BoundCode::from_index(2u16)
-    }
-    #[doc = "`EventDefinition`"]
-    #[inline]
-    #[must_use]
-    pub fn event_definition() -> BoundCode<Self> {
-        BoundCode::from_index(3u16)
-    }
-    #[doc = "Measure"]
-    #[inline]
-    #[must_use]
-    pub fn measure() -> BoundCode<Self> {
-        BoundCode::from_index(4u16)
+        BoundCode::from_index(7u16)
     }
     #[doc = "`MessageDefinition`"]
     #[doc = ""]
@@ -5028,7 +5053,7 @@ impl DefinitionResourceTypes {
     #[inline]
     #[must_use]
     pub fn message_definition() -> BoundCode<Self> {
-        BoundCode::from_index(5u16)
+        BoundCode::from_index(8u16)
     }
     #[doc = "`ObservationDefinition`"]
     #[doc = ""]
@@ -5036,24 +5061,6 @@ impl DefinitionResourceTypes {
     #[inline]
     #[must_use]
     pub fn observation_definition() -> BoundCode<Self> {
-        BoundCode::from_index(6u16)
-    }
-    #[doc = "`OperationDefinition`"]
-    #[inline]
-    #[must_use]
-    pub fn operation_definition() -> BoundCode<Self> {
-        BoundCode::from_index(7u16)
-    }
-    #[doc = "`PlanDefinition`"]
-    #[inline]
-    #[must_use]
-    pub fn plan_definition() -> BoundCode<Self> {
-        BoundCode::from_index(8u16)
-    }
-    #[doc = "Questionnaire"]
-    #[inline]
-    #[must_use]
-    pub fn questionnaire() -> BoundCode<Self> {
         BoundCode::from_index(9u16)
     }
     #[doc = "Requirements"]
@@ -5212,13 +5219,13 @@ impl ValueSetDef for DiagnosticReportStatus {
         "corrected",
         "entered-in-error",
         "final",
-        "modified",
         "partial",
         "preliminary",
         "registered",
         "unknown",
+        "modified",
     ];
-    const ADDED: &[(u16, u8)] = &[(6u16, FHIRRelease::R5 as u8)];
+    const ADDED: &[u8] = &[FHIRRelease::R5 as u8];
 }
 impl DiagnosticReportStatus {
     #[doc = "Amended"]
@@ -5257,36 +5264,36 @@ impl DiagnosticReportStatus {
     pub fn final_() -> BoundCode<Self> {
         BoundCode::from_index(5u16)
     }
+    #[doc = "Partial"]
+    #[inline]
+    #[must_use]
+    pub fn partial() -> BoundCode<Self> {
+        BoundCode::from_index(6u16)
+    }
+    #[doc = "Preliminary"]
+    #[inline]
+    #[must_use]
+    pub fn preliminary() -> BoundCode<Self> {
+        BoundCode::from_index(7u16)
+    }
+    #[doc = "Registered"]
+    #[inline]
+    #[must_use]
+    pub fn registered() -> BoundCode<Self> {
+        BoundCode::from_index(8u16)
+    }
+    #[doc = "Unknown"]
+    #[inline]
+    #[must_use]
+    pub fn unknown() -> BoundCode<Self> {
+        BoundCode::from_index(9u16)
+    }
     #[doc = "Modified"]
     #[doc = ""]
     #[doc = "Not in releases before `r5`."]
     #[inline]
     #[must_use]
     pub fn modified() -> BoundCode<Self> {
-        BoundCode::from_index(6u16)
-    }
-    #[doc = "Partial"]
-    #[inline]
-    #[must_use]
-    pub fn partial() -> BoundCode<Self> {
-        BoundCode::from_index(7u16)
-    }
-    #[doc = "Preliminary"]
-    #[inline]
-    #[must_use]
-    pub fn preliminary() -> BoundCode<Self> {
-        BoundCode::from_index(8u16)
-    }
-    #[doc = "Registered"]
-    #[inline]
-    #[must_use]
-    pub fn registered() -> BoundCode<Self> {
-        BoundCode::from_index(9u16)
-    }
-    #[doc = "Unknown"]
-    #[inline]
-    #[must_use]
-    pub fn unknown() -> BoundCode<Self> {
         BoundCode::from_index(10u16)
     }
     #[inline]
@@ -5299,8 +5306,8 @@ impl DiagnosticReportStatus {
 pub struct DiscriminatorType;
 impl ValueSetDef for DiscriminatorType {
     const URL: &str = "http://hl7.org/fhir/ValueSet/discriminator-type";
-    const CODES: &[&str] = &["exists", "pattern", "position", "profile", "type", "value"];
-    const ADDED: &[(u16, u8)] = &[(2u16, FHIRRelease::R5 as u8)];
+    const CODES: &[&str] = &["exists", "pattern", "profile", "type", "value", "position"];
+    const ADDED: &[u8] = &[FHIRRelease::R5 as u8];
 }
 impl DiscriminatorType {
     #[doc = "Exists"]
@@ -5315,30 +5322,30 @@ impl DiscriminatorType {
     pub fn pattern() -> BoundCode<Self> {
         BoundCode::from_index(1u16)
     }
+    #[doc = "Profile"]
+    #[inline]
+    #[must_use]
+    pub fn profile() -> BoundCode<Self> {
+        BoundCode::from_index(2u16)
+    }
+    #[doc = "Type"]
+    #[inline]
+    #[must_use]
+    pub fn type_() -> BoundCode<Self> {
+        BoundCode::from_index(3u16)
+    }
+    #[doc = "Value"]
+    #[inline]
+    #[must_use]
+    pub fn value() -> BoundCode<Self> {
+        BoundCode::from_index(4u16)
+    }
     #[doc = "Position"]
     #[doc = ""]
     #[doc = "Not in releases before `r5`."]
     #[inline]
     #[must_use]
     pub fn position() -> BoundCode<Self> {
-        BoundCode::from_index(2u16)
-    }
-    #[doc = "Profile"]
-    #[inline]
-    #[must_use]
-    pub fn profile() -> BoundCode<Self> {
-        BoundCode::from_index(3u16)
-    }
-    #[doc = "Type"]
-    #[inline]
-    #[must_use]
-    pub fn type_() -> BoundCode<Self> {
-        BoundCode::from_index(4u16)
-    }
-    #[doc = "Value"]
-    #[inline]
-    #[must_use]
-    pub fn value() -> BoundCode<Self> {
         BoundCode::from_index(5u16)
     }
     #[inline]
@@ -5803,13 +5810,13 @@ impl ValueSetDef for DocumentRelationshipType {
     const URL: &str = "http://hl7.org/fhir/ValueSet/document-relationship-type";
     const CODES: &[&str] = &[
         "appends",
-        "incorporates",
         "replaces",
         "signs",
-        "summarizes",
         "transforms",
+        "incorporates",
+        "summarizes",
     ];
-    const ADDED: &[(u16, u8)] = &[(1u16, FHIRRelease::R5 as u8), (4u16, FHIRRelease::R5 as u8)];
+    const ADDED: &[u8] = &[FHIRRelease::R5 as u8, FHIRRelease::R5 as u8];
 }
 impl DocumentRelationshipType {
     #[doc = "Appends"]
@@ -5818,25 +5825,31 @@ impl DocumentRelationshipType {
     pub fn appends() -> BoundCode<Self> {
         BoundCode::from_index(0u16)
     }
+    #[doc = "Replaces"]
+    #[inline]
+    #[must_use]
+    pub fn replaces() -> BoundCode<Self> {
+        BoundCode::from_index(1u16)
+    }
+    #[doc = "Signs"]
+    #[inline]
+    #[must_use]
+    pub fn signs() -> BoundCode<Self> {
+        BoundCode::from_index(2u16)
+    }
+    #[doc = "Transforms"]
+    #[inline]
+    #[must_use]
+    pub fn transforms() -> BoundCode<Self> {
+        BoundCode::from_index(3u16)
+    }
     #[doc = "Incorporates"]
     #[doc = ""]
     #[doc = "Not in releases before `r5`."]
     #[inline]
     #[must_use]
     pub fn incorporates() -> BoundCode<Self> {
-        BoundCode::from_index(1u16)
-    }
-    #[doc = "Replaces"]
-    #[inline]
-    #[must_use]
-    pub fn replaces() -> BoundCode<Self> {
-        BoundCode::from_index(2u16)
-    }
-    #[doc = "Signs"]
-    #[inline]
-    #[must_use]
-    pub fn signs() -> BoundCode<Self> {
-        BoundCode::from_index(3u16)
+        BoundCode::from_index(4u16)
     }
     #[doc = "Summarizes"]
     #[doc = ""]
@@ -5844,12 +5857,6 @@ impl DocumentRelationshipType {
     #[inline]
     #[must_use]
     pub fn summarizes() -> BoundCode<Self> {
-        BoundCode::from_index(4u16)
-    }
-    #[doc = "Transforms"]
-    #[inline]
-    #[must_use]
-    pub fn transforms() -> BoundCode<Self> {
         BoundCode::from_index(5u16)
     }
     #[inline]
@@ -6592,7 +6599,6 @@ impl ValueSetDef for EventTiming {
         "EVE.early",
         "EVE.late",
         "HS",
-        "IMD",
         "MORN",
         "MORN.early",
         "MORN.late",
@@ -6604,8 +6610,9 @@ impl ValueSetDef for EventTiming {
         "PCV",
         "PHS",
         "WAKE",
+        "IMD",
     ];
-    const ADDED: &[(u16, u8)] = &[(15u16, FHIRRelease::R5 as u8)];
+    const ADDED: &[u8] = &[FHIRRelease::R5 as u8];
 }
 impl EventTiming {
     #[doc = "AC"]
@@ -6698,78 +6705,78 @@ impl EventTiming {
     pub fn hs() -> BoundCode<Self> {
         BoundCode::from_index(14u16)
     }
+    #[doc = "Morning"]
+    #[inline]
+    #[must_use]
+    pub fn morn() -> BoundCode<Self> {
+        BoundCode::from_index(15u16)
+    }
+    #[doc = "Early Morning"]
+    #[inline]
+    #[must_use]
+    pub fn morn_early() -> BoundCode<Self> {
+        BoundCode::from_index(16u16)
+    }
+    #[doc = "Late Morning"]
+    #[inline]
+    #[must_use]
+    pub fn morn_late() -> BoundCode<Self> {
+        BoundCode::from_index(17u16)
+    }
+    #[doc = "Night"]
+    #[inline]
+    #[must_use]
+    pub fn night() -> BoundCode<Self> {
+        BoundCode::from_index(18u16)
+    }
+    #[doc = "Noon"]
+    #[inline]
+    #[must_use]
+    pub fn noon() -> BoundCode<Self> {
+        BoundCode::from_index(19u16)
+    }
+    #[doc = "PC"]
+    #[inline]
+    #[must_use]
+    pub fn pc() -> BoundCode<Self> {
+        BoundCode::from_index(20u16)
+    }
+    #[doc = "PCD"]
+    #[inline]
+    #[must_use]
+    pub fn pcd() -> BoundCode<Self> {
+        BoundCode::from_index(21u16)
+    }
+    #[doc = "PCM"]
+    #[inline]
+    #[must_use]
+    pub fn pcm() -> BoundCode<Self> {
+        BoundCode::from_index(22u16)
+    }
+    #[doc = "PCV"]
+    #[inline]
+    #[must_use]
+    pub fn pcv() -> BoundCode<Self> {
+        BoundCode::from_index(23u16)
+    }
+    #[doc = "After Sleep"]
+    #[inline]
+    #[must_use]
+    pub fn phs() -> BoundCode<Self> {
+        BoundCode::from_index(24u16)
+    }
+    #[doc = "WAKE"]
+    #[inline]
+    #[must_use]
+    pub fn wake() -> BoundCode<Self> {
+        BoundCode::from_index(25u16)
+    }
     #[doc = "Immediate"]
     #[doc = ""]
     #[doc = "Not in releases before `r5`."]
     #[inline]
     #[must_use]
     pub fn imd() -> BoundCode<Self> {
-        BoundCode::from_index(15u16)
-    }
-    #[doc = "Morning"]
-    #[inline]
-    #[must_use]
-    pub fn morn() -> BoundCode<Self> {
-        BoundCode::from_index(16u16)
-    }
-    #[doc = "Early Morning"]
-    #[inline]
-    #[must_use]
-    pub fn morn_early() -> BoundCode<Self> {
-        BoundCode::from_index(17u16)
-    }
-    #[doc = "Late Morning"]
-    #[inline]
-    #[must_use]
-    pub fn morn_late() -> BoundCode<Self> {
-        BoundCode::from_index(18u16)
-    }
-    #[doc = "Night"]
-    #[inline]
-    #[must_use]
-    pub fn night() -> BoundCode<Self> {
-        BoundCode::from_index(19u16)
-    }
-    #[doc = "Noon"]
-    #[inline]
-    #[must_use]
-    pub fn noon() -> BoundCode<Self> {
-        BoundCode::from_index(20u16)
-    }
-    #[doc = "PC"]
-    #[inline]
-    #[must_use]
-    pub fn pc() -> BoundCode<Self> {
-        BoundCode::from_index(21u16)
-    }
-    #[doc = "PCD"]
-    #[inline]
-    #[must_use]
-    pub fn pcd() -> BoundCode<Self> {
-        BoundCode::from_index(22u16)
-    }
-    #[doc = "PCM"]
-    #[inline]
-    #[must_use]
-    pub fn pcm() -> BoundCode<Self> {
-        BoundCode::from_index(23u16)
-    }
-    #[doc = "PCV"]
-    #[inline]
-    #[must_use]
-    pub fn pcv() -> BoundCode<Self> {
-        BoundCode::from_index(24u16)
-    }
-    #[doc = "After Sleep"]
-    #[inline]
-    #[must_use]
-    pub fn phs() -> BoundCode<Self> {
-        BoundCode::from_index(25u16)
-    }
-    #[doc = "WAKE"]
-    #[inline]
-    #[must_use]
-    pub fn wake() -> BoundCode<Self> {
         BoundCode::from_index(26u16)
     }
     #[inline]
@@ -6883,8 +6890,6 @@ impl ValueSetDef for FilterOperator {
     const URL: &str = "http://hl7.org/fhir/ValueSet/filter-operator";
     const CODES: &[&str] = &[
         "=",
-        "child-of",
-        "descendent-leaf",
         "descendent-of",
         "exists",
         "generalizes",
@@ -6893,8 +6898,10 @@ impl ValueSetDef for FilterOperator {
         "is-not-a",
         "not-in",
         "regex",
+        "child-of",
+        "descendent-leaf",
     ];
-    const ADDED: &[(u16, u8)] = &[(1u16, FHIRRelease::R5 as u8), (2u16, FHIRRelease::R5 as u8)];
+    const ADDED: &[u8] = &[FHIRRelease::R5 as u8, FHIRRelease::R5 as u8];
 }
 impl FilterOperator {
     #[doc = "Equals"]
@@ -6903,13 +6910,61 @@ impl FilterOperator {
     pub fn equal() -> BoundCode<Self> {
         BoundCode::from_index(0u16)
     }
+    #[doc = "Descendent Of (by subsumption)"]
+    #[inline]
+    #[must_use]
+    pub fn descendent_of() -> BoundCode<Self> {
+        BoundCode::from_index(1u16)
+    }
+    #[doc = "Exists"]
+    #[inline]
+    #[must_use]
+    pub fn exists() -> BoundCode<Self> {
+        BoundCode::from_index(2u16)
+    }
+    #[doc = "Generalizes (by Subsumption)"]
+    #[inline]
+    #[must_use]
+    pub fn generalizes() -> BoundCode<Self> {
+        BoundCode::from_index(3u16)
+    }
+    #[doc = "In Set"]
+    #[inline]
+    #[must_use]
+    pub fn in_() -> BoundCode<Self> {
+        BoundCode::from_index(4u16)
+    }
+    #[doc = "Is A (by subsumption)"]
+    #[inline]
+    #[must_use]
+    pub fn is_a() -> BoundCode<Self> {
+        BoundCode::from_index(5u16)
+    }
+    #[doc = "Not (Is A) (by subsumption)"]
+    #[inline]
+    #[must_use]
+    pub fn is_not_a() -> BoundCode<Self> {
+        BoundCode::from_index(6u16)
+    }
+    #[doc = "Not in Set"]
+    #[inline]
+    #[must_use]
+    pub fn not_in() -> BoundCode<Self> {
+        BoundCode::from_index(7u16)
+    }
+    #[doc = "Regular Expression"]
+    #[inline]
+    #[must_use]
+    pub fn regex() -> BoundCode<Self> {
+        BoundCode::from_index(8u16)
+    }
     #[doc = "Child Of"]
     #[doc = ""]
     #[doc = "Not in releases before `r5`."]
     #[inline]
     #[must_use]
     pub fn child_of() -> BoundCode<Self> {
-        BoundCode::from_index(1u16)
+        BoundCode::from_index(9u16)
     }
     #[doc = "Descendent Leaf"]
     #[doc = ""]
@@ -6917,54 +6972,6 @@ impl FilterOperator {
     #[inline]
     #[must_use]
     pub fn descendent_leaf() -> BoundCode<Self> {
-        BoundCode::from_index(2u16)
-    }
-    #[doc = "Descendent Of (by subsumption)"]
-    #[inline]
-    #[must_use]
-    pub fn descendent_of() -> BoundCode<Self> {
-        BoundCode::from_index(3u16)
-    }
-    #[doc = "Exists"]
-    #[inline]
-    #[must_use]
-    pub fn exists() -> BoundCode<Self> {
-        BoundCode::from_index(4u16)
-    }
-    #[doc = "Generalizes (by Subsumption)"]
-    #[inline]
-    #[must_use]
-    pub fn generalizes() -> BoundCode<Self> {
-        BoundCode::from_index(5u16)
-    }
-    #[doc = "In Set"]
-    #[inline]
-    #[must_use]
-    pub fn in_() -> BoundCode<Self> {
-        BoundCode::from_index(6u16)
-    }
-    #[doc = "Is A (by subsumption)"]
-    #[inline]
-    #[must_use]
-    pub fn is_a() -> BoundCode<Self> {
-        BoundCode::from_index(7u16)
-    }
-    #[doc = "Not (Is A) (by subsumption)"]
-    #[inline]
-    #[must_use]
-    pub fn is_not_a() -> BoundCode<Self> {
-        BoundCode::from_index(8u16)
-    }
-    #[doc = "Not in Set"]
-    #[inline]
-    #[must_use]
-    pub fn not_in() -> BoundCode<Self> {
-        BoundCode::from_index(9u16)
-    }
-    #[doc = "Regular Expression"]
-    #[inline]
-    #[must_use]
-    pub fn regex() -> BoundCode<Self> {
         BoundCode::from_index(10u16)
     }
     #[inline]
@@ -8052,8 +8059,8 @@ impl InvoiceStatus {
 pub struct IssueSeverity;
 impl ValueSetDef for IssueSeverity {
     const URL: &str = "http://hl7.org/fhir/ValueSet/issue-severity";
-    const CODES: &[&str] = &["error", "fatal", "information", "success", "warning"];
-    const ADDED: &[(u16, u8)] = &[(3u16, FHIRRelease::R5 as u8)];
+    const CODES: &[&str] = &["error", "fatal", "information", "warning", "success"];
+    const ADDED: &[u8] = &[FHIRRelease::R5 as u8];
 }
 impl IssueSeverity {
     #[doc = "Error"]
@@ -8074,18 +8081,18 @@ impl IssueSeverity {
     pub fn information() -> BoundCode<Self> {
         BoundCode::from_index(2u16)
     }
+    #[doc = "Warning"]
+    #[inline]
+    #[must_use]
+    pub fn warning() -> BoundCode<Self> {
+        BoundCode::from_index(3u16)
+    }
     #[doc = "Operation Successful"]
     #[doc = ""]
     #[doc = "Not in releases before `r5`."]
     #[inline]
     #[must_use]
     pub fn success() -> BoundCode<Self> {
-        BoundCode::from_index(3u16)
-    }
-    #[doc = "Warning"]
-    #[inline]
-    #[must_use]
-    pub fn warning() -> BoundCode<Self> {
         BoundCode::from_index(4u16)
     }
     #[inline]
@@ -8112,7 +8119,6 @@ impl ValueSetDef for IssueType {
         "informational",
         "invalid",
         "invariant",
-        "limited-filter",
         "lock-error",
         "login",
         "multiple-matches",
@@ -8123,7 +8129,6 @@ impl ValueSetDef for IssueType {
         "required",
         "security",
         "structure",
-        "success",
         "suppressed",
         "throttled",
         "timeout",
@@ -8132,11 +8137,10 @@ impl ValueSetDef for IssueType {
         "transient",
         "unknown",
         "value",
+        "limited-filter",
+        "success",
     ];
-    const ADDED: &[(u16, u8)] = &[
-        (13u16, FHIRRelease::R5 as u8),
-        (24u16, FHIRRelease::R5 as u8),
-    ];
+    const ADDED: &[u8] = &[FHIRRelease::R5 as u8, FHIRRelease::R5 as u8];
 }
 impl IssueType {
     #[doc = "Business Rule Violation"]
@@ -8217,73 +8221,121 @@ impl IssueType {
     pub fn invariant() -> BoundCode<Self> {
         BoundCode::from_index(12u16)
     }
+    #[doc = "Lock Error"]
+    #[inline]
+    #[must_use]
+    pub fn lock_error() -> BoundCode<Self> {
+        BoundCode::from_index(13u16)
+    }
+    #[doc = "Login Required"]
+    #[inline]
+    #[must_use]
+    pub fn login() -> BoundCode<Self> {
+        BoundCode::from_index(14u16)
+    }
+    #[doc = "Multiple Matches"]
+    #[inline]
+    #[must_use]
+    pub fn multiple_matches() -> BoundCode<Self> {
+        BoundCode::from_index(15u16)
+    }
+    #[doc = "No Store Available"]
+    #[inline]
+    #[must_use]
+    pub fn no_store() -> BoundCode<Self> {
+        BoundCode::from_index(16u16)
+    }
+    #[doc = "Not Found"]
+    #[inline]
+    #[must_use]
+    pub fn not_found() -> BoundCode<Self> {
+        BoundCode::from_index(17u16)
+    }
+    #[doc = "Content not supported"]
+    #[inline]
+    #[must_use]
+    pub fn not_supported() -> BoundCode<Self> {
+        BoundCode::from_index(18u16)
+    }
+    #[doc = "Processing Failure"]
+    #[inline]
+    #[must_use]
+    pub fn processing() -> BoundCode<Self> {
+        BoundCode::from_index(19u16)
+    }
+    #[doc = "Required element missing"]
+    #[inline]
+    #[must_use]
+    pub fn required() -> BoundCode<Self> {
+        BoundCode::from_index(20u16)
+    }
+    #[doc = "Security Problem"]
+    #[inline]
+    #[must_use]
+    pub fn security() -> BoundCode<Self> {
+        BoundCode::from_index(21u16)
+    }
+    #[doc = "Structural Issue"]
+    #[inline]
+    #[must_use]
+    pub fn structure() -> BoundCode<Self> {
+        BoundCode::from_index(22u16)
+    }
+    #[doc = "Information Suppressed"]
+    #[inline]
+    #[must_use]
+    pub fn suppressed() -> BoundCode<Self> {
+        BoundCode::from_index(23u16)
+    }
+    #[doc = "Throttled"]
+    #[inline]
+    #[must_use]
+    pub fn throttled() -> BoundCode<Self> {
+        BoundCode::from_index(24u16)
+    }
+    #[doc = "Timeout"]
+    #[inline]
+    #[must_use]
+    pub fn timeout() -> BoundCode<Self> {
+        BoundCode::from_index(25u16)
+    }
+    #[doc = "Operation Too Costly"]
+    #[inline]
+    #[must_use]
+    pub fn too_costly() -> BoundCode<Self> {
+        BoundCode::from_index(26u16)
+    }
+    #[doc = "Content Too Long"]
+    #[inline]
+    #[must_use]
+    pub fn too_long() -> BoundCode<Self> {
+        BoundCode::from_index(27u16)
+    }
+    #[doc = "Transient Issue"]
+    #[inline]
+    #[must_use]
+    pub fn transient() -> BoundCode<Self> {
+        BoundCode::from_index(28u16)
+    }
+    #[doc = "Unknown User"]
+    #[inline]
+    #[must_use]
+    pub fn unknown() -> BoundCode<Self> {
+        BoundCode::from_index(29u16)
+    }
+    #[doc = "Element value invalid"]
+    #[inline]
+    #[must_use]
+    pub fn value() -> BoundCode<Self> {
+        BoundCode::from_index(30u16)
+    }
     #[doc = "Limited Filter Application"]
     #[doc = ""]
     #[doc = "Not in releases before `r5`."]
     #[inline]
     #[must_use]
     pub fn limited_filter() -> BoundCode<Self> {
-        BoundCode::from_index(13u16)
-    }
-    #[doc = "Lock Error"]
-    #[inline]
-    #[must_use]
-    pub fn lock_error() -> BoundCode<Self> {
-        BoundCode::from_index(14u16)
-    }
-    #[doc = "Login Required"]
-    #[inline]
-    #[must_use]
-    pub fn login() -> BoundCode<Self> {
-        BoundCode::from_index(15u16)
-    }
-    #[doc = "Multiple Matches"]
-    #[inline]
-    #[must_use]
-    pub fn multiple_matches() -> BoundCode<Self> {
-        BoundCode::from_index(16u16)
-    }
-    #[doc = "No Store Available"]
-    #[inline]
-    #[must_use]
-    pub fn no_store() -> BoundCode<Self> {
-        BoundCode::from_index(17u16)
-    }
-    #[doc = "Not Found"]
-    #[inline]
-    #[must_use]
-    pub fn not_found() -> BoundCode<Self> {
-        BoundCode::from_index(18u16)
-    }
-    #[doc = "Content not supported"]
-    #[inline]
-    #[must_use]
-    pub fn not_supported() -> BoundCode<Self> {
-        BoundCode::from_index(19u16)
-    }
-    #[doc = "Processing Failure"]
-    #[inline]
-    #[must_use]
-    pub fn processing() -> BoundCode<Self> {
-        BoundCode::from_index(20u16)
-    }
-    #[doc = "Required element missing"]
-    #[inline]
-    #[must_use]
-    pub fn required() -> BoundCode<Self> {
-        BoundCode::from_index(21u16)
-    }
-    #[doc = "Security Problem"]
-    #[inline]
-    #[must_use]
-    pub fn security() -> BoundCode<Self> {
-        BoundCode::from_index(22u16)
-    }
-    #[doc = "Structural Issue"]
-    #[inline]
-    #[must_use]
-    pub fn structure() -> BoundCode<Self> {
-        BoundCode::from_index(23u16)
+        BoundCode::from_index(31u16)
     }
     #[doc = "Operation Successful"]
     #[doc = ""]
@@ -8291,54 +8343,6 @@ impl IssueType {
     #[inline]
     #[must_use]
     pub fn success() -> BoundCode<Self> {
-        BoundCode::from_index(24u16)
-    }
-    #[doc = "Information Suppressed"]
-    #[inline]
-    #[must_use]
-    pub fn suppressed() -> BoundCode<Self> {
-        BoundCode::from_index(25u16)
-    }
-    #[doc = "Throttled"]
-    #[inline]
-    #[must_use]
-    pub fn throttled() -> BoundCode<Self> {
-        BoundCode::from_index(26u16)
-    }
-    #[doc = "Timeout"]
-    #[inline]
-    #[must_use]
-    pub fn timeout() -> BoundCode<Self> {
-        BoundCode::from_index(27u16)
-    }
-    #[doc = "Operation Too Costly"]
-    #[inline]
-    #[must_use]
-    pub fn too_costly() -> BoundCode<Self> {
-        BoundCode::from_index(28u16)
-    }
-    #[doc = "Content Too Long"]
-    #[inline]
-    #[must_use]
-    pub fn too_long() -> BoundCode<Self> {
-        BoundCode::from_index(29u16)
-    }
-    #[doc = "Transient Issue"]
-    #[inline]
-    #[must_use]
-    pub fn transient() -> BoundCode<Self> {
-        BoundCode::from_index(30u16)
-    }
-    #[doc = "Unknown User"]
-    #[inline]
-    #[must_use]
-    pub fn unknown() -> BoundCode<Self> {
-        BoundCode::from_index(31u16)
-    }
-    #[doc = "Element value invalid"]
-    #[inline]
-    #[must_use]
-    pub fn value() -> BoundCode<Self> {
         BoundCode::from_index(32u16)
     }
     #[inline]
@@ -8352,42 +8356,42 @@ pub struct Languages;
 impl ValueSetDef for Languages {
     const URL: &str = "http://hl7.org/fhir/ValueSet/languages";
     const CODES: &[&str] = &[
-        "ar", "bg", "bg-BG", "bn", "bs", "bs-BA", "cs", "cs-CZ", "da", "da-DK", "de", "de-AT",
-        "de-CH", "de-DE", "el", "el-GR", "en", "en-AU", "en-CA", "en-GB", "en-IN", "en-NZ",
-        "en-SG", "en-US", "es", "es-AR", "es-ES", "es-UY", "et", "et-EE", "fi", "fi-FI", "fr",
-        "fr-BE", "fr-CA", "fr-CH", "fr-FR", "fy", "fy-NL", "hi", "hr", "hr-HR", "is", "is-IS",
-        "it", "it-CH", "it-IT", "ja", "ko", "lt", "lt-LT", "lv", "lv-LV", "nl", "nl-BE", "nl-NL",
-        "no", "no-NO", "pa", "pl", "pl-PL", "pt", "pt-BR", "pt-PT", "ro", "ro-RO", "ru", "ru-RU",
-        "sk", "sk-SK", "sl", "sl-SI", "sr", "sr-RS", "sv", "sv-SE", "te", "zh", "zh-CN", "zh-HK",
-        "zh-SG", "zh-TW",
+        "ar", "bn", "cs", "da", "de", "de-AT", "de-CH", "de-DE", "el", "en", "en-AU", "en-CA",
+        "en-GB", "en-IN", "en-NZ", "en-SG", "en-US", "es", "es-AR", "es-ES", "es-UY", "fi", "fr",
+        "fr-BE", "fr-CH", "fr-FR", "fy", "fy-NL", "hi", "hr", "it", "it-CH", "it-IT", "ja", "ko",
+        "nl", "nl-BE", "nl-NL", "no", "no-NO", "pa", "pl", "pt", "pt-BR", "ru", "ru-RU", "sr",
+        "sr-RS", "sv", "sv-SE", "te", "zh", "zh-CN", "zh-HK", "zh-SG", "zh-TW", "bg", "bg-BG",
+        "bs", "bs-BA", "cs-CZ", "da-DK", "el-GR", "et", "et-EE", "fi-FI", "fr-CA", "hr-HR", "is",
+        "is-IS", "lt", "lt-LT", "lv", "lv-LV", "pl-PL", "pt-PT", "ro", "ro-RO", "sk", "sk-SK",
+        "sl", "sl-SI",
     ];
-    const ADDED: &[(u16, u8)] = &[
-        (1u16, FHIRRelease::R5 as u8),
-        (2u16, FHIRRelease::R5 as u8),
-        (4u16, FHIRRelease::R5 as u8),
-        (5u16, FHIRRelease::R5 as u8),
-        (7u16, FHIRRelease::R5 as u8),
-        (9u16, FHIRRelease::R5 as u8),
-        (15u16, FHIRRelease::R5 as u8),
-        (28u16, FHIRRelease::R5 as u8),
-        (29u16, FHIRRelease::R5 as u8),
-        (31u16, FHIRRelease::R5 as u8),
-        (34u16, FHIRRelease::R5 as u8),
-        (41u16, FHIRRelease::R5 as u8),
-        (42u16, FHIRRelease::R5 as u8),
-        (43u16, FHIRRelease::R5 as u8),
-        (49u16, FHIRRelease::R5 as u8),
-        (50u16, FHIRRelease::R5 as u8),
-        (51u16, FHIRRelease::R5 as u8),
-        (52u16, FHIRRelease::R5 as u8),
-        (60u16, FHIRRelease::R5 as u8),
-        (63u16, FHIRRelease::R5 as u8),
-        (64u16, FHIRRelease::R5 as u8),
-        (65u16, FHIRRelease::R5 as u8),
-        (68u16, FHIRRelease::R5 as u8),
-        (69u16, FHIRRelease::R5 as u8),
-        (70u16, FHIRRelease::R5 as u8),
-        (71u16, FHIRRelease::R5 as u8),
+    const ADDED: &[u8] = &[
+        FHIRRelease::R5 as u8,
+        FHIRRelease::R5 as u8,
+        FHIRRelease::R5 as u8,
+        FHIRRelease::R5 as u8,
+        FHIRRelease::R5 as u8,
+        FHIRRelease::R5 as u8,
+        FHIRRelease::R5 as u8,
+        FHIRRelease::R5 as u8,
+        FHIRRelease::R5 as u8,
+        FHIRRelease::R5 as u8,
+        FHIRRelease::R5 as u8,
+        FHIRRelease::R5 as u8,
+        FHIRRelease::R5 as u8,
+        FHIRRelease::R5 as u8,
+        FHIRRelease::R5 as u8,
+        FHIRRelease::R5 as u8,
+        FHIRRelease::R5 as u8,
+        FHIRRelease::R5 as u8,
+        FHIRRelease::R5 as u8,
+        FHIRRelease::R5 as u8,
+        FHIRRelease::R5 as u8,
+        FHIRRelease::R5 as u8,
+        FHIRRelease::R5 as u8,
+        FHIRRelease::R5 as u8,
+        FHIRRelease::R5 as u8,
+        FHIRRelease::R5 as u8,
     ];
 }
 impl Languages {
@@ -8397,13 +8401,343 @@ impl Languages {
     pub fn ar() -> BoundCode<Self> {
         BoundCode::from_index(0u16)
     }
+    #[doc = "Bengali"]
+    #[inline]
+    #[must_use]
+    pub fn bn() -> BoundCode<Self> {
+        BoundCode::from_index(1u16)
+    }
+    #[doc = "Czech"]
+    #[inline]
+    #[must_use]
+    pub fn cs() -> BoundCode<Self> {
+        BoundCode::from_index(2u16)
+    }
+    #[doc = "Danish"]
+    #[inline]
+    #[must_use]
+    pub fn da() -> BoundCode<Self> {
+        BoundCode::from_index(3u16)
+    }
+    #[doc = "German"]
+    #[inline]
+    #[must_use]
+    pub fn de() -> BoundCode<Self> {
+        BoundCode::from_index(4u16)
+    }
+    #[doc = "German (Austria)"]
+    #[inline]
+    #[must_use]
+    pub fn de_at() -> BoundCode<Self> {
+        BoundCode::from_index(5u16)
+    }
+    #[doc = "German (Switzerland)"]
+    #[inline]
+    #[must_use]
+    pub fn de_ch() -> BoundCode<Self> {
+        BoundCode::from_index(6u16)
+    }
+    #[doc = "German (Germany)"]
+    #[inline]
+    #[must_use]
+    pub fn de_de() -> BoundCode<Self> {
+        BoundCode::from_index(7u16)
+    }
+    #[doc = "Greek"]
+    #[inline]
+    #[must_use]
+    pub fn el() -> BoundCode<Self> {
+        BoundCode::from_index(8u16)
+    }
+    #[doc = "English"]
+    #[inline]
+    #[must_use]
+    pub fn en() -> BoundCode<Self> {
+        BoundCode::from_index(9u16)
+    }
+    #[doc = "English (Australia)"]
+    #[inline]
+    #[must_use]
+    pub fn en_au() -> BoundCode<Self> {
+        BoundCode::from_index(10u16)
+    }
+    #[doc = "English (Canada)"]
+    #[inline]
+    #[must_use]
+    pub fn en_ca() -> BoundCode<Self> {
+        BoundCode::from_index(11u16)
+    }
+    #[doc = "English (Great Britain)"]
+    #[inline]
+    #[must_use]
+    pub fn en_gb() -> BoundCode<Self> {
+        BoundCode::from_index(12u16)
+    }
+    #[doc = "English (India)"]
+    #[inline]
+    #[must_use]
+    pub fn en_in() -> BoundCode<Self> {
+        BoundCode::from_index(13u16)
+    }
+    #[doc = "English (New Zeland)"]
+    #[inline]
+    #[must_use]
+    pub fn en_nz() -> BoundCode<Self> {
+        BoundCode::from_index(14u16)
+    }
+    #[doc = "English (Singapore)"]
+    #[inline]
+    #[must_use]
+    pub fn en_sg() -> BoundCode<Self> {
+        BoundCode::from_index(15u16)
+    }
+    #[doc = "English (United States)"]
+    #[inline]
+    #[must_use]
+    pub fn en_us() -> BoundCode<Self> {
+        BoundCode::from_index(16u16)
+    }
+    #[doc = "Spanish"]
+    #[inline]
+    #[must_use]
+    pub fn es() -> BoundCode<Self> {
+        BoundCode::from_index(17u16)
+    }
+    #[doc = "Spanish (Argentina)"]
+    #[inline]
+    #[must_use]
+    pub fn es_ar() -> BoundCode<Self> {
+        BoundCode::from_index(18u16)
+    }
+    #[doc = "Spanish (Spain)"]
+    #[inline]
+    #[must_use]
+    pub fn es_es() -> BoundCode<Self> {
+        BoundCode::from_index(19u16)
+    }
+    #[doc = "Spanish (Uruguay)"]
+    #[inline]
+    #[must_use]
+    pub fn es_uy() -> BoundCode<Self> {
+        BoundCode::from_index(20u16)
+    }
+    #[doc = "Finnish"]
+    #[inline]
+    #[must_use]
+    pub fn fi() -> BoundCode<Self> {
+        BoundCode::from_index(21u16)
+    }
+    #[doc = "French"]
+    #[inline]
+    #[must_use]
+    pub fn fr() -> BoundCode<Self> {
+        BoundCode::from_index(22u16)
+    }
+    #[doc = "French (Belgium)"]
+    #[inline]
+    #[must_use]
+    pub fn fr_be() -> BoundCode<Self> {
+        BoundCode::from_index(23u16)
+    }
+    #[doc = "French (Switzerland)"]
+    #[inline]
+    #[must_use]
+    pub fn fr_ch() -> BoundCode<Self> {
+        BoundCode::from_index(24u16)
+    }
+    #[doc = "French (France)"]
+    #[inline]
+    #[must_use]
+    pub fn fr_fr() -> BoundCode<Self> {
+        BoundCode::from_index(25u16)
+    }
+    #[doc = "Frysian"]
+    #[inline]
+    #[must_use]
+    pub fn fy() -> BoundCode<Self> {
+        BoundCode::from_index(26u16)
+    }
+    #[doc = "Frysian (Netherlands)"]
+    #[inline]
+    #[must_use]
+    pub fn fy_nl() -> BoundCode<Self> {
+        BoundCode::from_index(27u16)
+    }
+    #[doc = "Hindi"]
+    #[inline]
+    #[must_use]
+    pub fn hi() -> BoundCode<Self> {
+        BoundCode::from_index(28u16)
+    }
+    #[doc = "Croatian"]
+    #[inline]
+    #[must_use]
+    pub fn hr() -> BoundCode<Self> {
+        BoundCode::from_index(29u16)
+    }
+    #[doc = "Italian"]
+    #[inline]
+    #[must_use]
+    pub fn it() -> BoundCode<Self> {
+        BoundCode::from_index(30u16)
+    }
+    #[doc = "Italian (Switzerland)"]
+    #[inline]
+    #[must_use]
+    pub fn it_ch() -> BoundCode<Self> {
+        BoundCode::from_index(31u16)
+    }
+    #[doc = "Italian (Italy)"]
+    #[inline]
+    #[must_use]
+    pub fn it_it() -> BoundCode<Self> {
+        BoundCode::from_index(32u16)
+    }
+    #[doc = "Japanese"]
+    #[inline]
+    #[must_use]
+    pub fn ja() -> BoundCode<Self> {
+        BoundCode::from_index(33u16)
+    }
+    #[doc = "Korean"]
+    #[inline]
+    #[must_use]
+    pub fn ko() -> BoundCode<Self> {
+        BoundCode::from_index(34u16)
+    }
+    #[doc = "Dutch"]
+    #[inline]
+    #[must_use]
+    pub fn nl() -> BoundCode<Self> {
+        BoundCode::from_index(35u16)
+    }
+    #[doc = "Dutch (Belgium)"]
+    #[inline]
+    #[must_use]
+    pub fn nl_be() -> BoundCode<Self> {
+        BoundCode::from_index(36u16)
+    }
+    #[doc = "Dutch (Netherlands)"]
+    #[inline]
+    #[must_use]
+    pub fn nl_nl() -> BoundCode<Self> {
+        BoundCode::from_index(37u16)
+    }
+    #[doc = "Norwegian"]
+    #[inline]
+    #[must_use]
+    pub fn no() -> BoundCode<Self> {
+        BoundCode::from_index(38u16)
+    }
+    #[doc = "Norwegian (Norway)"]
+    #[inline]
+    #[must_use]
+    pub fn no_no() -> BoundCode<Self> {
+        BoundCode::from_index(39u16)
+    }
+    #[doc = "Punjabi"]
+    #[inline]
+    #[must_use]
+    pub fn pa() -> BoundCode<Self> {
+        BoundCode::from_index(40u16)
+    }
+    #[doc = "Polish"]
+    #[inline]
+    #[must_use]
+    pub fn pl() -> BoundCode<Self> {
+        BoundCode::from_index(41u16)
+    }
+    #[doc = "Portuguese"]
+    #[inline]
+    #[must_use]
+    pub fn pt() -> BoundCode<Self> {
+        BoundCode::from_index(42u16)
+    }
+    #[doc = "Portuguese (Brazil)"]
+    #[inline]
+    #[must_use]
+    pub fn pt_br() -> BoundCode<Self> {
+        BoundCode::from_index(43u16)
+    }
+    #[doc = "Russian"]
+    #[inline]
+    #[must_use]
+    pub fn ru() -> BoundCode<Self> {
+        BoundCode::from_index(44u16)
+    }
+    #[doc = "Russian (Russia)"]
+    #[inline]
+    #[must_use]
+    pub fn ru_ru() -> BoundCode<Self> {
+        BoundCode::from_index(45u16)
+    }
+    #[doc = "Serbian"]
+    #[inline]
+    #[must_use]
+    pub fn sr() -> BoundCode<Self> {
+        BoundCode::from_index(46u16)
+    }
+    #[doc = "Serbian (Serbia)"]
+    #[inline]
+    #[must_use]
+    pub fn sr_rs() -> BoundCode<Self> {
+        BoundCode::from_index(47u16)
+    }
+    #[doc = "Swedish"]
+    #[inline]
+    #[must_use]
+    pub fn sv() -> BoundCode<Self> {
+        BoundCode::from_index(48u16)
+    }
+    #[doc = "Swedish (Sweden)"]
+    #[inline]
+    #[must_use]
+    pub fn sv_se() -> BoundCode<Self> {
+        BoundCode::from_index(49u16)
+    }
+    #[doc = "Telegu"]
+    #[inline]
+    #[must_use]
+    pub fn te() -> BoundCode<Self> {
+        BoundCode::from_index(50u16)
+    }
+    #[doc = "Chinese"]
+    #[inline]
+    #[must_use]
+    pub fn zh() -> BoundCode<Self> {
+        BoundCode::from_index(51u16)
+    }
+    #[doc = "Chinese (China)"]
+    #[inline]
+    #[must_use]
+    pub fn zh_cn() -> BoundCode<Self> {
+        BoundCode::from_index(52u16)
+    }
+    #[doc = "Chinese (Hong Kong)"]
+    #[inline]
+    #[must_use]
+    pub fn zh_hk() -> BoundCode<Self> {
+        BoundCode::from_index(53u16)
+    }
+    #[doc = "Chinese (Singapore)"]
+    #[inline]
+    #[must_use]
+    pub fn zh_sg() -> BoundCode<Self> {
+        BoundCode::from_index(54u16)
+    }
+    #[doc = "Chinese (Taiwan)"]
+    #[inline]
+    #[must_use]
+    pub fn zh_tw() -> BoundCode<Self> {
+        BoundCode::from_index(55u16)
+    }
     #[doc = "Bulgarian"]
     #[doc = ""]
     #[doc = "Not in releases before `r5`."]
     #[inline]
     #[must_use]
     pub fn bg() -> BoundCode<Self> {
-        BoundCode::from_index(1u16)
+        BoundCode::from_index(56u16)
     }
     #[doc = "Bulgarian (Bulgaria)"]
     #[doc = ""]
@@ -8411,13 +8745,7 @@ impl Languages {
     #[inline]
     #[must_use]
     pub fn bg_bg() -> BoundCode<Self> {
-        BoundCode::from_index(2u16)
-    }
-    #[doc = "Bengali"]
-    #[inline]
-    #[must_use]
-    pub fn bn() -> BoundCode<Self> {
-        BoundCode::from_index(3u16)
+        BoundCode::from_index(57u16)
     }
     #[doc = "Bosnian"]
     #[doc = ""]
@@ -8425,7 +8753,7 @@ impl Languages {
     #[inline]
     #[must_use]
     pub fn bs() -> BoundCode<Self> {
-        BoundCode::from_index(4u16)
+        BoundCode::from_index(58u16)
     }
     #[doc = "Bosnian (Bosnia and Herzegovina)"]
     #[doc = ""]
@@ -8433,13 +8761,7 @@ impl Languages {
     #[inline]
     #[must_use]
     pub fn bs_ba() -> BoundCode<Self> {
-        BoundCode::from_index(5u16)
-    }
-    #[doc = "Czech"]
-    #[inline]
-    #[must_use]
-    pub fn cs() -> BoundCode<Self> {
-        BoundCode::from_index(6u16)
+        BoundCode::from_index(59u16)
     }
     #[doc = "Czech (Czechia)"]
     #[doc = ""]
@@ -8447,13 +8769,7 @@ impl Languages {
     #[inline]
     #[must_use]
     pub fn cs_cz() -> BoundCode<Self> {
-        BoundCode::from_index(7u16)
-    }
-    #[doc = "Danish"]
-    #[inline]
-    #[must_use]
-    pub fn da() -> BoundCode<Self> {
-        BoundCode::from_index(8u16)
+        BoundCode::from_index(60u16)
     }
     #[doc = "Danish (Denmark)"]
     #[doc = ""]
@@ -8461,37 +8777,7 @@ impl Languages {
     #[inline]
     #[must_use]
     pub fn da_dk() -> BoundCode<Self> {
-        BoundCode::from_index(9u16)
-    }
-    #[doc = "German"]
-    #[inline]
-    #[must_use]
-    pub fn de() -> BoundCode<Self> {
-        BoundCode::from_index(10u16)
-    }
-    #[doc = "German (Austria)"]
-    #[inline]
-    #[must_use]
-    pub fn de_at() -> BoundCode<Self> {
-        BoundCode::from_index(11u16)
-    }
-    #[doc = "German (Switzerland)"]
-    #[inline]
-    #[must_use]
-    pub fn de_ch() -> BoundCode<Self> {
-        BoundCode::from_index(12u16)
-    }
-    #[doc = "German (Germany)"]
-    #[inline]
-    #[must_use]
-    pub fn de_de() -> BoundCode<Self> {
-        BoundCode::from_index(13u16)
-    }
-    #[doc = "Greek"]
-    #[inline]
-    #[must_use]
-    pub fn el() -> BoundCode<Self> {
-        BoundCode::from_index(14u16)
+        BoundCode::from_index(61u16)
     }
     #[doc = "Greek (Greece)"]
     #[doc = ""]
@@ -8499,79 +8785,7 @@ impl Languages {
     #[inline]
     #[must_use]
     pub fn el_gr() -> BoundCode<Self> {
-        BoundCode::from_index(15u16)
-    }
-    #[doc = "English"]
-    #[inline]
-    #[must_use]
-    pub fn en() -> BoundCode<Self> {
-        BoundCode::from_index(16u16)
-    }
-    #[doc = "English (Australia)"]
-    #[inline]
-    #[must_use]
-    pub fn en_au() -> BoundCode<Self> {
-        BoundCode::from_index(17u16)
-    }
-    #[doc = "English (Canada)"]
-    #[inline]
-    #[must_use]
-    pub fn en_ca() -> BoundCode<Self> {
-        BoundCode::from_index(18u16)
-    }
-    #[doc = "English (Great Britain)"]
-    #[inline]
-    #[must_use]
-    pub fn en_gb() -> BoundCode<Self> {
-        BoundCode::from_index(19u16)
-    }
-    #[doc = "English (India)"]
-    #[inline]
-    #[must_use]
-    pub fn en_in() -> BoundCode<Self> {
-        BoundCode::from_index(20u16)
-    }
-    #[doc = "English (New Zeland)"]
-    #[inline]
-    #[must_use]
-    pub fn en_nz() -> BoundCode<Self> {
-        BoundCode::from_index(21u16)
-    }
-    #[doc = "English (Singapore)"]
-    #[inline]
-    #[must_use]
-    pub fn en_sg() -> BoundCode<Self> {
-        BoundCode::from_index(22u16)
-    }
-    #[doc = "English (United States)"]
-    #[inline]
-    #[must_use]
-    pub fn en_us() -> BoundCode<Self> {
-        BoundCode::from_index(23u16)
-    }
-    #[doc = "Spanish"]
-    #[inline]
-    #[must_use]
-    pub fn es() -> BoundCode<Self> {
-        BoundCode::from_index(24u16)
-    }
-    #[doc = "Spanish (Argentina)"]
-    #[inline]
-    #[must_use]
-    pub fn es_ar() -> BoundCode<Self> {
-        BoundCode::from_index(25u16)
-    }
-    #[doc = "Spanish (Spain)"]
-    #[inline]
-    #[must_use]
-    pub fn es_es() -> BoundCode<Self> {
-        BoundCode::from_index(26u16)
-    }
-    #[doc = "Spanish (Uruguay)"]
-    #[inline]
-    #[must_use]
-    pub fn es_uy() -> BoundCode<Self> {
-        BoundCode::from_index(27u16)
+        BoundCode::from_index(62u16)
     }
     #[doc = "Estonian"]
     #[doc = ""]
@@ -8579,7 +8793,7 @@ impl Languages {
     #[inline]
     #[must_use]
     pub fn et() -> BoundCode<Self> {
-        BoundCode::from_index(28u16)
+        BoundCode::from_index(63u16)
     }
     #[doc = "Estonian (Estonia)"]
     #[doc = ""]
@@ -8587,13 +8801,7 @@ impl Languages {
     #[inline]
     #[must_use]
     pub fn et_ee() -> BoundCode<Self> {
-        BoundCode::from_index(29u16)
-    }
-    #[doc = "Finnish"]
-    #[inline]
-    #[must_use]
-    pub fn fi() -> BoundCode<Self> {
-        BoundCode::from_index(30u16)
+        BoundCode::from_index(64u16)
     }
     #[doc = "Finnish (Finland)"]
     #[doc = ""]
@@ -8601,19 +8809,7 @@ impl Languages {
     #[inline]
     #[must_use]
     pub fn fi_fi() -> BoundCode<Self> {
-        BoundCode::from_index(31u16)
-    }
-    #[doc = "French"]
-    #[inline]
-    #[must_use]
-    pub fn fr() -> BoundCode<Self> {
-        BoundCode::from_index(32u16)
-    }
-    #[doc = "French (Belgium)"]
-    #[inline]
-    #[must_use]
-    pub fn fr_be() -> BoundCode<Self> {
-        BoundCode::from_index(33u16)
+        BoundCode::from_index(65u16)
     }
     #[doc = "French (Canada)"]
     #[doc = ""]
@@ -8621,43 +8817,7 @@ impl Languages {
     #[inline]
     #[must_use]
     pub fn fr_ca() -> BoundCode<Self> {
-        BoundCode::from_index(34u16)
-    }
-    #[doc = "French (Switzerland)"]
-    #[inline]
-    #[must_use]
-    pub fn fr_ch() -> BoundCode<Self> {
-        BoundCode::from_index(35u16)
-    }
-    #[doc = "French (France)"]
-    #[inline]
-    #[must_use]
-    pub fn fr_fr() -> BoundCode<Self> {
-        BoundCode::from_index(36u16)
-    }
-    #[doc = "Frysian"]
-    #[inline]
-    #[must_use]
-    pub fn fy() -> BoundCode<Self> {
-        BoundCode::from_index(37u16)
-    }
-    #[doc = "Frysian (Netherlands)"]
-    #[inline]
-    #[must_use]
-    pub fn fy_nl() -> BoundCode<Self> {
-        BoundCode::from_index(38u16)
-    }
-    #[doc = "Hindi"]
-    #[inline]
-    #[must_use]
-    pub fn hi() -> BoundCode<Self> {
-        BoundCode::from_index(39u16)
-    }
-    #[doc = "Croatian"]
-    #[inline]
-    #[must_use]
-    pub fn hr() -> BoundCode<Self> {
-        BoundCode::from_index(40u16)
+        BoundCode::from_index(66u16)
     }
     #[doc = "Croatian (Croatia)"]
     #[doc = ""]
@@ -8665,7 +8825,7 @@ impl Languages {
     #[inline]
     #[must_use]
     pub fn hr_hr() -> BoundCode<Self> {
-        BoundCode::from_index(41u16)
+        BoundCode::from_index(67u16)
     }
     #[doc = "Icelandic"]
     #[doc = ""]
@@ -8673,7 +8833,7 @@ impl Languages {
     #[inline]
     #[must_use]
     pub fn is() -> BoundCode<Self> {
-        BoundCode::from_index(42u16)
+        BoundCode::from_index(68u16)
     }
     #[doc = "Icelandic (Iceland)"]
     #[doc = ""]
@@ -8681,37 +8841,7 @@ impl Languages {
     #[inline]
     #[must_use]
     pub fn is_is() -> BoundCode<Self> {
-        BoundCode::from_index(43u16)
-    }
-    #[doc = "Italian"]
-    #[inline]
-    #[must_use]
-    pub fn it() -> BoundCode<Self> {
-        BoundCode::from_index(44u16)
-    }
-    #[doc = "Italian (Switzerland)"]
-    #[inline]
-    #[must_use]
-    pub fn it_ch() -> BoundCode<Self> {
-        BoundCode::from_index(45u16)
-    }
-    #[doc = "Italian (Italy)"]
-    #[inline]
-    #[must_use]
-    pub fn it_it() -> BoundCode<Self> {
-        BoundCode::from_index(46u16)
-    }
-    #[doc = "Japanese"]
-    #[inline]
-    #[must_use]
-    pub fn ja() -> BoundCode<Self> {
-        BoundCode::from_index(47u16)
-    }
-    #[doc = "Korean"]
-    #[inline]
-    #[must_use]
-    pub fn ko() -> BoundCode<Self> {
-        BoundCode::from_index(48u16)
+        BoundCode::from_index(69u16)
     }
     #[doc = "Lithuanian"]
     #[doc = ""]
@@ -8719,7 +8849,7 @@ impl Languages {
     #[inline]
     #[must_use]
     pub fn lt() -> BoundCode<Self> {
-        BoundCode::from_index(49u16)
+        BoundCode::from_index(70u16)
     }
     #[doc = "Lithuanian (Lithuania)"]
     #[doc = ""]
@@ -8727,7 +8857,7 @@ impl Languages {
     #[inline]
     #[must_use]
     pub fn lt_lt() -> BoundCode<Self> {
-        BoundCode::from_index(50u16)
+        BoundCode::from_index(71u16)
     }
     #[doc = "Latvian"]
     #[doc = ""]
@@ -8735,7 +8865,7 @@ impl Languages {
     #[inline]
     #[must_use]
     pub fn lv() -> BoundCode<Self> {
-        BoundCode::from_index(51u16)
+        BoundCode::from_index(72u16)
     }
     #[doc = "Latvian (Latvia)"]
     #[doc = ""]
@@ -8743,49 +8873,7 @@ impl Languages {
     #[inline]
     #[must_use]
     pub fn lv_lv() -> BoundCode<Self> {
-        BoundCode::from_index(52u16)
-    }
-    #[doc = "Dutch"]
-    #[inline]
-    #[must_use]
-    pub fn nl() -> BoundCode<Self> {
-        BoundCode::from_index(53u16)
-    }
-    #[doc = "Dutch (Belgium)"]
-    #[inline]
-    #[must_use]
-    pub fn nl_be() -> BoundCode<Self> {
-        BoundCode::from_index(54u16)
-    }
-    #[doc = "Dutch (Netherlands)"]
-    #[inline]
-    #[must_use]
-    pub fn nl_nl() -> BoundCode<Self> {
-        BoundCode::from_index(55u16)
-    }
-    #[doc = "Norwegian"]
-    #[inline]
-    #[must_use]
-    pub fn no() -> BoundCode<Self> {
-        BoundCode::from_index(56u16)
-    }
-    #[doc = "Norwegian (Norway)"]
-    #[inline]
-    #[must_use]
-    pub fn no_no() -> BoundCode<Self> {
-        BoundCode::from_index(57u16)
-    }
-    #[doc = "Punjabi"]
-    #[inline]
-    #[must_use]
-    pub fn pa() -> BoundCode<Self> {
-        BoundCode::from_index(58u16)
-    }
-    #[doc = "Polish"]
-    #[inline]
-    #[must_use]
-    pub fn pl() -> BoundCode<Self> {
-        BoundCode::from_index(59u16)
+        BoundCode::from_index(73u16)
     }
     #[doc = "Polish (Poland)"]
     #[doc = ""]
@@ -8793,19 +8881,7 @@ impl Languages {
     #[inline]
     #[must_use]
     pub fn pl_pl() -> BoundCode<Self> {
-        BoundCode::from_index(60u16)
-    }
-    #[doc = "Portuguese"]
-    #[inline]
-    #[must_use]
-    pub fn pt() -> BoundCode<Self> {
-        BoundCode::from_index(61u16)
-    }
-    #[doc = "Portuguese (Brazil)"]
-    #[inline]
-    #[must_use]
-    pub fn pt_br() -> BoundCode<Self> {
-        BoundCode::from_index(62u16)
+        BoundCode::from_index(74u16)
     }
     #[doc = "Portuguese (Portugal)"]
     #[doc = ""]
@@ -8813,7 +8889,7 @@ impl Languages {
     #[inline]
     #[must_use]
     pub fn pt_pt() -> BoundCode<Self> {
-        BoundCode::from_index(63u16)
+        BoundCode::from_index(75u16)
     }
     #[doc = "Romanian"]
     #[doc = ""]
@@ -8821,7 +8897,7 @@ impl Languages {
     #[inline]
     #[must_use]
     pub fn ro() -> BoundCode<Self> {
-        BoundCode::from_index(64u16)
+        BoundCode::from_index(76u16)
     }
     #[doc = "Romanian (Romania)"]
     #[doc = ""]
@@ -8829,19 +8905,7 @@ impl Languages {
     #[inline]
     #[must_use]
     pub fn ro_ro() -> BoundCode<Self> {
-        BoundCode::from_index(65u16)
-    }
-    #[doc = "Russian"]
-    #[inline]
-    #[must_use]
-    pub fn ru() -> BoundCode<Self> {
-        BoundCode::from_index(66u16)
-    }
-    #[doc = "Russian (Russia)"]
-    #[inline]
-    #[must_use]
-    pub fn ru_ru() -> BoundCode<Self> {
-        BoundCode::from_index(67u16)
+        BoundCode::from_index(77u16)
     }
     #[doc = "Slovakian"]
     #[doc = ""]
@@ -8849,7 +8913,7 @@ impl Languages {
     #[inline]
     #[must_use]
     pub fn sk() -> BoundCode<Self> {
-        BoundCode::from_index(68u16)
+        BoundCode::from_index(78u16)
     }
     #[doc = "Slovakian (Slovakia)"]
     #[doc = ""]
@@ -8857,7 +8921,7 @@ impl Languages {
     #[inline]
     #[must_use]
     pub fn sk_sk() -> BoundCode<Self> {
-        BoundCode::from_index(69u16)
+        BoundCode::from_index(79u16)
     }
     #[doc = "Slovenian"]
     #[doc = ""]
@@ -8865,7 +8929,7 @@ impl Languages {
     #[inline]
     #[must_use]
     pub fn sl() -> BoundCode<Self> {
-        BoundCode::from_index(70u16)
+        BoundCode::from_index(80u16)
     }
     #[doc = "Slovenian (Slovenia)"]
     #[doc = ""]
@@ -8873,66 +8937,6 @@ impl Languages {
     #[inline]
     #[must_use]
     pub fn sl_si() -> BoundCode<Self> {
-        BoundCode::from_index(71u16)
-    }
-    #[doc = "Serbian"]
-    #[inline]
-    #[must_use]
-    pub fn sr() -> BoundCode<Self> {
-        BoundCode::from_index(72u16)
-    }
-    #[doc = "Serbian (Serbia)"]
-    #[inline]
-    #[must_use]
-    pub fn sr_rs() -> BoundCode<Self> {
-        BoundCode::from_index(73u16)
-    }
-    #[doc = "Swedish"]
-    #[inline]
-    #[must_use]
-    pub fn sv() -> BoundCode<Self> {
-        BoundCode::from_index(74u16)
-    }
-    #[doc = "Swedish (Sweden)"]
-    #[inline]
-    #[must_use]
-    pub fn sv_se() -> BoundCode<Self> {
-        BoundCode::from_index(75u16)
-    }
-    #[doc = "Telegu"]
-    #[inline]
-    #[must_use]
-    pub fn te() -> BoundCode<Self> {
-        BoundCode::from_index(76u16)
-    }
-    #[doc = "Chinese"]
-    #[inline]
-    #[must_use]
-    pub fn zh() -> BoundCode<Self> {
-        BoundCode::from_index(77u16)
-    }
-    #[doc = "Chinese (China)"]
-    #[inline]
-    #[must_use]
-    pub fn zh_cn() -> BoundCode<Self> {
-        BoundCode::from_index(78u16)
-    }
-    #[doc = "Chinese (Hong Kong)"]
-    #[inline]
-    #[must_use]
-    pub fn zh_hk() -> BoundCode<Self> {
-        BoundCode::from_index(79u16)
-    }
-    #[doc = "Chinese (Singapore)"]
-    #[inline]
-    #[must_use]
-    pub fn zh_sg() -> BoundCode<Self> {
-        BoundCode::from_index(80u16)
-    }
-    #[doc = "Chinese (Taiwan)"]
-    #[inline]
-    #[must_use]
-    pub fn zh_tw() -> BoundCode<Self> {
         BoundCode::from_index(81u16)
     }
     #[inline]
@@ -9887,13 +9891,13 @@ impl ValueSetDef for MedicationrequestStatus {
         "cancelled",
         "completed",
         "draft",
-        "ended",
         "entered-in-error",
         "on-hold",
         "stopped",
         "unknown",
+        "ended",
     ];
-    const ADDED: &[(u16, u8)] = &[(4u16, FHIRRelease::R5 as u8)];
+    const ADDED: &[u8] = &[FHIRRelease::R5 as u8];
 }
 impl MedicationrequestStatus {
     #[doc = "Active"]
@@ -9920,36 +9924,36 @@ impl MedicationrequestStatus {
     pub fn draft() -> BoundCode<Self> {
         BoundCode::from_index(3u16)
     }
+    #[doc = "Entered in Error"]
+    #[inline]
+    #[must_use]
+    pub fn entered_in_error() -> BoundCode<Self> {
+        BoundCode::from_index(4u16)
+    }
+    #[doc = "On Hold"]
+    #[inline]
+    #[must_use]
+    pub fn on_hold() -> BoundCode<Self> {
+        BoundCode::from_index(5u16)
+    }
+    #[doc = "Stopped"]
+    #[inline]
+    #[must_use]
+    pub fn stopped() -> BoundCode<Self> {
+        BoundCode::from_index(6u16)
+    }
+    #[doc = "Unknown"]
+    #[inline]
+    #[must_use]
+    pub fn unknown() -> BoundCode<Self> {
+        BoundCode::from_index(7u16)
+    }
     #[doc = "Ended"]
     #[doc = ""]
     #[doc = "Not in releases before `r5`."]
     #[inline]
     #[must_use]
     pub fn ended() -> BoundCode<Self> {
-        BoundCode::from_index(4u16)
-    }
-    #[doc = "Entered in Error"]
-    #[inline]
-    #[must_use]
-    pub fn entered_in_error() -> BoundCode<Self> {
-        BoundCode::from_index(5u16)
-    }
-    #[doc = "On Hold"]
-    #[inline]
-    #[must_use]
-    pub fn on_hold() -> BoundCode<Self> {
-        BoundCode::from_index(6u16)
-    }
-    #[doc = "Stopped"]
-    #[inline]
-    #[must_use]
-    pub fn stopped() -> BoundCode<Self> {
-        BoundCode::from_index(7u16)
-    }
-    #[doc = "Unknown"]
-    #[inline]
-    #[must_use]
-    pub fn unknown() -> BoundCode<Self> {
         BoundCode::from_index(8u16)
     }
     #[inline]
@@ -10389,40 +10393,40 @@ impl NameUse {
 pub struct NamingsystemIdentifierType;
 impl ValueSetDef for NamingsystemIdentifierType {
     const URL: &str = "http://hl7.org/fhir/ValueSet/namingsystem-identifier-type";
-    const CODES: &[&str] = &["iri-stem", "oid", "other", "uri", "uuid", "v2csmnemonic"];
-    const ADDED: &[(u16, u8)] = &[(0u16, FHIRRelease::R5 as u8), (5u16, FHIRRelease::R5 as u8)];
+    const CODES: &[&str] = &["oid", "other", "uri", "uuid", "iri-stem", "v2csmnemonic"];
+    const ADDED: &[u8] = &[FHIRRelease::R5 as u8, FHIRRelease::R5 as u8];
 }
 impl NamingsystemIdentifierType {
+    #[doc = "OID"]
+    #[inline]
+    #[must_use]
+    pub fn oid() -> BoundCode<Self> {
+        BoundCode::from_index(0u16)
+    }
+    #[doc = "Other"]
+    #[inline]
+    #[must_use]
+    pub fn other() -> BoundCode<Self> {
+        BoundCode::from_index(1u16)
+    }
+    #[doc = "URI"]
+    #[inline]
+    #[must_use]
+    pub fn uri() -> BoundCode<Self> {
+        BoundCode::from_index(2u16)
+    }
+    #[doc = "UUID"]
+    #[inline]
+    #[must_use]
+    pub fn uuid() -> BoundCode<Self> {
+        BoundCode::from_index(3u16)
+    }
     #[doc = "IRI stem"]
     #[doc = ""]
     #[doc = "Not in releases before `r5`."]
     #[inline]
     #[must_use]
     pub fn iri_stem() -> BoundCode<Self> {
-        BoundCode::from_index(0u16)
-    }
-    #[doc = "OID"]
-    #[inline]
-    #[must_use]
-    pub fn oid() -> BoundCode<Self> {
-        BoundCode::from_index(1u16)
-    }
-    #[doc = "Other"]
-    #[inline]
-    #[must_use]
-    pub fn other() -> BoundCode<Self> {
-        BoundCode::from_index(2u16)
-    }
-    #[doc = "URI"]
-    #[inline]
-    #[must_use]
-    pub fn uri() -> BoundCode<Self> {
-        BoundCode::from_index(3u16)
-    }
-    #[doc = "UUID"]
-    #[inline]
-    #[must_use]
-    pub fn uuid() -> BoundCode<Self> {
         BoundCode::from_index(4u16)
     }
     #[doc = "`V2CSMNemonic`"]
@@ -11155,7 +11159,6 @@ impl ValueSetDef for OperationOutcome {
         "MSG_PARAM_MODIFIER_INVALID",
         "MSG_PARAM_NO_REPEAT",
         "MSG_PARAM_UNKNOWN",
-        "MSG_REMOTE_FAIL",
         "MSG_RESOURCE_EXAMPLE_PROTECTED",
         "MSG_RESOURCE_ID_FAIL",
         "MSG_RESOURCE_ID_MISMATCH",
@@ -11178,8 +11181,9 @@ impl ValueSetDef for OperationOutcome {
         "SEARCH_MULTIPLE",
         "SEARCH_NONE",
         "UPDATE_MULTIPLE_MATCHES",
+        "MSG_REMOTE_FAIL",
     ];
-    const ADDED: &[(u16, u8)] = &[(28u16, FHIRRelease::R5 as u8)];
+    const ADDED: &[u8] = &[FHIRRelease::R5 as u8];
 }
 impl OperationOutcome {
     #[doc = "Error: Multiple matches exist for the conditional delete"]
@@ -11350,144 +11354,144 @@ impl OperationOutcome {
     pub fn ms_g_para_m_unknown() -> BoundCode<Self> {
         BoundCode::from_index(27u16)
     }
+    #[doc = "Resources with identity \"example\" cannot be deleted (for testing/training purposes)"]
+    #[inline]
+    #[must_use]
+    pub fn ms_g_resourc_e_exampl_e_protected() -> BoundCode<Self> {
+        BoundCode::from_index(28u16)
+    }
+    #[doc = "unable to allocate resource id"]
+    #[inline]
+    #[must_use]
+    pub fn ms_g_resourc_e_i_d_fail() -> BoundCode<Self> {
+        BoundCode::from_index(29u16)
+    }
+    #[doc = "Resource Id Mismatch"]
+    #[inline]
+    #[must_use]
+    pub fn ms_g_resourc_e_i_d_mismatch() -> BoundCode<Self> {
+        BoundCode::from_index(30u16)
+    }
+    #[doc = "Resource Id Missing"]
+    #[inline]
+    #[must_use]
+    pub fn ms_g_resourc_e_i_d_missing() -> BoundCode<Self> {
+        BoundCode::from_index(31u16)
+    }
+    #[doc = "Not allowed to submit a resource for this operation"]
+    #[inline]
+    #[must_use]
+    pub fn ms_g_resourc_e_no_t_allowed() -> BoundCode<Self> {
+        BoundCode::from_index(32u16)
+    }
+    #[doc = "A resource is required"]
+    #[inline]
+    #[must_use]
+    pub fn ms_g_resourc_e_required() -> BoundCode<Self> {
+        BoundCode::from_index(33u16)
+    }
+    #[doc = "Resource Type Mismatch"]
+    #[inline]
+    #[must_use]
+    pub fn ms_g_resourc_e_typ_e_mismatch() -> BoundCode<Self> {
+        BoundCode::from_index(34u16)
+    }
+    #[doc = "Unknown sort parameter name \"%s\""]
+    #[inline]
+    #[must_use]
+    pub fn ms_g_sor_t_unknown() -> BoundCode<Self> {
+        BoundCode::from_index(35u16)
+    }
+    #[doc = "Duplicate Identifier in transaction: %s"]
+    #[inline]
+    #[must_use]
+    pub fn ms_g_transactio_n_duplicat_e_id() -> BoundCode<Self> {
+        BoundCode::from_index(36u16)
+    }
+    #[doc = "Missing Identifier in transaction - an entry.id must be provided"]
+    #[inline]
+    #[must_use]
+    pub fn ms_g_transactio_n_missin_g_id() -> BoundCode<Self> {
+        BoundCode::from_index(37u16)
+    }
+    #[doc = "Unhandled xml node type \"%s\""]
+    #[inline]
+    #[must_use]
+    pub fn ms_g_unhandle_d_nod_e_type() -> BoundCode<Self> {
+        BoundCode::from_index(38u16)
+    }
+    #[doc = "Unknown Content (%s) at %s"]
+    #[inline]
+    #[must_use]
+    pub fn ms_g_unknow_n_content() -> BoundCode<Self> {
+        BoundCode::from_index(39u16)
+    }
+    #[doc = "unknown FHIR http operation"]
+    #[inline]
+    #[must_use]
+    pub fn ms_g_unknow_n_operation() -> BoundCode<Self> {
+        BoundCode::from_index(40u16)
+    }
+    #[doc = "Resource Type \"%s\" not recognised"]
+    #[inline]
+    #[must_use]
+    pub fn ms_g_unknow_n_type() -> BoundCode<Self> {
+        BoundCode::from_index(41u16)
+    }
+    #[doc = "existing resource updated"]
+    #[inline]
+    #[must_use]
+    pub fn ms_g_updated() -> BoundCode<Self> {
+        BoundCode::from_index(42u16)
+    }
+    #[doc = "Version aware updates are required for this resource"]
+    #[inline]
+    #[must_use]
+    pub fn ms_g_versio_n_aware() -> BoundCode<Self> {
+        BoundCode::from_index(43u16)
+    }
+    #[doc = "Update Conflict (server current version = \"%s\", client version referenced = \"%s\")"]
+    #[inline]
+    #[must_use]
+    pub fn ms_g_versio_n_awar_e_conflict() -> BoundCode<Self> {
+        BoundCode::from_index(44u16)
+    }
+    #[doc = "Version specific URL not recognised"]
+    #[inline]
+    #[must_use]
+    pub fn ms_g_versio_n_awar_e_url() -> BoundCode<Self> {
+        BoundCode::from_index(45u16)
+    }
+    #[doc = "This does not appear to be a FHIR element or resource (wrong namespace \"%s\")"]
+    #[inline]
+    #[must_use]
+    pub fn ms_g_wron_g_ns() -> BoundCode<Self> {
+        BoundCode::from_index(46u16)
+    }
+    #[doc = "Error: Multiple matches exist for %s search parameters \"%s\""]
+    #[inline]
+    #[must_use]
+    pub fn searc_h_multiple() -> BoundCode<Self> {
+        BoundCode::from_index(47u16)
+    }
+    #[doc = "Error: no processable search found for %s search parameters \"%s\""]
+    #[inline]
+    #[must_use]
+    pub fn searc_h_none() -> BoundCode<Self> {
+        BoundCode::from_index(48u16)
+    }
+    #[doc = "Error: Multiple matches exist for the conditional update"]
+    #[inline]
+    #[must_use]
+    pub fn updat_e_multipl_e_matches() -> BoundCode<Self> {
+        BoundCode::from_index(49u16)
+    }
     #[doc = "Unable to resolve local reference to resource %s"]
     #[doc = ""]
     #[doc = "Not in releases before `r5`."]
     #[inline]
     #[must_use]
     pub fn ms_g_remot_e_fail() -> BoundCode<Self> {
-        BoundCode::from_index(28u16)
-    }
-    #[doc = "Resources with identity \"example\" cannot be deleted (for testing/training purposes)"]
-    #[inline]
-    #[must_use]
-    pub fn ms_g_resourc_e_exampl_e_protected() -> BoundCode<Self> {
-        BoundCode::from_index(29u16)
-    }
-    #[doc = "unable to allocate resource id"]
-    #[inline]
-    #[must_use]
-    pub fn ms_g_resourc_e_i_d_fail() -> BoundCode<Self> {
-        BoundCode::from_index(30u16)
-    }
-    #[doc = "Resource Id Mismatch"]
-    #[inline]
-    #[must_use]
-    pub fn ms_g_resourc_e_i_d_mismatch() -> BoundCode<Self> {
-        BoundCode::from_index(31u16)
-    }
-    #[doc = "Resource Id Missing"]
-    #[inline]
-    #[must_use]
-    pub fn ms_g_resourc_e_i_d_missing() -> BoundCode<Self> {
-        BoundCode::from_index(32u16)
-    }
-    #[doc = "Not allowed to submit a resource for this operation"]
-    #[inline]
-    #[must_use]
-    pub fn ms_g_resourc_e_no_t_allowed() -> BoundCode<Self> {
-        BoundCode::from_index(33u16)
-    }
-    #[doc = "A resource is required"]
-    #[inline]
-    #[must_use]
-    pub fn ms_g_resourc_e_required() -> BoundCode<Self> {
-        BoundCode::from_index(34u16)
-    }
-    #[doc = "Resource Type Mismatch"]
-    #[inline]
-    #[must_use]
-    pub fn ms_g_resourc_e_typ_e_mismatch() -> BoundCode<Self> {
-        BoundCode::from_index(35u16)
-    }
-    #[doc = "Unknown sort parameter name \"%s\""]
-    #[inline]
-    #[must_use]
-    pub fn ms_g_sor_t_unknown() -> BoundCode<Self> {
-        BoundCode::from_index(36u16)
-    }
-    #[doc = "Duplicate Identifier in transaction: %s"]
-    #[inline]
-    #[must_use]
-    pub fn ms_g_transactio_n_duplicat_e_id() -> BoundCode<Self> {
-        BoundCode::from_index(37u16)
-    }
-    #[doc = "Missing Identifier in transaction - an entry.id must be provided"]
-    #[inline]
-    #[must_use]
-    pub fn ms_g_transactio_n_missin_g_id() -> BoundCode<Self> {
-        BoundCode::from_index(38u16)
-    }
-    #[doc = "Unhandled xml node type \"%s\""]
-    #[inline]
-    #[must_use]
-    pub fn ms_g_unhandle_d_nod_e_type() -> BoundCode<Self> {
-        BoundCode::from_index(39u16)
-    }
-    #[doc = "Unknown Content (%s) at %s"]
-    #[inline]
-    #[must_use]
-    pub fn ms_g_unknow_n_content() -> BoundCode<Self> {
-        BoundCode::from_index(40u16)
-    }
-    #[doc = "unknown FHIR http operation"]
-    #[inline]
-    #[must_use]
-    pub fn ms_g_unknow_n_operation() -> BoundCode<Self> {
-        BoundCode::from_index(41u16)
-    }
-    #[doc = "Resource Type \"%s\" not recognised"]
-    #[inline]
-    #[must_use]
-    pub fn ms_g_unknow_n_type() -> BoundCode<Self> {
-        BoundCode::from_index(42u16)
-    }
-    #[doc = "existing resource updated"]
-    #[inline]
-    #[must_use]
-    pub fn ms_g_updated() -> BoundCode<Self> {
-        BoundCode::from_index(43u16)
-    }
-    #[doc = "Version aware updates are required for this resource"]
-    #[inline]
-    #[must_use]
-    pub fn ms_g_versio_n_aware() -> BoundCode<Self> {
-        BoundCode::from_index(44u16)
-    }
-    #[doc = "Update Conflict (server current version = \"%s\", client version referenced = \"%s\")"]
-    #[inline]
-    #[must_use]
-    pub fn ms_g_versio_n_awar_e_conflict() -> BoundCode<Self> {
-        BoundCode::from_index(45u16)
-    }
-    #[doc = "Version specific URL not recognised"]
-    #[inline]
-    #[must_use]
-    pub fn ms_g_versio_n_awar_e_url() -> BoundCode<Self> {
-        BoundCode::from_index(46u16)
-    }
-    #[doc = "This does not appear to be a FHIR element or resource (wrong namespace \"%s\")"]
-    #[inline]
-    #[must_use]
-    pub fn ms_g_wron_g_ns() -> BoundCode<Self> {
-        BoundCode::from_index(47u16)
-    }
-    #[doc = "Error: Multiple matches exist for %s search parameters \"%s\""]
-    #[inline]
-    #[must_use]
-    pub fn searc_h_multiple() -> BoundCode<Self> {
-        BoundCode::from_index(48u16)
-    }
-    #[doc = "Error: no processable search found for %s search parameters \"%s\""]
-    #[inline]
-    #[must_use]
-    pub fn searc_h_none() -> BoundCode<Self> {
-        BoundCode::from_index(49u16)
-    }
-    #[doc = "Error: Multiple matches exist for the conditional update"]
-    #[inline]
-    #[must_use]
-    pub fn updat_e_multipl_e_matches() -> BoundCode<Self> {
         BoundCode::from_index(50u16)
     }
     #[inline]
@@ -12299,7 +12303,7 @@ pub struct QuantityComparator;
 impl ValueSetDef for QuantityComparator {
     const URL: &str = "http://hl7.org/fhir/ValueSet/quantity-comparator";
     const CODES: &[&str] = &["<", "<=", ">", ">=", "ad"];
-    const ADDED: &[(u16, u8)] = &[(4u16, FHIRRelease::R5 as u8)];
+    const ADDED: &[u8] = &[FHIRRelease::R5 as u8];
 }
 impl QuantityComparator {
     #[doc = "Less than"]
@@ -12579,29 +12583,30 @@ pub struct RelatedArtifactType;
 impl ValueSetDef for RelatedArtifactType {
     const URL: &str = "http://hl7.org/fhir/ValueSet/related-artifact-type";
     const CODES: &[&str] = &[
+        "citation",
+        "composed-of",
+        "depends-on",
+        "derived-from",
+        "documentation",
+        "justification",
+        "predecessor",
+        "successor",
         "amended-with",
         "amends",
         "appended-with",
         "appends",
-        "citation",
         "cite-as",
         "cited-by",
         "cites",
         "comment-in",
         "comments-on",
-        "composed-of",
         "contained-in",
         "contains",
         "correction-in",
         "corrects",
         "created-with",
-        "depends-on",
-        "derived-from",
-        "documentation",
         "documents",
-        "justification",
         "part-of",
-        "predecessor",
         "replaced-with",
         "replaces",
         "retracted-by",
@@ -12609,52 +12614,99 @@ impl ValueSetDef for RelatedArtifactType {
         "signs",
         "similar-to",
         "specification-of",
-        "successor",
         "supported-with",
         "supports",
         "transformed-into",
         "transformed-with",
         "transforms",
     ];
-    const ADDED: &[(u16, u8)] = &[
-        (0u16, FHIRRelease::R5 as u8),
-        (1u16, FHIRRelease::R5 as u8),
-        (2u16, FHIRRelease::R5 as u8),
-        (3u16, FHIRRelease::R5 as u8),
-        (5u16, FHIRRelease::R5 as u8),
-        (6u16, FHIRRelease::R5 as u8),
-        (7u16, FHIRRelease::R5 as u8),
-        (8u16, FHIRRelease::R5 as u8),
-        (9u16, FHIRRelease::R5 as u8),
-        (11u16, FHIRRelease::R5 as u8),
-        (12u16, FHIRRelease::R5 as u8),
-        (13u16, FHIRRelease::R5 as u8),
-        (14u16, FHIRRelease::R5 as u8),
-        (15u16, FHIRRelease::R5 as u8),
-        (19u16, FHIRRelease::R5 as u8),
-        (21u16, FHIRRelease::R5 as u8),
-        (23u16, FHIRRelease::R5 as u8),
-        (24u16, FHIRRelease::R5 as u8),
-        (25u16, FHIRRelease::R5 as u8),
-        (26u16, FHIRRelease::R5 as u8),
-        (27u16, FHIRRelease::R5 as u8),
-        (28u16, FHIRRelease::R5 as u8),
-        (29u16, FHIRRelease::R5 as u8),
-        (31u16, FHIRRelease::R5 as u8),
-        (32u16, FHIRRelease::R5 as u8),
-        (33u16, FHIRRelease::R5 as u8),
-        (34u16, FHIRRelease::R5 as u8),
-        (35u16, FHIRRelease::R5 as u8),
+    const ADDED: &[u8] = &[
+        FHIRRelease::R5 as u8,
+        FHIRRelease::R5 as u8,
+        FHIRRelease::R5 as u8,
+        FHIRRelease::R5 as u8,
+        FHIRRelease::R5 as u8,
+        FHIRRelease::R5 as u8,
+        FHIRRelease::R5 as u8,
+        FHIRRelease::R5 as u8,
+        FHIRRelease::R5 as u8,
+        FHIRRelease::R5 as u8,
+        FHIRRelease::R5 as u8,
+        FHIRRelease::R5 as u8,
+        FHIRRelease::R5 as u8,
+        FHIRRelease::R5 as u8,
+        FHIRRelease::R5 as u8,
+        FHIRRelease::R5 as u8,
+        FHIRRelease::R5 as u8,
+        FHIRRelease::R5 as u8,
+        FHIRRelease::R5 as u8,
+        FHIRRelease::R5 as u8,
+        FHIRRelease::R5 as u8,
+        FHIRRelease::R5 as u8,
+        FHIRRelease::R5 as u8,
+        FHIRRelease::R5 as u8,
+        FHIRRelease::R5 as u8,
+        FHIRRelease::R5 as u8,
+        FHIRRelease::R5 as u8,
+        FHIRRelease::R5 as u8,
     ];
 }
 impl RelatedArtifactType {
+    #[doc = "Citation"]
+    #[inline]
+    #[must_use]
+    pub fn citation() -> BoundCode<Self> {
+        BoundCode::from_index(0u16)
+    }
+    #[doc = "Composed Of"]
+    #[inline]
+    #[must_use]
+    pub fn composed_of() -> BoundCode<Self> {
+        BoundCode::from_index(1u16)
+    }
+    #[doc = "Depends On"]
+    #[inline]
+    #[must_use]
+    pub fn depends_on() -> BoundCode<Self> {
+        BoundCode::from_index(2u16)
+    }
+    #[doc = "Derived From"]
+    #[inline]
+    #[must_use]
+    pub fn derived_from() -> BoundCode<Self> {
+        BoundCode::from_index(3u16)
+    }
+    #[doc = "Documentation"]
+    #[inline]
+    #[must_use]
+    pub fn documentation() -> BoundCode<Self> {
+        BoundCode::from_index(4u16)
+    }
+    #[doc = "Justification"]
+    #[inline]
+    #[must_use]
+    pub fn justification() -> BoundCode<Self> {
+        BoundCode::from_index(5u16)
+    }
+    #[doc = "Predecessor"]
+    #[inline]
+    #[must_use]
+    pub fn predecessor() -> BoundCode<Self> {
+        BoundCode::from_index(6u16)
+    }
+    #[doc = "Successor"]
+    #[inline]
+    #[must_use]
+    pub fn successor() -> BoundCode<Self> {
+        BoundCode::from_index(7u16)
+    }
     #[doc = "Amended With"]
     #[doc = ""]
     #[doc = "Not in releases before `r5`."]
     #[inline]
     #[must_use]
     pub fn amended_with() -> BoundCode<Self> {
-        BoundCode::from_index(0u16)
+        BoundCode::from_index(8u16)
     }
     #[doc = "Amends"]
     #[doc = ""]
@@ -12662,7 +12714,7 @@ impl RelatedArtifactType {
     #[inline]
     #[must_use]
     pub fn amends() -> BoundCode<Self> {
-        BoundCode::from_index(1u16)
+        BoundCode::from_index(9u16)
     }
     #[doc = "Appended With"]
     #[doc = ""]
@@ -12670,7 +12722,7 @@ impl RelatedArtifactType {
     #[inline]
     #[must_use]
     pub fn appended_with() -> BoundCode<Self> {
-        BoundCode::from_index(2u16)
+        BoundCode::from_index(10u16)
     }
     #[doc = "Appends"]
     #[doc = ""]
@@ -12678,13 +12730,7 @@ impl RelatedArtifactType {
     #[inline]
     #[must_use]
     pub fn appends() -> BoundCode<Self> {
-        BoundCode::from_index(3u16)
-    }
-    #[doc = "Citation"]
-    #[inline]
-    #[must_use]
-    pub fn citation() -> BoundCode<Self> {
-        BoundCode::from_index(4u16)
+        BoundCode::from_index(11u16)
     }
     #[doc = "Cite As"]
     #[doc = ""]
@@ -12692,7 +12738,7 @@ impl RelatedArtifactType {
     #[inline]
     #[must_use]
     pub fn cite_as() -> BoundCode<Self> {
-        BoundCode::from_index(5u16)
+        BoundCode::from_index(12u16)
     }
     #[doc = "Cited By"]
     #[doc = ""]
@@ -12700,7 +12746,7 @@ impl RelatedArtifactType {
     #[inline]
     #[must_use]
     pub fn cited_by() -> BoundCode<Self> {
-        BoundCode::from_index(6u16)
+        BoundCode::from_index(13u16)
     }
     #[doc = "Cites"]
     #[doc = ""]
@@ -12708,7 +12754,7 @@ impl RelatedArtifactType {
     #[inline]
     #[must_use]
     pub fn cites() -> BoundCode<Self> {
-        BoundCode::from_index(7u16)
+        BoundCode::from_index(14u16)
     }
     #[doc = "Has Comment In"]
     #[doc = ""]
@@ -12716,7 +12762,7 @@ impl RelatedArtifactType {
     #[inline]
     #[must_use]
     pub fn comment_in() -> BoundCode<Self> {
-        BoundCode::from_index(8u16)
+        BoundCode::from_index(15u16)
     }
     #[doc = "Is Comment On"]
     #[doc = ""]
@@ -12724,13 +12770,7 @@ impl RelatedArtifactType {
     #[inline]
     #[must_use]
     pub fn comments_on() -> BoundCode<Self> {
-        BoundCode::from_index(9u16)
-    }
-    #[doc = "Composed Of"]
-    #[inline]
-    #[must_use]
-    pub fn composed_of() -> BoundCode<Self> {
-        BoundCode::from_index(10u16)
+        BoundCode::from_index(16u16)
     }
     #[doc = "Contained In"]
     #[doc = ""]
@@ -12738,7 +12778,7 @@ impl RelatedArtifactType {
     #[inline]
     #[must_use]
     pub fn contained_in() -> BoundCode<Self> {
-        BoundCode::from_index(11u16)
+        BoundCode::from_index(17u16)
     }
     #[doc = "Contains"]
     #[doc = ""]
@@ -12746,7 +12786,7 @@ impl RelatedArtifactType {
     #[inline]
     #[must_use]
     pub fn contains() -> BoundCode<Self> {
-        BoundCode::from_index(12u16)
+        BoundCode::from_index(18u16)
     }
     #[doc = "Correction In"]
     #[doc = ""]
@@ -12754,7 +12794,7 @@ impl RelatedArtifactType {
     #[inline]
     #[must_use]
     pub fn correction_in() -> BoundCode<Self> {
-        BoundCode::from_index(13u16)
+        BoundCode::from_index(19u16)
     }
     #[doc = "Corrects"]
     #[doc = ""]
@@ -12762,7 +12802,7 @@ impl RelatedArtifactType {
     #[inline]
     #[must_use]
     pub fn corrects() -> BoundCode<Self> {
-        BoundCode::from_index(14u16)
+        BoundCode::from_index(20u16)
     }
     #[doc = "Created With"]
     #[doc = ""]
@@ -12770,25 +12810,7 @@ impl RelatedArtifactType {
     #[inline]
     #[must_use]
     pub fn created_with() -> BoundCode<Self> {
-        BoundCode::from_index(15u16)
-    }
-    #[doc = "Depends On"]
-    #[inline]
-    #[must_use]
-    pub fn depends_on() -> BoundCode<Self> {
-        BoundCode::from_index(16u16)
-    }
-    #[doc = "Derived From"]
-    #[inline]
-    #[must_use]
-    pub fn derived_from() -> BoundCode<Self> {
-        BoundCode::from_index(17u16)
-    }
-    #[doc = "Documentation"]
-    #[inline]
-    #[must_use]
-    pub fn documentation() -> BoundCode<Self> {
-        BoundCode::from_index(18u16)
+        BoundCode::from_index(21u16)
     }
     #[doc = "Documents"]
     #[doc = ""]
@@ -12796,13 +12818,7 @@ impl RelatedArtifactType {
     #[inline]
     #[must_use]
     pub fn documents() -> BoundCode<Self> {
-        BoundCode::from_index(19u16)
-    }
-    #[doc = "Justification"]
-    #[inline]
-    #[must_use]
-    pub fn justification() -> BoundCode<Self> {
-        BoundCode::from_index(20u16)
+        BoundCode::from_index(22u16)
     }
     #[doc = "Part Of"]
     #[doc = ""]
@@ -12810,13 +12826,7 @@ impl RelatedArtifactType {
     #[inline]
     #[must_use]
     pub fn part_of() -> BoundCode<Self> {
-        BoundCode::from_index(21u16)
-    }
-    #[doc = "Predecessor"]
-    #[inline]
-    #[must_use]
-    pub fn predecessor() -> BoundCode<Self> {
-        BoundCode::from_index(22u16)
+        BoundCode::from_index(23u16)
     }
     #[doc = "Replaced With"]
     #[doc = ""]
@@ -12824,7 +12834,7 @@ impl RelatedArtifactType {
     #[inline]
     #[must_use]
     pub fn replaced_with() -> BoundCode<Self> {
-        BoundCode::from_index(23u16)
+        BoundCode::from_index(24u16)
     }
     #[doc = "Replaces"]
     #[doc = ""]
@@ -12832,7 +12842,7 @@ impl RelatedArtifactType {
     #[inline]
     #[must_use]
     pub fn replaces() -> BoundCode<Self> {
-        BoundCode::from_index(24u16)
+        BoundCode::from_index(25u16)
     }
     #[doc = "Retracted By"]
     #[doc = ""]
@@ -12840,7 +12850,7 @@ impl RelatedArtifactType {
     #[inline]
     #[must_use]
     pub fn retracted_by() -> BoundCode<Self> {
-        BoundCode::from_index(25u16)
+        BoundCode::from_index(26u16)
     }
     #[doc = "Retracts"]
     #[doc = ""]
@@ -12848,7 +12858,7 @@ impl RelatedArtifactType {
     #[inline]
     #[must_use]
     pub fn retracts() -> BoundCode<Self> {
-        BoundCode::from_index(26u16)
+        BoundCode::from_index(27u16)
     }
     #[doc = "Signs"]
     #[doc = ""]
@@ -12856,7 +12866,7 @@ impl RelatedArtifactType {
     #[inline]
     #[must_use]
     pub fn signs() -> BoundCode<Self> {
-        BoundCode::from_index(27u16)
+        BoundCode::from_index(28u16)
     }
     #[doc = "Similar To"]
     #[doc = ""]
@@ -12864,7 +12874,7 @@ impl RelatedArtifactType {
     #[inline]
     #[must_use]
     pub fn similar_to() -> BoundCode<Self> {
-        BoundCode::from_index(28u16)
+        BoundCode::from_index(29u16)
     }
     #[doc = "Specification Of"]
     #[doc = ""]
@@ -12872,12 +12882,6 @@ impl RelatedArtifactType {
     #[inline]
     #[must_use]
     pub fn specification_of() -> BoundCode<Self> {
-        BoundCode::from_index(29u16)
-    }
-    #[doc = "Successor"]
-    #[inline]
-    #[must_use]
-    pub fn successor() -> BoundCode<Self> {
         BoundCode::from_index(30u16)
     }
     #[doc = "Supported With"]
@@ -13519,30 +13523,30 @@ impl ValueSetDef for ResearchStudyStatus {
     const URL: &str = "http://hl7.org/fhir/ValueSet/research-study-status";
     const CODES: &[&str] = &[
         "active",
-        "active-but-not-recruiting",
         "administratively-completed",
         "approved",
         "closed-to-accrual",
         "closed-to-accrual-and-intervention",
         "completed",
         "disapproved",
-        "enrolling-by-invitation",
         "in-review",
+        "temporarily-closed-to-accrual",
+        "temporarily-closed-to-accrual-and-intervention",
+        "withdrawn",
+        "active-but-not-recruiting",
+        "enrolling-by-invitation",
         "not-yet-recruiting",
         "overall-study",
         "recruiting",
-        "temporarily-closed-to-accrual",
-        "temporarily-closed-to-accrual-and-intervention",
         "terminated",
-        "withdrawn",
     ];
-    const ADDED: &[(u16, u8)] = &[
-        (1u16, FHIRRelease::R5 as u8),
-        (8u16, FHIRRelease::R5 as u8),
-        (10u16, FHIRRelease::R5 as u8),
-        (11u16, FHIRRelease::R5 as u8),
-        (12u16, FHIRRelease::R5 as u8),
-        (15u16, FHIRRelease::R5 as u8),
+    const ADDED: &[u8] = &[
+        FHIRRelease::R5 as u8,
+        FHIRRelease::R5 as u8,
+        FHIRRelease::R5 as u8,
+        FHIRRelease::R5 as u8,
+        FHIRRelease::R5 as u8,
+        FHIRRelease::R5 as u8,
     ];
 }
 impl ResearchStudyStatus {
@@ -13552,49 +13556,73 @@ impl ResearchStudyStatus {
     pub fn active() -> BoundCode<Self> {
         BoundCode::from_index(0u16)
     }
+    #[doc = "Administratively Completed"]
+    #[inline]
+    #[must_use]
+    pub fn administratively_completed() -> BoundCode<Self> {
+        BoundCode::from_index(1u16)
+    }
+    #[doc = "Approved"]
+    #[inline]
+    #[must_use]
+    pub fn approved() -> BoundCode<Self> {
+        BoundCode::from_index(2u16)
+    }
+    #[doc = "Closed to Accrual"]
+    #[inline]
+    #[must_use]
+    pub fn closed_to_accrual() -> BoundCode<Self> {
+        BoundCode::from_index(3u16)
+    }
+    #[doc = "Closed to Accrual and Intervention"]
+    #[inline]
+    #[must_use]
+    pub fn closed_to_accrual_and_intervention() -> BoundCode<Self> {
+        BoundCode::from_index(4u16)
+    }
+    #[doc = "Completed"]
+    #[inline]
+    #[must_use]
+    pub fn completed() -> BoundCode<Self> {
+        BoundCode::from_index(5u16)
+    }
+    #[doc = "Disapproved"]
+    #[inline]
+    #[must_use]
+    pub fn disapproved() -> BoundCode<Self> {
+        BoundCode::from_index(6u16)
+    }
+    #[doc = "In Review"]
+    #[inline]
+    #[must_use]
+    pub fn in_review() -> BoundCode<Self> {
+        BoundCode::from_index(7u16)
+    }
+    #[doc = "Temporarily Closed to Accrual"]
+    #[inline]
+    #[must_use]
+    pub fn temporarily_closed_to_accrual() -> BoundCode<Self> {
+        BoundCode::from_index(8u16)
+    }
+    #[doc = "Temporarily Closed to Accrual and Intervention"]
+    #[inline]
+    #[must_use]
+    pub fn temporarily_closed_to_accrual_and_intervention() -> BoundCode<Self> {
+        BoundCode::from_index(9u16)
+    }
+    #[doc = "Withdrawn"]
+    #[inline]
+    #[must_use]
+    pub fn withdrawn() -> BoundCode<Self> {
+        BoundCode::from_index(10u16)
+    }
     #[doc = "Active, not recruiting"]
     #[doc = ""]
     #[doc = "Not in releases before `r5`."]
     #[inline]
     #[must_use]
     pub fn active_but_not_recruiting() -> BoundCode<Self> {
-        BoundCode::from_index(1u16)
-    }
-    #[doc = "Administratively Completed"]
-    #[inline]
-    #[must_use]
-    pub fn administratively_completed() -> BoundCode<Self> {
-        BoundCode::from_index(2u16)
-    }
-    #[doc = "Approved"]
-    #[inline]
-    #[must_use]
-    pub fn approved() -> BoundCode<Self> {
-        BoundCode::from_index(3u16)
-    }
-    #[doc = "Closed to Accrual"]
-    #[inline]
-    #[must_use]
-    pub fn closed_to_accrual() -> BoundCode<Self> {
-        BoundCode::from_index(4u16)
-    }
-    #[doc = "Closed to Accrual and Intervention"]
-    #[inline]
-    #[must_use]
-    pub fn closed_to_accrual_and_intervention() -> BoundCode<Self> {
-        BoundCode::from_index(5u16)
-    }
-    #[doc = "Completed"]
-    #[inline]
-    #[must_use]
-    pub fn completed() -> BoundCode<Self> {
-        BoundCode::from_index(6u16)
-    }
-    #[doc = "Disapproved"]
-    #[inline]
-    #[must_use]
-    pub fn disapproved() -> BoundCode<Self> {
-        BoundCode::from_index(7u16)
+        BoundCode::from_index(11u16)
     }
     #[doc = "Enrolling by invitation"]
     #[doc = ""]
@@ -13602,13 +13630,7 @@ impl ResearchStudyStatus {
     #[inline]
     #[must_use]
     pub fn enrolling_by_invitation() -> BoundCode<Self> {
-        BoundCode::from_index(8u16)
-    }
-    #[doc = "In Review"]
-    #[inline]
-    #[must_use]
-    pub fn in_review() -> BoundCode<Self> {
-        BoundCode::from_index(9u16)
+        BoundCode::from_index(12u16)
     }
     #[doc = "Not yet recruiting"]
     #[doc = ""]
@@ -13616,7 +13638,7 @@ impl ResearchStudyStatus {
     #[inline]
     #[must_use]
     pub fn not_yet_recruiting() -> BoundCode<Self> {
-        BoundCode::from_index(10u16)
+        BoundCode::from_index(13u16)
     }
     #[doc = "Overall study"]
     #[doc = ""]
@@ -13624,7 +13646,7 @@ impl ResearchStudyStatus {
     #[inline]
     #[must_use]
     pub fn overall_study() -> BoundCode<Self> {
-        BoundCode::from_index(11u16)
+        BoundCode::from_index(14u16)
     }
     #[doc = "Recruiting"]
     #[doc = ""]
@@ -13632,19 +13654,7 @@ impl ResearchStudyStatus {
     #[inline]
     #[must_use]
     pub fn recruiting() -> BoundCode<Self> {
-        BoundCode::from_index(12u16)
-    }
-    #[doc = "Temporarily Closed to Accrual"]
-    #[inline]
-    #[must_use]
-    pub fn temporarily_closed_to_accrual() -> BoundCode<Self> {
-        BoundCode::from_index(13u16)
-    }
-    #[doc = "Temporarily Closed to Accrual and Intervention"]
-    #[inline]
-    #[must_use]
-    pub fn temporarily_closed_to_accrual_and_intervention() -> BoundCode<Self> {
-        BoundCode::from_index(14u16)
+        BoundCode::from_index(15u16)
     }
     #[doc = "Terminated"]
     #[doc = ""]
@@ -13652,12 +13662,6 @@ impl ResearchStudyStatus {
     #[inline]
     #[must_use]
     pub fn terminated() -> BoundCode<Self> {
-        BoundCode::from_index(15u16)
-    }
-    #[doc = "Withdrawn"]
-    #[inline]
-    #[must_use]
-    pub fn withdrawn() -> BoundCode<Self> {
         BoundCode::from_index(16u16)
     }
     #[inline]
@@ -14436,13 +14440,13 @@ impl ValueSetDef for SignatureType {
         "ProofOfSender",
         "ProofOfapproval",
     ];
-    const ADDED: &[(u16, u8)] = &[
-        (18u16, FHIRRelease::R5 as u8),
-        (19u16, FHIRRelease::R5 as u8),
-        (20u16, FHIRRelease::R5 as u8),
-        (21u16, FHIRRelease::R5 as u8),
-        (22u16, FHIRRelease::R5 as u8),
-        (23u16, FHIRRelease::R5 as u8),
+    const ADDED: &[u8] = &[
+        FHIRRelease::R5 as u8,
+        FHIRRelease::R5 as u8,
+        FHIRRelease::R5 as u8,
+        FHIRRelease::R5 as u8,
+        FHIRRelease::R5 as u8,
+        FHIRRelease::R5 as u8,
     ];
 }
 impl SignatureType {
@@ -17419,8 +17423,8 @@ impl StructureDefinitionKind {
 pub struct SubscriptionStatus;
 impl ValueSetDef for SubscriptionStatus {
     const URL: &str = "http://hl7.org/fhir/ValueSet/subscription-status";
-    const CODES: &[&str] = &["active", "entered-in-error", "error", "off", "requested"];
-    const ADDED: &[(u16, u8)] = &[(1u16, FHIRRelease::R5 as u8)];
+    const CODES: &[&str] = &["active", "error", "off", "requested", "entered-in-error"];
+    const ADDED: &[u8] = &[FHIRRelease::R5 as u8];
 }
 impl SubscriptionStatus {
     #[doc = "Active"]
@@ -17429,30 +17433,30 @@ impl SubscriptionStatus {
     pub fn active() -> BoundCode<Self> {
         BoundCode::from_index(0u16)
     }
+    #[doc = "Error"]
+    #[inline]
+    #[must_use]
+    pub fn error() -> BoundCode<Self> {
+        BoundCode::from_index(1u16)
+    }
+    #[doc = "Off"]
+    #[inline]
+    #[must_use]
+    pub fn off() -> BoundCode<Self> {
+        BoundCode::from_index(2u16)
+    }
+    #[doc = "Requested"]
+    #[inline]
+    #[must_use]
+    pub fn requested() -> BoundCode<Self> {
+        BoundCode::from_index(3u16)
+    }
     #[doc = "Entered in Error"]
     #[doc = ""]
     #[doc = "Not in releases before `r5`."]
     #[inline]
     #[must_use]
     pub fn entered_in_error() -> BoundCode<Self> {
-        BoundCode::from_index(1u16)
-    }
-    #[doc = "Error"]
-    #[inline]
-    #[must_use]
-    pub fn error() -> BoundCode<Self> {
-        BoundCode::from_index(2u16)
-    }
-    #[doc = "Off"]
-    #[inline]
-    #[must_use]
-    pub fn off() -> BoundCode<Self> {
-        BoundCode::from_index(3u16)
-    }
-    #[doc = "Requested"]
-    #[inline]
-    #[must_use]
-    pub fn requested() -> BoundCode<Self> {
         BoundCode::from_index(4u16)
     }
     #[inline]
@@ -17967,12 +17971,12 @@ impl ValueSetDef for TaskCode {
         "approve",
         "change",
         "fulfill",
-        "instantiate",
         "replace",
         "resume",
         "suspend",
+        "instantiate",
     ];
-    const ADDED: &[(u16, u8)] = &[(4u16, FHIRRelease::R5 as u8)];
+    const ADDED: &[u8] = &[FHIRRelease::R5 as u8];
 }
 impl TaskCode {
     #[doc = "Mark the focal resource as no longer active"]
@@ -17999,30 +18003,30 @@ impl TaskCode {
     pub fn fulfill() -> BoundCode<Self> {
         BoundCode::from_index(3u16)
     }
+    #[doc = "Replace the focal resource with the input resource"]
+    #[inline]
+    #[must_use]
+    pub fn replace() -> BoundCode<Self> {
+        BoundCode::from_index(4u16)
+    }
+    #[doc = "Re-activate the focal resource"]
+    #[inline]
+    #[must_use]
+    pub fn resume() -> BoundCode<Self> {
+        BoundCode::from_index(5u16)
+    }
+    #[doc = "Suspend the focal resource"]
+    #[inline]
+    #[must_use]
+    pub fn suspend() -> BoundCode<Self> {
+        BoundCode::from_index(6u16)
+    }
     #[doc = "Instantiate the focal definition"]
     #[doc = ""]
     #[doc = "Not in releases before `r5`."]
     #[inline]
     #[must_use]
     pub fn instantiate() -> BoundCode<Self> {
-        BoundCode::from_index(4u16)
-    }
-    #[doc = "Replace the focal resource with the input resource"]
-    #[inline]
-    #[must_use]
-    pub fn replace() -> BoundCode<Self> {
-        BoundCode::from_index(5u16)
-    }
-    #[doc = "Re-activate the focal resource"]
-    #[inline]
-    #[must_use]
-    pub fn resume() -> BoundCode<Self> {
-        BoundCode::from_index(6u16)
-    }
-    #[doc = "Suspend the focal resource"]
-    #[inline]
-    #[must_use]
-    pub fn suspend() -> BoundCode<Self> {
         BoundCode::from_index(7u16)
     }
     #[inline]
@@ -18323,10 +18327,10 @@ pub struct TimingAbbreviation;
 impl ValueSetDef for TimingAbbreviation {
     const URL: &str = "http://hl7.org/fhir/ValueSet/timing-abbreviation";
     const CODES: &[&str] = &[
-        "AM", "BED", "BID", "C", "MO", "PM", "Q1H", "Q2H", "Q3H", "Q4H", "Q6H", "Q8H", "QD", "QID",
-        "QOD", "TID", "WK",
+        "AM", "BED", "BID", "MO", "PM", "Q1H", "Q2H", "Q3H", "Q4H", "Q6H", "Q8H", "QD", "QID",
+        "QOD", "TID", "WK", "C",
     ];
-    const ADDED: &[(u16, u8)] = &[(3u16, FHIRRelease::R5 as u8)];
+    const ADDED: &[u8] = &[FHIRRelease::R5 as u8];
 }
 impl TimingAbbreviation {
     #[doc = "AM"]
@@ -18347,90 +18351,90 @@ impl TimingAbbreviation {
     pub fn bid() -> BoundCode<Self> {
         BoundCode::from_index(2u16)
     }
+    #[doc = "monthly"]
+    #[inline]
+    #[must_use]
+    pub fn mo() -> BoundCode<Self> {
+        BoundCode::from_index(3u16)
+    }
+    #[doc = "PM"]
+    #[inline]
+    #[must_use]
+    pub fn pm() -> BoundCode<Self> {
+        BoundCode::from_index(4u16)
+    }
+    #[doc = "every hour"]
+    #[inline]
+    #[must_use]
+    pub fn q1h() -> BoundCode<Self> {
+        BoundCode::from_index(5u16)
+    }
+    #[doc = "every 2 hours"]
+    #[inline]
+    #[must_use]
+    pub fn q2h() -> BoundCode<Self> {
+        BoundCode::from_index(6u16)
+    }
+    #[doc = "every 3 hours"]
+    #[inline]
+    #[must_use]
+    pub fn q3h() -> BoundCode<Self> {
+        BoundCode::from_index(7u16)
+    }
+    #[doc = "Q4H"]
+    #[inline]
+    #[must_use]
+    pub fn q4h() -> BoundCode<Self> {
+        BoundCode::from_index(8u16)
+    }
+    #[doc = "Q6H"]
+    #[inline]
+    #[must_use]
+    pub fn q6h() -> BoundCode<Self> {
+        BoundCode::from_index(9u16)
+    }
+    #[doc = "every 8 hours"]
+    #[inline]
+    #[must_use]
+    pub fn q8h() -> BoundCode<Self> {
+        BoundCode::from_index(10u16)
+    }
+    #[doc = "QD"]
+    #[inline]
+    #[must_use]
+    pub fn qd() -> BoundCode<Self> {
+        BoundCode::from_index(11u16)
+    }
+    #[doc = "QID"]
+    #[inline]
+    #[must_use]
+    pub fn qid() -> BoundCode<Self> {
+        BoundCode::from_index(12u16)
+    }
+    #[doc = "QOD"]
+    #[inline]
+    #[must_use]
+    pub fn qod() -> BoundCode<Self> {
+        BoundCode::from_index(13u16)
+    }
+    #[doc = "TID"]
+    #[inline]
+    #[must_use]
+    pub fn tid() -> BoundCode<Self> {
+        BoundCode::from_index(14u16)
+    }
+    #[doc = "weekly"]
+    #[inline]
+    #[must_use]
+    pub fn wk() -> BoundCode<Self> {
+        BoundCode::from_index(15u16)
+    }
     #[doc = "Continuous (frequency)"]
     #[doc = ""]
     #[doc = "Not in releases before `r5`."]
     #[inline]
     #[must_use]
     pub fn c() -> BoundCode<Self> {
-        BoundCode::from_index(3u16)
-    }
-    #[doc = "monthly"]
-    #[inline]
-    #[must_use]
-    pub fn mo() -> BoundCode<Self> {
-        BoundCode::from_index(4u16)
-    }
-    #[doc = "PM"]
-    #[inline]
-    #[must_use]
-    pub fn pm() -> BoundCode<Self> {
-        BoundCode::from_index(5u16)
-    }
-    #[doc = "every hour"]
-    #[inline]
-    #[must_use]
-    pub fn q1h() -> BoundCode<Self> {
-        BoundCode::from_index(6u16)
-    }
-    #[doc = "every 2 hours"]
-    #[inline]
-    #[must_use]
-    pub fn q2h() -> BoundCode<Self> {
-        BoundCode::from_index(7u16)
-    }
-    #[doc = "every 3 hours"]
-    #[inline]
-    #[must_use]
-    pub fn q3h() -> BoundCode<Self> {
-        BoundCode::from_index(8u16)
-    }
-    #[doc = "Q4H"]
-    #[inline]
-    #[must_use]
-    pub fn q4h() -> BoundCode<Self> {
-        BoundCode::from_index(9u16)
-    }
-    #[doc = "Q6H"]
-    #[inline]
-    #[must_use]
-    pub fn q6h() -> BoundCode<Self> {
-        BoundCode::from_index(10u16)
-    }
-    #[doc = "every 8 hours"]
-    #[inline]
-    #[must_use]
-    pub fn q8h() -> BoundCode<Self> {
-        BoundCode::from_index(11u16)
-    }
-    #[doc = "QD"]
-    #[inline]
-    #[must_use]
-    pub fn qd() -> BoundCode<Self> {
-        BoundCode::from_index(12u16)
-    }
-    #[doc = "QID"]
-    #[inline]
-    #[must_use]
-    pub fn qid() -> BoundCode<Self> {
-        BoundCode::from_index(13u16)
-    }
-    #[doc = "QOD"]
-    #[inline]
-    #[must_use]
-    pub fn qod() -> BoundCode<Self> {
-        BoundCode::from_index(14u16)
-    }
-    #[doc = "TID"]
-    #[inline]
-    #[must_use]
-    pub fn tid() -> BoundCode<Self> {
-        BoundCode::from_index(15u16)
-    }
-    #[doc = "weekly"]
-    #[inline]
-    #[must_use]
-    pub fn wk() -> BoundCode<Self> {
         BoundCode::from_index(16u16)
     }
     #[inline]
@@ -18786,13 +18790,13 @@ impl ValueSetDef for UdiEntryType {
     const CODES: &[&str] = &[
         "barcode",
         "card",
-        "electronic-transmission",
         "manual",
         "rfid",
         "self-reported",
         "unknown",
+        "electronic-transmission",
     ];
-    const ADDED: &[(u16, u8)] = &[(2u16, FHIRRelease::R5 as u8)];
+    const ADDED: &[u8] = &[FHIRRelease::R5 as u8];
 }
 impl UdiEntryType {
     #[doc = "Barcode"]
@@ -18807,36 +18811,36 @@ impl UdiEntryType {
     pub fn card() -> BoundCode<Self> {
         BoundCode::from_index(1u16)
     }
+    #[doc = "Manual"]
+    #[inline]
+    #[must_use]
+    pub fn manual() -> BoundCode<Self> {
+        BoundCode::from_index(2u16)
+    }
+    #[doc = "RFID"]
+    #[inline]
+    #[must_use]
+    pub fn rfid() -> BoundCode<Self> {
+        BoundCode::from_index(3u16)
+    }
+    #[doc = "Self Reported"]
+    #[inline]
+    #[must_use]
+    pub fn self_reported() -> BoundCode<Self> {
+        BoundCode::from_index(4u16)
+    }
+    #[doc = "Unknown"]
+    #[inline]
+    #[must_use]
+    pub fn unknown() -> BoundCode<Self> {
+        BoundCode::from_index(5u16)
+    }
     #[doc = "Electronic Transmission"]
     #[doc = ""]
     #[doc = "Not in releases before `r5`."]
     #[inline]
     #[must_use]
     pub fn electronic_transmission() -> BoundCode<Self> {
-        BoundCode::from_index(2u16)
-    }
-    #[doc = "Manual"]
-    #[inline]
-    #[must_use]
-    pub fn manual() -> BoundCode<Self> {
-        BoundCode::from_index(3u16)
-    }
-    #[doc = "RFID"]
-    #[inline]
-    #[must_use]
-    pub fn rfid() -> BoundCode<Self> {
-        BoundCode::from_index(4u16)
-    }
-    #[doc = "Self Reported"]
-    #[inline]
-    #[must_use]
-    pub fn self_reported() -> BoundCode<Self> {
-        BoundCode::from_index(5u16)
-    }
-    #[doc = "Unknown"]
-    #[inline]
-    #[must_use]
-    pub fn unknown() -> BoundCode<Self> {
         BoundCode::from_index(6u16)
     }
     #[inline]
@@ -18906,14 +18910,14 @@ impl ValueSetDef for VerificationresultStatus {
     const URL: &str = "http://hl7.org/fhir/ValueSet/verificationresult-status";
     const CODES: &[&str] = &[
         "attested",
-        "entered-in-error",
         "in-process",
         "req-revalid",
         "reval-fail",
         "val-fail",
         "validated",
+        "entered-in-error",
     ];
-    const ADDED: &[(u16, u8)] = &[(1u16, FHIRRelease::R5 as u8)];
+    const ADDED: &[u8] = &[FHIRRelease::R5 as u8];
 }
 impl VerificationresultStatus {
     #[doc = "Attested"]
@@ -18922,42 +18926,42 @@ impl VerificationresultStatus {
     pub fn attested() -> BoundCode<Self> {
         BoundCode::from_index(0u16)
     }
+    #[doc = "In process"]
+    #[inline]
+    #[must_use]
+    pub fn in_process() -> BoundCode<Self> {
+        BoundCode::from_index(1u16)
+    }
+    #[doc = "Requires revalidation"]
+    #[inline]
+    #[must_use]
+    pub fn req_revalid() -> BoundCode<Self> {
+        BoundCode::from_index(2u16)
+    }
+    #[doc = "`Re-Validation` failed"]
+    #[inline]
+    #[must_use]
+    pub fn reval_fail() -> BoundCode<Self> {
+        BoundCode::from_index(3u16)
+    }
+    #[doc = "Validation failed"]
+    #[inline]
+    #[must_use]
+    pub fn val_fail() -> BoundCode<Self> {
+        BoundCode::from_index(4u16)
+    }
+    #[doc = "Validated"]
+    #[inline]
+    #[must_use]
+    pub fn validated() -> BoundCode<Self> {
+        BoundCode::from_index(5u16)
+    }
     #[doc = "Entered in Error"]
     #[doc = ""]
     #[doc = "Not in releases before `r5`."]
     #[inline]
     #[must_use]
     pub fn entered_in_error() -> BoundCode<Self> {
-        BoundCode::from_index(1u16)
-    }
-    #[doc = "In process"]
-    #[inline]
-    #[must_use]
-    pub fn in_process() -> BoundCode<Self> {
-        BoundCode::from_index(2u16)
-    }
-    #[doc = "Requires revalidation"]
-    #[inline]
-    #[must_use]
-    pub fn req_revalid() -> BoundCode<Self> {
-        BoundCode::from_index(3u16)
-    }
-    #[doc = "`Re-Validation` failed"]
-    #[inline]
-    #[must_use]
-    pub fn reval_fail() -> BoundCode<Self> {
-        BoundCode::from_index(4u16)
-    }
-    #[doc = "Validation failed"]
-    #[inline]
-    #[must_use]
-    pub fn val_fail() -> BoundCode<Self> {
-        BoundCode::from_index(5u16)
-    }
-    #[doc = "Validated"]
-    #[inline]
-    #[must_use]
-    pub fn validated() -> BoundCode<Self> {
         BoundCode::from_index(6u16)
     }
     #[inline]

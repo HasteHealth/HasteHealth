@@ -121,28 +121,33 @@ fn generate_const_variants(
     terminology_url: &str,
     resource_types: &ResourceTypes,
 ) -> TokenStream {
-    let codes = &value_set.codes;
+    // The oldest release's codes come first, so reading one of them never
+    // looks at the codes later releases added. Both runs stay sorted.
+    let (later, oldest): (Vec<&Code>, Vec<&Code>) = value_set
+        .codes
+        .iter()
+        .partition(|c| value_set.added.contains_key(&c.code));
+    let codes: Vec<&Code> = oldest.into_iter().chain(later).collect();
+
     let terminology_enum_name_str = value_set.type_name();
     let terminology_enum_name = format_ident!("{terminology_enum_name_str}");
 
     let code_vec = codes.iter().map(|c| &c.code).collect::<Vec<_>>();
 
-    // The codes the oldest release lacks, by index, with the release that adds them.
+    // The release that adds each code the oldest release lacks.
     let added = codes
         .iter()
-        .enumerate()
-        .filter_map(|(i, c)| {
+        .filter_map(|c| {
             let release = format_ident!("{}", release_variant(value_set.added.get(&c.code)?));
-            let index = u16::try_from(i).expect("too many code variants");
 
-            Some(quote! { (#index, FHIRRelease::#release as u8) })
+            Some(quote! { FHIRRelease::#release as u8 })
         })
         .collect::<Vec<_>>();
 
     let added = if added.is_empty() {
         quote! {}
     } else {
-        quote! { const ADDED: &[(u16, u8)] = &[#(#added),*]; }
+        quote! { const ADDED: &[u8] = &[#(#added),*]; }
     };
 
     let type_name_snake_case = camelcase_to_snake_case(&terminology_enum_name_str).to_lowercase();
@@ -442,12 +447,13 @@ fn prebuilt_code_struct() -> TokenStream {
     quote! {
         pub trait ValueSetDef: 'static + Send + Sync {
             const URL: &str;
-            /// The codes, sorted. For a value set shared between FHIR releases,
-            /// the codes of every release.
+            /// The codes, sorted. For a value set shared between FHIR releases:
+            /// the oldest release's, sorted, then the ones later releases
+            /// added, sorted.
             const CODES: &[&str];
-            /// The codes the oldest release lacks: the index in `CODES`, and the
-            /// number of the first release that has the code.
-            const ADDED: &[(u16, u8)] = &[];
+            /// For each code a later release added, the number of the first
+            /// release that has it. They are the last `ADDED.len()` of `CODES`.
+            const ADDED: &[u8] = &[];
         }
 
         pub struct BoundCode<VS: ValueSetDef> {
@@ -488,11 +494,10 @@ fn prebuilt_code_impl() -> TokenStream {
             /// codes of the resource's release.
             #[must_use]
             pub fn new(s: &str) -> Option<Self> {
-                VS::CODES
+                VS::CODES[..VS::CODES.len() - VS::ADDED.len()]
                     .binary_search(&s)
                     .ok()
                     .and_then(|i| u16::try_from(i).ok())
-                    .filter(|i| VS::ADDED.iter().all(|(added, _)| added != i))
                     .map(Self::from_index)
             }
 
@@ -500,12 +505,9 @@ fn prebuilt_code_impl() -> TokenStream {
             /// oldest release lacks it.
             #[must_use]
             pub fn added_in_release(&self) -> Option<u8> {
-                let code = self.code?;
-
-                VS::ADDED
-                    .iter()
-                    .find(|(added, _)| *added == code)
-                    .map(|(_, release)| *release)
+                usize::from(self.code?)
+                    .checked_sub(VS::CODES.len() - VS::ADDED.len())
+                    .map(|added| VS::ADDED[added])
             }
 
             pub fn as_str(&self) -> Option<&'static str> {
@@ -710,28 +712,36 @@ fn prebuilt_code_serde() -> TokenStream {
         // Non-generic over VS — monomorphizes per Deserializer, i.e. ~once.
         fn parse_code<E: serde::de::Error>(
             codes: &[&str],
-            added: &[(u16, u8)],
+            added: &[u8],
             url: &str,
             s: &str,
         ) -> Result<u16, E> {
             // A ValueSet has fewer than 400 codes, so every index fits a u16.
-            codes
+            codes[..codes.len() - added.len()]
                 .binary_search(&s)
                 .ok()
+                .or_else(|| added_code(codes, added, s))
                 .and_then(|i| u16::try_from(i).ok())
-                // A code a later release added is valid in a resource of that
-                // release or a newer one. Outside a resource only the codes
-                // every release has are.
-                .filter(|i| {
-                    added.iter().all(|(added, since)| {
-                        added != i
-                            || haste_fhir_serialization_json::release::current()
-                                .is_some_and(|release| release >= *since)
-                    })
-                })
                 .ok_or_else(|| {
                     E::custom(format_args!("'{s}' is not a valid code in ValueSet {url}"))
                 })
+        }
+
+        /// The index of `s` among the codes later releases added, when the
+        /// release being parsed has it. A code a later release added is valid
+        /// in a resource of that release or a newer one. Outside a resource
+        /// only the codes every release has are.
+        ///
+        /// Out of line: reading a code of the oldest release never gets here.
+        #[cold]
+        #[inline(never)]
+        fn added_code(codes: &[&str], added: &[u8], s: &str) -> Option<usize> {
+            let oldest = codes.len() - added.len();
+            let i = codes[oldest..].binary_search(&s).ok()?;
+
+            haste_fhir_serialization_json::release::current()
+                .is_some_and(|release| release >= added[i])
+                .then_some(oldest + i)
         }
 
         struct BoundCodeVisitor<VS>(PhantomData<VS>);
@@ -1129,14 +1139,28 @@ mod tests {
     }
 
     #[test]
-    fn a_code_a_later_release_added_is_listed_with_that_release() {
-        let codes = vec![code("<", "Less than"), code("ad", "Sufficient")];
+    fn a_code_a_later_release_added_is_listed_after_the_oldest_releases() {
+        let codes = vec![
+            code("a", "Added"),
+            code("b", "Before"),
+            code("c", "Added too"),
+            code("d", "Before too"),
+        ];
 
-        let generated = bound_code_type("quantity-comparator", codes.clone(), &[("ad", "r5")]);
+        let generated = bound_code_type(
+            "quantity-comparator",
+            codes.clone(),
+            &[("a", "r5"), ("c", "r5")],
+        );
 
         assert!(
-            generated
-                .contains("const ADDED : & [(u16 , u8)] = & [(1u16 , FHIRRelease :: R5 as u8)]"),
+            generated.contains(r#"& ["b" , "d" , "a" , "c"]"#),
+            "{generated}"
+        );
+        assert!(
+            generated.contains(
+                "const ADDED : & [u8] = & [FHIRRelease :: R5 as u8 , FHIRRelease :: R5 as u8]"
+            ),
             "{generated}"
         );
         assert!(generated.contains("Not in releases before `r5`."));
