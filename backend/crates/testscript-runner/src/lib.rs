@@ -1017,12 +1017,16 @@ fn fixture_version_id(
         })
 }
 
+/// The R4 resource `fixture` holds. A fixture of the `TestScript`'s own is R4's
+/// resource; a request or response fixture holds the any-release one.
 fn fixture_resource(
     fixture: &dyn MetaValue,
     fixture_name: &str,
 ) -> Result<r4::Resource, TestScriptError> {
-    (fixture as &dyn Any)
+    let fixture = fixture as &dyn Any;
+    fixture
         .downcast_ref::<r4::Resource>()
+        .or_else(|| fixture.downcast_ref::<Resource>().and_then(Resource::as_r4))
         .cloned()
         .ok_or_else(|| {
             TestScriptError::ExecutionError(format!("Fixture '{fixture_name}' is not a Resource."))
@@ -2565,6 +2569,36 @@ mod tests {
             "meta": { "versionId": version_id }
         }))
         .expect("valid Patient")
+    }
+
+    /// A response fixture holds the any-release resource and a fixture of
+    /// the `TestScript`'s own holds R4's: both are read as the R4 resource.
+    #[test]
+    fn a_fixture_resource_is_read_from_a_response_and_from_the_testscript() {
+        let mut state = TestState::new();
+        state.fixtures.insert(
+            "create-response".to_string(),
+            Fixtures::Response(RecordedResponse {
+                response: Response::Interaction(Box::new(FHIRResponse::Create(
+                    FHIRCreateResponse {
+                        resource: Resource::R4(patient("p1", "v1")),
+                    },
+                ))),
+                http: None,
+            }),
+        );
+        state
+            .fixtures
+            .insert("own".to_string(), Fixtures::Resource(patient("p2", "v1")));
+
+        for (fixture_id, id) in [("create-response", "p1"), ("own", "p2")] {
+            let fixture = state.resolve_fixture(fixture_id).unwrap();
+            let resource = fixture_resource(fixture, fixture_id).unwrap();
+            assert!(
+                matches!(&resource, r4::Resource::Patient(patient) if patient.id.as_deref() == Some(id)),
+                "{fixture_id}"
+            );
+        }
     }
 
     #[test]
