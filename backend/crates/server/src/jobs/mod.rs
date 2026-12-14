@@ -185,7 +185,7 @@ pub async fn status_handler<
                     )
                 })?;
 
-            Err(OperationOutcomeError::new(None, outcome))
+            Err(OperationOutcomeError::new(None, outcome.issue))
         }
         AsyncJobStatus::Cancelled => Err(not_found(&path.id)),
     }

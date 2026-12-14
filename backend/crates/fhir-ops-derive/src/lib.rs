@@ -203,7 +203,7 @@ fn generate_parameter_code(field: &Field) -> syn::Result<proc_macro2::TokenStrea
 
 fn fhir_string() -> TokenStream {
     quote! {
-        haste_fhir_model::r4::generated::types::FHIRString
+        haste_fhir_model::shared::generated::types::FHIRString
     }
 }
 

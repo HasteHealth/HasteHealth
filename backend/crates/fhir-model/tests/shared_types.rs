@@ -29,6 +29,11 @@ fn a_version_path_and_the_shared_path_name_one_type() {
         TypeId::of::<r4::terminology::BoundCode<r4::terminology::AddressUse>>(),
         TypeId::of::<BoundCode<AddressUse>>()
     );
+    // So is what is generated inside a resource, when the releases agree.
+    assert_eq!(
+        TypeId::of::<r4::resources::OperationOutcomeIssue>(),
+        TypeId::of::<shared::resources::OperationOutcomeIssue>()
+    );
     // `Extension` is shared, whatever release its value is of.
     assert_eq!(
         TypeId::of::<r4::types::Extension>(),
@@ -240,6 +245,56 @@ fn a_contained_resource_leaves_its_containers_release() {
     let patient: r4::resources::Patient = serde_json::from_str(&json).unwrap();
 
     assert_eq!(serde_json::to_string(&patient).unwrap(), json);
+}
+
+/// A shared type generated inside a resource is no release's own, so its
+/// extensions are read as the release of the resource it is in: R4's own
+/// values in an R4 resource, in `extension`, in `modifierExtension` and on a
+/// primitive alike. On its own it reads only the values every release shares.
+#[test]
+fn a_shared_resource_element_reads_extensions_as_its_resources_release() {
+    type Issue = shared::resources::OperationOutcomeIssue;
+
+    let issue = format!(
+        r#"{{"extension":[{DOSAGE}],"modifierExtension":[{DOSAGE}],"severity":"error","code":"invalid","diagnostics":"d","_diagnostics":{{"extension":[{DOSAGE}]}}}}"#
+    );
+    let outcome = format!(r#"{{"resourceType":"OperationOutcome","issue":[{issue}]}}"#);
+    let is_r4_dosage = |extensions: &Option<Vec<Extension>>| {
+        matches!(
+            &extensions.as_ref().unwrap()[0].value,
+            Some(ExtensionValueTypeChoice::R4(
+                r4::types::ExtensionValue::Dosage(_)
+            ))
+        )
+    };
+
+    let read: r4::resources::OperationOutcome = serde_json::from_str(&outcome).unwrap();
+    let in_resource: &Issue = &read.issue[0];
+    assert!(is_r4_dosage(&in_resource.extension));
+    assert!(is_r4_dosage(&in_resource.modifierExtension));
+    assert!(is_r4_dosage(
+        &in_resource.diagnostics.as_ref().unwrap().extension
+    ));
+    assert_eq!(serde_json::to_string(&read).unwrap(), outcome);
+
+    // On its own there is no release: a release's own value is not read.
+    let error = serde_json::from_str::<Issue>(&issue).unwrap_err();
+    assert!(
+        error
+            .to_string()
+            .contains("'valueDosage' is not a value of the FHIR release being read"),
+        "{error}"
+    );
+    {
+        let _r4 = FHIRRelease::R4.enter();
+        assert!(is_r4_dosage(
+            &serde_json::from_str::<Issue>(&issue).unwrap().extension
+        ));
+    }
+    {
+        let _r5 = FHIRRelease::R5.enter();
+        assert!(serde_json::from_str::<Issue>(&issue).is_err());
+    }
 }
 
 /// What holds the value is not seen through reflection: the value answers as

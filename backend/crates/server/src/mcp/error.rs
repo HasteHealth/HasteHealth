@@ -1,7 +1,7 @@
 use crate::mcp::schemas::types::RequestId;
 use axum::{http::StatusCode, response::IntoResponse};
-use haste_fhir_model::r4::generated::resources::{OperationOutcome, OperationOutcomeIssue};
-use haste_fhir_operation_error::OperationOutcomeError;
+use haste_fhir_model::r4::generated::resources::OperationOutcomeIssue;
+use haste_fhir_operation_error::{OperationOutcomeError, Outcome};
 
 /// JSON-RPC 2.0 error codes (<https://www.jsonrpc.org/specification#error_object>).
 const METHOD_NOT_FOUND: i32 = -32601;
@@ -151,7 +151,7 @@ pub(crate) fn issue_line(issue: &OperationOutcomeIssue) -> String {
 
 /// The error message for an outcome: every issue, not only the diagnostics
 /// of each joined by commas, so a validation failure says which element.
-fn outcome_message(outcome: &OperationOutcome) -> String {
+fn outcome_message(outcome: &Outcome) -> String {
     let lines: Vec<String> = outcome.issue.iter().map(issue_line).collect();
 
     if lines.is_empty() {

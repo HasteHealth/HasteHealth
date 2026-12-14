@@ -1,4 +1,4 @@
-use super::Part;
+use super::GenerationTarget;
 use super::shared::{release_variant, shared_module};
 use crate::definitions::{CodeSystem, CodeSystemConcept, ResourceTypes, ValueSet, ValueSetInclude};
 use crate::documentation::{format_documentation, generate_doc_attributes};
@@ -830,7 +830,7 @@ pub(super) fn bound_value_sets(
     Ok(bound)
 }
 
-/// Generates the terminology module of `part`: a bound code type for each of
+/// Generates the terminology module of `target`: a bound code type for each of
 /// its value sets, on `BoundCode` and `ValueSetDef`, which the shared module
 /// defines when there is one.
 ///
@@ -839,11 +839,11 @@ pub(super) fn bound_value_sets(
 pub(super) fn generate(
     release: &str,
     bound: &BTreeMap<String, BoundValueSet>,
-    part: Part,
+    target: GenerationTarget,
     resource_types: &ResourceTypes,
 ) -> GeneratedTerminologies {
-    let (prelude, value_sets): (TokenStream, Vec<(&String, &BoundValueSet)>) = match part {
-        Part::Everything => {
+    let (prelude, value_sets): (TokenStream, Vec<(&String, &BoundValueSet)>) = match target {
+        GenerationTarget::WholeModel => {
             let release = format_ident!("{release}");
 
             (
@@ -851,7 +851,7 @@ pub(super) fn generate(
                 bound.iter().collect(),
             )
         }
-        Part::Shared(shared) => {
+        GenerationTarget::SharedAcrossReleases(shared) => {
             let prebuilt = prebuilt_code(&quote! { super::types });
 
             (
@@ -871,7 +871,7 @@ pub(super) fn generate(
                 shared.value_sets.iter().collect(),
             )
         }
-        Part::Release(shared) => {
+        GenerationTarget::OwnToRelease(shared) => {
             let module = shared_module();
             let names = shared
                 .value_sets
@@ -894,9 +894,9 @@ pub(super) fn generate(
 
     // A shared type binds only shared value sets; the rest of a release sees
     // every value set of the release.
-    let inlined = match part {
-        Part::Shared(shared) => &shared.value_sets,
-        Part::Everything | Part::Release(_) => bound,
+    let inlined = match target {
+        GenerationTarget::SharedAcrossReleases(shared) => &shared.value_sets,
+        GenerationTarget::WholeModel | GenerationTarget::OwnToRelease(_) => bound,
     };
 
     GeneratedTerminologies {

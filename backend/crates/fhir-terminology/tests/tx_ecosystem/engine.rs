@@ -251,7 +251,10 @@ pub fn invoke(call: &Call<'_>) -> Answer {
         Ok(resource) => (200, resource),
         Err(error) => (
             error.http_status(),
-            r4::Resource::OperationOutcome(error.outcome().clone()),
+            r4::Resource::OperationOutcome(r4::OperationOutcome {
+                issue: error.outcome().issue.clone(),
+                ..Default::default()
+            }),
         ),
     };
     let body = serde_json::to_value(&resource).expect("a resource serializes");
