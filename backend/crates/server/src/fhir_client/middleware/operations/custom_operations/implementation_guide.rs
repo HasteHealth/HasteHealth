@@ -26,6 +26,7 @@ use haste_fhir_generated_ops::generated::{
     HasteHealthImplementationguideInstall as Install,
     HasteHealthImplementationguideUninstall as Uninstall,
 };
+use haste_fhir_model::r4::generated::resources as r4;
 use haste_fhir_model::r4::generated::{
     resources::{
         Bundle, BundleEntry, BundleEntryRequest, ImplementationGuide,
@@ -212,7 +213,7 @@ fn tag(resource: &mut Resource, manifest: &Manifest) -> Result<(), OperationOutc
     Ok(())
 }
 
-fn entry(method: BoundCode<HttpVerb>, key: &Key, resource: Option<Resource>) -> BundleEntry {
+fn entry(method: BoundCode<HttpVerb>, key: &Key, resource: Option<r4::Resource>) -> BundleEntry {
     BundleEntry {
         resource: resource.map(Box::new),
         request: Some(BundleEntryRequest {
@@ -263,7 +264,7 @@ async fn installed_record<B: Backend>(
         )
         .await?;
     Ok(match record {
-        Some(Resource::ImplementationGuide(record))
+        Some(Resource::R4(r4::Resource::ImplementationGuide(record)))
             if record.packageId.value.as_deref() == Some(name)
                 && package_tag(record.meta.as_deref()) == Some(name) =>
         {
@@ -295,10 +296,7 @@ async fn read_existing<B: Backend>(
             .await?
         {
             if let Some(id) = resource.id().clone() {
-                existing.insert(
-                    (AnyResourceType::from(resource.resource_type()), id),
-                    resource,
-                );
+                existing.insert((resource.resource_type(), id), resource);
             }
         }
     }
@@ -826,8 +824,8 @@ fn package_writes(
         else {
             continue;
         };
-        let resource_type = AnyResourceType::from(resource.resource_type());
-        if let Resource::ImplementationGuide(guide) = resource {
+        let resource_type = resource.resource_type();
+        if let Resource::R4(r4::Resource::ImplementationGuide(guide)) = resource {
             own_guide.get_or_insert(guide);
             continue;
         }
@@ -938,11 +936,11 @@ fn parse_file(
         _ => None,
     };
     let parsed = match &foreign_version {
-        None => serde_json::from_slice::<Resource>(&file.content),
+        None => release.parse_any_type(&file.content),
         Some(_) => {
             serde_json::from_slice::<serde_json::Value>(&file.content).and_then(|mut value| {
                 value["fhirVersion"] = serde_json::Value::String("4.0.1".to_string());
-                serde_json::from_value::<Resource>(value)
+                release.parse_any_type_value(value)
             })
         }
     };
@@ -1130,7 +1128,7 @@ async fn write_examples<B: Backend>(
         )
         .await?;
     for ((owner, label, key), entry) in owners.iter().zip(response.entry.unwrap_or_default()) {
-        let Some(Resource::OperationOutcome(outcome)) = entry
+        let Some(r4::Resource::OperationOutcome(outcome)) = entry
             .response
             .as_ref()
             .and_then(|response| response.outcome.as_deref())
@@ -1310,7 +1308,16 @@ async fn install<B: Backend>(
                 continue;
             }
             tag(&mut write.resource, manifest)?;
-            let put = entry(HttpVerb::put(), &write.key, Some(write.resource));
+            // The transaction that installs is an R4 bundle.
+            let Ok(resource) = write.resource.into_r4() else {
+                report.warn(format!(
+                    "{label}: {}/{} was not installed, as it is not an R4 resource.",
+                    write.key.0.as_ref(),
+                    write.key.1
+                ));
+                continue;
+            };
+            let put = entry(HttpVerb::put(), &write.key, Some(resource));
             if write.example {
                 example_entries.push(put);
                 example_owners.push((installed.len(), label.clone(), write.key.clone()));
@@ -1338,7 +1345,7 @@ async fn install<B: Backend>(
         entries.push(entry(
             HttpVerb::put(),
             &record_key,
-            Some(Resource::ImplementationGuide(record)),
+            Some(r4::Resource::ImplementationGuide(record)),
         ));
 
         installed.push(Install::OutputPackage {

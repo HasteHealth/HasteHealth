@@ -129,7 +129,7 @@ pub async fn resource_in_scope(
     patient_id: &str,
     resource: &Resource,
 ) -> bool {
-    SHARED_TYPES.contains(&AnyResourceType::from(resource.resource_type()))
+    SHARED_TYPES.contains(&resource.resource_type())
         || in_patient_compartment(release, resource, patient_id).await
 }
 

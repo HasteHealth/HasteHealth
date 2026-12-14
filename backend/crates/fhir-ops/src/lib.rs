@@ -2,6 +2,7 @@ use std::{pin::Pin, sync::Arc};
 
 use haste_fhir_client::request::InvocationRequest;
 use haste_fhir_model::Resource;
+use haste_fhir_model::r4::generated::resources as r4;
 use haste_fhir_model::r4::generated::{
     resources::{OperationDefinition, Parameters, ParametersParameter},
     terminology::{BoundCode, ResourceTypes},
@@ -124,7 +125,7 @@ pub struct OperationExecutor<
     I: TryFrom<Vec<ParametersParameter>, Error = OperationOutcomeError>
         + Into<Vec<ParametersParameter>>
         + Send,
-    O: TryFrom<Vec<ParametersParameter>, Error = OperationOutcomeError> + Into<Resource> + Send,
+    O: TryFrom<Vec<ParametersParameter>, Error = OperationOutcomeError> + Into<r4::Resource> + Send,
 > {
     _ctx: std::marker::PhantomData<CTX>,
     operation_definition: &'static OperationDefinition,
@@ -136,7 +137,7 @@ impl<
     I: TryFrom<Vec<ParametersParameter>, Error = OperationOutcomeError>
         + Into<Vec<ParametersParameter>>
         + Send,
-    O: TryFrom<Vec<ParametersParameter>, Error = OperationOutcomeError> + Into<Resource> + Send,
+    O: TryFrom<Vec<ParametersParameter>, Error = OperationOutcomeError> + Into<r4::Resource> + Send,
 > OperationExecutor<CTX, I, O>
 {
     /// Runs the operation `operation_definition` (a generated module's
@@ -162,7 +163,7 @@ impl<
         + Send
         + 'static,
     O: TryFrom<Vec<ParametersParameter>, Error = OperationOutcomeError>
-        + Into<Resource>
+        + Into<r4::Resource>
         + Send
         + 'static,
 > OperationInvocation<CTX> for OperationExecutor<CTX, I, O>
@@ -186,7 +187,7 @@ impl<
 
             let output = (executor)(ctx, tenant, project, request, input).await?;
 
-            Ok(output.into())
+            Ok(Resource::R4(output.into()))
         })
     }
 

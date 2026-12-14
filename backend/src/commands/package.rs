@@ -9,6 +9,7 @@ use haste_fhir_generated_ops::generated::{
     HasteHealthImplementationguideInstall as Install,
     HasteHealthImplementationguideUninstall as Uninstall,
 };
+use haste_fhir_model::r4::generated::resources as r4;
 use haste_fhir_model::r4::generated::{
     resources::Parameters,
     types::{FHIRBase64Binary, FHIRBoolean, FHIRString},
@@ -183,7 +184,7 @@ pub(crate) async fn run(
                 );
                 return Ok(());
             }
-            let Resource::Parameters(result) = result else {
+            let Resource::R4(r4::Resource::Parameters(result)) = result else {
                 return Err(OperationOutcomeError::error(
                     IssueType::exception(),
                     "The server answered $install with something other than Parameters."
@@ -209,7 +210,7 @@ pub(crate) async fn run(
                 )
                 .await?;
             match result {
-                Resource::OperationOutcome(outcome) => {
+                Resource::R4(r4::Resource::OperationOutcome(outcome)) => {
                     for issue in outcome.issue {
                         println!("{}", value(issue.diagnostics.as_deref()));
                     }
@@ -230,7 +231,7 @@ pub(crate) async fn run(
                 )
                 .await?;
             for entry in bundle.entry.unwrap_or_default() {
-                if let Some(Resource::ImplementationGuide(guide)) = entry.resource.as_deref() {
+                if let Some(r4::Resource::ImplementationGuide(guide)) = entry.resource.as_deref() {
                     let title = guide
                         .title
                         .as_deref()

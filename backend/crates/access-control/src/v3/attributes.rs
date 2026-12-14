@@ -579,7 +579,7 @@ fn resources(bundle: Bundle, limits: Limits) -> Result<Vec<Resource>, OperationO
     }
     Ok(entries
         .into_iter()
-        .filter_map(|entry| entry.resource.map(|resource| *resource))
+        .filter_map(|entry| entry.resource.map(|resource| Resource::R4(*resource)))
         .collect())
 }
 
@@ -755,6 +755,7 @@ fn invalid(message: String) -> OperationOutcomeError {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use haste_fhir_model::r4::generated::resources as r4;
     use haste_fhir_model::r4::generated::{
         resources::{
             AccessPolicyV3AttributeOperation, AccessPolicyV3Manifest,
@@ -809,14 +810,14 @@ mod tests {
     }
 
     fn care_team(id: &str, subject: &str) -> Resource {
-        Resource::CareTeam(CareTeam {
+        Resource::R4(r4::Resource::CareTeam(CareTeam {
             id: Some(id.to_string()),
             subject: Some(Box::new(Reference {
                 reference: Some(Box::new(FHIRString::from(subject.to_string()))),
                 ..Default::default()
             })),
             ..Default::default()
-        })
+        }))
     }
 
     fn pairs(parameters: &[(&str, &str)]) -> Vec<(String, String)> {
@@ -1107,10 +1108,10 @@ mod tests {
             care_team("ct-1", "Patient/a"),
             care_team("ct-2", "Patient/b"),
         ]);
-        let list = Resource::List(List {
+        let list = Resource::R4(r4::Resource::List(List {
             id: Some("l-1".to_string()),
             ..Default::default()
-        });
+        }));
         principal
             .attributes
             .insert(&policy, "lists", Arc::new(vec![list]));

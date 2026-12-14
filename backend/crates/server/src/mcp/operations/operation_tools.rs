@@ -14,10 +14,11 @@ use crate::{
     },
 };
 use haste_fhir_client::FHIRClient;
+use haste_fhir_model::AnyResourceType;
+use haste_fhir_model::r4::generated::resources as r4;
 use haste_fhir_model::r4::generated::resources::{
     OperationDefinition, OperationDefinitionParameter,
 };
-use haste_fhir_model::{AnyResourceType, Resource};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_operation_executor::has_custom_code;
 use serde_json::json;
@@ -348,7 +349,7 @@ pub async fn discover_operations<
     let mut operations: Vec<OperationTool> = Vec::new();
 
     for entry in bundle.entry.as_deref().unwrap_or_default() {
-        let Some(Resource::OperationDefinition(definition)) = entry.resource.as_deref() else {
+        let Some(r4::Resource::OperationDefinition(definition)) = entry.resource.as_deref() else {
             continue;
         };
 

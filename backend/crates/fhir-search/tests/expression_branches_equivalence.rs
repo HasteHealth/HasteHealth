@@ -1,8 +1,7 @@
 //! Pruning a system parameter's expression must not change what is indexed.
 use std::path::Path;
 
-use haste_fhir_model::AnyResourceType;
-use haste_fhir_model::{FHIRRelease, Resource};
+use haste_fhir_model::FHIRRelease;
 use haste_fhir_search::{
     ParameterLevel, SearchParameterResolve, expression_branches::for_resource_type,
     indexing_conversion::to_insertable_index, memory::R4_SEARCH_PARAMETERS_INDEX,
@@ -30,11 +29,11 @@ async fn pruned_expressions_index_the_same_values() {
             if path.extension().is_none_or(|e| e != "json") {
                 continue;
             }
-            let Ok(resource) = serde_json::from_slice::<Resource>(&std::fs::read(&path).unwrap())
+            let Ok(resource) = FHIRRelease::R4.parse_any_type(&std::fs::read(&path).unwrap())
             else {
                 continue;
             };
-            let resource_type = AnyResourceType::from(resource.resource_type());
+            let resource_type = resource.resource_type();
             let params = R4_SEARCH_PARAMETERS_INDEX
                 .by_resource_type(&tenant, &project, &resource_type)
                 .await

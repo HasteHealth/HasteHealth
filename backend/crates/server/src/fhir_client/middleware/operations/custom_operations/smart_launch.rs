@@ -17,6 +17,7 @@ use crate::{
 };
 use haste_fhir_client::request::InvocationRequest;
 use haste_fhir_generated_ops::generated::HasteHealthSmartLaunch;
+use haste_fhir_model::r4::generated::resources as r4;
 use haste_fhir_model::r4::generated::{
     resources::Encounter,
     types::{FHIRString, FHIRUri, Reference},
@@ -137,7 +138,7 @@ pub fn smart_launch_op<B: Backend>() -> OperationExecutor<
                     // The invocation itself was authorized, and a user starting
                     // a launch need not be able to read client registrations,
                     // which hold secrets.
-                    let Some(Resource::ClientApplication(client_app)) = context
+                    let Some(Resource::R4(r4::Resource::ClientApplication(client_app))) = context
                         .state
                         .repo
                         .read_latest(
@@ -188,7 +189,7 @@ pub fn smart_launch_op<B: Backend>() -> OperationExecutor<
                         Some(reference) => {
                             let encounter_id =
                                 reference_id(reference, AnyResourceType::Encounter, "encounter")?;
-                            let Some(Resource::Encounter(encounter)) = context
+                            let Some(Resource::R4(r4::Resource::Encounter(encounter))) = context
                                 .ctx
                                 .client
                                 .read(

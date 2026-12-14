@@ -260,7 +260,7 @@ async fn fits_subscription_parameter(
 
 impl traits::SubscriptionFilter for MemorySubscriptionFilter {
     async fn matches(&self, resource: &Resource) -> Result<bool, OperationOutcomeError> {
-        let resource_resource_type = AnyResourceType::from(resource.resource_type());
+        let resource_resource_type = resource.resource_type();
 
         if let Some(trigger) = self.triggers.first() {
             match trigger {
@@ -302,6 +302,7 @@ impl traits::SubscriptionFilter for MemorySubscriptionFilter {
 
 #[cfg(test)]
 mod tests {
+    use haste_fhir_model::r4::generated::resources as r4;
     use haste_fhir_model::r4::generated::{
         resources::Patient,
         types::{FHIRString, HumanName},
@@ -404,7 +405,7 @@ mod tests {
         )
         .await
         .unwrap();
-        let patient = Resource::Patient(Patient {
+        let patient = Resource::R4(r4::Resource::Patient(Patient {
             name: Some(vec![HumanName {
                 family: Some(Box::new(FHIRString {
                     value: Some("Smith".to_string()),
@@ -413,7 +414,7 @@ mod tests {
                 ..Default::default()
             }]),
             ..Default::default()
-        });
+        }));
 
         assert!(sub_filter.matches(&patient).await.unwrap());
 
@@ -453,7 +454,7 @@ mod tests {
 
         assert!(sub_filter_casing.matches(&patient).await.unwrap());
 
-        let patient = Resource::Patient(Patient {
+        let patient = Resource::R4(r4::Resource::Patient(Patient {
             name: Some(vec![HumanName {
                 family: Some(Box::new(FHIRString {
                     value: Some("NotSmith".to_string()),
@@ -462,7 +463,7 @@ mod tests {
                 ..Default::default()
             }]),
             ..Default::default()
-        });
+        }));
 
         assert!(!sub_filter.matches(&patient).await.unwrap());
     }

@@ -10,6 +10,7 @@ use haste_fhir_client::request::{
     OperationParseError, SearchRequest, UpdateRequest,
 };
 use haste_fhir_client::url::{ParseError, ParsedParameters};
+use haste_fhir_model::r4::generated::resources as r4;
 use haste_fhir_model::r4::generated::resources::{Bundle, Parameters, ResourceTypeError};
 use haste_fhir_model::r4::generated::terminology::BundleType;
 use haste_fhir_model::{AnyResourceType, Resource};
@@ -104,7 +105,7 @@ fn get_resource(
 fn get_parameters(req: HTTPRequest) -> Result<Parameters, FHIRRequestParsingError> {
     let params = match req.body {
         HTTPBody::Resource(resource) => {
-            if let Resource::Parameters(params) = resource {
+            if let Resource::R4(r4::Resource::Parameters(params)) = resource {
                 Ok(params)
             } else {
                 return Err(FHIRRequestParsingError::InvalidBody);
@@ -153,7 +154,7 @@ fn get_search_parameters_body(
 fn get_bundle(req: HTTPRequest) -> Result<Bundle, FHIRRequestParsingError> {
     let bundle = match req.body {
         HTTPBody::Resource(resource) => {
-            if let Resource::Bundle(bundle) = resource {
+            if let Resource::R4(r4::Resource::Bundle(bundle)) = resource {
                 Ok(bundle)
             } else {
                 return Err(FHIRRequestParsingError::InvalidBody);

@@ -12,7 +12,7 @@ use deno_core::error::AnyError;
 use haste_fhir_client::FHIRClient;
 use haste_fhir_client::url::ParsedParameters;
 use haste_fhir_model::r4::generated::resources::{Bundle, Parameters};
-use haste_fhir_model::{AnyResourceType, Resource};
+use haste_fhir_model::{AnyResourceType, FHIRRelease, Resource};
 use haste_fhir_operation_error::OperationOutcomeError;
 use json_patch::Patch;
 use std::alloc::Layout;
@@ -342,6 +342,9 @@ fn limited_array_buffer_allocator(limit: usize) -> v8::UniqueRef<v8::Allocator> 
 struct JSRuntimeState<CTX, Client: FHIRClient<CTX, OperationOutcomeError>> {
     fhir_client: Arc<Client>,
     ctx: CTX,
+    /// The FHIR release of the project the script runs for: a resource the
+    /// script hands over is read as this release's.
+    release: FHIRRelease,
     return_value: Option<serde_json::Value>,
     input: Rc<serde_json::Value>,
 }
@@ -423,6 +426,13 @@ fn parse_body<T: serde::de::DeserializeOwned>(
 ) -> Result<T, JsErrorBox> {
     serde_json::from_value(value)
         .map_err(|error| JsErrorBox::type_error(format!("Invalid {what}: {error}")))
+}
+
+/// Reads a resource a script hands over as the project's release.
+fn parse_resource(release: FHIRRelease, value: serde_json::Value) -> Result<Resource, JsErrorBox> {
+    release
+        .parse_any_type_value(value)
+        .map_err(|error| JsErrorBox::type_error(format!("Invalid resource: {error}")))
 }
 
 fn to_json<T: serde::Serialize>(value: &T) -> Result<serde_json::Value, JsErrorBox> {
@@ -517,9 +527,9 @@ pub async fn fhir_create<
     #[serde] resource: serde_json::Value,
 ) -> Result<serde_json::Value, JsErrorBox> {
     let resource_type = parse_resource_type(&resource_type)?;
-    let resource: Resource = parse_body(resource, "resource")?;
     let app_state = runtime_state::<CTX, Client>(&state);
     let app_state = app_state.lock().await;
+    let resource = parse_resource(app_state.release, resource)?;
 
     let created = app_state
         .fhir_client
@@ -542,9 +552,9 @@ pub async fn fhir_update<
     #[serde] resource: serde_json::Value,
 ) -> Result<serde_json::Value, JsErrorBox> {
     let resource_type = parse_resource_type(&resource_type)?;
-    let resource: Resource = parse_body(resource, "resource")?;
     let app_state = runtime_state::<CTX, Client>(&state);
     let app_state = app_state.lock().await;
+    let resource = parse_resource(app_state.release, resource)?;
 
     let updated = app_state
         .fhir_client
@@ -568,9 +578,9 @@ pub async fn fhir_conditional_update<
 ) -> Result<serde_json::Value, JsErrorBox> {
     let resource_type = parse_resource_type(&resource_type)?;
     let query = parse_query(&query)?;
-    let resource: Resource = parse_body(resource, "resource")?;
     let app_state = runtime_state::<CTX, Client>(&state);
     let app_state = app_state.lock().await;
+    let resource = parse_resource(app_state.release, resource)?;
 
     let updated = app_state
         .fhir_client
@@ -1003,12 +1013,14 @@ fn build_deno_runtime<
     deno_runtime
 }
 
+#[allow(clippy::too_many_arguments)]
 async fn run_code<
     CTX: Clone + 'static,
     Client: FHIRClient<CTX, OperationOutcomeError> + 'static,
 >(
     mut deno_runtime: deno_core::JsRuntime,
     ctx: CTX,
+    release: FHIRRelease,
     client: Arc<Client>,
     media_type: PluginCodeType,
     code: &str,
@@ -1034,6 +1046,7 @@ async fn run_code<
     let js_runtime_state = Arc::new(Mutex::new(JSRuntimeState {
         fhir_client: client,
         ctx,
+        release,
         return_value: None,
         input: Rc::new(input),
     }));
@@ -1276,7 +1289,8 @@ pub(crate) mod tests {
             operation: String,
             _parameters: Parameters,
         ) -> Result<Resource, OperationOutcomeError> {
-            serde_json::from_value(json!({ "resourceType": "Parameters", "id": operation }))
+            FHIRRelease::R4
+                .parse_any_type_value(json!({ "resourceType": "Parameters", "id": operation }))
                 .map_err(|error| {
                     OperationOutcomeError::error(IssueType::invalid(), error.to_string())
                 })
@@ -1305,6 +1319,7 @@ pub(crate) mod tests {
         let result = run_code(
             deno_runtime,
             TestCtx,
+            FHIRRelease::R4,
             Arc::new(MockClient),
             PluginCodeType::JavaScript,
             "export default async function () { return { answer: 42 }; }",
@@ -1323,6 +1338,7 @@ pub(crate) mod tests {
         let result = run_code(
             deno_runtime,
             TestCtx,
+            FHIRRelease::R4,
             Arc::new(MockClient),
             PluginCodeType::TypeScript,
             "export default async function (): Promise<{ answer: number }> { return { answer: 42 }; }",
@@ -1341,6 +1357,7 @@ pub(crate) mod tests {
         let result = run_code(
             deno_runtime,
             TestCtx,
+            FHIRRelease::R4,
             Arc::new(MockClient),
             PluginCodeType::JavaScript,
             "export default async function () { return await fhir.create('Patient', { resourceType: 'Patient', id: 'example' }); }",
@@ -1362,6 +1379,7 @@ pub(crate) mod tests {
         let result = run_code(
             deno_runtime,
             TestCtx,
+            FHIRRelease::R4,
             Arc::new(MockClient),
             PluginCodeType::JavaScript,
             "export default async function () { return await fhir.searchType('Patient', { name: 'Smith', _count: 10 }); }",
@@ -1380,6 +1398,7 @@ pub(crate) mod tests {
         let result = run_code(
             deno_runtime,
             TestCtx,
+            FHIRRelease::R4,
             Arc::new(MockClient),
             PluginCodeType::JavaScript,
             "export default async function () { await fhir.deleteInstance('Patient', 'example'); return { deleted: true }; }",
@@ -1398,6 +1417,7 @@ pub(crate) mod tests {
         let result = run_code(
             deno_runtime,
             TestCtx,
+            FHIRRelease::R4,
             Arc::new(MockClient),
             PluginCodeType::JavaScript,
             "export default async function () { return await fhir.invokeSystem('everything'); }",
@@ -1419,6 +1439,7 @@ pub(crate) mod tests {
         let result = run_code(
             deno_runtime,
             TestCtx,
+            FHIRRelease::R4,
             Arc::new(MockClient),
             PluginCodeType::JavaScript,
             "export default async function () { return await fhir.capabilities(); }",
@@ -1443,6 +1464,7 @@ pub(crate) mod tests {
         let result = run_code(
             deno_runtime,
             TestCtx,
+            FHIRRelease::R4,
             Arc::new(MockClient),
             PluginCodeType::JavaScript,
             "import secret from 'file:///etc/passwd'; export default async function () { return secret; }",
@@ -1466,6 +1488,7 @@ pub(crate) mod tests {
         let result = run_code(
             deno_runtime,
             TestCtx,
+            FHIRRelease::R4,
             Arc::new(MockClient),
             PluginCodeType::JavaScript,
             "export default async function () { while (true) {} }",
@@ -1510,6 +1533,7 @@ pub(crate) mod tests {
         run_code(
             build_deno_runtime::<TestCtx, MockClient>(),
             TestCtx,
+            FHIRRelease::R4,
             Arc::new(MockClient),
             PluginCodeType::JavaScript,
             &format!("export default async function () {{ {body} }}"),
@@ -1575,6 +1599,7 @@ pub(crate) mod tests {
         let result = run_code(
             deno_runtime,
             TestCtx,
+            FHIRRelease::R4,
             Arc::new(MockClient),
             PluginCodeType::JavaScript,
             &hold_buffers_script(3),
@@ -1599,6 +1624,7 @@ pub(crate) mod tests {
         let result = run_code(
             deno_runtime,
             TestCtx,
+            FHIRRelease::R4,
             Arc::new(MockClient),
             PluginCodeType::JavaScript,
             &hold_buffers_script(64),
@@ -1623,6 +1649,7 @@ pub(crate) mod tests {
         let result = run_code(
             deno_runtime,
             TestCtx,
+            FHIRRelease::R4,
             Arc::new(MockClient),
             PluginCodeType::JavaScript,
             "export default async function () {
@@ -1649,6 +1676,7 @@ pub(crate) mod tests {
         let result = run_code(
             deno_runtime,
             TestCtx,
+            FHIRRelease::R4,
             Arc::new(MockClient),
             PluginCodeType::JavaScript,
             "export default async function () {

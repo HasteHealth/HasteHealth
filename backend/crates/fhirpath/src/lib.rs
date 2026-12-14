@@ -3725,7 +3725,7 @@ impl FPEngine {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use haste_fhir_model::Resource;
+    use haste_fhir_model::r4::generated::resources as r4;
     use haste_fhir_model::r4::{
         datetime::DateTime,
         generated::{
@@ -3772,7 +3772,7 @@ mod tests {
             .into_iter()
             .filter_map(|e| e.resource)
             .filter_map(|e| match *e {
-                Resource::SearchParameter(sp) => Some(sp),
+                r4::Resource::SearchParameter(sp) => Some(sp),
                 _ => None,
             })
             .collect()
@@ -4288,7 +4288,7 @@ mod tests {
     #[tokio::test]
     async fn test_positive_and_unsigned_int() {
         let engine = FPEngine::new();
-        let study = serde_json::from_str::<Resource>(
+        let study = serde_json::from_str::<r4::Resource>(
             r#"{"resourceType":"ImagingStudy","status":"available","subject":{"reference":"Patient/1"},"numberOfSeries":9,"numberOfInstances":4}"#,
         )
         .unwrap();
@@ -4383,9 +4383,10 @@ mod tests {
     async fn domain_resource_filter() {
         let engine = FPEngine::new();
 
-        let patient =
-            serde_json::from_str::<Resource>(r#"{"id": "patient-id", "resourceType": "Patient"}"#)
-                .unwrap();
+        let patient = serde_json::from_str::<r4::Resource>(
+            r#"{"id": "patient-id", "resourceType": "Patient"}"#,
+        )
+        .unwrap();
         let result = engine
             .evaluate("Resource.id", vec![&patient])
             .await
@@ -4431,7 +4432,7 @@ mod tests {
     #[tokio::test]
     async fn resolve_test() {
         let engine = FPEngine::new();
-        let observation = serde_json::from_str::<Resource>(r#"
+        let observation = serde_json::from_str::<r4::Resource>(r#"
              {
                 "resourceType": "Observation",
                 "id": "f001",

@@ -5,6 +5,7 @@ use crate::{
     ui::components::TenantName,
 };
 use haste_fhir_client::FHIRClient;
+use haste_fhir_model::r4::generated::resources as r4;
 use haste_fhir_model::r4::generated::{
     resources::{Project, User},
     terminology::UserRole,
@@ -54,11 +55,15 @@ pub async fn create_user<
 
     let user = services
         .fhir_client
-        .create(ctx, AnyResourceType::User, Resource::User(user_resource))
+        .create(
+            ctx,
+            AnyResourceType::User,
+            Resource::R4(r4::Resource::User(user_resource)),
+        )
         .await?;
 
     let user = match user {
-        Resource::User(user) => user,
+        Resource::R4(r4::Resource::User(user)) => user,
         _ => panic!("Created resource is not a User"),
     };
 
@@ -265,7 +270,7 @@ pub async fn create_tenant<
                 services.rate_limit.clone(),
             )),
             AnyResourceType::Project,
-            Resource::Project(Project {
+            Resource::R4(r4::Resource::Project(Project {
                 id: Some(ProjectId::System.to_string()),
                 name: Box::new(FHIRString {
                     value: Some(ProjectId::System.to_string()),
@@ -273,7 +278,7 @@ pub async fn create_tenant<
                 }),
                 fhirVersion: fhir_version_code(&SupportedFHIRVersions::SYSTEM_PROJECT),
                 ..Default::default()
-            }),
+            })),
         )
         .await?;
 

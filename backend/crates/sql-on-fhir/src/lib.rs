@@ -2,6 +2,7 @@ use base64::{Engine as _, engine::general_purpose};
 use futures::future::{BoxFuture, try_join};
 use haste_fhir_client::{FHIRClient, url::ParsedParameters};
 use haste_fhir_generated_ops::generated::ViewDefinitionRun;
+use haste_fhir_model::r4::generated::resources as r4;
 use haste_fhir_model::r4::{
     datetime::Instant,
     generated::{
@@ -148,10 +149,7 @@ async fn patient_scope<CTX: Clone>(
     for chunk in keys.chunks(SCOPE_KEYS_PER_READ) {
         for resource in read_many(context.clone(), chunk.to_vec()).await? {
             if let Some(id) = resource.id().clone() {
-                found.insert(
-                    (AnyResourceType::from(resource.resource_type()), id),
-                    resource,
-                );
+                found.insert((resource.resource_type(), id), resource);
             }
         }
     }
@@ -164,7 +162,9 @@ async fn patient_scope<CTX: Clone>(
 
     let mut members = Vec::new();
     for id in &groups {
-        let Some(Resource::Group(group)) = found.get(&(AnyResourceType::Group, id.clone())) else {
+        let Some(Resource::R4(r4::Resource::Group(group))) =
+            found.get(&(AnyResourceType::Group, id.clone()))
+        else {
             return Err(invalid(format!("Group with id '{id}' not found.")));
         };
         members.extend(group.member.iter().flatten().filter_map(|member| {
@@ -247,7 +247,7 @@ async fn resolve_view_definition<
                 )
             })?;
 
-        if let Resource::ViewDefinition(view_definition) = result {
+        if let Resource::R4(r4::Resource::ViewDefinition(view_definition)) = result {
             Ok(Cow::Owned(view_definition))
         } else {
             Err(OperationOutcomeError::error(
@@ -399,7 +399,7 @@ struct Run<'v> {
 /// `_limit` of 0 still reports a mistake in the view.
 async fn add_rows<'v>(
     run: &Run<'v>,
-    resources: &[Resource],
+    resources: &[r4::Resource],
     rows: &mut Vec<Row<'v>>,
 ) -> Result<bool, OperationOutcomeError> {
     let cap = run
@@ -570,7 +570,7 @@ async fn rows_from_compartments<
                     )));
                 }
 
-                let resources: Vec<Resource> = client
+                let resources: Vec<r4::Resource> = client
                     .search_type(
                         context.clone(),
                         run.resource_type,
@@ -585,7 +585,7 @@ async fn rows_from_compartments<
                 let last_page = resources.len() < PAGE_SIZE;
 
                 count_read(&mut read, resources.len(), &run.limits)?;
-                let unseen: Vec<Resource> = resources
+                let unseen: Vec<r4::Resource> = resources
                     .into_iter()
                     .filter(|resource| seen.insert(resource.id().clone()))
                     .collect();
@@ -673,7 +673,7 @@ fn current_versions(
     entries: Vec<BundleEntry>,
     seen: &mut HashSet<Option<String>>,
     since: Option<&Instant>,
-) -> Vec<Resource> {
+) -> Vec<r4::Resource> {
     entries
         .into_iter()
         .filter_map(|entry| {
@@ -693,7 +693,7 @@ fn current_versions(
 
 /// Whether `resource` changed after `since`. Always without `since`, and for a resource with no
 /// `meta.lastUpdated`, as the specification allows.
-fn changed_after(resource: &Resource, since: Option<&Instant>) -> bool {
+fn changed_after(resource: &r4::Resource, since: Option<&Instant>) -> bool {
     let Some(Instant::Iso8601(since)) = since else {
         return true;
     };
@@ -782,7 +782,7 @@ async fn process_resource<'r, 'v: 'r>(
     fp_engine: &'r FPEngine,
     variables: Arc<HashMap<String, &'r dyn MetaValue>>,
     view_definition: &'v ViewDefinition,
-    input: &'r Resource,
+    input: &'r r4::Resource,
     cap: usize,
     steps: &'r Steps,
 ) -> Result<Vec<Row<'v>>, OperationOutcomeError> {
@@ -1131,12 +1131,15 @@ async fn column_row<'r, 'v>(
 /// The resources a view runs over: those of its resource type. A Bundle of another type stands
 /// for its entries, so its entries of that type are kept. Resources sent with the request can be
 /// of any type, and a view gives rows only for its own.
-fn resources_of_type(resources: &[Resource], resource_type: AnyResourceType) -> Vec<&Resource> {
+fn resources_of_type(
+    resources: &[r4::Resource],
+    resource_type: AnyResourceType,
+) -> Vec<&r4::Resource> {
     let mut matching = Vec::new();
     for resource in resources {
         if AnyResourceType::from(resource.resource_type()) == resource_type {
             matching.push(resource);
-        } else if let Resource::Bundle(bundle) = resource {
+        } else if let r4::Resource::Bundle(bundle) = resource {
             matching.extend(
                 bundle
                     .entry
@@ -1157,7 +1160,7 @@ async fn passes_where_clauses(
     fp_engine: &FPEngine,
     variables: Arc<HashMap<String, &dyn MetaValue>>,
     where_clauses: &[&str],
-    resource: &Resource,
+    resource: &r4::Resource,
     steps: &Steps,
 ) -> Result<bool, OperationOutcomeError> {
     for where_clause in where_clauses {

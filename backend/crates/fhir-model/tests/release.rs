@@ -14,7 +14,7 @@ fn a_release_reads_a_resource_of_a_type_it_defines() {
         .unwrap();
 
     assert!(
-        matches!(&patient, R4Resource::Patient(patient) if patient.id.as_deref() == Some("p1"))
+        matches!(&patient, Resource::R4(R4Resource::Patient(patient)) if patient.id.as_deref() == Some("p1"))
     );
 }
 
@@ -102,5 +102,78 @@ fn a_release_without_a_model_reads_nothing() {
             .unwrap_err()
             .to_string(),
         "Invalid type encountered: Patient"
+    );
+}
+
+const PATIENT: &str = r#"{"resourceType":"Patient","id":"p1","active":true}"#;
+
+/// JSON that names its own type is read as the release's resource of it.
+#[test]
+fn json_that_names_its_type_is_read_as_the_releases_resource() {
+    let by_bytes = FHIRRelease::R4.parse_any_type(PATIENT.as_bytes()).unwrap();
+    let by_value = FHIRRelease::R4
+        .parse_any_type_value(serde_json::from_str(PATIENT).unwrap())
+        .unwrap();
+
+    for resource in [by_bytes, by_value] {
+        assert_eq!(resource.release(), FHIRRelease::R4);
+        assert_eq!(resource.resource_type(), AnyResourceType::Patient);
+        assert_eq!(resource.id().as_deref(), Some("p1"));
+        assert!(matches!(
+            resource.as_r4(),
+            Some(R4Resource::Patient(patient)) if patient.id.as_deref() == Some("p1")
+        ));
+    }
+}
+
+/// What follows the resource is not part of it, and a type the release lacks
+/// has nothing to be read as.
+#[test]
+fn json_that_is_not_one_resource_of_the_release_is_refused() {
+    for json in [
+        r#"{"resourceType":"Patient"} {}"#,
+        r#"{"resourceType":"DeviceAssociation"}"#,
+        r#"{"id":"p1"}"#,
+    ] {
+        assert!(
+            FHIRRelease::R4.parse_any_type(json.as_bytes()).is_err(),
+            "{json}"
+        );
+    }
+    assert!(FHIRRelease::R5.parse_any_type(PATIENT.as_bytes()).is_err());
+}
+
+/// The any-release resource is written, and reflected, as the resource it
+/// holds: nothing says it is wrapped.
+#[test]
+fn a_resource_serializes_and_reflects_as_the_resource_it_holds() {
+    let own: R4Resource = serde_json::from_str(PATIENT).unwrap();
+    let any = Resource::from(own.clone());
+
+    assert_eq!(
+        serde_json::to_string(&any).unwrap(),
+        serde_json::to_string(&own).unwrap()
+    );
+    assert_eq!(any.fields(), own.fields());
+    assert_eq!(any.fhir_type(), "Patient");
+    assert!(
+        any.as_any()
+            .downcast_ref::<haste_fhir_model::r4::generated::resources::Patient>()
+            .is_some()
+    );
+    assert!(any.get_field("active").is_some());
+}
+
+/// A release's resource comes back out unchanged.
+#[test]
+fn a_releases_resource_is_taken_back_out() {
+    let own: R4Resource = serde_json::from_str(PATIENT).unwrap();
+    let mut any = Resource::R4(own.clone());
+
+    assert!(any.as_r4_mut().is_some());
+    let back = any.into_r4().unwrap();
+    assert_eq!(
+        serde_json::to_string(&back).unwrap(),
+        serde_json::to_string(&own).unwrap()
     );
 }

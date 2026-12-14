@@ -191,7 +191,7 @@ fn stored(resource: Resource, version_id: VersionId) -> Option<Stored> {
     Some(Stored {
         id: ResourceId::new(id),
         version_id,
-        resource_type: AnyResourceType::from(resource.resource_type()),
+        resource_type: resource.resource_type(),
         resource,
     })
 }
@@ -345,7 +345,7 @@ pub async fn satisfies(
     resource: &Resource,
     filter: &AnyOf,
 ) -> Result<bool, OperationOutcomeError> {
-    let resource_type = AnyResourceType::from(resource.resource_type());
+    let resource_type = resource.resource_type();
     let branches = branches(release, Some(&resource_type), filter)?;
     satisfies_any(&branches, resource).await
 }
@@ -509,6 +509,7 @@ async fn retained<T: Copy, C: Copy, E>(
 mod tests {
     use super::*;
     use crate::AllOf;
+    use haste_fhir_model::r4::generated::resources as r4;
 
     /// `query`'s parameters as one branch of a filter.
     fn filter(query: &str) -> AnyOf {
@@ -561,14 +562,14 @@ mod tests {
             resources::Observation,
             types::{FHIRString, Reference},
         };
-        Resource::Observation(Observation {
+        Resource::R4(r4::Resource::Observation(Observation {
             id: Some(id.to_string()),
             subject: Some(Box::new(Reference {
                 reference: Some(Box::new(FHIRString::from(format!("Patient/{patient}")))),
                 ..Default::default()
             })),
             ..Default::default()
-        })
+        }))
     }
 
     /// The ids `request` finds among Observations of patients A, B and C and one
@@ -579,10 +580,10 @@ mod tests {
             observation("obs-a", "A"),
             observation("obs-b", "B"),
             observation("obs-c", "C"),
-            Resource::Patient(Patient {
+            Resource::R4(r4::Resource::Patient(Patient {
                 id: Some("A".to_string()),
                 ..Default::default()
-            }),
+            })),
         ]);
         let rows = crate::Rows {
             resource_type: AnyResourceType::Observation,

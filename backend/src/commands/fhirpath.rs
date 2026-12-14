@@ -1,4 +1,4 @@
-use haste_fhir_model::{IssueType, Resource};
+use haste_fhir_model::{FHIRRelease, IssueType, Resource};
 use haste_fhir_operation_error::OperationOutcomeError;
 
 use crate::utilities;
@@ -7,15 +7,17 @@ fn parse_fhir_data() -> Result<Resource, OperationOutcomeError> {
     let mut buffer = String::new();
     utilities::read_stdin(&mut buffer)?;
 
-    let resource = serde_json::from_str::<Resource>(&buffer).map_err(|e| {
-        OperationOutcomeError::error(
-            IssueType::exception(),
-            format!(
-                "Failed to parse FHIR data must be a FHIR R4 Resource: {}",
-                e
-            ),
-        )
-    })?;
+    let resource = FHIRRelease::R4
+        .parse_any_type(buffer.as_bytes())
+        .map_err(|e| {
+            OperationOutcomeError::error(
+                IssueType::exception(),
+                format!(
+                    "Failed to parse FHIR data must be a FHIR R4 Resource: {}",
+                    e
+                ),
+            )
+        })?;
 
     Ok(resource)
 }

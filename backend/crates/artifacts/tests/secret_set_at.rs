@@ -4,6 +4,7 @@
 
 use haste_artifacts::ARTIFACT_RESOURCES;
 use haste_fhir_client::canonical_resolver::CanonicalResolver;
+use haste_fhir_model::r4::generated::resources as r4;
 use haste_fhir_model::r4::generated::types::Extension;
 use haste_fhir_model::{AnyResourceType, Resource};
 use haste_fhir_operation_error::OperationOutcomeError;
@@ -17,7 +18,7 @@ const SECRET_SET_AT: &str = "https://haste.health/fhir/StructureDefinition/secre
 fn structure_definitions() -> impl Iterator<Item = Value> {
     ARTIFACT_RESOURCES
         .iter()
-        .filter(|resource| matches!(resource, Resource::StructureDefinition(_)))
+        .filter(|resource| matches!(resource, r4::Resource::StructureDefinition(_)))
         .map(|resource| serde_json::to_value(resource).unwrap())
 }
 
@@ -33,13 +34,13 @@ impl CanonicalResolver for Embedded {
         let found = ARTIFACT_RESOURCES
             .iter()
             .find(|resource| match resource {
-                Resource::StructureDefinition(definition) => {
+                r4::Resource::StructureDefinition(definition) => {
                     definition.url.value.as_deref() == Some(canonical_url)
                 }
                 _ => false,
             })
             .cloned()
-            .map(Arc::new);
+            .map(|resource| Arc::new(Resource::R4(resource)));
         std::future::ready(Ok(found))
     }
 }

@@ -10,6 +10,7 @@ use crate::{
 };
 use email_address::EmailAddress;
 use haste_fhir_client::FHIRClient;
+use haste_fhir_model::r4::generated::resources as r4;
 use haste_fhir_model::r4::generated::resources::User as UserResource;
 use haste_fhir_model::{AnyResourceType, IssueType, Resource};
 use haste_fhir_operation_error::OperationOutcomeError;
@@ -196,7 +197,7 @@ pub async fn accept<
         .read(ctx.clone(), AnyResourceType::User, user.id.clone())
         .await?
     {
-        Some(Resource::User(mut resource)) => {
+        Some(Resource::R4(r4::Resource::User(mut resource))) => {
             set_resource_email_verified(&mut resource, true);
             state
                 .fhir_client
@@ -204,7 +205,7 @@ pub async fn accept<
                     ctx,
                     AnyResourceType::User,
                     user.id.clone(),
-                    Resource::User(resource),
+                    Resource::R4(r4::Resource::User(resource)),
                 )
                 .await?;
         }
@@ -256,7 +257,7 @@ pub async fn decline<
         .read(ctx.clone(), AnyResourceType::User, user.id.clone())
         .await?
     {
-        Some(Resource::User(_)) => {
+        Some(Resource::R4(r4::Resource::User(_))) => {
             state
                 .fhir_client
                 .delete_instance(ctx, AnyResourceType::User, user.id.clone())

@@ -8,6 +8,7 @@ use haste_fhir_client::{
     },
     url::{Parameter, ParsedParameter, ParsedParameters},
 };
+use haste_fhir_model::r4::generated::resources as r4;
 use haste_fhir_model::r4::generated::{
     resources::{Bundle, CompartmentDefinition},
     terminology::{BoundCode, BundleType, CompartmentType},
@@ -26,7 +27,7 @@ static COMPARTMENTS: LazyLock<Vec<&'static CompartmentDefinition>> = LazyLock::n
     ARTIFACT_RESOURCES
         .iter()
         .filter_map(|r| match r {
-            Resource::CompartmentDefinition(c) => Some(c),
+            r4::Resource::CompartmentDefinition(c) => Some(c),
             _ => None,
         })
         .collect::<Vec<_>>()
@@ -110,7 +111,7 @@ pub async fn in_patient_compartment(
     resource: &Resource,
     patient_id: &str,
 ) -> bool {
-    let resource_type = AnyResourceType::from(resource.resource_type());
+    let resource_type = resource.resource_type();
     if resource_type == AnyResourceType::Patient && resource.id().as_deref() == Some(patient_id) {
         return true;
     }

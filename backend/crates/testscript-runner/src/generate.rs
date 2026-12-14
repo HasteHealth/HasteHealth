@@ -6,7 +6,7 @@ use std::path::Path;
 
 use walkdir::WalkDir;
 
-use haste_fhir_model::Resource;
+use haste_fhir_model::r4::generated::resources as r4;
 use haste_fhir_model::r4::generated::{
     resources::{
         TestScript, TestScriptFixture, TestScriptSetupActionAssert, TestScriptSetupActionOperation,
@@ -17,15 +17,15 @@ use haste_fhir_model::r4::generated::{
 };
 use haste_reflect::MetaValue;
 
-fn file_path_to_resources(file_path: &Path) -> Result<Vec<Resource>, String> {
+fn file_path_to_resources(file_path: &Path) -> Result<Vec<r4::Resource>, String> {
     let data =
         std::fs::read_to_string(file_path).map_err(|e| format!("Failed to read file: {e}"))?;
 
-    let resource = serde_json::from_str::<Resource>(&data)
+    let resource = serde_json::from_str::<r4::Resource>(&data)
         .map_err(|e| format!("Failed to parse JSON: {e}"))?;
 
     Ok(match resource {
-        Resource::Bundle(bundle) => bundle
+        r4::Resource::Bundle(bundle) => bundle
             .entry
             .unwrap_or_default()
             .into_iter()
@@ -36,7 +36,7 @@ fn file_path_to_resources(file_path: &Path) -> Result<Vec<Resource>, String> {
     })
 }
 
-fn get_meta_mutable(resource: &mut Resource) -> Result<&mut Meta, String> {
+fn get_meta_mutable(resource: &mut r4::Resource) -> Result<&mut Meta, String> {
     let meta: &mut dyn std::any::Any = resource
         .get_field_mut("meta")
         .ok_or("Missing Meta Field".to_string())?;
@@ -51,7 +51,7 @@ fn get_meta_mutable(resource: &mut Resource) -> Result<&mut Meta, String> {
     Ok(meta.as_mut().unwrap())
 }
 
-fn set_resource_tag(tag: &str, resource: &mut Resource) -> Result<(), String> {
+fn set_resource_tag(tag: &str, resource: &mut r4::Resource) -> Result<(), String> {
     let meta = get_meta_mutable(resource)?;
 
     meta.tag = Some(vec![Coding {
@@ -62,7 +62,7 @@ fn set_resource_tag(tag: &str, resource: &mut Resource) -> Result<(), String> {
     Ok(())
 }
 
-fn set_resource_id(id: &str, resource: &mut Resource) -> Result<(), String> {
+fn set_resource_id(id: &str, resource: &mut r4::Resource) -> Result<(), String> {
     let id_field: &mut dyn std::any::Any = resource
         .get_field_mut("id")
         .ok_or("Missing id field".to_string())?;
@@ -83,7 +83,7 @@ fn fixture_name(i: usize, resource_type: &str) -> String {
 fn generate_testcases_for_resource(
     tag: &str,
     index: usize,
-    resource: &Resource,
+    resource: &r4::Resource,
 ) -> Vec<TestScriptTest> {
     let resource_type = resource.resource_type();
     let defined_type = Some(
@@ -138,7 +138,7 @@ fn generate_testcases_for_resource(
     }]
 }
 
-fn generate_fixtures_for_resource(testscript: &mut TestScript, resources: Vec<Resource>) {
+fn generate_fixtures_for_resource(testscript: &mut TestScript, resources: Vec<r4::Resource>) {
     let mut contained = vec![];
     let mut fixtures = vec![];
 

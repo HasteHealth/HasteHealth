@@ -261,8 +261,9 @@ pub(crate) async fn run(
         } => {
             let resource_type = *resource_type;
 
-            let resource =
-                derive_resource_data_arg_file_arg_or_stdin::<Resource>(data, file).await?;
+            let resource = derive_resource_data_arg_file_arg_or_stdin(data, file)
+                .await
+                .map(Resource::R4)?;
 
             let result = fhir_client.create((), resource_type, resource).await?;
 
@@ -340,8 +341,9 @@ pub(crate) async fn run(
         } => {
             let resource_type = *resource_type;
 
-            let resource =
-                derive_resource_data_arg_file_arg_or_stdin::<Resource>(data, file).await?;
+            let resource = derive_resource_data_arg_file_arg_or_stdin(data, file)
+                .await
+                .map(Resource::R4)?;
 
             let result = fhir_client
                 .update((), resource_type, id.clone(), resource)

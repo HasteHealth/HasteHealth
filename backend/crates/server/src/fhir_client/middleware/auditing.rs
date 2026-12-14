@@ -10,6 +10,7 @@ use haste_fhir_client::{
     },
 };
 use haste_fhir_model::Resource;
+use haste_fhir_model::r4::generated::resources as r4;
 use haste_fhir_model::r4::{
     datetime::Instant,
     generated::{
@@ -477,7 +478,7 @@ impl<B: Backend> Middleware<B> for Auditing {
                         &project,
                         &user,
                         &fhir_version,
-                        Resource::AuditEvent(event),
+                        Resource::R4(r4::Resource::AuditEvent(event)),
                     )
                     .await
                     {

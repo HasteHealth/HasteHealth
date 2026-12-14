@@ -8,8 +8,9 @@
 
 use haste_fhir_client::canonical_resolver::CanonicalResolver;
 use haste_fhir_generated_ops::generated::{ValueSetExpand, ValueSetValidateCode};
+use haste_fhir_model::r4::generated::resources as r4;
 use haste_fhir_model::r4::generated::resources::Parameters;
-use haste_fhir_model::{AnyResourceType, Resource};
+use haste_fhir_model::{AnyResourceType, FHIRRelease, Resource};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_terminology::{FHIRTerminology, client::FHIRCanonicalTerminology};
 use serde_json::{Value, json};
@@ -68,7 +69,8 @@ impl Supplied {
     fn parsed(&self) -> Result<Arc<Resource>, String> {
         self.parsed
             .get_or_init(|| {
-                serde_json::from_value::<Resource>(self.json.clone())
+                FHIRRelease::R4
+                    .parse_any_type_value(self.json.clone())
                     .map(Arc::new)
                     .map_err(|error| {
                         format!(
@@ -228,13 +230,13 @@ pub fn invoke(call: &Call<'_>) -> Answer {
                 terminology
                     .expand(resolver, input)
                     .await
-                    .map(Resource::from)
+                    .map(r4::Resource::from)
             } else {
                 let input = ValueSetValidateCode::Input::try_from(parameters)?;
                 terminology
                     .validate(resolver, input)
                     .await
-                    .map(Resource::from)
+                    .map(r4::Resource::from)
             }
         })
     });
@@ -249,7 +251,7 @@ pub fn invoke(call: &Call<'_>) -> Answer {
         Ok(resource) => (200, resource),
         Err(error) => (
             error.http_status(),
-            Resource::OperationOutcome(error.outcome().clone()),
+            r4::Resource::OperationOutcome(error.outcome().clone()),
         ),
     };
     let body = serde_json::to_value(&resource).expect("a resource serializes");

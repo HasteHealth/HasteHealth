@@ -329,8 +329,8 @@ async fn filter_entries(
     }
 
     // Includes linked by ID they need to have a pass through to confirm they are allowed by the caller's scopes.
-    for entry in includes {
-        let Some(resource) = entry.resource.as_deref() else {
+    for mut entry in includes {
+        let Some(resource) = entry.resource.take() else {
             continue;
         };
         let granting = granting_scopes(
@@ -344,7 +344,11 @@ async fn filter_entries(
             (Some(SmartResourceScopeUser::User | SmartResourceScopeUser::System), _) => None,
         };
         let granular = granular_scope::filter_of(&granting);
-        if resource_allowed(release, resource, compartment, granular.as_ref()).await {
+        // The scopes read the any-release resource: the entry's is moved into
+        // one, and back when the entry is kept.
+        let resource = Resource::R4(*resource);
+        if resource_allowed(release, &resource, compartment, granular.as_ref()).await {
+            entry.resource = resource.into_r4().ok().map(Box::new);
             kept.push(entry);
         }
     }
@@ -381,7 +385,7 @@ async fn filter_read(
                 Ok(FHIRResponse::VersionRead(vread))
             } else {
                 Err(StorageError::NotFound(
-                    AnyResourceType::from(vread.resource.resource_type()),
+                    vread.resource.resource_type(),
                     vread.resource.id().clone().unwrap_or_default(),
                 )
                 .into())

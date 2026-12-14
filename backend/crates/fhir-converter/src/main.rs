@@ -1,10 +1,10 @@
+use haste_fhir_model::r4::generated::resources as r4;
 use std::{collections::HashMap, io::Read};
 
 use clap::{Arg, Command};
 use haste_fhir_converter::{
     Input, Output, OutputFormat, convert_input, create_environment, transform,
 };
-use haste_fhir_model::Resource;
 use minijinja::Value;
 
 #[derive(Clone, Copy, Debug)]
@@ -41,7 +41,7 @@ fn read_stdin() -> Result<String, std::io::Error> {
 fn parse_input_value(input_type: InputType, raw_input: String) -> Result<Input, String> {
     match input_type {
         InputType::HL7V2 => Ok(Input::HL7V2(raw_input)),
-        InputType::Fhir => serde_json::from_str::<Resource>(&raw_input)
+        InputType::Fhir => serde_json::from_str::<r4::Resource>(&raw_input)
             .map(Box::new)
             .map(Input::FHIR)
             .map_err(|e| format!("failed to parse FHIR input: {e}")),

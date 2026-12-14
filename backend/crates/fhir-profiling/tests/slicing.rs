@@ -1,6 +1,7 @@
 use haste_fhir_client::canonical_resolver::CanonicalResolver;
+use haste_fhir_model::r4::generated::resources as r4;
 use haste_fhir_model::r4::generated::resources::OperationOutcomeIssue;
-use haste_fhir_model::{AnyResourceType, Resource};
+use haste_fhir_model::{AnyResourceType, FHIRRelease, Resource};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_profiling::{FHIRProfileArguments, validate_profile_by_url};
 use serde_json::{Value, json};
@@ -29,9 +30,10 @@ static US_CORE: LazyLock<HashMap<String, Arc<Resource>>> = LazyLock::new(|| {
                 .is_some_and(|name| name.starts_with("StructureDefinition-"))
         })
         .map(|path| {
-            let resource: Resource =
-                serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
-            let Resource::StructureDefinition(sd) = &resource else {
+            let resource: Resource = FHIRRelease::R4
+                .parse_any_type(&std::fs::read(path).unwrap())
+                .unwrap();
+            let Resource::R4(r4::Resource::StructureDefinition(sd)) = &resource else {
                 panic!("Expected a StructureDefinition");
             };
             (sd.url.value.clone().unwrap(), Arc::new(resource))
@@ -53,7 +55,7 @@ impl CanonicalResolver for UsCore {
 
 /// Validates `resource` against `profile` and returns the issues as JSON.
 async fn validate(profile: &str, resource: Value) -> Value {
-    let resource: Resource = serde_json::from_value(resource).unwrap();
+    let resource: Resource = FHIRRelease::R4.parse_any_type_value(resource).unwrap();
     let outcome = validate_profile_by_url(
         FHIRProfileArguments::new(Arc::new(UsCore)),
         profile,
@@ -184,7 +186,7 @@ async fn a_replaced_profile_is_recompiled() {
 
     fn profile(identifier_min: u64) -> Arc<Resource> {
         Arc::new(
-            serde_json::from_value(json!({
+            FHIRRelease::R4.parse_any_type_value(json!({
                 "resourceType": "StructureDefinition",
                 "id": "identified-patient",
                 "url": URL,
@@ -212,9 +214,9 @@ async fn a_replaced_profile_is_recompiled() {
     }
 
     let resolver = Arc::new(Replaceable(Mutex::new(profile(0))));
-    let patient: Resource =
-        serde_json::from_value(json!({"resourceType": "Patient", "name": [{"family": "Smith"}]}))
-            .unwrap();
+    let patient: Resource = FHIRRelease::R4
+        .parse_any_type_value(json!({"resourceType": "Patient", "name": [{"family": "Smith"}]}))
+        .unwrap();
     assert_eq!(issues(&resolver, &patient).await, 0);
     assert_eq!(
         issues(&resolver, &patient).await,
@@ -243,7 +245,10 @@ impl Fixed {
             .into_iter()
             .map(|value| {
                 let url = value["url"].as_str().unwrap().to_string();
-                (url, Arc::new(serde_json::from_value(value).unwrap()))
+                (
+                    url,
+                    Arc::new(FHIRRelease::R4.parse_any_type_value(value).unwrap()),
+                )
             })
             .collect();
         Arc::new(Self {
@@ -307,9 +312,9 @@ async fn a_profile_typed_with_itself_is_applied_once() {
              "type": [{"code": "Identifier"}]}
         ]),
     )]);
-    let patient: Resource =
-        serde_json::from_value(json!({"resourceType": "Patient", "name": [{"family": "Smith"}]}))
-            .unwrap();
+    let patient: Resource = FHIRRelease::R4
+        .parse_any_type_value(json!({"resourceType": "Patient", "name": [{"family": "Smith"}]}))
+        .unwrap();
     let outcome = validate_profile_by_url(FHIRProfileArguments::new(resolver), URL, &patient)
         .await
         .unwrap();
@@ -349,9 +354,9 @@ async fn profiles_typed_with_each_other_both_apply() {
             ]),
         ),
     ]);
-    let patient: Resource =
-        serde_json::from_value(json!({"resourceType": "Patient", "name": [{"family": "Smith"}]}))
-            .unwrap();
+    let patient: Resource = FHIRRelease::R4
+        .parse_any_type_value(json!({"resourceType": "Patient", "name": [{"family": "Smith"}]}))
+        .unwrap();
     let outcome = validate_profile_by_url(FHIRProfileArguments::new(resolver), A, &patient)
         .await
         .unwrap();
@@ -379,9 +384,9 @@ async fn an_unresolvable_discriminator_path_through_a_profile_cycle_is_an_error(
              "min": 0, "max": "1", "type": [{"code": "Identifier"}]}
         ]),
     )]);
-    let patient: Resource =
-        serde_json::from_value(json!({"resourceType": "Patient", "identifier": [{"value": "1"}]}))
-            .unwrap();
+    let patient: Resource = FHIRRelease::R4
+        .parse_any_type_value(json!({"resourceType": "Patient", "identifier": [{"value": "1"}]}))
+        .unwrap();
     let started = std::time::Instant::now();
     let error = validate_profile_by_url(FHIRProfileArguments::new(resolver), URL, &patient)
         .await
@@ -448,13 +453,14 @@ async fn value_sets_that_include_each_other_are_read_once() {
         value_set(INNER, &["b"], &[OUTER]),
     ]);
     let observation = |code: &str| -> Resource {
-        serde_json::from_value(json!({
-            "resourceType": "Observation",
-            "status": "final",
-            "code": {"text": "x"},
-            "category": [{"coding": [{"system": "http://example.org/codes", "code": code}]}]
-        }))
-        .unwrap()
+        FHIRRelease::R4
+            .parse_any_type_value(json!({
+                "resourceType": "Observation",
+                "status": "final",
+                "code": {"text": "x"},
+                "category": [{"coding": [{"system": "http://example.org/codes", "code": code}]}]
+            }))
+            .unwrap()
     };
     assert_eq!(
         issues(&resolver, observation("a")).await,

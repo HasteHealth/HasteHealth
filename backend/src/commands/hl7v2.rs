@@ -30,6 +30,7 @@ use crate::cli::state::CliState;
 use clap::Subcommand;
 use haste_fhir_client::FHIRClient;
 use haste_fhir_converter::Input;
+use haste_fhir_model::r4::generated::resources as r4;
 use haste_fhir_model::r4::generated::terminology::BundleType;
 use haste_fhir_model::{IssueType, Resource};
 use haste_fhir_operation_error::OperationOutcomeError;
@@ -463,14 +464,14 @@ where
 }
 
 /// Writes the converted resource to the server.
-async fn submit<Client>(resource: Resource, fhir_client: &Client) -> MessageOutcome
+async fn submit<Client>(resource: r4::Resource, fhir_client: &Client) -> MessageOutcome
 where
     Client: FHIRClient<(), OperationOutcomeError> + Send + Sync,
 {
     // A storage failure is `AE`, not `AR`: the message was fine and the sender
     // should send it again.
     let stored = match resource {
-        Resource::Bundle(bundle) => match &bundle.type_ {
+        r4::Resource::Bundle(bundle) => match &bundle.type_ {
             t if t == &BundleType::transaction() => fhir_client.transaction((), bundle).await,
             t if t == &BundleType::batch() => fhir_client.batch((), bundle).await,
             other => {
@@ -483,7 +484,7 @@ where
         resource => {
             let resource_type = resource.resource_type().into();
             fhir_client
-                .create((), resource_type, resource)
+                .create((), resource_type, Resource::R4(resource))
                 .await
                 .map(|_| Default::default())
         }

@@ -12,7 +12,8 @@
 use std::{collections::HashSet, sync::Arc, time::Duration};
 
 use haste_fhir_client::request::{FHIRSearchTypeRequest, SearchRequest};
-use haste_fhir_model::{AnyResourceType, IssueType, Resource};
+use haste_fhir_model::r4::generated::resources as r4;
+use haste_fhir_model::{AnyResourceType, IssueType};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_jwt::{ProjectId, TenantId};
 use haste_repository::{Repository, fhir::CachePolicy};
@@ -101,8 +102,8 @@ impl<Index: IndexSearch, Repo: Repository + Send + Sync> ProjectParameterResolve
             .read_by_version_ids(tenant, project, &version_ids, CachePolicy::Cache)
             .await?
             .into_iter()
-            .filter_map(|resource| match resource {
-                Resource::SearchParameter(parameter) => Some(parameter),
+            .filter_map(|resource| match resource.into_r4() {
+                Ok(r4::Resource::SearchParameter(parameter)) => Some(parameter),
                 _ => None,
             })
             .collect();

@@ -138,6 +138,7 @@ mod tests {
     use super::*;
     use haste_fhir_client::request::{FHIRCreateRequest, FHIRReadRequest, FHIRVersionReadRequest};
     use haste_fhir_model::Resource;
+    use haste_fhir_model::r4::generated::resources as r4;
     use haste_fhir_model::r4::generated::resources::User;
     use haste_jwt::VersionId;
 
@@ -187,7 +188,7 @@ mod tests {
         assert!(!middleware.moves(&search(AnyResourceType::IdentityProvider, "name=idp")));
         assert!(!middleware.moves(&FHIRRequest::Create(FHIRCreateRequest {
             resource_type: AnyResourceType::User,
-            resource: Resource::User(User::default()),
+            resource: Resource::R4(r4::Resource::User(User::default())),
         })));
     }
 

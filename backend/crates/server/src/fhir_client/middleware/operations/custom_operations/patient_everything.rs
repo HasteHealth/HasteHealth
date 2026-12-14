@@ -22,12 +22,13 @@ use haste_fhir_client::{
     url::{Parameter, ParsedParameter, ParsedParameters},
 };
 use haste_fhir_generated_ops::generated::PatientEverything;
+use haste_fhir_model::r4::generated::resources as r4;
 use haste_fhir_model::r4::generated::{
     resources::{Bundle, BundleEntry, CompartmentDefinition, CompartmentDefinitionResource},
     terminology::{BundleType, CompartmentType},
     types::FHIRUnsignedInt,
 };
-use haste_fhir_model::{AnyResourceType, FHIRRelease, IssueType, Resource};
+use haste_fhir_model::{AnyResourceType, FHIRRelease, IssueType};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_ops::OperationExecutor;
 use haste_jwt::{ProjectId, TenantId};
@@ -53,7 +54,7 @@ const SEARCH_PAGE_SIZE: usize = 500;
 /// The R4 Patient compartment, resolved once.
 static PATIENT_COMPARTMENT: LazyLock<Option<&CompartmentDefinition>> = LazyLock::new(|| {
     ARTIFACT_RESOURCES.iter().find_map(|r| match r {
-        Resource::CompartmentDefinition(c) if c.code == CompartmentType::patient() => Some(c),
+        r4::Resource::CompartmentDefinition(c) if c.code == CompartmentType::patient() => Some(c),
         _ => None,
     })
 });
@@ -136,7 +137,11 @@ async fn everything<Client: FHIRClient<Arc<ServerCTX<Client>>, OperationOutcomeE
             Some(patient) => rows::reaches(ctx.fhir_version.release(), &ctx.rows, patient).await,
             None => false,
         };
-        if let Some(patient) = patient.filter(|_| reached) {
+        // The bundle is R4's, so a Patient of another release is not found either.
+        if let Some(patient) = patient
+            .filter(|_| reached)
+            .and_then(|patient| patient.into_r4().ok())
+        {
             push_entry(&mut entries, &mut seen, Box::new(patient));
         } else {
             return Err(OperationOutcomeError::error(
@@ -223,7 +228,7 @@ fn is_forbidden(error: &OperationOutcomeError) -> bool {
 fn push_entry(
     entries: &mut Vec<BundleEntry>,
     seen: &mut HashSet<(String, String)>,
-    resource: Box<Resource>,
+    resource: Box<r4::Resource>,
 ) {
     let Some(key) = resource_key(&resource) else {
         return;
@@ -236,7 +241,7 @@ fn push_entry(
     }
 }
 
-fn resource_key(resource: &Resource) -> Option<(String, String)> {
+fn resource_key(resource: &r4::Resource) -> Option<(String, String)> {
     let id = resource.id().clone()?;
     Some((resource.resource_type().as_ref().to_string(), id))
 }

@@ -1,4 +1,4 @@
-use haste_fhir_model::Resource;
+use haste_fhir_model::r4::generated::resources as r4;
 use haste_fhir_model::r4::{
     conversion::{
         BOOLEAN_TYPES, NUMBER_TYPES, STRING_TYPES, downcast_bool, downcast_number, downcast_string,
@@ -52,7 +52,7 @@ pub fn liquid_to_metavalue(value: Value) -> Result<Vec<Box<dyn MetaValue + Send 
             })
             .collect::<Result<Vec<Box<dyn MetaValue + Send + Sync>>, Error>>(),
         Value::Object(obj) => {
-            let k: Resource = serde_json::from_value(
+            let k: r4::Resource = serde_json::from_value(
                 serde_json::to_value(&obj).map_err(|e| Error::with_msg(format!("{e}")))?,
             )
             .map_err(|e| {

@@ -6,6 +6,7 @@ use haste_fhir_client::request::{
     FHIRInvokeInstanceResponse, FHIRInvokeSystemResponse, FHIRInvokeTypeResponse, FHIRRequest,
     FHIRResponse, InvocationRequest, InvokeResponse,
 };
+use haste_fhir_model::r4::generated::resources as r4;
 use haste_fhir_model::r4::generated::resources::OperationDefinition;
 use haste_fhir_model::{AnyResourceType, IssueType, Resource};
 use haste_fhir_operation_error::OperationOutcomeError;
@@ -115,7 +116,7 @@ async fn find_custom_operation<B: Backend>(
         .unwrap_or_default()
         .iter()
         .filter_map(|entry| match entry.resource.as_deref() {
-            Some(Resource::OperationDefinition(definition)) => Some(definition),
+            Some(r4::Resource::OperationDefinition(definition)) => Some(definition),
             _ => None,
         })
         .find(|definition| defines(definition, request))
@@ -242,6 +243,7 @@ impl<B: Backend> Handler<B> for Operations<B> {
                 .deno_pool
                 .execute_operation(
                     ctx.clone(),
+                    ctx.fhir_version.release(),
                     ctx.client.clone(),
                     &operation_definition,
                     invoke_request,
@@ -250,7 +252,7 @@ impl<B: Backend> Handler<B> for Operations<B> {
 
             Ok(invoke_response(
                 invoke_request,
-                Resource::Parameters(output),
+                Resource::R4(r4::Resource::Parameters(output)),
             ))
         })
     }

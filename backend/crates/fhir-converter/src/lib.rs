@@ -1,6 +1,7 @@
+use haste_fhir_model::r4::generated::resources as r4;
 use std::{path::Path, sync::Arc};
 
-use haste_fhir_model::{IssueType, Resource};
+use haste_fhir_model::IssueType;
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_hl7v2::parser::ParsedHL7V2Message;
 use minijinja::{Environment, Template, Value};
@@ -10,7 +11,7 @@ mod liquid_extensions;
 
 pub enum Input {
     HL7V2(String),
-    FHIR(Box<Resource>),
+    FHIR(Box<r4::Resource>),
     JSON(serde_json::Value),
 }
 
@@ -46,7 +47,7 @@ pub enum OutputFormat {
 }
 
 pub enum Output {
-    FHIR(Box<Resource>),
+    FHIR(Box<r4::Resource>),
     JSON(serde_json::Value),
     HL7V2(String),
 }

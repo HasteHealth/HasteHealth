@@ -41,7 +41,7 @@ pub struct FHIRJsonRef<'a, T: ?Sized>(pub &'a T);
 
 impl<T> sqlx::Type<Postgres> for FHIRJsonRef<'_, T>
 where
-    T: serde::Serialize + serde::de::DeserializeOwned,
+    T: serde::Serialize,
 {
     fn type_info() -> PgTypeInfo {
         PgTypeInfo::with_name("jsonb")
@@ -54,7 +54,7 @@ where
 
 impl<'q, T> Encode<'q, Postgres> for FHIRJsonRef<'q, T>
 where
-    T: serde::Serialize + serde::de::DeserializeOwned,
+    T: serde::Serialize,
 {
     fn encode_by_ref(&self, buf: &mut PgArgumentBuffer) -> Result<IsNull, BoxDynError> {
         // we have a tiny amount of dynamic behavior depending if we are resolved to be JSON
