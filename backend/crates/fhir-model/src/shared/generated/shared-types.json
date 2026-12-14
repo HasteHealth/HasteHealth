@@ -1782,7 +1782,7 @@
     "ViewDefinition": "names `Resource`, which is not shared",
     "VisionPrescription": "names `Resource`, which is not shared"
   },
-  "resource_elements": [
+  "types_in_resources": [
     "AccessPolicyV2Attribute",
     "AccessPolicyV2AttributeOperation",
     "AccessPolicyV2Rule",
@@ -2044,7 +2044,7 @@
     "ViewDefinitionWhere",
     "VisionPrescriptionLensSpecificationPrism"
   ],
-  "resource_elements_per_release": {
+  "types_in_resources_per_release": {
     "ActivityDefinitionDynamicValue": "names `Expression`, which is not shared",
     "ActivityDefinitionParticipant": "its generated code differs in r5",
     "ActivityDefinitionProductTypeChoice": "its generated code differs in r5",
