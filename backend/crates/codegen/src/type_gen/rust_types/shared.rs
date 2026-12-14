@@ -566,8 +566,8 @@ impl Shared {
             resources: BTreeSet<&'a str>,
             resources_per_release: BTreeMap<&'a str, &'a str>,
             /// The shared types generated inside resources.
-            resource_elements: BTreeSet<&'a str>,
-            resource_elements_per_release: BTreeMap<&'a str, &'a str>,
+            types_in_resources: BTreeSet<&'a str>,
+            types_in_resources_per_release: BTreeMap<&'a str, &'a str>,
             extension_values: ExtensionValueTypes<'a>,
             /// The resource types some release does not define, with the
             /// releases that do.
@@ -626,13 +626,13 @@ impl Shared {
                 .filter(|name| self.has_resource(name))
                 .collect(),
             resources_per_release: per_release(true),
-            resource_elements: self
+            types_in_resources: self
                 .types_from_resources
                 .keys()
                 .map(String::as_str)
                 .filter(|name| !self.has_resource(name))
                 .collect(),
-            resource_elements_per_release: per_release(false),
+            types_in_resources_per_release: per_release(false),
             extension_values: ExtensionValueTypes {
                 shared: &self.extension.shared,
                 per_release: self
@@ -1516,9 +1516,9 @@ mod tests {
                 "Gone": "not in r5",
             })
         );
-        assert_eq!(manifest["resource_elements"], json!(["OutcomeIssue"]));
+        assert_eq!(manifest["types_in_resources"], json!(["OutcomeIssue"]));
         assert_eq!(
-            manifest["resource_elements_per_release"],
+            manifest["types_in_resources_per_release"],
             json!({
                 "ReportSection": "its generated code differs in r5",
                 "GonePart": "not in r5",
@@ -1558,7 +1558,7 @@ mod tests {
 
         let manifest: Value = serde_json::from_str(&shared.manifest().unwrap()).unwrap();
         assert_eq!(manifest["resources"], json!(["Member"]));
-        assert_eq!(manifest["resource_elements"], json!(["MemberRole"]));
+        assert_eq!(manifest["types_in_resources"], json!(["MemberRole"]));
         assert_eq!(
             manifest["resources_per_release"],
             json!({
