@@ -1394,6 +1394,11 @@ impl AnyResourceType {
         Self::named(name).ok_or_else(|| ResourceTypeError::Invalid(name.to_string()))
     }
 }
+#[derive(Error, Debug)]
+pub enum FilterFieldsError {
+    #[error("Unknown or unsupported _elements field '{0}' for resource type '{1}'")]
+    UnknownField(String, String),
+}
 #[derive(
     Clone,
     Reflect,
@@ -1537,6 +1542,125 @@ pub struct AccessPolicyV2Target {
     # [reference (targets = ["ClientApplication" , "Membership" , "OperationDefinition"])]
     #[doc = "Deprecated: use `AccessPolicyV2Assignment.link` instead. Who the access policy applies to."]
     pub link: Box<Reference>,
+}
+#[derive(
+    Clone,
+    Reflect,
+    Debug,
+    Default,
+    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
+    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
+)]
+#[fhir_type = "AccessPolicyV2"]
+#[fhir_serialize_type = "resource"]
+#[doc = "A set of rules that govern how a system resource is accessed and used."]
+pub struct AccessPolicyV2 {
+    #[doc = "The logical id of the resource, as used in the URL for the resource. Once assigned, this value never"]
+    #[doc = "changes."]
+    pub id: Option<String>,
+    #[doc = "The metadata about the resource. This is content that is maintained by the infrastructure. Changes"]
+    #[doc = "to the content might not always be associated with version changes to the resource."]
+    pub meta: Option<Box<Meta>>,
+    #[primitive]
+    #[doc = "The name of the access policy."]
+    pub name: Box<FHIRString>,
+    #[primitive]
+    #[doc = "Description of the access policy."]
+    pub description: Option<Box<FHIRString>>,
+    #[primitive]
+    #[doc = "The type of evaluation that is performed to determine if access is granted or denied."]
+    pub engine: terminology::BoundCode<terminology::AccessPolicyv2Engine>,
+    #[cardinality(max = 15u64)]
+    #[doc = "Attributes to use for the policy evaluation."]
+    pub attribute: Option<Vec<AccessPolicyV2Attribute>>,
+    #[doc = "The rules that govern how the access policy is applied."]
+    pub rule: Option<Vec<AccessPolicyV2Rule>>,
+    #[doc = "Deprecated: use `AccessPolicyV2Assignment` instead. Who the access policy applies to."]
+    pub target: Option<Vec<AccessPolicyV2Target>>,
+}
+impl AccessPolicyV2 {
+    #[doc = r" Keeps `id`, `meta`, the mandatory elements and the elements named in `fields`."]
+    #[doc = r""]
+    #[doc = r" # Errors"]
+    #[doc = r""]
+    #[doc = r" Returns [`FilterFieldsError::UnknownField`] if `fields` names an element"]
+    #[doc = r" this resource does not have."]
+    pub fn filter(self, fields: &[&str]) -> Result<Self, FilterFieldsError> {
+        const FIELDS: &[&str] = &[
+            "id",
+            "meta",
+            "name",
+            "description",
+            "engine",
+            "attribute",
+            "rule",
+            "target",
+        ];
+        if let Some(field) = fields.iter().find(|field| !FIELDS.contains(field)) {
+            return Err(FilterFieldsError::UnknownField(
+                (*field).to_string(),
+                "AccessPolicyV2".to_string(),
+            ));
+        }
+        Ok(Self {
+            id: self.id,
+            meta: self.meta,
+            name: self.name,
+            description: self.description.filter(|_| fields.contains(&"description")),
+            engine: self.engine,
+            attribute: self.attribute.filter(|_| fields.contains(&"attribute")),
+            rule: self.rule.filter(|_| fields.contains(&"rule")),
+            target: self.target.filter(|_| fields.contains(&"target")),
+        })
+    }
+}
+#[derive(
+    Clone,
+    Reflect,
+    Debug,
+    Default,
+    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
+    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
+)]
+#[fhir_type = "AccessPolicyV2Assignment"]
+#[fhir_serialize_type = "resource"]
+#[doc = "A set of rules that govern how a system resource is accessed and used."]
+pub struct AccessPolicyV2Assignment {
+    #[doc = "The logical id of the resource, as used in the URL for the resource. Once assigned, this value never"]
+    #[doc = "changes."]
+    pub id: Option<String>,
+    #[doc = "The metadata about the resource. This is content that is maintained by the infrastructure. Changes"]
+    #[doc = "to the content might not always be associated with version changes to the resource."]
+    pub meta: Option<Box<Meta>>,
+    # [reference (targets = ["AccessPolicyV2"])]
+    #[doc = "The access policy that this assignment grants."]
+    pub accessPolicy: Box<Reference>,
+    # [reference (targets = ["ClientApplication" , "Membership" , "OperationDefinition"])]
+    #[doc = "Who the access policy applies to."]
+    pub link: Box<Reference>,
+}
+impl AccessPolicyV2Assignment {
+    #[doc = r" Keeps `id`, `meta`, the mandatory elements and the elements named in `fields`."]
+    #[doc = r""]
+    #[doc = r" # Errors"]
+    #[doc = r""]
+    #[doc = r" Returns [`FilterFieldsError::UnknownField`] if `fields` names an element"]
+    #[doc = r" this resource does not have."]
+    pub fn filter(self, fields: &[&str]) -> Result<Self, FilterFieldsError> {
+        const FIELDS: &[&str] = &["id", "meta", "accessPolicy", "link"];
+        if let Some(field) = fields.iter().find(|field| !FIELDS.contains(field)) {
+            return Err(FilterFieldsError::UnknownField(
+                (*field).to_string(),
+                "AccessPolicyV2Assignment".to_string(),
+            ));
+        }
+        Ok(Self {
+            id: self.id,
+            meta: self.meta,
+            accessPolicy: self.accessPolicy,
+            link: self.link,
+        })
+    }
 }
 #[derive(
     Clone,
@@ -1775,6 +1899,256 @@ pub struct AccessPolicyV3Manifest {
     haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
     haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
 )]
+#[fhir_type = "AccessPolicyV3"]
+#[fhir_serialize_type = "resource"]
+#[doc = "`AccessPolicyV3` resource."]
+pub struct AccessPolicyV3 {
+    #[doc = "The logical id of the resource, as used in the URL for the resource. Once assigned, this value never"]
+    #[doc = "changes."]
+    pub id: Option<String>,
+    #[doc = "The metadata about the resource. This is content that is maintained by the infrastructure. Changes"]
+    #[doc = "to the content might not always be associated with version changes to the resource."]
+    pub meta: Option<Box<Meta>>,
+    #[primitive]
+    #[doc = "The name of the access policy."]
+    pub name: Option<Box<FHIRString>>,
+    #[primitive]
+    #[doc = "Description of the access policy."]
+    pub description: Option<Box<FHIRString>>,
+    #[primitive]
+    #[doc = "How rule decisions are combined into one decision."]
+    pub combining: terminology::BoundCode<terminology::Accesspolicyv3combining>,
+    #[doc = "Policy information point entries referenced using %attributeId in expressions."]
+    pub attribute: Option<Vec<AccessPolicyV3Attribute>>,
+    #[doc = "Ordered rules that govern how the access policy is applied."]
+    pub rule: Option<Vec<AccessPolicyV3Rule>>,
+    #[doc = "Server-maintained: the attributes each rule references, recomputed on every save."]
+    pub manifest: Option<Vec<AccessPolicyV3Manifest>>,
+}
+impl AccessPolicyV3 {
+    #[doc = r" Keeps `id`, `meta`, the mandatory elements and the elements named in `fields`."]
+    #[doc = r""]
+    #[doc = r" # Errors"]
+    #[doc = r""]
+    #[doc = r" Returns [`FilterFieldsError::UnknownField`] if `fields` names an element"]
+    #[doc = r" this resource does not have."]
+    pub fn filter(self, fields: &[&str]) -> Result<Self, FilterFieldsError> {
+        const FIELDS: &[&str] = &[
+            "id",
+            "meta",
+            "name",
+            "description",
+            "combining",
+            "attribute",
+            "rule",
+            "manifest",
+        ];
+        if let Some(field) = fields.iter().find(|field| !FIELDS.contains(field)) {
+            return Err(FilterFieldsError::UnknownField(
+                (*field).to_string(),
+                "AccessPolicyV3".to_string(),
+            ));
+        }
+        Ok(Self {
+            id: self.id,
+            meta: self.meta,
+            name: self.name.filter(|_| fields.contains(&"name")),
+            description: self.description.filter(|_| fields.contains(&"description")),
+            combining: self.combining,
+            attribute: self.attribute.filter(|_| fields.contains(&"attribute")),
+            rule: self.rule.filter(|_| fields.contains(&"rule")),
+            manifest: self.manifest.filter(|_| fields.contains(&"manifest")),
+        })
+    }
+}
+#[derive(
+    Clone,
+    Reflect,
+    Debug,
+    Default,
+    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
+    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
+)]
+#[fhir_type = "AccessPolicyV3Assignment"]
+#[fhir_serialize_type = "resource"]
+#[doc = "`AccessPolicyV3Assignment` resource."]
+pub struct AccessPolicyV3Assignment {
+    #[doc = "The logical id of the resource, as used in the URL for the resource. Once assigned, this value never"]
+    #[doc = "changes."]
+    pub id: Option<String>,
+    #[doc = "The metadata about the resource. This is content that is maintained by the infrastructure. Changes"]
+    #[doc = "to the content might not always be associated with version changes to the resource."]
+    pub meta: Option<Box<Meta>>,
+    # [reference (targets = ["AccessPolicyV3"])]
+    #[doc = "The access policy that this assignment grants."]
+    pub accessPolicy: Box<Reference>,
+    # [reference (targets = ["ClientApplication" , "Membership" , "OperationDefinition"])]
+    #[doc = "The target reference the access policy applies to."]
+    pub link: Box<Reference>,
+    #[primitive]
+    #[doc = "Order of evaluation under first-applicable; lower first."]
+    pub priority: Option<Box<FHIRInteger>>,
+}
+impl AccessPolicyV3Assignment {
+    #[doc = r" Keeps `id`, `meta`, the mandatory elements and the elements named in `fields`."]
+    #[doc = r""]
+    #[doc = r" # Errors"]
+    #[doc = r""]
+    #[doc = r" Returns [`FilterFieldsError::UnknownField`] if `fields` names an element"]
+    #[doc = r" this resource does not have."]
+    pub fn filter(self, fields: &[&str]) -> Result<Self, FilterFieldsError> {
+        const FIELDS: &[&str] = &["id", "meta", "accessPolicy", "link", "priority"];
+        if let Some(field) = fields.iter().find(|field| !FIELDS.contains(field)) {
+            return Err(FilterFieldsError::UnknownField(
+                (*field).to_string(),
+                "AccessPolicyV3Assignment".to_string(),
+            ));
+        }
+        Ok(Self {
+            id: self.id,
+            meta: self.meta,
+            accessPolicy: self.accessPolicy,
+            link: self.link,
+            priority: self.priority.filter(|_| fields.contains(&"priority")),
+        })
+    }
+}
+#[derive(
+    Clone,
+    Reflect,
+    Debug,
+    Default,
+    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
+    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
+)]
+#[fhir_type = "ClientApplication"]
+#[fhir_serialize_type = "resource"]
+#[doc = "`ClientApplication`"]
+pub struct ClientApplication {
+    #[doc = "The logical id of the resource, as used in the URL for the resource. Once assigned, this value never"]
+    #[doc = "changes."]
+    pub id: Option<String>,
+    #[doc = "The metadata about the resource. This is content that is maintained by the infrastructure. Changes"]
+    #[doc = "to the content might not always be associated with version changes to the resource."]
+    pub meta: Option<Box<Meta>>,
+    #[primitive]
+    #[doc = "`ClientApplication.name`"]
+    pub name: Box<FHIRString>,
+    #[primitive]
+    #[doc = "`ClientApplication.description`"]
+    pub description: Option<Box<FHIRString>>,
+    #[primitive]
+    #[cardinality(min = 1u64)]
+    #[doc = "The grant type for this client application."]
+    pub grantType: Vec<terminology::BoundCode<terminology::ClientapplicationGrantType>>,
+    #[primitive]
+    #[doc = "`ClientApplication.responseTypes`"]
+    pub responseTypes: terminology::BoundCode<terminology::ClientapplicationResponseTypes>,
+    #[primitive]
+    #[doc = "For client credentials (or other confidential authentication methods), the client secret."]
+    pub secret: Option<Box<FHIRString>>,
+    #[primitive]
+    #[doc = "The client's public signing keys as a JSON Web Key Set (RFC 7517) document, used to verify the JWT"]
+    #[doc = "client assertions of a confidential asymmetric client (SMART App Launch"]
+    #[doc = "client-confidential-asymmetric, SMART Backend Services). Each key carries a kid the assertion names."]
+    #[doc = "Register either jwks or jwksUri; jwks takes precedence when both are set."]
+    pub jwks: Option<Box<FHIRString>>,
+    #[primitive]
+    #[doc = "The URL the client publishes its JSON Web Key Set at. The server fetches and caches it, and"]
+    #[doc = "refreshes it when an assertion names a kid it has not seen. It must be an https URL on a public"]
+    #[doc = "host."]
+    pub jwksUri: Option<Box<FHIRUri>>,
+    #[primitive]
+    #[cardinality(max = 5u64)]
+    #[doc = "Array of redirection URI strings for use in redirect-based flows such as the authorization code and"]
+    #[doc = "implicit flows. As required by Section 2 of `OAuth` 2.0 \\[RFC6749\\], clients using flows with"]
+    #[doc = "redirection MUST register their redirection URI values. Authorization servers that support dynamic"]
+    #[doc = "registration for redirect-based flows MUST implement support for this metadata value."]
+    pub redirectUri: Option<Vec<FHIRString>>,
+    #[primitive]
+    #[doc = "URL an EHR opens to start the app in a SMART App Launch EHR launch. The iss (the FHIR base URL) and"]
+    #[doc = "launch (an opaque launch identifier) parameters are added to its query."]
+    pub launchUri: Option<Box<FHIRUri>>,
+    #[primitive]
+    #[doc = "`ClientApplication.uri`"]
+    pub uri: Option<Box<FHIRUri>>,
+    #[primitive]
+    #[doc = "`ClientApplication.logoUri`"]
+    pub logoUri: Option<Box<FHIRUri>>,
+    #[primitive]
+    #[doc = "`ClientApplication.scope`"]
+    pub scope: Option<Box<FHIRString>>,
+    #[doc = "`ClientApplication.contact`"]
+    pub contact: Option<Box<ContactPoint>>,
+    #[primitive]
+    #[doc = "`ClientApplication.tosUri`"]
+    pub tosUri: Option<Box<FHIRUri>>,
+    #[primitive]
+    #[doc = "`ClientApplication.policyUri`"]
+    pub policyUri: Option<Box<FHIRUri>>,
+}
+impl ClientApplication {
+    #[doc = r" Keeps `id`, `meta`, the mandatory elements and the elements named in `fields`."]
+    #[doc = r""]
+    #[doc = r" # Errors"]
+    #[doc = r""]
+    #[doc = r" Returns [`FilterFieldsError::UnknownField`] if `fields` names an element"]
+    #[doc = r" this resource does not have."]
+    pub fn filter(self, fields: &[&str]) -> Result<Self, FilterFieldsError> {
+        const FIELDS: &[&str] = &[
+            "id",
+            "meta",
+            "name",
+            "description",
+            "grantType",
+            "responseTypes",
+            "secret",
+            "jwks",
+            "jwksUri",
+            "redirectUri",
+            "launchUri",
+            "uri",
+            "logoUri",
+            "scope",
+            "contact",
+            "tosUri",
+            "policyUri",
+        ];
+        if let Some(field) = fields.iter().find(|field| !FIELDS.contains(field)) {
+            return Err(FilterFieldsError::UnknownField(
+                (*field).to_string(),
+                "ClientApplication".to_string(),
+            ));
+        }
+        Ok(Self {
+            id: self.id,
+            meta: self.meta,
+            name: self.name,
+            description: self.description.filter(|_| fields.contains(&"description")),
+            grantType: self.grantType,
+            responseTypes: self.responseTypes,
+            secret: self.secret.filter(|_| fields.contains(&"secret")),
+            jwks: self.jwks.filter(|_| fields.contains(&"jwks")),
+            jwksUri: self.jwksUri.filter(|_| fields.contains(&"jwksUri")),
+            redirectUri: self.redirectUri.filter(|_| fields.contains(&"redirectUri")),
+            launchUri: self.launchUri.filter(|_| fields.contains(&"launchUri")),
+            uri: self.uri.filter(|_| fields.contains(&"uri")),
+            logoUri: self.logoUri.filter(|_| fields.contains(&"logoUri")),
+            scope: self.scope.filter(|_| fields.contains(&"scope")),
+            contact: self.contact.filter(|_| fields.contains(&"contact")),
+            tosUri: self.tosUri.filter(|_| fields.contains(&"tosUri")),
+            policyUri: self.policyUri.filter(|_| fields.contains(&"policyUri")),
+        })
+    }
+}
+#[derive(
+    Clone,
+    Reflect,
+    Debug,
+    Default,
+    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
+    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
+)]
 #[fhir_type = "BackboneElement"]
 #[fhir_serialize_type = "complex"]
 #[doc = "What the rule matches; exactly one of path, type and extension is set."]
@@ -1871,6 +2245,93 @@ pub struct DeidentificationPolicyRule {
     haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
     haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
 )]
+#[fhir_type = "DeidentificationPolicy"]
+#[fhir_serialize_type = "resource"]
+#[doc = "`AccessPolicyV3` resource."]
+pub struct DeidentificationPolicy {
+    #[doc = "The logical id of the resource, as used in the URL for the resource. Once assigned, this value never"]
+    #[doc = "changes."]
+    pub id: Option<String>,
+    #[doc = "The metadata about the resource. This is content that is maintained by the infrastructure. Changes"]
+    #[doc = "to the content might not always be associated with version changes to the resource."]
+    pub meta: Option<Box<Meta>>,
+    #[primitive]
+    #[doc = "Canonical identity of the policy."]
+    pub url: Box<FHIRUri>,
+    #[primitive]
+    #[doc = "`SemVer` version; basedOn and obligations pin a version."]
+    pub version: Box<FHIRString>,
+    #[primitive]
+    #[doc = "Computer-friendly name."]
+    pub name: Option<Box<FHIRString>>,
+    #[primitive]
+    #[doc = "Human-friendly name."]
+    pub title: Option<Box<FHIRString>>,
+    #[primitive]
+    #[doc = "What the policy is for."]
+    pub description: Option<Box<FHIRMarkdown>>,
+    #[primitive]
+    #[doc = "Only an active policy resolves from an unversioned reference."]
+    pub status: terminology::BoundCode<terminology::Deidentificationpolicystatus>,
+    #[primitive]
+    #[doc = "Parent policy; this policy's rules override the parent's by target identity."]
+    pub basedOn: Option<Box<FHIRCanonical>>,
+    #[primitive]
+    #[doc = "Action for any element no rule matches."]
+    pub default: terminology::BoundCode<terminology::Deidentificationpolicydefault>,
+    #[doc = "Rules, sorted on save. Resolution is path > extension > type > default."]
+    pub rule: Option<Vec<DeidentificationPolicyRule>>,
+}
+impl DeidentificationPolicy {
+    #[doc = r" Keeps `id`, `meta`, the mandatory elements and the elements named in `fields`."]
+    #[doc = r""]
+    #[doc = r" # Errors"]
+    #[doc = r""]
+    #[doc = r" Returns [`FilterFieldsError::UnknownField`] if `fields` names an element"]
+    #[doc = r" this resource does not have."]
+    pub fn filter(self, fields: &[&str]) -> Result<Self, FilterFieldsError> {
+        const FIELDS: &[&str] = &[
+            "id",
+            "meta",
+            "url",
+            "version",
+            "name",
+            "title",
+            "description",
+            "status",
+            "basedOn",
+            "default",
+            "rule",
+        ];
+        if let Some(field) = fields.iter().find(|field| !FIELDS.contains(field)) {
+            return Err(FilterFieldsError::UnknownField(
+                (*field).to_string(),
+                "DeidentificationPolicy".to_string(),
+            ));
+        }
+        Ok(Self {
+            id: self.id,
+            meta: self.meta,
+            url: self.url,
+            version: self.version,
+            name: self.name.filter(|_| fields.contains(&"name")),
+            title: self.title.filter(|_| fields.contains(&"title")),
+            description: self.description.filter(|_| fields.contains(&"description")),
+            status: self.status,
+            basedOn: self.basedOn.filter(|_| fields.contains(&"basedOn")),
+            default: self.default,
+            rule: self.rule.filter(|_| fields.contains(&"rule")),
+        })
+    }
+}
+#[derive(
+    Clone,
+    Reflect,
+    Debug,
+    Default,
+    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
+    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
+)]
 #[fhir_type = "BackboneElement"]
 #[fhir_serialize_type = "complex"]
 #[doc = "The component when no sub-components are present."]
@@ -1933,6 +2394,53 @@ pub struct HL7V2Segments {
     pub id: Box<FHIRId>,
     #[doc = "Fields within the segment."]
     pub fields: Option<Vec<HL7V2SegmentsFields>>,
+}
+#[derive(
+    Clone,
+    Reflect,
+    Debug,
+    Default,
+    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
+    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
+)]
+#[fhir_type = "HL7V2"]
+#[fhir_serialize_type = "resource"]
+#[doc = "Parsed `Hl7V2` message."]
+pub struct HL7V2 {
+    #[doc = "The logical id of the resource, as used in the URL for the resource. Once assigned, this value never"]
+    #[doc = "changes."]
+    pub id: Option<String>,
+    #[doc = "The metadata about the resource. This is content that is maintained by the infrastructure. Changes"]
+    #[doc = "to the content might not always be associated with version changes to the resource."]
+    pub meta: Option<Box<Meta>>,
+    #[primitive]
+    #[doc = "The character used to separate fields in the `HL7v2` message."]
+    pub fieldSeparator: Box<FHIRString>,
+    #[doc = "`Non-MSH` segments in the `HL7v2` message."]
+    pub segments: Option<Vec<HL7V2Segments>>,
+}
+impl HL7V2 {
+    #[doc = r" Keeps `id`, `meta`, the mandatory elements and the elements named in `fields`."]
+    #[doc = r""]
+    #[doc = r" # Errors"]
+    #[doc = r""]
+    #[doc = r" Returns [`FilterFieldsError::UnknownField`] if `fields` names an element"]
+    #[doc = r" this resource does not have."]
+    pub fn filter(self, fields: &[&str]) -> Result<Self, FilterFieldsError> {
+        const FIELDS: &[&str] = &["id", "meta", "fieldSeparator", "segments"];
+        if let Some(field) = fields.iter().find(|field| !FIELDS.contains(field)) {
+            return Err(FilterFieldsError::UnknownField(
+                (*field).to_string(),
+                "HL7V2".to_string(),
+            ));
+        }
+        Ok(Self {
+            id: self.id,
+            meta: self.meta,
+            fieldSeparator: self.fieldSeparator,
+            segments: self.segments.filter(|_| fields.contains(&"segments")),
+        })
+    }
 }
 #[derive(
     Clone,
@@ -2013,6 +2521,109 @@ pub struct IdentityProviderOidc {
     haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
     haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
 )]
+#[fhir_type = "IdentityProvider"]
+#[fhir_serialize_type = "resource"]
+#[doc = "External identity provider configuration."]
+pub struct IdentityProvider {
+    #[doc = "The logical id of the resource, as used in the URL for the resource. Once assigned, this value never"]
+    #[doc = "changes."]
+    pub id: Option<String>,
+    #[doc = "The metadata about the resource. This is content that is maintained by the infrastructure. Changes"]
+    #[doc = "to the content might not always be associated with version changes to the resource."]
+    pub meta: Option<Box<Meta>>,
+    #[primitive]
+    #[doc = "The name of the external identity provider."]
+    pub name: Box<FHIRString>,
+    #[primitive]
+    #[doc = "The status of the identity provider."]
+    pub status: terminology::BoundCode<terminology::IdentityProviderStatus>,
+    #[primitive]
+    #[doc = "Method for connecting to external identity provider."]
+    pub accessType: terminology::BoundCode<terminology::IdentityProviderAccessType>,
+    #[doc = "OIDC connection configuration for the identity provider."]
+    pub oidc: Option<IdentityProviderOidc>,
+}
+impl IdentityProvider {
+    #[doc = r" Keeps `id`, `meta`, the mandatory elements and the elements named in `fields`."]
+    #[doc = r""]
+    #[doc = r" # Errors"]
+    #[doc = r""]
+    #[doc = r" Returns [`FilterFieldsError::UnknownField`] if `fields` names an element"]
+    #[doc = r" this resource does not have."]
+    pub fn filter(self, fields: &[&str]) -> Result<Self, FilterFieldsError> {
+        const FIELDS: &[&str] = &["id", "meta", "name", "status", "accessType", "oidc"];
+        if let Some(field) = fields.iter().find(|field| !FIELDS.contains(field)) {
+            return Err(FilterFieldsError::UnknownField(
+                (*field).to_string(),
+                "IdentityProvider".to_string(),
+            ));
+        }
+        Ok(Self {
+            id: self.id,
+            meta: self.meta,
+            name: self.name,
+            status: self.status,
+            accessType: self.accessType,
+            oidc: self.oidc.filter(|_| fields.contains(&"oidc")),
+        })
+    }
+}
+#[derive(
+    Clone,
+    Reflect,
+    Debug,
+    Default,
+    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
+    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
+)]
+#[fhir_type = "Membership"]
+#[fhir_serialize_type = "resource"]
+#[doc = "Membership"]
+pub struct Membership {
+    #[doc = "The logical id of the resource, as used in the URL for the resource. Once assigned, this value never"]
+    #[doc = "changes."]
+    pub id: Option<String>,
+    #[doc = "The metadata about the resource. This is content that is maintained by the infrastructure. Changes"]
+    #[doc = "to the content might not always be associated with version changes to the resource."]
+    pub meta: Option<Box<Meta>>,
+    # [reference (targets = ["Patient" , "Practitioner" , "RelatedPerson" , "Person"])]
+    #[doc = "`Membership.link`"]
+    pub link: Option<Box<Reference>>,
+    # [reference (targets = ["User"])]
+    #[doc = "`Membership.user`"]
+    pub user: Box<Reference>,
+}
+impl Membership {
+    #[doc = r" Keeps `id`, `meta`, the mandatory elements and the elements named in `fields`."]
+    #[doc = r""]
+    #[doc = r" # Errors"]
+    #[doc = r""]
+    #[doc = r" Returns [`FilterFieldsError::UnknownField`] if `fields` names an element"]
+    #[doc = r" this resource does not have."]
+    pub fn filter(self, fields: &[&str]) -> Result<Self, FilterFieldsError> {
+        const FIELDS: &[&str] = &["id", "meta", "link", "user"];
+        if let Some(field) = fields.iter().find(|field| !FIELDS.contains(field)) {
+            return Err(FilterFieldsError::UnknownField(
+                (*field).to_string(),
+                "Membership".to_string(),
+            ));
+        }
+        Ok(Self {
+            id: self.id,
+            meta: self.meta,
+            link: self.link.filter(|_| fields.contains(&"link")),
+            user: self.user,
+        })
+    }
+}
+#[derive(
+    Clone,
+    Reflect,
+    Debug,
+    Default,
+    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
+    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
+)]
 #[fhir_type = "BackboneElement"]
 #[fhir_serialize_type = "complex"]
 #[doc = "Settings applied to users who sign in through one of the project's identity providers."]
@@ -2026,6 +2637,143 @@ pub struct ProjectIdentityProviderSetting {
     #[doc = "sign-ins do not change existing assignments, so assignments removed by an administrator are not"]
     #[doc = "recreated."]
     pub defaultAccessPolicy: Option<Vec<Reference>>,
+}
+#[derive(
+    Clone,
+    Reflect,
+    Debug,
+    Default,
+    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
+    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
+)]
+#[fhir_type = "Project"]
+#[fhir_serialize_type = "resource"]
+#[doc = "Project"]
+pub struct Project {
+    #[doc = "The logical id of the resource, as used in the URL for the resource. Once assigned, this value never"]
+    #[doc = "changes."]
+    pub id: Option<String>,
+    #[doc = "The metadata about the resource. This is content that is maintained by the infrastructure. Changes"]
+    #[doc = "to the content might not always be associated with version changes to the resource."]
+    pub meta: Option<Box<Meta>>,
+    #[primitive]
+    #[doc = "`Project.name`"]
+    pub name: Box<FHIRString>,
+    #[primitive]
+    #[doc = "`Project.fhirVersion`"]
+    pub fhirVersion: terminology::BoundCode<terminology::SupportedFhirVersion>,
+    #[cardinality(max = 3u64)]
+    # [reference (targets = ["IdentityProvider"])]
+    #[doc = "`Project.identityProvider`"]
+    pub identityProvider: Option<Vec<Reference>>,
+    #[cardinality(max = 3u64)]
+    #[doc = "Settings applied to users who sign in through one of the project's identity providers."]
+    pub identityProviderSetting: Option<Vec<ProjectIdentityProviderSetting>>,
+}
+impl Project {
+    #[doc = r" Keeps `id`, `meta`, the mandatory elements and the elements named in `fields`."]
+    #[doc = r""]
+    #[doc = r" # Errors"]
+    #[doc = r""]
+    #[doc = r" Returns [`FilterFieldsError::UnknownField`] if `fields` names an element"]
+    #[doc = r" this resource does not have."]
+    pub fn filter(self, fields: &[&str]) -> Result<Self, FilterFieldsError> {
+        const FIELDS: &[&str] = &[
+            "id",
+            "meta",
+            "name",
+            "fhirVersion",
+            "identityProvider",
+            "identityProviderSetting",
+        ];
+        if let Some(field) = fields.iter().find(|field| !FIELDS.contains(field)) {
+            return Err(FilterFieldsError::UnknownField(
+                (*field).to_string(),
+                "Project".to_string(),
+            ));
+        }
+        Ok(Self {
+            id: self.id,
+            meta: self.meta,
+            name: self.name,
+            fhirVersion: self.fhirVersion,
+            identityProvider: self
+                .identityProvider
+                .filter(|_| fields.contains(&"identityProvider")),
+            identityProviderSetting: self
+                .identityProviderSetting
+                .filter(|_| fields.contains(&"identityProviderSetting")),
+        })
+    }
+}
+#[derive(
+    Clone,
+    Reflect,
+    Debug,
+    Default,
+    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
+    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
+)]
+#[fhir_type = "User"]
+#[fhir_serialize_type = "resource"]
+#[doc = "User"]
+pub struct User {
+    #[doc = "The logical id of the resource, as used in the URL for the resource. Once assigned, this value never"]
+    #[doc = "changes."]
+    pub id: Option<String>,
+    #[doc = "The metadata about the resource. This is content that is maintained by the infrastructure. Changes"]
+    #[doc = "to the content might not always be associated with version changes to the resource."]
+    pub meta: Option<Box<Meta>>,
+    #[primitive]
+    #[doc = "`User.email`"]
+    pub email: Option<Box<FHIRString>>,
+    #[primitive]
+    #[doc = "`User.emailVerified`"]
+    pub emailVerified: Option<Box<FHIRBoolean>>,
+    #[doc = "`User.name`"]
+    pub name: Option<Box<HumanName>>,
+    #[primitive]
+    #[doc = "`User.role`"]
+    pub role: terminology::BoundCode<terminology::UserRole>,
+    # [reference (targets = ["IdentityProvider"])]
+    #[doc = "`User.federated`"]
+    pub federated: Option<Box<Reference>>,
+}
+impl User {
+    #[doc = r" Keeps `id`, `meta`, the mandatory elements and the elements named in `fields`."]
+    #[doc = r""]
+    #[doc = r" # Errors"]
+    #[doc = r""]
+    #[doc = r" Returns [`FilterFieldsError::UnknownField`] if `fields` names an element"]
+    #[doc = r" this resource does not have."]
+    pub fn filter(self, fields: &[&str]) -> Result<Self, FilterFieldsError> {
+        const FIELDS: &[&str] = &[
+            "id",
+            "meta",
+            "email",
+            "emailVerified",
+            "name",
+            "role",
+            "federated",
+        ];
+        if let Some(field) = fields.iter().find(|field| !FIELDS.contains(field)) {
+            return Err(FilterFieldsError::UnknownField(
+                (*field).to_string(),
+                "User".to_string(),
+            ));
+        }
+        Ok(Self {
+            id: self.id,
+            meta: self.meta,
+            email: self.email.filter(|_| fields.contains(&"email")),
+            emailVerified: self
+                .emailVerified
+                .filter(|_| fields.contains(&"emailVerified")),
+            name: self.name.filter(|_| fields.contains(&"name")),
+            role: self.role,
+            federated: self.federated.filter(|_| fields.contains(&"federated")),
+        })
+    }
 }
 #[derive(
     Clone,
@@ -2131,6 +2879,89 @@ pub enum AllergyIntoleranceOnsetTypeChoice {
 impl Default for AllergyIntoleranceOnsetTypeChoice {
     fn default() -> Self {
         AllergyIntoleranceOnsetTypeChoice::DateTime(Box::default())
+    }
+}
+#[derive(
+    Clone,
+    Reflect,
+    Debug,
+    Default,
+    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
+    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
+)]
+#[fhir_type = "Binary"]
+#[fhir_serialize_type = "resource"]
+#[doc = "A resource that represents the data of a single raw artifact as digital content accessible in its"]
+#[doc = "native format. A Binary resource can contain any content, whether text, image, pdf, zip archive,"]
+#[doc = "etc."]
+pub struct Binary {
+    #[doc = "The logical id of the resource, as used in the URL for the resource. Once assigned, this value never"]
+    #[doc = "changes."]
+    pub id: Option<String>,
+    #[doc = "The metadata about the resource. This is content that is maintained by the infrastructure. Changes"]
+    #[doc = "to the content might not always be associated with version changes to the resource."]
+    pub meta: Option<Box<Meta>>,
+    #[primitive]
+    #[doc = "A reference to a set of rules that were followed when the resource was constructed, and which must"]
+    #[doc = "be understood when processing the content. Often, this is a reference to an implementation guide"]
+    #[doc = "that defines the special rules along with other profiles etc."]
+    pub implicitRules: Option<Box<FHIRUri>>,
+    #[primitive]
+    #[doc = "The base language in which the resource is written."]
+    pub language: Option<Box<FHIRCode>>,
+    #[primitive]
+    #[doc = "`MimeType` of the binary content represented as a standard `MimeType` (BCP 13)."]
+    pub contentType: Box<FHIRCode>,
+    # [reference (targets = ["Resource"])]
+    #[doc = "This element identifies another resource that can be used as a proxy of the security sensitivity to"]
+    #[doc = "use when deciding and enforcing access control rules for the Binary resource. Given that the Binary"]
+    #[doc = "resource contains very few elements that can be used to determine the sensitivity of the data and"]
+    #[doc = "relationships to individuals, the referenced resource stands in as a proxy equivalent for this"]
+    #[doc = "purpose. This referenced resource may be related to the Binary (e.g. Media, `DocumentReference`), or"]
+    #[doc = "may be some non-related Resource purely as a security proxy. E.g. to identify that the binary"]
+    #[doc = "resource relates to a patient, and access should only be granted to applications that have access to"]
+    #[doc = "the patient."]
+    pub securityContext: Option<Box<Reference>>,
+    #[primitive]
+    #[doc = "The actual content, base64 encoded."]
+    pub data: Option<Box<FHIRBase64Binary>>,
+}
+impl Binary {
+    #[doc = r" Keeps `id`, `meta`, the mandatory elements and the elements named in `fields`."]
+    #[doc = r""]
+    #[doc = r" # Errors"]
+    #[doc = r""]
+    #[doc = r" Returns [`FilterFieldsError::UnknownField`] if `fields` names an element"]
+    #[doc = r" this resource does not have."]
+    pub fn filter(self, fields: &[&str]) -> Result<Self, FilterFieldsError> {
+        const FIELDS: &[&str] = &[
+            "id",
+            "meta",
+            "implicitRules",
+            "language",
+            "contentType",
+            "securityContext",
+            "data",
+        ];
+        if let Some(field) = fields.iter().find(|field| !FIELDS.contains(field)) {
+            return Err(FilterFieldsError::UnknownField(
+                (*field).to_string(),
+                "Binary".to_string(),
+            ));
+        }
+        Ok(Self {
+            id: self.id,
+            meta: self.meta,
+            implicitRules: self
+                .implicitRules
+                .filter(|_| fields.contains(&"implicitRules")),
+            language: self.language.filter(|_| fields.contains(&"language")),
+            contentType: self.contentType,
+            securityContext: self
+                .securityContext
+                .filter(|_| fields.contains(&"securityContext")),
+            data: self.data.filter(|_| fields.contains(&"data")),
+        })
     }
 }
 #[derive(

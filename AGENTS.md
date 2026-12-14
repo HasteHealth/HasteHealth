@@ -100,11 +100,13 @@ in an issue, a comment, a pull request or a file in the repository.
   `[workspace.metadata.codegen]` in backend/Cargo.toml: add an input there. It reads definitions through its own
   types (backend/crates/codegen/src/definitions.rs), not the generated model, so it builds in
   seconds and still runs when the model does not compile.
-  The data types R4 and R5 define the same way, the value sets R5 takes no code from, and the backbone
-  elements of resources that both define the same way from shared types are generated once, into
-  backend/crates/fhir-model/src/shared/generated (`[workspace.metadata.codegen.shared]`).
-  `r4::generated::types` and `r4::generated::resources` re-export the shared data types and backbone
-  elements. The shared value sets, `BoundCode` and `ValueSetDef` are imported from
+  The data types R4 and R5 define the same way, the value sets R5 takes no code from, and the
+  resources and backbone elements that both define the same way from shared types are generated once,
+  into backend/crates/fhir-model/src/shared/generated (`[workspace.metadata.codegen.shared]`).
+  `r4::generated::types` and `r4::generated::resources` re-export the shared data types, resources and
+  backbone elements. A shared resource (Haste Health's own, and `Binary`) has no release of its own:
+  it is parsed as the release of whatever reads it. Generating fails unless every definition under
+  that table's `must_be_shared` comes out shared. The shared value sets, `BoundCode` and `ValueSetDef` are imported from
   `haste_fhir_model::terminology`; `r4::generated::terminology` holds only R4's own value sets.
   shared-types.json in that directory lists what is shared, and why every other one is not shared:
   review its diff after `cargo codegen types`.
@@ -151,7 +153,8 @@ in an issue, a comment, a pull request or a file in the repository.
 - artifacts/haste/hastehealth-core holds Haste Health's own definitions (User, Membership, Project,
   the access policies and the rest, with their search parameters, operations and terminology). They
   are the same in every FHIR version, so they are under no version's directory. A Haste Health
-  resource may only use data types every version shares.
+  resource may only use data types every version shares, and holds no other resource: `cargo codegen
+  types` fails on one that does (`must_be_shared` in backend/Cargo.toml).
 - Upstream (HL7) files are never edited. A package with patches/manifest.toml (e.g.
   artifacts/r4/hl7-core/patches) builds its .min.json outputs - which the server,
   codegen and frontend load - from the upstream .json plus JSON Patch files and
