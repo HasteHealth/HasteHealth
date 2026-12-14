@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797234141469,
+  "lastUpdate": 1797234830142,
   "repoUrl": "https://github.com/HasteHealth/HasteHealth",
   "entries": {
     "Coverage": [
@@ -3060,6 +3060,36 @@ window.BENCHMARK_DATA = {
             "value": 51.4,
             "unit": "%",
             "extra": "41770 of 81298 lines"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "ralph@haste.health",
+            "name": "RP",
+            "username": "confused-moniker"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "8985e266de0bbc49bcd7b9a1dc44865c074598ed",
+          "message": "Use OperationOutcome Error generics (#1694)",
+          "timestamp": "2026-12-14T01:39:16-06:00",
+          "tree_id": "e68253cfe27cff28b60059c726f11399032fc8dc",
+          "url": "https://github.com/HasteHealth/HasteHealth/commit/8985e266de0bbc49bcd7b9a1dc44865c074598ed"
+        },
+        "date": 1797234828369,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "Unit test line coverage",
+            "value": 51.4,
+            "unit": "%",
+            "extra": "41813 of 81327 lines"
           }
         ]
       }
