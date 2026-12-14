@@ -77,8 +77,8 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
-    use haste_fhir_model::r4::generated::{
-        resources::Patient,
+    use haste_fhir_model::{
+        r4::generated::resources::Patient,
         types::{FHIRString, HumanName},
     };
     #[tokio::test]

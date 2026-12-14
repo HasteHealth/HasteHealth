@@ -1,8 +1,7 @@
 use std::sync::Arc;
 
 use haste_fhir_client::{request::SearchRequest, url::Parameter};
-use haste_fhir_model::r4::generated::resources::SearchParameter;
-use haste_fhir_model::{AnyResourceType, Resource};
+use haste_fhir_model::{AnyResourceType, FHIRRelease, Resource, views::SearchParameterView};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_jwt::{ProjectId, ResourceId, TenantId, VersionId};
 use haste_repository::types::{FHIRMethod, SupportedFHIRVersions};
@@ -139,10 +138,10 @@ pub enum ParameterLevel {
 pub struct ResolvedParameter {
     #[allow(dead_code)]
     pub level: ParameterLevel,
-    pub search_parameter: Arc<SearchParameter>,
+    pub search_parameter: Arc<SearchParameterView>,
 }
 impl ResolvedParameter {
-    pub fn new(level: ParameterLevel, search_parameter: Arc<SearchParameter>) -> Self {
+    pub fn new(level: ParameterLevel, search_parameter: Arc<SearchParameterView>) -> Self {
         ResolvedParameter {
             level,
             search_parameter,
@@ -150,10 +149,14 @@ impl ResolvedParameter {
     }
 }
 
+/// The search parameters of a project. `release` is the project's: each
+/// release has its own parameters, and a project's own are stored as that
+/// release's `SearchParameter`.
 pub trait SearchParameterResolve: Send + Sync {
     // Returns all search parameters for the given resource type, if any exist.
     fn by_resource_type(
         &self,
+        release: FHIRRelease,
         tenant: &TenantId,
         project: &ProjectId,
         resource_type: &AnyResourceType,
@@ -161,6 +164,7 @@ pub trait SearchParameterResolve: Send + Sync {
     // Returns the search parameter for the given resource type and code, if it exists.
     fn by_name(
         &self,
+        release: FHIRRelease,
         tenant: &TenantId,
         project: &ProjectId,
         resource_type: Option<&AnyResourceType>,
@@ -169,6 +173,7 @@ pub trait SearchParameterResolve: Send + Sync {
     // Returns all search parameters, regardless of resource type.
     fn all(
         &self,
+        release: FHIRRelease,
         tenant: &TenantId,
         project: &ProjectId,
     ) -> impl Future<Output = Result<Vec<ResolvedParameter>, OperationOutcomeError>> + Send;

@@ -1,0 +1,28 @@
+//! What an engine reads of a resource every release defines, without naming
+//! the release.
+//!
+//! A release's resources are its own types: R4's `SearchParameter` is not
+//! R5's. An engine that reads a few named elements of one reads them through
+//! a view here, so the engine is written once and names no release.
+//!
+//! A view is one of two kinds. Where the elements are read again and again,
+//! as a search reads its parameters, it is a struct built once from the
+//! release's resource. Where they are read once and what is built from them
+//! is kept, as a profile is compiled, it is a trait the release's resource
+//! implements, read in place.
+
+mod code_system;
+mod search_parameter;
+mod structure_definition;
+mod value_set;
+
+pub use code_system::{CodeSystemConceptView, CodeSystemView};
+pub use search_parameter::SearchParameterView;
+pub use structure_definition::{
+    DiscriminatorView, ElementBindingView, ElementDefinitionView, ElementSlicingView,
+    ElementTypeView, FixedValue, PatternValue, StructureDefinitionView,
+};
+pub use value_set::{
+    ComposeConceptView, ComposeRuleView, ComposeView, ConceptDesignation, ExpansionConcept,
+    ValueSetView,
+};

@@ -8,8 +8,10 @@
 use std::fmt::Write as _;
 
 use haste_fhir_model::{
-    r4::generated::{resources::OperationOutcomeIssue, types::FHIRString},
+    shared::generated::resources::OperationOutcomeIssue,
     terminology::{BoundCode, IssueSeverity, IssueType},
+    types::FHIRString,
+    views::{FixedValue, PatternValue},
 };
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_reflect::MetaValue;
@@ -186,7 +188,7 @@ fn validate_item<'g>(
 
     validate_types(graph, state, profile, definition, item)?;
 
-    if let Some(pattern) = definition.pattern.as_ref()
+    if let Some(pattern) = definition.pattern.as_ref().map(PatternValue::value)
         && !validate_pattern(item, pattern)?
     {
         state.issues.push(issue(
@@ -197,7 +199,7 @@ fn validate_item<'g>(
         ));
     }
 
-    if let Some(fixed) = definition.fixed.as_ref()
+    if let Some(fixed) = definition.fixed.as_ref().map(FixedValue::value)
         && !is_equal(item, fixed)?
     {
         state.issues.push(issue(

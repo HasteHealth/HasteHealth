@@ -9,7 +9,7 @@
 
 use crate::partial_datetime::{PartialDateTime, naive_time};
 use chrono::{Datelike, NaiveDateTime, NaiveTime, Timelike};
-use haste_fhir_model::r4::datetime::{Date, DateTime, Instant, Time};
+use haste_fhir_model::datetime::{Date, DateTime, Instant, Time};
 use haste_reflect::MetaValue;
 use std::cmp::Ordering;
 

@@ -20,8 +20,8 @@
 use std::{borrow::Cow, fmt::Write as _};
 
 use haste_fhir_client::url::Parameter;
+use haste_fhir_model::views::SearchParameterView;
 use haste_fhir_model::{AnyResourceType, FHIRRelease};
-use haste_fhir_model::{r4::generated::resources::SearchParameter, terminology::BoundCode};
 use haste_fhir_operation_error::OperationOutcomeError;
 
 use crate::{
@@ -73,7 +73,7 @@ pub(super) async fn chained_clause<ParameterResolver: SearchParameterResolve>(
     // written: whether a level joins its type table depends on what reads it.
     let (resolved, parameter) = resolve_chain(scope, links, &last.name).await?;
 
-    let anchor_table = resource_table_name(&scope.registry.version);
+    let anchor_table = resource_table_name(scope.registry.release);
     let scope_key = keys::scope_key(scope.tenant.as_ref(), scope.project.as_ref());
 
     let mut sql = String::new();
@@ -201,16 +201,11 @@ async fn resolve_chain<'a, ParameterResolver: SearchParameterResolve>(
 /// reference with several targets needs one.
 fn link_target_type(
     release: FHIRRelease,
-    reference: &SearchParameter,
+    reference: &SearchParameterView,
     modifier: Option<&str>,
 ) -> Result<AnyResourceType, QueryBuildError> {
     let code = reference.code.value.as_deref().unwrap_or_default();
-    let targets: Vec<&str> = reference
-        .target
-        .iter()
-        .flatten()
-        .filter_map(BoundCode::as_str)
-        .collect();
+    let targets = &reference.target;
 
     let target = match (modifier, targets.as_slice()) {
         (Some(modifier), _) if targets.is_empty() || targets.contains(&modifier) => modifier,

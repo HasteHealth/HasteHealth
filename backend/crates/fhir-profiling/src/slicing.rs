@@ -12,17 +12,12 @@ use std::{
 };
 
 use haste_fhir_client::canonical_resolver::CanonicalResolver;
-use haste_fhir_model::r4::generated::resources as r4;
 use haste_fhir_model::{AnyResourceType, Resource, terminology::IssueType};
 use haste_fhir_model::{
-    r4::{
-        conversion::downcast_string,
-        generated::{
-            resources::ValueSetComposeInclude,
-            types::{CodeableConcept, Coding},
-        },
-    },
+    conversion::downcast_string,
     terminology::BoundCode,
+    types::{CodeableConcept, Coding},
+    views::{ComposeRuleView, FixedValue, PatternValue},
 };
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_reflect::MetaValue;
@@ -186,10 +181,10 @@ fn matches_value(
     binding: &BindingCodes,
     value: &dyn MetaValue,
 ) -> Result<bool, OperationOutcomeError> {
-    if let Some(fixed) = target.fixed.as_ref() {
+    if let Some(fixed) = target.fixed.as_ref().map(FixedValue::value) {
         return any_discriminator_value(path, value, |value| is_equal(value, fixed));
     }
-    if let Some(pattern) = target.pattern.as_ref() {
+    if let Some(pattern) = target.pattern.as_ref().map(PatternValue::value) {
         return any_discriminator_value(path, value, |value| validate_pattern(value, pattern));
     }
     match binding {
@@ -323,16 +318,15 @@ pub(crate) async fn value_set_codes(
         return Ok(None);
     };
     sources.push(Arc::downgrade(&resource));
-    let Resource::R4(r4::Resource::ValueSet(value_set)) = resource.as_ref() else {
+    let Some(value_set) = resource.as_value_set() else {
         return Ok(None);
     };
-    let Some(compose) = &value_set.compose else {
+    let Some(compose) = value_set.compose() else {
         return Ok(Some(ValueSetCodes::default()));
     };
-    let exclude = compose.exclude.as_deref().unwrap_or_default();
     walk.chain.push(url.to_string());
     let include = compose_rules(resolver, &compose.include, walk, sources).await;
-    let exclude = compose_rules(resolver, exclude, walk, sources).await;
+    let exclude = compose_rules(resolver, &compose.exclude, walk, sources).await;
     walk.chain.pop();
     let (include, exclude) = (include?, exclude?);
     Ok(include
@@ -342,30 +336,25 @@ pub(crate) async fn value_set_codes(
 
 async fn compose_rules(
     resolver: &impl CanonicalResolver,
-    rules: &[ValueSetComposeInclude],
+    rules: &[ComposeRuleView<'_>],
     walk: &mut ValueSetWalk,
     sources: &mut Vec<Weak<Resource>>,
 ) -> Result<Option<Vec<ComposeRule>>, OperationOutcomeError> {
     let mut compose_rules = Vec::with_capacity(rules.len());
     for rule in rules {
         let mut value_sets = Vec::new();
-        for url in rule
-            .valueSet
-            .iter()
-            .flatten()
-            .filter_map(|url| url.value.as_deref())
-        {
+        for url in &rule.value_sets {
             let Some(value_set) = Box::pin(value_set_codes(resolver, url, walk, sources)).await?
             else {
                 return Ok(None);
             };
             value_sets.push(value_set);
         }
-        let system = rule.system.as_ref().and_then(|system| system.value.clone());
-        let codes = if rule.filter.is_some() || (system.is_none() && value_sets.is_empty()) {
+        let system = rule.system.and_then(|system| system.value.clone());
+        let codes = if rule.has_filter || (system.is_none() && value_sets.is_empty()) {
             Some(HashSet::new())
         } else {
-            rule.concept.as_ref().map(|concepts| {
+            rule.concepts.as_ref().map(|concepts| {
                 concepts
                     .iter()
                     .filter_map(|concept| concept.code.value.clone())

@@ -32,8 +32,7 @@ use haste_fhir_client::{
 use haste_fhir_model::{AnyResourceType, FHIRRelease, Resource};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_search::{
-    ResolvedParameter, SearchEngine, SearchOptions, SearchParameterResolve, indexing_conversion,
-    memory::R4_SEARCH_PARAMETERS_INDEX,
+    ResolvedParameter, SearchEngine, SearchOptions, indexing_conversion, memory::system_parameters,
 };
 use haste_fhirpath::FPEngine;
 use haste_jwt::{ResourceId, VersionId, scopes::SmartResourceScopePermission};
@@ -345,9 +344,8 @@ async fn directive_expressions<B: Backend>(
             .collect());
     }
 
-    let mut expressions: Vec<String> = R4_SEARCH_PARAMETERS_INDEX
-        .by_resource_type(&ctx.tenant, &ctx.project, resource_type)
-        .await?
+    let mut expressions: Vec<String> = system_parameters(ctx.fhir_version.release())
+        .of_resource_type(resource_type)
         .iter()
         .filter_map(reference_expression)
         .collect();
@@ -365,17 +363,10 @@ async fn reference_parameter<B: Backend>(
     ctx: &ServerCTX<B>,
     directive: &IncludeDirective,
 ) -> Result<Option<(AnyResourceType, String)>, OperationOutcomeError> {
-    let parameter = match AnyResourceType::parse(ctx.fhir_version.release(), &directive.source_type)
-    {
-        Ok(resource_type) => R4_SEARCH_PARAMETERS_INDEX
-            .by_name(
-                &ctx.tenant,
-                &ctx.project,
-                Some(&resource_type),
-                &directive.parameter,
-            )
-            .await?
-            .as_ref()
+    let release = ctx.fhir_version.release();
+    let parameter = match AnyResourceType::parse(release, &directive.source_type) {
+        Ok(resource_type) => system_parameters(release)
+            .get(Some(&resource_type), &directive.parameter)
             .and_then(reference_expression)
             .map(|expression| (resource_type, expression)),
         Err(_) => None,
