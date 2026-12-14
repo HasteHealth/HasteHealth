@@ -1,6 +1,5 @@
 use crate::fhir_client::ServerCTX;
 use haste_fhir_client::{FHIRClient, canonical_resolver::CanonicalResolver};
-use haste_fhir_model::r4::generated::resources as r4;
 use haste_fhir_model::r4::generated::types::FHIRString;
 use haste_fhir_model::{AnyResourceType, Resource};
 use haste_fhir_operation_error::OperationOutcomeError;
@@ -101,7 +100,7 @@ pub fn invalidate_project(tenant_id: &TenantId, project_id: &ProjectId) {
 }
 
 /// The version of a canonical resource.
-fn version(resource: &r4::Resource) -> Option<&str> {
+fn version(resource: &Resource) -> Option<&str> {
     resource
         .get_field("version")
         .and_then(|version| version.as_any().downcast_ref::<FHIRString>())
@@ -180,7 +179,7 @@ impl<Client: FHIRClient<Arc<ServerCTX<Client>>, OperationOutcomeError>> Canonica
         let resolved = candidates
             .into_iter()
             .nth(index)
-            .map(|resource| Arc::new(Resource::R4(*resource)));
+            .map(|resource| Arc::new(*resource));
 
         let cached = resolved.clone().map_or(Cached::Miss, Cached::Hit);
         CACHE.insert(key, cached).await;

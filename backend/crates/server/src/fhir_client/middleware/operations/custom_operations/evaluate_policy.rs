@@ -521,7 +521,11 @@ async fn requests_of<B: Backend>(
     context: &ServerOperationContext<B>,
     bundle: Bundle,
 ) -> Result<Vec<FHIRRequest>, OperationOutcomeError> {
-    let entries = bundle.entry.unwrap_or_default();
+    // The operation's parameters are R4's until operations are generated for
+    // each release.
+    let entries = haste_fhir_model::Bundle::from(bundle)
+        .entry
+        .unwrap_or_default();
     if entries.is_empty() {
         return Err(OperationOutcomeError::fatal(
             IssueType::invalid(),
@@ -536,7 +540,6 @@ async fn requests_of<B: Backend>(
                 .request
                 .as_ref()
                 .and_then(|request| placeholder(release, request))
-                .and_then(|resource| resource.into_r4().ok())
                 .map(Box::new);
         }
         requests.push(bundle_entry_to_fhir_request(entry, &context.ctx).await?);

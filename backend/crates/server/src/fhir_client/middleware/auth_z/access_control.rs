@@ -17,8 +17,8 @@ use haste_fhir_client::{
     FHIRClient,
     request::{FHIRReadRequest, FHIRRequest, SearchRequest},
 };
-use haste_fhir_model::r4::generated::resources::{AccessPolicyV3RuleObligation, BundleEntry};
 use haste_fhir_model::{AnyResourceType, Resource};
+use haste_fhir_model::{BundleEntry, r4::generated::resources::AccessPolicyV3RuleObligation};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_search::{AllOf, AnyOf, Rows};
 use haste_jwt::{ProjectId, TenantId, UserRole, VersionId};
@@ -155,19 +155,15 @@ async fn filter_unauthorized_includes<
 ) -> Vec<BundleEntry> {
     let mut kept = Vec::with_capacity(entries.len());
 
-    for mut entry in entries {
+    for entry in entries {
         if is_search_match(&entry) {
             kept.push(entry);
             continue;
         }
-        let Some(resource) = entry.resource.take() else {
+        let Some(resource) = entry.resource.as_deref() else {
             continue;
         };
-        // The policies read the any-release resource: the entry's is moved
-        // into one, and back when the entry is kept.
-        let resource = Resource::R4(*resource);
-        if resource_is_readable(&resource, auth, policies).await {
-            entry.resource = resource.into_r4().ok().map(Box::new);
+        if resource_is_readable(resource, auth, policies).await {
             kept.push(entry);
         }
     }
@@ -421,6 +417,7 @@ mod tests {
     use haste_fhir_model::r4::generated::resources as r4;
     use haste_fhir_model::{AnyResourceType, terminology::IssueType};
     use haste_fhir_model::{
+        Bundle,
         r4::generated::{
             resources::{
                 AccessPolicyV2, AccessPolicyV2Attribute, AccessPolicyV2AttributeOperation,
@@ -428,7 +425,7 @@ mod tests {
                 AccessPolicyV2RuleTargetExpression, AccessPolicyV3, AccessPolicyV3Attribute,
                 AccessPolicyV3AttributeOperation, AccessPolicyV3Manifest,
                 AccessPolicyV3ManifestAttribute, AccessPolicyV3Rule, AccessPolicyV3RuleCondition,
-                AccessPolicyV3RuleTarget, Bundle, BundleEntrySearch, CapabilityStatement, CareTeam,
+                AccessPolicyV3RuleTarget, BundleEntrySearch, CapabilityStatement, CareTeam,
                 Encounter, Observation, Parameters, Patient, Practitioner,
             },
             types::{CodeableConcept, FHIRBoolean, FHIRCode, FHIRId, FHIRString, Reference},
@@ -525,7 +522,7 @@ mod tests {
                 .into_iter()
                 .flatten()
                 .map(|resource| BundleEntry {
-                    resource: resource.clone().into_r4().ok().map(Box::new),
+                    resource: Some(Box::new(resource.clone())),
                     search: Some(BundleEntrySearch {
                         mode: Some(SearchEntryMode::match_()),
                         ..Default::default()
@@ -902,10 +899,7 @@ mod tests {
         let policies = v2_only(compartment_policy());
 
         let match_entry = BundleEntry {
-            resource: observation("match-obs", "irrelevant")
-                .into_r4()
-                .ok()
-                .map(Box::new),
+            resource: Some(Box::new(observation("match-obs", "irrelevant"))),
             search: Some(BundleEntrySearch {
                 mode: Some(SearchEntryMode::match_()),
                 ..Default::default()
@@ -913,10 +907,7 @@ mod tests {
             ..Default::default()
         };
         let authorized_include = BundleEntry {
-            resource: observation("auth-obs", "auth-patient")
-                .into_r4()
-                .ok()
-                .map(Box::new),
+            resource: Some(Box::new(observation("auth-obs", "auth-patient"))),
             search: Some(BundleEntrySearch {
                 mode: Some(SearchEntryMode::include()),
                 ..Default::default()
@@ -924,10 +915,7 @@ mod tests {
             ..Default::default()
         };
         let denied_include = BundleEntry {
-            resource: observation("other-obs", "other-patient")
-                .into_r4()
-                .ok()
-                .map(Box::new),
+            resource: Some(Box::new(observation("other-obs", "other-patient"))),
             search: Some(BundleEntrySearch {
                 mode: Some(SearchEntryMode::include()),
                 ..Default::default()

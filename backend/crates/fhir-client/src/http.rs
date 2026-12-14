@@ -17,9 +17,9 @@ use crate::{
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use derivative::Derivative;
 use haste_fhir_model::r4::generated::resources::{
-    Bundle, CapabilityStatement, OperationOutcome, Parameters,
+    CapabilityStatement, OperationOutcome, Parameters,
 };
-use haste_fhir_model::{AnyResourceType, FHIRRelease, Resource, terminology::IssueType};
+use haste_fhir_model::{AnyResourceType, Bundle, FHIRRelease, Resource, terminology::IssueType};
 use haste_fhir_operation_error::{OperationOutcomeError, derive::OperationOutcomeError};
 use haste_jwt::VersionId;
 pub use http::{HeaderMap, HeaderName, HeaderValue, Method, StatusCode, header};
@@ -743,24 +743,32 @@ fn build_response(
         FHIRResponseRequest::Read => build_read_response(release, body),
         FHIRResponseRequest::Create => build_create_response(release, body),
         FHIRResponseRequest::Patch => build_patch_response(release, body),
-        FHIRResponseRequest::Transaction => build_transaction_response(body),
+        FHIRResponseRequest::Transaction => build_transaction_response(release, body),
         FHIRResponseRequest::VersionRead => build_version_read_response(release, body),
         FHIRResponseRequest::Update(request) => {
             build_update_response(release, request, status, body)
         }
         FHIRResponseRequest::Delete(request) => build_delete_response(release, request, body),
         FHIRResponseRequest::Capabilities => build_capabilities_response(body),
-        FHIRResponseRequest::Search(request) => build_search_response(request, body),
-        FHIRResponseRequest::History(request) => build_history_response(request, body),
+        FHIRResponseRequest::Search(request) => build_search_response(release, request, body),
+        FHIRResponseRequest::History(request) => build_history_response(release, request, body),
         FHIRResponseRequest::Invocation(request) => {
             build_invocation_response(release, request, body)
         }
-        FHIRResponseRequest::Batch => build_batch_response(body),
+        FHIRResponseRequest::Batch => build_batch_response(release, body),
     }
 }
 
 fn deserialize<T: serde::de::DeserializeOwned>(body: &[u8]) -> Result<T, OperationOutcomeError> {
     serde_json::from_slice(body)
+        .map_err(FHIRHTTPError::from)
+        .map_err(Into::into)
+}
+
+/// Reads `body` as a `Bundle` of the release the API serves.
+fn deserialize_bundle(release: FHIRRelease, body: &[u8]) -> Result<Bundle, OperationOutcomeError> {
+    release
+        .parse_as(body)
         .map_err(FHIRHTTPError::from)
         .map_err(Into::into)
 }
@@ -803,17 +811,23 @@ fn build_patch_response(
     }))
 }
 
-fn build_transaction_response(body: &[u8]) -> Result<FHIRResponse, OperationOutcomeError> {
+fn build_transaction_response(
+    release: FHIRRelease,
+    body: &[u8],
+) -> Result<FHIRResponse, OperationOutcomeError> {
     Ok(FHIRResponse::Transaction(
         request::FHIRTransactionResponse {
-            resource: deserialize(body)?,
+            resource: deserialize_bundle(release, body)?,
         },
     ))
 }
 
-fn build_batch_response(body: &[u8]) -> Result<FHIRResponse, OperationOutcomeError> {
+fn build_batch_response(
+    release: FHIRRelease,
+    body: &[u8],
+) -> Result<FHIRResponse, OperationOutcomeError> {
     Ok(FHIRResponse::Batch(FHIRBatchResponse {
-        resource: deserialize(body)?,
+        resource: deserialize_bundle(release, body)?,
     }))
 }
 
@@ -853,10 +867,11 @@ fn build_capabilities_response(body: &[u8]) -> Result<FHIRResponse, OperationOut
 }
 
 fn build_search_response(
+    release: FHIRRelease,
     request: &SearchRequest,
     body: &[u8],
 ) -> Result<FHIRResponse, OperationOutcomeError> {
-    let bundle = deserialize(body)?;
+    let bundle = deserialize_bundle(release, body)?;
 
     match request {
         SearchRequest::Type(_) => Ok(FHIRResponse::Search(SearchResponse::Type(
@@ -891,10 +906,11 @@ fn build_delete_response(
 }
 
 fn build_history_response(
+    release: FHIRRelease,
     request: &HistoryRequest,
     body: &[u8],
 ) -> Result<FHIRResponse, OperationOutcomeError> {
-    let bundle = deserialize(body)?;
+    let bundle = deserialize_bundle(release, body)?;
 
     match request {
         HistoryRequest::Instance(_) => Ok(FHIRResponse::History(HistoryResponse::Instance(

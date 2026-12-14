@@ -15,7 +15,7 @@ use haste_fhir_serialization_json::{derive::FHIRSerdeSerialize, errors::Deserial
 use haste_reflect::{MetaValue, derive::Reflect};
 use serde::{
     Deserialize, Deserializer,
-    de::{DeserializeSeed, Error},
+    de::{DeserializeOwned, DeserializeSeed, Error},
 };
 
 use crate::r4::generated::resources as r4;
@@ -25,8 +25,10 @@ use crate::shared::generated::{FHIRRelease, resources::AnyResourceType};
 /// resource.
 ///
 /// Requests, storage and search carry it. It serializes and reflects as the
-/// resource it holds. It is not read from JSON on its own, since the JSON
-/// does not say its release: [`FHIRRelease::parse`] reads it.
+/// resource it holds. The JSON does not say its release, so it is read
+/// through a release: [`FHIRRelease::parse`], or inside what a release reads
+/// (a [`Bundle`](crate::Bundle) entry), as the release being read. Read
+/// anywhere else it is refused.
 ///
 /// R4 is the one release with a model, so it is the one variant for now.
 /// Code outside this module takes a release's resource out with
@@ -56,6 +58,14 @@ impl Resource {
         match self {
             Resource::R4(resource) => resource.resource_type().into(),
         }
+    }
+
+    /// Whether the resource is empty, which a resource never is: it has a
+    /// type. Read by what holds a resource, as of any element.
+    #[inline]
+    #[must_use]
+    pub fn empty(&self) -> bool {
+        false
     }
 
     /// The resource's id.
@@ -182,6 +192,48 @@ impl<'de> DeserializeSeed<'de> for FHIRRelease {
             FHIRRelease::R4 => r4::Resource::deserialize(deserializer).map(Resource::R4),
             FHIRRelease::R5 => Err(D::Error::custom("the model has no R5 resources")),
         }
+    }
+}
+
+/// A resource read inside something a release reads, such as a
+/// [`Bundle`](crate::Bundle) entry, is of that release. Read with no release
+/// entered, it is refused: the JSON does not say which release it is of.
+impl<'de> Deserialize<'de> for Resource {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        match FHIRRelease::current() {
+            Some(release) => DeserializeSeed::deserialize(release, deserializer),
+            None => Err(D::Error::custom(
+                "a resource is read as a FHIR release, and none is being read",
+            )),
+        }
+    }
+}
+
+impl FHIRRelease {
+    /// Reads `json` as a `T` of this release: something that holds
+    /// resources but has no release of its own, such as a
+    /// [`Bundle`](crate::Bundle). Its resources, and the values an extension
+    /// of it holds, are this release's.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if `json` is not a valid `T` of the release.
+    pub fn parse_as<T: DeserializeOwned>(self, json: &[u8]) -> Result<T, serde_json::Error> {
+        let _release = self.enter();
+        serde_json::from_slice(json)
+    }
+
+    /// [`FHIRRelease::parse_as`] of JSON already parsed into a value.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if `value` is not a valid `T` of the release.
+    pub fn parse_value_as<T: DeserializeOwned>(
+        self,
+        value: serde_json::Value,
+    ) -> Result<T, serde_json::Error> {
+        let _release = self.enter();
+        serde_json::from_value(value)
     }
 }
 

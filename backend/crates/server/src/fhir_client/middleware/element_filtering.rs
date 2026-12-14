@@ -7,12 +7,11 @@ use haste_fhir_client::{
     request::{FHIRRequest, FHIRResponse, SearchRequest, SearchResponse},
     url::{ParsedParameter, ParsedParameters},
 };
-use haste_fhir_model::r4::generated::resources as r4;
-use haste_fhir_model::r4::generated::{
-    resources::Bundle,
-    types::{Coding, FHIRUri, Meta, Narrative},
-};
 use haste_fhir_model::terminology::IssueType;
+use haste_fhir_model::{
+    Bundle, Resource,
+    r4::generated::types::{Coding, FHIRUri, Meta, Narrative},
+};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_reflect::MetaValue;
 use std::sync::Arc;
@@ -148,7 +147,7 @@ const SUBSETTED_SYSTEM: &str = "http://terminology.hl7.org/CodeSystem/v3-Observa
 const SUBSETTED_CODE: &str = "SUBSETTED";
 
 /// Marks a resource as partial with `meta.tag` `SUBSETTED`.
-fn tag_subsetted(resource: &mut r4::Resource) {
+fn tag_subsetted(resource: &mut Resource) {
     let Some(meta) = resource.get_field_mut("meta") else {
         return;
     };
@@ -167,7 +166,7 @@ fn tag_subsetted(resource: &mut r4::Resource) {
 
 /// `_summary=data`: everything except `text`. Resources without one (Bundle,
 /// Binary, Parameters) pass through.
-fn omit_text(mut resource: r4::Resource) -> r4::Resource {
+fn omit_text(mut resource: Resource) -> Resource {
     if let Some(text) = resource.get_field_mut("text") {
         let text: &mut dyn std::any::Any = text;
         if let Some(text) = text.downcast_mut::<Option<Box<Narrative>>>() {

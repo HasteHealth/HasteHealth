@@ -21,10 +21,8 @@ use haste_fhir_client::{
 use haste_fhir_model::r4::generated::resources as r4;
 use haste_fhir_model::{AnyResourceType, FHIRRelease, Resource, terminology::IssueType};
 use haste_fhir_model::{
-    r4::generated::{
-        resources::{Bundle, BundleEntry, BundleEntryResponse},
-        types::{FHIRString, FHIRUri, Reference},
-    },
+    Bundle, BundleEntry, BundleEntryResponse,
+    r4::generated::types::{FHIRString, FHIRUri, Reference},
     terminology::BundleType,
 };
 use haste_fhir_operation_error::OperationOutcomeError;
@@ -34,50 +32,60 @@ use petgraph::graph::{DiGraph, NodeIndex};
 use petgraph::{algo::toposort, visit::EdgeRef};
 use std::{collections::HashMap, ptr::NonNull, str::FromStr, sync::Arc};
 
-/// The entry that holds a response's resource. The bundle is R4's, so a
-/// resource of another release has no place in it: its entry is the error.
-/// An error's outcome as the R4 resource an entry of a bundle holds.
-fn entry_outcome(error: &OperationOutcomeError) -> Box<r4::Resource> {
-    Box::new(r4::Resource::OperationOutcome(r4::OperationOutcome {
-        issue: error.outcome().issue.clone(),
-        ..Default::default()
-    }))
-}
-
-fn resource_entry(resource: Resource) -> BundleEntry {
-    match resource.into_r4() {
-        Ok(resource) => BundleEntry {
-            resource: Some(Box::new(resource)),
+/// The entry of a request that failed: `error`'s outcome, as the release's
+/// resource.
+fn error_entry(release: FHIRRelease, error: &OperationOutcomeError) -> BundleEntry {
+    BundleEntry {
+        response: Some(BundleEntryResponse {
+            outcome: release.outcome(error.outcome().issue.clone()).map(Box::new),
             ..Default::default()
-        },
-        Err(resource) => convert_bundle_entry(Err(OperationOutcomeError::error(
-            IssueType::not_supported(),
-            format!(
-                "A {} of FHIR {} cannot be returned in this bundle.",
-                resource.resource_type().as_ref(),
-                resource.release().name()
-            ),
-        ))),
+        }),
+        ..Default::default()
     }
 }
 
-fn convert_bundle_entry(fhir_response: Result<FHIRResponse, OperationOutcomeError>) -> BundleEntry {
+/// The entry that holds a response's resource.
+fn resource_entry(resource: Resource) -> BundleEntry {
+    BundleEntry {
+        resource: Some(Box::new(resource)),
+        ..Default::default()
+    }
+}
+
+/// The entry that holds a response's Bundle, as the release's Bundle resource.
+fn bundle_entry(release: FHIRRelease, bundle: Bundle) -> BundleEntry {
+    match release.bundle(bundle) {
+        Some(bundle) => resource_entry(bundle),
+        None => error_entry(
+            release,
+            &OperationOutcomeError::error(
+                IssueType::not_supported(),
+                format!(
+                    "A Bundle cannot be returned in a bundle of FHIR {}.",
+                    release.name()
+                ),
+            ),
+        ),
+    }
+}
+
+fn convert_bundle_entry(
+    release: FHIRRelease,
+    fhir_response: Result<FHIRResponse, OperationOutcomeError>,
+) -> BundleEntry {
     match fhir_response {
         Ok(FHIRResponse::Create(res)) => resource_entry(res.resource),
         Ok(FHIRResponse::Read(res)) => {
             if let Some(resource) = res.resource {
                 resource_entry(resource)
             } else {
-                BundleEntry {
-                    response: Some(BundleEntryResponse {
-                        outcome: Some(entry_outcome(&OperationOutcomeError::error(
-                            IssueType::not_found(),
-                            "Resource not found".to_string(),
-                        ))),
-                        ..Default::default()
-                    }),
-                    ..Default::default()
-                }
+                error_entry(
+                    release,
+                    &OperationOutcomeError::error(
+                        IssueType::not_found(),
+                        "Resource not found".to_string(),
+                    ),
+                )
             }
         }
         Ok(FHIRResponse::Update(res)) => resource_entry(res.resource),
@@ -87,39 +95,21 @@ fn convert_bundle_entry(fhir_response: Result<FHIRResponse, OperationOutcomeErro
             ..Default::default()
         },
         Ok(FHIRResponse::History(res)) => match res {
-            HistoryResponse::Instance(res) => BundleEntry {
-                resource: Some(Box::new(r4::Resource::Bundle(res.bundle))),
-                ..Default::default()
-            },
-            HistoryResponse::Type(res) => BundleEntry {
-                resource: Some(Box::new(r4::Resource::Bundle(res.bundle))),
-                ..Default::default()
-            },
-            HistoryResponse::System(res) => BundleEntry {
-                resource: Some(Box::new(r4::Resource::Bundle(res.bundle))),
-                ..Default::default()
-            },
+            HistoryResponse::Instance(res) => bundle_entry(release, res.bundle),
+            HistoryResponse::Type(res) => bundle_entry(release, res.bundle),
+            HistoryResponse::System(res) => bundle_entry(release, res.bundle),
         },
 
         Ok(FHIRResponse::Search(res)) => match res {
-            SearchResponse::Type(res) => BundleEntry {
-                resource: Some(Box::new(r4::Resource::Bundle(res.bundle))),
-                ..Default::default()
-            },
-            SearchResponse::System(res) => BundleEntry {
-                resource: Some(Box::new(r4::Resource::Bundle(res.bundle))),
-                ..Default::default()
-            },
+            SearchResponse::Type(res) => bundle_entry(release, res.bundle),
+            SearchResponse::System(res) => bundle_entry(release, res.bundle),
         },
 
         Ok(FHIRResponse::Patch(res)) => resource_entry(res.resource),
 
-        Ok(FHIRResponse::Capabilities(res)) => BundleEntry {
-            resource: Some(Box::new(r4::Resource::CapabilityStatement(
-                res.capabilities,
-            ))),
-            ..Default::default()
-        },
+        Ok(FHIRResponse::Capabilities(res)) => {
+            resource_entry(r4::Resource::CapabilityStatement(res.capabilities).into())
+        }
 
         Ok(FHIRResponse::Invoke(res)) => match res {
             InvokeResponse::Instance(res) => resource_entry(res.resource),
@@ -127,14 +117,8 @@ fn convert_bundle_entry(fhir_response: Result<FHIRResponse, OperationOutcomeErro
             InvokeResponse::System(res) => resource_entry(res.resource),
         },
 
-        Ok(FHIRResponse::Batch(res)) => BundleEntry {
-            resource: Some(Box::new(r4::Resource::Bundle(res.resource))),
-            ..Default::default()
-        },
-        Ok(FHIRResponse::Transaction(res)) => BundleEntry {
-            resource: Some(Box::new(r4::Resource::Bundle(res.resource))),
-            ..Default::default()
-        },
+        Ok(FHIRResponse::Batch(res)) => bundle_entry(release, res.resource),
+        Ok(FHIRResponse::Transaction(res)) => bundle_entry(release, res.resource),
         // An entry queued as an asynchronous job: no resource yet, only the
         // status URL to poll, as the entry's `location`.
         Ok(FHIRResponse::Accepted(res)) => BundleEntry {
@@ -145,13 +129,7 @@ fn convert_bundle_entry(fhir_response: Result<FHIRResponse, OperationOutcomeErro
             }),
             ..Default::default()
         },
-        Err(operation_error) => BundleEntry {
-            response: Some(BundleEntryResponse {
-                outcome: Some(entry_outcome(&operation_error)),
-                ..Default::default()
-            }),
-            ..Default::default()
-        },
+        Err(operation_error) => error_entry(release, &operation_error),
     }
 }
 
@@ -175,7 +153,7 @@ pub async fn bundle_entry_to_fhir_request<B: Backend>(
             method,
             path.to_string(),
             if let Some(body) = entry.resource {
-                fhir_http::HTTPBody::Resource(Resource::R4(*body))
+                fhir_http::HTTPBody::Resource(*body)
             } else {
                 fhir_http::HTTPBody::Bytes(axum::body::Bytes::new())
             },
@@ -201,7 +179,10 @@ pub async fn process_batch_bundle<Client: Backend>(
         let fhir_request = bundle_entry_to_fhir_request(e, &ctx).await?;
 
         let fhir_response = fhir_client.request(ctx.clone(), fhir_request).await;
-        bundle_response_entries.push(convert_bundle_entry(fhir_response));
+        bundle_response_entries.push(convert_bundle_entry(
+            ctx.fhir_version.release(),
+            fhir_response,
+        ));
     }
 
     Ok(Bundle {
@@ -719,7 +700,10 @@ pub async fn process_transaction_bundle<Client: Backend>(
             }
         }
 
-        response_entries.push(convert_bundle_entry(Ok(fhir_response)));
+        response_entries.push(convert_bundle_entry(
+            ctx.fhir_version.release(),
+            Ok(fhir_response),
+        ));
     }
 
     into_request_order(&mut response_entries, order)?;
@@ -751,7 +735,7 @@ mod tests {
     #[test]
     fn for_each_reference_finds_direct_and_nested_references() {
         let mut entry = BundleEntry {
-            resource: Some(Box::new(r4::Resource::Patient(Patient {
+            resource: Some(Box::new(Resource::from(r4::Resource::Patient(Patient {
                 generalPractitioner: Some(vec![Reference {
                     reference: Some(Box::new(FHIRString {
                         value: Some("Practitioner/123".to_string()),
@@ -770,7 +754,7 @@ mod tests {
                     ..Default::default()
                 }]),
                 ..Default::default()
-            }))),
+            })))),
             ..Default::default()
         };
 
@@ -812,10 +796,10 @@ mod tests {
     /// An entry for a Patient managed by `organization`.
     fn managed_patient_entry(organization: Reference) -> BundleEntry {
         BundleEntry {
-            resource: Some(Box::new(r4::Resource::Patient(Patient {
+            resource: Some(Box::new(Resource::from(r4::Resource::Patient(Patient {
                 managingOrganization: Some(Box::new(organization)),
                 ..Default::default()
-            }))),
+            })))),
             ..Default::default()
         }
     }
@@ -824,7 +808,9 @@ mod tests {
     /// the reference its string element holds in an extension, if it still
     /// holds one.
     fn managing_organization(entry: &BundleEntry) -> (Option<String>, Option<String>) {
-        let Some(r4::Resource::Patient(patient)) = entry.resource.as_deref() else {
+        let Some(r4::Resource::Patient(patient)) =
+            entry.resource.as_deref().and_then(Resource::as_r4)
+        else {
             panic!("the entry holds a Patient");
         };
         let element = patient
@@ -971,16 +957,16 @@ mod tests {
     fn patient_entry(full_url: Option<&str>, practitioners: &[&str]) -> BundleEntry {
         BundleEntry {
             fullUrl: full_url.map(|url| Box::new(FHIRUri::from(url.to_string()))),
-            resource: Some(Box::new(r4::Resource::Patient(Patient {
+            resource: Some(Box::new(Resource::from(r4::Resource::Patient(Patient {
                 generalPractitioner: Some(practitioners.iter().map(|p| reference(p)).collect()),
                 ..Default::default()
-            }))),
+            })))),
             ..Default::default()
         }
     }
 
     fn general_practitioners(entry: &BundleEntry) -> Vec<String> {
-        match entry.resource.as_deref() {
+        match entry.resource.as_deref().and_then(Resource::as_r4) {
             Some(r4::Resource::Patient(patient)) => patient
                 .generalPractitioner
                 .iter()
@@ -1167,7 +1153,7 @@ mod tests {
     #[test]
     fn for_each_reference_finds_nothing_when_no_references_present() {
         let mut entry = BundleEntry {
-            resource: Some(Box::new(r4::Resource::Patient(Patient::default()))),
+            resource: Some(Box::new(r4::Resource::Patient(Patient::default()).into())),
             ..Default::default()
         };
 

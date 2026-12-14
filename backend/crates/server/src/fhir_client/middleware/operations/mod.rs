@@ -115,10 +115,12 @@ async fn find_custom_operation<B: Backend>(
         .as_deref()
         .unwrap_or_default()
         .iter()
-        .filter_map(|entry| match entry.resource.as_deref() {
-            Some(r4::Resource::OperationDefinition(definition)) => Some(definition),
-            _ => None,
-        })
+        .filter_map(
+            |entry| match entry.resource.as_deref().and_then(Resource::as_r4) {
+                Some(r4::Resource::OperationDefinition(definition)) => Some(definition),
+                _ => None,
+            },
+        )
         .find(|definition| defines(definition, request))
         .cloned())
 }

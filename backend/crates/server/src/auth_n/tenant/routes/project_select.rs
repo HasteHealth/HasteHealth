@@ -50,8 +50,8 @@ pub async fn project_get<
         .unwrap_or(vec![])
         .into_iter()
         .filter_map(|e| e.resource)
-        .filter_map(|r| match *r {
-            r4::Resource::Project(project) => Some(project),
+        .filter_map(|r| match r.into_r4() {
+            Ok(r4::Resource::Project(project)) => Some(project),
             _ => None,
         })
         .collect::<Vec<_>>();

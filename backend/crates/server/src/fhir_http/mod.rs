@@ -11,9 +11,12 @@ use haste_fhir_client::request::{
 };
 use haste_fhir_client::url::{ParseError, ParsedParameters};
 use haste_fhir_model::r4::generated::resources as r4;
-use haste_fhir_model::r4::generated::resources::{Bundle, Parameters, ResourceTypeError};
 use haste_fhir_model::terminology::BundleType;
 use haste_fhir_model::{AnyResourceType, Resource};
+use haste_fhir_model::{
+    Bundle,
+    r4::generated::resources::{Parameters, ResourceTypeError},
+};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_operation_error::derive::OperationOutcomeError;
 use haste_fhir_serialization_json::errors::DeserializeError;
@@ -151,16 +154,16 @@ fn get_search_parameters_body(
     Ok(ParsedParameters::try_from(pairs.as_slice())?)
 }
 
-fn get_bundle(req: HTTPRequest) -> Result<Bundle, FHIRRequestParsingError> {
+/// The Bundle a request sends, of the project's release.
+fn get_bundle(
+    fhir_version: &SupportedFHIRVersions,
+    req: HTTPRequest,
+) -> Result<Bundle, FHIRRequestParsingError> {
     let bundle = match req.body {
         HTTPBody::Resource(resource) => {
-            if let Resource::R4(r4::Resource::Bundle(bundle)) = resource {
-                Ok(bundle)
-            } else {
-                return Err(FHIRRequestParsingError::InvalidBody);
-            }
+            return Bundle::try_from(resource).map_err(|_| FHIRRequestParsingError::InvalidBody);
         }
-        HTTPBody::Bytes(body) => serde_json::from_slice::<Bundle>(&body),
+        HTTPBody::Bytes(body) => fhir_version.release().parse_as::<Bundle>(&body),
     }?;
     Ok(bundle)
 }
@@ -253,12 +256,12 @@ search-system	      ?	                                  GET	N/A	N/A	N/A	N/A
 delete-conditional  ?                                   DELETE N/A N/A N/A O: If-Match
 */
 fn parse_request_1_empty(
-    _fhir_version: &SupportedFHIRVersions,
+    fhir_version: &SupportedFHIRVersions,
     req: HTTPRequest,
 ) -> Result<FHIRRequest, FHIRRequestParsingError> {
     match req.method {
         Method::POST => {
-            let bundle = get_bundle(req)?;
+            let bundle = get_bundle(fhir_version, req)?;
 
             match &bundle.type_ {
                 b if b == &BundleType::transaction() => {

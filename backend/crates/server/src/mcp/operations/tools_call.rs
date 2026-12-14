@@ -16,8 +16,8 @@ use crate::{
     },
 };
 use haste_fhir_client::{FHIRClient, url::ParsedParameters};
-use haste_fhir_model::r4::generated::resources::{Bundle, OperationOutcome};
 use haste_fhir_model::{AnyResourceType, FHIRRelease, Resource, terminology::IssueType};
+use haste_fhir_model::{Bundle, r4::generated::resources::OperationOutcome};
 use haste_fhir_operation_error::OperationOutcomeError;
 use json_patch::Patch;
 use serde::de::DeserializeSeed;
@@ -717,7 +717,12 @@ async fn call_tool<Client: FHIRClient<Arc<ServerCTX<Client>>, OperationOutcomeEr
                 serde_json::json!({"bundle": {"resourceType": "Bundle", "type": "transaction", "entry": [{"request": {"method": "POST", "url": "Patient"}, "resource": {"resourceType": "Patient"}}]}}),
             )?;
 
-            let bundle: Bundle = serde_json::from_value(args.bundle).map_err(|e| MCPError {
+            // Its resources are of the project's release.
+            let bundle: Bundle = ctx
+                .fhir_version
+                .release()
+                .parse_value_as(args.bundle)
+                .map_err(|e| MCPError {
                 id: request.id.clone(),
                 jsonrpc: "2.0".to_string(),
                 error: MCPErrorDetail {
@@ -744,19 +749,24 @@ async fn call_tool<Client: FHIRClient<Arc<ServerCTX<Client>>, OperationOutcomeEr
                 serde_json::json!({"bundle": {"resourceType": "Bundle", "type": "batch", "entry": [{"request": {"method": "GET", "url": "Patient/123"}}]}}),
             )?;
 
-            let bundle: Bundle = serde_json::from_value(args.bundle).map_err(|e| MCPError {
-                id: request.id.clone(),
-                jsonrpc: "2.0".to_string(),
-                error: MCPErrorDetail {
-                    code: 400,
-                    message: format!(
-                        "Invalid 'bundle': {e}. Expected a FHIR Bundle of type 'batch' whose \
+            // Its resources are of the project's release.
+            let bundle: Bundle = ctx
+                .fhir_version
+                .release()
+                .parse_value_as(args.bundle)
+                .map_err(|e| MCPError {
+                    id: request.id.clone(),
+                    jsonrpc: "2.0".to_string(),
+                    error: MCPErrorDetail {
+                        code: 400,
+                        message: format!(
+                            "Invalid 'bundle': {e}. Expected a FHIR Bundle of type 'batch' whose \
                          entries each carry request.method and request.url, plus a resource for \
                          POST and PUT"
-                    ),
-                    data: None,
-                },
-            })?;
+                        ),
+                        data: None,
+                    },
+                })?;
 
             let result = ctx.client.batch(ctx.clone(), bundle).await?;
 

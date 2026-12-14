@@ -22,10 +22,8 @@ use axum::{
 use axum_extra::{extract::Cached, routing::TypedPath};
 use haste_fhir_client::FHIRClient;
 use haste_fhir_model::{
-    r4::generated::{
-        resources::{Bundle, BundleEntry, BundleEntryRequest},
-        types::FHIRUri,
-    },
+    Bundle, BundleEntry,
+    r4::generated::{resources::BundleEntryRequest, types::FHIRUri},
     terminology::HttpVerb,
 };
 use haste_fhir_operation_error::OperationOutcomeError;
@@ -133,10 +131,10 @@ async fn resolve_identity_providers<
                 .unwrap_or_default()
                 .into_iter()
                 .filter_map(|entry| entry.resource)
-                .filter_map(|res| match *res {
-                    haste_fhir_model::r4::generated::resources::Resource::IdentityProvider(idp) => {
-                        Some(idp)
-                    }
+                .filter_map(|res| match res.into_r4() {
+                    Ok(haste_fhir_model::r4::generated::resources::Resource::IdentityProvider(
+                        idp,
+                    )) => Some(idp),
                     _ => None,
                 })
                 .collect::<Vec<_>>(),

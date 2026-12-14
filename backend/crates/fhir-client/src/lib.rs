@@ -1,4 +1,5 @@
-use haste_fhir_model::r4::generated::resources::{Bundle, CapabilityStatement, Parameters};
+use haste_fhir_model::Bundle;
+use haste_fhir_model::r4::generated::resources::{CapabilityStatement, Parameters};
 use haste_fhir_model::{AnyResourceType, Resource};
 use haste_fhir_operation_error::OperationOutcomeError;
 use json_patch::Patch;
