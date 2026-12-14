@@ -793,7 +793,7 @@ fn generate_fhir_types(
         let whole = match ctx.target {
             GenerationTarget::WholeModel => true,
             GenerationTarget::SharedAcrossReleases(shared) if is_resource => {
-                shared.has_elements_of(sd)
+                shared.has_types_from(sd)
             }
             GenerationTarget::SharedAcrossReleases(shared) => shared.has(sd),
             GenerationTarget::OwnToRelease(shared) => !shared.has(sd),
@@ -807,10 +807,10 @@ fn generate_fhir_types(
             .into_iter()
             .filter(|(name, _)| match ctx.target {
                 GenerationTarget::SharedAcrossReleases(shared) => {
-                    !is_resource || shared.has_element(name)
+                    !is_resource || shared.has_type_from_resource(name)
                 }
                 GenerationTarget::OwnToRelease(shared) => {
-                    !(is_resource && shared.has_element(name))
+                    !(is_resource && shared.has_type_from_resource(name))
                 }
                 GenerationTarget::WholeModel => true,
             })
@@ -1067,7 +1067,7 @@ fn shared_resources(shared: &Shared) -> TokenStream {
     let releases = resource_type_releases(shared);
 
     // What the shared types generated from resources name.
-    let imports = shared.element_names().next().map(|_| {
+    let imports = shared.type_from_resource_names().next().map(|_| {
         quote! {
             use super::types::*;
             use super::terminology;
@@ -1288,8 +1288,10 @@ pub fn generate(
         GenerationTarget::OwnToRelease(shared) => {
             let module = shared_module();
             let any = format_ident!("{ANY_RESOURCE_TYPE}");
-            let elements = shared.element_names().map(|name| format_ident!("{name}"));
-            let elements = quote! { pub use #module::resources::{#(#elements),*}; };
+            let names = shared
+                .type_from_resource_names()
+                .map(|name| format_ident!("{name}"));
+            let reexports = quote! { pub use #module::resources::{#(#names),*}; };
             let definition = resource_type_definition(
                 &format_ident!("ResourceType"),
                 &generated.resource_types,
@@ -1307,7 +1309,7 @@ pub fn generate(
 
             quote! {
                 pub use #module::resources::{#any, FilterFieldsError, ResourceTypeError};
-                #elements
+                #reexports
                 #definition
                 #conversions
                 #resources
