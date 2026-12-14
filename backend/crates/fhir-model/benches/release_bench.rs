@@ -100,5 +100,32 @@ fn resource(c: &mut Criterion) {
     group.finish();
 }
 
-criterion_group!(benches, request, resource);
+/// Reading a code of a value set later releases added codes to: the code is
+/// found among every release's codes, then checked against the added ones.
+/// `IssueType` has 2 added codes, `IssueSeverity` 1 and `FHIRVersion` 35.
+fn codes(c: &mut Criterion) {
+    use haste_fhir_model::r4::generated::terminology::{BoundCode, FHIRVersion};
+
+    const OUTCOME: &str = r#"{"resourceType":"OperationOutcome","issue":[{"severity":"error","code":"not-found","diagnostics":"Patient/1 was not found."},{"severity":"warning","code":"business-rule","diagnostics":"The request was changed."},{"severity":"information","code":"informational","diagnostics":"Read from a replica."}]}"#;
+
+    let mut group = c.benchmark_group("codes");
+
+    group.bench_function("an outcome of 3 issues", |b| {
+        b.iter(|| serde_json::from_str::<r4::OperationOutcome>(black_box(OUTCOME)));
+    });
+    group.bench_function("a FHIR version", |b| {
+        b.iter(|| serde_json::from_str::<BoundCode<FHIRVersion>>(black_box(r#""4.0.1""#)));
+    });
+    group.bench_function("an issue type", |b| {
+        b.iter(|| {
+            serde_json::from_str::<BoundCode<haste_fhir_model::IssueType>>(black_box(
+                r#""not-found""#,
+            ))
+        });
+    });
+
+    group.finish();
+}
+
+criterion_group!(benches, request, resource, codes);
 criterion_main!(benches);

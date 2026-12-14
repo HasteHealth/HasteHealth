@@ -106,6 +106,41 @@ fn a_code_a_later_release_added_is_read_in_that_release_only() {
     assert_eq!(EventTiming::imd().added_in(), Some(FHIRRelease::R5));
 }
 
+/// A value set only a resource binds is shared too. `IssueType` gains
+/// `success` and `limited-filter` in R5.
+#[test]
+fn a_value_set_a_resource_binds_is_shared() {
+    use haste_fhir_model::IssueType;
+
+    assert_eq!(
+        TypeId::of::<IssueType>(),
+        TypeId::of::<shared::terminology::IssueType>()
+    );
+    assert_eq!(
+        TypeId::of::<r4::terminology::IssueType>(),
+        TypeId::of::<IssueType>()
+    );
+    assert_eq!(IssueType::success().added_in(), Some(FHIRRelease::R5));
+    assert_eq!(IssueType::not_found().added_in(), None);
+
+    let outcome = |code: &str| {
+        format!(
+            r#"{{"resourceType":"OperationOutcome","issue":[{{"severity":"error","code":"{code}"}}]}}"#
+        )
+    };
+    let read = |code: &str| serde_json::from_str::<r4::resources::OperationOutcome>(&outcome(code));
+
+    assert_eq!(
+        read("not-found").unwrap().issue[0].code,
+        IssueType::not_found()
+    );
+    let error = read("success").unwrap_err();
+    assert!(
+        error.to_string().contains("'success' is not a valid code"),
+        "{error}"
+    );
+}
+
 const DOSAGE: &str = r#"{"url":"http://example.org/dose","valueDosage":{"text":"one a day"}}"#;
 
 fn patient_with(extension: &str) -> String {
