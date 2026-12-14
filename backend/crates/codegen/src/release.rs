@@ -21,6 +21,9 @@
 //! [workspace.metadata.codegen.shared]
 //! releases = ["r4", "r5"]
 //! output = "crates/fhir-model/src/shared/generated"
+//! # Definitions that belong to no release: generating fails unless each
+//! # comes out shared.
+//! must_be_shared = ["../artifacts/haste/.../structure_definition"]
 //! ```
 
 use std::collections::BTreeMap;
@@ -79,6 +82,12 @@ pub struct SharedTypes {
     /// for `shared-types.json`, which lists what is shared and why the rest is
     /// not.
     pub output: PathBuf,
+    /// Files or directories of `StructureDefinition`s that belong to no
+    /// release, such as Haste Health's own resources. Generating fails unless
+    /// every release defines each one the same way from shared types, so an
+    /// edit cannot tie one of them to a release unnoticed.
+    #[serde(default)]
+    pub must_be_shared: Vec<PathBuf>,
 }
 
 /// One FHIR release. A generator with no section is not run for the release.
@@ -232,6 +241,11 @@ impl Manifest {
                 if shared.output.is_relative() {
                     shared.output = directory.join(&shared.output);
                 }
+                for input in &mut shared.must_be_shared {
+                    if input.is_relative() {
+                        *input = directory.join(&*input);
+                    }
+                }
 
                 Ok::<_, String>(shared)
             })
@@ -330,7 +344,10 @@ impl Manifest {
                     })
                     .collect();
 
-                Shared::compare(&releases).map(|shared| (config, shared))
+                let shared = Shared::compare(&releases)?;
+                shared.require(&Definitions::load(&config.must_be_shared)?.of_type()?)?;
+
+                Ok::<_, String>((config, shared))
             })
             .transpose()?;
 

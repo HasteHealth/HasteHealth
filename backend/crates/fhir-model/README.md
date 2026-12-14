@@ -60,11 +60,11 @@ The last six are the same in every FHIR version. The four hand-written ones are 
 
 ### Shared types
 
-`shared/generated/shared-types.json` lists the shared data types, value sets and types generated inside resources and, for every other one, what differs between versions. A data type, and a type generated inside a resource, keeps its `r4::generated` path either way; a shared data type is also `haste_fhir_model::types::<Type>`, which names no version. A value set is imported from `haste_fhir_model::terminology` when it is shared, and from `r4::generated::terminology` when it is not.
+`shared/generated/shared-types.json` lists the shared data types, value sets, resources and types generated inside resources and, for every other one, what differs between versions. A data type, and a type generated inside a resource, keeps its `r4::generated` path either way; a shared data type is also `haste_fhir_model::types::<Type>`, which names no version. A value set is imported from `haste_fhir_model::terminology` when it is shared, and from `r4::generated::terminology` when it is not.
 
 A value set is shared when every version gives it a bound code type of the same name and no version takes a code from it, whatever binds it: `IssueType`, which only `OperationOutcome` binds, is shared.
 
-No resource is shared, but the types generated inside one are, by the rule of a data type: a backbone element or the choice of a `value[x]` that every version defines the same way from shared types. `OperationOutcomeIssue` and `BundleEntryRequest` are shared; `BundleEntry` is not, because it holds a resource. They are in `shared::generated::resources`, next to `AnyResourceType`.
+The types generated from a resource are shared by the rule of a data type: a backbone element, the choice of a `value[x]` or the resource's own struct that every version defines the same way from shared types. `OperationOutcomeIssue` and `BundleEntryRequest` are shared; `BundleEntry` is not, because it holds a resource. They are in `shared::generated::resources`, next to `AnyResourceType`. A resource's own struct is shared when it holds no resource: Haste Health's own resources (`Membership`, `Project`, `AccessPolicyV3` and the rest) and `Binary`. A shared resource has no version of its own: a version's `Resource` and `ResourceType`, and `FHIRRelease`, read it as that version, and read directly as its struct it holds only what every version has unless the caller enters a version (`FHIRRelease::enter`).
 
 Two things about a shared type depend on the version of the resource it is in. A resource is parsed as its version (`shared::generated::Release`), and both are read by it:
 

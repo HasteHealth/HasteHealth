@@ -86,6 +86,11 @@ edition = "2024"
 [workspace.metadata.codegen.shared]
 releases = ["r4", "r5"]
 output = "crates/fhir-model/src/shared/generated"
+# Haste Health's own resources belong to no release: generating fails unless
+# every release defines each one the same way, from shared types.
+must_be_shared = [
+    "../artifacts/haste/hastehealth-core/definitions/haste-health/structure_definition",
+]
 
 [workspace.metadata.codegen.release.r4.types]
 inputs = [
