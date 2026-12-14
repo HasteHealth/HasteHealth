@@ -8,7 +8,7 @@
 
 use std::sync::LazyLock;
 
-use haste_fhir_model::r4::generated::{resources::Patient, types::FHIRBoolean};
+use haste_fhir_model::{r4::generated::resources::Patient, types::FHIRBoolean};
 use haste_reflect::MetaValue;
 use proptest::prelude::*;
 use proptest::test_runner::TestCaseError;
