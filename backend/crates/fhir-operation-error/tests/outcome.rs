@@ -58,6 +58,40 @@ fn an_outcome_is_written_as_a_releases_operation_outcome() {
     assert_eq!(read.issue[1].code, IssueType::value());
 }
 
+/// An issue's extensions go with it. A value its release defines its own way
+/// is written as that release writes it, wherever the extension is: on the
+/// issue, as a modifier, or on a primitive. Read back in that release, it is
+/// that release's value again.
+#[test]
+fn an_outcome_keeps_the_extensions_of_its_issues() {
+    const DOSAGE: &str = r#"{"url":"http://example.org/dose","valueDosage":{"text":"one a day"}}"#;
+    let json = format!(
+        r#"{{"extension":[{DOSAGE}],"modifierExtension":[{DOSAGE}],"severity":"error","code":"invalid","diagnostics":"d","_diagnostics":{{"extension":[{DOSAGE}]}}}}"#
+    );
+    let issue: OperationOutcomeIssue = {
+        let _r4 = FHIRRelease::R4.enter();
+        serde_json::from_str(&json).unwrap()
+    };
+
+    let error = OperationOutcomeError::new(None, vec![issue.clone()]);
+    let written = serde_json::to_string(error.outcome()).unwrap();
+
+    let r4 = r4::OperationOutcome {
+        issue: vec![issue],
+        ..Default::default()
+    };
+    assert_eq!(written, serde_json::to_string(&r4).unwrap());
+    assert_eq!(
+        written,
+        format!(r#"{{"resourceType":"OperationOutcome","issue":[{json}]}}"#)
+    );
+
+    let read = FHIRRelease::R4
+        .parse(AnyResourceType::OperationOutcome, written.as_bytes())
+        .unwrap();
+    assert_eq!(serde_json::to_string(&read).unwrap(), written);
+}
+
 #[test]
 fn an_outcome_is_reflected_as_an_operation_outcome() {
     let error = OperationOutcomeError::new(None, issues());
