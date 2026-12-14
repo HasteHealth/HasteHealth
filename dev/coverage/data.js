@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797218960631,
+  "lastUpdate": 1797219979641,
   "repoUrl": "https://github.com/HasteHealth/HasteHealth",
   "entries": {
     "Coverage": [
@@ -2970,6 +2970,36 @@ window.BENCHMARK_DATA = {
             "value": 50.9,
             "unit": "%",
             "extra": "41191 of 80890 lines"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "ralph@haste.health",
+            "name": "RP",
+            "username": "confused-moniker"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "4d05df2e584cab00919257e577037401862d72d7",
+          "message": "TestScript response fixtures are read as R4's resource again (#1691)",
+          "timestamp": "2026-12-13T21:34:30-06:00",
+          "tree_id": "1208a409a9b55d33abeb77aea5e8fb45f6e67976",
+          "url": "https://github.com/HasteHealth/HasteHealth/commit/4d05df2e584cab00919257e577037401862d72d7"
+        },
+        "date": 1797219978065,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "Unit test line coverage",
+            "value": 51,
+            "unit": "%",
+            "extra": "41248 of 80914 lines"
           }
         ]
       }
