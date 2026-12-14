@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use super::Part;
+use super::GenerationTarget;
 use super::shared::{self, Shared, shared_module};
 use crate::definitions::{ElementDefinition, ResourceTypes, StructureDefinition};
 use crate::documentation::{format_documentation, generate_doc_attributes};
@@ -25,7 +25,8 @@ pub(super) type NestedTypes = IndexMap<String, TokenStream>;
 struct Context<'a> {
     /// The module of the model the definition is of (`r4`).
     release: &'a str,
-    part: Part<'a>,
+    /// What this run of the generator writes.
+    target: GenerationTarget<'a>,
     /// Canonical of each value set generated as a bound code type, to that
     /// type's name.
     inlined_terminology: &'a HashMap<String, String>,
@@ -40,8 +41,10 @@ impl<'a> Context<'a> {
     /// Its values are the shared types, and one variant per release for the
     /// types that release defines its own way.
     fn extension_values(self, element: &ElementDefinition) -> Option<&'a Shared> {
-        match self.part {
-            Part::Shared(shared) if element.path.as_deref() == Some(EXTENSION_VALUE) => {
+        match self.target {
+            GenerationTarget::SharedAcrossReleases(shared)
+                if element.path.as_deref() == Some(EXTENSION_VALUE) =>
+            {
                 Some(shared)
             }
             _ => None,
@@ -60,13 +63,13 @@ impl<'a> Context<'a> {
     /// `#[fhir_release(...)]` for a resource of a release that shares types:
     /// what is parsed inside it is parsed as that release.
     fn resource_release(self) -> TokenStream {
-        match self.part {
-            Part::Release(_) => {
+        match self.target {
+            GenerationTarget::OwnToRelease(_) => {
                 let release = release_path(self.release);
 
                 quote! { #[fhir_release(#release)] }
             }
-            Part::Everything | Part::Shared(_) => quote! {},
+            GenerationTarget::WholeModel | GenerationTarget::SharedAcrossReleases(_) => quote! {},
         }
     }
 }
@@ -707,7 +710,7 @@ pub(super) fn generate_definition(
         sd,
         Context {
             release: "",
-            part: Part::Everything,
+            target: GenerationTarget::WholeModel,
             inlined_terminology,
             resource_types,
         },
@@ -762,11 +765,13 @@ fn generate_fhir_types(
 
         // A data type is shared whole. Of a resource, the types generated
         // inside it can be.
-        let whole = match ctx.part {
-            Part::Everything => true,
-            Part::Shared(shared) if is_resource => shared.has_elements_of(sd),
-            Part::Shared(shared) => shared.has(sd),
-            Part::Release(shared) => !shared.has(sd),
+        let whole = match ctx.target {
+            GenerationTarget::WholeModel => true,
+            GenerationTarget::SharedAcrossReleases(shared) if is_resource => {
+                shared.has_elements_of(sd)
+            }
+            GenerationTarget::SharedAcrossReleases(shared) => shared.has(sd),
+            GenerationTarget::OwnToRelease(shared) => !shared.has(sd),
         };
         if !whole {
             continue;
@@ -775,10 +780,14 @@ fn generate_fhir_types(
         let generated: TokenStream = generate_from_structure_definition(sd, ctx)?
             .0
             .into_iter()
-            .filter(|(name, _)| match ctx.part {
-                Part::Shared(shared) => !is_resource || shared.has_element(name),
-                Part::Release(shared) => !(is_resource && shared.has_element(name)),
-                Part::Everything => true,
+            .filter(|(name, _)| match ctx.target {
+                GenerationTarget::SharedAcrossReleases(shared) => {
+                    !is_resource || shared.has_element(name)
+                }
+                GenerationTarget::OwnToRelease(shared) => {
+                    !(is_resource && shared.has_element(name))
+                }
+                GenerationTarget::WholeModel => true,
             })
             .map(|(_, code)| code)
             .collect();
@@ -1180,22 +1189,23 @@ static PRIMITIVE_TYPES: &[&str] = &[
     "http://hl7.org/fhirpath/System.Time",
 ];
 
-/// Generates the resource and data type structs of `part` for `definitions`,
+/// Generates the resource and data type structs of `target` for `definitions`,
 /// in the order they are given. `release` is the module of the model the
-/// definitions are of (`r4`). The shared part has no resources.
+/// definitions are of (`r4`). The shared target has no resources, only the
+/// types generated inside them.
 pub fn generate(
     release: &str,
     definitions: &[StructureDefinition],
     level: Option<&'static str>,
     inlined_terminology: &HashMap<String, String>,
     resource_types: &ResourceTypes,
-    part: Part,
+    target: GenerationTarget,
 ) -> Result<GeneratedCode, String> {
-    let (mut resource_code, mut type_code) = generate_headers(part);
+    let (mut resource_code, mut type_code) = generate_headers(target);
 
     let ctx = Context {
         release,
-        part,
+        target,
         inlined_terminology,
         resource_types,
     };
@@ -1205,7 +1215,7 @@ pub fn generate(
     type_code.extend(generated.types);
     type_code.extend(release_extension_values(definitions, level, ctx));
 
-    if let Part::Shared(shared) = part {
+    if let GenerationTarget::SharedAcrossReleases(shared) = target {
         let mut resources = shared_resources(shared);
         resources.extend(generated.resources);
 
@@ -1218,10 +1228,10 @@ pub fn generate(
     resource_code.extend(generated.resources);
 
     resource_code.extend(generate_resource_enum(&generated.resource_types));
-    resource_code.extend(match part {
+    resource_code.extend(match target {
         // `ResourceType` is the shared one, which may have types of other
         // releases.
-        Part::Release(shared) => {
+        GenerationTarget::OwnToRelease(shared) => {
             let module = shared_module();
             let any = format_ident!("{ANY_RESOURCE_TYPE}");
             let elements = shared.element_names().map(|name| format_ident!("{name}"));
@@ -1246,7 +1256,7 @@ pub fn generate(
                 #resources
             }
         }
-        Part::Everything | Part::Shared(_) => {
+        GenerationTarget::WholeModel | GenerationTarget::SharedAcrossReleases(_) => {
             let definition = resource_type_definition(
                 &format_ident!("ResourceType"),
                 &generated.resource_types,
@@ -1276,7 +1286,7 @@ fn release_extension_values(
     level: Option<&'static str>,
     ctx: Context,
 ) -> Option<TokenStream> {
-    let Part::Release(shared) = ctx.part else {
+    let GenerationTarget::OwnToRelease(shared) = ctx.target else {
         return None;
     };
     let types = shared.release_extension_values(ctx.release);
@@ -1296,7 +1306,7 @@ fn release_extension_values(
         .then(|| type_choice_enum("ExtensionValue", element, &types, std::iter::empty(), ctx))
 }
 
-fn generate_headers(part: Part) -> (TokenStream, TokenStream) {
+fn generate_headers(target: GenerationTarget) -> (TokenStream, TokenStream) {
     // Generated code: every resource match covers all ~150 resource types, so
     // long function bodies are expected.
     let resource_code = quote! {
@@ -1309,8 +1319,8 @@ fn generate_headers(part: Part) -> (TokenStream, TokenStream) {
         use thiserror::Error;
     };
 
-    let type_code = match part {
-        Part::Everything => quote! {
+    let type_code = match target {
+        GenerationTarget::WholeModel => quote! {
             #![allow(non_snake_case)]
             #![doc = " @generated by `cargo codegen types` - do not edit."]
             use self::super::resources::Resource;
@@ -1318,7 +1328,7 @@ fn generate_headers(part: Part) -> (TokenStream, TokenStream) {
             use haste_reflect::{MetaValue, derive::Reflect};
             use haste_fhir_serialization_json;
         },
-        Part::Release(shared) => {
+        GenerationTarget::OwnToRelease(shared) => {
             let module = shared_module();
             let names = shared.type_names().map(|name| format_ident!("{name}"));
 
@@ -1332,7 +1342,7 @@ fn generate_headers(part: Part) -> (TokenStream, TokenStream) {
                 pub use #module::types::{#(#names),*};
             }
         }
-        Part::Shared(_) => quote! {
+        GenerationTarget::SharedAcrossReleases(_) => quote! {
             #![allow(non_snake_case)]
             #![doc = " @generated by `cargo codegen types` - do not edit."]
             use self::super::terminology;

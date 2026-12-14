@@ -628,17 +628,19 @@ impl Elements {
     ) -> Result<Self, String> {
         let shared_value_sets: BTreeSet<String> =
             value_sets.values().map(BoundValueSet::type_name).collect();
-        let own_value_sets: BTreeSet<&str> = oldest.inlined.values().map(String::as_str).collect();
+        let oldest_release_value_set_names: BTreeSet<&str> =
+            oldest.inlined.values().map(String::as_str).collect();
 
         // Every type the oldest release generates. A name that is none of
         // them (`Option`, a field) is no type of the model.
-        let mut own_types: BTreeSet<String> = RESOURCE_ENUMS.map(str::to_string).into();
+        let mut oldest_release_type_names: BTreeSet<String> =
+            RESOURCE_ENUMS.map(str::to_string).into();
         for definition in oldest.data_types.values() {
-            own_types.extend(oldest.generate(definition)?.names);
+            oldest_release_type_names.extend(oldest.generate(definition)?.names);
         }
 
-        let mut candidates: IndexMap<String, (&str, Vec<Named>)> = IndexMap::new();
-        let mut per_release = BTreeMap::new();
+        let mut still_shareable: IndexMap<String, (&str, Vec<Named>)> = IndexMap::new();
+        let mut why_not_shared = BTreeMap::new();
 
         for (id, definition) in &oldest.resource_definitions {
             let generated = oldest.generate(definition)?;
@@ -654,7 +656,7 @@ impl Elements {
                 })
                 .collect::<Result<Vec<_>, _>>()?;
 
-            own_types.extend(generated.names);
+            oldest_release_type_names.extend(generated.names);
 
             // The resource itself is its release's.
             for (name, code) in generated.types.into_iter().filter(|(name, _)| name != id) {
@@ -671,10 +673,10 @@ impl Elements {
 
                 match differs {
                     Some(reason) => {
-                        per_release.insert(name, reason);
+                        why_not_shared.insert(name, reason);
                     }
                     None => {
-                        candidates.insert(name, (id.as_str(), names_in(code)));
+                        still_shareable.insert(name, (id.as_str(), names_in(code)));
                     }
                 }
             }
@@ -682,20 +684,20 @@ impl Elements {
 
         // A type that names an unshared type or value set is not shared
         // either. Each one removed can unshare the types that name it.
-        while let Some((name, reason)) = candidates.iter().find_map(|(name, (_, named))| {
+        while let Some((name, reason)) = still_shareable.iter().find_map(|(name, (_, named))| {
             named
                 .iter()
                 .find_map(|named| match named {
                     Named::ValueSet(value_set)
-                        if own_value_sets.contains(value_set.as_str())
+                        if oldest_release_value_set_names.contains(value_set.as_str())
                             && !shared_value_sets.contains(value_set) =>
                     {
                         Some(format!("binds `{value_set}`, which is not shared"))
                     }
                     Named::Type(ty)
-                        if own_types.contains(ty)
+                        if oldest_release_type_names.contains(ty)
                             && !shared_types.contains(ty.as_str())
-                            && !candidates.contains_key(ty) =>
+                            && !still_shareable.contains_key(ty) =>
                     {
                         Some(format!("names `{ty}`, which is not shared"))
                     }
@@ -703,16 +705,16 @@ impl Elements {
                 })
                 .map(|reason| (name.clone(), reason))
         }) {
-            candidates.shift_remove(&name);
-            per_release.insert(name, reason);
+            still_shareable.shift_remove(&name);
+            why_not_shared.insert(name, reason);
         }
 
         Ok(Self {
-            shared: candidates
+            shared: still_shareable
                 .into_iter()
                 .map(|(name, (id, _))| (name, id.to_string()))
                 .collect(),
-            per_release,
+            per_release: why_not_shared,
         })
     }
 }
