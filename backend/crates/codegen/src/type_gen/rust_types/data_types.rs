@@ -8,7 +8,7 @@ use crate::{
     traversal,
     utilities::{
         RUST_KEYWORDS, conditionals,
-        conversion::fhir_type_to_rust_type,
+        conversion::{Dependency, RustType, fhir_type_to_rust_type},
         extract,
         generate::{self, field_typename},
         load,
@@ -18,7 +18,23 @@ use indexmap::IndexMap;
 use proc_macro2::{Ident, TokenStream};
 use quote::{format_ident, quote};
 
-pub(super) type NestedTypes = IndexMap<String, TokenStream>;
+/// One generated type: a struct, or the enum of a choice element.
+pub(super) struct GeneratedType {
+    pub(super) code: TokenStream,
+    /// The types and value sets of the model its code names, in the order of
+    /// its fields or variants. Recorded where each one's type is chosen.
+    pub(super) depends_on: Vec<Dependency>,
+}
+
+/// The types generated from one definition, by name.
+pub(super) type NestedTypes = IndexMap<String, GeneratedType>;
+
+/// A field of a struct, and what its type names: a dependency of the struct
+/// that holds the field.
+struct Field {
+    code: TokenStream,
+    names: Option<Dependency>,
+}
 
 /// What generating one definition needs to know about the rest of its release.
 #[derive(Clone, Copy)]
@@ -261,11 +277,7 @@ fn get_reference_target_attribute(element: &ElementDefinition) -> TokenStream {
     }
 }
 
-fn get_struct_key_value(
-    element: &ElementDefinition,
-    field_value_type_name: &(TokenStream, bool),
-    ctx: Context,
-) -> TokenStream {
+fn get_struct_key_value(element: &ElementDefinition, rust_type: RustType, ctx: Context) -> Field {
     let description = extract::element_description(element);
     let formatted_description = format_documentation(&description, ctx.resource_types);
     let doc_attributes = generate_doc_attributes(&formatted_description);
@@ -323,20 +335,19 @@ fn get_struct_key_value(
 
     let cardinality_attribute = min_max_attribute(element);
 
-    let field_type = wrap_cardinality_and_optionality(
-        element,
-        &field_value_type_name.0,
-        field_value_type_name.1,
-    );
+    let field_type = wrap_cardinality_and_optionality(element, &rust_type.tokens, rust_type.boxed);
 
-    quote! {
-        #type_choice_variants
-        #reflect_attribute
-        #primitive_attribute
-        #cardinality_attribute
-        #target_types
-        #doc_attributes
-        pub #field_name_ident: #field_type
+    Field {
+        code: quote! {
+            #type_choice_variants
+            #reflect_attribute
+            #primitive_attribute
+            #cardinality_attribute
+            #target_types
+            #doc_attributes
+            pub #field_name_ident: #field_type
+        },
+        names: rust_type.names,
     }
 }
 
@@ -371,7 +382,7 @@ fn create_type_choice(
     sd: &StructureDefinition,
     element: &ElementDefinition,
     ctx: Context,
-) -> TokenStream {
+) -> GeneratedType {
     let name = generate::type_choice_name(sd, element);
 
     match ctx.extension_values(element) {
@@ -410,24 +421,27 @@ fn create_type_choice(
 
 /// The enum of a choice element: a variant for each of `types`, then
 /// `more_variants`. `element` is where the types' reference targets and
-/// bindings are read from.
+/// bindings are read from. It depends on what `types` name: `more_variants`
+/// are a release's own, which no comparison between releases reads.
 fn type_choice_enum(
     name: &str,
     element: &ElementDefinition,
     types: &[&str],
     more_variants: impl Iterator<Item = TokenStream>,
     ctx: Context,
-) -> TokenStream {
+) -> GeneratedType {
     let field_name = extract::field_name(&extract::path(element));
     let type_name = type_ident(name);
 
-    let enum_variants = types.iter().map(|fhir_type| {
+    let rust_types: Vec<RustType> = types
+        .iter()
+        .map(|fhir_type| fhir_type_to_rust_type(element, fhir_type, ctx.inlined_terminology))
+        .collect();
+
+    let enum_variants = types.iter().zip(&rust_types).map(|(fhir_type, rust_type)| {
         let enum_name = rust_resource_ident(fhir_type);
 
-        let (rust_type, should_box) =
-            fhir_type_to_rust_type(element, fhir_type, ctx.inlined_terminology);
-
-        let rust_type = wrap_if_vec(element, &rust_type, should_box);
+        let rust_type = wrap_if_vec(element, &rust_type.tokens, rust_type.boxed);
 
         let target_types = if *fhir_type == "Reference" {
             get_reference_target_attribute(element)
@@ -471,7 +485,7 @@ fn type_choice_enum(
         }
     };
 
-    quote! {
+    let code = quote! {
         #[derive(
             Clone,
             Reflect,
@@ -486,6 +500,14 @@ fn type_choice_enum(
         }
 
         #default_impl
+    };
+
+    GeneratedType {
+        code,
+        depends_on: rust_types
+            .into_iter()
+            .filter_map(|rust_type| rust_type.names)
+            .collect(),
     }
 }
 
@@ -494,36 +516,31 @@ fn process_leaf(
     element: &ElementDefinition,
     types: &mut NestedTypes,
     ctx: Context,
-) -> TokenStream {
+) -> Field {
     if element.content_reference.is_some() {
         let content_reference_element = resolve_content_reference(sd, element);
 
         let field_type_name =
             field_typename(sd, content_reference_element, ctx.inlined_terminology);
 
-        return get_struct_key_value(element, &field_type_name, ctx);
+        return get_struct_key_value(element, field_type_name, ctx);
     }
 
     if conditionals::is_typechoice(element) {
-        let (type_choice_name_ident, should_box) =
-            field_typename(sd, element, ctx.inlined_terminology);
+        let type_choice = field_typename(sd, element, ctx.inlined_terminology);
 
         types
-            .entry(type_choice_name_ident.to_string())
+            .entry(type_choice.tokens.to_string())
             .or_insert_with(|| create_type_choice(sd, element, ctx));
 
-        return get_struct_key_value(
-            element,
-            &(quote! { #type_choice_name_ident }, should_box),
-            ctx,
-        );
+        return get_struct_key_value(element, type_choice, ctx);
     }
 
     let fhir_type = extract::field_types(element)[0];
 
     let rust_type = fhir_type_to_rust_type(element, fhir_type, ctx.inlined_terminology);
 
-    get_struct_key_value(element, &rust_type, ctx)
+    get_struct_key_value(element, rust_type, ctx)
 }
 
 fn from_rust_type_to_fhir_primitive(
@@ -555,8 +572,8 @@ fn from_rust_type_to_fhir_primitive(
         return quote! {};
     };
 
-    let (value_type, _should_box) =
-        fhir_type_to_rust_type(value_element, fhir_type, ctx.inlined_terminology);
+    let value_type =
+        fhir_type_to_rust_type(value_element, fhir_type, ctx.inlined_terminology).tokens;
 
     let required = value_element.min.unwrap_or(0) > 0;
 
@@ -588,10 +605,10 @@ fn from_rust_type_to_fhir_primitive(
 fn create_complex_struct(
     sd: &StructureDefinition,
     element: &ElementDefinition,
-    children: &[TokenStream],
+    children: Vec<Field>,
     types: &mut NestedTypes,
     ctx: Context,
-) -> TokenStream {
+) -> Field {
     let struct_name = generate::struct_name(sd, element);
     let fhir_type = extract::fhir_type(sd, element);
     let struct_ident = type_ident(&struct_name);
@@ -680,19 +697,28 @@ fn create_complex_struct(
             (derive, quote! {})
         };
 
-    let generated = quote! {
+    let depends_on = children
+        .iter()
+        .filter_map(|field| field.names.clone())
+        .collect();
+    let fields = children.into_iter().map(|field| field.code);
+
+    let code = quote! {
         #derive
         #doc_attributes
         pub struct #struct_ident {
-            #(#children),*
+            #(#fields),*
         }
 
         #additional_impls
     };
 
-    types.insert(struct_name, generated);
+    // The struct that holds this one names it.
+    let named = RustType::of_model(&struct_name, false);
 
-    get_struct_key_value(element, &(quote! { #struct_ident }, false), ctx)
+    types.insert(struct_name, GeneratedType { code, depends_on });
+
+    get_struct_key_value(element, named, ctx)
 }
 
 /// The Rust types of one definition, by name: its struct, and a struct or
@@ -723,14 +749,13 @@ fn generate_from_structure_definition(
 ) -> Result<DefinitionTypes, String> {
     let mut nested_types = NestedTypes::new();
 
-    let mut visitor =
-        |element: &ElementDefinition, children: Vec<TokenStream>, _index: usize| -> TokenStream {
-            if children.is_empty() {
-                process_leaf(sd, element, &mut nested_types, ctx)
-            } else {
-                create_complex_struct(sd, element, &children, &mut nested_types, ctx)
-            }
-        };
+    let mut visitor = |element: &ElementDefinition, children: Vec<Field>, _index: usize| -> Field {
+        if children.is_empty() {
+            process_leaf(sd, element, &mut nested_types, ctx)
+        } else {
+            create_complex_struct(sd, element, children, &mut nested_types, ctx)
+        }
+    };
 
     traversal::traversal(sd, &mut visitor)?;
 
@@ -789,7 +814,7 @@ fn generate_fhir_types(
                 }
                 GenerationTarget::WholeModel => true,
             })
-            .map(|(_, code)| code)
+            .map(|(_, generated)| generated.code)
             .collect();
 
         if is_resource {
@@ -1303,7 +1328,7 @@ fn release_extension_values(
         })?;
 
     (!types.is_empty())
-        .then(|| type_choice_enum("ExtensionValue", element, &types, std::iter::empty(), ctx))
+        .then(|| type_choice_enum("ExtensionValue", element, &types, std::iter::empty(), ctx).code)
 }
 
 fn generate_headers(target: GenerationTarget) -> (TokenStream, TokenStream) {
