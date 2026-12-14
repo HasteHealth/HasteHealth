@@ -1,9 +1,9 @@
-use haste_fhir_model::r4::generated::resources as r4;
-use haste_fhir_model::r4::{
+use haste_fhir_model::FHIRRelease;
+use haste_fhir_model::{
     conversion::{
         BOOLEAN_TYPES, NUMBER_TYPES, STRING_TYPES, downcast_bool, downcast_number, downcast_string,
     },
-    generated::types::{FHIRBoolean, FHIRDecimal, FHIRInteger, FHIRString},
+    types::{FHIRBoolean, FHIRDecimal, FHIRInteger, FHIRString},
 };
 use haste_reflect::MetaValue;
 use liquid::{Error, Object};
@@ -52,17 +52,19 @@ pub fn liquid_to_metavalue(value: Value) -> Result<Vec<Box<dyn MetaValue + Send 
             })
             .collect::<Result<Vec<Box<dyn MetaValue + Send + Sync>>, Error>>(),
         Value::Object(obj) => {
-            let k: r4::Resource = serde_json::from_value(
-                serde_json::to_value(&obj).map_err(|e| Error::with_msg(format!("{e}")))?,
-            )
-            .map_err(|e| {
-                println!("{e}");
-                Error::with_msg(
-                    "Must be a valid resource type to use fhirpath filter on.".to_string(),
-                )
-            })?;
+            let json = serde_json::to_value(&obj).map_err(|e| Error::with_msg(format!("{e}")))?;
+            // A template value says no release: it is read as the first
+            // release it is a resource of, oldest first.
+            let resource = FHIRRelease::ALL
+                .iter()
+                .find_map(|release| release.parse_any_type_value(json.clone()).ok())
+                .ok_or_else(|| {
+                    Error::with_msg(
+                        "Must be a valid resource type to use fhirpath filter on.".to_string(),
+                    )
+                })?;
 
-            Ok(vec![Box::new(k)])
+            Ok(vec![Box::new(resource)])
         }
         _ => Err(Error::with_msg(
             "Unsupported liquid value type for conversion to FHIR MetaValue",
@@ -127,7 +129,7 @@ pub fn fhir_to_liquid(value: &dyn MetaValue) -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use haste_fhir_model::r4::generated::types::{FHIRUri, Reference};
+    use haste_fhir_model::types::{FHIRUri, Reference};
     use liquid_core::ValueView;
 
     /// `Reference.type` is the Rust field `type_`: the object has it under the

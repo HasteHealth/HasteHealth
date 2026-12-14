@@ -1,9 +1,9 @@
-use haste_fhir_model::r4::generated::resources::{
+use haste_fhir_model::shared::generated::resources::{
     HL7V2, HL7V2Segments, HL7V2SegmentsFields, HL7V2SegmentsFieldsValue,
     HL7V2SegmentsFieldsValueValue,
 };
-use haste_fhir_model::r4::generated::types::{FHIRId, FHIRString};
 use haste_fhir_model::terminology::IssueType;
+use haste_fhir_model::types::{FHIRId, FHIRString};
 use haste_fhir_operation_error::OperationOutcomeError;
 
 #[derive(Debug, Clone)]
