@@ -350,13 +350,16 @@ async fn compose_rules(
             };
             value_sets.push(value_set);
         }
-        let system = rule.system.map(str::to_string);
+        let system = rule.system.and_then(|system| system.value.clone());
         let codes = if rule.has_filter || (system.is_none() && value_sets.is_empty()) {
             Some(HashSet::new())
         } else {
-            rule.codes
-                .as_ref()
-                .map(|codes| codes.iter().map(|code| (*code).to_string()).collect())
+            rule.concepts.as_ref().map(|concepts| {
+                concepts
+                    .iter()
+                    .filter_map(|concept| concept.code.value.clone())
+                    .collect()
+            })
         };
         compose_rules.push(ComposeRule {
             system,

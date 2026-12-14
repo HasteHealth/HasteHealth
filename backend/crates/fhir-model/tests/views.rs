@@ -3,10 +3,11 @@
 use haste_fhir_model::{
     FHIRRelease, Resource,
     terminology::{
-        BindingStrength, DiscriminatorType, SearchParamType, StructureDefinitionKind,
-        TypeDerivationRule,
+        BindingStrength, CodesystemContentMode, DiscriminatorType, SearchParamType,
+        StructureDefinitionKind, TypeDerivationRule,
     },
-    views::SearchParameterView,
+    types::{FHIRCode, FHIRDateTime, FHIRString, FHIRUri},
+    views::{ComposeRuleView, ConceptDesignation, ExpansionConcept, SearchParameterView},
 };
 use serde_json::{Value, json};
 
@@ -323,16 +324,27 @@ fn a_value_set_is_read_through_its_view() {
         panic!("four includes");
     };
 
-    assert_eq!(listed.system, Some("http://example.org/CodeSystem/a"));
-    assert_eq!(listed.codes.as_deref(), Some(&["one", "two"][..]));
+    assert_eq!(
+        listed.system.and_then(|system| system.value.as_deref()),
+        Some("http://example.org/CodeSystem/a")
+    );
+    assert_eq!(codes(listed), Some(vec!["one", "two"]));
+    let displays: Vec<_> = listed
+        .concepts
+        .as_ref()
+        .unwrap()
+        .iter()
+        .map(|c| c.display.map(|d| d.value.as_deref().unwrap()))
+        .collect();
+    assert_eq!(displays, [None, Some("Two")]);
     assert!(!listed.has_filter && listed.value_sets.is_empty());
 
     // No concept listed: every code of the system.
-    assert!(whole.codes.is_none() && !whole.has_filter);
+    assert!(whole.concepts.is_none() && !whole.has_filter);
 
-    assert!(filtered.has_filter && filtered.codes.is_none());
+    assert!(filtered.has_filter && filtered.concepts.is_none());
 
-    assert_eq!(included.system, None);
+    assert!(included.system.is_none());
     assert_eq!(
         included.value_sets,
         [
@@ -342,7 +354,21 @@ fn a_value_set_is_read_through_its_view() {
     );
 
     assert_eq!(compose.exclude.len(), 1);
-    assert_eq!(compose.exclude[0].codes.as_deref(), Some(&["two"][..]));
+    assert_eq!(codes(&compose.exclude[0]), Some(vec!["two"]));
+    assert_eq!(
+        value_set.as_value_set().unwrap().url(),
+        Some("http://example.org/ValueSet/example")
+    );
+}
+
+/// The codes an include or exclude lists.
+fn codes<'a>(rule: &ComposeRuleView<'a>) -> Option<Vec<&'a str>> {
+    rule.concepts.as_ref().map(|concepts| {
+        concepts
+            .iter()
+            .map(|concept| concept.code.value.as_deref().unwrap())
+            .collect()
+    })
 }
 
 #[test]
@@ -358,5 +384,161 @@ fn a_value_set_without_a_compose_has_no_rules() {
         resource(json!({ "resourceType": "Patient" }))
             .as_value_set()
             .is_none()
+    );
+}
+
+fn code_system() -> Resource {
+    resource(json!({
+        "resourceType": "CodeSystem",
+        "url": "http://example.org/CodeSystem/a",
+        "version": "1.0.0",
+        "status": "active",
+        "content": "complete",
+        "concept": [
+            {
+                "code": "one",
+                "display": "One",
+                "definition": "The first.",
+                "designation": [{ "language": "fr", "value": "Un" }],
+                "concept": [{ "code": "one-a" }, { "code": "one-b", "display": "One B" }]
+            },
+            { "code": "two" }
+        ]
+    }))
+}
+
+#[test]
+fn a_code_system_is_read_through_its_view() {
+    let code_system = code_system();
+    let view = code_system.as_code_system().unwrap();
+
+    assert_eq!(view.url(), Some("http://example.org/CodeSystem/a"));
+    assert_eq!(view.version(), Some("1.0.0"));
+    assert_eq!(*view.content(), CodesystemContentMode::complete());
+
+    let concepts = view.concepts();
+    let [one, two] = concepts.as_slice() else {
+        panic!("two concepts");
+    };
+    assert_eq!(one.code().value.as_deref(), Some("one"));
+    assert_eq!(one.display().and_then(|d| d.value.as_deref()), Some("One"));
+    let designations = one.designations().unwrap();
+    assert_eq!(designations.len(), 1);
+    assert_eq!(
+        designations[0]
+            .language
+            .as_ref()
+            .and_then(|l| l.value.as_deref()),
+        Some("fr")
+    );
+    assert_eq!(designations[0].value.value.as_deref(), Some("Un"));
+
+    let nested: Vec<_> = one
+        .concepts()
+        .unwrap()
+        .iter()
+        .map(|concept| concept.code().value.clone().unwrap())
+        .collect();
+    assert_eq!(nested, ["one-a", "one-b"]);
+
+    // Nothing listed is `None`, not empty.
+    assert!(two.display().is_none() && two.designations().is_none() && two.concepts().is_none());
+
+    assert!(
+        resource(json!({ "resourceType": "Patient" }))
+            .as_code_system()
+            .is_none()
+    );
+}
+
+#[test]
+fn a_code_system_without_concepts_has_none() {
+    let code_system = resource(json!({
+        "resourceType": "CodeSystem",
+        "url": "http://example.org/CodeSystem/empty",
+        "status": "active",
+        "content": "not-present"
+    }));
+
+    let view = code_system.as_code_system().unwrap();
+    assert!(view.concepts().is_empty());
+    assert_eq!(view.version(), None);
+    assert_eq!(*view.content(), CodesystemContentMode::not_present());
+}
+
+/// The release's ValueSet with the expansion an engine computed: a copy of
+/// the value set, its other elements as they were.
+#[test]
+fn an_expansion_is_built_as_the_value_sets_release() {
+    let value_set = resource(json!({
+        "resourceType": "ValueSet",
+        "id": "vs",
+        "url": "http://example.org/ValueSet/example",
+        "status": "active",
+        "compose": { "include": [{ "system": "http://example.org/CodeSystem/a" }] }
+    }));
+    let text = |value: &str| {
+        Some(Box::new(FHIRString {
+            value: Some(value.to_string()),
+            ..Default::default()
+        }))
+    };
+    let concept = |code: &str| ExpansionConcept {
+        system: Some(Box::new(FHIRUri {
+            value: Some("http://example.org/CodeSystem/a".to_string()),
+            ..Default::default()
+        })),
+        code: Some(Box::new(FHIRCode {
+            value: Some(code.to_string()),
+            ..Default::default()
+        })),
+        ..Default::default()
+    };
+    let contains = vec![ExpansionConcept {
+        version: text("1.0.0"),
+        display: text("One"),
+        designation: Some(vec![ConceptDesignation {
+            id: None,
+            extension: None,
+            modifier_extension: None,
+            language: Some(Box::new(FHIRCode {
+                value: Some("fr".to_string()),
+                ..Default::default()
+            })),
+            use_: None,
+            value: text("Un").unwrap(),
+        }]),
+        contains: Some(vec![concept("one-a")]),
+        ..concept("one")
+    }];
+    let timestamp: FHIRDateTime =
+        serde_json::from_value(json!("2026-12-15T10:00:00+00:00")).unwrap();
+
+    let expanded = value_set
+        .as_value_set()
+        .unwrap()
+        .expanded(contains, timestamp);
+
+    assert_eq!(expanded.release(), FHIRRelease::R4);
+    assert_eq!(
+        serde_json::to_value(&expanded).unwrap(),
+        json!({
+            "resourceType": "ValueSet",
+            "id": "vs",
+            "url": "http://example.org/ValueSet/example",
+            "status": "active",
+            "compose": { "include": [{ "system": "http://example.org/CodeSystem/a" }] },
+            "expansion": {
+                "timestamp": "2026-12-15T10:00:00+00:00",
+                "contains": [{
+                    "system": "http://example.org/CodeSystem/a",
+                    "version": "1.0.0",
+                    "code": "one",
+                    "display": "One",
+                    "designation": [{ "language": "fr", "value": "Un" }],
+                    "contains": [{ "system": "http://example.org/CodeSystem/a", "code": "one-a" }]
+                }]
+            }
+        })
     );
 }
