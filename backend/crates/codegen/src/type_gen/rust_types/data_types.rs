@@ -1066,7 +1066,7 @@ fn shared_resources(shared: &Shared) -> TokenStream {
     );
     let releases = resource_type_releases(shared);
 
-    // What the shared types generated inside resources name.
+    // What the shared types generated from resources name.
     let imports = shared.element_names().next().map(|_| {
         quote! {
             use super::types::*;
@@ -1075,6 +1075,8 @@ fn shared_resources(shared: &Shared) -> TokenStream {
             use haste_fhir_serialization_json;
         }
     });
+    // A shared resource filters its own elements, so the error is shared.
+    let filter_fields_error = generate_filter_fields_error();
 
     // Generated code: a match on a resource type has an arm for each of them.
     quote! {
@@ -1086,6 +1088,7 @@ fn shared_resources(shared: &Shared) -> TokenStream {
 
         #definition
         #releases
+        #filter_fields_error
     }
 }
 
@@ -1136,12 +1139,28 @@ fn resource_type_conversions(resource_types: &[ResourceTypeInfo], every: bool) -
 
 /// Reading a resource of a release by its `ResourceType`, and an empty one.
 /// A release has a resource for each of its types, so both always answer.
-fn resource_type_resources(resource_types: &[ResourceTypeInfo]) -> TokenStream {
+/// `ResourceType::deserialize` and `default_resource`. `release` is the
+/// release's path and what it shares, when it shares types: a shared
+/// resource has no release of its own, so it is read inside this one.
+fn resource_type_resources(
+    resource_types: &[ResourceTypeInfo],
+    release: Option<(&TokenStream, &Shared)>,
+) -> TokenStream {
     let deserialize_arms = resource_types.iter().map(|resource_type_info| {
         let variant = rust_resource_ident(&resource_type_info.rust_type_name);
+        let scope = release
+            .filter(|(_, shared)| shared.has_resource(&resource_type_info.rust_type_name))
+            .map(|(release, _)| {
+                quote! {
+                    let _release = haste_fhir_serialization_json::release::enter(#release as u8);
+                }
+            });
 
         quote! {
-            ResourceType::#variant => Ok(Resource::#variant(serde_json::from_slice::<#variant>(data.as_ref())?))
+            ResourceType::#variant => {
+                #scope
+                Ok(Resource::#variant(serde_json::from_slice::<#variant>(data.as_ref())?))
+            }
         }
     });
 
@@ -1158,7 +1177,7 @@ fn resource_type_resources(resource_types: &[ResourceTypeInfo]) -> TokenStream {
             /// Returns a `DeserializeError` if `data` is not a valid resource of this type.
             pub fn deserialize<D: AsRef<[u8]>>(self, data: D) -> Result<Resource, haste_fhir_serialization_json::errors::DeserializeError> {
                 match self {
-                    #(#deserialize_arms),*
+                    #(#deserialize_arms)*
                 }
             }
 
@@ -1252,7 +1271,17 @@ pub fn generate(
 
     resource_code.extend(generated.resources);
 
-    resource_code.extend(generate_resource_enum(&generated.resource_types));
+    // A release that shares types reads its `Resource` as itself: a shared
+    // resource has no release of its own.
+    let release_of_shared = match target {
+        GenerationTarget::OwnToRelease(_) => Some(release_path(release)),
+        GenerationTarget::WholeModel | GenerationTarget::SharedAcrossReleases(_) => None,
+    };
+
+    resource_code.extend(generate_resource_enum(
+        &generated.resource_types,
+        release_of_shared.as_ref(),
+    ));
     resource_code.extend(match target {
         // `ResourceType` is the shared one, which may have types of other
         // releases.
@@ -1271,10 +1300,13 @@ pub fn generate(
                 &generated.resource_types,
                 shared.resource_types().count() == generated.resource_types.len(),
             );
-            let resources = resource_type_resources(&generated.resource_types);
+            let resources = resource_type_resources(
+                &generated.resource_types,
+                release_of_shared.as_ref().map(|release| (release, shared)),
+            );
 
             quote! {
-                pub use #module::resources::{#any, ResourceTypeError};
+                pub use #module::resources::{#any, FilterFieldsError, ResourceTypeError};
                 #elements
                 #definition
                 #conversions
@@ -1288,15 +1320,16 @@ pub fn generate(
                 true,
                 Named::OneRelease,
             );
-            let resources = resource_type_resources(&generated.resource_types);
+            let resources = resource_type_resources(&generated.resource_types, None);
+            let filter_fields_error = generate_filter_fields_error();
 
             quote! {
                 #definition
                 #resources
+                #filter_fields_error
             }
         }
     });
-    resource_code.extend(generate_filter_fields_error());
 
     Ok(GeneratedCode {
         resources: resource_code,
@@ -1334,6 +1367,13 @@ fn release_extension_values(
 fn generate_headers(target: GenerationTarget) -> (TokenStream, TokenStream) {
     // Generated code: every resource match covers all ~150 resource types, so
     // long function bodies are expected.
+    // A release that shares types takes its errors from the shared module.
+    let error = match target {
+        GenerationTarget::OwnToRelease(_) => None,
+        GenerationTarget::WholeModel | GenerationTarget::SharedAcrossReleases(_) => {
+            Some(quote! { use thiserror::Error; })
+        }
+    };
     let resource_code = quote! {
         #![allow(non_snake_case, clippy::too_many_lines, clippy::wildcard_imports)]
         #![doc = " @generated by `cargo codegen types` - do not edit."]
@@ -1341,7 +1381,7 @@ fn generate_headers(target: GenerationTarget) -> (TokenStream, TokenStream) {
         use self::super::terminology;
         use haste_reflect::{MetaValue, derive::Reflect};
         use haste_fhir_serialization_json;
-        use thiserror::Error;
+        #error
     };
 
     let type_code = match target {
@@ -1379,8 +1419,16 @@ fn generate_headers(target: GenerationTarget) -> (TokenStream, TokenStream) {
     (resource_code, type_code)
 }
 
-fn generate_resource_enum(resource_types: &[ResourceTypeInfo]) -> TokenStream {
-    let resource_type_enum_variant_idents = resource_types.iter().map(|resource_type_info| {
+/// The definition of a release's `Resource` enum, and how it is read from
+/// JSON. `release` is the release's path when it shares types: reading the
+/// enum then enters the release, so a shared resource, which enters none
+/// itself, is read as this one.
+fn resource_enum_definition(
+    resource_types: &[ResourceTypeInfo],
+    release: Option<&TokenStream>,
+) -> TokenStream {
+    // Each variant as serde reads it: by its `resourceType`.
+    let tagged_variants = resource_types.iter().map(|resource_type_info| {
         let rust_struct_name = &resource_type_info.rust_type_name;
         let resource_type_name = &resource_type_info.resource_type;
 
@@ -1397,6 +1445,68 @@ fn generate_resource_enum(resource_types: &[ResourceTypeInfo]) -> TokenStream {
             }
         }
     });
+
+    let Some(release) = release else {
+        return quote! {
+            #[derive(
+                Clone,
+                Reflect,
+                Debug,
+                haste_fhir_serialization_json::derive::FHIRSerdeSerialize,
+                serde::Deserialize,
+            )]
+            #[fhir_serialize_type = "enum-variant"]
+            #[serde(tag = "resourceType")]
+            pub enum Resource {
+                #(#tagged_variants),*
+            }
+        };
+    };
+
+    let variants = resource_types
+        .iter()
+        .map(|resource_type_info| rust_resource_ident(&resource_type_info.rust_type_name));
+
+    // serde reads `Resource` through a copy of its variants, so that reading
+    // can be wrapped in the release.
+    quote! {
+        #[derive(
+            Clone,
+            Reflect,
+            Debug,
+            haste_fhir_serialization_json::derive::FHIRSerdeSerialize,
+        )]
+        #[fhir_serialize_type = "enum-variant"]
+        pub enum Resource {
+            #(#variants(#variants)),*
+        }
+
+        #[derive(serde::Deserialize)]
+        #[serde(remote = "Resource", tag = "resourceType")]
+        enum TaggedResource {
+            #(#tagged_variants),*
+        }
+
+        impl<'de> serde::Deserialize<'de> for Resource {
+            fn deserialize<D: serde::Deserializer<'de>>(
+                deserializer: D,
+            ) -> Result<Self, D::Error> {
+                let _release =
+                    haste_fhir_serialization_json::release::enter(#release as u8);
+
+                TaggedResource::deserialize(deserializer)
+            }
+        }
+    }
+}
+
+/// The `Resource` enum of a release: see [`resource_enum_definition`] for
+/// `release`.
+fn generate_resource_enum(
+    resource_types: &[ResourceTypeInfo],
+    release: Option<&TokenStream>,
+) -> TokenStream {
+    let definition = resource_enum_definition(resource_types, release);
 
     let resource_to_resource_type_match_arms = resource_types.iter().map(|resource_type_info| {
         let resource_type_ident = format_ident!("{}", &resource_type_info.rust_type_name);
@@ -1423,18 +1533,7 @@ fn generate_resource_enum(resource_types: &[ResourceTypeInfo]) -> TokenStream {
     });
 
     quote! {
-        #[derive(
-            Clone,
-            Reflect,
-            Debug,
-            haste_fhir_serialization_json::derive::FHIRSerdeSerialize,
-            serde::Deserialize,
-        )]
-        #[fhir_serialize_type = "enum-variant"]
-        #[serde(tag = "resourceType")]
-        pub enum Resource {
-            #(#resource_type_enum_variant_idents),*
-        }
+        #definition
 
         impl Resource {
             /// Returns true if the resource is empty, false otherwise.

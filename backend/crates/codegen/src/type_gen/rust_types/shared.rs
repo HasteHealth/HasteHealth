@@ -12,10 +12,14 @@
 //! next: its bound code type lists the codes of every release, and which
 //! release added a code.
 //!
-//! No resource is shared, but the types generated inside one are, by the rule
-//! of a data type: a backbone element, or the choice of a `value[x]`, that
-//! every release generates the same code for and that names only shared types
-//! and value sets. `OperationOutcomeIssue` is one.
+//! What is generated from a resource is shared by the rule of a data type:
+//! the resource's own struct, a backbone element, or the choice of a
+//! `value[x]`, that every release generates the same code for and that names
+//! only shared types and value sets. `OperationOutcomeIssue` is one. A
+//! resource's own struct is one when it holds no resource (`contained` is the
+//! release's): Haste Health's own resources, which are the same in every
+//! release, and `Binary`. A shared resource has no release of its own, and is
+//! parsed as the release of whatever reads it.
 //!
 //! `Extension` is shared too, though the values it can hold differ between
 //! releases. Its value is the shared types, and for each release with a model
@@ -94,12 +98,16 @@ pub struct Shared {
     /// Why each other value set of the oldest release is not shared, by
     /// canonical.
     pub(super) value_sets_per_release: BTreeMap<String, String>,
-    /// The shared types generated inside resources, in the oldest release's
-    /// order: the name of each, to the id of its resource's definition.
+    /// The shared types generated from resources, in the oldest release's
+    /// order: the name of each, to the id of its resource's definition. A
+    /// resource's own struct is named as its definition's id is.
     pub(super) elements: IndexMap<String, String>,
-    /// Why each other type generated inside a resource of the oldest release
+    /// Why each other type generated from a resource of the oldest release
     /// is not shared.
     pub(super) elements_per_release: BTreeMap<String, String>,
+    /// The ids of the oldest release's resource definitions: the names of
+    /// the resources' own structs.
+    resource_ids: BTreeSet<String>,
     pub(super) extension: ExtensionValues,
     /// The resource types of every release: the oldest release's in its
     /// order, then the ones each later release adds.
@@ -342,6 +350,7 @@ impl Shared {
             value_sets_per_release,
             elements: elements.shared,
             elements_per_release: elements.per_release,
+            resource_ids: oldest.resource_definitions.keys().cloned().collect(),
             extension: extension
                 .map(|extension| extension.values)
                 .unwrap_or_default(),
@@ -476,12 +485,49 @@ impl Shared {
         self.types.values().flatten()
     }
 
-    /// Whether the type named `name`, generated inside a resource, is shared.
+    /// Whether the type named `name`, generated from a resource, is shared.
     pub(super) fn has_element(&self, name: &str) -> bool {
         self.elements.contains_key(name)
     }
 
-    /// Whether a type generated inside the resource `definition` is shared.
+    /// Whether the struct of the resource whose definition has the id `id` is
+    /// shared. It then has no release of its own.
+    pub(super) fn has_resource(&self, id: &str) -> bool {
+        self.elements.get(id).is_some_and(|resource| resource == id)
+    }
+
+    /// Checks that every definition `required` is shared: a resource's own
+    /// struct, or a data type. They are the definitions that belong to no
+    /// release, such as Haste Health's own.
+    ///
+    /// # Errors
+    ///
+    /// Names each one that is not shared, with why.
+    pub fn require(&self, required: &[StructureDefinition]) -> Result<(), String> {
+        let unshared: Vec<String> = required
+            .iter()
+            .filter(|definition| definition.is_generated())
+            .filter_map(|definition| definition.id.as_deref())
+            .filter(|id| !self.has_resource(id) && !self.types.contains_key(*id))
+            .map(|id| {
+                let reason = self
+                    .elements_per_release
+                    .get(id)
+                    .or_else(|| self.per_release.get(id))
+                    .map_or("it is in no release's definitions", String::as_str);
+
+                format!("`{id}` must be the same in every release, and is not: {reason}")
+            })
+            .collect();
+
+        if unshared.is_empty() {
+            Ok(())
+        } else {
+            Err(unshared.join("; "))
+        }
+    }
+
+    /// Whether a type generated from the resource `definition` is shared.
     pub(super) fn has_elements_of(&self, definition: &StructureDefinition) -> bool {
         definition
             .id
@@ -489,7 +535,7 @@ impl Shared {
             .is_some_and(|id| self.elements.values().any(|resource| resource == id))
     }
 
-    /// The shared types generated inside resources.
+    /// The shared types generated from resources.
     pub(super) fn element_names(&self) -> impl Iterator<Item = &String> {
         self.elements.keys()
     }
@@ -510,9 +556,12 @@ impl Shared {
             value_sets: BTreeMap<&'a str, ValueSet<'a>>,
             per_release: &'a BTreeMap<String, String>,
             value_sets_per_release: &'a BTreeMap<String, String>,
+            /// The resources whose own struct is shared.
+            resources: BTreeSet<&'a str>,
+            resources_per_release: BTreeMap<&'a str, &'a str>,
             /// The shared types generated inside resources.
             resource_elements: BTreeSet<&'a str>,
-            resource_elements_per_release: &'a BTreeMap<String, String>,
+            resource_elements_per_release: BTreeMap<&'a str, &'a str>,
             extension_values: ExtensionValueTypes<'a>,
             /// The resource types some release does not define, with the
             /// releases that do.
@@ -536,6 +585,16 @@ impl Shared {
             added: &'a BTreeMap<String, String>,
         }
 
+        // Why each type generated from a resource is not shared: the
+        // resources' own structs, or the types inside them.
+        let per_release = |resources: bool| -> BTreeMap<&str, &str> {
+            self.elements_per_release
+                .iter()
+                .filter(|(name, _)| self.resource_ids.contains(*name) == resources)
+                .map(|(name, reason)| (name.as_str(), reason.as_str()))
+                .collect()
+        };
+
         let manifest = Manifest {
             releases: &self.releases,
             types: self.types.keys().map(String::as_str).collect(),
@@ -554,8 +613,20 @@ impl Shared {
                 .collect(),
             per_release: &self.per_release,
             value_sets_per_release: &self.value_sets_per_release,
-            resource_elements: self.elements.keys().map(String::as_str).collect(),
-            resource_elements_per_release: &self.elements_per_release,
+            resources: self
+                .elements
+                .keys()
+                .map(String::as_str)
+                .filter(|name| self.has_resource(name))
+                .collect(),
+            resources_per_release: per_release(true),
+            resource_elements: self
+                .elements
+                .keys()
+                .map(String::as_str)
+                .filter(|name| !self.has_resource(name))
+                .collect(),
+            resource_elements_per_release: per_release(false),
             extension_values: ExtensionValueTypes {
                 shared: &self.extension.shared,
                 per_release: self
@@ -619,8 +690,8 @@ fn every_resource_type(releases: &[Release]) -> Result<Vec<SharedResourceType>, 
     Ok(resource_types.into_values().collect())
 }
 
-/// The types generated inside resources: a backbone element, or the choice of
-/// a `value[x]`.
+/// The types generated from resources: a resource's own struct, a backbone
+/// element, or the choice of a `value[x]`.
 struct Elements {
     /// The shared ones, to the id of their resource's definition.
     shared: IndexMap<String, String>,
@@ -655,8 +726,7 @@ impl Elements {
                 })
                 .collect::<Result<Vec<_>, _>>()?;
 
-            // The resource itself is its release's.
-            for (name, generated) in generated.types.into_iter().filter(|(name, _)| name != id) {
+            for (name, generated) in generated.types {
                 let source = generated.code.to_string();
                 let differs = others.iter().find_map(|(release, other)| {
                     match other.as_ref().and_then(|other| other.types.get(&name)) {
@@ -1400,6 +1470,7 @@ mod tests {
                 resource(
                     "Outcome",
                     &[
+                        ("contained", "Resource"),
                         ("issue", "BackboneElement"),
                         ("issue.diagnostics", "string"),
                     ],
@@ -1419,15 +1490,26 @@ mod tests {
 
         let shared = compare(definitions("string", Some(gone)), definitions("code", None));
 
-        // The resource stays its release's; what is generated inside it is shared.
+        // A resource that holds a resource stays its release's; what is
+        // generated inside it is shared.
         assert_eq!(
             shared.elements,
             IndexMap::from([("OutcomeIssue".to_string(), "Outcome".to_string())])
         );
         assert!(shared.has_element("OutcomeIssue"));
         assert!(!shared.has_element("Outcome"));
+        assert!(!shared.has_resource("Outcome"));
 
         let manifest: Value = serde_json::from_str(&shared.manifest().unwrap()).unwrap();
+        assert_eq!(manifest["resources"], json!([]));
+        assert_eq!(
+            manifest["resources_per_release"],
+            json!({
+                "Outcome": "names `Resource`, which is not shared",
+                "Report": "names `ReportSection`, which is not shared",
+                "Gone": "not in r5",
+            })
+        );
         assert_eq!(manifest["resource_elements"], json!(["OutcomeIssue"]));
         assert_eq!(
             manifest["resource_elements_per_release"],
@@ -1435,6 +1517,60 @@ mod tests {
                 "ReportSection": "its generated code differs in r5",
                 "GonePart": "not in r5",
             })
+        );
+    }
+
+    /// A resource every release generates alike from shared types is shared
+    /// itself, with what is generated inside it: it holds no resource, which
+    /// would be its release's. A definition that must be shared and is not
+    /// fails the generation.
+    #[test]
+    fn a_resource_that_holds_no_resource_is_shared() {
+        let member = || {
+            resource(
+                "Member",
+                &[
+                    ("user", "string"),
+                    ("role", "BackboneElement"),
+                    ("role.name", "string"),
+                ],
+            )
+        };
+        let holder = || resource("Holder", &[("contained", "Resource")]);
+        let changed = |field: &str| resource("Changed", &[(field, "string")]);
+        let definitions = |field: &str| vec![string(), member(), holder(), changed(field)];
+
+        let shared = compare(definitions("name"), definitions("title"));
+
+        assert!(shared.has_resource("Member"));
+        assert!(shared.has_element("Member") && shared.has_element("MemberRole"));
+        // An element inside a shared resource is not a resource.
+        assert!(!shared.has_resource("MemberRole"));
+        assert!(!shared.has_resource("Holder") && !shared.has_resource("Changed"));
+
+        let manifest: Value = serde_json::from_str(&shared.manifest().unwrap()).unwrap();
+        assert_eq!(manifest["resources"], json!(["Member"]));
+        assert_eq!(manifest["resource_elements"], json!(["MemberRole"]));
+        assert_eq!(
+            manifest["resources_per_release"],
+            json!({
+                "Holder": "names `Resource`, which is not shared",
+                "Changed": "its generated code differs in r5",
+            })
+        );
+
+        let required = |definitions: Vec<Value>| -> Vec<StructureDefinition> {
+            Definitions::from_resources(definitions).of_type().unwrap()
+        };
+        assert_eq!(shared.require(&required(vec![member(), string()])), Ok(()));
+        assert_eq!(
+            shared.require(&required(vec![member(), changed("name"), holder()])),
+            Err(
+                "`Changed` must be the same in every release, and is not: its generated code \
+                 differs in r5; `Holder` must be the same in every release, and is not: names \
+                 `Resource`, which is not shared"
+                    .to_string()
+            )
         );
     }
 
@@ -1631,6 +1767,15 @@ mod tests {
 
         assert_eq!(shared.elements["OperationOutcomeIssue"], "OperationOutcome");
         assert!(shared.has_element("BundleEntryRequest"));
+
+        // `Binary` holds no resource and is the same in R5, so it is shared.
+        // A resource with `contained` holds its release's resources.
+        assert!(shared.has_resource("Binary"));
+        assert!(!shared.has_resource("OperationOutcome"));
+        assert_eq!(
+            shared.elements_per_release["Patient"],
+            "names `Resource`, which is not shared"
+        );
 
         // An entry holds a resource, which is its release's.
         assert_eq!(
