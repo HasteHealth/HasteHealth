@@ -2604,6 +2604,38 @@ mod tests {
         }
     }
 
+    /// An error holds its issues and names no release. An assertion reads
+    /// them as the `OperationOutcome` the error answers with.
+    #[tokio::test]
+    async fn an_assertion_reads_an_errors_outcome_as_an_operation_outcome() {
+        let response = Response::OperationError(Arc::new(OperationOutcomeError::error(
+            haste_fhir_model::IssueType::not_found(),
+            "Patient/1 was not found.".to_string(),
+        )));
+        let outcome = response_to_meta_value(&response).expect("an error has an outcome");
+
+        assert_eq!(outcome.fhir_type(), "OperationOutcome");
+
+        let engine = haste_fhirpath::FPEngine::new();
+        for (expression, expected) in [
+            ("issue.code", "not-found"),
+            ("OperationOutcome.issue.severity", "error"),
+            (
+                "issue.where(code = 'not-found').diagnostics",
+                "Patient/1 was not found.",
+            ),
+        ] {
+            let result = engine.evaluate(expression, vec![outcome]).await.unwrap();
+            let values: Vec<_> = result.iter().map(conversion::convert_meta_value).collect();
+
+            assert_eq!(
+                values,
+                [conversion::ConvertedValue::String(expected.to_string())],
+                "{expression}"
+            );
+        }
+    }
+
     #[test]
     fn writes_record_the_version_search_must_return() {
         let created = FHIRResponse::Create(FHIRCreateResponse {

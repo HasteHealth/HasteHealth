@@ -12,20 +12,27 @@
 //! next: its bound code type lists the codes of every release, and which
 //! release added a code.
 //!
+//! No resource is shared, but the types generated inside one are, by the rule
+//! of a data type: a backbone element, or the choice of a `value[x]`, that
+//! every release generates the same code for and that names only shared types
+//! and value sets. `OperationOutcomeIssue` is one.
+//!
 //! `Extension` is shared too, though the values it can hold differ between
 //! releases. Its value is the shared types, and for each release with a model
 //! one variant that holds the types the release defines its own way.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::hash::Hash;
 
 use indexmap::IndexMap;
 use proc_macro2::{Delimiter, Group, TokenStream, TokenTree};
 use quote::quote;
 use serde::Serialize;
 
-use super::data_types;
+use super::data_types::{self, GeneratedType};
 use super::terminology::{self, BoundValueSet};
 use crate::definitions::{Definitions, ElementDefinition, ResourceTypes, StructureDefinition};
+use crate::utilities::conversion::Dependency;
 
 /// The module of the model the shared types are generated into.
 pub(super) fn shared_module() -> TokenStream {
@@ -87,6 +94,12 @@ pub struct Shared {
     /// Why each other value set of the oldest release is not shared, by
     /// canonical.
     pub(super) value_sets_per_release: BTreeMap<String, String>,
+    /// The shared types generated inside resources, in the oldest release's
+    /// order: the name of each, to the id of its resource's definition.
+    pub(super) elements: IndexMap<String, String>,
+    /// Why each other type generated inside a resource of the oldest release
+    /// is not shared.
+    pub(super) elements_per_release: BTreeMap<String, String>,
     pub(super) extension: ExtensionValues,
     /// The resource types of every release: the oldest release's in its
     /// order, then the ones each later release adds.
@@ -111,12 +124,14 @@ pub(super) struct ResourceTypeOf<'a> {
     pub(super) releases: u8,
 }
 
-/// The data types of one release.
+/// The data types and resources of one release.
 struct Release<'a> {
     name: &'a str,
     generated: bool,
     /// The `type` and `id` of each resource the release defines.
     resources: Vec<(String, String)>,
+    /// The resources code is generated for, by id.
+    resource_definitions: IndexMap<String, StructureDefinition>,
     data_types: IndexMap<String, StructureDefinition>,
     bound: BTreeMap<String, BoundValueSet>,
     /// Canonical of each bound value set, to the name of its type.
@@ -124,12 +139,34 @@ struct Release<'a> {
     resource_types: ResourceTypes,
 }
 
-/// A data type as one release generates it.
+/// A definition as one release generates it.
 struct Generated {
     names: Vec<String>,
     /// The code without its documentation, which differs between releases
     /// without the type differing.
     code: String,
+    /// Each type by name: the same code, and what of the model it names.
+    types: IndexMap<String, GeneratedType>,
+}
+
+/// Something that may be shared, and names types and value sets of the model.
+trait DependsOn {
+    fn depends_on(&self) -> impl Iterator<Item = &Dependency>;
+}
+
+/// A data type is shared whole: it names what any type generated from its
+/// definition does.
+impl DependsOn for Generated {
+    fn depends_on(&self) -> impl Iterator<Item = &Dependency> {
+        self.types.values().flat_map(|ty| &ty.depends_on)
+    }
+}
+
+/// A type generated inside a resource, with the id of the resource.
+impl DependsOn for (&str, Vec<Dependency>) {
+    fn depends_on(&self) -> impl Iterator<Item = &Dependency> {
+        self.1.iter()
+    }
 }
 
 impl<'a> Release<'a> {
@@ -156,38 +193,58 @@ impl<'a> Release<'a> {
             })
             .collect::<Result<_, _>>()?;
 
+        let (mut data_types, mut resource_definitions) = (IndexMap::new(), IndexMap::new());
+        for definition in structure_definitions {
+            let kind = if is_data_type(&definition) {
+                &mut data_types
+            } else if definition.is_generated_resource() {
+                &mut resource_definitions
+            } else {
+                continue;
+            };
+            let id = definition
+                .id
+                .clone()
+                .ok_or("a StructureDefinition code is generated for has no id")?;
+
+            kind.insert(id, definition);
+        }
+
         Ok(Self {
             name,
             generated,
             resources,
+            resource_definitions,
             inlined: bound
                 .iter()
                 .map(|(url, value_set)| (url.clone(), value_set.type_name()))
                 .collect(),
             bound,
             resource_types,
-            data_types: structure_definitions
-                .into_iter()
-                .filter(is_data_type)
-                .map(|definition| {
-                    let id = definition
-                        .id
-                        .clone()
-                        .ok_or("a data type's StructureDefinition has no id")?;
-
-                    Ok((id, definition))
-                })
-                .collect::<Result<_, String>>()?,
+            data_types,
         })
     }
 
     fn generate(&self, definition: &StructureDefinition) -> Result<Generated, String> {
-        let generated =
-            data_types::generate_definition(definition, &self.inlined, &self.resource_types)?;
+        let types: IndexMap<String, GeneratedType> =
+            data_types::generate_definition(definition, &self.inlined, &self.resource_types)?
+                .0
+                .into_iter()
+                .map(|(name, generated)| {
+                    let code = without_docs(generated.code);
+
+                    (name, GeneratedType { code, ..generated })
+                })
+                .collect();
 
         Ok(Generated {
-            names: generated.names,
-            code: without_docs(generated.code).to_string(),
+            names: types.keys().cloned().collect(),
+            code: types
+                .values()
+                .map(|ty| ty.code.clone())
+                .collect::<TokenStream>()
+                .to_string(),
+            types,
         })
     }
 }
@@ -219,11 +276,11 @@ impl Shared {
             .map(|id| (id.clone(), format!("not in {}", oldest.name)))
             .collect();
 
-        let mut shared = IndexMap::new();
+        let mut shared: IndexMap<&str, Generated> = IndexMap::new();
         for (id, definition) in &oldest.data_types {
             match generated_alike(id, definition, oldest, later)? {
-                Ok(names) => {
-                    shared.insert(id.as_str(), (definition, names));
+                Ok(generated) => {
+                    shared.insert(id.as_str(), generated);
                 }
                 Err(reason) => {
                     per_release.insert(id.clone(), reason);
@@ -237,26 +294,12 @@ impl Shared {
             .filter_map(|url| Some((url.clone(), unshared_value_set(url, &releases)?)))
             .collect();
 
-        // A type that names an unshared type, or binds an unshared value set,
-        // is not shared either. Each one removed can unshare the types that
-        // name it.
-        while let Some((id, reason)) = shared.iter().find_map(|(id, (definition, _))| {
-            unshared_name(definition, |name| shared.contains_key(name))
-                .map(|name| format!("names `{name}`, which is not shared"))
-                .or_else(|| {
-                    bindings(definition, &oldest.bound).find_map(|url| {
-                        let reason = value_sets_per_release.get(url)?;
+        per_release.extend(remove_dependent_data_types(
+            &mut shared,
+            &value_sets_per_release,
+        ));
 
-                        Some(format!("binds `{url}`, and {reason}"))
-                    })
-                })
-                .map(|reason| (*id, reason))
-        }) {
-            per_release.insert(id.to_string(), reason);
-            shared.shift_remove(id);
-        }
-
-        let value_sets = oldest
+        let value_sets: BTreeMap<String, BoundValueSet> = oldest
             .bound
             .keys()
             .filter(|url| !value_sets_per_release.contains_key(*url))
@@ -266,9 +309,21 @@ impl Shared {
         let extension = ExtensionValues::of(&releases, |name| shared.contains_key(name))?;
         let resource_types = every_resource_type(&releases)?;
 
+        let elements = Elements::of(
+            oldest,
+            later,
+            &shared
+                .values()
+                .flat_map(|generated| &generated.names)
+                .chain(extension.iter().flat_map(|extension| &extension.names))
+                .map(String::as_str)
+                .collect(),
+            &value_sets,
+        )?;
+
         let mut types: IndexMap<String, Vec<String>> = shared
             .into_iter()
-            .map(|(id, (_, names))| (id.to_string(), names))
+            .map(|(id, generated)| (id.to_string(), generated.names))
             .collect();
 
         if let Some(extension) = &extension {
@@ -285,6 +340,8 @@ impl Shared {
             value_sets,
             per_release,
             value_sets_per_release,
+            elements: elements.shared,
+            elements_per_release: elements.per_release,
             extension: extension
                 .map(|extension| extension.values)
                 .unwrap_or_default(),
@@ -419,9 +476,27 @@ impl Shared {
         self.types.values().flatten()
     }
 
+    /// Whether the type named `name`, generated inside a resource, is shared.
+    pub(super) fn has_element(&self, name: &str) -> bool {
+        self.elements.contains_key(name)
+    }
+
+    /// Whether a type generated inside the resource `definition` is shared.
+    pub(super) fn has_elements_of(&self, definition: &StructureDefinition) -> bool {
+        definition
+            .id
+            .as_ref()
+            .is_some_and(|id| self.elements.values().any(|resource| resource == id))
+    }
+
+    /// The shared types generated inside resources.
+    pub(super) fn element_names(&self) -> impl Iterator<Item = &String> {
+        self.elements.keys()
+    }
+
     /// The shared-types manifest: what is shared, which codes a release added
-    /// to a shared value set, and why every other data type and value set is
-    /// not shared. It is checked in beside the shared module, so a release
+    /// to a shared value set, and why every other data type, value set and
+    /// type generated inside a resource is not shared. It is checked in beside the shared module, so a release
     /// that changes a data type shows as a type that left `types`.
     ///
     /// # Errors
@@ -435,6 +510,9 @@ impl Shared {
             value_sets: BTreeMap<&'a str, ValueSet<'a>>,
             per_release: &'a BTreeMap<String, String>,
             value_sets_per_release: &'a BTreeMap<String, String>,
+            /// The shared types generated inside resources.
+            resource_elements: BTreeSet<&'a str>,
+            resource_elements_per_release: &'a BTreeMap<String, String>,
             extension_values: ExtensionValueTypes<'a>,
             /// The resource types some release does not define, with the
             /// releases that do.
@@ -476,6 +554,8 @@ impl Shared {
                 .collect(),
             per_release: &self.per_release,
             value_sets_per_release: &self.value_sets_per_release,
+            resource_elements: self.elements.keys().map(String::as_str).collect(),
+            resource_elements_per_release: &self.elements_per_release,
             extension_values: ExtensionValueTypes {
                 shared: &self.extension.shared,
                 per_release: self
@@ -537,6 +617,95 @@ fn every_resource_type(releases: &[Release]) -> Result<Vec<SharedResourceType>, 
     }
 
     Ok(resource_types.into_values().collect())
+}
+
+/// The types generated inside resources: a backbone element, or the choice of
+/// a `value[x]`.
+struct Elements {
+    /// The shared ones, to the id of their resource's definition.
+    shared: IndexMap<String, String>,
+    /// Why each other one is not shared.
+    per_release: BTreeMap<String, String>,
+}
+
+impl Elements {
+    /// Compares what `oldest` generates inside each of its resources with
+    /// what the `later` releases do. `shared_types` are the names of the
+    /// shared data types, and `value_sets` the shared value sets.
+    fn of(
+        oldest: &Release,
+        later: &[Release],
+        shared_types: &BTreeSet<&str>,
+        value_sets: &BTreeMap<String, BoundValueSet>,
+    ) -> Result<Self, String> {
+        let mut still_shareable: IndexMap<String, (&str, Vec<Dependency>)> = IndexMap::new();
+        let mut why_not_shared = BTreeMap::new();
+
+        for (id, definition) in &oldest.resource_definitions {
+            let generated = oldest.generate(definition)?;
+            let others = later
+                .iter()
+                .map(|release| {
+                    release
+                        .resource_definitions
+                        .get(id)
+                        .map(|other| release.generate(other))
+                        .transpose()
+                        .map(|other| (release.name, other))
+                })
+                .collect::<Result<Vec<_>, _>>()?;
+
+            // The resource itself is its release's.
+            for (name, generated) in generated.types.into_iter().filter(|(name, _)| name != id) {
+                let source = generated.code.to_string();
+                let differs = others.iter().find_map(|(release, other)| {
+                    match other.as_ref().and_then(|other| other.types.get(&name)) {
+                        None => Some(format!("not in {release}")),
+                        Some(other) if other.code.to_string() != source => {
+                            Some(format!("its generated code differs in {release}"))
+                        }
+                        Some(_) => None,
+                    }
+                });
+
+                match differs {
+                    Some(reason) => {
+                        why_not_shared.insert(name, reason);
+                    }
+                    None => {
+                        still_shareable.insert(name, (id.as_str(), generated.depends_on));
+                    }
+                }
+            }
+        }
+
+        // Unlike a data type, one generated type is shared at a time, and the
+        // candidates are keyed by the Rust name a dependency carries. A named
+        // type is shared as a data type, or as another candidate. `Extension`
+        // is among the shared data types by now.
+        why_not_shared.extend(remove_dependents(
+            &mut still_shareable,
+            |still_shareable, dependency| match dependency {
+                Dependency::ValueSet { url, type_name } if !value_sets.contains_key(url) => {
+                    Some(format!("binds `{type_name}`, which is not shared"))
+                }
+                Dependency::Type(ty)
+                    if !shared_types.contains(ty.as_str()) && !still_shareable.contains_key(ty) =>
+                {
+                    Some(format!("names `{ty}`, which is not shared"))
+                }
+                Dependency::ValueSet { .. } | Dependency::Type(_) => None,
+            },
+        ));
+
+        Ok(Self {
+            shared: still_shareable
+                .into_iter()
+                .map(|(name, (id, _))| (name, id.to_string()))
+                .collect(),
+            per_release: why_not_shared,
+        })
+    }
 }
 
 /// `Extension` as the releases define it.
@@ -611,8 +780,72 @@ impl ExtensionValues {
     }
 }
 
-/// The names of the Rust types of a data type that every release generates
-/// the same code for, or else why the type is not shared.
+/// Removes from `candidates` each one that names something unshared, and
+/// returns why each one is not shared. `unshared` is why what a candidate
+/// names is not shared, if it is not, given the candidates still left: each
+/// one removed can unshare those that name it.
+fn remove_dependents<K, V>(
+    candidates: &mut IndexMap<K, V>,
+    unshared: impl Fn(&IndexMap<K, V>, &Dependency) -> Option<String>,
+) -> BTreeMap<String, String>
+where
+    K: Clone + Hash + Eq + ToString,
+    V: DependsOn,
+{
+    let mut removed = BTreeMap::new();
+
+    while let Some((key, reason)) = candidates.iter().find_map(|(key, candidate)| {
+        candidate
+            .depends_on()
+            .find_map(|dependency| unshared(candidates, dependency))
+            .map(|reason| (key.clone(), reason))
+    }) {
+        candidates.shift_remove(&key);
+        removed.insert(key.to_string(), reason);
+    }
+
+    removed
+}
+
+/// Removes from `shared` the data types that name an unshared type or bind an
+/// unshared value set, and returns why each one is not shared.
+fn remove_dependent_data_types(
+    shared: &mut IndexMap<&str, Generated>,
+    value_sets_per_release: &BTreeMap<String, String>,
+) -> BTreeMap<String, String> {
+    // The definition each Rust type is generated from.
+    let definition_of: HashMap<String, &str> = shared
+        .iter()
+        .flat_map(|(id, generated)| generated.names.iter().map(|name| (name.clone(), *id)))
+        .collect();
+
+    // Unlike a type inside a resource, a data type is shared whole, and the
+    // candidates are keyed by definition id: a dependency's Rust name is
+    // looked up as its definition, which has to be a candidate still.
+    remove_dependents(shared, |shared, dependency| match dependency {
+        // `Extension` is no candidate, and shared whatever this comparison
+        // finds: it is compared apart, and holds each release's own values.
+        Dependency::Type(name) if name == EXTENSION => None,
+        Dependency::Type(name) => {
+            let definition = definition_of.get(name).copied();
+
+            (!definition.is_some_and(|id| shared.contains_key(id))).then(|| {
+                format!(
+                    "names `{}`, which is not shared",
+                    definition.unwrap_or(name)
+                )
+            })
+        }
+        Dependency::ValueSet { url, .. } => {
+            let reason = value_sets_per_release.get(url)?;
+
+            Some(format!("binds `{url}`, and {reason}"))
+        }
+    })
+}
+
+/// A data type as the oldest release generates it, when every release
+/// generates the same code for it, or else why the type is not shared.
 ///
 /// Only a type every release has is generated, so the comparison does not
 /// depend on the generator handling what one release alone defines.
@@ -621,7 +854,7 @@ fn generated_alike(
     definition: &StructureDefinition,
     oldest: &Release,
     later: &[Release],
-) -> Result<Result<Vec<String>, String>, String> {
+) -> Result<Result<Generated, String>, String> {
     if let Some(release) = later
         .iter()
         .find(|release| !release.data_types.contains_key(id))
@@ -639,7 +872,7 @@ fn generated_alike(
         }
     }
 
-    Ok(Ok(generated.names))
+    Ok(Ok(generated))
 }
 
 /// Whether Rust code is generated for the definition as a data type.
@@ -655,33 +888,6 @@ fn elements(definition: &StructureDefinition) -> &[ElementDefinition] {
         .snapshot
         .as_ref()
         .map_or(&[], |snapshot| snapshot.element.as_slice())
-}
-
-/// The first FHIR type `definition` names that is neither shared nor
-/// `Extension`. The type of a primitive's value is a URL
-/// (`http://hl7.org/fhirpath/System.String`) and names no FHIR type.
-fn unshared_name(
-    definition: &StructureDefinition,
-    is_shared: impl Fn(&str) -> bool,
-) -> Option<&str> {
-    elements(definition)
-        .iter()
-        .flat_map(|element| &element.type_)
-        .filter_map(|ty| ty.code.as_deref())
-        .find(|code| !code.contains(':') && *code != EXTENSION && !is_shared(code))
-}
-
-/// The canonicals of the value sets `definition` binds to a bound code type.
-fn bindings<'a>(
-    definition: &'a StructureDefinition,
-    bound: &'a BTreeMap<String, BoundValueSet>,
-) -> impl Iterator<Item = &'a str> {
-    elements(definition)
-        .iter()
-        .filter_map(|element| element.binding.as_ref())
-        .filter(|binding| binding.strength.as_deref() == Some("required"))
-        .filter_map(|binding| binding.value_set.as_deref()?.split('|').next())
-        .filter(|url| bound.contains_key(*url))
 }
 
 fn codes<'a>(release: &'a Release, url: &str) -> impl Iterator<Item = &'a terminology::Code> {
@@ -1164,6 +1370,171 @@ mod tests {
         );
     }
 
+    /// A resource `id` with an element for each `(path under it, type)`. An
+    /// element of type `BackboneElement` holds the ones under its path.
+    fn resource(id: &str, fields: &[(&str, &str)]) -> Value {
+        let mut elements = vec![json!({ "id": id, "path": id })];
+        elements.extend(
+            fields
+                .iter()
+                .map(|(path, type_)| element(&format!("{id}.{path}"), type_)),
+        );
+
+        json!({
+            "resourceType": "StructureDefinition",
+            "id": id,
+            "type": id,
+            "kind": "resource",
+            "abstract": false,
+            "derivation": "specialization",
+            "snapshot": { "element": elements }
+        })
+    }
+
+    #[test]
+    fn a_type_generated_inside_a_resource_is_shared_like_a_data_type() {
+        let definitions = |title: &str, gone: Option<Value>| {
+            let mut definitions = vec![
+                string(),
+                code(),
+                resource(
+                    "Outcome",
+                    &[
+                        ("issue", "BackboneElement"),
+                        ("issue.diagnostics", "string"),
+                    ],
+                ),
+                resource(
+                    "Report",
+                    &[("section", "BackboneElement"), ("section.title", title)],
+                ),
+            ];
+            definitions.extend(gone);
+            definitions
+        };
+        let gone = resource(
+            "Gone",
+            &[("part", "BackboneElement"), ("part.name", "string")],
+        );
+
+        let shared = compare(definitions("string", Some(gone)), definitions("code", None));
+
+        // The resource stays its release's; what is generated inside it is shared.
+        assert_eq!(
+            shared.elements,
+            IndexMap::from([("OutcomeIssue".to_string(), "Outcome".to_string())])
+        );
+        assert!(shared.has_element("OutcomeIssue"));
+        assert!(!shared.has_element("Outcome"));
+
+        let manifest: Value = serde_json::from_str(&shared.manifest().unwrap()).unwrap();
+        assert_eq!(manifest["resource_elements"], json!(["OutcomeIssue"]));
+        assert_eq!(
+            manifest["resource_elements_per_release"],
+            json!({
+                "ReportSection": "its generated code differs in r5",
+                "GonePart": "not in r5",
+            })
+        );
+    }
+
+    /// What a type names is recorded where its fields' types are chosen: the
+    /// model's types and bound value sets, and no Rust primitive.
+    #[test]
+    fn a_generated_type_records_the_types_and_value_sets_it_names() {
+        let mut resources = with_codes("Quantity", &["<"]);
+        resources.extend([
+            string(),
+            code(),
+            resource(
+                "Report",
+                &[
+                    ("title", "string"),
+                    ("amount", "Quantity"),
+                    ("section", "BackboneElement"),
+                    ("section.text", "string"),
+                ],
+            ),
+        ]);
+        let definitions = Definitions::from_resources(resources);
+        let release = Release::new(candidate("r4", &definitions, true)).unwrap();
+
+        let depends_on = |definition: &StructureDefinition| -> Vec<(String, Vec<Dependency>)> {
+            release
+                .generate(definition)
+                .unwrap()
+                .types
+                .into_iter()
+                .map(|(name, generated)| (name, generated.depends_on))
+                .collect()
+        };
+        let named = |name: &str| Dependency::Type(name.to_string());
+
+        assert_eq!(
+            depends_on(&release.resource_definitions["Report"]),
+            [
+                ("ReportSection".to_string(), vec![named("FHIRString")]),
+                (
+                    "Report".to_string(),
+                    vec![
+                        named("FHIRString"),
+                        named("Quantity"),
+                        named("ReportSection")
+                    ]
+                ),
+            ]
+        );
+        assert_eq!(
+            depends_on(&release.data_types["Quantity"]),
+            [(
+                "Quantity".to_string(),
+                vec![Dependency::ValueSet {
+                    url: "http://example.org/ValueSet/Quantity-status".to_string(),
+                    type_name: "QuantityStatus".to_string(),
+                }]
+            )]
+        );
+        // The value of a primitive is a Rust type, which is none of the model's.
+        assert_eq!(
+            depends_on(&release.data_types["string"]),
+            [("FHIRString".to_string(), vec![])]
+        );
+    }
+
+    #[test]
+    fn a_type_inside_a_resource_that_names_an_unshared_type_is_not_shared() {
+        // `Dosage` differs between the releases. `OrderItemDetail` names it,
+        // and `OrderItem` names `OrderItemDetail`.
+        let definitions = |dosage_field: &str| {
+            vec![
+                string(),
+                complex("Dosage", &[(dosage_field, "string")]),
+                resource(
+                    "Order",
+                    &[
+                        ("item", "BackboneElement"),
+                        ("item.detail", "BackboneElement"),
+                        ("item.detail.dose", "Dosage"),
+                        ("note", "BackboneElement"),
+                        ("note.text", "string"),
+                    ],
+                ),
+            ]
+        };
+
+        let shared = compare(definitions("text"), definitions("patientInstruction"));
+
+        assert_eq!(shared.element_names().collect::<Vec<_>>(), ["OrderNote"]);
+        assert_eq!(
+            shared.elements_per_release["OrderItemDetail"],
+            "names `Dosage`, which is not shared"
+        );
+        assert_eq!(
+            shared.elements_per_release["OrderItem"],
+            "names `OrderItemDetail`, which is not shared"
+        );
+    }
+
     #[test]
     fn an_extension_holds_the_shared_types_and_each_releases_own() {
         // `Dosage` differs between the releases, and only R5 has `RatioRange`.
@@ -1240,6 +1611,38 @@ mod tests {
     }
 
     const HL7: &str = "../../../artifacts";
+
+    /// An `OperationOutcome`'s issue is the same in R4 and R5, so an error is
+    /// one list of issues whatever release answers it.
+    #[test]
+    fn r4_and_r5_share_the_issue_of_an_operation_outcome() {
+        let load = |release: &str| {
+            Definitions::load(&[
+                format!("{HL7}/{release}/hl7-core/definitions/hl7/profiles-types.min.json"),
+                format!("{HL7}/{release}/hl7-core/definitions/hl7/profiles-resources.min.json"),
+                format!("{HL7}/{release}/hl7-core/definitions/hl7/valuesets.min.json"),
+            ])
+            .expect("definitions load")
+        };
+        let (r4, r5) = (load("r4"), load("r5"));
+
+        let shared = Shared::compare(&[candidate("r4", &r4, true), candidate("r5", &r5, false)])
+            .expect("the releases compare");
+
+        assert_eq!(shared.elements["OperationOutcomeIssue"], "OperationOutcome");
+        assert!(shared.has_element("BundleEntryRequest"));
+
+        // An entry holds a resource, which is its release's.
+        assert_eq!(
+            shared.elements_per_release["BundleEntryResponse"],
+            "names `Resource`, which is not shared"
+        );
+        // R5 adds an element to a parameter.
+        assert_eq!(
+            shared.elements_per_release["ParametersParameter"],
+            "its generated code differs in r5"
+        );
+    }
 
     /// The releases this repository generates from.
     #[test]

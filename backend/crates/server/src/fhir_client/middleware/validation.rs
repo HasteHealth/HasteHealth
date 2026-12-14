@@ -99,7 +99,7 @@ impl<B: Backend> Middleware<B> for Validation {
 
                     if !validation_operation_outcome.issue.is_empty() {
                         return Err(OperationOutcomeError::unprocessable(
-                            validation_operation_outcome,
+                            validation_operation_outcome.issue,
                         ));
                     }
                 }

@@ -26,3 +26,7 @@ serde_json = { workspace = true }
 tokio = { workspace = true, features = ["sync"] }
 tracing = { workspace = true, features = ["attributes"] }
 walkdir = { workspace = true }
+
+[dev-dependencies]
+# A runtime for the tests that evaluate a FHIRPath expression.
+tokio = { workspace = true, features = ["macros", "rt"] }

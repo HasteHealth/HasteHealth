@@ -100,12 +100,14 @@ in an issue, a comment, a pull request or a file in the repository.
   `[workspace.metadata.codegen]` in backend/Cargo.toml: add an input there. It reads definitions through its own
   types (backend/crates/codegen/src/definitions.rs), not the generated model, so it builds in
   seconds and still runs when the model does not compile.
-  The data types R4 and R5 define the same way, and the value sets R5 takes no code from, are generated
-  once, into backend/crates/fhir-model/src/shared/generated (`[workspace.metadata.codegen.shared]`).
-  `r4::generated::types` re-exports the shared data types. The shared value sets, `BoundCode` and
-  `ValueSetDef` are imported from `haste_fhir_model::terminology`; `r4::generated::terminology` holds
-  only R4's own value sets. shared-types.json in that directory lists what is shared, and why every
-  other data type and value set is not shared: review its diff after `cargo codegen types`.
+  The data types R4 and R5 define the same way, the value sets R5 takes no code from, and the backbone
+  elements of resources that both define the same way from shared types are generated once, into
+  backend/crates/fhir-model/src/shared/generated (`[workspace.metadata.codegen.shared]`).
+  `r4::generated::types` and `r4::generated::resources` re-export the shared data types and backbone
+  elements. The shared value sets, `BoundCode` and `ValueSetDef` are imported from
+  `haste_fhir_model::terminology`; `r4::generated::terminology` holds only R4's own value sets.
+  shared-types.json in that directory lists what is shared, and why every other one is not shared:
+  review its diff after `cargo codegen types`.
 - backend testscripts - from backend/ `bash scripts/testscript_build.sh`
 - PG search migration - from backend/ `bash scripts/search_migration_build.sh`, then rebuild.
   The PG search schema is checked in as sqlx migrations under crates/migrations/sql/search.

@@ -84,7 +84,7 @@ fn issue_expr(issue: &Issue) -> proc_macro2::TokenStream {
         || quote! { None },
         |text| {
             quote! {
-                Some(Box::new(haste_fhir_model::r4::generated::types::FHIRString {
+                Some(Box::new(haste_fhir_model::shared::generated::types::FHIRString {
                     value: Some(format!(#text)),
                     ..Default::default()
                 }))
@@ -92,7 +92,7 @@ fn issue_expr(issue: &Issue) -> proc_macro2::TokenStream {
         },
     );
     quote! {
-        haste_fhir_model::r4::generated::resources::OperationOutcomeIssue {
+        haste_fhir_model::shared::generated::resources::OperationOutcomeIssue {
             severity: haste_fhir_model::terminology::IssueSeverity::#severity(),
             code: haste_fhir_model::IssueType::#code(),
             diagnostics: #diagnostics,
@@ -168,11 +168,8 @@ fn variant_arm(
     // The diagnostics format the fields before the `#[from]` field moves into the source.
     let arm = quote! {
         #pattern => {
-            let outcome = haste_fhir_model::r4::generated::resources::OperationOutcome {
-                issue: vec![#(#issues),*],
-                ..Default::default()
-            };
-            haste_fhir_operation_error::OperationOutcomeError::new(#source, outcome)
+            let issues = vec![#(#issues),*];
+            haste_fhir_operation_error::OperationOutcomeError::new(#source, issues)
         }
     };
     Ok((arm, from))

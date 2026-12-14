@@ -709,7 +709,7 @@ fn check_for_errors(
         if let Some(body) = body
             && let Ok(operation_outcome) = serde_json::from_slice::<OperationOutcome>(body)
         {
-            return Err(OperationOutcomeError::new(None, operation_outcome));
+            return Err(OperationOutcomeError::new(None, operation_outcome.issue));
         }
 
         return Err(OperationOutcomeError::error(

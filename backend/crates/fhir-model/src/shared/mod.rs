@@ -9,8 +9,14 @@
 //! from `haste_fhir_model::terminology`: a version's own terminology module
 //! has only the value sets that version defines its own way.
 //!
+//! No resource is shared, but what is generated inside one is, by the rule of
+//! a data type: a backbone element, or the choice of a `value[x]`, that every
+//! version defines the same way from shared types. An
+//! `OperationOutcomeIssue` is this module's, so an error is one list of issues
+//! whatever version answers it.
+//!
 //! `generated/shared-types.json` lists what is shared, and why every other
-//! data type and value set is not.
+//! data type, value set and type generated inside a resource is not.
 //!
 //! `AnyResourceType` is here as well: the resource types of every version
 //! together, R4's, the ones R5 adds, and Haste Health's own. Each answers which

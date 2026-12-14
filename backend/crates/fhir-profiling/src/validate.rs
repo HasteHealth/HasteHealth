@@ -9,10 +9,7 @@ use std::fmt::Write as _;
 
 use haste_fhir_model::IssueType;
 use haste_fhir_model::{
-    r4::generated::{
-        resources::{OperationOutcome, OperationOutcomeIssue},
-        types::FHIRString,
-    },
+    r4::generated::{resources::OperationOutcomeIssue, types::FHIRString},
     terminology::{BoundCode, IssueSeverity},
 };
 use haste_fhir_operation_error::OperationOutcomeError;
@@ -419,18 +416,15 @@ fn unresolvable_value_set(
     url: &str,
     location: &str,
 ) -> OperationOutcomeError {
-    OperationOutcomeError::unprocessable(OperationOutcome {
-        issue: vec![issue(
-            location.to_string(),
-            IssueSeverity::error(),
-            IssueType::not_found(),
-            format!(
-                "Profile: '{}' Element: '{}' The slice's ValueSet '{url}' could not be resolved",
-                graph_profile.compiled.id, slice.element_id,
-            ),
-        )],
-        ..Default::default()
-    })
+    OperationOutcomeError::unprocessable(vec![issue(
+        location.to_string(),
+        IssueSeverity::error(),
+        IssueType::not_found(),
+        format!(
+            "Profile: '{}' Element: '{}' The slice's ValueSet '{url}' could not be resolved",
+            graph_profile.compiled.id, slice.element_id,
+        ),
+    )])
 }
 
 /// A slice's cardinality, read the way slices always were: a missing or

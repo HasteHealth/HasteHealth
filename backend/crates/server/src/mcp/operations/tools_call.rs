@@ -165,7 +165,7 @@ impl From<MCPError<serde_json::Value>> for CallError {
             .and_then(serde_json::Value::as_str)
             .and_then(|outcome| serde_json::from_str::<OperationOutcome>(outcome).ok())
         {
-            return CallError::Fhir(OperationOutcomeError::new(None, outcome));
+            return CallError::Fhir(OperationOutcomeError::new(None, outcome.issue));
         }
 
         CallError::Failed(error)
