@@ -19,7 +19,7 @@ use derivative::Derivative;
 use haste_fhir_model::r4::generated::resources::{
     Bundle, CapabilityStatement, OperationOutcome, Parameters,
 };
-use haste_fhir_model::{AnyResourceType, FHIRRelease, IssueType, Resource};
+use haste_fhir_model::{AnyResourceType, FHIRRelease, Resource, terminology::IssueType};
 use haste_fhir_operation_error::{OperationOutcomeError, derive::OperationOutcomeError};
 use haste_jwt::VersionId;
 pub use http::{HeaderMap, HeaderName, HeaderValue, Method, StatusCode, header};

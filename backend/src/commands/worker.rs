@@ -5,7 +5,7 @@ use figment::{
     Figment,
     providers::{Env, Format as _, Toml},
 };
-use haste_fhir_model::IssueType;
+use haste_fhir_model::terminology::IssueType;
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_repository::pg::PGConnection;
 use haste_server::{

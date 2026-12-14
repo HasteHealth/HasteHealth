@@ -1,4 +1,3 @@
-use haste_fhir_model::IssueType;
 use haste_fhir_model::r4::{
     datetime::{Date, DateTime, Instant, Time},
     generated::types::{
@@ -7,6 +6,7 @@ use haste_fhir_model::r4::{
         FHIRUnsignedInt, FHIRUri, FHIRUrl, FHIRUuid,
     },
 };
+use haste_fhir_model::terminology::IssueType;
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_reflect::MetaValue;
 use serde::{Deserialize, Serialize};

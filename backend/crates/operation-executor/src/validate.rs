@@ -1,9 +1,8 @@
-use haste_fhir_model::IssueType;
-use haste_fhir_model::r4::generated::{
-    resources::{
+use haste_fhir_model::{
+    r4::generated::resources::{
         OperationDefinitionParameter, OperationOutcomeIssue, Parameters, ParametersParameter,
     },
-    terminology::{BoundCode, IssueSeverity, OperationParameterUse},
+    terminology::{BoundCode, IssueSeverity, IssueType, OperationParameterUse},
 };
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_reflect::MetaValue as _;
@@ -177,13 +176,16 @@ pub fn validate_parameters(
 mod tests {
     use super::*;
     use haste_fhir_model::r4::generated::resources as r4;
-    use haste_fhir_model::r4::generated::{
-        resources::{
-            OperationDefinitionParameter, Parameters, ParametersParameter,
-            ParametersParameterValueTypeChoice, Patient, Practitioner,
+    use haste_fhir_model::{
+        r4::generated::{
+            resources::{
+                OperationDefinitionParameter, Parameters, ParametersParameter,
+                ParametersParameterValueTypeChoice, Patient, Practitioner,
+            },
+            terminology::AllTypes,
+            types::{FHIRCode, FHIRInteger, FHIRString},
         },
-        terminology::{AllTypes, OperationParameterUse},
-        types::{FHIRCode, FHIRInteger, FHIRString},
+        terminology::OperationParameterUse,
     };
 
     fn make_def(

@@ -19,22 +19,25 @@ use haste_fhir_client::{
     url::ParsedParameters,
 };
 use haste_fhir_model::r4::generated::resources as r4;
-use haste_fhir_model::r4::generated::{
-    resources::{
-        TestReport, TestReportSetup, TestReportSetupAction, TestReportSetupActionAssert,
-        TestReportSetupActionOperation, TestReportTeardown, TestReportTeardownAction,
-        TestReportTest, TestReportTestAction, TestScript, TestScriptFixture, TestScriptSetup,
-        TestScriptSetupAction, TestScriptSetupActionAssert, TestScriptSetupActionOperation,
-        TestScriptTeardown, TestScriptTeardownAction, TestScriptTest, TestScriptTestAction,
-        TestScriptVariable,
+use haste_fhir_model::{AnyResourceType, Resource, terminology::IssueType};
+use haste_fhir_model::{
+    r4::generated::{
+        resources::{
+            TestReport, TestReportSetup, TestReportSetupAction, TestReportSetupActionAssert,
+            TestReportSetupActionOperation, TestReportTeardown, TestReportTeardownAction,
+            TestReportTest, TestReportTestAction, TestScript, TestScriptFixture, TestScriptSetup,
+            TestScriptSetupAction, TestScriptSetupActionAssert, TestScriptSetupActionOperation,
+            TestScriptTeardown, TestScriptTeardownAction, TestScriptTest, TestScriptTestAction,
+            TestScriptVariable,
+        },
+        terminology::TestscriptOperationCodes,
+        types::{ExtensionValueTypeChoice, FHIRId, FHIRMarkdown, FHIRString, Reference},
     },
     terminology::{
         AssertDirectionCodes, AssertOperatorCodes, BoundCode, BundleType, ReportActionResultCodes,
-        ReportResultCodes, ReportStatusCodes, TestscriptOperationCodes,
+        ReportResultCodes, ReportStatusCodes,
     },
-    types::{ExtensionValueTypeChoice, FHIRId, FHIRMarkdown, FHIRString, Reference},
 };
-use haste_fhir_model::{AnyResourceType, IssueType, Resource};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_pointer::{Key, TypedPointer};
 use haste_reflect::MetaValue;
@@ -2557,8 +2560,8 @@ pub async fn run<CTX: Clone + WithRequestHeaders, Client: FHIRHttpExchange<CTX>>
 mod tests {
     use super::*;
     use haste_fhir_client::request::{FHIRCreateResponse, FHIRDeleteInstanceResponse};
-    use haste_fhir_model::r4::generated::{
-        resources::{Bundle, BundleEntry},
+    use haste_fhir_model::{
+        r4::generated::resources::{Bundle, BundleEntry},
         terminology::BundleType,
     };
 
@@ -2606,7 +2609,7 @@ mod tests {
     #[tokio::test]
     async fn an_assertion_reads_an_errors_outcome_as_an_operation_outcome() {
         let response = Response::OperationError(Arc::new(OperationOutcomeError::error(
-            haste_fhir_model::IssueType::not_found(),
+            haste_fhir_model::terminology::IssueType::not_found(),
             "Patient/1 was not found.".to_string(),
         )));
         let outcome = response_to_meta_value(&response).expect("an error has an outcome");

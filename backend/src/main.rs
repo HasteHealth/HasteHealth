@@ -5,7 +5,7 @@ use std::{collections::HashMap, time::Duration};
 
 use clap::{CommandFactory, Parser, Subcommand};
 use haste_config::{Config, ConfigType, get_config};
-use haste_fhir_model::IssueType;
+use haste_fhir_model::terminology::IssueType;
 use haste_fhir_operation_error::OperationOutcomeError;
 use opentelemetry::KeyValue;
 use opentelemetry::trace::TracerProvider as _;

@@ -4,7 +4,7 @@ use crate::{
     types::project::{CreateProject, Project, ProjectSearchClaims},
     utilities::validate_project_id,
 };
-use haste_fhir_model::IssueType;
+use haste_fhir_model::terminology::IssueType;
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_jwt::{ProjectId, TenantId};
 use sqlx::{PgExecutor, QueryBuilder};

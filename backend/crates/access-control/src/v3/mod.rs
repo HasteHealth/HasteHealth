@@ -28,14 +28,14 @@ mod visible;
 use crate::request_reflection::RequestReflection;
 use attributes::{PolicyValues, Reference};
 use combining::{finish, step};
-use haste_fhir_model::r4::{
-    conversion::downcast_bool,
-    generated::{
-        resources::{AccessPolicyV3, AccessPolicyV3Rule, AccessPolicyV3RuleObligation},
-        terminology::{
-            Accesspolicyv3attributescope, Accesspolicyv3combining, Accesspolicyv3rulekind,
-            Accesspolicyv3ruletype, BoundCode,
-        },
+use haste_fhir_model::{
+    r4::{
+        conversion::downcast_bool,
+        generated::resources::{AccessPolicyV3, AccessPolicyV3Rule, AccessPolicyV3RuleObligation},
+    },
+    terminology::{
+        Accesspolicyv3attributescope, Accesspolicyv3combining, Accesspolicyv3rulekind,
+        Accesspolicyv3ruletype, BoundCode,
     },
 };
 use haste_fhir_operation_error::{OperationOutcomeError, derive::OperationOutcomeError};

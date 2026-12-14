@@ -19,7 +19,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use haste_fhir_model::r4::generated::terminology::{BoundCode, SearchParamType};
+use haste_fhir_model::terminology::{BoundCode, SearchParamType};
 use haste_repository::types::SupportedFHIRVersions;
 
 use crate::{ParameterLevel, ResolvedParameter, search_parameter_cardinality};

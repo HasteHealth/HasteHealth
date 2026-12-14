@@ -14,7 +14,7 @@ use haste_fhir_model::r4::generated::{
     resources::Parameters,
     types::{FHIRBase64Binary, FHIRBoolean, FHIRString},
 };
-use haste_fhir_model::{AnyResourceType, IssueType, Resource};
+use haste_fhir_model::{AnyResourceType, Resource, terminology::IssueType};
 use haste_fhir_operation_error::OperationOutcomeError;
 use std::{path::Path, sync::Arc};
 use tokio::sync::Mutex;

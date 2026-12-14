@@ -6,7 +6,7 @@ use elasticsearch::{
     },
     params::Slices,
 };
-use haste_fhir_model::r4::generated::terminology::SearchParamType;
+use haste_fhir_model::terminology::SearchParamType;
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_jwt::{ProjectId, TenantId};
 use serde_json::{Map, Value, json};

@@ -161,7 +161,10 @@ impl Resolver {
                 .lock()
                 .unwrap_or_else(PoisonError::into_inner)
                 .get_or_insert_with(|| reason.clone());
-            OperationOutcomeError::fatal(haste_fhir_model::IssueType::invalid(), reason)
+            OperationOutcomeError::fatal(
+                haste_fhir_model::terminology::IssueType::invalid(),
+                reason,
+            )
         })
     }
 }

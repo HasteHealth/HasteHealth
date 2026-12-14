@@ -27,20 +27,22 @@ use haste_fhir_generated_ops::generated::{
     HasteHealthImplementationguideUninstall as Uninstall,
 };
 use haste_fhir_model::r4::generated::resources as r4;
-use haste_fhir_model::r4::generated::{
-    resources::{
-        Bundle, BundleEntry, BundleEntryRequest, ImplementationGuide,
-        ImplementationGuideDefinition, ImplementationGuideDefinitionResource,
-        ImplementationGuideDefinitionResourceExampleTypeChoice, ImplementationGuideDependsOn,
-        OperationOutcome, OperationOutcomeIssue,
+use haste_fhir_model::{AnyResourceType, FHIRRelease, Resource, terminology::IssueType};
+use haste_fhir_model::{
+    r4::generated::{
+        resources::{
+            Bundle, BundleEntry, BundleEntryRequest, ImplementationGuide,
+            ImplementationGuideDefinition, ImplementationGuideDefinitionResource,
+            ImplementationGuideDefinitionResourceExampleTypeChoice, ImplementationGuideDependsOn,
+            OperationOutcome, OperationOutcomeIssue,
+        },
+        types::{
+            Coding, FHIRBoolean, FHIRCanonical, FHIRCode, FHIRId, FHIRInteger, FHIRMarkdown,
+            FHIRString, FHIRUri, Meta, Reference,
+        },
     },
     terminology::{BoundCode, BundleType, FHIRVersion, HttpVerb, IssueSeverity, PublicationStatus},
-    types::{
-        Coding, FHIRBoolean, FHIRCanonical, FHIRCode, FHIRId, FHIRInteger, FHIRMarkdown,
-        FHIRString, FHIRUri, Meta, Reference,
-    },
 };
-use haste_fhir_model::{AnyResourceType, FHIRRelease, IssueType, Resource};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_ops::OperationExecutor;
 use haste_fhir_package::{Limits, Manifest, Package, PackageError, PackageFile, PackageSpec};

@@ -5,7 +5,7 @@ use crate::fhir_client::{
 };
 use haste_fhir_client::request::{DeleteResponse, FHIRRequest, FHIRResponse};
 use haste_fhir_model::r4::generated::resources as r4;
-use haste_fhir_model::{AnyResourceType, IssueType, Resource};
+use haste_fhir_model::{AnyResourceType, Resource, terminology::IssueType};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_repository::{
     admin::ProjectModelAdmin,

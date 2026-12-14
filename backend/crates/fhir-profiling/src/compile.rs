@@ -9,13 +9,15 @@
 //! needs) so it can be cached and shared between requests.
 
 use haste_codegen::utilities::extract::field_name;
-use haste_fhir_model::r4::generated::{
-    resources::StructureDefinition,
-    terminology::{BindingStrength, DiscriminatorType},
-    types::{
-        ElementDefinition, ElementDefinitionFixedTypeChoice, ElementDefinitionPatternTypeChoice,
-        ElementDefinitionSlicingDiscriminator,
+use haste_fhir_model::{
+    r4::generated::{
+        resources::StructureDefinition,
+        types::{
+            ElementDefinition, ElementDefinitionFixedTypeChoice,
+            ElementDefinitionPatternTypeChoice, ElementDefinitionSlicingDiscriminator,
+        },
     },
+    terminology::{BindingStrength, DiscriminatorType},
 };
 
 /// Index into [`CompiledProfile::nodes`].

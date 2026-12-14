@@ -3,10 +3,13 @@ use std::{pin::Pin, sync::Arc};
 use haste_fhir_client::request::InvocationRequest;
 use haste_fhir_model::Resource;
 use haste_fhir_model::r4::generated::resources as r4;
-use haste_fhir_model::r4::generated::{
-    resources::{OperationDefinition, Parameters, ParametersParameter},
-    terminology::{BoundCode, ResourceTypes},
-    types::FHIRBoolean,
+use haste_fhir_model::{
+    r4::generated::{
+        resources::{OperationDefinition, Parameters, ParametersParameter},
+        terminology::ResourceTypes,
+        types::FHIRBoolean,
+    },
+    terminology::BoundCode,
 };
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_jwt::{ProjectId, TenantId};

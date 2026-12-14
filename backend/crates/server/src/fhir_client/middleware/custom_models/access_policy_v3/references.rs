@@ -3,15 +3,17 @@
 //! scopes. Deciding what to load from the policy text, once, keeps evaluation free of
 //! discovery.
 
-use haste_fhir_model::r4::generated::{
-    resources::{
-        AccessPolicyV3, AccessPolicyV3Attribute, AccessPolicyV3AttributeOperation,
-        AccessPolicyV3Manifest, AccessPolicyV3ManifestAttribute, AccessPolicyV3Rule,
+use haste_fhir_model::{FHIRRelease, terminology::IssueType};
+use haste_fhir_model::{
+    r4::generated::{
+        resources::{
+            AccessPolicyV3, AccessPolicyV3Attribute, AccessPolicyV3AttributeOperation,
+            AccessPolicyV3Manifest, AccessPolicyV3ManifestAttribute, AccessPolicyV3Rule,
+        },
+        types::{FHIRId, FHIRString},
     },
     terminology::Accesspolicyv3attributescope,
-    types::{FHIRId, FHIRString},
 };
-use haste_fhir_model::{FHIRRelease, IssueType};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhirpath::{ExternalConstant, external_constants, fhir_environment_variable};
 use haste_x_fhir_query::{ReadTemplate, SearchTemplate};
@@ -578,15 +580,17 @@ fn manifest_entry(rule: &str, attributes: &[Attribute<'_>]) -> AccessPolicyV3Man
 #[cfg(test)]
 mod tests {
     use super::*;
-    use haste_fhir_model::r4::generated::{
-        resources::{
-            AccessPolicyV3Attribute, AccessPolicyV3AttributeOperation, AccessPolicyV3RuleData,
+    use haste_fhir_model::{
+        r4::generated::{
+            resources::{
+                AccessPolicyV3Attribute, AccessPolicyV3AttributeOperation, AccessPolicyV3RuleData,
+            },
+            types::FHIRCode,
         },
         terminology::{
             AccessPolicyAttributeOperationTypes, Accesspolicyv3combining, Accesspolicyv3rulekind,
             Accesspolicyv3ruletype,
         },
-        types::FHIRCode,
     };
 
     fn string(value: &str) -> Box<FHIRString> {

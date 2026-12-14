@@ -6,7 +6,7 @@ use crate::{
         UserMFASearchClaims,
     },
 };
-use haste_fhir_model::IssueType;
+use haste_fhir_model::terminology::IssueType;
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_jwt::TenantId;
 use sqlx::{PgExecutor, QueryBuilder};

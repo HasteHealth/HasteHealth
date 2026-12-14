@@ -1,7 +1,7 @@
 //! The FHIR version a project is served as, for callers with no access token
 //! to read it from.
 
-use haste_fhir_model::IssueType;
+use haste_fhir_model::terminology::IssueType;
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_jwt::{ProjectId, SupportedFHIRVersions, TenantId};
 use haste_repository::{Repository, admin::TenantModelAdmin, types::project::CreateProject};

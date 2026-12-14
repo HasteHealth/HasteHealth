@@ -1,5 +1,5 @@
 use haste_fhir_model::shared::generated::FHIRRelease;
-use haste_fhir_model::{AnyResourceType, IssueType};
+use haste_fhir_model::{AnyResourceType, terminology::IssueType};
 use haste_fhir_operation_error::OperationOutcomeError;
 use serde::{Deserialize, Serialize};
 

@@ -34,16 +34,16 @@ use super::{
 use crate::request_reflection::RequestReflection;
 use futures_util::future::join_all;
 use haste_fhir_client::FHIRClient;
-use haste_fhir_model::r4::{
-    conversion::downcast_bool,
-    generated::{
-        resources::{
+use haste_fhir_model::{AnyResourceType, FHIRRelease, Resource};
+use haste_fhir_model::{
+    r4::{
+        conversion::downcast_bool,
+        generated::resources::{
             AccessPolicyV3, AccessPolicyV3Attribute, AccessPolicyV3Manifest, AccessPolicyV3Rule,
         },
-        terminology::{Accesspolicyv3attributescope, Accesspolicyv3rulekind},
     },
+    terminology::{Accesspolicyv3attributescope, Accesspolicyv3rulekind},
 };
-use haste_fhir_model::{AnyResourceType, FHIRRelease, Resource};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhirpath::{Config, FPEngine};
 use haste_reflect::MetaValue;
@@ -431,13 +431,15 @@ fn steps(path: &str) -> impl Iterator<Item = (&str, Option<usize>)> {
 mod tests {
     use super::*;
     use haste_fhir_client::request::{FHIRReadRequest, FHIRRequest};
-    use haste_fhir_model::r4::generated::{
-        resources::{
-            AccessPolicyV3AttributeOperation, AccessPolicyV3Manifest,
-            AccessPolicyV3ManifestAttribute, AccessPolicyV3RuleTarget,
+    use haste_fhir_model::{
+        r4::generated::{
+            resources::{
+                AccessPolicyV3AttributeOperation, AccessPolicyV3Manifest,
+                AccessPolicyV3ManifestAttribute, AccessPolicyV3RuleTarget,
+            },
+            types::{FHIRCode, FHIRId, FHIRString},
         },
         terminology::{AccessPolicyAttributeOperationTypes, Accesspolicyv3ruletype},
-        types::{FHIRCode, FHIRId, FHIRString},
     };
 
     fn string(value: &str) -> Box<FHIRString> {

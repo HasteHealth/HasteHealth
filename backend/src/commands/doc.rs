@@ -31,7 +31,10 @@ See the [CLI setup guide](https://haste.health/docs/tutorials/cli#shell-completi
     let markdown = format!("{top_string}\n\n{markdown}");
 
     tokio::fs::write(output, markdown).await.map_err(|e| {
-        OperationOutcomeError::error(haste_fhir_model::IssueType::exception(), e.to_string())
+        OperationOutcomeError::error(
+            haste_fhir_model::terminology::IssueType::exception(),
+            e.to_string(),
+        )
     })?;
 
     Ok(())

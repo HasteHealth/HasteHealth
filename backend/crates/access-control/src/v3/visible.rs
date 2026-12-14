@@ -25,11 +25,11 @@ use super::{
     Cx, Environment, Gate, PolicyPrincipal, RulePath, attributes::substitute, config, gate,
 };
 use haste_fhir_client::url::{Parameter, ParsedParameter, ParsedParameters};
-use haste_fhir_model::r4::generated::{
-    resources::{AccessPolicyV3, AccessPolicyV3Rule},
+use haste_fhir_model::{AnyResourceType, FHIRRelease};
+use haste_fhir_model::{
+    r4::generated::resources::{AccessPolicyV3, AccessPolicyV3Rule},
     terminology::{Accesspolicyv3rulekind, Accesspolicyv3ruletype},
 };
-use haste_fhir_model::{AnyResourceType, FHIRRelease};
 use haste_fhirpath::Config;
 use std::{future::Future, pin::Pin, ptr, sync::Arc};
 

@@ -168,9 +168,9 @@ fn diagnostics(error: &OperationOutcomeError) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use haste_fhir_model::r4::generated::{
+    use haste_fhir_model::{
+        r4::generated::types::{FHIRCode, FHIRString},
         terminology::{Accesspolicyv3rulekind, Accesspolicyv3ruletype},
-        types::{FHIRCode, FHIRString},
     };
     use haste_fhir_search::{
         memory::{R4_SEARCH_PARAMETERS_INDEX, SearchParametersIndex, search::MemorySearch},

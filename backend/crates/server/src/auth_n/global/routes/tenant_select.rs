@@ -86,7 +86,7 @@ pub async fn tenant_select_post(
             tenant_id.as_ref(),
         );
         Err(OperationOutcomeError::error(
-            haste_fhir_model::IssueType::exception(),
+            haste_fhir_model::terminology::IssueType::exception(),
             "Failed to determine admin app URL for tenant".to_string(),
         ))
     }

@@ -5,6 +5,9 @@
 //!
 //! The value sets no version takes a code from are here too, whatever binds
 //! them: `IssueType`, which only `OperationOutcome` binds, is this module's.
+//! Code outside the model imports them, with `BoundCode` and `ValueSetDef`,
+//! from `haste_fhir_model::terminology`: a version's own terminology module
+//! has only the value sets that version defines its own way.
 //!
 //! No resource is shared, but what is generated inside one is, by the rule of
 //! a data type: a backbone element, or the choice of a `value[x]`, that every

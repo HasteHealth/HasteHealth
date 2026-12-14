@@ -3,15 +3,17 @@ use futures::future::{BoxFuture, try_join};
 use haste_fhir_client::{FHIRClient, url::ParsedParameters};
 use haste_fhir_generated_ops::generated::ViewDefinitionRun;
 use haste_fhir_model::r4::generated::resources as r4;
-use haste_fhir_model::r4::{
-    datetime::Instant,
-    generated::{
-        resources::{Binary, BundleEntry, ViewDefinition, ViewDefinitionSelect},
-        terminology::{BoundCode, HttpVerb, OutputFormatCodes},
-        types::{FHIRBase64Binary, FHIRBoolean, FHIRCode, FHIRInstant, FHIRString, Reference},
+use haste_fhir_model::{AnyResourceType, FHIRRelease, Resource, terminology::IssueType};
+use haste_fhir_model::{
+    r4::{
+        datetime::Instant,
+        generated::{
+            resources::{Binary, BundleEntry, ViewDefinition, ViewDefinitionSelect},
+            types::{FHIRBase64Binary, FHIRBoolean, FHIRCode, FHIRInstant, FHIRString, Reference},
+        },
     },
+    terminology::{BoundCode, HttpVerb, OutputFormatCodes},
 };
-use haste_fhir_model::{AnyResourceType, FHIRRelease, IssueType, Resource};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhirpath::{Config, Context, FPEngine};
 use haste_reflect::MetaValue;

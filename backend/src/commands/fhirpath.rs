@@ -1,4 +1,4 @@
-use haste_fhir_model::{FHIRRelease, IssueType, Resource};
+use haste_fhir_model::{FHIRRelease, Resource, terminology::IssueType};
 use haste_fhir_operation_error::OperationOutcomeError;
 
 use crate::utilities;

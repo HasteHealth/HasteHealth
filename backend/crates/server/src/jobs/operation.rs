@@ -18,7 +18,7 @@ use haste_fhir_client::{
     },
 };
 use haste_fhir_model::r4::generated::resources::Parameters;
-use haste_fhir_model::{AnyResourceType, IssueType};
+use haste_fhir_model::{AnyResourceType, terminology::IssueType};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_search::SearchEngine;
 use haste_fhir_terminology::FHIRTerminology;
