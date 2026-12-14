@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797273728029,
+  "lastUpdate": 1797273824378,
   "repoUrl": "https://github.com/HasteHealth/HasteHealth",
   "entries": {
     "Coverage": [
@@ -3210,6 +3210,36 @@ window.BENCHMARK_DATA = {
             "value": 51.5,
             "unit": "%",
             "extra": "41920 of 81440 lines"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "ralph@haste.health",
+            "name": "RP",
+            "username": "confused-moniker"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "4593a7d415a337b33a6c3e488867c5a318b3cb8b",
+          "message": "FHIRPath, x-fhir-query and pointer import shared types from the model's root (#1699)",
+          "timestamp": "2026-12-14T12:32:41-06:00",
+          "tree_id": "2b0eca9ebe1f6ae9d3959b044f56d2bdda065193",
+          "url": "https://github.com/HasteHealth/HasteHealth/commit/4593a7d415a337b33a6c3e488867c5a318b3cb8b"
+        },
+        "date": 1797273823337,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "Unit test line coverage",
+            "value": 51.5,
+            "unit": "%",
+            "extra": "41927 of 81440 lines"
           }
         ]
       }
