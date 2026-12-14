@@ -12,13 +12,13 @@ use crate::{
 };
 pub use error::FHIRPathError;
 use haste_fhir_model::AnyResourceType;
-use haste_fhir_model::r4::{
+use haste_fhir_model::{
     conversion::{
         BOOLEAN_TYPES, DATE_TIME_TYPES, DowncastError, NUMBER_TYPES, STRING_TYPES, downcast_bool,
         downcast_datetime, downcast_number, downcast_string,
     },
     datetime::{Date, DateTime, Time, parse_date, parse_partial_time, parse_time},
-    generated::types::{
+    types::{
         FHIRBoolean, FHIRCode, FHIRDate, FHIRDateTime, FHIRDecimal, FHIRId, FHIRInteger,
         FHIRPositiveInt, FHIRString, FHIRTime, FHIRUnsignedInt, FHIRUri, Quantity, Reference,
     },
@@ -3726,17 +3726,13 @@ impl FPEngine {
 mod tests {
     use super::*;
     use haste_fhir_model::r4::generated::resources as r4;
-    use haste_fhir_model::r4::{
+    use haste_fhir_model::{
         datetime::DateTime,
-        generated::{
-            resources::{
-                Bundle, Group, GroupMember, Patient, PatientDeceasedTypeChoice, PatientLink,
-                SearchParameter,
-            },
-            types::{
-                Extension, ExtensionValueTypeChoice, FHIRDateTime, FHIRString, FHIRUri, HumanName,
-                Identifier, Reference,
-            },
+        r4::generated::resources::{Bundle, Group, GroupMember, Patient, SearchParameter},
+        shared::generated::resources::{PatientDeceasedTypeChoice, PatientLink},
+        types::{
+            Extension, ExtensionValueTypeChoice, FHIRDateTime, FHIRString, FHIRUri, HumanName,
+            Identifier, Reference,
         },
     };
 

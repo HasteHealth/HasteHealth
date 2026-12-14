@@ -171,8 +171,9 @@ impl<Root: MetaValue, U: MetaValue> TypedPointer<Root, U> {
 #[cfg(test)]
 mod test {
     use super::*;
-    use haste_fhir_model::r4::generated::{
-        resources::Patient, types::FHIRString, types::HumanName,
+    use haste_fhir_model::{
+        r4::generated::resources::Patient,
+        types::{FHIRString, HumanName},
     };
 
     #[test]
