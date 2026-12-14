@@ -1,8 +1,7 @@
 use haste_fhir_model::IssueType;
 use haste_fhir_model::r4::generated::{
     resources::{
-        OperationDefinitionParameter, OperationOutcome, OperationOutcomeIssue, Parameters,
-        ParametersParameter,
+        OperationDefinitionParameter, OperationOutcomeIssue, Parameters, ParametersParameter,
     },
     terminology::{BoundCode, IssueSeverity, OperationParameterUse},
 };
@@ -170,13 +169,7 @@ pub fn validate_parameters(
     if issues.is_empty() {
         Ok(())
     } else {
-        Err(OperationOutcomeError::new(
-            None,
-            OperationOutcome {
-                issue: issues,
-                ..Default::default()
-            },
-        ))
+        Err(OperationOutcomeError::new(None, issues))
     }
 }
 

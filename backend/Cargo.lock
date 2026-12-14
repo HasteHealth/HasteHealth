@@ -2482,6 +2482,8 @@ dependencies = [
  "haste-fhir-model",
  "haste-fhir-operation-error-derive",
  "haste-fhir-serialization-json",
+ "haste-reflect",
+ "serde",
  "serde_json",
 ]
 

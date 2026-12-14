@@ -34,6 +34,14 @@ use std::{collections::HashMap, ptr::NonNull, str::FromStr, sync::Arc};
 
 /// The entry that holds a response's resource. The bundle is R4's, so a
 /// resource of another release has no place in it: its entry is the error.
+/// An error's outcome as the R4 resource an entry of a bundle holds.
+fn entry_outcome(error: &OperationOutcomeError) -> Box<r4::Resource> {
+    Box::new(r4::Resource::OperationOutcome(r4::OperationOutcome {
+        issue: error.outcome().issue.clone(),
+        ..Default::default()
+    }))
+}
+
 fn resource_entry(resource: Resource) -> BundleEntry {
     match resource.into_r4() {
         Ok(resource) => BundleEntry {
@@ -60,13 +68,9 @@ fn convert_bundle_entry(fhir_response: Result<FHIRResponse, OperationOutcomeErro
             } else {
                 BundleEntry {
                     response: Some(BundleEntryResponse {
-                        outcome: Some(Box::new(r4::Resource::OperationOutcome(
-                            OperationOutcomeError::error(
-                                IssueType::not_found(),
-                                "Resource not found".to_string(),
-                            )
-                            .outcome()
-                            .clone(),
+                        outcome: Some(entry_outcome(&OperationOutcomeError::error(
+                            IssueType::not_found(),
+                            "Resource not found".to_string(),
                         ))),
                         ..Default::default()
                     }),
@@ -139,17 +143,13 @@ fn convert_bundle_entry(fhir_response: Result<FHIRResponse, OperationOutcomeErro
             }),
             ..Default::default()
         },
-        Err(operation_error) => {
-            let operation_outcome = operation_error.outcome().clone();
-
-            BundleEntry {
-                response: Some(BundleEntryResponse {
-                    outcome: Some(Box::new(r4::Resource::OperationOutcome(operation_outcome))),
-                    ..Default::default()
-                }),
+        Err(operation_error) => BundleEntry {
+            response: Some(BundleEntryResponse {
+                outcome: Some(entry_outcome(&operation_error)),
                 ..Default::default()
-            }
-        }
+            }),
+            ..Default::default()
+        },
     }
 }
 
