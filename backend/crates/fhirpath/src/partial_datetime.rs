@@ -5,7 +5,7 @@
 //! `DateTime` the engine makes is a FHIR `dateTime`.
 
 use chrono::{FixedOffset, NaiveDate, NaiveDateTime, NaiveTime};
-use haste_fhir_model::r4::datetime::{
+use haste_fhir_model::datetime::{
     Date, DateTime, Time, parse_date, parse_datetime, parse_partial_time,
 };
 use haste_reflect::MetaValue;

@@ -4,9 +4,9 @@
 
 use crate::{error::OperationError, partial_datetime::PartialDateTime};
 use chrono::{Months, NaiveDate, NaiveTime, TimeDelta, Timelike};
-use haste_fhir_model::r4::{
+use haste_fhir_model::{
     datetime::{Date, DateTime, Time},
-    generated::types::{FHIRDate, FHIRDateTime, FHIRTime},
+    types::{FHIRDate, FHIRDateTime, FHIRTime},
 };
 use haste_reflect::MetaValue;
 
