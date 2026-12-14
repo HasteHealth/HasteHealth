@@ -29,12 +29,14 @@ use haste_fhir_client::{
     },
     url::{ParsedParameter, ParsedParameters},
 };
-use haste_fhir_model::r4::generated::{
-    resources::{Bundle, BundleEntry, BundleEntryRequest, BundleEntrySearch},
-    terminology::{BoundCode, BundleType, HttpVerb, SearchEntryMode},
-    types::{FHIRUnsignedInt, FHIRUri},
-};
 use haste_fhir_model::{IssueType, Resource};
+use haste_fhir_model::{
+    r4::generated::{
+        resources::{Bundle, BundleEntry, BundleEntryRequest, BundleEntrySearch},
+        types::{FHIRUnsignedInt, FHIRUri},
+    },
+    terminology::{BoundCode, BundleType, HttpVerb, SearchEntryMode},
+};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_search::{SearchEngine, SearchEntry, SearchOptions};
 use haste_jwt::{

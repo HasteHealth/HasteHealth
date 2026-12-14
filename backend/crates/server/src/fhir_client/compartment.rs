@@ -9,11 +9,11 @@ use haste_fhir_client::{
     url::{Parameter, ParsedParameter, ParsedParameters},
 };
 use haste_fhir_model::r4::generated::resources as r4;
-use haste_fhir_model::r4::generated::{
-    resources::{Bundle, CompartmentDefinition},
+use haste_fhir_model::{AnyResourceType, FHIRRelease, IssueType, Resource};
+use haste_fhir_model::{
+    r4::generated::resources::{Bundle, CompartmentDefinition},
     terminology::{BoundCode, BundleType, CompartmentType},
 };
-use haste_fhir_model::{AnyResourceType, FHIRRelease, IssueType, Resource};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_search::{indexing_conversion, memory::R4_SEARCH_PARAMETERS_INDEX};
 use haste_fhirpath::FPEngine;

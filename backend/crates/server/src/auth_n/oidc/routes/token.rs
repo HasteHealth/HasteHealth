@@ -30,12 +30,11 @@ use haste_fhir_client::{
     request::{FHIRReadRequest, FHIRRequest, FHIRResponse},
 };
 use haste_fhir_model::r4::generated::resources as r4;
-use haste_fhir_model::r4::generated::{
-    resources::ClientApplication,
-    terminology::{BoundCode, ClientapplicationGrantType},
-    types::FHIRUrl,
-};
 use haste_fhir_model::{AnyResourceType, Resource};
+use haste_fhir_model::{
+    r4::generated::{resources::ClientApplication, types::FHIRUrl},
+    terminology::{BoundCode, ClientapplicationGrantType},
+};
 use haste_fhir_search::SearchEngine;
 use haste_fhir_terminology::FHIRTerminology;
 use haste_jwt::{

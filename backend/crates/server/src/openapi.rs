@@ -11,7 +11,7 @@ use axum::{
     response::Response,
 };
 use haste_fhir_model::IssueType;
-use haste_fhir_model::r4::generated::terminology::StructureDefinitionKind;
+use haste_fhir_model::terminology::StructureDefinitionKind;
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_search::SearchEngine;
 use haste_fhir_terminology::FHIRTerminology;

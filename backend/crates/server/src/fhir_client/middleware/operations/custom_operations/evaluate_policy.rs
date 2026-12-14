@@ -26,15 +26,17 @@ use haste_repository::{fhir::FHIRRepository, utilities::set_resource_id};
 use std::sync::Arc;
 
 use haste_fhir_model::r4::generated::resources as r4;
-use haste_fhir_model::r4::generated::{
-    resources::{
-        AccessPolicyV2, AccessPolicyV3, AccessPolicyV3RuleObligation, Bundle, BundleEntryRequest,
-        OperationOutcome, OperationOutcomeIssue,
+use haste_fhir_model::{AnyResourceType, FHIRRelease, IssueType, Resource};
+use haste_fhir_model::{
+    r4::generated::{
+        resources::{
+            AccessPolicyV2, AccessPolicyV3, AccessPolicyV3RuleObligation, Bundle,
+            BundleEntryRequest, OperationOutcome, OperationOutcomeIssue,
+        },
+        types::{CodeableConcept, FHIRString, Reference},
     },
     terminology::{Accesspolicyv3attributescope, HttpVerb, IssueSeverity},
-    types::{CodeableConcept, FHIRString, Reference},
 };
-use haste_fhir_model::{AnyResourceType, FHIRRelease, IssueType, Resource};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_ops::OperationExecutor;
 use haste_jwt::{ProjectId, ResourceId, TenantId};
@@ -688,7 +690,7 @@ pub fn evaluate_policy_op<B: Backend>() -> OperationExecutor<
 #[cfg(test)]
 mod tests {
     use super::*;
-    use haste_fhir_model::r4::generated::{terminology::BoundCode, types::FHIRUri};
+    use haste_fhir_model::{r4::generated::types::FHIRUri, terminology::BoundCode};
     use haste_reflect::MetaValue;
 
     fn request(method: BoundCode<HttpVerb>, url: &str) -> BundleEntryRequest {

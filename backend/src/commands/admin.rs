@@ -6,16 +6,18 @@ use figment::{
 use haste_fhir_client::FHIRClient;
 use haste_fhir_model::IssueType;
 use haste_fhir_model::r4::generated::resources as r4;
-use haste_fhir_model::r4::generated::{
-    resources::{
-        AccessPolicyV2, AccessPolicyV2Assignment, Bundle, BundleEntry, BundleEntryRequest,
-        ClientApplication,
+use haste_fhir_model::{
+    r4::generated::{
+        resources::{
+            AccessPolicyV2, AccessPolicyV2Assignment, Bundle, BundleEntry, BundleEntryRequest,
+            ClientApplication,
+        },
+        types::{FHIRString, FHIRUri, Reference},
     },
     terminology::{
         AccessPolicyv2Engine, BundleType, ClientapplicationGrantType,
         ClientapplicationResponseTypes, HttpVerb, UserRole,
     },
-    types::{FHIRString, FHIRUri, Reference},
 };
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_search::{SearchEngine, config::SearchConfig, pg_search::create_pg_search_pool};

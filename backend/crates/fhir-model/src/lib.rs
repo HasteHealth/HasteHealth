@@ -22,6 +22,9 @@ pub mod shared;
 pub use release::Resource;
 pub use shared::generated::FHIRRelease;
 pub use shared::generated::resources::{AnyResourceType, ResourceTypeError};
+/// `BoundCode`, `ValueSetDef` and the value sets every release shares. A
+/// release's own value sets are under its module (`r4::generated::terminology`).
+pub use shared::generated::terminology;
 pub use shared::generated::terminology::IssueType;
 #[cfg(feature = "sqlx")]
 pub mod sqlx;
@@ -31,29 +34,30 @@ pub mod strategies;
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::r4::{
-        datetime::Date,
-        generated::{
-            resources::{
-                ClientApplication, ObservationEffectiveTypeChoice, Practitioner, Resource,
+    use crate::{
+        r4::{
+            datetime::Date,
+            generated::{
+                resources::{
+                    ClientApplication, ObservationEffectiveTypeChoice, Practitioner, Resource,
+                },
+                types::{FHIRDateTime, Period},
             },
-            terminology::BoundCode,
-            types::{FHIRDateTime, Period},
         },
+        terminology::BoundCode,
     };
     use haste_reflect::MetaValue;
     use r4::generated::{resources::Patient, types::Address};
 
     #[test]
     fn test_enum_with_extension() {
-        let mut term_ = r4::generated::terminology::BoundCode::<
-            r4::generated::terminology::AdministrativeGender,
-        >::new(
-            r4::generated::terminology::AdministrativeGender::male()
-                .as_str()
-                .unwrap(),
-        )
-        .unwrap();
+        let mut term_ =
+            crate::terminology::BoundCode::<crate::terminology::AdministrativeGender>::new(
+                crate::terminology::AdministrativeGender::male()
+                    .as_str()
+                    .unwrap(),
+            )
+            .unwrap();
 
         let e = term_.element_mut();
         *e = r4::generated::types::Element {
@@ -492,7 +496,7 @@ mod tests {
 
     #[test]
     fn test_serde_terminology() {
-        use crate::r4::generated::terminology::AdministrativeGender;
+        use crate::terminology::AdministrativeGender;
 
         let admin_gender = serde_json::from_str::<BoundCode<AdministrativeGender>>("\"male\"");
 
@@ -803,9 +807,9 @@ mod tests {
 
     #[test]
     fn a_bound_code_is_emptied_and_extended_through_reflection() {
-        use crate::r4::generated::{
+        use crate::{
+            r4::generated::types::{Extension, ExtensionValueTypeChoice, FHIRCode},
             terminology::AdministrativeGender,
-            types::{Extension, ExtensionValueTypeChoice, FHIRCode},
         };
 
         let mut patient = Patient {

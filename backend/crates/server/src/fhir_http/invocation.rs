@@ -16,11 +16,11 @@ use haste_fhir_client::request::{
     FHIRInvokeInstanceRequest, FHIRInvokeSystemRequest, FHIRInvokeTypeRequest, FHIRRequest,
     InvocationRequest, Operation,
 };
-use haste_fhir_model::r4::generated::{
-    resources::{OperationDefinition, Parameters},
+use haste_fhir_model::{AnyResourceType, IssueType};
+use haste_fhir_model::{
+    r4::generated::resources::{OperationDefinition, Parameters},
     terminology::{BoundCode, OperationParameterUse},
 };
-use haste_fhir_model::{AnyResourceType, IssueType};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_repository::types::SupportedFHIRVersions;
 use serde_json::{Map, Number, Value, json};

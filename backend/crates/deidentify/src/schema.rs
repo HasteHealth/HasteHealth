@@ -1,8 +1,8 @@
 //! The element tree of every resource and datatype, read once from their
 //! `StructureDefinition`s. Policies are checked and compiled against it.
 
-use haste_fhir_model::r4::generated::{
-    resources::StructureDefinition,
+use haste_fhir_model::{
+    r4::generated::resources::StructureDefinition,
     terminology::{StructureDefinitionKind, TypeDerivationRule},
 };
 use std::{collections::HashMap, sync::Arc};

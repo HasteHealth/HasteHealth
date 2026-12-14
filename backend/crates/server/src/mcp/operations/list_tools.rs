@@ -11,8 +11,8 @@ use crate::{
     },
 };
 use haste_fhir_client::FHIRClient;
-use haste_fhir_model::r4::generated::{
-    resources::CapabilityStatementRestResourceSearchParam,
+use haste_fhir_model::{
+    r4::generated::resources::CapabilityStatementRestResourceSearchParam,
     terminology::{BoundCode, SearchParamType},
 };
 use haste_fhir_operation_error::OperationOutcomeError;

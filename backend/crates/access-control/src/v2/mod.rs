@@ -40,18 +40,20 @@ mod tests;
 mod text;
 
 use haste_fhir_model::IssueType;
-use haste_fhir_model::r4::generated::{
-    resources::{
-        AccessPolicyV2, AccessPolicyV2Attribute, AccessPolicyV2Rule, AccessPolicyV3,
-        AccessPolicyV3Attribute, AccessPolicyV3AttributeOperation, AccessPolicyV3Rule,
-        AccessPolicyV3RuleCondition, AccessPolicyV3RuleTarget,
+use haste_fhir_model::{
+    r4::generated::{
+        resources::{
+            AccessPolicyV2, AccessPolicyV2Attribute, AccessPolicyV2Rule, AccessPolicyV3,
+            AccessPolicyV3Attribute, AccessPolicyV3AttributeOperation, AccessPolicyV3Rule,
+            AccessPolicyV3RuleCondition, AccessPolicyV3RuleTarget,
+        },
+        types::{FHIRCode, FHIRId, FHIRString},
     },
     terminology::{
         AccessPolicyAttributeOperationTypes, AccessPolicyRuleEffect, AccessPolicyv2CombineBehavior,
         AccessPolicyv2Engine, Accesspolicyv3attributescope, Accesspolicyv3combining,
         Accesspolicyv3rulekind, Accesspolicyv3ruletype, BoundCode,
     },
-    types::{FHIRCode, FHIRId, FHIRString},
 };
 // AccessPolicyV2's own expression element. It reads as FHIR's `Expression`
 // does, and is the same in every FHIR version, which that type is not.

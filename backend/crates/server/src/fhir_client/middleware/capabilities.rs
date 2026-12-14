@@ -10,25 +10,27 @@ use haste_fhir_client::{
     request::{FHIRCapabilitiesResponse, FHIRRequest, FHIRResponse},
 };
 use haste_fhir_model::r4::generated::resources as r4;
-use haste_fhir_model::r4::{
-    datetime::DateTime,
-    generated::{
-        resources::{
-            CapabilityStatement, CapabilityStatementRest, CapabilityStatementRestInteraction,
-            CapabilityStatementRestResource, CapabilityStatementRestResourceInteraction,
-            CapabilityStatementRestResourceOperation, CapabilityStatementRestResourceSearchParam,
-            CapabilityStatementRestSecurity, OperationDefinition, SearchParameter,
-            StructureDefinition,
+use haste_fhir_model::{AnyResourceType, IssueType, Resource};
+use haste_fhir_model::{
+    r4::{
+        datetime::DateTime,
+        generated::{
+            resources::{
+                CapabilityStatement, CapabilityStatementRest, CapabilityStatementRestInteraction,
+                CapabilityStatementRestResource, CapabilityStatementRestResourceInteraction,
+                CapabilityStatementRestResourceOperation,
+                CapabilityStatementRestResourceSearchParam, CapabilityStatementRestSecurity,
+                OperationDefinition, SearchParameter, StructureDefinition,
+            },
+            terminology::ResourceTypes,
+            types::{FHIRBoolean, FHIRCanonical, FHIRCode, FHIRDateTime, FHIRString},
         },
-        terminology::{
-            BoundCode, CapabilityStatementKind, FHIRVersion, PublicationStatus, ResourceTypes,
-            RestfulCapabilityMode, SystemRestfulInteraction, TypeRestfulInteraction,
-            VersioningPolicy,
-        },
-        types::{FHIRBoolean, FHIRCanonical, FHIRCode, FHIRDateTime, FHIRString},
+    },
+    terminology::{
+        BoundCode, CapabilityStatementKind, FHIRVersion, PublicationStatus, RestfulCapabilityMode,
+        SystemRestfulInteraction, TypeRestfulInteraction, VersioningPolicy,
     },
 };
-use haste_fhir_model::{AnyResourceType, IssueType, Resource};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_search::SearchEngine;
 use haste_jwt::{ProjectId, TenantId};

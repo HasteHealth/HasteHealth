@@ -14,11 +14,11 @@ use haste_fhir_client::{
     request::SearchRequest,
     url::{Parameter, ParsedParameter, ParsedParameters},
 };
-use haste_fhir_model::r4::generated::{
-    resources::SearchParameter,
+use haste_fhir_model::{AnyResourceType, FHIRRelease, IssueType};
+use haste_fhir_model::{
+    r4::generated::resources::SearchParameter,
     terminology::{BoundCode, SearchParamType},
 };
-use haste_fhir_model::{AnyResourceType, FHIRRelease, IssueType};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_jwt::{ProjectId, TenantId};
 use serde::{Deserialize, Serialize};

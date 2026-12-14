@@ -5,6 +5,9 @@
 //!
 //! The value sets no version takes a code from are here too, whatever binds
 //! them: `IssueType`, which only `OperationOutcome` binds, is this module's.
+//! Code outside the model imports them, with `BoundCode` and `ValueSetDef`,
+//! from `haste_fhir_model::terminology`: a version's own terminology module
+//! has only the value sets that version defines its own way.
 //!
 //! `generated/shared-types.json` lists what is shared, and why every other
 //! data type and value set is not.

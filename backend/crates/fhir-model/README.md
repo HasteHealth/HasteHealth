@@ -48,8 +48,8 @@ Deserialization validates as it parses. Unknown fields, malformed `_field` exten
 | ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `r4::generated::resources`   | One struct per resource and backbone element, the `Resource` and `ResourceType` enums, and a `*TypeChoice` enum for every `value[x]` element                           |
 | `r4::generated::types`       | Primitives (`FHIRString`, `FHIRDate`, `FHIRDecimal`, ...) with `id`, `extension` and `value`, and the complex types (`HumanName`, `CodeableConcept`, `Reference`, ...) |
-| `r4::generated::terminology` | `BoundCode<VS>` for required bindings, with one `ValueSetDef` type per value set and a constructor per code, such as `AdministrativeGender::male()`                    |
-| `shared::generated`          | The `types` and `terminology` every FHIR version defines the same way: the primitives, `Coding`, `Reference`, `Meta` and the like. `r4::generated` re-exports them     |
+| `r4::generated::terminology` | R4's own value sets, those R5 changes: one `ValueSetDef` type per value set, with a constructor per code, such as `EncounterStatus::arrived()`                           |
+| `shared::generated`          | The `types` and `terminology` every FHIR version defines the same way: the primitives, `Coding`, `Reference`, `Meta` and the like. `r4::generated::types` re-exports the types; the terminology, with `BoundCode<VS>` for required bindings and value sets such as `AdministrativeGender`, is the crate root's `terminology` |
 | `datetime`                   | `Date`, `DateTime`, `Instant` and `Time` that keep FHIR's partial precision (`Year`, `YearMonth`, `YearMonthDay`, full ISO 8601), their parsers, and chrono conversion |
 | `conversion`                 | Downcasts from a `MetaValue` to `bool`, `String`, `f64` or a datetime string, and the sets of FHIR type names each one covers                                          |
 | `sqlx`                       | `FHIRJson<T>` and `FHIRJsonRef<T>`, which read and write any model type as a PostgreSQL `jsonb` column, and `ResourceType` and `AnyResourceType` as column types (feature `sqlx`)         |
@@ -59,7 +59,7 @@ The last five are the same in every FHIR version. The four hand-written ones are
 
 ### Shared types
 
-`shared/generated/shared-types.json` lists the shared data types and value sets and, for every other one, what differs between versions. A type keeps its `r4::generated` path either way.
+`shared/generated/shared-types.json` lists the shared data types and value sets and, for every other one, what differs between versions. A data type keeps its `r4::generated::types` path either way. A value set is imported from `haste_fhir_model::terminology` when it is shared, and from `r4::generated::terminology` when it is not.
 
 A value set is shared when every version gives it a bound code type of the same name and no version takes a code from it, whatever binds it: `IssueType`, which only `OperationOutcome` binds, is shared.
 

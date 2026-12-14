@@ -14,19 +14,21 @@ use haste_fhir_client::{
     url::ParsedParameters,
 };
 use haste_fhir_model::r4::generated::resources as r4;
-use haste_fhir_model::r4::generated::{
-    resources::{
-        AccessPolicyV3, AccessPolicyV3Attribute, AccessPolicyV3Manifest,
-        AccessPolicyV3ManifestAttribute, AccessPolicyV3Rule, AccessPolicyV3RuleCondition,
-        AccessPolicyV3RuleObligation, AccessPolicyV3RuleTarget, CareTeam, Observation,
+use haste_fhir_model::{AnyResourceType, Resource};
+use haste_fhir_model::{
+    r4::generated::{
+        resources::{
+            AccessPolicyV3, AccessPolicyV3Attribute, AccessPolicyV3Manifest,
+            AccessPolicyV3ManifestAttribute, AccessPolicyV3Rule, AccessPolicyV3RuleCondition,
+            AccessPolicyV3RuleObligation, AccessPolicyV3RuleTarget, CareTeam, Observation,
+        },
+        types::{FHIRId, FHIRString},
     },
     terminology::{
         Accesspolicyv3attributescope, Accesspolicyv3combining, Accesspolicyv3obligation,
         Accesspolicyv3rulekind, Accesspolicyv3ruletype,
     },
-    types::{FHIRId, FHIRString},
 };
-use haste_fhir_model::{AnyResourceType, Resource};
 use std::sync::Arc;
 
 fn string(value: &str) -> FHIRString {

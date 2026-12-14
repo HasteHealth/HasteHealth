@@ -8,11 +8,11 @@
 //! the value with no path parsing and no resolver calls.
 use haste_fhir_client::canonical_resolver::CanonicalResolver;
 use haste_fhir_model::r4::generated::resources as r4;
-use haste_fhir_model::r4::generated::{
-    resources::{OperationOutcome, StructureDefinition},
+use haste_fhir_model::{AnyResourceType, IssueType, Resource};
+use haste_fhir_model::{
+    r4::generated::resources::{OperationOutcome, StructureDefinition},
     terminology::TypeDerivationRule,
 };
-use haste_fhir_model::{AnyResourceType, IssueType, Resource};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_reflect::MetaValue;
 use std::sync::Arc;

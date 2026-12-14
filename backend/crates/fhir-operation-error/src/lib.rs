@@ -11,10 +11,12 @@ use std::{
 };
 
 use haste_fhir_model::IssueType;
-use haste_fhir_model::r4::generated::{
-    resources::{OperationOutcome, OperationOutcomeIssue},
+use haste_fhir_model::{
+    r4::generated::{
+        resources::{OperationOutcome, OperationOutcomeIssue},
+        types::FHIRString,
+    },
     terminology::{BoundCode, IssueSeverity},
-    types::FHIRString,
 };
 
 #[cfg(feature = "derive")]

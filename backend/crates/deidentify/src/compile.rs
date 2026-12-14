@@ -11,8 +11,9 @@ use crate::{
     schema::{Element, Schema, TypeKind, is_system_type},
     transform::{Assign, replacement},
 };
-use haste_fhir_model::r4::generated::{
-    resources::DeidentificationPolicy, terminology::Deidentificationpolicydefault as DefaultCode,
+use haste_fhir_model::{
+    r4::generated::resources::DeidentificationPolicy,
+    terminology::Deidentificationpolicydefault as DefaultCode,
 };
 use haste_reflect::MetaValue;
 use std::{

@@ -419,15 +419,19 @@ mod tests {
         url::{ParsedParameter, ParsedParameters},
     };
     use haste_fhir_model::r4::generated::resources as r4;
-    use haste_fhir_model::r4::generated::{
-        resources::{
-            AccessPolicyV2, AccessPolicyV2Attribute, AccessPolicyV2AttributeOperation,
-            AccessPolicyV2Rule, AccessPolicyV2RuleCondition, AccessPolicyV2RuleTargetExpression,
-            AccessPolicyV3, AccessPolicyV3Attribute, AccessPolicyV3AttributeOperation,
-            AccessPolicyV3Manifest, AccessPolicyV3ManifestAttribute, AccessPolicyV3Rule,
-            AccessPolicyV3RuleCondition, AccessPolicyV3RuleTarget, Bundle, BundleEntrySearch,
-            CapabilityStatement, CareTeam, Encounter, Observation, Parameters, Patient,
-            Practitioner,
+    use haste_fhir_model::{AnyResourceType, IssueType};
+    use haste_fhir_model::{
+        r4::generated::{
+            resources::{
+                AccessPolicyV2, AccessPolicyV2Attribute, AccessPolicyV2AttributeOperation,
+                AccessPolicyV2Rule, AccessPolicyV2RuleCondition,
+                AccessPolicyV2RuleTargetExpression, AccessPolicyV3, AccessPolicyV3Attribute,
+                AccessPolicyV3AttributeOperation, AccessPolicyV3Manifest,
+                AccessPolicyV3ManifestAttribute, AccessPolicyV3Rule, AccessPolicyV3RuleCondition,
+                AccessPolicyV3RuleTarget, Bundle, BundleEntrySearch, CapabilityStatement, CareTeam,
+                Encounter, Observation, Parameters, Patient, Practitioner,
+            },
+            types::{CodeableConcept, FHIRBoolean, FHIRCode, FHIRId, FHIRString, Reference},
         },
         terminology::{
             AccessPolicyAttributeOperationTypes, AccessPolicyRuleEffect, AccessPolicyv2Engine,
@@ -435,9 +439,7 @@ mod tests {
             Accesspolicyv3rulekind, Accesspolicyv3ruletype, BoundCode, ObservationStatus,
             SearchEntryMode,
         },
-        types::{CodeableConcept, FHIRBoolean, FHIRCode, FHIRId, FHIRString, Reference},
     };
-    use haste_fhir_model::{AnyResourceType, IssueType};
     use haste_jwt::{
         AuthorId, AuthorKind, ProjectId, ResourceId, TenantId, UserRole,
         claims::{SubscriptionTier, UserTokenClaims},
@@ -1593,9 +1595,7 @@ mod tests {
     /// `parameters`.
     fn request_attribute(
         id: &str,
-        type_: haste_fhir_model::r4::generated::terminology::BoundCode<
-            AccessPolicyAttributeOperationTypes,
-        >,
+        type_: haste_fhir_model::terminology::BoundCode<AccessPolicyAttributeOperationTypes>,
         resource_type: &str,
         parameters: &str,
     ) -> AccessPolicyV3Attribute {

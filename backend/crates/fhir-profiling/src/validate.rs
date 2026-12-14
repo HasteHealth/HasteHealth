@@ -8,10 +8,12 @@
 use std::fmt::Write as _;
 
 use haste_fhir_model::IssueType;
-use haste_fhir_model::r4::generated::{
-    resources::{OperationOutcome, OperationOutcomeIssue},
+use haste_fhir_model::{
+    r4::generated::{
+        resources::{OperationOutcome, OperationOutcomeIssue},
+        types::FHIRString,
+    },
     terminology::{BoundCode, IssueSeverity},
-    types::FHIRString,
 };
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_reflect::MetaValue;

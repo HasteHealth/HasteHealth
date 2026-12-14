@@ -101,8 +101,10 @@ in an issue, a comment, a pull request or a file in the repository.
   types (backend/crates/codegen/src/definitions.rs), not the generated model, so it builds in
   seconds and still runs when the model does not compile.
   The data types R4 and R5 define the same way, and the value sets R5 takes no code from, are generated
-  once, into backend/crates/fhir-model/src/shared/generated, and `r4::generated` re-exports them
-  (`[workspace.metadata.codegen.shared]`). shared-types.json in that directory lists them, and why every
+  once, into backend/crates/fhir-model/src/shared/generated (`[workspace.metadata.codegen.shared]`).
+  `r4::generated::types` re-exports the shared data types. The shared value sets, `BoundCode` and
+  `ValueSetDef` are imported from `haste_fhir_model::terminology`; `r4::generated::terminology` holds
+  only R4's own value sets. shared-types.json in that directory lists what is shared, and why every
   other data type and value set is not shared: review its diff after `cargo codegen types`.
 - backend testscripts - from backend/ `bash scripts/testscript_build.sh`
 - PG search migration - from backend/ `bash scripts/search_migration_build.sh`, then rebuild.

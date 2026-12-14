@@ -13,15 +13,17 @@ use std::{
 
 use haste_fhir_client::canonical_resolver::CanonicalResolver;
 use haste_fhir_model::r4::generated::resources as r4;
-use haste_fhir_model::r4::{
-    conversion::downcast_string,
-    generated::{
-        resources::ValueSetComposeInclude,
-        terminology::BoundCode,
-        types::{CodeableConcept, Coding},
-    },
-};
 use haste_fhir_model::{AnyResourceType, IssueType, Resource};
+use haste_fhir_model::{
+    r4::{
+        conversion::downcast_string,
+        generated::{
+            resources::ValueSetComposeInclude,
+            types::{CodeableConcept, Coding},
+        },
+    },
+    terminology::BoundCode,
+};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_reflect::MetaValue;
 

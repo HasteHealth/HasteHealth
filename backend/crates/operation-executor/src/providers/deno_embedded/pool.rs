@@ -9,7 +9,7 @@ use deno_core::{error::AnyError, serde_json};
 use haste_fhir_client::FHIRClient;
 use haste_fhir_client::request::InvocationRequest;
 use haste_fhir_model::r4::generated::resources::{OperationDefinition, Parameters};
-use haste_fhir_model::r4::generated::terminology::OperationParameterUse;
+use haste_fhir_model::terminology::OperationParameterUse;
 use haste_fhir_model::{FHIRRelease, IssueType};
 use haste_fhir_operation_error::OperationOutcomeError;
 use std::cell::Cell;

@@ -104,7 +104,7 @@ fn resource(c: &mut Criterion) {
 /// found among every release's codes, then checked against the added ones.
 /// `IssueType` has 2 added codes, `IssueSeverity` 1 and `FHIRVersion` 35.
 fn codes(c: &mut Criterion) {
-    use haste_fhir_model::r4::generated::terminology::{BoundCode, FHIRVersion};
+    use haste_fhir_model::terminology::{BoundCode, FHIRVersion};
 
     const OUTCOME: &str = r#"{"resourceType":"OperationOutcome","issue":[{"severity":"error","code":"not-found","diagnostics":"Patient/1 was not found."},{"severity":"warning","code":"business-rule","diagnostics":"The request was changed."},{"severity":"information","code":"informational","diagnostics":"Read from a replica."}]}"#;
 

@@ -1,8 +1,7 @@
 use crate::config::ServerConfig;
-use haste_fhir_model::r4::generated::{
-    resources::ClientApplication,
+use haste_fhir_model::{
+    r4::generated::{resources::ClientApplication, types::FHIRString},
     terminology::{ClientapplicationGrantType, ClientapplicationResponseTypes},
-    types::FHIRString,
 };
 use haste_jwt::{ProjectId, TenantId};
 use haste_repository::utilities::HOSTNAME_ID_SEPARATOR;
