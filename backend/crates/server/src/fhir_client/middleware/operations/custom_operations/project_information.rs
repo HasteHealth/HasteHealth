@@ -1,6 +1,7 @@
 use crate::fhir_client::middleware::{Backend, operations::ServerOperationContext};
 use haste_fhir_client::request::InvocationRequest;
 use haste_fhir_generated_ops::generated::ProjectInformation;
+use haste_fhir_model::r4::generated::resources as r4;
 use haste_fhir_model::{AnyResourceType, IssueType, Resource};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_ops::OperationExecutor;
@@ -33,7 +34,7 @@ pub fn project_information_op<B: Backend>() -> OperationExecutor<
                         .await?;
 
                     if let Some(resource) = output
-                        && let Resource::Project(project) = resource
+                        && let Resource::R4(r4::Resource::Project(project)) = resource
                     {
                         Ok(ProjectInformation::Output { project })
                     } else {

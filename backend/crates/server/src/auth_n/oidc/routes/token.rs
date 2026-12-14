@@ -29,6 +29,7 @@ use haste_fhir_client::{
     FHIRClient,
     request::{FHIRReadRequest, FHIRRequest, FHIRResponse},
 };
+use haste_fhir_model::r4::generated::resources as r4;
 use haste_fhir_model::r4::generated::{
     resources::ClientApplication,
     terminology::{BoundCode, ClientapplicationGrantType},
@@ -1007,7 +1008,7 @@ async fn membership_link<
     let membership_link_reference = match response {
         FHIRResponse::Read(read_response) => {
             read_response.resource.and_then(|resource| match resource {
-                Resource::Membership(membership) => membership
+                Resource::R4(r4::Resource::Membership(membership)) => membership
                     .link
                     .as_ref()
                     .and_then(|reference| reference.reference.as_ref())

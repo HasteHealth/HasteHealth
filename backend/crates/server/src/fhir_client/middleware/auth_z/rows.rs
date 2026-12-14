@@ -18,7 +18,7 @@ pub(crate) fn hidden(rows: &[Rows], resource_type: AnyResourceType) -> bool {
 /// One that cannot be checked in hand (a chained parameter, one of the project's
 /// own) is not reached.
 pub(crate) async fn reaches(release: FHIRRelease, rows: &[Rows], resource: &Resource) -> bool {
-    let Some(rows) = Rows::of(rows, &AnyResourceType::from(resource.resource_type())) else {
+    let Some(rows) = Rows::of(rows, &resource.resource_type()) else {
         return true;
     };
     let permitted = match &rows.permit {
@@ -62,6 +62,7 @@ pub(crate) async fn reached<T>(
 mod tests {
     use super::*;
     use haste_fhir_client::url::{ParsedParameter, ParsedParameters};
+    use haste_fhir_model::r4::generated::resources as r4;
     use haste_fhir_model::r4::generated::{
         resources::{Observation, Patient},
         types::{FHIRString, Reference},
@@ -84,14 +85,14 @@ mod tests {
     }
 
     fn observation(id: &str, patient: &str) -> Resource {
-        Resource::Observation(Observation {
+        Resource::R4(r4::Resource::Observation(Observation {
             id: Some(id.to_string()),
             subject: Some(Box::new(Reference {
                 reference: Some(Box::new(FHIRString::from(format!("Patient/{patient}")))),
                 ..Default::default()
             })),
             ..Default::default()
-        })
+        }))
     }
 
     /// Patient A's Observations and not B's; Encounters none.
@@ -112,10 +113,10 @@ mod tests {
 
     #[tokio::test]
     async fn only_the_rows_a_search_could_reach_are_kept() {
-        let patient = Resource::Patient(Patient {
+        let patient = Resource::R4(r4::Resource::Patient(Patient {
             id: Some("A".to_string()),
             ..Default::default()
-        });
+        }));
         let kept = reached(
             FHIRRelease::R4,
             &rows(),

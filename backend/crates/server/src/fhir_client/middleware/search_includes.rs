@@ -119,7 +119,7 @@ pub async fn resolve<B: Backend>(
         .iter()
         .filter_map(|m| {
             Some(IncludeTarget {
-                resource_type: AnyResourceType::from(m.resource_type()),
+                resource_type: m.resource_type(),
                 id: m.id().clone()?,
             })
         })
@@ -245,7 +245,7 @@ async fn collect_targets<B: Backend>(
         }
 
         for resource in frontier {
-            let resource_type = AnyResourceType::from(resource.resource_type());
+            let resource_type = resource.resource_type();
             if directive.source_type != WILDCARD && resource_type.as_ref() != directive.source_type
             {
                 continue;

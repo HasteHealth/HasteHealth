@@ -75,10 +75,7 @@ async fn store_version(
 }
 
 fn identity(resource: &Resource) -> (AnyResourceType, Option<String>) {
-    (
-        AnyResourceType::from(resource.resource_type()),
-        resource.id().clone(),
-    )
+    (resource.resource_type(), resource.id().clone())
 }
 
 /// A version is read as a version of one resource: its type and id have to

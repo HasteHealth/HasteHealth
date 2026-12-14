@@ -13,6 +13,7 @@ use haste_fhir_client::{
     },
     url::ParsedParameters,
 };
+use haste_fhir_model::r4::generated::resources as r4;
 use haste_fhir_model::r4::generated::{
     resources::{
         AccessPolicyV3, AccessPolicyV3Attribute, AccessPolicyV3Manifest,
@@ -115,7 +116,7 @@ fn read(resource_type: AnyResourceType) -> RequestReflection {
 fn create_observation() -> RequestReflection {
     RequestReflection::from(FHIRRequest::Create(FHIRCreateRequest {
         resource_type: AnyResourceType::Observation,
-        resource: Resource::Observation(Observation::default()),
+        resource: Resource::R4(r4::Resource::Observation(Observation::default())),
     }))
 }
 
@@ -327,10 +328,10 @@ fn with_attributes(mut policy: AccessPolicyV3, ids: &[&str]) -> AccessPolicyV3 {
 }
 
 fn care_team(id: &str) -> Resource {
-    Resource::CareTeam(CareTeam {
+    Resource::R4(r4::Resource::CareTeam(CareTeam {
         id: Some(id.to_string()),
         ..Default::default()
-    })
+    }))
 }
 
 /// A principal holding `values` as `policy`'s attributes.

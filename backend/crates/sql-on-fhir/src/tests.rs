@@ -2,10 +2,11 @@
 //! takes no more than `max_steps` steps, whether or not they give rows.
 
 use super::*;
+use haste_fhir_model::r4::generated::resources as r4;
 use serde_json::{Value, json};
 
 /// A Patient with two names, no contact and `identifiers` identifiers, valued `v0`, `v1`, ...
-fn patient(id: &str, identifiers: usize) -> Resource {
+fn patient(id: &str, identifiers: usize) -> r4::Resource {
     let identifier = (0..identifiers)
         .map(|i| json!({"value": format!("v{i}")}))
         .collect::<Vec<_>>();
@@ -99,7 +100,7 @@ fn nested_without_rows(depth: usize) -> Value {
 /// took.
 async fn run(
     view: &ViewDefinition,
-    resources: &[Resource],
+    resources: &[r4::Resource],
     limit: Option<usize>,
     limits: RunLimits,
 ) -> (Result<Vec<String>, OperationOutcomeError>, usize) {
@@ -128,7 +129,7 @@ async fn run(
 /// The view's rows over `resources`, each as the JSON output writes it.
 async fn rows(
     view: &ViewDefinition,
-    resources: &[Resource],
+    resources: &[r4::Resource],
     limit: Option<usize>,
     max_rows: usize,
 ) -> Result<Vec<String>, OperationOutcomeError> {
@@ -143,7 +144,7 @@ async fn rows(
 /// The run of the view over `resources`, with at most `max_steps` steps.
 async fn run_within(
     view: &ViewDefinition,
-    resources: &[Resource],
+    resources: &[r4::Resource],
     max_steps: usize,
 ) -> (Result<Vec<String>, OperationOutcomeError>, usize) {
     let limits = RunLimits {

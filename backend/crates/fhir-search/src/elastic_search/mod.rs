@@ -866,10 +866,11 @@ mod tests {
     /// A parameter the resource has no value for is not written as `[]`.
     #[tokio::test]
     async fn a_document_holds_only_the_parameters_that_have_a_value() {
-        let resource: Resource = serde_json::from_str(include_str!(
-            "../../../../../artifacts/r4/test-data/examples-json/observation-example.json"
-        ))
-        .expect("the example parses");
+        let resource = FHIRRelease::R4
+            .parse_any_type(include_bytes!(
+                "../../../../../artifacts/r4/test-data/examples-json/observation-example.json"
+            ))
+            .expect("the example parses");
         let parameters = crate::memory::R4_SEARCH_PARAMETERS_INDEX
             .by_resource_type(
                 &TenantId::System,

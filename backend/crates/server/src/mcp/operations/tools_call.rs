@@ -17,9 +17,10 @@ use crate::{
 };
 use haste_fhir_client::{FHIRClient, url::ParsedParameters};
 use haste_fhir_model::r4::generated::resources::{Bundle, OperationOutcome};
-use haste_fhir_model::{AnyResourceType, IssueType, Resource};
+use haste_fhir_model::{AnyResourceType, FHIRRelease, IssueType, Resource};
 use haste_fhir_operation_error::OperationOutcomeError;
 use json_patch::Patch;
+use serde::de::DeserializeSeed;
 use std::{collections::HashMap, sync::Arc};
 
 /// A search parameter value as a model sends it: one value, or several that
@@ -341,9 +342,15 @@ fn resource_to_json(resource: &Resource) -> Result<serde_json::Value, CallError>
     serde_json::to_value(resource).map_err(|e| CallError::Fhir(ServerError::Serialize(e).into()))
 }
 
-/// Helper: deserialize a JSON value into a FHIR Resource.
-fn json_to_resource(value: serde_json::Value) -> Result<Resource, CallError> {
-    serde_path_to_error::deserialize::<_, Resource>(value).map_err(|e| {
+/// Helper: deserialize a JSON value into a resource of the project's release.
+fn json_to_resource(release: FHIRRelease, value: serde_json::Value) -> Result<Resource, CallError> {
+    let mut track = serde_path_to_error::Track::new();
+    DeserializeSeed::deserialize(
+        release,
+        serde_path_to_error::Deserializer::new(value, &mut track),
+    )
+    .map_err(|e| serde_path_to_error::Error::new(track.path(), e))
+    .map_err(|e| {
         OperationOutcomeError::error(
             IssueType::invalid(),
             format!(
@@ -587,7 +594,7 @@ async fn call_tool<Client: FHIRClient<Arc<ServerCTX<Client>>, OperationOutcomeEr
                 serde_json::json!({"resourceType": "Patient", "resource": {"resourceType": "Patient", "name": [{"family": "Smith"}]}}),
             )?;
             let resource_type = parse_resource_type(&ctx, &args.resource_type, &request.id).await?;
-            let resource = json_to_resource(args.resource)?;
+            let resource = json_to_resource(ctx.fhir_version.release(), args.resource)?;
 
             let result = ctx
                 .client
@@ -604,7 +611,7 @@ async fn call_tool<Client: FHIRClient<Arc<ServerCTX<Client>>, OperationOutcomeEr
                 serde_json::json!({"resourceType": "Patient", "id": "123", "resource": {"resourceType": "Patient", "id": "123", "active": true}}),
             )?;
             let resource_type = parse_resource_type(&ctx, &args.resource_type, &request.id).await?;
-            let resource = json_to_resource(args.resource)?;
+            let resource = json_to_resource(ctx.fhir_version.release(), args.resource)?;
 
             let result = ctx
                 .client

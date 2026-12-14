@@ -2,8 +2,9 @@ pub mod search;
 
 use crate::{ParameterLevel, ResolvedParameter, SearchParameterResolve};
 use haste_artifacts::R4_SEARCH_PARAMETERS;
+use haste_fhir_model::AnyResourceType;
+use haste_fhir_model::r4::generated::resources as r4;
 use haste_fhir_model::r4::generated::resources::SearchParameter;
-use haste_fhir_model::{AnyResourceType, Resource};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_jwt::{ProjectId, TenantId};
 use std::{
@@ -105,17 +106,17 @@ impl SearchParameterResolve for SearchParametersIndex {
 fn build_search_parameter_index_map(
     level: &ParameterLevel,
     index: &mut SearchParametersIndex,
-    resource: Resource,
+    resource: r4::Resource,
 ) -> Result<(), ArtifactError> {
     match resource {
-        Resource::Bundle(bundle) => {
+        r4::Resource::Bundle(bundle) => {
             let params = bundle
                 .entry
                 .unwrap_or(vec![])
                 .into_iter()
                 .filter_map(|e| e.resource)
                 .filter_map(|resource| match *resource {
-                    Resource::SearchParameter(search_param) => Some(Arc::new(search_param)),
+                    r4::Resource::SearchParameter(search_param) => Some(Arc::new(search_param)),
                     _ => None,
                 });
 
@@ -141,7 +142,7 @@ fn build_search_parameter_index_map(
 
             Ok(())
         }
-        Resource::SearchParameter(search_param) => {
+        r4::Resource::SearchParameter(search_param) => {
             let param = Arc::new(search_param);
             index.by_url.insert(
                 param.id.clone().unwrap(),
@@ -188,7 +189,7 @@ pub fn create_index_map(
     let mut index = SearchParametersIndex::default();
 
     for param in search_parameters {
-        build_search_parameter_index_map(level, &mut index, Resource::SearchParameter(param))
+        build_search_parameter_index_map(level, &mut index, r4::Resource::SearchParameter(param))
             .expect("Failed to build search parameter index");
     }
 

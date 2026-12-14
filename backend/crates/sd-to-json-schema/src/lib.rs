@@ -382,7 +382,10 @@ mod test {
             .into_iter()
             .filter_map(|entry| entry.resource)
             .filter_map(|resource| {
-                if let haste_fhir_model::Resource::StructureDefinition(sd) = *resource {
+                if let haste_fhir_model::r4::generated::resources::Resource::StructureDefinition(
+                    sd,
+                ) = *resource
+                {
                     Some(sd)
                 } else {
                     None
@@ -413,7 +416,7 @@ mod test {
                 .into_iter()
                 .filter_map(|entry| entry.resource)
                 .filter_map(|resource| {
-                    if let haste_fhir_model::Resource::StructureDefinition(sd) = *resource {
+                    if let haste_fhir_model::r4::generated::resources::Resource::StructureDefinition(sd) = *resource {
                         Some(sd)
                     } else {
                         None

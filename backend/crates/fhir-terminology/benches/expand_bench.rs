@@ -1,6 +1,7 @@
 use criterion::{Criterion, criterion_group, criterion_main};
 use haste_fhir_client::canonical_resolver::CanonicalResolver;
 use haste_fhir_generated_ops::generated::ValueSetExpand;
+use haste_fhir_model::r4::generated::resources as r4;
 use haste_fhir_model::r4::generated::{
     resources::{
         CodeSystem, CodeSystemConcept, CodeSystemConceptProperty,
@@ -47,7 +48,7 @@ fn string(s: String) -> FHIRString {
 }
 
 fn value_set_for(system: &str) -> Arc<Resource> {
-    Arc::new(Resource::ValueSet(ValueSet {
+    Arc::new(Resource::R4(r4::Resource::ValueSet(ValueSet {
         url: Some(Box::new(uri("http://x/vs"))),
         compose: Some(ValueSetCompose {
             include: vec![ValueSetComposeInclude {
@@ -57,7 +58,7 @@ fn value_set_for(system: &str) -> Arc<Resource> {
             ..Default::default()
         }),
         ..Default::default()
-    }))
+    })))
 }
 
 fn synthetic(n: usize) -> R {
@@ -93,7 +94,7 @@ fn synthetic(n: usize) -> R {
         ..Default::default()
     };
     R(
-        Arc::new(Resource::CodeSystem(cs)),
+        Arc::new(Resource::R4(r4::Resource::CodeSystem(cs))),
         value_set_for("http://x/cs"),
     )
 }
@@ -115,7 +116,10 @@ fn real(path: &str) -> (String, R) {
     );
     (
         name,
-        R(Arc::new(Resource::CodeSystem(cs)), value_set_for(&url)),
+        R(
+            Arc::new(Resource::R4(r4::Resource::CodeSystem(cs))),
+            value_set_for(&url),
+        ),
     )
 }
 

@@ -25,6 +25,7 @@ use haste_fhir_generated_ops::generated::HasteHealthEvaluatePolicy;
 use haste_repository::{fhir::FHIRRepository, utilities::set_resource_id};
 use std::sync::Arc;
 
+use haste_fhir_model::r4::generated::resources as r4;
 use haste_fhir_model::r4::generated::{
     resources::{
         AccessPolicyV2, AccessPolicyV3, AccessPolicyV3RuleObligation, Bundle, BundleEntryRequest,
@@ -67,14 +68,14 @@ async fn is_author<B: Backend>(
     };
     let create = FHIRRequest::Create(FHIRCreateRequest {
         resource_type: AnyResourceType::AccessPolicyV3,
-        resource: Resource::AccessPolicyV3(AccessPolicyV3::default()),
+        resource: Resource::R4(r4::Resource::AccessPolicyV3(AccessPolicyV3::default())),
     });
     Ok(policies.check(&create).await.is_ok())
 }
 
 /// The practitioner `membership` links, as `%principal.practitioner` has it.
 fn practitioner(membership: &Resource) -> Option<String> {
-    let Resource::Membership(membership) = membership else {
+    let Resource::R4(r4::Resource::Membership(membership)) = membership else {
         return None;
     };
     membership
@@ -148,7 +149,7 @@ async fn principal<B: Backend>(
                 ));
             };
             let user = match &found {
-                Resource::Membership(membership) => membership
+                Resource::R4(r4::Resource::Membership(membership)) => membership
                     .user
                     .reference
                     .as_ref()
@@ -533,6 +534,7 @@ async fn requests_of<B: Backend>(
                 .request
                 .as_ref()
                 .and_then(|request| placeholder(release, request))
+                .and_then(|resource| resource.into_r4().ok())
                 .map(Box::new);
         }
         requests.push(bundle_entry_to_fhir_request(entry, &context.ctx).await?);
@@ -562,7 +564,7 @@ async fn evaluate_stored<B: Backend>(
         .await?;
 
     match policy {
-        Some(Resource::AccessPolicyV2(policy)) => {
+        Some(Resource::R4(r4::Resource::AccessPolicyV2(policy))) => {
             let Some(first) = requests.into_iter().next() else {
                 return Err(invalid("EvaluatePolicy operation requires a request entry"));
             };
@@ -570,7 +572,7 @@ async fn evaluate_stored<B: Backend>(
                 evaluate_v2(context, tenant, project, &policy, first, principal).await?;
             Ok(vec![issue(false, None, None, Some(message))])
         }
-        Some(Resource::AccessPolicyV3(policy)) => Ok(evaluate_v3(
+        Some(Resource::R4(r4::Resource::AccessPolicyV3(policy))) => Ok(evaluate_v3(
             context, tenant, project, &policy, requests, principal, explained,
         )
         .await),

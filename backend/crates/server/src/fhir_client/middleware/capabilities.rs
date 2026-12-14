@@ -9,6 +9,7 @@ use haste_fhir_client::{
     FHIRClient,
     request::{FHIRCapabilitiesResponse, FHIRRequest, FHIRResponse},
 };
+use haste_fhir_model::r4::generated::resources as r4;
 use haste_fhir_model::r4::{
     datetime::DateTime,
     generated::{
@@ -230,7 +231,7 @@ async fn generate_capabilities<
     // Constraint profile urls grouped by the resource type they constrain.
     let mut profiles: HashMap<String, Vec<FHIRCanonical>> = HashMap::new();
     for resource in project_sds {
-        if let Resource::StructureDefinition(sd) = resource
+        if let Resource::R4(r4::Resource::StructureDefinition(sd)) = resource
             && let (Some(url), Some(type_)) = (sd.url.value, sd.type_.value)
         {
             profiles.entry(type_).or_default().push(FHIRCanonical {
@@ -246,7 +247,7 @@ async fn generate_capabilities<
         project_sps
             .into_iter()
             .filter_map(|resource| match resource {
-                Resource::SearchParameter(sp)
+                Resource::R4(r4::Resource::SearchParameter(sp))
                     if !sp.url.value.as_ref().is_some_and(|url| known.contains(url)) =>
                 {
                     Some(sp)

@@ -33,6 +33,7 @@ use haste_access_control::{
     v3::{AttributeQuery, AttributeValue},
 };
 use haste_fhir_client::request::{FHIRSearchTypeRequest, SearchRequest};
+use haste_fhir_model::r4::generated::resources as r4;
 use haste_fhir_model::r4::generated::{
     resources::AccessPolicyV3,
     types::{Meta, Reference},
@@ -459,7 +460,7 @@ async fn principal_facts<Source: PolicySource>(
     let mut practitioner = None;
     for resource in stored {
         let (link, access_policy, policy_type) = match &resource {
-            Resource::Membership(membership) => {
+            Resource::R4(r4::Resource::Membership(membership)) => {
                 practitioner = membership
                     .link
                     .as_deref()
@@ -468,12 +469,12 @@ async fn principal_facts<Source: PolicySource>(
                     .map(ToString::to_string);
                 continue;
             }
-            Resource::AccessPolicyV2Assignment(assignment) => (
+            Resource::R4(r4::Resource::AccessPolicyV2Assignment(assignment)) => (
                 &assignment.link,
                 &assignment.accessPolicy,
                 AnyResourceType::AccessPolicyV2,
             ),
-            Resource::AccessPolicyV3Assignment(assignment) => (
+            Resource::R4(r4::Resource::AccessPolicyV3Assignment(assignment)) => (
                 &assignment.link,
                 &assignment.accessPolicy,
                 AnyResourceType::AccessPolicyV3,
@@ -517,7 +518,7 @@ fn cached_policy(
     resource: Resource,
 ) -> Option<((AnyResourceType, String), CachedPolicy)> {
     match resource {
-        Resource::AccessPolicyV2(policy) => {
+        Resource::R4(r4::Resource::AccessPolicyV2(policy)) => {
             let id = policy.id.clone()?;
             let version_id = version_id(policy.meta.as_deref());
             let loaded = match load_v2(release, &policy) {
@@ -536,7 +537,7 @@ fn cached_policy(
             };
             Some(((AnyResourceType::AccessPolicyV2, id), loaded))
         }
-        Resource::AccessPolicyV3(policy) => {
+        Resource::R4(r4::Resource::AccessPolicyV3(policy)) => {
             let id = policy.id.clone()?;
             let version_id = version_id(policy.meta.as_deref());
             Some((
@@ -602,10 +603,7 @@ mod tests {
         }
 
         fn store(&self, resource: Resource) {
-            let key = (
-                AnyResourceType::from(resource.resource_type()),
-                resource.id().clone().unwrap(),
-            );
+            let key = (resource.resource_type(), resource.id().clone().unwrap());
             self.stored.lock().unwrap().insert(key, resource);
         }
 
@@ -697,39 +695,43 @@ mod tests {
     }
 
     fn v2_policy(id: &str, version_id: &str) -> Resource {
-        Resource::AccessPolicyV2(AccessPolicyV2 {
+        Resource::R4(r4::Resource::AccessPolicyV2(AccessPolicyV2 {
             id: Some(id.to_string()),
             meta: Some(Box::new(meta(version_id))),
             engine: AccessPolicyv2Engine::full_access(),
             ..Default::default()
-        })
+        }))
     }
 
     fn v3_policy(id: &str, version_id: &str) -> Resource {
-        Resource::AccessPolicyV3(AccessPolicyV3 {
+        Resource::R4(r4::Resource::AccessPolicyV3(AccessPolicyV3 {
             id: Some(id.to_string()),
             meta: Some(Box::new(meta(version_id))),
             ..Default::default()
-        })
+        }))
     }
 
     fn v2_assignment(id: &str, policy: &str, link: &str) -> Resource {
-        Resource::AccessPolicyV2Assignment(AccessPolicyV2Assignment {
-            id: Some(id.to_string()),
-            meta: Some(Box::new(meta("1"))),
-            accessPolicy: Box::new(to(&format!("AccessPolicyV2/{policy}"))),
-            link: Box::new(to(link)),
-        })
+        Resource::R4(r4::Resource::AccessPolicyV2Assignment(
+            AccessPolicyV2Assignment {
+                id: Some(id.to_string()),
+                meta: Some(Box::new(meta("1"))),
+                accessPolicy: Box::new(to(&format!("AccessPolicyV2/{policy}"))),
+                link: Box::new(to(link)),
+            },
+        ))
     }
 
     fn v3_assignment(id: &str, policy: &str, link: &str) -> Resource {
-        Resource::AccessPolicyV3Assignment(AccessPolicyV3Assignment {
-            id: Some(id.to_string()),
-            meta: Some(Box::new(meta("1"))),
-            accessPolicy: Box::new(to(&format!("AccessPolicyV3/{policy}"))),
-            link: Box::new(to(link)),
-            priority: None,
-        })
+        Resource::R4(r4::Resource::AccessPolicyV3Assignment(
+            AccessPolicyV3Assignment {
+                id: Some(id.to_string()),
+                meta: Some(Box::new(meta("1"))),
+                accessPolicy: Box::new(to(&format!("AccessPolicyV3/{policy}"))),
+                link: Box::new(to(link)),
+                priority: None,
+            },
+        ))
     }
 
     fn claims(membership: Option<&str>, kind: AuthorKind, user_id: &str) -> UserTokenClaims {
@@ -833,11 +835,11 @@ mod tests {
         let source = FakeSource::default();
         source.index(ALICE, AnyResourceType::AccessPolicyV2Assignment, "a2");
         source.store(v2_assignment("a2", "p2", ALICE));
-        source.store(Resource::AccessPolicyV2(AccessPolicyV2 {
+        source.store(Resource::R4(r4::Resource::AccessPolicyV2(AccessPolicyV2 {
             id: Some("p2".to_string()),
             meta: Some(Box::new(meta("2"))),
             ..Default::default()
-        }));
+        })));
         let cache = PolicyCache::with_source(source, LIFETIME);
 
         assert!(resolve(&cache, &alice()).await.is_empty());
@@ -991,12 +993,12 @@ mod tests {
     }
 
     fn membership(id: &str, link: Option<&str>) -> Resource {
-        Resource::Membership(Membership {
+        Resource::R4(r4::Resource::Membership(Membership {
             id: Some(id.to_string()),
             meta: Some(Box::new(meta("1"))),
             link: link.map(|link| Box::new(to(link))),
             user: Box::new(to("User/alice-user")),
-        })
+        }))
     }
 
     async fn practitioner_of(
@@ -1059,10 +1061,10 @@ mod tests {
     }
 
     fn care_team(id: &str) -> Resource {
-        Resource::CareTeam(CareTeam {
+        Resource::R4(r4::Resource::CareTeam(CareTeam {
             id: Some(id.to_string()),
             ..Default::default()
-        })
+        }))
     }
 
     /// Stands in for the system's search, counting the times it runs.

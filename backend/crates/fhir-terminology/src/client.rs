@@ -1,6 +1,7 @@
 use crate::FHIRTerminology;
 use haste_fhir_client::canonical_resolver::CanonicalResolver;
 use haste_fhir_generated_ops::generated::{CodeSystemLookup, ValueSetExpand, ValueSetValidateCode};
+use haste_fhir_model::r4::generated::resources as r4;
 use haste_fhir_model::r4::{
     datetime::DateTime,
     generated::{
@@ -73,7 +74,7 @@ async fn resolve_valueset<Resolver: CanonicalResolver>(
     if input.valueSet.is_some() {
         let mut valueset: Option<ValueSet> = None;
         std::mem::swap(&mut input.valueSet, &mut valueset);
-        Ok(valueset.map(|v| Arc::new(Resource::ValueSet(v))))
+        Ok(valueset.map(|v| Arc::new(Resource::R4(r4::Resource::ValueSet(v)))))
     } else if let Some(url) = &input.url.as_ref().and_then(|u| u.value.as_ref()) {
         let resolved_resource = canonical_resolution
             .resolve(AnyResourceType::ValueSet, url)
@@ -292,7 +293,7 @@ async fn get_valueset_expansion_contains<
         && let Some(uri) = system.value.as_ref()
         && let Some(resource) =
             resolve_codesystem(canonical_resolution.clone(), uri.as_str()).await?
-        && let Resource::CodeSystem(code_system) = &*resource
+        && let Resource::R4(r4::Resource::CodeSystem(code_system)) = &*resource
     {
         let concepts = get_concepts(code_system)?;
         state.add_concepts(count_concepts(concepts))?;
@@ -355,7 +356,7 @@ fn expand_included_valueset<'a, Resolver: CanonicalResolver + Sync + Send + Clon
         let resolved = canonical_resolution
             .resolve(AnyResourceType::ValueSet, canonical)
             .await?;
-        let Some(Resource::ValueSet(value_set)) = resolved.as_deref() else {
+        let Some(Resource::R4(r4::Resource::ValueSet(value_set))) = resolved.as_deref() else {
             return Err(valueset_not_resolved());
         };
         let contains = get_valueset_expansion(canonical_resolution, value_set, state).await?;
@@ -373,7 +374,7 @@ async fn expand_valueset<Resolver: CanonicalResolver + Sync + Send + Clone + 'st
     let resolved = resolve_valueset(canonical_resolution.clone(), input).await?;
 
     if let Some(resource) = resolved
-        && let Resource::ValueSet(value_set) = &*resource
+        && let Resource::R4(r4::Resource::ValueSet(value_set)) = &*resource
     {
         let mut state = ExpansionState::new(
             limits,
@@ -566,14 +567,14 @@ mod tests {
         concepts: Vec<CodeSystemConcept>,
     ) -> InMemoryResolver {
         InMemoryResolver {
-            code_system: Arc::new(Resource::CodeSystem(CodeSystem {
+            code_system: Arc::new(Resource::R4(r4::Resource::CodeSystem(CodeSystem {
                 url: Some(Box::new(uri("http://example.org/cs"))),
                 version: Some(Box::new(string("1.0.0"))),
                 content,
                 concept: Some(concepts),
                 ..Default::default()
-            })),
-            value_set: Arc::new(Resource::ValueSet(ValueSet {
+            }))),
+            value_set: Arc::new(Resource::R4(r4::Resource::ValueSet(ValueSet {
                 url: Some(Box::new(uri("http://example.org/vs"))),
                 compose: Some(ValueSetCompose {
                     include: vec![ValueSetComposeInclude {
@@ -583,7 +584,7 @@ mod tests {
                     ..Default::default()
                 }),
                 ..Default::default()
-            })),
+            }))),
         }
     }
 
@@ -750,8 +751,12 @@ mod tests {
                     .into_iter()
                     .map(|resource| {
                         let url = match &resource {
-                            Resource::ValueSet(value_set) => value_set.url.clone(),
-                            Resource::CodeSystem(code_system) => code_system.url.clone(),
+                            Resource::R4(r4::Resource::ValueSet(value_set)) => {
+                                value_set.url.clone()
+                            }
+                            Resource::R4(r4::Resource::CodeSystem(code_system)) => {
+                                code_system.url.clone()
+                            }
                             _ => None,
                         };
                         (url.unwrap().value.unwrap(), Arc::new(resource))
@@ -803,14 +808,14 @@ mod tests {
     }
 
     fn value_set(url: &str, include: Vec<ValueSetComposeInclude>) -> Resource {
-        Resource::ValueSet(ValueSet {
+        Resource::R4(r4::Resource::ValueSet(ValueSet {
             url: Some(Box::new(uri(url))),
             compose: Some(ValueSetCompose {
                 include,
                 ..Default::default()
             }),
             ..Default::default()
-        })
+        }))
     }
 
     fn input_for(url: &str) -> ValueSetExpand::Input {
@@ -1033,12 +1038,12 @@ mod tests {
             .collect::<Vec<_>>();
         let resolver = |included: usize| {
             Canonicals::new(vec![
-                Resource::CodeSystem(CodeSystem {
+                Resource::R4(r4::Resource::CodeSystem(CodeSystem {
                     url: Some(Box::new(uri("http://example.org/cs"))),
                     content: CodesystemContentMode::complete(),
                     concept: Some(concepts.clone()),
                     ..Default::default()
-                }),
+                })),
                 value_set(
                     "http://example.org/vs/codes",
                     vec![ValueSetComposeInclude {

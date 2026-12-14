@@ -7,6 +7,7 @@
 //! the same resources. Validating a resource is then a synchronous walk over
 //! the value with no path parsing and no resolver calls.
 use haste_fhir_client::canonical_resolver::CanonicalResolver;
+use haste_fhir_model::r4::generated::resources as r4;
 use haste_fhir_model::r4::generated::{
     resources::{OperationOutcome, StructureDefinition},
     terminology::TypeDerivationRule,
@@ -51,8 +52,8 @@ impl<'a, Resolver: CanonicalResolver> FHIRProfileCTX<'a, Resolver> {
         profile: Arc<Resource>,
         root: &'a dyn MetaValue,
     ) -> Result<Self, OperationOutcomeError> {
-        match &*profile {
-            Resource::StructureDefinition(_profile) => Ok(Self {
+        match profile.as_r4() {
+            Some(r4::Resource::StructureDefinition(_profile)) => Ok(Self {
                 resolver,
                 profile,
                 root,
@@ -68,11 +69,11 @@ impl<'a, Resolver: CanonicalResolver> FHIRProfileCTX<'a, Resolver> {
     ///
     /// # Panics
     ///
-    /// Panics if the profile is not a [`Resource::StructureDefinition`].
+    /// Panics if the profile is not a [`r4::Resource::StructureDefinition`].
     #[must_use]
     pub fn profile(&'a self) -> &'a StructureDefinition {
-        match self.profile.as_ref() {
-            Resource::StructureDefinition(sd) => sd,
+        match self.profile.as_r4() {
+            Some(r4::Resource::StructureDefinition(sd)) => sd,
             _ => panic!(
                 "Invalid state for profile ctx, profile field must be a StructureDefinition."
             ),

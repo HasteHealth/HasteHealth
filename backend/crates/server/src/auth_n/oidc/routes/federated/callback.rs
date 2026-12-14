@@ -5,6 +5,7 @@ use axum::{
 use axum_extra::{extract::Cached, routing::TypedPath};
 use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
 use haste_fhir_client::FHIRClient;
+use haste_fhir_model::r4::generated::resources as r4;
 use haste_fhir_model::r4::generated::{
     resources::{
         AccessPolicyV2Assignment, Bundle, BundleEntry, BundleEntryRequest, IdentityProvider,
@@ -245,7 +246,7 @@ async fn default_access_policies<
         )
         .await?;
 
-    let Some(Resource::Project(project)) = project else {
+    let Some(Resource::R4(r4::Resource::Project(project))) = project else {
         return Ok(vec![]);
     };
 
@@ -371,7 +372,7 @@ async fn create_user_if_not_exists<
         .next()
         .and_then(|entry| entry.resource)
         .and_then(|resource| match *resource {
-            Resource::User(user) => Some(user),
+            r4::Resource::User(user) => Some(user),
             _ => None,
         });
 
@@ -379,13 +380,13 @@ async fn create_user_if_not_exists<
         .next()
         .and_then(|entry| entry.resource)
         .and_then(|resource| match *resource {
-            Resource::Bundle(bundle) => bundle
+            r4::Resource::Bundle(bundle) => bundle
                 .entry
                 .and_then(|entries| entries.into_iter().next())
                 .and_then(|entry| entry.resource),
             _ => None,
         })
-        .is_some_and(|resource| matches!(*resource, Resource::Membership(_)));
+        .is_some_and(|resource| matches!(*resource, r4::Resource::Membership(_)));
 
     if let Some(user) = user_resource
         && has_membership
@@ -408,7 +409,7 @@ async fn create_user_if_not_exists<
                     )),
                     AnyResourceType::User,
                     user_id.clone(),
-                    Resource::User(User {
+                    Resource::R4(r4::Resource::User(User {
                         id: Some(user_id.clone()),
                         email: claims.email.clone().map(|email| {
                             Box::new(FHIRString {
@@ -436,7 +437,7 @@ async fn create_user_if_not_exists<
                             ..Default::default()
                         })),
                         ..Default::default()
-                    }),
+                    })),
                 )
                 .await?;
 
@@ -452,7 +453,7 @@ async fn create_user_if_not_exists<
                     )),
                     AnyResourceType::Membership,
                     user_id.clone(),
-                    Resource::Membership(Membership {
+                    Resource::R4(r4::Resource::Membership(Membership {
                         id: Some(user_id.clone()),
                         user: Box::new(Reference {
                             reference: Some(Box::new(FHIRString {
@@ -466,7 +467,7 @@ async fn create_user_if_not_exists<
                             ..Default::default()
                         }),
                         ..Default::default()
-                    }),
+                    })),
                 )
                 .await?;
 
@@ -485,21 +486,23 @@ async fn create_user_if_not_exists<
                             transaction.rate_limit.clone(),
                         )),
                         AnyResourceType::AccessPolicyV2Assignment,
-                        Resource::AccessPolicyV2Assignment(AccessPolicyV2Assignment {
-                            accessPolicy: Box::new(policy),
-                            link: Box::new(Reference {
-                                reference: Some(Box::new(FHIRString {
-                                    value: Some(format!(
-                                        "{}/{}",
-                                        AnyResourceType::Membership.as_ref(),
-                                        user_id.clone()
-                                    )),
+                        Resource::R4(r4::Resource::AccessPolicyV2Assignment(
+                            AccessPolicyV2Assignment {
+                                accessPolicy: Box::new(policy),
+                                link: Box::new(Reference {
+                                    reference: Some(Box::new(FHIRString {
+                                        value: Some(format!(
+                                            "{}/{}",
+                                            AnyResourceType::Membership.as_ref(),
+                                            user_id.clone()
+                                        )),
+                                        ..Default::default()
+                                    })),
                                     ..Default::default()
-                                })),
+                                }),
                                 ..Default::default()
-                            }),
-                            ..Default::default()
-                        }),
+                            },
+                        )),
                     )
                     .await?;
             }
@@ -510,7 +513,7 @@ async fn create_user_if_not_exists<
         transaction.commit().await?;
 
         Ok(match created_user {
-            Resource::User(user) => user,
+            Resource::R4(r4::Resource::User(user)) => user,
             _ => {
                 return Err(OperationOutcomeError::error(
                     IssueType::exception(),

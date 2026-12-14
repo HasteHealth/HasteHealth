@@ -4,6 +4,8 @@ use figment::{
     providers::{Env, Format, Toml},
 };
 use haste_fhir_client::FHIRClient;
+use haste_fhir_model::IssueType;
+use haste_fhir_model::r4::generated::resources as r4;
 use haste_fhir_model::r4::generated::{
     resources::{
         AccessPolicyV2, AccessPolicyV2Assignment, Bundle, BundleEntry, BundleEntryRequest,
@@ -15,7 +17,6 @@ use haste_fhir_model::r4::generated::{
     },
     types::{FHIRString, FHIRUri, Reference},
 };
-use haste_fhir_model::{IssueType, Resource};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_search::{SearchEngine, config::SearchConfig, pg_search::create_pg_search_pool};
 use haste_jwt::{ProjectId, SupportedFHIRVersions, TenantId, claims::SubscriptionTier};
@@ -513,7 +514,7 @@ pub(crate) async fn run(command: &AdminCommands) -> Result<(), OperationOutcomeE
                             }),
                             ..Default::default()
                         }),
-                        resource: Some(Box::new(Resource::AccessPolicyV2(AccessPolicyV2 {
+                        resource: Some(Box::new(r4::Resource::AccessPolicyV2(AccessPolicyV2 {
                             name: Box::new(FHIRString {
                                 value: Some("ADMIN".to_string()),
                                 ..Default::default()
@@ -532,7 +533,7 @@ pub(crate) async fn run(command: &AdminCommands) -> Result<(), OperationOutcomeE
                             }),
                             ..Default::default()
                         }),
-                        resource: Some(Box::new(Resource::AccessPolicyV2Assignment(
+                        resource: Some(Box::new(r4::Resource::AccessPolicyV2Assignment(
                             AccessPolicyV2Assignment {
                                 accessPolicy: Box::new(Reference {
                                     reference: Some(Box::new(FHIRString {
@@ -568,7 +569,7 @@ pub(crate) async fn run(command: &AdminCommands) -> Result<(), OperationOutcomeE
                         }),
                         ..Default::default()
                     }),
-                    resource: Some(Box::new(Resource::ClientApplication(client_app))),
+                    resource: Some(Box::new(r4::Resource::ClientApplication(client_app))),
                     ..Default::default()
                 });
 

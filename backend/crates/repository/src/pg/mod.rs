@@ -65,6 +65,7 @@ pub(crate) fn decode_resource(
     // Strip the leading JSONB binary version-marker byte.
     resource_type
         .deserialize(&bytes[1..])
+        .map(Resource::R4)
         .map_err(|e| sqlx::Error::Decode(e.into()))
 }
 

@@ -135,7 +135,7 @@ async fn resource_is_readable<
     };
 
     let read_request = FHIRRequest::Read(FHIRReadRequest {
-        resource_type: AnyResourceType::from(resource.resource_type()),
+        resource_type: resource.resource_type(),
         id,
     });
 
@@ -155,14 +155,19 @@ async fn filter_unauthorized_includes<
 ) -> Vec<BundleEntry> {
     let mut kept = Vec::with_capacity(entries.len());
 
-    for entry in entries {
-        let authorized = is_search_match(&entry)
-            || match entry.resource.as_deref() {
-                Some(resource) => resource_is_readable(resource, auth, policies).await,
-                None => false,
-            };
-
-        if authorized {
+    for mut entry in entries {
+        if is_search_match(&entry) {
+            kept.push(entry);
+            continue;
+        }
+        let Some(resource) = entry.resource.take() else {
+            continue;
+        };
+        // The policies read the any-release resource: the entry's is moved
+        // into one, and back when the entry is kept.
+        let resource = Resource::R4(*resource);
+        if resource_is_readable(&resource, auth, policies).await {
+            entry.resource = resource.into_r4().ok().map(Box::new);
             kept.push(entry);
         }
     }
@@ -413,6 +418,7 @@ mod tests {
         request::{FHIRRequest, FHIRResponse, FHIRSearchTypeRequest, SearchRequest},
         url::{ParsedParameter, ParsedParameters},
     };
+    use haste_fhir_model::r4::generated::resources as r4;
     use haste_fhir_model::r4::generated::{
         resources::{
             AccessPolicyV2, AccessPolicyV2Attribute, AccessPolicyV2AttributeOperation,
@@ -517,7 +523,7 @@ mod tests {
                 .into_iter()
                 .flatten()
                 .map(|resource| BundleEntry {
-                    resource: Some(Box::new(resource.clone())),
+                    resource: resource.clone().into_r4().ok().map(Box::new),
                     search: Some(BundleEntrySearch {
                         mode: Some(SearchEntryMode::match_()),
                         ..Default::default()
@@ -699,7 +705,7 @@ mod tests {
     }
 
     fn observation(id: &str, subject_patient_id: &str) -> Resource {
-        Resource::Observation(Observation {
+        Resource::R4(r4::Resource::Observation(Observation {
             id: Some(id.to_string()),
             status: ObservationStatus::final_(),
             code: Box::new(CodeableConcept::default()),
@@ -710,7 +716,7 @@ mod tests {
                 ..Default::default()
             })),
             ..Default::default()
-        })
+        }))
     }
 
     fn member_auth(
@@ -894,7 +900,10 @@ mod tests {
         let policies = v2_only(compartment_policy());
 
         let match_entry = BundleEntry {
-            resource: Some(Box::new(observation("match-obs", "irrelevant"))),
+            resource: observation("match-obs", "irrelevant")
+                .into_r4()
+                .ok()
+                .map(Box::new),
             search: Some(BundleEntrySearch {
                 mode: Some(SearchEntryMode::match_()),
                 ..Default::default()
@@ -902,7 +911,10 @@ mod tests {
             ..Default::default()
         };
         let authorized_include = BundleEntry {
-            resource: Some(Box::new(observation("auth-obs", "auth-patient"))),
+            resource: observation("auth-obs", "auth-patient")
+                .into_r4()
+                .ok()
+                .map(Box::new),
             search: Some(BundleEntrySearch {
                 mode: Some(SearchEntryMode::include()),
                 ..Default::default()
@@ -910,7 +922,10 @@ mod tests {
             ..Default::default()
         };
         let denied_include = BundleEntry {
-            resource: Some(Box::new(observation("other-obs", "other-patient"))),
+            resource: observation("other-obs", "other-patient")
+                .into_r4()
+                .ok()
+                .map(Box::new),
             search: Some(BundleEntrySearch {
                 mode: Some(SearchEntryMode::include()),
                 ..Default::default()
@@ -1287,14 +1302,14 @@ mod tests {
     }
 
     fn care_team(id: &str, subject: &str) -> Resource {
-        Resource::CareTeam(CareTeam {
+        Resource::R4(r4::Resource::CareTeam(CareTeam {
             id: Some(id.to_string()),
             subject: Some(Box::new(Reference {
                 reference: Some(Box::new(string(subject))),
                 ..Default::default()
             })),
             ..Default::default()
-        })
+        }))
     }
 
     /// Permits reading a Patient one of the caller's active care teams is about.
@@ -1503,11 +1518,11 @@ mod tests {
 
     /// Patient `id`, whose general practitioner is `practitioner`.
     fn patient(id: &str, practitioner: &str) -> Resource {
-        Resource::Patient(Patient {
+        Resource::R4(r4::Resource::Patient(Patient {
             id: Some(id.to_string()),
             generalPractitioner: Some(vec![reference(practitioner)]),
             ..Default::default()
-        })
+        }))
     }
 
     /// A decision rule permitting what `target` reaches when `condition` holds.
@@ -1616,11 +1631,11 @@ mod tests {
     fn encounters(count: usize) -> Vec<Resource> {
         (0..count)
             .map(|n| {
-                Resource::Encounter(Encounter {
+                Resource::R4(r4::Resource::Encounter(Encounter {
                     id: Some(format!("e-{n}")),
                     subject: Some(Box::new(reference("Patient/p1"))),
                     ..Default::default()
-                })
+                }))
             })
             .collect()
     }
@@ -1766,11 +1781,11 @@ mod tests {
 
     #[tokio::test]
     async fn a_request_attribute_reads_one_hop_from_target() {
-        let practitioner = Resource::Practitioner(Practitioner {
+        let practitioner = Resource::R4(r4::Resource::Practitioner(Practitioner {
             id: Some("p-9".to_string()),
             active: Some(Box::new(FHIRBoolean::from(true))),
             ..Default::default()
-        });
+        }));
         let client = FakeClient {
             resources: HashMap::from([
                 (
@@ -1880,7 +1895,7 @@ mod tests {
 
         let mut ids = Vec::new();
         for row in rows {
-            let visible = match Rows::of(&narrowed, &AnyResourceType::from(row.resource_type())) {
+            let visible = match Rows::of(&narrowed, &row.resource_type()) {
                 None => true,
                 Some(rows) => {
                     let permitted = match &rows.permit {

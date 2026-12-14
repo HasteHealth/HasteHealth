@@ -12,6 +12,7 @@ use std::{
 };
 
 use haste_fhir_client::canonical_resolver::CanonicalResolver;
+use haste_fhir_model::r4::generated::resources as r4;
 use haste_fhir_model::r4::{
     conversion::downcast_string,
     generated::{
@@ -320,7 +321,7 @@ pub(crate) async fn value_set_codes(
         return Ok(None);
     };
     sources.push(Arc::downgrade(&resource));
-    let Resource::ValueSet(value_set) = resource.as_ref() else {
+    let Resource::R4(r4::Resource::ValueSet(value_set)) = resource.as_ref() else {
         return Ok(None);
     };
     let Some(compose) = &value_set.compose else {

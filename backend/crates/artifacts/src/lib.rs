@@ -1,11 +1,11 @@
-use haste_fhir_model::Resource;
+use haste_fhir_model::r4::generated::resources as r4;
 use haste_fhir_model::r4::generated::resources::SearchParameter;
 use rust_embed::Embed;
 use std::{collections::HashMap, sync::LazyLock};
 
-fn flatten_if_bundle(resource: Resource) -> Vec<Resource> {
+fn flatten_if_bundle(resource: r4::Resource) -> Vec<r4::Resource> {
     match resource {
-        Resource::Bundle(bundle) => bundle
+        r4::Resource::Bundle(bundle) => bundle
             .entry
             .unwrap_or_default()
             .into_iter()
@@ -15,7 +15,7 @@ fn flatten_if_bundle(resource: Resource) -> Vec<Resource> {
     }
 }
 
-fn load_resources() -> Vec<Resource> {
+fn load_resources() -> Vec<r4::Resource> {
     let mut resources = HashMap::new();
 
     let files = EmbededHasteResourceAssets::iter()
@@ -27,7 +27,7 @@ fn load_resources() -> Vec<Resource> {
 
     for (data, path) in files {
         let data = data.unwrap();
-        let resource = serde_json::from_str::<Resource>(str::from_utf8(&data.data).unwrap())
+        let resource = serde_json::from_str::<r4::Resource>(str::from_utf8(&data.data).unwrap())
             .expect("Failed to parse artifact parameters JSON");
 
         for r in flatten_if_bundle(resource) {
@@ -78,7 +78,7 @@ struct EmbededHasteResourceAssets;
 #[exclude = "**/.index.json"]
 struct EmbededResourceAssets;
 
-pub static ARTIFACT_RESOURCES: LazyLock<Vec<Resource>> = LazyLock::new(load_resources);
+pub static ARTIFACT_RESOURCES: LazyLock<Vec<r4::Resource>> = LazyLock::new(load_resources);
 
 #[derive(Embed)]
 #[folder = "../../../artifacts/haste"]
@@ -93,31 +93,32 @@ struct EmbededHasteSearchParameterAssets;
 struct EmbededSearchParameterAssets;
 
 /// System level Search Parameters. These are used for all tenants and projects and are loaded from embedded assets at startup.
-pub static R4_SEARCH_PARAMETERS: LazyLock<Vec<SearchParameter>> =
-    LazyLock::new(|| {
-        let mut search_parameters = Vec::new();
+pub static R4_SEARCH_PARAMETERS: LazyLock<Vec<SearchParameter>> = LazyLock::new(|| {
+    let mut search_parameters = Vec::new();
 
-        // Haste Health's first, then HL7's: the order they had in one folder.
-        let files = EmbededHasteSearchParameterAssets::iter()
-            .map(|path| EmbededHasteSearchParameterAssets::get(path.as_ref()))
-            .chain(
-                EmbededSearchParameterAssets::iter()
-                    .map(|path| EmbededSearchParameterAssets::get(path.as_ref())),
-            );
+    // Haste Health's first, then HL7's: the order they had in one folder.
+    let files = EmbededHasteSearchParameterAssets::iter()
+        .map(|path| EmbededHasteSearchParameterAssets::get(path.as_ref()))
+        .chain(
+            EmbededSearchParameterAssets::iter()
+                .map(|path| EmbededSearchParameterAssets::get(path.as_ref())),
+        );
 
-        for data in files {
-            let data = data.unwrap();
+    for data in files {
+        let data = data.unwrap();
 
-            let bundle = serde_json::from_str::<Resource>(std::str::from_utf8(&data.data).unwrap())
-                .expect("Failed to parse search parameters JSON");
+        let bundle = serde_json::from_str::<r4::Resource>(std::str::from_utf8(&data.data).unwrap())
+            .expect("Failed to parse search parameters JSON");
 
-            search_parameters.extend(flatten_if_bundle(bundle).into_iter().filter_map(
-                |resource| match resource {
-                    Resource::SearchParameter(param) => Some(param),
+        search_parameters.extend(
+            flatten_if_bundle(bundle)
+                .into_iter()
+                .filter_map(|resource| match resource {
+                    r4::Resource::SearchParameter(param) => Some(param),
                     _ => None,
-                },
-            ));
-        }
+                }),
+        );
+    }
 
-        search_parameters
-    });
+    search_parameters
+});

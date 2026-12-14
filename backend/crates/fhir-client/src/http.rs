@@ -19,7 +19,7 @@ use derivative::Derivative;
 use haste_fhir_model::r4::generated::resources::{
     Bundle, CapabilityStatement, OperationOutcome, Parameters,
 };
-use haste_fhir_model::{AnyResourceType, IssueType, Resource};
+use haste_fhir_model::{AnyResourceType, FHIRRelease, IssueType, Resource};
 use haste_fhir_operation_error::{OperationOutcomeError, derive::OperationOutcomeError};
 use haste_jwt::VersionId;
 pub use http::{HeaderMap, HeaderName, HeaderValue, Method, StatusCode, header};
@@ -74,12 +74,14 @@ pub struct FHIRHttpState {
     #[derivative(Debug = "ignore")]
     client: reqwest::Client,
     api_url: Url,
+    /// The FHIR release `api_url` serves: responses are read as its resources.
+    release: FHIRRelease,
     #[derivative(Debug = "ignore")]
     http_authentication_method: Option<FHIRHttpAuthenticationMethod>,
 }
 
 impl FHIRHttpState {
-    /// Creates a new HTTP client.
+    /// Creates a new HTTP client of an API that serves `release`.
     ///
     /// # Errors
     ///
@@ -87,6 +89,7 @@ impl FHIRHttpState {
     /// or if the client cannot be initialized.
     pub fn new(
         api_url: &str,
+        release: FHIRRelease,
         http_authentication_method: Option<FHIRHttpAuthenticationMethod>,
     ) -> Result<Self, OperationOutcomeError> {
         let mut url =
@@ -99,6 +102,7 @@ impl FHIRHttpState {
         Ok(FHIRHttpState {
             client: reqwest::Client::new(),
             api_url: url,
+            release,
             http_authentication_method,
         })
     }
@@ -295,6 +299,7 @@ fn request_from_compartment<'a>(
         let compartment_state = FHIRHttpState {
             api_url: compartment_url,
             client: state.client.clone(),
+            release: state.release,
             http_authentication_method: state.http_authentication_method.clone(),
         };
 
@@ -670,6 +675,7 @@ impl<'a> FHIRResponseRequest<'a> {
 }
 
 fn http_response_to_fhir_response<'a>(
+    release: FHIRRelease,
     fhir_request: &'a FHIRRequest,
     response: reqwest::Response,
 ) -> Pin<Box<dyn Future<Output = Result<FHIRResponse, OperationOutcomeError>> + Send + 'a>> {
@@ -691,7 +697,7 @@ fn http_response_to_fhir_response<'a>(
         let status = response.status();
         let body = read_response(response).await?;
 
-        build_response(&response_request, status, &body)
+        build_response(release, &response_request, status, &body)
     })
 }
 
@@ -728,22 +734,27 @@ async fn read_response(response: reqwest::Response) -> Result<bytes::Bytes, Oper
 }
 
 fn build_response(
+    release: FHIRRelease,
     request: &FHIRResponseRequest<'_>,
     status: StatusCode,
     body: &[u8],
 ) -> Result<FHIRResponse, OperationOutcomeError> {
     match request {
-        FHIRResponseRequest::Read => build_read_response(body),
-        FHIRResponseRequest::Create => build_create_response(body),
-        FHIRResponseRequest::Patch => build_patch_response(body),
+        FHIRResponseRequest::Read => build_read_response(release, body),
+        FHIRResponseRequest::Create => build_create_response(release, body),
+        FHIRResponseRequest::Patch => build_patch_response(release, body),
         FHIRResponseRequest::Transaction => build_transaction_response(body),
-        FHIRResponseRequest::VersionRead => build_version_read_response(body),
-        FHIRResponseRequest::Update(request) => build_update_response(request, status, body),
-        FHIRResponseRequest::Delete(request) => build_delete_response(request, body),
+        FHIRResponseRequest::VersionRead => build_version_read_response(release, body),
+        FHIRResponseRequest::Update(request) => {
+            build_update_response(release, request, status, body)
+        }
+        FHIRResponseRequest::Delete(request) => build_delete_response(release, request, body),
         FHIRResponseRequest::Capabilities => build_capabilities_response(body),
         FHIRResponseRequest::Search(request) => build_search_response(request, body),
         FHIRResponseRequest::History(request) => build_history_response(request, body),
-        FHIRResponseRequest::Invocation(request) => build_invocation_response(request, body),
+        FHIRResponseRequest::Invocation(request) => {
+            build_invocation_response(release, request, body)
+        }
         FHIRResponseRequest::Batch => build_batch_response(body),
     }
 }
@@ -754,21 +765,41 @@ fn deserialize<T: serde::de::DeserializeOwned>(body: &[u8]) -> Result<T, Operati
         .map_err(Into::into)
 }
 
-fn build_read_response(body: &[u8]) -> Result<FHIRResponse, OperationOutcomeError> {
+/// Reads `body` as a resource of the release the API serves.
+fn deserialize_resource(
+    release: FHIRRelease,
+    body: &[u8],
+) -> Result<Resource, OperationOutcomeError> {
+    release
+        .parse_any_type(body)
+        .map_err(FHIRHTTPError::from)
+        .map_err(Into::into)
+}
+
+fn build_read_response(
+    release: FHIRRelease,
+    body: &[u8],
+) -> Result<FHIRResponse, OperationOutcomeError> {
     Ok(FHIRResponse::Read(FHIRReadResponse {
-        resource: Some(deserialize(body)?),
+        resource: Some(deserialize_resource(release, body)?),
     }))
 }
 
-fn build_create_response(body: &[u8]) -> Result<FHIRResponse, OperationOutcomeError> {
+fn build_create_response(
+    release: FHIRRelease,
+    body: &[u8],
+) -> Result<FHIRResponse, OperationOutcomeError> {
     Ok(FHIRResponse::Create(FHIRCreateResponse {
-        resource: deserialize(body)?,
+        resource: deserialize_resource(release, body)?,
     }))
 }
 
-fn build_patch_response(body: &[u8]) -> Result<FHIRResponse, OperationOutcomeError> {
+fn build_patch_response(
+    release: FHIRRelease,
+    body: &[u8],
+) -> Result<FHIRResponse, OperationOutcomeError> {
     Ok(FHIRResponse::Patch(FHIRPatchResponse {
-        resource: deserialize(body)?,
+        resource: deserialize_resource(release, body)?,
     }))
 }
 
@@ -786,10 +817,13 @@ fn build_batch_response(body: &[u8]) -> Result<FHIRResponse, OperationOutcomeErr
     }))
 }
 
-fn build_version_read_response(body: &[u8]) -> Result<FHIRResponse, OperationOutcomeError> {
+fn build_version_read_response(
+    release: FHIRRelease,
+    body: &[u8],
+) -> Result<FHIRResponse, OperationOutcomeError> {
     Ok(FHIRResponse::VersionRead(
         request::FHIRVersionReadResponse {
-            resource: deserialize(body)?,
+            resource: deserialize_resource(release, body)?,
         },
     ))
 }
@@ -797,11 +831,12 @@ fn build_version_read_response(body: &[u8]) -> Result<FHIRResponse, OperationOut
 /// An update that created the resource (`201 Created`) answers as a create,
 /// as it does inside the server.
 fn build_update_response(
+    release: FHIRRelease,
     _request: &UpdateRequest,
     status: StatusCode,
     body: &[u8],
 ) -> Result<FHIRResponse, OperationOutcomeError> {
-    let resource = deserialize(body)?;
+    let resource = deserialize_resource(release, body)?;
     Ok(if status == StatusCode::CREATED {
         FHIRResponse::Create(FHIRCreateResponse { resource })
     } else {
@@ -834,13 +869,14 @@ fn build_search_response(
 }
 
 fn build_delete_response(
+    release: FHIRRelease,
     request: &DeleteRequest,
     body: &[u8],
 ) -> Result<FHIRResponse, OperationOutcomeError> {
     match request {
         DeleteRequest::Instance(_) => Ok(FHIRResponse::Delete(DeleteResponse::Instance(Box::new(
             request::FHIRDeleteInstanceResponse {
-                resource: deserialize(body)?,
+                resource: deserialize_resource(release, body)?,
             },
         )))),
 
@@ -874,10 +910,11 @@ fn build_history_response(
 }
 
 fn build_invocation_response(
+    release: FHIRRelease,
     request: &InvocationRequest,
     body: &[u8],
 ) -> Result<FHIRResponse, OperationOutcomeError> {
-    let resource = deserialize(body)?;
+    let resource = deserialize_resource(release, body)?;
 
     match request {
         InvocationRequest::Instance(_) => Ok(FHIRResponse::Invoke(InvokeResponse::Instance(
@@ -998,7 +1035,7 @@ impl<CTX: 'static + Send + Sync + Debug + HttpRequestHeaders> FHIRHttpExchange<C
         match self.execute(&ctx, &request).await {
             Ok(response) => (
                 Some(HttpResponseMetadata::of(&response)),
-                http_response_to_fhir_response(&request, response).await,
+                http_response_to_fhir_response(self.state.release, &request, response).await,
             ),
             Err(error) => (None, Err(error)),
         }
@@ -1051,7 +1088,7 @@ impl<CTX: 'static + Send + Sync + Debug + HttpRequestHeaders> FHIRClient<CTX, Op
     ) -> Result<FHIRResponse, OperationOutcomeError> {
         let response = self.execute(&ctx, &request).await?;
 
-        http_response_to_fhir_response(&request, response).await
+        http_response_to_fhir_response(self.state.release, &request, response).await
     }
 
     async fn capabilities(&self, ctx: CTX) -> Result<CapabilityStatement, OperationOutcomeError> {
@@ -1378,6 +1415,7 @@ impl<CTX: 'static + Send + Sync + Debug + HttpRequestHeaders> FHIRClient<CTX, Op
 #[cfg(test)]
 mod tests {
     use super::*;
+    use haste_fhir_model::r4::generated::resources as r4;
     use haste_fhir_model::r4::generated::resources::Patient;
 
     const PATIENT: &str = r#"{"resourceType":"Patient","id":"p1"}"#;
@@ -1389,11 +1427,11 @@ mod tests {
         let url = format!("http://{}/", listener.local_addr().unwrap());
         let app = axum::Router::new().fallback(move || async move { (status, PATIENT) });
         tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
-        FHIRHttpClient::new(FHIRHttpState::new(&url, None).unwrap())
+        FHIRHttpClient::new(FHIRHttpState::new(&url, FHIRRelease::R4, None).unwrap())
     }
 
     fn patient() -> Resource {
-        serde_json::from_str(PATIENT).unwrap()
+        FHIRRelease::R4.parse_any_type(PATIENT.as_bytes()).unwrap()
     }
 
     fn update_request() -> FHIRRequest {
@@ -1405,7 +1443,7 @@ mod tests {
     }
 
     fn is_patient_p1(resource: &Resource) -> bool {
-        matches!(resource, Resource::Patient(Patient { id: Some(id), .. }) if id == "p1")
+        matches!(resource, Resource::R4(r4::Resource::Patient(Patient { id: Some(id), .. })) if id == "p1")
     }
 
     #[tokio::test]

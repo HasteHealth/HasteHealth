@@ -7,7 +7,8 @@ mod common;
 
 use common::{SAFE_HARBOR, SYNTHEA, compile, json, resource, today};
 use haste_deidentify::CompiledPolicy;
-use haste_fhir_model::Resource;
+use haste_fhir_model::r4::generated::resources as r4;
+use haste_fhir_model::{FHIRRelease, Resource};
 use serde_json::Value;
 use std::sync::LazyLock;
 
@@ -28,7 +29,7 @@ const NONE: &str = r#"{"target":{"extension":"http://example.org/none"},"action"
 
 /// The sample: each resource by a name to report it under.
 static SAMPLE: LazyLock<Vec<(String, Resource)>> = LazyLock::new(|| {
-    let Resource::Bundle(record) = resource(SYNTHEA) else {
+    let Resource::R4(r4::Resource::Bundle(record)) = resource(SYNTHEA) else {
         panic!("the Synthea sample is a bundle")
     };
     let record = record
@@ -37,15 +38,16 @@ static SAMPLE: LazyLock<Vec<(String, Resource)>> = LazyLock::new(|| {
         .flatten()
         .filter_map(|entry| entry.resource)
         .enumerate()
-        .map(|(index, resource)| (format!("synthea[{index}]"), *resource));
+        .map(|(index, resource)| (format!("synthea[{index}]"), Resource::R4(*resource)));
     let examples = EXAMPLES
         .iter()
         .flat_map(|directory| std::fs::read_dir(directory).unwrap())
         .filter_map(|file| {
             let file = file.unwrap();
             // The packages hold an index beside their resources.
-            let resource =
-                serde_json::from_str(&std::fs::read_to_string(file.path()).ok()?).ok()?;
+            let resource = FHIRRelease::R4
+                .parse_any_type(&std::fs::read(file.path()).ok()?)
+                .ok()?;
             Some((file.file_name().to_string_lossy().into_owned(), resource))
         });
     let sample: Vec<_> = record.chain(examples).collect();
@@ -81,7 +83,8 @@ fn what_is_left_still_reads_as_a_resource() {
     for (name, resource) in SAMPLE.iter() {
         for policy in &policies {
             let left = applied(policy, resource);
-            let read = serde_json::from_value::<Resource>(left.clone())
+            let read = FHIRRelease::R4
+                .parse_any_type_value(left.clone())
                 .unwrap_or_else(|error| panic!("{name}: {error}\n{left}"));
             assert_eq!(json(&read), left, "{name}");
         }

@@ -183,7 +183,7 @@ pub fn validate_parameters(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use haste_fhir_model::Resource;
+    use haste_fhir_model::r4::generated::resources as r4;
     use haste_fhir_model::r4::generated::{
         resources::{
             OperationDefinitionParameter, Parameters, ParametersParameter,
@@ -376,7 +376,7 @@ mod tests {
         )];
 
         let mut parameter_note = make_param("note");
-        parameter_note.resource = Some(Box::new(Resource::Patient(Patient {
+        parameter_note.resource = Some(Box::new(r4::Resource::Patient(Patient {
             ..Default::default()
         })));
 
@@ -387,7 +387,7 @@ mod tests {
 
         assert!(validate_parameters(&params, &defs, &OperationParameterUse::in_()).is_ok());
 
-        parameter_note.resource = Some(Box::new(Resource::Practitioner(Practitioner {
+        parameter_note.resource = Some(Box::new(r4::Resource::Practitioner(Practitioner {
             ..Default::default()
         })));
 

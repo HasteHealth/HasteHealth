@@ -4,6 +4,7 @@
 //! Requires a reachable Postgres instance, see `version_read.rs`.
 
 use haste_fhir_model::Resource;
+use haste_fhir_model::r4::generated::resources as r4;
 use haste_fhir_model::r4::generated::resources::Observation;
 use haste_jwt::{
     AuthorId, AuthorKind, ProjectId, TenantId, UserRole,
@@ -65,7 +66,7 @@ async fn commit_rows(pool: PgPool, rows: usize) -> usize {
             &project,
             &author,
             &SupportedFHIRVersions::R4,
-            Resource::Observation(Observation::default()),
+            Resource::R4(r4::Resource::Observation(Observation::default())),
         )
         .await
         .unwrap();

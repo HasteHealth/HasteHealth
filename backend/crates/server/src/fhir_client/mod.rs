@@ -422,7 +422,7 @@ fn check_body_type(request: &FHIRRequest) -> Result<(), StorageError> {
         _ => return Ok(()),
     };
 
-    let actual = AnyResourceType::from(resource.resource_type());
+    let actual = resource.resource_type();
     if &actual == requested {
         Ok(())
     } else {

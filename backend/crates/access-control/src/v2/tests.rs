@@ -9,6 +9,7 @@ use crate::{
 use haste_fhir_client::request::{
     FHIRCreateRequest, FHIRDeleteInstanceRequest, FHIRReadRequest, FHIRRequest,
 };
+use haste_fhir_model::r4::generated::resources as r4;
 use haste_fhir_model::r4::generated::resources::AccessPolicyV2RuleTargetExpression as Expression;
 use haste_fhir_model::r4::generated::{
     resources::{
@@ -99,7 +100,7 @@ fn read(resource_type: AnyResourceType, id: &str) -> RequestReflection {
 fn create_observation() -> RequestReflection {
     RequestReflection::from(FHIRRequest::Create(FHIRCreateRequest {
         resource_type: AnyResourceType::Observation,
-        resource: Resource::Observation(Observation::default()),
+        resource: Resource::R4(r4::Resource::Observation(Observation::default())),
     }))
 }
 

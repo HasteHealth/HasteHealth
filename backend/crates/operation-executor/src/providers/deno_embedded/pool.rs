@@ -8,9 +8,9 @@ use deno_core::serde_json::json;
 use deno_core::{error::AnyError, serde_json};
 use haste_fhir_client::FHIRClient;
 use haste_fhir_client::request::InvocationRequest;
-use haste_fhir_model::IssueType;
 use haste_fhir_model::r4::generated::resources::{OperationDefinition, Parameters};
 use haste_fhir_model::r4::generated::terminology::OperationParameterUse;
+use haste_fhir_model::{FHIRRelease, IssueType};
 use haste_fhir_operation_error::OperationOutcomeError;
 use std::cell::Cell;
 use std::collections::VecDeque;
@@ -121,6 +121,7 @@ impl DenoPool {
     >(
         &self,
         ctx: CTX,
+        release: FHIRRelease,
         client: Arc<Client>,
         media_type: PluginCodeType,
         code: impl Into<String>,
@@ -139,6 +140,7 @@ impl DenoPool {
                     let output = run_code(
                         deno_runtime,
                         ctx,
+                        release,
                         client,
                         media_type,
                         &code,
@@ -221,6 +223,7 @@ impl OperationExecutor for DenoPool {
     >(
         &self,
         context: CTX,
+        release: FHIRRelease,
         client: Arc<Client>,
         operation: &OperationDefinition,
         input: &InvocationRequest,
@@ -274,6 +277,7 @@ impl OperationExecutor for DenoPool {
         let output = self
             .execute(
                 context,
+                release,
                 client,
                 media_type,
                 code.to_string(),
@@ -414,6 +418,7 @@ mod tests {
             let result = pool
                 .execute(
                     TestCtx,
+                    FHIRRelease::R4,
                     Arc::new(MockClient),
                     PluginCodeType::JavaScript,
                     format!("export default async function () {{ return {{ n: {i} }}; }}"),
@@ -493,7 +498,13 @@ mod tests {
                 // worker there is.
                 let answered = runtime.block_on(tokio::time::timeout(
                     std::time::Duration::from_secs(3),
-                    nested.execute_operation(TestCtx, Arc::new(MockClient), &operation, &request),
+                    nested.execute_operation(
+                        TestCtx,
+                        FHIRRelease::R4,
+                        Arc::new(MockClient),
+                        &operation,
+                        &request,
+                    ),
                 ));
                 drop(nested);
                 let _ = done_tx.send(answered.map(|result| result.is_err()));
@@ -523,7 +534,13 @@ mod tests {
         });
 
         let result = pool
-            .execute_operation(TestCtx, Arc::new(MockClient), &operation, &request)
+            .execute_operation(
+                TestCtx,
+                FHIRRelease::R4,
+                Arc::new(MockClient),
+                &operation,
+                &request,
+            )
             .await;
 
         assert!(

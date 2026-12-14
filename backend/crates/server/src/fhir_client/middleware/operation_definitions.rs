@@ -21,6 +21,7 @@ use haste_fhir_client::request::{
     SearchRequest, SearchResponse, UpdateRequest,
 };
 use haste_fhir_client::url::{Parameter, ParsedParameter, ParsedParameters};
+use haste_fhir_model::r4::generated::resources as r4;
 use haste_fhir_model::r4::generated::{
     resources::{BundleEntry, BundleEntrySearch, OperationDefinition},
     terminology::SearchEntryMode,
@@ -43,11 +44,10 @@ pub struct OperationDefinitions {
 
 impl OperationDefinitions {
     pub fn new(builtins: Builtins) -> Self {
-        let search = MemorySearch::new(
-            builtins
-                .iter()
-                .map(|builtin| Resource::OperationDefinition((*builtin).clone())),
-        );
+        let search =
+            MemorySearch::new(builtins.iter().map(|builtin| {
+                Resource::R4(r4::Resource::OperationDefinition((*builtin).clone()))
+            }));
         OperationDefinitions { builtins, search }
     }
 }
@@ -79,7 +79,7 @@ fn check_id(builtins: &Builtins, id: &str) -> Result<(), OperationOutcomeError> 
 
 /// Refuses an OperationDefinition that overlaps a built-in or shares its url.
 fn check_definition(builtins: &Builtins, resource: &Resource) -> Result<(), OperationOutcomeError> {
-    let Resource::OperationDefinition(definition) = resource else {
+    let Resource::R4(r4::Resource::OperationDefinition(definition)) = resource else {
         return Ok(());
     };
 
@@ -174,7 +174,9 @@ impl<B: Backend> Middleware<B> for OperationDefinitions {
                 FHIRRequest::Read(read) => {
                     if let Some(builtin) = by_id(&self.builtins, &read.id) {
                         return Ok(FHIRResponse::Read(FHIRReadResponse {
-                            resource: Some(Resource::OperationDefinition(builtin.clone())),
+                            resource: Some(Resource::R4(r4::Resource::OperationDefinition(
+                                builtin.clone(),
+                            ))),
                         }));
                     }
                 }
@@ -207,18 +209,22 @@ impl<B: Backend> Middleware<B> for OperationDefinitions {
                         .entries
                         .iter()
                         .filter_map(|entry| by_id(&self.builtins, entry.id.as_ref()))
-                        .map(|builtin| BundleEntry {
-                            search: Some(BundleEntrySearch {
-                                mode: Some(SearchEntryMode::match_()),
-                                ..Default::default()
-                            }),
-                            ..to_bundle_entry(
-                                &fhir_api_root,
-                                Resource::OperationDefinition(builtin.clone()),
-                                None,
-                            )
+                        .map(|builtin| {
+                            Ok(BundleEntry {
+                                search: Some(BundleEntrySearch {
+                                    mode: Some(SearchEntryMode::match_()),
+                                    ..Default::default()
+                                }),
+                                ..to_bundle_entry(
+                                    &fhir_api_root,
+                                    Resource::R4(r4::Resource::OperationDefinition(
+                                        builtin.clone(),
+                                    )),
+                                    None,
+                                )?
+                            })
                         })
-                        .collect::<Vec<_>>();
+                        .collect::<Result<Vec<_>, OperationOutcomeError>>()?;
 
                     // The project's share of the page.
                     let project_search =

@@ -11,6 +11,7 @@ use crate::{
     safe_fetch::public_https_url,
 };
 use haste_fhir_client::request::{FHIRRequest, UpdateRequest};
+use haste_fhir_model::r4::generated::resources as r4;
 use haste_fhir_model::r4::generated::resources::ClientApplication;
 use haste_fhir_model::{IssueType, Resource};
 use haste_fhir_operation_error::OperationOutcomeError;
@@ -66,7 +67,7 @@ impl<B: Backend> Middleware<B> for ClientApplicationValidation {
             _ => None,
         };
 
-        if let Some(Resource::ClientApplication(client)) = written
+        if let Some(Resource::R4(r4::Resource::ClientApplication(client))) = written
             && let Err(error) = validate(client)
         {
             return Box::pin(std::future::ready(Err(error)));

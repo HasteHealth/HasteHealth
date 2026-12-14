@@ -12,7 +12,7 @@
 use criterion::{Criterion, criterion_group, criterion_main};
 use haste_fhir_client::canonical_resolver::CanonicalResolver;
 use haste_fhir_model::r4::generated::resources::Bundle;
-use haste_fhir_model::{AnyResourceType, Resource};
+use haste_fhir_model::{AnyResourceType, FHIRRelease, Resource};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_profiling::{FHIRProfileArguments, validate_profile_by_url};
 use haste_reflect::MetaValue;
@@ -42,8 +42,9 @@ impl CanonicalResolver for Canonicals {
 }
 
 fn read_resource(path: &Path) -> Option<Resource> {
-    let text = std::fs::read_to_string(path).ok()?;
-    serde_json::from_str(&text).ok()
+    FHIRRelease::R4
+        .parse_any_type(&std::fs::read(path).ok()?)
+        .ok()
 }
 
 fn url_of(resource: &Resource) -> Option<String> {
@@ -61,9 +62,10 @@ fn load_bundle(canonicals: &mut HashMap<String, Arc<Resource>>, path: &Path) {
         .into_iter()
         .flatten()
         .filter_map(|entry| entry.resource)
+        .map(|resource| Resource::R4(*resource))
     {
         if let Some(url) = url_of(&resource) {
-            canonicals.entry(url).or_insert_with(|| Arc::new(*resource));
+            canonicals.entry(url).or_insert_with(|| Arc::new(resource));
         }
     }
 }

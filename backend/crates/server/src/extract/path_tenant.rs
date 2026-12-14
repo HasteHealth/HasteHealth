@@ -8,6 +8,7 @@ use axum::{
     http::request::Parts,
     response::{IntoResponse, Response},
 };
+use haste_fhir_model::r4::generated::resources as r4;
 use haste_fhir_model::{AnyResourceType, Resource};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_search::SearchEngine;
@@ -53,7 +54,7 @@ where
             .map_err(|err| err.into_response())?;
 
         if let Some(resource) = project_resource
-            && let Resource::Project(project) = resource
+            && let Resource::R4(r4::Resource::Project(project)) = resource
         {
             Ok(Self(project))
         } else {

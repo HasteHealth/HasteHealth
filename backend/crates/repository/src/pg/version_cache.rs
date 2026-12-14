@@ -72,7 +72,7 @@ mod tests {
 
     fn patient(id: &str) -> Resource {
         let json = format!(r#"{{"resourceType":"Patient","id":"{id}"}}"#);
-        ResourceType::Patient.deserialize(json.as_bytes()).unwrap()
+        Resource::R4(ResourceType::Patient.deserialize(json.as_bytes()).unwrap())
     }
 
     async fn cached() -> (VersionCache, VersionId) {
