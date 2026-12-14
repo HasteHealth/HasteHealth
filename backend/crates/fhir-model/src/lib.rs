@@ -11,13 +11,16 @@
 //! [`FHIRRelease::parse`] reads JSON as the release's resource of an
 //! [`AnyResourceType`]. It names [`Resource`] by its path here and the issue
 //! codes as [`terminology::IssueType`], which name no version: a resource of
-//! any release, and the issue codes of every release.
+//! any release, and the issue codes of every release. A shared data type is
+//! under [`types`], and what it reads of a resource every release defines,
+//! such as a `SearchParameter`, is a view under [`views`].
 
 pub mod conversion;
 pub mod datetime;
 pub mod r4;
 mod release;
 pub mod shared;
+pub mod views;
 
 pub use release::Resource;
 pub use shared::generated::FHIRRelease;
@@ -25,6 +28,10 @@ pub use shared::generated::resources::{AnyResourceType, ResourceTypeError};
 /// `BoundCode`, `ValueSetDef` and the value sets every release shares. A
 /// release's own value sets are under its module (`r4::generated::terminology`).
 pub use shared::generated::terminology;
+/// The data types every release shares: the primitives, and complex types
+/// such as `Coding`, `Reference` and `Meta`. A release's own data types are
+/// under its module (`r4::generated::types`).
+pub use shared::generated::types;
 #[cfg(feature = "sqlx")]
 pub mod sqlx;
 #[cfg(any(test, feature = "testing"))]

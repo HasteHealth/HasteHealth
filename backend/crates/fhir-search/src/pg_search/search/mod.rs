@@ -142,7 +142,7 @@ pub async fn execute_search<ParameterResolver: SearchParameterResolve>(
         tenant,
         project,
         resource_type,
-        release: schema_registry.version.release(),
+        release: schema_registry.release,
         indexed_only: false,
     };
 
@@ -272,7 +272,13 @@ async fn resolve_parameter<ParameterResolver: SearchParameterResolve>(
 ) -> Result<ResolvedParameter, OperationOutcomeError> {
     let parameter = scope
         .parameter_resolver
-        .by_name(scope.tenant, scope.project, resource_type, name)
+        .by_name(
+            scope.release,
+            scope.tenant,
+            scope.project,
+            resource_type,
+            name,
+        )
         .await?
         .ok_or_else(|| QueryBuildError::MissingParameter(name.to_string()))?;
     if scope.indexed_only {
@@ -304,7 +310,7 @@ pub(super) async fn plan_filter<ParameterResolver: SearchParameterResolve>(
         tenant,
         project,
         resource_type: Some(resource_type),
-        release: registry.version.release(),
+        release: registry.release,
         indexed_only: true,
     };
     any_of_clause(&scope, filter).await
@@ -390,7 +396,7 @@ async fn list_clause<ParameterResolver: SearchParameterResolve>(
     let mut params = ids;
     params.extend(is_item.params);
 
-    let anchor_table = resource_table_name(&scope.registry.version);
+    let anchor_table = resource_table_name(scope.registry.release);
     Ok(SqlClause {
         sql: format!(
             "EXISTS (SELECT 1 FROM {anchor_table} l \
@@ -620,7 +626,7 @@ fn clause_target<ParameterResolver>(
         // `parameter_to_sql_clause`.
         None => ClauseTarget::Dynamic {
             table: shared_table_for(&search_param.type_)
-                .map(|table| shared_table_name(&scope.registry.version, table))
+                .map(|table| shared_table_name(scope.registry.release, table))
                 .unwrap_or_default(),
             param_identity: resolve_param_identity(
                 search_param,
@@ -830,7 +836,7 @@ fn build_final_query(
     );
     let offset_idx = limit_idx + 1;
 
-    let resource_table = resource_table_name(&registry.version);
+    let resource_table = resource_table_name(registry.release);
     let filter_sql = format!("FROM {resource_table} sr {join_sql}WHERE {where_sql}");
 
     FinalQuery {
@@ -1033,7 +1039,6 @@ fn search_entry(row: &PgRow) -> SearchEntry {
 mod tests {
     use super::*;
     use crate::pg_search::schema::{SharedTable, generate_schemas};
-    use haste_repository::types::SupportedFHIRVersions;
 
     /// The highest `$n` in `sql`: how many binds Postgres expects.
     fn highest_placeholder(sql: &str) -> usize {
@@ -1048,11 +1053,8 @@ mod tests {
     }
 
     async fn registry() -> SchemaRegistry {
-        let parameters = crate::memory::R4_SEARCH_PARAMETERS_INDEX
-            .all(&TenantId::System, &ProjectId::System)
-            .await
-            .expect("system parameters resolve");
-        generate_schemas(SupportedFHIRVersions::R4, &parameters)
+        let parameters = crate::memory::system_parameters(FHIRRelease::R4).all_parameters();
+        generate_schemas(FHIRRelease::R4, &parameters)
     }
 
     /// A chain level joins its type table only when the next link or the
@@ -1060,7 +1062,7 @@ mod tests {
     #[tokio::test]
     async fn a_chain_level_joins_its_type_table_only_when_it_is_read() {
         let registry = registry().await;
-        let resolver = crate::memory::R4_SEARCH_PARAMETERS_INDEX.clone();
+        let resolver = crate::memory::system_parameters(FHIRRelease::R4).clone();
         let tenant = TenantId::new("t".to_string()).unwrap();
         let project = ProjectId::new("p".to_string()).unwrap();
         let scope = SearchScope {
@@ -1150,7 +1152,7 @@ mod tests {
             .clone();
 
         let dynamic = || ClauseTarget::Dynamic {
-            table: shared_table_name(&registry.version, SharedTable::String),
+            table: shared_table_name(registry.release, SharedTable::String),
             param_identity: 7,
             correlate: Cow::Borrowed(ANCHOR_TABLE_ALIAS),
         };
@@ -1278,8 +1280,8 @@ mod tests {
         query: &str,
     ) -> Result<SqlClause, OperationOutcomeError> {
         plan_filter(
-            &crate::memory::R4_SEARCH_PARAMETERS_INDEX,
-            &crate::pg_search::R4_SCHEMA_REGISTRY,
+            crate::memory::system_parameters(FHIRRelease::R4),
+            crate::pg_search::schema_registry(FHIRRelease::R4),
             &TenantId::System,
             &ProjectId::System,
             &resource_type,
@@ -1388,7 +1390,7 @@ mod tests {
     async fn a_search_still_reads_a_parameter_without_an_expression() {
         let registry = registry().await;
         let scope = SearchScope {
-            parameter_resolver: &crate::memory::R4_SEARCH_PARAMETERS_INDEX,
+            parameter_resolver: crate::memory::system_parameters(FHIRRelease::R4),
             registry: &registry,
             schema: registry.schemas.get("Patient"),
             tenant: &TenantId::System,
@@ -1409,10 +1411,10 @@ mod tests {
         resource_type: Option<&AnyResourceType>,
     ) -> SearchScope<'_, crate::memory::SearchParametersIndex> {
         SearchScope {
-            parameter_resolver: &crate::memory::R4_SEARCH_PARAMETERS_INDEX,
-            registry: &crate::pg_search::R4_SCHEMA_REGISTRY,
+            parameter_resolver: crate::memory::system_parameters(FHIRRelease::R4),
+            registry: crate::pg_search::schema_registry(FHIRRelease::R4),
             schema: resource_type.and_then(|resource_type| {
-                crate::pg_search::R4_SCHEMA_REGISTRY
+                crate::pg_search::schema_registry(FHIRRelease::R4)
                     .schemas
                     .get(resource_type.as_ref())
             }),

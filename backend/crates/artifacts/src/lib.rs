@@ -1,6 +1,6 @@
 use haste_fhir_model::r4::generated::resources as r4;
-use haste_fhir_model::r4::generated::resources::SearchParameter;
-use rust_embed::Embed;
+use haste_fhir_model::{FHIRRelease, views::SearchParameterView};
+use rust_embed::{Embed, EmbeddedFile};
 use std::{collections::HashMap, sync::LazyLock};
 
 fn flatten_if_bundle(resource: r4::Resource) -> Vec<r4::Resource> {
@@ -92,33 +92,36 @@ struct EmbededHasteSearchParameterAssets;
 #[exclude = "*/node_modules/**"]
 struct EmbededSearchParameterAssets;
 
-/// System level Search Parameters. These are used for all tenants and projects and are loaded from embedded assets at startup.
-pub static R4_SEARCH_PARAMETERS: LazyLock<Vec<SearchParameter>> = LazyLock::new(|| {
-    let mut search_parameters = Vec::new();
+/// The search parameters every project of `release` has, whatever its tenant:
+/// Haste Health's own first, then HL7's, the order they had in one folder.
+///
+/// Reads the embedded definitions each time it is called, so its caller keeps
+/// what it returns. A release without a model has none yet.
+///
+/// # Panics
+///
+/// Panics if an embedded file is not a resource of the release.
+#[must_use]
+pub fn search_parameters(release: FHIRRelease) -> Vec<SearchParameterView> {
+    let files: Vec<Option<EmbeddedFile>> = match release {
+        FHIRRelease::R4 => EmbededHasteSearchParameterAssets::iter()
+            .map(|path| EmbededHasteSearchParameterAssets::get(path.as_ref()))
+            .chain(
+                EmbededSearchParameterAssets::iter()
+                    .map(|path| EmbededSearchParameterAssets::get(path.as_ref())),
+            )
+            .collect(),
+        FHIRRelease::R5 => Vec::new(),
+    };
 
-    // Haste Health's first, then HL7's: the order they had in one folder.
-    let files = EmbededHasteSearchParameterAssets::iter()
-        .map(|path| EmbededHasteSearchParameterAssets::get(path.as_ref()))
-        .chain(
-            EmbededSearchParameterAssets::iter()
-                .map(|path| EmbededSearchParameterAssets::get(path.as_ref())),
-        );
+    files
+        .into_iter()
+        .flat_map(|file| {
+            let resource = release
+                .parse_any_type(&file.unwrap().data)
+                .expect("Failed to parse search parameters JSON");
 
-    for data in files {
-        let data = data.unwrap();
-
-        let bundle = serde_json::from_str::<r4::Resource>(std::str::from_utf8(&data.data).unwrap())
-            .expect("Failed to parse search parameters JSON");
-
-        search_parameters.extend(
-            flatten_if_bundle(bundle)
-                .into_iter()
-                .filter_map(|resource| match resource {
-                    r4::Resource::SearchParameter(param) => Some(param),
-                    _ => None,
-                }),
-        );
-    }
-
-    search_parameters
-});
+            SearchParameterView::all_in(resource)
+        })
+        .collect()
+}

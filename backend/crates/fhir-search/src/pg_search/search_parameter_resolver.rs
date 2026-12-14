@@ -1,12 +1,15 @@
+use std::sync::Arc;
+
 use haste_fhir_client::request::SearchRequest;
+use haste_fhir_model::FHIRRelease;
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_jwt::{ProjectId, TenantId};
 use sqlx::{Pool, Postgres};
 
-use super::{R4_SCHEMA_REGISTRY, search};
+use super::{schema_registry, search};
 use crate::{
     SearchOptions, SearchReturn,
-    memory::R4_SEARCH_PARAMETERS_INDEX,
+    memory::SystemParameters,
     project_parameters::{IndexSearch, ProjectParameterResolver},
 };
 
@@ -30,6 +33,7 @@ impl PgIndexSearch {
 impl IndexSearch for PgIndexSearch {
     async fn search(
         &self,
+        release: FHIRRelease,
         tenant: &TenantId,
         project: &ProjectId,
         request: &SearchRequest,
@@ -37,8 +41,8 @@ impl IndexSearch for PgIndexSearch {
     ) -> Result<SearchReturn, OperationOutcomeError> {
         search::execute_search(
             &self.pool,
-            R4_SEARCH_PARAMETERS_INDEX.clone(),
-            &R4_SCHEMA_REGISTRY,
+            Arc::new(SystemParameters),
+            schema_registry(release),
             tenant,
             project,
             request,
