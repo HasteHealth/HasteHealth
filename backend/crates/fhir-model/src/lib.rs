@@ -25,6 +25,10 @@ pub use shared::generated::resources::{AnyResourceType, ResourceTypeError};
 /// `BoundCode`, `ValueSetDef` and the value sets every release shares. A
 /// release's own value sets are under its module (`r4::generated::terminology`).
 pub use shared::generated::terminology;
+/// The data types every release shares: the primitives, and complex types
+/// such as `Coding`, `Reference` and `Meta`. A release's own data types are
+/// under its module (`r4::generated::types`).
+pub use shared::generated::types;
 #[cfg(feature = "sqlx")]
 pub mod sqlx;
 #[cfg(any(test, feature = "testing"))]
