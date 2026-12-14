@@ -716,9 +716,7 @@ fn unshared_value_set(url: &str, releases: &[Release]) -> Option<String> {
 
                 codes(&pair[0], url)
                     .find(|code| !kept.contains(code.code.as_str()))
-                    .map(|code| {
-                        format!("`{}` is not a code of it in {}", code.code, pair[1].name)
-                    })
+                    .map(|code| format!("`{}` is not a code of it in {}", code.code, pair[1].name))
             })
         })
 }
@@ -1094,6 +1092,79 @@ mod tests {
     }
 
     #[test]
+    fn a_value_set_is_shared_whatever_binds_it() {
+        const URL: &str = "http://example.org/ValueSet/Outcome-status";
+
+        // `Outcome` gains an element in R5, so it is not shared. Its value
+        // set is, and so is the one nothing binds.
+        let definitions = |fields: &[(&str, &str)], codes: &[&str]| {
+            let mut bound = with_codes("Outcome", codes);
+            let fields = complex("Outcome", fields);
+            bound[0]["snapshot"]["element"]
+                .as_array_mut()
+                .unwrap()
+                .extend(fields["snapshot"]["element"].as_array().unwrap()[1..].to_vec());
+
+            let mut definitions = vec![string(), code()];
+            definitions.extend(bound);
+            definitions.push(with_codes("Unbound", &["a"]).remove(1));
+            definitions
+        };
+
+        let shared = compare(
+            definitions(&[], &["error", "fatal"]),
+            definitions(&[("note", "string")], &["error", "fatal", "success"]),
+        );
+
+        assert!(!shared.types.contains_key("Outcome"));
+        assert_eq!(
+            shared.value_sets[URL].added,
+            BTreeMap::from([("success".to_string(), "r5".to_string())])
+        );
+        assert!(
+            shared
+                .value_sets
+                .contains_key("http://example.org/ValueSet/Unbound-status")
+        );
+        assert!(shared.value_sets_per_release.is_empty());
+    }
+
+    #[test]
+    fn a_value_set_a_release_changes_is_not_shared_and_the_manifest_says_why() {
+        let value_set = |id: &str, codes: &[&str]| with_codes(id, codes).remove(1);
+        let url = |id: &str| format!("http://example.org/ValueSet/{id}-status");
+
+        let mut renamed = value_set("Renamed", &["a"]);
+        renamed["id"] = json!("other-name");
+
+        let shared = compare(
+            vec![
+                value_set("Kept", &["a"]),
+                value_set("Gone", &["a"]),
+                value_set("Renamed", &["a"]),
+                value_set("Narrowed", &["a", "b"]),
+            ],
+            vec![
+                value_set("Kept", &["a"]),
+                renamed,
+                value_set("Narrowed", &["a"]),
+            ],
+        );
+
+        assert_eq!(shared.value_sets.keys().collect::<Vec<_>>(), [&url("Kept")]);
+
+        let manifest: Value = serde_json::from_str(&shared.manifest().unwrap()).unwrap();
+        assert_eq!(
+            manifest["value_sets_per_release"],
+            json!({
+                url("Gone"): "it has no bound code type in r5",
+                url("Renamed"): "its type is `OtherName` in r5",
+                url("Narrowed"): "`b` is not a code of it in r5",
+            })
+        );
+    }
+
+    #[test]
     fn an_extension_holds_the_shared_types_and_each_releases_own() {
         // `Dosage` differs between the releases, and only R5 has `RatioRange`.
         let definitions = |dosage_field: &str, own: &[Value], values: &[&str]| {
@@ -1228,6 +1299,20 @@ mod tests {
         assert_eq!(
             comparator.added,
             BTreeMap::from([("ad".to_string(), "r5".to_string())])
+        );
+
+        // Bound from a resource: the codes of an `OperationOutcome`'s issue.
+        let issue_type = &shared.value_sets["http://hl7.org/fhir/ValueSet/issue-type"];
+        assert_eq!(issue_type.type_name(), "IssueType");
+        assert_eq!(
+            issue_type.added.keys().collect::<Vec<_>>(),
+            ["limited-filter", "success"]
+        );
+
+        // R5 takes codes from an encounter's status.
+        assert_eq!(
+            shared.value_sets_per_release["http://hl7.org/fhir/ValueSet/encounter-status"],
+            "`arrived` is not a code of it in r5"
         );
     }
 }

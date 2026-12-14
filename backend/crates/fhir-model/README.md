@@ -59,12 +59,14 @@ The last five are the same in every FHIR version. The four hand-written ones are
 
 ### Shared types
 
-`shared/generated/shared-types.json` lists the shared data types and, for every other data type, what differs between versions. A type keeps its `r4::generated` path either way.
+`shared/generated/shared-types.json` lists the shared data types and value sets and, for every other one, what differs between versions. A type keeps its `r4::generated` path either way.
+
+A value set is shared when every version gives it a bound code type of the same name and no version takes a code from it, whatever binds it: `IssueType`, which only `OperationOutcome` binds, is shared.
 
 Two things about a shared type depend on the version of the resource it is in. A resource is parsed as its version (`shared::generated::Release`), and both are read by it:
 
 - **The value of an `Extension`.** It is a shared type (`ExtensionValueTypeChoice::String`, `::Coding`), or a type the version defines its own way, held in the version's variant: `ExtensionValueTypeChoice::R4(ExtensionValue::Dosage(..))`. Reflection sees the value itself, not the variant that holds it.
-- **The codes of a shared value set.** `QuantityComparator` lists R5's `ad` next to R4's codes, and `ValueSetDef::ADDED` and `BoundCode::added_in` say R5 added it. It is read in an R5 resource and refused in an R4 one.
+- **The codes of a shared value set.** `QuantityComparator` lists R5's `ad` next to R4's codes, and `ValueSetDef::ADDED` and `BoundCode::added_in` say R5 added it. It is read in an R5 resource and refused in an R4 one. Its constructor (`QuantityComparator::ad()`) does not check: code that builds a value for any version uses the codes every version has.
 
 Outside a resource there is no version: a bare `Extension` or `Quantity` is read with what every version has, and `BoundCode::new` accepts the codes every version has. `Release::R4.enter()` parses a data type on its own as a version.
 

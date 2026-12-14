@@ -10,8 +10,8 @@
 //! Code that serves every version reads a resource through its [`FHIRRelease`]:
 //! [`FHIRRelease::parse`] reads JSON as the release's resource of an
 //! [`AnyResourceType`]. It names [`Resource`] and [`IssueType`] by their paths
-//! here, which name no version: both are R4's until the any-version resource
-//! and the shared issue codes replace them.
+//! here, which name no version: a resource of any release, and the issue
+//! codes of every release.
 
 pub mod conversion;
 pub mod datetime;
@@ -19,10 +19,10 @@ pub mod r4;
 mod release;
 pub mod shared;
 
-pub use shared::generated::terminology::IssueType;
 pub use release::Resource;
 pub use shared::generated::FHIRRelease;
 pub use shared::generated::resources::{AnyResourceType, ResourceTypeError};
+pub use shared::generated::terminology::IssueType;
 #[cfg(feature = "sqlx")]
 pub mod sqlx;
 #[cfg(any(test, feature = "testing"))]
