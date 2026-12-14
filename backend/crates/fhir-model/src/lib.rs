@@ -19,7 +19,7 @@ pub mod r4;
 mod release;
 pub mod shared;
 
-pub use r4::generated::terminology::IssueType;
+pub use shared::generated::terminology::IssueType;
 pub use release::Resource;
 pub use shared::generated::FHIRRelease;
 pub use shared::generated::resources::{AnyResourceType, ResourceTypeError};

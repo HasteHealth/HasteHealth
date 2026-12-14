@@ -4,9 +4,13 @@
 //! Rust type.
 //!
 //! A data type is shared when every release generates the same code for it,
-//! documentation aside, and it names only shared types. A value set a shared
-//! type binds may gain codes from one release to the next: its bound code type
-//! lists the codes of every release, and which release added a code.
+//! documentation aside, and it names only shared types and value sets.
+//!
+//! A value set is shared when every release gives it a bound code type of the
+//! same name and no release takes a code from it, whatever binds it: a data
+//! type, a resource or nothing. It may gain codes from one release to the
+//! next: its bound code type lists the codes of every release, and which
+//! release added a code.
 //!
 //! `Extension` is shared too, though the values it can hold differ between
 //! releases. Its value is the shared types, and for each release with a model
@@ -75,11 +79,14 @@ pub struct Shared {
     /// The shared data types, in the oldest release's order: the id of each
     /// definition, to the names of the Rust types generated from it.
     pub(super) types: IndexMap<String, Vec<String>>,
-    /// The value sets the shared types bind, by canonical. Each lists the
-    /// codes of every release.
+    /// The shared value sets, by canonical. Each lists the codes of every
+    /// release.
     pub(super) value_sets: BTreeMap<String, BoundValueSet>,
     /// Why each other data type is not shared.
     pub(super) per_release: BTreeMap<String, String>,
+    /// Why each other value set of the oldest release is not shared, by
+    /// canonical.
+    pub(super) value_sets_per_release: BTreeMap<String, String>,
     pub(super) extension: ExtensionValues,
     /// The resource types of every release: the oldest release's in its
     /// order, then the ones each later release adds.
@@ -224,14 +231,24 @@ impl Shared {
             }
         }
 
-        // A type that names an unshared type, or binds a value set a later
-        // release takes a code from, is not shared either. Each one removed
-        // can unshare the types that name it.
+        let value_sets_per_release: BTreeMap<String, String> = oldest
+            .bound
+            .keys()
+            .filter_map(|url| Some((url.clone(), unshared_value_set(url, &releases)?)))
+            .collect();
+
+        // A type that names an unshared type, or binds an unshared value set,
+        // is not shared either. Each one removed can unshare the types that
+        // name it.
         while let Some((id, reason)) = shared.iter().find_map(|(id, (definition, _))| {
             unshared_name(definition, |name| shared.contains_key(name))
                 .map(|name| format!("names `{name}`, which is not shared"))
                 .or_else(|| {
-                    bindings(definition, &oldest.bound).find_map(|url| lost_code(url, &releases))
+                    bindings(definition, &oldest.bound).find_map(|url| {
+                        let reason = value_sets_per_release.get(url)?;
+
+                        Some(format!("binds `{url}`, and {reason}"))
+                    })
                 })
                 .map(|reason| (*id, reason))
         }) {
@@ -239,12 +256,11 @@ impl Shared {
             shared.shift_remove(id);
         }
 
-        let value_sets = shared
-            .values()
-            .flat_map(|(definition, _)| bindings(definition, &oldest.bound))
-            .collect::<BTreeSet<_>>()
-            .into_iter()
-            .map(|url| (url.to_string(), every_code(url, &releases)))
+        let value_sets = oldest
+            .bound
+            .keys()
+            .filter(|url| !value_sets_per_release.contains_key(*url))
+            .map(|url| (url.clone(), every_code(url, &releases)))
             .collect();
 
         let extension = ExtensionValues::of(&releases, |name| shared.contains_key(name))?;
@@ -268,6 +284,7 @@ impl Shared {
             types,
             value_sets,
             per_release,
+            value_sets_per_release,
             extension: extension
                 .map(|extension| extension.values)
                 .unwrap_or_default(),
@@ -403,9 +420,9 @@ impl Shared {
     }
 
     /// The shared-types manifest: what is shared, which codes a release added
-    /// to a shared value set, and why every other data type is not shared. It
-    /// is checked in beside the shared module, so a release that changes a
-    /// data type shows as a type that left `types`.
+    /// to a shared value set, and why every other data type and value set is
+    /// not shared. It is checked in beside the shared module, so a release
+    /// that changes a data type shows as a type that left `types`.
     ///
     /// # Errors
     ///
@@ -417,6 +434,7 @@ impl Shared {
             types: BTreeSet<&'a str>,
             value_sets: BTreeMap<&'a str, ValueSet<'a>>,
             per_release: &'a BTreeMap<String, String>,
+            value_sets_per_release: &'a BTreeMap<String, String>,
             extension_values: ExtensionValueTypes<'a>,
             /// The resource types some release does not define, with the
             /// releases that do.
@@ -457,6 +475,7 @@ impl Shared {
                 })
                 .collect(),
             per_release: &self.per_release,
+            value_sets_per_release: &self.value_sets_per_release,
             extension_values: ExtensionValueTypes {
                 shared: &self.extension.shared,
                 per_release: self
@@ -673,21 +692,35 @@ fn codes<'a>(release: &'a Release, url: &str) -> impl Iterator<Item = &'a termin
         .flat_map(|value_set| &value_set.codes)
 }
 
-/// Why the value set at `url` cannot be shared: a release lacks a code the
-/// release before it has. A release may only add codes.
-fn lost_code(url: &str, releases: &[Release]) -> Option<String> {
-    releases.windows(2).find_map(|pair| {
-        let kept: BTreeSet<&str> = codes(&pair[1], url).map(|c| c.code.as_str()).collect();
+/// Why the value set at `url` of the oldest release is not shared, if it is
+/// not: a later release has no bound code type for it, names the type another
+/// way, or lacks a code the release before it has. A release may only add
+/// codes.
+fn unshared_value_set(url: &str, releases: &[Release]) -> Option<String> {
+    let name = releases[0].bound[url].type_name();
 
-        codes(&pair[0], url)
-            .find(|code| !kept.contains(code.code.as_str()))
-            .map(|code| {
-                format!(
-                    "binds `{url}`, and `{}` is not a code of it in {}",
-                    code.code, pair[1].name
-                )
+    releases[1..]
+        .iter()
+        .find_map(|release| match release.bound.get(url) {
+            None => Some(format!("it has no bound code type in {}", release.name)),
+            Some(value_set) if value_set.type_name() != name => Some(format!(
+                "its type is `{}` in {}",
+                value_set.type_name(),
+                release.name
+            )),
+            Some(_) => None,
+        })
+        .or_else(|| {
+            releases.windows(2).find_map(|pair| {
+                let kept: BTreeSet<&str> = codes(&pair[1], url).map(|c| c.code.as_str()).collect();
+
+                codes(&pair[0], url)
+                    .find(|code| !kept.contains(code.code.as_str()))
+                    .map(|code| {
+                        format!("`{}` is not a code of it in {}", code.code, pair[1].name)
+                    })
             })
-    })
+        })
 }
 
 /// The value set at `url` with the codes of every release. A code keeps the
