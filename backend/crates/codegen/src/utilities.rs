@@ -175,12 +175,56 @@ pub mod conversion {
     use proc_macro2::TokenStream;
     use quote::{format_ident, quote};
 
+    /// A type or value set of the model that generated code names.
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub enum Dependency {
+        /// A type of the model, by the name of its Rust type: a data type, a
+        /// resource, or a type generated inside one of them.
+        Type(String),
+        /// The bound code type of a value set.
+        ValueSet {
+            /// The value set's canonical.
+            url: String,
+            /// The name of its bound code type.
+            type_name: String,
+        },
+    }
+
+    /// The Rust type of an element, or of one type of a choice element.
+    #[derive(Debug, Clone)]
+    pub struct RustType {
+        pub tokens: TokenStream,
+        /// Whether one value of it is held in a `Box`: it is a generated FHIR
+        /// type, not a Rust primitive or a bound code.
+        pub boxed: bool,
+        /// What of the model `tokens` names. `None` for a Rust primitive.
+        pub names: Option<Dependency>,
+    }
+
+    impl RustType {
+        /// A Rust primitive: `String`, `u64`.
+        fn primitive(tokens: TokenStream) -> Self {
+            Self {
+                tokens,
+                boxed: false,
+                names: None,
+            }
+        }
+
+        /// The model's type named `name`.
+        #[must_use]
+        pub fn of_model(name: &str, boxed: bool) -> Self {
+            let ident = format_ident!("{name}");
+
+            Self {
+                tokens: quote! { #ident },
+                boxed,
+                names: Some(Dependency::Type(name.to_string())),
+            }
+        }
+    }
+
     /// Converts a FHIR type to its corresponding Rust type.
-    ///
-    /// Returns a tuple where:
-    /// - The first element is the Rust type as a `TokenStream`.
-    /// - The second element indicates whether the returned type is a generated
-    ///   FHIR type (`true`) or a built-in Rust type (`false`).
     ///
     /// This function performs special handling for:
     /// - `unsignedInt.value` and `positiveInt.value`, which map to `u64`.
@@ -197,82 +241,51 @@ pub mod conversion {
         element: &ElementDefinition,
         fhir_type: &str,
         inlined_terminology: &HashMap<String, String, S>,
-    ) -> (TokenStream, bool) {
+    ) -> RustType {
         let path = element.path.as_deref();
 
-        match path {
-            Some("unsignedInt.value" | "positiveInt.value") => {
-                let k = format_ident!("{}", "u64");
-                (
-                    quote! {
-                        #k
-                    },
-                    false,
-                )
-            }
-
-            _ => {
-                if let Some(rust_primitive) = RUST_PRIMITIVES.get(fhir_type) {
-                    if matches!(path, Some("instant.value")) {
-                        let k = RUST_PRIMITIVES
-                            .get("http://hl7.org/fhirpath/System.Instant")
-                            .unwrap()
-                            .parse::<TokenStream>()
-                            .unwrap();
-
-                        (
-                            quote! {
-                                #k
-                            },
-                            false,
-                        )
-                    } else {
-                        let k = rust_primitive.parse::<TokenStream>().unwrap();
-                        (
-                            quote! {
-                                #k
-                            },
-                            false,
-                        )
-                    }
-                } else if let Some(primitive) = FHIR_PRIMITIVES.get(fhir_type) {
-                    // Support for inlined types.
-                    // inlined could be a url | version for canonical.
-                    // Only do inlined if the binding is required and exists as inlined terminology.
-
-                    if let Some(binding) = element.binding.as_ref()
-                        && binding.strength.as_deref() == Some("required")
-                        && let Some(canonical_string) = binding.value_set.as_deref()
-                        && let Some(url) = canonical_string.split('|').next()
-                        && let Some(inlined) = inlined_terminology.get(url)
-                    {
-                        let inline_type = format_ident!("{}", inlined);
-                        (
-                            quote! {
-                                terminology::BoundCode<terminology::#inline_type>
-                            },
-                            false,
-                        )
-                    } else {
-                        let k = format_ident!("{}", primitive.clone());
-                        (
-                            quote! {
-                                #k
-                            },
-                            true,
-                        )
-                    }
-                } else {
-                    let k = format_ident!("{}", fhir_type.to_string());
-                    (
-                        quote! {
-                            #k
-                        },
-                        true,
-                    )
-                }
-            }
+        if matches!(path, Some("unsignedInt.value" | "positiveInt.value")) {
+            return RustType::primitive(quote! { u64 });
         }
+
+        if let Some(rust_primitive) = RUST_PRIMITIVES.get(fhir_type) {
+            let rust_primitive = if matches!(path, Some("instant.value")) {
+                RUST_PRIMITIVES
+                    .get("http://hl7.org/fhirpath/System.Instant")
+                    .unwrap()
+            } else {
+                rust_primitive
+            };
+
+            return RustType::primitive(rust_primitive.parse().unwrap());
+        }
+
+        let Some(primitive) = FHIR_PRIMITIVES.get(fhir_type) else {
+            return RustType::of_model(fhir_type, true);
+        };
+
+        // A primitive with a required binding is the value set's bound code
+        // type, when the value set has one. The binding's canonical may carry
+        // a version: `url|version`.
+        if let Some(binding) = element.binding.as_ref()
+            && binding.strength.as_deref() == Some("required")
+            && let Some(canonical) = binding.value_set.as_deref()
+            && let Some(url) = canonical.split('|').next()
+            && let Some(inlined) = inlined_terminology.get(url)
+        {
+            let inline_type = format_ident!("{}", inlined);
+
+            return RustType {
+                tokens: quote! { terminology::BoundCode<terminology::#inline_type> },
+                boxed: false,
+                names: Some(Dependency::ValueSet {
+                    url: url.to_string(),
+                    type_name: inlined.clone(),
+                }),
+            };
+        }
+
+        RustType::of_model(primitive, true)
     }
 }
 
@@ -400,10 +413,8 @@ pub mod extract {
 pub mod generate {
     use std::collections::HashMap;
 
-    use proc_macro2::TokenStream;
-    use quote::{format_ident, quote};
-
     use crate::definitions::{ElementDefinition, StructureDefinition};
+    use crate::utilities::conversion::RustType;
     use crate::utilities::{FHIR_PRIMITIVES, conditionals, conversion, extract};
 
     /// Capitalize the first character in s.
@@ -498,49 +509,19 @@ pub mod generate {
     /// - **All other elements** are mapped from their FHIR type to the
     ///   corresponding Rust type.
     ///
-    /// The returned tuple contains:
-    /// - The Rust type as a [`TokenStream`].
-    /// - A boolean indicating whether the type is a primitive/value type, as
-    ///   determined by [`conversion::fhir_type_to_rust_type`].
-    ///
     /// # Panics
     ///
     /// This function will panic if a non-choice, non-nested element does not have
     /// a declared FHIR type or if the type code is missing.
-    ///
-    /// # Arguments
-    ///
-    /// * `sd` - The [`StructureDefinition`] containing the element.
-    /// * `element` - The [`ElementDefinition`] whose field type is being generated.
-    /// * `inlined_terminology` - A mapping of FHIR terminology bindings to generated
-    ///   Rust types.
-    ///
-    /// # Returns
-    ///
-    /// A tuple `(TokenStream, bool)` where:
-    /// - `TokenStream` is the generated Rust type.
-    /// - `bool` indicates whether the type is a primitive/value type.
     pub fn field_typename<S: ::std::hash::BuildHasher>(
         sd: &StructureDefinition,
         element: &ElementDefinition,
         inlined_terminology: &HashMap<String, String, S>,
-    ) -> (TokenStream, bool) {
+    ) -> RustType {
         if conditionals::is_typechoice(element) {
-            let k = format_ident!("{}", type_choice_name(sd, element));
-            (
-                quote! {
-                    #k
-                },
-                false,
-            )
+            RustType::of_model(&type_choice_name(sd, element), false)
         } else if conditionals::is_nested_complex(element) {
-            let k = format_ident!("{}", struct_name(sd, element));
-            (
-                quote! {
-                    #k
-                },
-                false,
-            )
+            RustType::of_model(&struct_name(sd, element), false)
         } else {
             let fhir_type = element.type_[0].code.as_ref().unwrap();
 
