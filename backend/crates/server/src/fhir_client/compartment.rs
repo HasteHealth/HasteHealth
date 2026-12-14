@@ -15,7 +15,7 @@ use haste_fhir_model::{
     terminology::{BoundCode, BundleType, CompartmentType},
 };
 use haste_fhir_operation_error::OperationOutcomeError;
-use haste_fhir_search::{indexing_conversion, memory::R4_SEARCH_PARAMETERS_INDEX};
+use haste_fhir_search::{indexing_conversion, memory::system_parameters};
 use haste_fhirpath::FPEngine;
 use std::{
     collections::HashMap,
@@ -62,7 +62,7 @@ static PATIENT_COMPARTMENT_PARAMETERS: LazyLock<HashMap<String, Vec<String>>> =
 /// so a resource can be placed without the index.
 static PATIENT_COMPARTMENT_EXPRESSIONS: LazyLock<HashMap<String, Vec<String>>> =
     LazyLock::new(|| {
-        let parameters = R4_SEARCH_PARAMETERS_INDEX.all_parameters();
+        let parameters = system_parameters(FHIRRelease::R4).all_parameters();
         let expressions: HashMap<(&str, &str), &str> = parameters
             .iter()
             .flat_map(|parameter| {
@@ -75,7 +75,7 @@ static PATIENT_COMPARTMENT_EXPRESSIONS: LazyLock<HashMap<String, Vec<String>>> =
                 parameter
                     .base
                     .iter()
-                    .filter_map(move |base| Some(((base.as_str()?, code?), expression?)))
+                    .filter_map(move |base| Some(((*base, code?), expression?)))
             })
             .collect();
 

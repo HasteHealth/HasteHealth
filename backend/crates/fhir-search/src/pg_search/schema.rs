@@ -19,8 +19,10 @@
 
 use std::collections::{HashMap, HashSet};
 
-use haste_fhir_model::terminology::{BoundCode, SearchParamType};
-use haste_repository::types::SupportedFHIRVersions;
+use haste_fhir_model::{
+    FHIRRelease,
+    terminology::{BoundCode, SearchParamType},
+};
 
 use crate::{ParameterLevel, ResolvedParameter, search_parameter_cardinality};
 
@@ -156,10 +158,11 @@ pub struct ResourceTypeSchema {
     pub columns: Vec<ColumnDef>,
 }
 
-/// Every generated table layout for one FHIR version.
-#[derive(Debug, Clone, Default)]
+/// Every generated table layout for one FHIR release. Its tables are named
+/// for the release (`r4_...`), so each release has its own.
+#[derive(Debug, Clone)]
 pub struct SchemaRegistry {
-    pub version: SupportedFHIRVersions,
+    pub release: FHIRRelease,
     /// The anchor's columns: parameters on `Resource`/`DomainResource`
     /// (`_lastUpdated`, `_tag`, ...). Stored once here instead of on every
     /// type table, so untyped searches can read them too.
@@ -282,8 +285,8 @@ pub const fn shared_value_columns(table: SharedTable) -> &'static [SharedColumn]
 /// `r4_param_token_idx`. The `param_` segment can't clash with a type table,
 /// since no resource type name contains an underscore.
 #[must_use]
-pub fn shared_table_name(version: &SupportedFHIRVersions, table: SharedTable) -> String {
-    format!("{version}_param_{}_idx", shared_table_kind(table))
+pub fn shared_table_name(release: FHIRRelease, table: SharedTable) -> String {
+    format!("{}_param_{}_idx", release.name(), shared_table_kind(table))
 }
 
 /// The shared table for a parameter type; `None` for composite and special.
@@ -304,14 +307,18 @@ pub fn shared_table_for(param_type: &BoundCode<SearchParamType>) -> Option<Share
 
 /// `r4_resource_idx`: the anchor, one row per indexed resource.
 #[must_use]
-pub fn resource_table_name(version: &SupportedFHIRVersions) -> String {
-    format!("{version}_resource_idx")
+pub fn resource_table_name(release: FHIRRelease) -> String {
+    format!("{}_resource_idx", release.name())
 }
 
 /// `r4_patient_idx`: one table per resource type.
 #[must_use]
-pub fn resource_type_to_table(version: &SupportedFHIRVersions, resource_type: &str) -> String {
-    format!("{version}_{}_idx", resource_type.to_ascii_lowercase())
+pub fn resource_type_to_table(release: FHIRRelease, resource_type: &str) -> String {
+    format!(
+        "{}_{}_idx",
+        release.name(),
+        resource_type.to_ascii_lowercase()
+    )
 }
 
 /// Position of `name` in `schema.columns` (sorted, so binary search).
@@ -504,10 +511,7 @@ fn build_table_schema(
 /// Builds every resource type table from the singular system parameters, plus
 /// the anchor's columns for the resource-level ones.
 #[must_use]
-pub fn generate_schemas(
-    version: SupportedFHIRVersions,
-    parameters: &[ResolvedParameter],
-) -> SchemaRegistry {
+pub fn generate_schemas(release: FHIRRelease, parameters: &[ResolvedParameter]) -> SchemaRegistry {
     // (base, code, columns) for every base where the parameter is singular.
     // Checked per base: a parameter can repeat on one type but not another.
     let placements = parameters
@@ -518,7 +522,7 @@ pub fn generate_schemas(
                 .search_parameter
                 .base
                 .iter()
-                .filter_map(BoundCode::as_str)
+                .copied()
                 .filter(move |base| search_parameter_cardinality::is_single_valued(url, base))
                 // `_id` is the anchor's own key, added below.
                 .filter(move |base| !(code == RESOURCE_ID_CODE && UNIVERSAL_BASES.contains(base)))
@@ -545,7 +549,7 @@ pub fn generate_schemas(
     );
 
     let mut anchor = build_table_schema(
-        resource_table_name(&version),
+        resource_table_name(release),
         "Resource".to_string(),
         &universal,
     );
@@ -561,7 +565,7 @@ pub fn generate_schemas(
         .into_iter()
         .map(|(resource_type, entries)| {
             let schema = build_table_schema(
-                resource_type_to_table(&version, &resource_type),
+                resource_type_to_table(release, &resource_type),
                 resource_type.clone(),
                 &entries,
             );
@@ -570,7 +574,7 @@ pub fn generate_schemas(
         .collect();
 
     SchemaRegistry {
-        version,
+        release,
         anchor,
         schemas,
     }
@@ -579,17 +583,11 @@ pub fn generate_schemas(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::SearchParameterResolve;
-    use crate::memory::R4_SEARCH_PARAMETERS_INDEX;
-    use haste_jwt::{ProjectId, TenantId};
 
     async fn registry() -> SchemaRegistry {
-        let parameters = R4_SEARCH_PARAMETERS_INDEX
-            .all(&TenantId::System, &ProjectId::System)
-            .await
-            .expect("system parameters resolve");
+        let parameters = crate::memory::system_parameters(FHIRRelease::R4).all_parameters();
 
-        generate_schemas(SupportedFHIRVersions::R4, &parameters)
+        generate_schemas(FHIRRelease::R4, &parameters)
     }
 
     fn schema<'a>(registry: &'a SchemaRegistry, resource_type: &str) -> &'a ResourceTypeSchema {
@@ -606,17 +604,14 @@ mod tests {
     #[test]
     fn tables_are_named_by_version_and_purpose() {
         assert_eq!(
-            resource_type_to_table(&SupportedFHIRVersions::R4, "Patient"),
+            resource_type_to_table(FHIRRelease::R4, "Patient"),
             "r4_patient_idx"
         );
         assert_eq!(
-            shared_table_name(&SupportedFHIRVersions::R4, SharedTable::Token),
+            shared_table_name(FHIRRelease::R4, SharedTable::Token),
             "r4_param_token_idx"
         );
-        assert_eq!(
-            resource_table_name(&SupportedFHIRVersions::R4),
-            "r4_resource_idx"
-        );
+        assert_eq!(resource_table_name(FHIRRelease::R4), "r4_resource_idx");
     }
 
     #[tokio::test]

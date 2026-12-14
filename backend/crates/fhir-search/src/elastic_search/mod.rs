@@ -23,7 +23,11 @@ use haste_fhirpath::FPEngine;
 use haste_jwt::{ProjectId, ResourceId, TenantId, VersionId};
 use haste_repository::types::{FHIRMethod, SupportedFHIRVersions};
 use serde::Deserialize;
-use std::{collections::HashMap, path::Path, sync::Arc};
+use std::{
+    collections::HashMap,
+    path::Path,
+    sync::{Arc, OnceLock},
+};
 
 mod migration;
 mod search;
@@ -426,7 +430,7 @@ impl<SearchParameterResolver: SearchParameterResolve + 'static>
         searchable: bool,
     ) -> Result<IndexOutcome, OperationOutcomeError> {
         let resources_total = resources.len();
-        let search_index_name = get_index_name();
+        let search_index_name = index_name(release);
 
         tracing::trace!(
             "Indexing {} resources into index: '{}'",
@@ -591,7 +595,12 @@ impl<SearchParameterResolver: SearchParameterResolve + 'static>
         );
 
         let params = parameter_resolver
-            .by_resource_type(&resource.tenant, &resource.project, &resource.resource_type)
+            .by_resource_type(
+                release,
+                &resource.tenant,
+                &resource.project,
+                &resource.resource_type,
+            )
             .await?;
 
         let mut elastic_index =
@@ -739,13 +748,15 @@ async fn resource_to_elastic_index(
     Ok(map)
 }
 
-#[allow(dead_code)]
-static R4_FHIR_INDEX_V1: &str = "r4_search_index";
-static R4_FHIR_INDEX_V2: &str = "r4_search_index_v2";
-
+/// The index that holds `release`'s resources. Each release has its own,
+/// named for it (`r4_search_index_v2`): its parameters decide the index's
+/// fields. `v2` is the layout's generation; the first was `r4_search_index`.
 #[must_use]
-pub const fn get_index_name() -> &'static str {
-    R4_FHIR_INDEX_V2
+pub fn index_name(release: FHIRRelease) -> &'static str {
+    static NAMES: [OnceLock<String>; FHIRRelease::ALL.len()] =
+        [const { OnceLock::new() }; FHIRRelease::ALL.len()];
+
+    NAMES[release as usize].get_or_init(|| format!("{}_search_index_v2", release.name()))
 }
 
 #[derive(serde::Deserialize, Debug)]
@@ -846,12 +857,12 @@ impl<SearchParameterResolver: SearchParameterResolve> SearchEngine
 
     async fn migrate(
         &self,
-        _fhir_version: &SupportedFHIRVersions,
+        fhir_version: &SupportedFHIRVersions,
     ) -> Result<(), haste_fhir_operation_error::OperationOutcomeError> {
         migration::create_mapping(
             self.parameter_resolver.clone(),
             &self.client,
-            get_index_name(),
+            fhir_version.release(),
             self.prune_removed_search_parameters,
         )
         .await?;
@@ -863,6 +874,14 @@ impl<SearchParameterResolver: SearchParameterResolve> SearchEngine
 mod tests {
     use super::*;
 
+    /// R4's index keeps the name it has in every deployment, and each
+    /// release has an index of its own.
+    #[test]
+    fn each_release_has_its_own_index() {
+        assert_eq!(index_name(FHIRRelease::R4), "r4_search_index_v2");
+        assert_eq!(index_name(FHIRRelease::R5), "r5_search_index_v2");
+    }
+
     /// A parameter the resource has no value for is not written as `[]`.
     #[tokio::test]
     async fn a_document_holds_only_the_parameters_that_have_a_value() {
@@ -871,14 +890,8 @@ mod tests {
                 "../../../../../artifacts/r4/test-data/examples-json/observation-example.json"
             ))
             .expect("the example parses");
-        let parameters = crate::memory::R4_SEARCH_PARAMETERS_INDEX
-            .by_resource_type(
-                &TenantId::System,
-                &ProjectId::System,
-                &AnyResourceType::Observation,
-            )
-            .await
-            .expect("system parameters resolve");
+        let parameters = crate::memory::system_parameters(FHIRRelease::R4)
+            .of_resource_type(&AnyResourceType::Observation);
 
         let document = resource_to_elastic_index(
             Arc::new(FPEngine::new()),

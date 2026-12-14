@@ -173,7 +173,7 @@ mod tests {
         terminology::{Accesspolicyv3rulekind, Accesspolicyv3ruletype},
     };
     use haste_fhir_search::{
-        memory::{R4_SEARCH_PARAMETERS_INDEX, SearchParametersIndex, search::MemorySearch},
+        memory::{SystemParameters, search::MemorySearch},
         pg_search::PgSearchEngine,
     };
     use haste_fhirpath::FPEngine;
@@ -182,15 +182,11 @@ mod tests {
 
     /// The `PostgreSQL` backend over the system's own search parameters. Its pool never
     /// connects: checking a filter plans it and runs nothing.
-    fn postgres() -> PgSearchEngine<SearchParametersIndex> {
+    fn postgres() -> PgSearchEngine<SystemParameters> {
         let pool = PgPoolOptions::new()
             .connect_lazy("postgres://unused@localhost/unused")
             .expect("a lazy pool");
-        PgSearchEngine::new(
-            R4_SEARCH_PARAMETERS_INDEX.clone(),
-            Arc::new(FPEngine::new()),
-            pool,
-        )
+        PgSearchEngine::new(Arc::new(SystemParameters), Arc::new(FPEngine::new()), pool)
     }
 
     /// `policy` checked on `search`.

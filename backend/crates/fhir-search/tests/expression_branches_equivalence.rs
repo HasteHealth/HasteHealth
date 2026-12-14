@@ -3,11 +3,10 @@ use std::path::Path;
 
 use haste_fhir_model::FHIRRelease;
 use haste_fhir_search::{
-    ParameterLevel, SearchParameterResolve, expression_branches::for_resource_type,
-    indexing_conversion::to_insertable_index, memory::R4_SEARCH_PARAMETERS_INDEX,
+    ParameterLevel, expression_branches::for_resource_type,
+    indexing_conversion::to_insertable_index, memory::system_parameters,
 };
 use haste_fhirpath::FPEngine;
-use haste_jwt::{ProjectId, TenantId};
 
 const DIRS: [&str; 3] = [
     "../../../artifacts/r4/test-data/examples-json",
@@ -18,8 +17,6 @@ const DIRS: [&str; 3] = [
 #[tokio::test]
 async fn pruned_expressions_index_the_same_values() {
     let engine = FPEngine::new();
-    let tenant = TenantId::new("tenant".into()).unwrap();
-    let project = ProjectId::new("project".into()).unwrap();
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
     let (mut evaluations, mut pruned_count) = (0, 0);
 
@@ -34,10 +31,7 @@ async fn pruned_expressions_index_the_same_values() {
                 continue;
             };
             let resource_type = resource.resource_type();
-            let params = R4_SEARCH_PARAMETERS_INDEX
-                .by_resource_type(&tenant, &project, &resource_type)
-                .await
-                .unwrap();
+            let params = system_parameters(FHIRRelease::R4).of_resource_type(&resource_type);
 
             for p in params
                 .iter()
