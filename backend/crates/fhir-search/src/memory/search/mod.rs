@@ -19,7 +19,7 @@ use crate::{
     AnyOf, IndexOutcome, IndexResource, MAX_COUNT, ResolvedParameter, SearchEngine, SearchEntry,
     SearchOptions, SearchReturn,
     indexing_conversion::to_insertable_index,
-    memory::R4_SEARCH_PARAMETERS_INDEX,
+    memory::system_parameters,
     query::{QueryBuildError, max_count, parse_u64, type_filter, value::Values},
 };
 use haste_fhir_client::{
@@ -362,7 +362,7 @@ fn criterion<'a>(
         return Err(QueryBuildError::UnsupportedParameter(parameter.key()).into());
     }
 
-    let definition = R4_SEARCH_PARAMETERS_INDEX
+    let definition = system_parameters(release)
         .get(resource_type, &parameter.name)
         .ok_or_else(|| QueryBuildError::MissingParameter(parameter.name.clone()))?;
     let search_parameter = &definition.search_parameter;

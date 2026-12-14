@@ -546,8 +546,8 @@ fn too_many(name: &str) -> OperationOutcomeError {
 mod tests {
     use super::*;
     use haste_fhir_client::url::ParsedParameter;
-    use haste_fhir_model::r4::generated::{
-        resources::Patient,
+    use haste_fhir_model::{
+        r4::generated::resources::Patient,
         types::{FHIRString, HumanName, Reference},
     };
     use haste_fhirpath::ExternalConstantResolver;

@@ -11,13 +11,16 @@
 //! [`FHIRRelease::parse`] reads JSON as the release's resource of an
 //! [`AnyResourceType`]. It names [`Resource`] by its path here and the issue
 //! codes as [`terminology::IssueType`], which name no version: a resource of
-//! any release, and the issue codes of every release.
+//! any release, and the issue codes of every release. A shared data type is
+//! under [`types`], and what it reads of a resource every release defines,
+//! such as a `SearchParameter`, is a view under [`views`].
 
 pub mod conversion;
 pub mod datetime;
 pub mod r4;
 mod release;
 pub mod shared;
+pub mod views;
 
 pub use release::Resource;
 pub use shared::generated::FHIRRelease;

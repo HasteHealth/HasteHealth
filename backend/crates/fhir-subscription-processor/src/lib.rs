@@ -107,6 +107,7 @@ impl MemorySubscriptionFilter {
                     ParsedParameter::Resource(resource_param) => {
                         let Some(parameter) = resolver
                             .by_name(
+                                release,
                                 tenant_id,
                                 project_id,
                                 Some(&resource_type),
@@ -307,7 +308,7 @@ mod tests {
         resources::Patient,
         types::{FHIRString, HumanName},
     };
-    use haste_fhir_search::memory::R4_SEARCH_PARAMETERS_INDEX;
+    use haste_fhir_search::memory::SystemParameters;
 
     use crate::traits::SubscriptionFilter;
 
@@ -323,7 +324,7 @@ mod tests {
             ..Default::default()
         };
 
-        let resolver = R4_SEARCH_PARAMETERS_INDEX.clone();
+        let resolver = Arc::new(SystemParameters);
 
         let sub_filter = MemorySubscriptionFilter::new(
             FHIRRelease::R4,
@@ -360,7 +361,7 @@ mod tests {
             ..Default::default()
         };
 
-        let resolver = R4_SEARCH_PARAMETERS_INDEX.clone();
+        let resolver = Arc::new(SystemParameters);
         let sub_filter = MemorySubscriptionFilter::new(
             FHIRRelease::R4,
             &TenantId::System,
@@ -389,7 +390,7 @@ mod tests {
 
     #[tokio::test]
     async fn test_run_fhirpath() {
-        let resolver = R4_SEARCH_PARAMETERS_INDEX.clone();
+        let resolver = Arc::new(SystemParameters);
         let sub_filter = MemorySubscriptionFilter::new(
             FHIRRelease::R4,
             &TenantId::System,

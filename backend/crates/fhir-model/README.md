@@ -49,17 +49,18 @@ Deserialization validates as it parses. Unknown fields, malformed `_field` exten
 | `r4::generated::resources`   | One struct per resource and backbone element, the `Resource` and `ResourceType` enums, and a `*TypeChoice` enum for every `value[x]` element                           |
 | `r4::generated::types`       | Primitives (`FHIRString`, `FHIRDate`, `FHIRDecimal`, ...) with `id`, `extension` and `value`, and the complex types (`HumanName`, `CodeableConcept`, `Reference`, ...) |
 | `r4::generated::terminology` | R4's own value sets, those R5 changes: one `ValueSetDef` type per value set, with a constructor per code, such as `EncounterStatus::arrived()`                           |
-| `shared::generated`          | The `types` and `terminology` every FHIR version defines the same way: the primitives, `Coding`, `Reference`, `Meta` and the like. `r4::generated::types` re-exports the types; the terminology, with `BoundCode<VS>` for required bindings and value sets such as `AdministrativeGender`, is the crate root's `terminology` |
+| `shared::generated`          | The `types` and `terminology` every FHIR version defines the same way: the primitives, `Coding`, `Reference`, `Meta` and the like. `r4::generated::types` re-exports the types, which are also the crate root's `types`; the terminology, with `BoundCode<VS>` for required bindings and value sets such as `AdministrativeGender`, is the crate root's `terminology` |
+| `views`                      | What an engine reads of a resource every version defines, without naming the version: `SearchParameterView` holds the elements of a `SearchParameter` a search reads, and is built from any version's; `StructureDefinitionView`, `ElementDefinitionView`, `ValueSetView` and `CodeSystemView` are traits each version's resource implements, read in place (`Resource::as_structure_definition`, `Resource::as_value_set`, `Resource::as_code_system`); `ValueSetView::expanded` builds the version's `ValueSet` from an expansion of release-neutral `ExpansionConcept`s |
 | `datetime`                   | `Date`, `DateTime`, `Instant` and `Time` that keep FHIR's partial precision (`Year`, `YearMonth`, `YearMonthDay`, full ISO 8601), their parsers, and chrono conversion |
 | `conversion`                 | Downcasts from a `MetaValue` to `bool`, `String`, `f64` or a datetime string, and the sets of FHIR type names each one covers                                          |
 | `sqlx`                       | `FHIRJson<T>` and `FHIRJsonRef<T>`, which read and write any model type as a PostgreSQL `jsonb` column, and `ResourceType` and `AnyResourceType` as column types (feature `sqlx`)         |
 | `strategies`                 | `proptest` generators for FHIR primitives (feature `testing`)                                                                                                          |
 
-The last five are the same in every FHIR version. The four hand-written ones are also re-exported under `r4::`, where they used to live.
+The last six are the same in every FHIR version. The four hand-written ones are also re-exported under `r4::`, where they used to live.
 
 ### Shared types
 
-`shared/generated/shared-types.json` lists the shared data types, value sets, resources and types generated inside resources and, for every other one, what differs between versions. A data type, and a type generated inside a resource, keeps its `r4::generated` path either way. A value set is imported from `haste_fhir_model::terminology` when it is shared, and from `r4::generated::terminology` when it is not.
+`shared/generated/shared-types.json` lists the shared data types, value sets, resources and types generated inside resources and, for every other one, what differs between versions. A data type, and a type generated inside a resource, keeps its `r4::generated` path either way; a shared data type is also `haste_fhir_model::types::<Type>`, which names no version. A value set is imported from `haste_fhir_model::terminology` when it is shared, and from `r4::generated::terminology` when it is not.
 
 A value set is shared when every version gives it a bound code type of the same name and no version takes a code from it, whatever binds it: `IssueType`, which only `OperationOutcome` binds, is shared.
 
