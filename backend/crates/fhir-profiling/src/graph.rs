@@ -17,7 +17,6 @@ use std::{
 };
 
 use haste_fhir_client::canonical_resolver::CanonicalResolver;
-use haste_fhir_model::r4::generated::resources as r4;
 use haste_fhir_model::{AnyResourceType, Resource, terminology::IssueType};
 use haste_fhir_operation_error::OperationOutcomeError;
 
@@ -170,13 +169,11 @@ fn compiled(resource: &Arc<Resource>) -> Compiled {
     if let Some(compiled) = COMPILED.get(resource, always) {
         return compiled;
     }
-    let compiled = match resource.as_r4() {
-        Some(r4::Resource::StructureDefinition(sd)) => {
-            compile(sd).map(Arc::new).map_err(|error| match error {
-                CompileError::NoRootElement => Link::NoRootElement,
-            })
-        }
-        _ => Err(Link::NotStructureDefinition),
+    let compiled = match resource.as_structure_definition() {
+        Some(sd) => compile(sd).map(Arc::new).map_err(|error| match error {
+            CompileError::NoRootElement => Link::NoRootElement,
+        }),
+        None => Err(Link::NotStructureDefinition),
     };
     COMPILED.insert(resource, compiled.clone(), always);
     compiled
@@ -218,10 +215,8 @@ async fn assemble(
     let mut by_canonical: HashMap<String, Link> = HashMap::new();
     // The root answers to its own canonical like every other profile does, so
     // a profile that names itself is not added a second time.
-    if let Resource::R4(r4::Resource::StructureDefinition(sd)) = root.as_ref()
-        && let Some(url) = sd.url.value.clone()
-    {
-        by_canonical.insert(url, Link::Profile(0));
+    if let Some(url) = root.as_structure_definition().and_then(|sd| sd.url()) {
+        by_canonical.insert(url.to_string(), Link::Profile(0));
     }
 
     // Every profile reachable through `type.profile`, breadth first. A

@@ -42,7 +42,7 @@ pub fn is_equal(v1: &dyn MetaValue, v2: &dyn MetaValue) -> Result<bool, Operatio
 
 #[cfg(test)]
 mod tests {
-    use haste_fhir_model::r4::generated::types::{
+    use haste_fhir_model::types::{
         Address, Coding, FHIRCode, FHIRDecimal, FHIRInteger, FHIRString, FHIRUri,
     };
 
@@ -137,7 +137,7 @@ mod tests {
     /// element.
     #[test]
     fn test_complex_value_differing_in_an_element_rust_names_otherwise() {
-        use haste_fhir_model::r4::generated::types::Reference;
+        use haste_fhir_model::types::Reference;
 
         let reference = |type_: Option<&str>| Reference {
             type_: type_.map(|type_| Box::new(uri(type_))),
