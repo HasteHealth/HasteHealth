@@ -3,7 +3,7 @@ use crate::{
     pg::{
         PGConnection, StoreError, VersionCache, decode_resource,
         pending::{self, PendingRows},
-        row_resource_type, stored_type,
+        row_resource_type,
         transaction::{commit_transaction, create_transaction},
     },
     types::{FHIRMethod, SupportedFHIRVersions},
@@ -409,7 +409,7 @@ where
     // server sending the rest of the result.
     let mut response = sqlx::query(
         r"
-            SELECT resource, resource_type, version_id
+            SELECT resource, fhir_version, resource_type, version_id
             FROM resources
             WHERE tenant = $1 AND project = $2 AND version_id = ANY($3::text[])
         ",
@@ -461,10 +461,9 @@ async fn read_version<'a, 'e, E>(
 where
     E: PgExecutor<'e>,
 {
-    let stored_type = stored_type(*resource_type).map_err(StoreError::from)?;
     let response = sqlx::query(
         r"
-            SELECT resource
+            SELECT resource, fhir_version
             FROM resources
             WHERE tenant = $1 AND project = $2 AND version_id = $3
                 AND resource_type = $4 AND id = $5
@@ -475,7 +474,7 @@ where
     .bind(version_id.as_ref())
     .bind(resource_type.as_ref())
     .bind(resource_id.as_ref())
-    .try_map(|row: PgRow| decode_resource(&row, stored_type))
+    .try_map(|row: PgRow| decode_resource(&row, *resource_type))
     .fetch_optional(executor)
     .await
     .map_err(StoreError::from)?;
@@ -493,10 +492,9 @@ async fn read_latest<'a, 'e, E>(
 where
     E: PgExecutor<'e>,
 {
-    let stored_type = stored_type(*resource_type).map_err(StoreError::from)?;
     let response = sqlx::query(
         r"
-            SELECT resource, deleted
+            SELECT resource, fhir_version, deleted
             FROM resources
             WHERE tenant = $1 AND project = $2 AND id = $3 AND resource_type = $4
             ORDER BY sequence DESC
@@ -511,7 +509,7 @@ where
         if row.try_get("deleted")? {
             return Ok(None);
         }
-        decode_resource(&row, stored_type).map(Some)
+        decode_resource(&row, *resource_type).map(Some)
     })
     .fetch_optional(executor)
     .await
@@ -538,10 +536,10 @@ where
 
     let rows = sqlx::query(
         r"
-            SELECT r.resource, r.deleted, k.resource_type
+            SELECT r.resource, r.fhir_version, r.deleted, k.resource_type
             FROM unnest($3::text[], $4::text[]) AS k(resource_type, id)
             CROSS JOIN LATERAL (
-                SELECT resource, deleted
+                SELECT resource, fhir_version, deleted
                 FROM resources
                 WHERE tenant = $1 AND project = $2
                   AND resource_type = k.resource_type AND id = k.id
@@ -632,8 +630,9 @@ async fn history<'a, 'e, E>(
 where
     E: PgExecutor<'e>,
 {
-    let mut query_builder: QueryBuilder<sqlx::Postgres> =
-        QueryBuilder::new(r"SELECT resource, resource_type, request_method FROM resources WHERE ");
+    let mut query_builder: QueryBuilder<sqlx::Postgres> = QueryBuilder::new(
+        r"SELECT resource, fhir_version, resource_type, request_method FROM resources WHERE ",
+    );
 
     let mut clauses = query_builder.separated(" AND ");
     clauses
