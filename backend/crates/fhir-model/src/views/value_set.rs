@@ -1,14 +1,24 @@
 use crate::Resource;
 use crate::r4::generated::resources as r4;
+use crate::shared::generated::types::{
+    Coding, Extension, FHIRCode, FHIRDateTime, FHIRString, FHIRUri,
+};
 
 /// What is read of a `ValueSet`, of any release: the rules that say which
-/// codes it holds.
+/// codes it holds. It also builds the release's `ValueSet` with an expansion
+/// an engine computed.
 ///
 /// Each release's `ValueSet` is one, and [`Resource::as_value_set`] answers
 /// with it.
 pub trait ValueSetView: Send + Sync {
+    fn url(&self) -> Option<&str>;
+
     /// The rules of `compose`, or `None` when the value set has none.
     fn compose(&self) -> Option<ComposeView<'_>>;
+
+    /// A copy of this value set, its expansion the concepts `contains`, made
+    /// at `timestamp`: the release's resource.
+    fn expanded(&self, contains: Vec<ExpansionConcept>, timestamp: FHIRDateTime) -> Resource;
 }
 
 /// The codes a value set includes, less the ones it excludes.
@@ -21,14 +31,46 @@ pub struct ComposeView<'a> {
 /// One `include` or `exclude` of a value set.
 #[derive(Debug)]
 pub struct ComposeRuleView<'a> {
-    pub system: Option<&'a str>,
+    pub system: Option<&'a FHIRUri>,
     /// The value sets it takes codes from, by canonical.
     pub value_sets: Vec<&'a str>,
     /// Whether it selects codes of its system by a filter.
     pub has_filter: bool,
-    /// The codes it lists, or `None` when it lists none: every code of its
+    /// The concepts it lists, or `None` when it lists none: every code of its
     /// system then.
-    pub codes: Option<Vec<&'a str>>,
+    pub concepts: Option<Vec<ComposeConceptView<'a>>>,
+}
+
+/// A concept an `include` or `exclude` lists.
+#[derive(Debug)]
+pub struct ComposeConceptView<'a> {
+    pub code: &'a FHIRCode,
+    pub display: Option<&'a FHIRString>,
+}
+
+/// One concept of an expansion, with the concepts nested in it, as an engine
+/// computes it for any release. [`ValueSetView::expanded`] makes it the
+/// release's `ValueSet.expansion.contains`.
+#[derive(Clone, Debug, Default)]
+pub struct ExpansionConcept {
+    pub system: Option<Box<FHIRUri>>,
+    pub version: Option<Box<FHIRString>>,
+    pub code: Option<Box<FHIRCode>>,
+    pub display: Option<Box<FHIRString>>,
+    pub designation: Option<Vec<ConceptDesignation>>,
+    pub contains: Option<Vec<ExpansionConcept>>,
+}
+
+/// A designation of a concept: another way of saying it, in a language or for
+/// a use.
+#[derive(Clone, Debug)]
+pub struct ConceptDesignation {
+    pub id: Option<String>,
+    pub extension: Option<Vec<Extension>>,
+    pub modifier_extension: Option<Vec<Extension>>,
+    pub language: Option<Box<FHIRCode>>,
+    pub use_: Option<Box<Coding>>,
+    pub value: Box<FHIRString>,
 }
 
 impl Resource {
@@ -44,7 +86,7 @@ impl Resource {
 
 fn rule(rule: &r4::ValueSetComposeInclude) -> ComposeRuleView<'_> {
     ComposeRuleView {
-        system: rule.system.as_ref().and_then(|s| s.value.as_deref()),
+        system: rule.system.as_deref(),
         value_sets: rule
             .valueSet
             .iter()
@@ -52,20 +94,65 @@ fn rule(rule: &r4::ValueSetComposeInclude) -> ComposeRuleView<'_> {
             .filter_map(|url| url.value.as_deref())
             .collect(),
         has_filter: rule.filter.is_some(),
-        codes: rule.concept.as_ref().map(|concepts| {
+        concepts: rule.concept.as_ref().map(|concepts| {
             concepts
                 .iter()
-                .filter_map(|concept| concept.code.value.as_deref())
+                .map(|concept| ComposeConceptView {
+                    code: &concept.code,
+                    display: concept.display.as_deref(),
+                })
                 .collect()
         }),
     }
 }
 
+/// An expansion's concept as R4 holds it. The concept is moved, not copied.
+fn r4_contains(concept: ExpansionConcept) -> r4::ValueSetExpansionContains {
+    r4::ValueSetExpansionContains {
+        system: concept.system,
+        version: concept.version,
+        code: concept.code,
+        display: concept.display,
+        designation: concept.designation.map(|designations| {
+            designations
+                .into_iter()
+                .map(|designation| r4::ValueSetComposeIncludeConceptDesignation {
+                    id: designation.id,
+                    extension: designation.extension,
+                    modifierExtension: designation.modifier_extension,
+                    language: designation.language,
+                    use_: designation.use_,
+                    value: designation.value,
+                })
+                .collect()
+        }),
+        contains: concept
+            .contains
+            .map(|contains| contains.into_iter().map(r4_contains).collect()),
+        ..Default::default()
+    }
+}
+
 impl ValueSetView for r4::ValueSet {
+    fn url(&self) -> Option<&str> {
+        self.url.as_ref()?.value.as_deref()
+    }
+
     fn compose(&self) -> Option<ComposeView<'_>> {
         self.compose.as_ref().map(|compose| ComposeView {
             include: compose.include.iter().map(rule).collect(),
             exclude: compose.exclude.iter().flatten().map(rule).collect(),
         })
+    }
+
+    fn expanded(&self, contains: Vec<ExpansionConcept>, timestamp: FHIRDateTime) -> Resource {
+        let mut value_set = self.clone();
+        value_set.expansion = Some(r4::ValueSetExpansion {
+            contains: Some(contains.into_iter().map(r4_contains).collect()),
+            timestamp: Box::new(timestamp),
+            ..Default::default()
+        });
+
+        Resource::R4(r4::Resource::ValueSet(value_set))
     }
 }

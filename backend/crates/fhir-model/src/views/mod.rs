@@ -11,13 +11,18 @@
 //! is kept, as a profile is compiled, it is a trait the release's resource
 //! implements, read in place.
 
+mod code_system;
 mod search_parameter;
 mod structure_definition;
 mod value_set;
 
+pub use code_system::{CodeSystemConceptView, CodeSystemView};
 pub use search_parameter::SearchParameterView;
 pub use structure_definition::{
     DiscriminatorView, ElementBindingView, ElementDefinitionView, ElementSlicingView,
     ElementTypeView, FixedValue, PatternValue, StructureDefinitionView,
 };
-pub use value_set::{ComposeRuleView, ComposeView, ValueSetView};
+pub use value_set::{
+    ComposeConceptView, ComposeRuleView, ComposeView, ConceptDesignation, ExpansionConcept,
+    ValueSetView,
+};

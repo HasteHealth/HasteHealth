@@ -9,10 +9,11 @@
 use haste_fhir_client::canonical_resolver::CanonicalResolver;
 use haste_fhir_generated_ops::generated::{ValueSetExpand, ValueSetValidateCode};
 use haste_fhir_model::r4::generated::resources as r4;
-use haste_fhir_model::r4::generated::resources::Parameters;
+use haste_fhir_model::r4::generated::resources::{Parameters, ValueSet};
+use haste_fhir_model::types::{FHIRBoolean, FHIRString, FHIRUri};
 use haste_fhir_model::{AnyResourceType, FHIRRelease, Resource};
 use haste_fhir_operation_error::OperationOutcomeError;
-use haste_fhir_terminology::{FHIRTerminology, client::FHIRCanonicalTerminology};
+use haste_fhir_terminology::{FHIRTerminology, ValueSetSource, client::FHIRCanonicalTerminology};
 use serde_json::{Value, json};
 use std::{
     cmp::Ordering,
@@ -209,6 +210,14 @@ thread_local! {
         .expect("a current-thread runtime");
 }
 
+/// The value set an operation's `valueSet` and `url` parameters name.
+fn value_set(given: Option<ValueSet>, url: Option<FHIRUri>) -> Option<ValueSetSource> {
+    ValueSetSource::of(
+        given.map(|value_set| r4::Resource::ValueSet(value_set).into()),
+        url.and_then(|url| url.value),
+    )
+}
+
 /// Answers `call` as the server would, without HTTP.
 pub fn invoke(call: &Call<'_>) -> Answer {
     if !matches!(call.operation, "expand" | "validate-code") {
@@ -226,20 +235,32 @@ pub fn invoke(call: &Call<'_>) -> Answer {
         unreadable: unreadable.clone(),
     };
     let terminology = FHIRCanonicalTerminology::new();
-    let result = RUNTIME.with(|runtime| {
+    let result: Result<r4::Resource, OperationOutcomeError> = RUNTIME.with(|runtime| {
         runtime.block_on(async {
+            // The parameters are read as the server's operations read them,
+            // and answered as they answer.
             if call.operation == "expand" {
                 let input = ValueSetExpand::Input::try_from(parameters)?;
-                terminology
-                    .expand(resolver, input)
-                    .await
-                    .map(r4::Resource::from)
+                let expanded = terminology
+                    .expand(resolver, value_set(input.valueSet, input.url))
+                    .await?;
+                Ok(expanded.into_r4().expect("an R4 ValueSet"))
             } else {
                 let input = ValueSetValidateCode::Input::try_from(parameters)?;
-                terminology
-                    .validate(resolver, input)
-                    .await
-                    .map(r4::Resource::from)
+                let validation = terminology
+                    .validate(resolver, value_set(input.valueSet, input.url), input.code)
+                    .await?;
+                Ok(r4::Resource::from(ValueSetValidateCode::Output {
+                    result: FHIRBoolean {
+                        value: Some(validation.result),
+                        ..Default::default()
+                    },
+                    display: None,
+                    message: Some(FHIRString {
+                        value: Some(validation.message),
+                        ..Default::default()
+                    }),
+                }))
             }
         })
     });

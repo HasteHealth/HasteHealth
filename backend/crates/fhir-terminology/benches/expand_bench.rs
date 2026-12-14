@@ -1,6 +1,5 @@
 use criterion::{Criterion, criterion_group, criterion_main};
 use haste_fhir_client::canonical_resolver::CanonicalResolver;
-use haste_fhir_generated_ops::generated::ValueSetExpand;
 use haste_fhir_model::r4::generated::resources as r4;
 use haste_fhir_model::{AnyResourceType, Resource};
 use haste_fhir_model::{
@@ -15,7 +14,7 @@ use haste_fhir_model::{
     terminology::CodesystemContentMode,
 };
 use haste_fhir_operation_error::OperationOutcomeError;
-use haste_fhir_terminology::{FHIRTerminology, client::FHIRCanonicalTerminology};
+use haste_fhir_terminology::{FHIRTerminology, ValueSetSource, client::FHIRCanonicalTerminology};
 use std::sync::Arc;
 
 #[derive(Clone)]
@@ -125,33 +124,8 @@ fn real(path: &str) -> (String, R) {
     )
 }
 
-fn input() -> ValueSetExpand::Input {
-    ValueSetExpand::Input {
-        url: Some(FHIRUri {
-            value: Some("http://x/vs".into()),
-            ..Default::default()
-        }),
-        valueSet: None,
-        valueSetVersion: None,
-        context: None,
-        contextDirection: None,
-        filter: None,
-        date: None,
-        offset: None,
-        count: None,
-        includeDesignations: None,
-        designation: None,
-        includeDefinition: None,
-        activeOnly: None,
-        excludeNested: None,
-        excludeNotForUI: None,
-        excludePostCoordinated: None,
-        displayLanguage: None,
-        exclude_system: None,
-        system_version: None,
-        check_system_version: None,
-        force_system_version: None,
-    }
+fn input() -> Option<ValueSetSource> {
+    Some(ValueSetSource::Canonical("http://x/vs".into()))
 }
 
 fn bench(c: &mut Criterion) {
@@ -168,8 +142,10 @@ fn bench(c: &mut Criterion) {
     }
     for (name, r) in &cases {
         let out = rt.block_on(t.expand(r.clone(), input())).unwrap();
+        let Ok(r4::Resource::ValueSet(out)) = out.into_r4() else {
+            panic!("an R4 ValueSet");
+        };
         let contains = out
-            .return_
             .expansion
             .as_ref()
             .and_then(|e| e.contains.as_ref())
