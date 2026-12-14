@@ -6,8 +6,14 @@
 //! The value sets no version takes a code from are here too, whatever binds
 //! them: `IssueType`, which only `OperationOutcome` binds, is this module's.
 //!
+//! No resource is shared, but what is generated inside one is, by the rule of
+//! a data type: a backbone element, or the choice of a `value[x]`, that every
+//! version defines the same way from shared types. An
+//! `OperationOutcomeIssue` is this module's, so an error is one list of issues
+//! whatever version answers it.
+//!
 //! `generated/shared-types.json` lists what is shared, and why every other
-//! data type and value set is not.
+//! data type, value set and type generated inside a resource is not.
 //!
 //! `AnyResourceType` is here as well: the resource types of every version
 //! together, R4's, the ones R5 adds, and Haste Health's own. Each answers which

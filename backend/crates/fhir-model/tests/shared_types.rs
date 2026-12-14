@@ -29,6 +29,11 @@ fn a_version_path_and_the_shared_path_name_one_type() {
         TypeId::of::<r4::terminology::BoundCode<r4::terminology::AddressUse>>(),
         TypeId::of::<BoundCode<AddressUse>>()
     );
+    // So is what is generated inside a resource, when the releases agree.
+    assert_eq!(
+        TypeId::of::<r4::resources::OperationOutcomeIssue>(),
+        TypeId::of::<shared::resources::OperationOutcomeIssue>()
+    );
     // `Extension` is shared, whatever release its value is of.
     assert_eq!(
         TypeId::of::<r4::types::Extension>(),
