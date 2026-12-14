@@ -3,7 +3,7 @@ use figment::{
     Figment,
     providers::{Env, Format, Toml},
 };
-use haste_fhir_model::IssueType;
+use haste_fhir_model::terminology::IssueType;
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_search::{config::SearchConfig, pg_search::create_pg_search_pool};
 use haste_migrations::search::pending_migration;

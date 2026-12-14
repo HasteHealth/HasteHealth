@@ -878,8 +878,14 @@ pub(super) fn generate(
                 .values()
                 .map(|value_set| format_ident!("{}", value_set.type_name()));
 
+            // For the release's own generated code only, which binds some of
+            // them: code outside it imports what is shared from the shared
+            // module.
             (
-                quote! { pub use #module::terminology::{BoundCode, ValueSetDef, #(#names),*}; },
+                quote! {
+                    #[allow(unused_imports)]
+                    pub(super) use #module::terminology::{BoundCode, ValueSetDef, #(#names),*};
+                },
                 bound
                     .iter()
                     .filter(|(url, _)| !shared.value_sets.contains_key(*url))

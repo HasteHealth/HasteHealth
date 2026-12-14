@@ -6,7 +6,7 @@ use futures_util::{StreamExt as _, TryStreamExt as _, stream};
 use haste_fhir_client::request::InvocationRequest;
 use haste_fhir_generated_ops::generated::ViewDefinitionRun;
 use haste_fhir_model::r4::generated::types::{FHIRString, Reference};
-use haste_fhir_model::{AnyResourceType, IssueType, Resource};
+use haste_fhir_model::{AnyResourceType, Resource, terminology::IssueType};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_ops::OperationExecutor;
 use haste_jwt::{ProjectId, TenantId};

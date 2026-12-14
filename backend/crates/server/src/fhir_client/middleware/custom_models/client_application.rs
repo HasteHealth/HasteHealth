@@ -13,7 +13,7 @@ use crate::{
 use haste_fhir_client::request::{FHIRRequest, UpdateRequest};
 use haste_fhir_model::r4::generated::resources as r4;
 use haste_fhir_model::r4::generated::resources::ClientApplication;
-use haste_fhir_model::{IssueType, Resource};
+use haste_fhir_model::{Resource, terminology::IssueType};
 use haste_fhir_operation_error::OperationOutcomeError;
 use std::sync::Arc;
 

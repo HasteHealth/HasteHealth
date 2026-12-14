@@ -13,11 +13,9 @@ use std::{
     sync::atomic::{AtomicBool, Ordering},
 };
 
-use haste_fhir_model::IssueType;
-use haste_fhir_model::shared::generated::{
-    resources::OperationOutcomeIssue,
-    terminology::{BoundCode, IssueSeverity},
-    types::FHIRString,
+use haste_fhir_model::{
+    shared::generated::{resources::OperationOutcomeIssue, types::FHIRString},
+    terminology::{BoundCode, IssueSeverity, IssueType},
 };
 use haste_fhir_serialization_json::derive::FHIRSerdeSerialize;
 use haste_reflect::{MetaValue, derive::Reflect};

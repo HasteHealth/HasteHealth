@@ -7,13 +7,17 @@ use std::path::Path;
 use walkdir::WalkDir;
 
 use haste_fhir_model::r4::generated::resources as r4;
-use haste_fhir_model::r4::generated::{
-    resources::{
-        TestScript, TestScriptFixture, TestScriptSetupActionAssert, TestScriptSetupActionOperation,
-        TestScriptTeardown, TestScriptTeardownAction, TestScriptTest, TestScriptTestAction,
+use haste_fhir_model::{
+    r4::generated::{
+        resources::{
+            TestScript, TestScriptFixture, TestScriptSetupActionAssert,
+            TestScriptSetupActionOperation, TestScriptTeardown, TestScriptTeardownAction,
+            TestScriptTest, TestScriptTestAction,
+        },
+        terminology::DefinedTypes,
+        types::{Coding, Meta, Reference},
     },
-    terminology::{AssertDirectionCodes, BoundCode, DefinedTypes, PublicationStatus},
-    types::{Coding, Meta, Reference},
+    terminology::{AssertDirectionCodes, BoundCode, PublicationStatus},
 };
 use haste_reflect::MetaValue;
 

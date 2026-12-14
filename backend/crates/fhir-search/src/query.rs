@@ -8,7 +8,7 @@ use haste_fhir_client::{
     request::SearchRequest,
     url::{Parameter, ParsedParameter},
 };
-use haste_fhir_model::{AnyResourceType, FHIRRelease, IssueType};
+use haste_fhir_model::{AnyResourceType, FHIRRelease, terminology::IssueType};
 use haste_fhir_operation_error::{OperationOutcomeError, derive::OperationOutcomeError};
 
 #[derive(OperationOutcomeError, Debug)]

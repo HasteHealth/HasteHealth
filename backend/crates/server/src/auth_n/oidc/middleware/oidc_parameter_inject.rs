@@ -3,7 +3,7 @@ use axum::http::{Method, StatusCode};
 use axum::response::IntoResponse;
 use axum::{body::Body, extract::Request, response::Response};
 use axum::{body::to_bytes, extract::Query};
-use haste_fhir_model::IssueType;
+use haste_fhir_model::terminology::IssueType;
 use haste_fhir_operation_error::OperationOutcomeError;
 use serde::Deserialize;
 use std::sync::Arc;

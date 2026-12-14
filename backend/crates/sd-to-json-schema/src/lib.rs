@@ -5,8 +5,8 @@ use haste_codegen::{
     traversal,
     utilities::{self, conditionals::is_typechoice, extract::Max},
 };
-use haste_fhir_model::IssueType;
 use haste_fhir_model::r4::generated::resources;
+use haste_fhir_model::terminology::IssueType;
 use haste_fhir_operation_error::OperationOutcomeError;
 use serde_json::json;
 
@@ -360,10 +360,12 @@ pub fn bundle_of_resource(resource_schema: &serde_json::Value) -> serde_json::Va
 mod test {
     use std::sync::LazyLock;
 
-    use haste_fhir_model::r4::generated::{
-        resources::{Bundle, Patient, StructureDefinition},
+    use haste_fhir_model::{
+        r4::generated::{
+            resources::{Bundle, Patient, StructureDefinition},
+            types::{FHIRString, HumanName},
+        },
         terminology::StructureDefinitionKind,
-        types::{FHIRString, HumanName},
     };
 
     use super::*;

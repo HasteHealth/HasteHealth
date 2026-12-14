@@ -1,13 +1,16 @@
 //! The data types every FHIR version defines the same way are generated once,
-//! and a version's module re-exports them: both paths name one type.
+//! and a version's module re-exports them: both paths name one type. A shared
+//! value set has one path, the crate root's `terminology`.
 
 use std::any::TypeId;
 
 use haste_fhir_model::r4::generated as r4;
 use haste_fhir_model::shared::generated as shared;
+use haste_fhir_model::terminology::{
+    AddressUse, BoundCode, EventTiming, QuantityComparator, ValueSetDef,
+};
 use haste_reflect::MetaValue;
 use shared::FHIRRelease;
-use shared::terminology::{AddressUse, BoundCode, EventTiming, QuantityComparator, ValueSetDef};
 use shared::types::{Extension, ExtensionValueTypeChoice};
 
 #[test]
@@ -26,7 +29,7 @@ fn a_version_path_and_the_shared_path_name_one_type() {
         TypeId::of::<shared::types::TimingRepeatBoundsTypeChoice>()
     );
     assert_eq!(
-        TypeId::of::<r4::terminology::BoundCode<r4::terminology::AddressUse>>(),
+        TypeId::of::<shared::terminology::BoundCode<shared::terminology::AddressUse>>(),
         TypeId::of::<BoundCode<AddressUse>>()
     );
     // So is what is generated inside a resource, when the releases agree.
@@ -116,15 +119,11 @@ fn a_code_a_later_release_added_is_read_in_that_release_only() {
 /// `success` and `limited-filter` in R5.
 #[test]
 fn a_value_set_a_resource_binds_is_shared() {
-    use haste_fhir_model::IssueType;
+    use haste_fhir_model::terminology::IssueType;
 
     assert_eq!(
         TypeId::of::<IssueType>(),
         TypeId::of::<shared::terminology::IssueType>()
-    );
-    assert_eq!(
-        TypeId::of::<r4::terminology::IssueType>(),
-        TypeId::of::<IssueType>()
     );
     assert_eq!(IssueType::success().added_in(), Some(FHIRRelease::R5));
     assert_eq!(IssueType::not_found().added_in(), None);

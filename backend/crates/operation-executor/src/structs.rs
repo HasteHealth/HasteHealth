@@ -1,4 +1,4 @@
-use haste_fhir_model::IssueType;
+use haste_fhir_model::terminology::IssueType;
 use haste_fhir_operation_error::OperationOutcomeError;
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]

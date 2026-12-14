@@ -10,18 +10,18 @@ use haste_fhir_client::{
     request::{FHIRRequest, FHIRSearchTypeRequest, SearchRequest},
     url::ParsedParameters,
 };
-use haste_fhir_model::r4::generated::{
-    resources::{
-        AccessPolicyV3, AccessPolicyV3Rule, AccessPolicyV3RuleData, AccessPolicyV3RuleTarget,
+use haste_fhir_model::{AnyResourceType, FHIRRelease};
+use haste_fhir_model::{
+    r4::generated::{
+        resources::{
+            AccessPolicyV3, AccessPolicyV3Rule, AccessPolicyV3RuleData, AccessPolicyV3RuleTarget,
+        },
+        types::{FHIRCode, FHIRString},
     },
     terminology::{Accesspolicyv3combining, Accesspolicyv3rulekind, Accesspolicyv3ruletype},
-    types::{FHIRCode, FHIRString},
 };
-use haste_fhir_model::{AnyResourceType, FHIRRelease};
 
-fn type_of(
-    type_: &str,
-) -> haste_fhir_model::r4::generated::terminology::BoundCode<Accesspolicyv3ruletype> {
+fn type_of(type_: &str) -> haste_fhir_model::terminology::BoundCode<Accesspolicyv3ruletype> {
     if type_ == "permit" {
         Accesspolicyv3ruletype::permit()
     } else {

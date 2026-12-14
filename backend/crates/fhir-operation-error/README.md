@@ -15,7 +15,7 @@ cargo add haste-fhir-operation-error --features derive
 Build one directly, with a code from the FHIR `IssueType` value set:
 
 ```rust
-use haste_fhir_model::r4::generated::terminology::IssueType;
+use haste_fhir_model::terminology::IssueType;
 use haste_fhir_operation_error::OperationOutcomeError;
 
 let missing = OperationOutcomeError::error(

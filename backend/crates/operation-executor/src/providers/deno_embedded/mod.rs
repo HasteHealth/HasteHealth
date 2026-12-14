@@ -1106,7 +1106,7 @@ pub(crate) mod tests {
     use haste_fhir_client::request::{FHIRRequest, FHIRResponse};
     use haste_fhir_client::url::ParsedParameters;
     use haste_fhir_model::r4::generated::resources::{Bundle, CapabilityStatement, Parameters};
-    use haste_fhir_model::{IssueType, Resource};
+    use haste_fhir_model::{Resource, terminology::IssueType};
     use json_patch::Patch;
     use std::time::Instant;
 

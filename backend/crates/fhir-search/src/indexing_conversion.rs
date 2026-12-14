@@ -1,18 +1,21 @@
-use haste_fhir_model::r4::{
-    datetime::{Date, DateTime, Instant},
-    generated::{
-        resources::ResourceTypeError,
-        terminology::SearchParamType,
-        types::{
-            Address, Age, CodeableConcept, Coding, ContactPoint, Duration, FHIRBoolean,
-            FHIRCanonical, FHIRDate, FHIRDateTime, FHIRDecimal, FHIRId, FHIRInstant, FHIRInteger,
-            FHIRMarkdown, FHIRPositiveInt, FHIRString, FHIRUnsignedInt, FHIRUri, FHIRUrl, FHIRUuid,
-            HumanName, Identifier, Money, Period, Quantity, Range, Reference, Timing,
-        },
-    },
-};
 /// Reference of conversions found here <https://www.hl7.org/fhir/R4/search.html#table>
 use haste_fhir_model::{AnyResourceType, FHIRRelease};
+use haste_fhir_model::{
+    r4::{
+        datetime::{Date, DateTime, Instant},
+        generated::{
+            resources::ResourceTypeError,
+            types::{
+                Address, Age, CodeableConcept, Coding, ContactPoint, Duration, FHIRBoolean,
+                FHIRCanonical, FHIRDate, FHIRDateTime, FHIRDecimal, FHIRId, FHIRInstant,
+                FHIRInteger, FHIRMarkdown, FHIRPositiveInt, FHIRString, FHIRUnsignedInt, FHIRUri,
+                FHIRUrl, FHIRUuid, HumanName, Identifier, Money, Period, Quantity, Range,
+                Reference, Timing,
+            },
+        },
+    },
+    terminology::SearchParamType,
+};
 use haste_fhir_operation_error::{OperationOutcomeError, derive::OperationOutcomeError};
 use haste_reflect::MetaValue;
 use haste_repository::utilities::parse_haste_canonical;

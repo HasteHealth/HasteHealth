@@ -3,7 +3,7 @@ use haste_fhir_client::request::{
     SearchResponse, UpdateRequest,
 };
 use haste_fhir_model::AnyResourceType;
-use haste_fhir_model::r4::generated::{resources::BundleEntry, terminology::SearchEntryMode};
+use haste_fhir_model::{r4::generated::resources::BundleEntry, terminology::SearchEntryMode};
 
 /// Converts a FHIRRequest to its corresponding AnyResourceType if applicable.
 pub fn request_to_resource_type(request: &FHIRRequest) -> Option<&AnyResourceType> {

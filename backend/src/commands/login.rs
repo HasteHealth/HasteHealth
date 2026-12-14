@@ -5,7 +5,7 @@ use crate::cli::{
     state::{CliState, SECRETS_LOCATION},
 };
 use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
-use haste_fhir_model::IssueType;
+use haste_fhir_model::terminology::IssueType;
 use haste_fhir_operation_error::OperationOutcomeError;
 use sha2::{Digest, Sha256};
 use std::{

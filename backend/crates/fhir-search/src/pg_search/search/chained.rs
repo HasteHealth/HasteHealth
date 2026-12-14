@@ -20,8 +20,8 @@
 use std::{borrow::Cow, fmt::Write as _};
 
 use haste_fhir_client::url::Parameter;
-use haste_fhir_model::r4::generated::{resources::SearchParameter, terminology::BoundCode};
 use haste_fhir_model::{AnyResourceType, FHIRRelease};
+use haste_fhir_model::{r4::generated::resources::SearchParameter, terminology::BoundCode};
 use haste_fhir_operation_error::OperationOutcomeError;
 
 use crate::{

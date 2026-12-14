@@ -1,12 +1,14 @@
 use crate::cli::state::CliState;
 use clap::Subcommand;
 use haste_fhir_client::http::{HeaderMap, HttpRequestHeaders, WithRequestHeaders};
-use haste_fhir_model::IssueType;
 use haste_fhir_model::r4::generated::resources as r4;
-use haste_fhir_model::r4::generated::{
-    resources::{Bundle, BundleEntry, BundleEntryRequest, TestReport, TestScript},
+use haste_fhir_model::terminology::IssueType;
+use haste_fhir_model::{
+    r4::generated::{
+        resources::{Bundle, BundleEntry, BundleEntryRequest, TestReport, TestScript},
+        types::{Extension, ExtensionValueTypeChoice, FHIRBoolean, FHIRUri},
+    },
     terminology::{BundleType, HttpVerb, ReportResultCodes},
-    types::{Extension, ExtensionValueTypeChoice, FHIRBoolean, FHIRUri},
 };
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_testscript_runner::TestRunnerOptions;
