@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use super::Part;
+use super::GenerationTarget;
 use super::shared::{self, Shared, shared_module};
 use crate::definitions::{ElementDefinition, ResourceTypes, StructureDefinition};
 use crate::documentation::{format_documentation, generate_doc_attributes};
@@ -8,7 +8,7 @@ use crate::{
     traversal,
     utilities::{
         RUST_KEYWORDS, conditionals,
-        conversion::fhir_type_to_rust_type,
+        conversion::{Dependency, RustType, fhir_type_to_rust_type},
         extract,
         generate::{self, field_typename},
         load,
@@ -18,14 +18,31 @@ use indexmap::IndexMap;
 use proc_macro2::{Ident, TokenStream};
 use quote::{format_ident, quote};
 
-pub(super) type NestedTypes = IndexMap<String, TokenStream>;
+/// One generated type: a struct, or the enum of a choice element.
+pub(super) struct GeneratedType {
+    pub(super) code: TokenStream,
+    /// The types and value sets of the model its code names, in the order of
+    /// its fields or variants. Recorded where each one's type is chosen.
+    pub(super) depends_on: Vec<Dependency>,
+}
+
+/// The types generated from one definition, by name.
+pub(super) type NestedTypes = IndexMap<String, GeneratedType>;
+
+/// A field of a struct, and what its type names: a dependency of the struct
+/// that holds the field.
+struct Field {
+    code: TokenStream,
+    names: Option<Dependency>,
+}
 
 /// What generating one definition needs to know about the rest of its release.
 #[derive(Clone, Copy)]
 struct Context<'a> {
     /// The module of the model the definition is of (`r4`).
     release: &'a str,
-    part: Part<'a>,
+    /// What this run of the generator writes.
+    target: GenerationTarget<'a>,
     /// Canonical of each value set generated as a bound code type, to that
     /// type's name.
     inlined_terminology: &'a HashMap<String, String>,
@@ -40,8 +57,10 @@ impl<'a> Context<'a> {
     /// Its values are the shared types, and one variant per release for the
     /// types that release defines its own way.
     fn extension_values(self, element: &ElementDefinition) -> Option<&'a Shared> {
-        match self.part {
-            Part::Shared(shared) if element.path.as_deref() == Some(EXTENSION_VALUE) => {
+        match self.target {
+            GenerationTarget::SharedAcrossReleases(shared)
+                if element.path.as_deref() == Some(EXTENSION_VALUE) =>
+            {
                 Some(shared)
             }
             _ => None,
@@ -60,13 +79,13 @@ impl<'a> Context<'a> {
     /// `#[fhir_release(...)]` for a resource of a release that shares types:
     /// what is parsed inside it is parsed as that release.
     fn resource_release(self) -> TokenStream {
-        match self.part {
-            Part::Release(_) => {
+        match self.target {
+            GenerationTarget::OwnToRelease(_) => {
                 let release = release_path(self.release);
 
                 quote! { #[fhir_release(#release)] }
             }
-            Part::Everything | Part::Shared(_) => quote! {},
+            GenerationTarget::WholeModel | GenerationTarget::SharedAcrossReleases(_) => quote! {},
         }
     }
 }
@@ -258,11 +277,7 @@ fn get_reference_target_attribute(element: &ElementDefinition) -> TokenStream {
     }
 }
 
-fn get_struct_key_value(
-    element: &ElementDefinition,
-    field_value_type_name: &(TokenStream, bool),
-    ctx: Context,
-) -> TokenStream {
+fn get_struct_key_value(element: &ElementDefinition, rust_type: RustType, ctx: Context) -> Field {
     let description = extract::element_description(element);
     let formatted_description = format_documentation(&description, ctx.resource_types);
     let doc_attributes = generate_doc_attributes(&formatted_description);
@@ -320,20 +335,19 @@ fn get_struct_key_value(
 
     let cardinality_attribute = min_max_attribute(element);
 
-    let field_type = wrap_cardinality_and_optionality(
-        element,
-        &field_value_type_name.0,
-        field_value_type_name.1,
-    );
+    let field_type = wrap_cardinality_and_optionality(element, &rust_type.tokens, rust_type.boxed);
 
-    quote! {
-        #type_choice_variants
-        #reflect_attribute
-        #primitive_attribute
-        #cardinality_attribute
-        #target_types
-        #doc_attributes
-        pub #field_name_ident: #field_type
+    Field {
+        code: quote! {
+            #type_choice_variants
+            #reflect_attribute
+            #primitive_attribute
+            #cardinality_attribute
+            #target_types
+            #doc_attributes
+            pub #field_name_ident: #field_type
+        },
+        names: rust_type.names,
     }
 }
 
@@ -368,7 +382,7 @@ fn create_type_choice(
     sd: &StructureDefinition,
     element: &ElementDefinition,
     ctx: Context,
-) -> TokenStream {
+) -> GeneratedType {
     let name = generate::type_choice_name(sd, element);
 
     match ctx.extension_values(element) {
@@ -407,24 +421,27 @@ fn create_type_choice(
 
 /// The enum of a choice element: a variant for each of `types`, then
 /// `more_variants`. `element` is where the types' reference targets and
-/// bindings are read from.
+/// bindings are read from. It depends on what `types` name: `more_variants`
+/// are a release's own, which no comparison between releases reads.
 fn type_choice_enum(
     name: &str,
     element: &ElementDefinition,
     types: &[&str],
     more_variants: impl Iterator<Item = TokenStream>,
     ctx: Context,
-) -> TokenStream {
+) -> GeneratedType {
     let field_name = extract::field_name(&extract::path(element));
     let type_name = type_ident(name);
 
-    let enum_variants = types.iter().map(|fhir_type| {
+    let rust_types: Vec<RustType> = types
+        .iter()
+        .map(|fhir_type| fhir_type_to_rust_type(element, fhir_type, ctx.inlined_terminology))
+        .collect();
+
+    let enum_variants = types.iter().zip(&rust_types).map(|(fhir_type, rust_type)| {
         let enum_name = rust_resource_ident(fhir_type);
 
-        let (rust_type, should_box) =
-            fhir_type_to_rust_type(element, fhir_type, ctx.inlined_terminology);
-
-        let rust_type = wrap_if_vec(element, &rust_type, should_box);
+        let rust_type = wrap_if_vec(element, &rust_type.tokens, rust_type.boxed);
 
         let target_types = if *fhir_type == "Reference" {
             get_reference_target_attribute(element)
@@ -468,7 +485,7 @@ fn type_choice_enum(
         }
     };
 
-    quote! {
+    let code = quote! {
         #[derive(
             Clone,
             Reflect,
@@ -483,6 +500,14 @@ fn type_choice_enum(
         }
 
         #default_impl
+    };
+
+    GeneratedType {
+        code,
+        depends_on: rust_types
+            .into_iter()
+            .filter_map(|rust_type| rust_type.names)
+            .collect(),
     }
 }
 
@@ -491,36 +516,31 @@ fn process_leaf(
     element: &ElementDefinition,
     types: &mut NestedTypes,
     ctx: Context,
-) -> TokenStream {
+) -> Field {
     if element.content_reference.is_some() {
         let content_reference_element = resolve_content_reference(sd, element);
 
         let field_type_name =
             field_typename(sd, content_reference_element, ctx.inlined_terminology);
 
-        return get_struct_key_value(element, &field_type_name, ctx);
+        return get_struct_key_value(element, field_type_name, ctx);
     }
 
     if conditionals::is_typechoice(element) {
-        let (type_choice_name_ident, should_box) =
-            field_typename(sd, element, ctx.inlined_terminology);
+        let type_choice = field_typename(sd, element, ctx.inlined_terminology);
 
         types
-            .entry(type_choice_name_ident.to_string())
+            .entry(type_choice.tokens.to_string())
             .or_insert_with(|| create_type_choice(sd, element, ctx));
 
-        return get_struct_key_value(
-            element,
-            &(quote! { #type_choice_name_ident }, should_box),
-            ctx,
-        );
+        return get_struct_key_value(element, type_choice, ctx);
     }
 
     let fhir_type = extract::field_types(element)[0];
 
     let rust_type = fhir_type_to_rust_type(element, fhir_type, ctx.inlined_terminology);
 
-    get_struct_key_value(element, &rust_type, ctx)
+    get_struct_key_value(element, rust_type, ctx)
 }
 
 fn from_rust_type_to_fhir_primitive(
@@ -552,8 +572,8 @@ fn from_rust_type_to_fhir_primitive(
         return quote! {};
     };
 
-    let (value_type, _should_box) =
-        fhir_type_to_rust_type(value_element, fhir_type, ctx.inlined_terminology);
+    let value_type =
+        fhir_type_to_rust_type(value_element, fhir_type, ctx.inlined_terminology).tokens;
 
     let required = value_element.min.unwrap_or(0) > 0;
 
@@ -585,10 +605,10 @@ fn from_rust_type_to_fhir_primitive(
 fn create_complex_struct(
     sd: &StructureDefinition,
     element: &ElementDefinition,
-    children: &[TokenStream],
+    children: Vec<Field>,
     types: &mut NestedTypes,
     ctx: Context,
-) -> TokenStream {
+) -> Field {
     let struct_name = generate::struct_name(sd, element);
     let fhir_type = extract::fhir_type(sd, element);
     let struct_ident = type_ident(&struct_name);
@@ -677,19 +697,28 @@ fn create_complex_struct(
             (derive, quote! {})
         };
 
-    let generated = quote! {
+    let depends_on = children
+        .iter()
+        .filter_map(|field| field.names.clone())
+        .collect();
+    let fields = children.into_iter().map(|field| field.code);
+
+    let code = quote! {
         #derive
         #doc_attributes
         pub struct #struct_ident {
-            #(#children),*
+            #(#fields),*
         }
 
         #additional_impls
     };
 
-    types.insert(struct_name, generated);
+    // The struct that holds this one names it.
+    let named = RustType::of_model(&struct_name, false);
 
-    get_struct_key_value(element, &(quote! { #struct_ident }, false), ctx)
+    types.insert(struct_name, GeneratedType { code, depends_on });
+
+    get_struct_key_value(element, named, ctx)
 }
 
 /// The Rust types of one definition, by name: its struct, and a struct or
@@ -707,7 +736,7 @@ pub(super) fn generate_definition(
         sd,
         Context {
             release: "",
-            part: Part::Everything,
+            target: GenerationTarget::WholeModel,
             inlined_terminology,
             resource_types,
         },
@@ -720,14 +749,13 @@ fn generate_from_structure_definition(
 ) -> Result<DefinitionTypes, String> {
     let mut nested_types = NestedTypes::new();
 
-    let mut visitor =
-        |element: &ElementDefinition, children: Vec<TokenStream>, _index: usize| -> TokenStream {
-            if children.is_empty() {
-                process_leaf(sd, element, &mut nested_types, ctx)
-            } else {
-                create_complex_struct(sd, element, &children, &mut nested_types, ctx)
-            }
-        };
+    let mut visitor = |element: &ElementDefinition, children: Vec<Field>, _index: usize| -> Field {
+        if children.is_empty() {
+            process_leaf(sd, element, &mut nested_types, ctx)
+        } else {
+            create_complex_struct(sd, element, children, &mut nested_types, ctx)
+        }
+    };
 
     traversal::traversal(sd, &mut visitor)?;
 
@@ -762,11 +790,13 @@ fn generate_fhir_types(
 
         // A data type is shared whole. Of a resource, the types generated
         // inside it can be.
-        let whole = match ctx.part {
-            Part::Everything => true,
-            Part::Shared(shared) if is_resource => shared.has_elements_of(sd),
-            Part::Shared(shared) => shared.has(sd),
-            Part::Release(shared) => !shared.has(sd),
+        let whole = match ctx.target {
+            GenerationTarget::WholeModel => true,
+            GenerationTarget::SharedAcrossReleases(shared) if is_resource => {
+                shared.has_elements_of(sd)
+            }
+            GenerationTarget::SharedAcrossReleases(shared) => shared.has(sd),
+            GenerationTarget::OwnToRelease(shared) => !shared.has(sd),
         };
         if !whole {
             continue;
@@ -775,12 +805,16 @@ fn generate_fhir_types(
         let generated: TokenStream = generate_from_structure_definition(sd, ctx)?
             .0
             .into_iter()
-            .filter(|(name, _)| match ctx.part {
-                Part::Shared(shared) => !is_resource || shared.has_element(name),
-                Part::Release(shared) => !(is_resource && shared.has_element(name)),
-                Part::Everything => true,
+            .filter(|(name, _)| match ctx.target {
+                GenerationTarget::SharedAcrossReleases(shared) => {
+                    !is_resource || shared.has_element(name)
+                }
+                GenerationTarget::OwnToRelease(shared) => {
+                    !(is_resource && shared.has_element(name))
+                }
+                GenerationTarget::WholeModel => true,
             })
-            .map(|(_, code)| code)
+            .map(|(_, generated)| generated.code)
             .collect();
 
         if is_resource {
@@ -1180,22 +1214,23 @@ static PRIMITIVE_TYPES: &[&str] = &[
     "http://hl7.org/fhirpath/System.Time",
 ];
 
-/// Generates the resource and data type structs of `part` for `definitions`,
+/// Generates the resource and data type structs of `target` for `definitions`,
 /// in the order they are given. `release` is the module of the model the
-/// definitions are of (`r4`). The shared part has no resources.
+/// definitions are of (`r4`). The shared target has no resources, only the
+/// types generated inside them.
 pub fn generate(
     release: &str,
     definitions: &[StructureDefinition],
     level: Option<&'static str>,
     inlined_terminology: &HashMap<String, String>,
     resource_types: &ResourceTypes,
-    part: Part,
+    target: GenerationTarget,
 ) -> Result<GeneratedCode, String> {
-    let (mut resource_code, mut type_code) = generate_headers(part);
+    let (mut resource_code, mut type_code) = generate_headers(target);
 
     let ctx = Context {
         release,
-        part,
+        target,
         inlined_terminology,
         resource_types,
     };
@@ -1205,7 +1240,7 @@ pub fn generate(
     type_code.extend(generated.types);
     type_code.extend(release_extension_values(definitions, level, ctx));
 
-    if let Part::Shared(shared) = part {
+    if let GenerationTarget::SharedAcrossReleases(shared) = target {
         let mut resources = shared_resources(shared);
         resources.extend(generated.resources);
 
@@ -1218,10 +1253,10 @@ pub fn generate(
     resource_code.extend(generated.resources);
 
     resource_code.extend(generate_resource_enum(&generated.resource_types));
-    resource_code.extend(match part {
+    resource_code.extend(match target {
         // `ResourceType` is the shared one, which may have types of other
         // releases.
-        Part::Release(shared) => {
+        GenerationTarget::OwnToRelease(shared) => {
             let module = shared_module();
             let any = format_ident!("{ANY_RESOURCE_TYPE}");
             let elements = shared.element_names().map(|name| format_ident!("{name}"));
@@ -1246,7 +1281,7 @@ pub fn generate(
                 #resources
             }
         }
-        Part::Everything | Part::Shared(_) => {
+        GenerationTarget::WholeModel | GenerationTarget::SharedAcrossReleases(_) => {
             let definition = resource_type_definition(
                 &format_ident!("ResourceType"),
                 &generated.resource_types,
@@ -1276,7 +1311,7 @@ fn release_extension_values(
     level: Option<&'static str>,
     ctx: Context,
 ) -> Option<TokenStream> {
-    let Part::Release(shared) = ctx.part else {
+    let GenerationTarget::OwnToRelease(shared) = ctx.target else {
         return None;
     };
     let types = shared.release_extension_values(ctx.release);
@@ -1293,10 +1328,10 @@ fn release_extension_values(
         })?;
 
     (!types.is_empty())
-        .then(|| type_choice_enum("ExtensionValue", element, &types, std::iter::empty(), ctx))
+        .then(|| type_choice_enum("ExtensionValue", element, &types, std::iter::empty(), ctx).code)
 }
 
-fn generate_headers(part: Part) -> (TokenStream, TokenStream) {
+fn generate_headers(target: GenerationTarget) -> (TokenStream, TokenStream) {
     // Generated code: every resource match covers all ~150 resource types, so
     // long function bodies are expected.
     let resource_code = quote! {
@@ -1309,8 +1344,8 @@ fn generate_headers(part: Part) -> (TokenStream, TokenStream) {
         use thiserror::Error;
     };
 
-    let type_code = match part {
-        Part::Everything => quote! {
+    let type_code = match target {
+        GenerationTarget::WholeModel => quote! {
             #![allow(non_snake_case)]
             #![doc = " @generated by `cargo codegen types` - do not edit."]
             use self::super::resources::Resource;
@@ -1318,7 +1353,7 @@ fn generate_headers(part: Part) -> (TokenStream, TokenStream) {
             use haste_reflect::{MetaValue, derive::Reflect};
             use haste_fhir_serialization_json;
         },
-        Part::Release(shared) => {
+        GenerationTarget::OwnToRelease(shared) => {
             let module = shared_module();
             let names = shared.type_names().map(|name| format_ident!("{name}"));
 
@@ -1332,7 +1367,7 @@ fn generate_headers(part: Part) -> (TokenStream, TokenStream) {
                 pub use #module::types::{#(#names),*};
             }
         }
-        Part::Shared(_) => quote! {
+        GenerationTarget::SharedAcrossReleases(_) => quote! {
             #![allow(non_snake_case)]
             #![doc = " @generated by `cargo codegen types` - do not edit."]
             use self::super::terminology;
