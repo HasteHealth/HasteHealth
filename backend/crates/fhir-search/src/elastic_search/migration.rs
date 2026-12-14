@@ -6,7 +6,7 @@ use elasticsearch::{
     },
     params::Slices,
 };
-use haste_fhir_model::terminology::SearchParamType;
+use haste_fhir_model::{FHIRRelease, terminology::SearchParamType};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_jwt::{ProjectId, TenantId};
 use serde_json::{Map, Value, json};
@@ -186,7 +186,7 @@ pub fn create_elasticsearch_searchparameter_mappings(parameters: &[ResolvedParam
     // Safe because every document field name comes from one of two sources:
     // System-level parameters, flattened into their own top-level field below
     // (and enumerated here via `ParameterLevel::System`, which only
-    // `R4_SEARCH_PARAMETERS_INDEX` ever produces), or Project-level (tenant
+    // a release's `system_parameters` ever produce), or Project-level (tenant
     // custom) parameters, which always route through the single
     // `dynamic_parameters` nested field mapped below rather than getting a
     // field name of their own. No write can introduce an unmapped key.
@@ -461,8 +461,8 @@ async fn apply_additive_mapping(elastic_search: &Elasticsearch, index: &str, map
     }
 }
 
-/// Brings an index's mapping in sync with the current set of search
-/// parameters: new parameters get their column added, and parameters that no
+/// Brings the mapping of `release`'s index in sync with the release's current
+/// set of search parameters: new parameters get their column added, and parameters that no
 /// longer exist have their column (and indexed data) dropped.
 ///
 /// Adding columns is a plain `put_mapping` merge, always applied. Removing
@@ -475,9 +475,10 @@ async fn apply_additive_mapping(elastic_search: &Elasticsearch, index: &str, map
 pub async fn create_mapping<ParameterResolver: SearchParameterResolve>(
     parameter_resolver: Arc<ParameterResolver>,
     elastic_search: &Elasticsearch,
-    index: &str,
+    release: FHIRRelease,
     prune_removed_parameters: bool,
 ) -> Result<(), OperationOutcomeError> {
+    let index = super::index_name(release);
     let exists_res = elastic_search
         .indices()
         .exists(elasticsearch::indices::IndicesExistsParts::Index(&[index]))
@@ -487,7 +488,7 @@ pub async fn create_mapping<ParameterResolver: SearchParameterResolve>(
 
     let expected_mapping_body = create_elasticsearch_searchparameter_mappings(
         &parameter_resolver
-            .all(&TenantId::System, &ProjectId::System)
+            .all(release, &TenantId::System, &ProjectId::System)
             .await?,
     );
 

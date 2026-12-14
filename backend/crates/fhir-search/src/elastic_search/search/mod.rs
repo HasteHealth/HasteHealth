@@ -5,7 +5,7 @@ use crate::{
     SearchOptions, SearchParameterResolve, SearchReturn,
     elastic_search::{
         DYNAMIC_PARAMETER_INDEX_FIELD, ElasticSearchResponse, SearchError,
-        flatten_parameter_field_name, get_index_name,
+        flatten_parameter_field_name, index_name,
     },
     query::{QueryBuildError, require_expression, type_filter, unapplied_filter, value::Values},
 };
@@ -16,8 +16,8 @@ use haste_fhir_client::{
 };
 use haste_fhir_model::{AnyResourceType, FHIRRelease, terminology::IssueType};
 use haste_fhir_model::{
-    r4::generated::resources::SearchParameter,
     terminology::{BoundCode, SearchParamType},
+    views::SearchParameterView,
 };
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_jwt::{ProjectId, TenantId};
@@ -34,7 +34,7 @@ enum SortDirection {
 }
 
 fn sort_build(
-    search_param: &SearchParameter,
+    search_param: &SearchParameterView,
     direction: &SortDirection,
 ) -> Result<serde_json::Value, QueryBuildError> {
     let url = search_param.url.value.clone().ok_or_else(|| {
@@ -215,6 +215,7 @@ async fn build_elastic_search_query<ParameterResolver: SearchParameterResolve>(
                     &parameter_resolver,
                     tenant,
                     project,
+                    release,
                     resource_type,
                     result_param,
                     &mut state,
@@ -428,7 +429,13 @@ async fn build_resource_clause<ParameterResolver: SearchParameterResolve>(
     resource_param: &Parameter,
 ) -> Result<serde_json::Value, OperationOutcomeError> {
     let parameter = parameter_resolver
-        .by_name(tenant, project, resource_type, &resource_param.name)
+        .by_name(
+            release,
+            tenant,
+            project,
+            resource_type,
+            &resource_param.name,
+        )
         .await?
         .ok_or_else(|| QueryBuildError::MissingParameter(resource_param.name.clone()))?;
 
@@ -495,7 +502,7 @@ async fn filter_clause<ParameterResolver: SearchParameterResolve>(
         .into());
     }
     let resolved = parameter_resolver
-        .by_name(tenant, project, resource_type, &parameter.name)
+        .by_name(release, tenant, project, resource_type, &parameter.name)
         .await?
         .ok_or_else(|| QueryBuildError::MissingParameter(parameter.name.clone()))?;
     if indexed_only {
@@ -517,6 +524,7 @@ async fn handle_result_parameter<ParameterResolver: SearchParameterResolve>(
     parameter_resolver: &Arc<ParameterResolver>,
     tenant: &TenantId,
     project: &ProjectId,
+    release: FHIRRelease,
     resource_type: Option<&AnyResourceType>,
     result_param: &Parameter,
     state: &mut ElasticSearchQueryState,
@@ -536,6 +544,7 @@ async fn handle_result_parameter<ParameterResolver: SearchParameterResolve>(
                 parameter_resolver,
                 tenant,
                 project,
+                release,
                 resource_type,
                 result_param,
                 &mut state.sort,
@@ -611,6 +620,7 @@ async fn build_sort_parameters<ParameterResolver: SearchParameterResolve>(
     parameter_resolver: &Arc<ParameterResolver>,
     tenant: &TenantId,
     project: &ProjectId,
+    release: FHIRRelease,
     resource_type: Option<&AnyResourceType>,
     result_param: &Parameter,
     sort: &mut Vec<serde_json::Value>,
@@ -625,7 +635,7 @@ async fn build_sort_parameters<ParameterResolver: SearchParameterResolve>(
         };
 
         let parameter = parameter_resolver
-            .by_name(tenant, project, resource_type, parameter_name)
+            .by_name(release, tenant, project, resource_type, parameter_name)
             .await?
             .ok_or_else(|| QueryBuildError::MissingParameter(parameter_name.to_string()))?;
 
@@ -713,7 +723,7 @@ pub async fn execute_search<ParameterResolver: SearchParameterResolve>(
     .await?;
 
     let search_response = es
-        .search(SearchParts::Index(&[get_index_name()]))
+        .search(SearchParts::Index(&[index_name(release)]))
         .body(query)
         .send()
         .await
@@ -768,18 +778,20 @@ mod tests {
     }
 
     fn parameter(level: ParameterLevel, type_: &str) -> ResolvedParameter {
-        let search_parameter: SearchParameter = serde_json::from_value(json!({
-            "resourceType": "SearchParameter",
-            "url": "http://example.org/SearchParameter/p",
-            "name": "p",
-            "code": "p",
-            "status": "active",
-            "description": "p",
-            "base": ["Observation"],
-            "type": type_,
-            "expression": "Observation.code"
-        }))
-        .unwrap();
+        let search_parameter = FHIRRelease::R4
+            .parse_any_type_value(json!({
+                "resourceType": "SearchParameter",
+                "url": "http://example.org/SearchParameter/p",
+                "name": "p",
+                "code": "p",
+                "status": "active",
+                "description": "p",
+                "base": ["Observation"],
+                "type": type_,
+                "expression": "Observation.code"
+            }))
+            .unwrap();
+        let search_parameter = SearchParameterView::all_in(search_parameter).remove(0);
         ResolvedParameter::new(level, Arc::new(search_parameter))
     }
 
@@ -910,7 +922,7 @@ mod tests {
             })
             .collect();
         check_filter(
-            &crate::memory::R4_SEARCH_PARAMETERS_INDEX,
+            crate::memory::system_parameters(FHIRRelease::R4),
             &TenantId::System,
             &ProjectId::System,
             FHIRRelease::R4,
@@ -999,7 +1011,7 @@ mod tests {
             parameters: ParsedParameters::new(vec![]),
         });
         build_elastic_search_query(
-            crate::memory::R4_SEARCH_PARAMETERS_INDEX.clone(),
+            crate::memory::system_parameters(FHIRRelease::R4).clone(),
             &TenantId::System,
             &ProjectId::System,
             FHIRRelease::R4,
@@ -1068,7 +1080,7 @@ mod tests {
                 parameters: ParsedParameters::new(vec![]),
             });
             build_elastic_search_query(
-                crate::memory::R4_SEARCH_PARAMETERS_INDEX.clone(),
+                crate::memory::system_parameters(FHIRRelease::R4).clone(),
                 &TenantId::System,
                 &ProjectId::System,
                 FHIRRelease::R4,

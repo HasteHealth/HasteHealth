@@ -16,7 +16,7 @@ use std::{borrow::Cow, collections::HashMap, hash::Hash};
 use haste_fhir_client::url::{Parameter, Prefix, Segments, parse_prefix};
 use haste_fhir_model::{AnyResourceType, FHIRRelease};
 use haste_fhir_model::{
-    r4::datetime::parse_datetime,
+    datetime::parse_datetime,
     terminology::{BoundCode, SearchParamType},
 };
 use haste_repository::utilities::parse_haste_canonical;

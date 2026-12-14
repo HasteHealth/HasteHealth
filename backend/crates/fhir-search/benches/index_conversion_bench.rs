@@ -7,11 +7,10 @@ use criterion::{Criterion, criterion_group, criterion_main};
 use haste_fhir_model::AnyResourceType;
 use haste_fhir_model::FHIRRelease;
 use haste_fhir_search::{
-    SearchParameterResolve, expression_branches::for_resource_type,
-    indexing_conversion::to_insertable_index, memory::R4_SEARCH_PARAMETERS_INDEX,
+    expression_branches::for_resource_type, indexing_conversion::to_insertable_index,
+    memory::system_parameters,
 };
 use haste_fhirpath::FPEngine;
-use haste_jwt::{ProjectId, TenantId};
 
 static RESOURCES: &[(&str, &str)] = &[
     (
@@ -37,14 +36,8 @@ fn bench(c: &mut Criterion, group_name: &str, prune: bool) {
     for (name, json) in RESOURCES {
         let resource = FHIRRelease::R4.parse_any_type(json.as_bytes()).unwrap();
         let resource_type: AnyResourceType = resource.resource_type();
-        let params = rt
-            .block_on(R4_SEARCH_PARAMETERS_INDEX.by_resource_type(
-                &TenantId::new("tenant".into()).unwrap(),
-                &ProjectId::new("project".into()).unwrap(),
-                &resource_type,
-            ))
-            .unwrap();
-        let params: Vec<_> = params
+        let params: Vec<_> = system_parameters(FHIRRelease::R4)
+            .of_resource_type(&resource_type)
             .into_iter()
             .filter_map(|p| {
                 let expr = p.search_parameter.expression.as_ref()?.value.clone()?;

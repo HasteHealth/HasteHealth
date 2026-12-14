@@ -20,7 +20,7 @@ use crate::{
     SearchOptions, SearchParameterResolve, SearchReturn,
     elastic_search::is_mapped_search_parameter_type,
     indexing_conversion::{self, InsertableIndex},
-    memory::R4_SEARCH_PARAMETERS_INDEX,
+    memory::system_parameters,
     pg_search::schema::{SchemaRegistry, generate_schemas},
 };
 
@@ -45,11 +45,6 @@ pub enum PgSearchError {
     UnsupportedFHIRMethod(FHIRMethod),
     #[fatal(code = "exception", diagnostic = "PG search database error.")]
     SqlxError(String),
-    #[fatal(
-        code = "exception",
-        diagnostic = "PG search has no schema for FHIR version '{arg0}'"
-    )]
-    UnsupportedVersion(SupportedFHIRVersions),
 }
 
 impl From<sqlx::Error> for PgSearchError {
@@ -66,30 +61,35 @@ pub struct PgSearchEngine<SearchParameterResolver: SearchParameterResolve + 'sta
     parameter_resolver: Arc<SearchParameterResolver>,
     fp_engine: Arc<FPEngine>,
     pool: Pool<Postgres>,
-    /// Built from the same R4 parameters the migration uses, so the two agree.
-    schema_registry: Arc<SchemaRegistry>,
 }
 
-/// Built once per process; it walks every HL7 `SearchParameter`.
-pub(crate) static R4_SCHEMA_REGISTRY: LazyLock<Arc<SchemaRegistry>> = LazyLock::new(|| {
-    Arc::new(generate_schemas(
-        SupportedFHIRVersions::R4,
-        &R4_SEARCH_PARAMETERS_INDEX.all_parameters(),
-    ))
-});
-
-/// `registry` when it is the schema of `fhir_version`. Its tables are the ones
-/// searched and written, and a type name is read as one of its version's, so a
-/// project of another version is refused rather than served as this one.
-fn registry_of<'a>(
-    registry: &'a Arc<SchemaRegistry>,
-    fhir_version: &SupportedFHIRVersions,
-) -> Result<&'a Arc<SchemaRegistry>, PgSearchError> {
-    if registry.version == *fhir_version {
-        Ok(registry)
-    } else {
-        Err(PgSearchError::UnsupportedVersion(fhir_version.clone()))
+/// The schema of every release, each built the first time it is asked for:
+/// building one walks every `SearchParameter` the release embeds.
+static SCHEMA_REGISTRIES: [LazyLock<Arc<SchemaRegistry>>; FHIRRelease::ALL.len()] = {
+    const fn of(release: FHIRRelease) -> LazyLock<Arc<SchemaRegistry>> {
+        // A `LazyLock` takes a function, not a closure that holds the
+        // release: one function per release.
+        match release {
+            FHIRRelease::R4 => LazyLock::new(|| build(FHIRRelease::R4)),
+            FHIRRelease::R5 => LazyLock::new(|| build(FHIRRelease::R5)),
+        }
     }
+    fn build(release: FHIRRelease) -> Arc<SchemaRegistry> {
+        Arc::new(generate_schemas(
+            release,
+            &system_parameters(release).all_parameters(),
+        ))
+    }
+
+    [of(FHIRRelease::R4), of(FHIRRelease::R5)]
+};
+
+/// The tables that hold `release`'s search index. Built from the same system
+/// parameters the migration uses, so the two agree. A project is searched and
+/// indexed in the tables of its own release, and a type name is read as one
+/// of that release's.
+pub(crate) fn schema_registry(release: FHIRRelease) -> &'static Arc<SchemaRegistry> {
+    &SCHEMA_REGISTRIES[release as usize]
 }
 
 impl<Resolver: SearchParameterResolve + 'static> PgSearchEngine<Resolver> {
@@ -102,7 +102,6 @@ impl<Resolver: SearchParameterResolve + 'static> PgSearchEngine<Resolver> {
             parameter_resolver,
             fp_engine,
             pool,
-            schema_registry: R4_SCHEMA_REGISTRY.clone(),
         }
     }
 
@@ -287,7 +286,7 @@ impl<SearchParameterResolver: SearchParameterResolve> SearchEngine
         search::execute_search(
             &self.pool,
             self.parameter_resolver.clone(),
-            registry_of(&self.schema_registry, fhir_version)?,
+            schema_registry(fhir_version.release()),
             tenant,
             project,
             search_request,
@@ -306,7 +305,7 @@ impl<SearchParameterResolver: SearchParameterResolve> SearchEngine
     ) -> Result<(), OperationOutcomeError> {
         search::plan_filter(
             &self.parameter_resolver,
-            registry_of(&self.schema_registry, fhir_version)?,
+            schema_registry(fhir_version.release()),
             tenant,
             project,
             resource_type,
@@ -321,7 +320,7 @@ impl<SearchParameterResolver: SearchParameterResolve> SearchEngine
         fhir_version: SupportedFHIRVersions,
         resources: Vec<IndexResource>,
     ) -> Result<IndexOutcome, OperationOutcomeError> {
-        let schema_registry = registry_of(&self.schema_registry, &fhir_version)?;
+        let schema_registry = schema_registry(fhir_version.release());
         // Each part commits before it returns, so it is searchable at once.
         crate::project_parameters::index_search_parameters_first(
             self.parameter_resolver.as_ref(),
@@ -352,15 +351,26 @@ impl<SearchParameterResolver: SearchParameterResolve> SearchEngine
 
 #[cfg(test)]
 mod registry_tests {
-    use super::{R4_SCHEMA_REGISTRY, SupportedFHIRVersions, registry_of};
+    use super::{FHIRRelease, schema_registry};
 
-    /// The registry is the schema of the version it was built for. No other
-    /// version exists yet, so the refusal of one cannot be built here.
+    /// Each release has the schema of its own parameters, in tables named
+    /// for it.
     #[test]
-    fn the_registry_serves_its_own_version() {
-        let registry = registry_of(&R4_SCHEMA_REGISTRY, &SupportedFHIRVersions::R4)
-            .expect("the registry is R4's");
-        assert_eq!(registry.version, SupportedFHIRVersions::R4);
+    fn a_release_has_its_own_registry() {
+        for release in FHIRRelease::ALL {
+            let registry = schema_registry(*release);
+
+            assert_eq!(registry.release, *release);
+            assert_eq!(
+                registry.anchor.table_name,
+                format!("{}_resource_idx", release.name())
+            );
+        }
+        assert!(
+            schema_registry(FHIRRelease::R4)
+                .schemas
+                .contains_key("Patient")
+        );
     }
 }
 

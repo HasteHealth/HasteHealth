@@ -1,20 +1,14 @@
 /// Reference of conversions found here <https://www.hl7.org/fhir/R4/search.html#table>
-use haste_fhir_model::{AnyResourceType, FHIRRelease};
+use haste_fhir_model::{AnyResourceType, FHIRRelease, ResourceTypeError};
 use haste_fhir_model::{
-    r4::{
-        datetime::{Date, DateTime, Instant},
-        generated::{
-            resources::ResourceTypeError,
-            types::{
-                Address, Age, CodeableConcept, Coding, ContactPoint, Duration, FHIRBoolean,
-                FHIRCanonical, FHIRDate, FHIRDateTime, FHIRDecimal, FHIRId, FHIRInstant,
-                FHIRInteger, FHIRMarkdown, FHIRPositiveInt, FHIRString, FHIRUnsignedInt, FHIRUri,
-                FHIRUrl, FHIRUuid, HumanName, Identifier, Money, Period, Quantity, Range,
-                Reference, Timing,
-            },
-        },
-    },
+    datetime::{Date, DateTime, Instant},
     terminology::SearchParamType,
+    types::{
+        Address, Age, CodeableConcept, Coding, ContactPoint, Duration, FHIRBoolean, FHIRCanonical,
+        FHIRDate, FHIRDateTime, FHIRDecimal, FHIRId, FHIRInstant, FHIRInteger, FHIRMarkdown,
+        FHIRPositiveInt, FHIRString, FHIRUnsignedInt, FHIRUri, FHIRUrl, FHIRUuid, HumanName,
+        Identifier, Money, Period, Quantity, Range, Reference, Timing,
+    },
 };
 use haste_fhir_operation_error::{OperationOutcomeError, derive::OperationOutcomeError};
 use haste_reflect::MetaValue;
@@ -1179,9 +1173,7 @@ pub fn to_insertable_index(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use haste_fhir_model::r4::generated::types::{
-        FHIRDate, FHIRDateTime, Period, Reference, Timing,
-    };
+    use haste_fhir_model::types::{FHIRDate, FHIRDateTime, Period, Reference, Timing};
 
     #[test]
     fn test_year_month_to_daterange() {
