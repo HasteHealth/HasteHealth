@@ -16,9 +16,10 @@ use haste_fhir_client::request::{
     FHIRInvokeInstanceRequest, FHIRInvokeSystemRequest, FHIRInvokeTypeRequest, FHIRRequest,
     InvocationRequest, Operation,
 };
-use haste_fhir_model::{AnyResourceType, terminology::IssueType};
+use haste_fhir_model::{AnyResourceType, FHIRRelease, terminology::IssueType};
 use haste_fhir_model::{
-    r4::generated::resources::{OperationDefinition, Parameters},
+    Parameters,
+    r4::generated::resources::OperationDefinition,
     terminology::{BoundCode, OperationParameterUse},
 };
 use haste_fhir_operation_error::OperationOutcomeError;
@@ -66,8 +67,12 @@ pub async fn invocation<B: Backend>(
     ctx: &Arc<ServerCTX<B>>,
 ) -> Result<FHIRRequest, OperationOutcomeError> {
     let parameters = match req.method {
-        Method::POST => get_parameters(req)?,
-        Method::GET => query_parameters(&*operation_definition(ctx, &target).await?, req.query)?,
+        Method::POST => get_parameters(&ctx.fhir_version, req)?,
+        Method::GET => query_parameters(
+            ctx.fhir_version.release(),
+            &*operation_definition(ctx, &target).await?,
+            req.query,
+        )?,
         _ => Err(FHIRRequestParsingError::Unsupported(
             "Invalid method for invocation".to_string(),
         ))?,
@@ -109,10 +114,11 @@ fn primitive(kind: &str, raw: &str) -> Option<Result<Value, String>> {
     })
 }
 
-/// `query` as the input parameters of `definition`: each query parameter
-/// becomes a parameter of that name, repeats included, typed as the
+/// `query` as the input parameters of `definition`, of `release`: each query
+/// parameter becomes a parameter of that name, repeats included, typed as the
 /// definition declares it.
 fn query_parameters(
+    release: FHIRRelease,
     definition: &OperationDefinition,
     query: &str,
 ) -> Result<Parameters, OperationOutcomeError> {
@@ -162,6 +168,7 @@ fn query_parameters(
         typed.push(Value::Object(entry));
     }
 
-    serde_json::from_value(json!({ "resourceType": "Parameters", "parameter": typed }))
+    release
+        .parse_value_as(json!({ "resourceType": "Parameters", "parameter": typed }))
         .map_err(|error| invalid(format!("Invalid query parameters: {error}")))
 }

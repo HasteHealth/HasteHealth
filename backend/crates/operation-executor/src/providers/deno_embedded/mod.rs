@@ -12,7 +12,7 @@ use deno_core::error::AnyError;
 use haste_fhir_client::FHIRClient;
 use haste_fhir_client::url::ParsedParameters;
 use haste_fhir_model::Bundle;
-use haste_fhir_model::r4::generated::resources::Parameters;
+use haste_fhir_model::Parameters;
 use haste_fhir_model::{AnyResourceType, FHIRRelease, Resource};
 use haste_fhir_operation_error::OperationOutcomeError;
 use json_patch::Patch;
@@ -437,6 +437,17 @@ fn parse_bundle(release: FHIRRelease, value: serde_json::Value) -> Result<Bundle
         .map_err(|error| JsErrorBox::type_error(format!("Invalid bundle: {error}")))
 }
 
+/// Reads `Parameters` a script hands over: their resources and values are
+/// the project's release.
+fn parse_parameters(
+    release: FHIRRelease,
+    value: serde_json::Value,
+) -> Result<Parameters, JsErrorBox> {
+    release
+        .parse_value_as(value)
+        .map_err(|error| JsErrorBox::type_error(format!("Invalid parameters: {error}")))
+}
+
 /// Reads a resource a script hands over as the project's release.
 fn parse_resource(release: FHIRRelease, value: serde_json::Value) -> Result<Resource, JsErrorBox> {
     release
@@ -822,9 +833,9 @@ pub async fn fhir_invoke_instance<
     #[serde] parameters: serde_json::Value,
 ) -> Result<serde_json::Value, JsErrorBox> {
     let resource_type = parse_resource_type(&resource_type)?;
-    let parameters: Parameters = parse_body(parameters, "parameters")?;
     let app_state = runtime_state::<CTX, Client>(&state);
     let app_state = app_state.lock().await;
+    let parameters = parse_parameters(app_state.release, parameters)?;
 
     let result = app_state
         .fhir_client
@@ -853,9 +864,9 @@ pub async fn fhir_invoke_type<
     #[serde] parameters: serde_json::Value,
 ) -> Result<serde_json::Value, JsErrorBox> {
     let resource_type = parse_resource_type(&resource_type)?;
-    let parameters: Parameters = parse_body(parameters, "parameters")?;
     let app_state = runtime_state::<CTX, Client>(&state);
     let app_state = app_state.lock().await;
+    let parameters = parse_parameters(app_state.release, parameters)?;
 
     let result = app_state
         .fhir_client
@@ -876,9 +887,9 @@ pub async fn fhir_invoke_system<
     #[string] operation: String,
     #[serde] parameters: serde_json::Value,
 ) -> Result<serde_json::Value, JsErrorBox> {
-    let parameters: Parameters = parse_body(parameters, "parameters")?;
     let app_state = runtime_state::<CTX, Client>(&state);
     let app_state = app_state.lock().await;
+    let parameters = parse_parameters(app_state.release, parameters)?;
 
     let result = app_state
         .fhir_client
@@ -1114,7 +1125,7 @@ pub(crate) mod tests {
     use deno_core::serde_json::json;
     use haste_fhir_client::request::{FHIRRequest, FHIRResponse};
     use haste_fhir_client::url::ParsedParameters;
-    use haste_fhir_model::r4::generated::resources::{CapabilityStatement, Parameters};
+    use haste_fhir_model::{Parameters, r4::generated::resources::CapabilityStatement};
     use haste_fhir_model::{Resource, terminology::IssueType};
     use json_patch::Patch;
     use std::time::Instant;

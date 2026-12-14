@@ -8,9 +8,9 @@ use deno_core::serde_json::json;
 use deno_core::{error::AnyError, serde_json};
 use haste_fhir_client::FHIRClient;
 use haste_fhir_client::request::InvocationRequest;
-use haste_fhir_model::r4::generated::resources::{OperationDefinition, Parameters};
 use haste_fhir_model::terminology::OperationParameterUse;
 use haste_fhir_model::{FHIRRelease, terminology::IssueType};
+use haste_fhir_model::{Parameters, r4::generated::resources::OperationDefinition};
 use haste_fhir_operation_error::OperationOutcomeError;
 use std::cell::Cell;
 use std::collections::VecDeque;
@@ -297,12 +297,14 @@ impl OperationExecutor for DenoPool {
                 )
             })?;
 
-        let output = serde_json::from_value::<Parameters>(output).map_err(|error| {
-            OperationOutcomeError::error(
-                IssueType::invalid(),
-                format!("Operation custom code returned invalid Parameters payload: {error}"),
-            )
-        })?;
+        let output = release
+            .parse_value_as::<Parameters>(output)
+            .map_err(|error| {
+                OperationOutcomeError::error(
+                    IssueType::invalid(),
+                    format!("Operation custom code returned invalid Parameters payload: {error}"),
+                )
+            })?;
 
         validate_parameters(
             &output,

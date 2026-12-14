@@ -893,6 +893,7 @@ fn invoke_request(
             "Source fixture '{source_id}' is not a Parameters resource."
         )));
     };
+    let parameters = haste_fhir_model::Parameters::from(parameters);
 
     if let Some(target_id) = operation
         .targetId

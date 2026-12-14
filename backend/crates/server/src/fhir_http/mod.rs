@@ -10,13 +10,9 @@ use haste_fhir_client::request::{
     OperationParseError, SearchRequest, UpdateRequest,
 };
 use haste_fhir_client::url::{ParseError, ParsedParameters};
-use haste_fhir_model::r4::generated::resources as r4;
 use haste_fhir_model::terminology::BundleType;
 use haste_fhir_model::{AnyResourceType, Resource};
-use haste_fhir_model::{
-    Bundle,
-    r4::generated::resources::{Parameters, ResourceTypeError},
-};
+use haste_fhir_model::{Bundle, Parameters, r4::generated::resources::ResourceTypeError};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_operation_error::derive::OperationOutcomeError;
 use haste_fhir_serialization_json::errors::DeserializeError;
@@ -105,16 +101,17 @@ fn get_resource(
     })
 }
 
-fn get_parameters(req: HTTPRequest) -> Result<Parameters, FHIRRequestParsingError> {
+/// The `Parameters` a request sends, of the project's release.
+pub(crate) fn get_parameters(
+    fhir_version: &SupportedFHIRVersions,
+    req: HTTPRequest,
+) -> Result<Parameters, FHIRRequestParsingError> {
     let params = match req.body {
         HTTPBody::Resource(resource) => {
-            if let Resource::R4(r4::Resource::Parameters(params)) = resource {
-                Ok(params)
-            } else {
-                return Err(FHIRRequestParsingError::InvalidBody);
-            }
+            return Parameters::try_from(resource)
+                .map_err(|_| FHIRRequestParsingError::InvalidBody);
         }
-        HTTPBody::Bytes(body) => serde_json::from_slice::<Parameters>(&body),
+        HTTPBody::Bytes(body) => fhir_version.release().parse_as::<Parameters>(&body),
     }?;
     Ok(params)
 }

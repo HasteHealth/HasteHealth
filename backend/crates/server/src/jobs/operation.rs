@@ -17,7 +17,7 @@ use haste_fhir_client::{
         Operation,
     },
 };
-use haste_fhir_model::r4::generated::resources::Parameters;
+use haste_fhir_model::Parameters;
 use haste_fhir_model::{AnyResourceType, terminology::IssueType};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_search::SearchEngine;
@@ -227,7 +227,15 @@ impl<
     fn run<'a>(&'a self, context: &'a JobContext) -> HandlerFuture<'a, JobOutput> {
         Box::pin(async move {
             let job = &context.job;
-            let stored: StoredInvocation = serde_json::from_value(job.parameters.0.clone())
+            // The submitter's verified claims, so the operation runs with
+            // their scopes and access policies. No token: it was checked at
+            // kick-off, and nothing downstream reads it.
+            let claims = job.claims.0.clone();
+            // Its parameters are of the release of the project it runs in.
+            let stored: StoredInvocation = claims
+                .fhir_version
+                .release()
+                .parse_value_as(job.parameters.0.clone())
                 .map_err(|e| {
                     OperationOutcomeError::fatal(
                         IssueType::exception(),
@@ -236,10 +244,6 @@ impl<
                 })?;
             let request = InvocationRequest::try_from(stored)?;
 
-            // The submitter's verified claims, so the operation runs with
-            // their scopes and access policies. No token: it was checked at
-            // kick-off, and nothing downstream reads it.
-            let claims = job.claims.0.clone();
             let ctx = Arc::new(
                 ServerCTX::new(
                     job.tenant.clone(),

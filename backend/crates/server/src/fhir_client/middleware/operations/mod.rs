@@ -252,10 +252,20 @@ impl<B: Backend> Handler<B> for Operations<B> {
                 )
                 .await?;
 
-            Ok(invoke_response(
-                invoke_request,
-                Resource::R4(r4::Resource::Parameters(output)),
-            ))
+            let output = ctx
+                .fhir_version
+                .release()
+                .parameters(output)
+                .ok_or_else(|| {
+                    OperationOutcomeError::error(
+                        IssueType::not_supported(),
+                        format!(
+                            "Operation output cannot be returned as FHIR {}.",
+                            ctx.fhir_version.release().name()
+                        ),
+                    )
+                })?;
+            Ok(invoke_response(invoke_request, output))
         })
     }
 }

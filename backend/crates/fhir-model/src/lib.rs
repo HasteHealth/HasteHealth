@@ -18,12 +18,14 @@
 mod bundle;
 pub mod conversion;
 pub mod datetime;
+mod parameters;
 pub mod r4;
 mod release;
 pub mod shared;
 pub mod views;
 
 pub use bundle::{Bundle, BundleEntry, BundleEntryResponse, BundleLink, BundleSignature};
+pub use parameters::{Parameters, ParametersParameter};
 pub use release::Resource;
 pub use shared::generated::FHIRRelease;
 pub use shared::generated::resources::{AnyResourceType, ResourceTypeError};

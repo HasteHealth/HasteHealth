@@ -13,8 +13,8 @@ use crate::{
     },
 };
 use haste_fhir_client::FHIRClient;
-use haste_fhir_model::r4::generated::resources::{OperationDefinitionParameter, Parameters};
-use haste_fhir_model::{AnyResourceType, Resource, terminology::IssueType};
+use haste_fhir_model::{AnyResourceType, FHIRRelease, Resource, terminology::IssueType};
+use haste_fhir_model::{Parameters, r4::generated::resources::OperationDefinitionParameter};
 use haste_fhir_operation_error::OperationOutcomeError;
 use serde_json::{Map, Value};
 use std::sync::Arc;
@@ -81,8 +81,10 @@ fn find_input_parameter<'a>(
         .find(|p| p.use_.as_str() == Some("in") && p.name.value.as_deref() == Some(name))
 }
 
-/// Convert MCP tool arguments into the FHIR `Parameters` resource to invoke with.
+/// Convert MCP tool arguments into the FHIR `Parameters` resource to invoke
+/// with, of `release`.
 pub fn arguments_to_parameters(
+    release: FHIRRelease,
     operation: &OperationTool,
     arguments: &Map<String, Value>,
 ) -> Result<Parameters, MCPError<Value>> {
@@ -114,7 +116,7 @@ pub fn arguments_to_parameters(
         "parameter": entries,
     });
 
-    serde_json::from_value(parameters_json).map_err(|e| {
+    release.parse_value_as(parameters_json).map_err(|e| {
         OperationOutcomeError::error(
             IssueType::invalid(),
             format!("Failed to build Parameters for operation invocation: '{e}'"),
@@ -241,7 +243,7 @@ pub async fn invoke_operation<
 
     let code = operation.definition.code.value.clone().unwrap_or_default();
 
-    let parameters = arguments_to_parameters(operation, &arguments)?;
+    let parameters = arguments_to_parameters(ctx.fhir_version.release(), operation, &arguments)?;
 
     let Some(level) = resolve_level(operation, &arguments) else {
         return Err(OperationOutcomeError::error(
