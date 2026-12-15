@@ -27,6 +27,7 @@ use haste_fhir_model::{
     BundleEntry,
     r4::generated::resources::{BundleEntrySearch, OperationDefinition},
     terminology::SearchEntryMode,
+    views::OperationDefinitionView,
 };
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_ops::overlaps;
@@ -60,10 +61,6 @@ fn by_id(builtins: &Builtins, id: &str) -> Option<&'static OperationDefinition> 
         .find(|builtin| builtin.id.as_deref() == Some(id))
 }
 
-fn canonical(definition: &OperationDefinition) -> Option<&str> {
-    definition.url.as_ref().and_then(|url| url.value.as_deref())
-}
-
 fn conflict(message: String) -> OperationOutcomeError {
     OperationOutcomeError::error(IssueType::conflict(), message)
 }
@@ -78,29 +75,30 @@ fn check_id(builtins: &Builtins, id: &str) -> Result<(), OperationOutcomeError> 
     }
 }
 
-/// Refuses an OperationDefinition that overlaps a built-in or shares its url.
+/// Refuses an OperationDefinition, of any release, that overlaps a built-in
+/// or shares its url.
 fn check_definition(builtins: &Builtins, resource: &Resource) -> Result<(), OperationOutcomeError> {
-    let Resource::R4(r4::Resource::OperationDefinition(definition)) = resource else {
+    let Some(definition) = resource.as_operation_definition() else {
         return Ok(());
     };
 
     if let Some(builtin) = builtins
         .iter()
-        .find(|builtin| overlaps(builtin, definition))
+        .find(|builtin| overlaps(**builtin, definition))
     {
         return Err(conflict(format!(
             "The built-in operation '{}' already handles code '{}' at a level and on a \
              resource type this definition allows. Use a different code, or narrow the \
              definition's levels or resource types.",
             builtin.id.as_deref().unwrap_or_default(),
-            definition.code.value.as_deref().unwrap_or_default(),
+            definition.code().unwrap_or_default(),
         )));
     }
 
-    if let Some(url) = canonical(definition)
+    if let Some(url) = definition.url()
         && builtins
             .iter()
-            .any(|builtin| canonical(builtin) == Some(url))
+            .any(|builtin| OperationDefinitionView::url(*builtin) == Some(url))
     {
         return Err(conflict(format!(
             "The url '{url}' belongs to a built-in operation. Use a different url."

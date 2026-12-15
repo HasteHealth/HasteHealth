@@ -6,15 +6,16 @@ use haste_fhir_client::request::{
     FHIRInvokeInstanceResponse, FHIRInvokeSystemResponse, FHIRInvokeTypeResponse, FHIRRequest,
     FHIRResponse, InvocationRequest, InvokeResponse,
 };
-use haste_fhir_model::r4::generated::resources as r4;
 use haste_fhir_model::r4::generated::resources::OperationDefinition;
-use haste_fhir_model::{AnyResourceType, Resource, terminology::IssueType};
+use haste_fhir_model::{
+    AnyResourceType, Resource, terminology::IssueType, views::OperationDefinitionView,
+};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_ops::{OperationInvocation, defines};
 use haste_operation_executor::{
     providers::deno_embedded::pool::DenoPool, traits::OperationExecutor,
 };
-use std::{borrow::Cow, sync::Arc};
+use std::{ops::Deref, sync::Arc};
 
 mod custom_operations;
 
@@ -90,12 +91,13 @@ impl<B: Backend> Operations<B> {
 }
 
 /// The project's (custom, tenant-authored) `OperationDefinition` that defines
-/// `request`, if there is one. The search lists built-ins too, but none
-/// defines the request or the caller would have run it instead.
+/// `request`, if there is one, of the project's release. The search lists
+/// built-ins too, but none defines the request or the caller would have run it
+/// instead.
 async fn find_custom_operation<B: Backend>(
     ctx: &Arc<ServerCTX<B>>,
     request: &InvocationRequest,
-) -> Result<Option<OperationDefinition>, OperationOutcomeError> {
+) -> Result<Option<Box<dyn OperationDefinitionView>>, OperationOutcomeError> {
     let (code, level, _) = invocation(request);
     let bundle = ctx
         .client
@@ -112,17 +114,33 @@ async fn find_custom_operation<B: Backend>(
 
     Ok(bundle
         .entry
-        .as_deref()
         .unwrap_or_default()
-        .iter()
-        .filter_map(
-            |entry| match entry.resource.as_deref().and_then(Resource::as_r4) {
-                Some(r4::Resource::OperationDefinition(definition)) => Some(definition),
-                _ => None,
-            },
-        )
-        .find(|definition| defines(definition, request))
-        .cloned())
+        .into_iter()
+        .filter_map(|entry| entry.resource)
+        .find(|resource| {
+            resource
+                .as_operation_definition()
+                .is_some_and(|definition| defines(definition, request))
+        })
+        .and_then(|resource| Resource::into_operation_definition(*resource).ok()))
+}
+
+/// The `OperationDefinition` an invocation names: a built-in's, or a project's
+/// own, of the project's release.
+enum Definition {
+    Builtin(&'static OperationDefinition),
+    Project(Box<dyn OperationDefinitionView>),
+}
+
+impl Deref for Definition {
+    type Target = dyn OperationDefinitionView;
+
+    fn deref(&self) -> &Self::Target {
+        match self {
+            Definition::Builtin(definition) => *definition,
+            Definition::Project(definition) => definition.as_ref(),
+        }
+    }
 }
 
 /// The OperationDefinition that defines `request`: a built-in's, or else the
@@ -130,14 +148,14 @@ async fn find_custom_operation<B: Backend>(
 pub async fn operation_definition<B: Backend>(
     ctx: &Arc<ServerCTX<B>>,
     request: &InvocationRequest,
-) -> Result<Cow<'static, OperationDefinition>, OperationOutcomeError> {
+) -> Result<impl Deref<Target = dyn OperationDefinitionView>, OperationOutcomeError> {
     let builtins = ctx.client.builtin_operations();
-    if let Some(builtin) = builtins.iter().find(|builtin| defines(builtin, request)) {
-        return Ok(Cow::Borrowed(*builtin));
+    if let Some(builtin) = builtins.iter().find(|builtin| defines(**builtin, request)) {
+        return Ok(Definition::Builtin(builtin));
     }
     find_custom_operation(ctx, request)
         .await?
-        .map(Cow::Owned)
+        .map(Definition::Project)
         .ok_or_else(|| not_defined(request))
 }
 
@@ -247,7 +265,7 @@ impl<B: Backend> Handler<B> for Operations<B> {
                     ctx.clone(),
                     ctx.fhir_version.release(),
                     ctx.client.clone(),
-                    &operation_definition,
+                    operation_definition.as_ref(),
                     invoke_request,
                 )
                 .await?;

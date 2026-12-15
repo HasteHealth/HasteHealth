@@ -14,7 +14,7 @@ use crate::{
 };
 use haste_fhir_client::FHIRClient;
 use haste_fhir_model::{AnyResourceType, FHIRRelease, Resource, terminology::IssueType};
-use haste_fhir_model::{Parameters, r4::generated::resources::OperationDefinitionParameter};
+use haste_fhir_model::{Parameters, views::OperationParameterView};
 use haste_fhir_operation_error::OperationOutcomeError;
 use serde_json::{Map, Value};
 use std::sync::Arc;
@@ -71,14 +71,12 @@ fn parameter_entry(name: &str, fhir_type: Option<&str>, value: Value) -> Value {
 fn find_input_parameter<'a>(
     operation: &'a OperationTool,
     name: &str,
-) -> Option<&'a OperationDefinitionParameter> {
+) -> Option<&'a dyn OperationParameterView> {
     operation
         .definition
-        .parameter
-        .as_deref()
-        .unwrap_or_default()
-        .iter()
-        .find(|p| p.use_.as_str() == Some("in") && p.name.value.as_deref() == Some(name))
+        .parameters()
+        .into_iter()
+        .find(|p| p.use_().as_str() == Some("in") && p.name() == Some(name))
 }
 
 /// Convert MCP tool arguments into the FHIR `Parameters` resource to invoke
@@ -96,9 +94,7 @@ pub fn arguments_to_parameters(
         }
 
         let declared = find_input_parameter(operation, name);
-        let fhir_type = declared
-            .and_then(|p| p.type_.as_ref())
-            .and_then(|t| t.as_str());
+        let fhir_type = declared.and_then(|p| p.type_());
 
         // A repeating parameter arrives as an array and becomes one entry per item.
         match value {
@@ -241,7 +237,7 @@ pub async fn invoke_operation<
         }
     };
 
-    let code = operation.definition.code.value.clone().unwrap_or_default();
+    let code = operation.definition.code().unwrap_or_default().to_string();
 
     let parameters = arguments_to_parameters(ctx.fhir_version.release(), operation, &arguments)?;
 

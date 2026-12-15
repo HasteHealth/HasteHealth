@@ -4,12 +4,9 @@ use haste_fhir_client::request::InvocationRequest;
 use haste_fhir_model::r4::generated::resources as r4;
 use haste_fhir_model::{
     Parameters, Resource,
-    r4::generated::{
-        resources::{OperationDefinition, ParametersParameter},
-        terminology::ResourceTypes,
-        types::FHIRBoolean,
-    },
-    terminology::{BoundCode, IssueType},
+    r4::generated::resources::{OperationDefinition, ParametersParameter},
+    terminology::IssueType,
+    views::OperationDefinitionView,
 };
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_jwt::{ProjectId, TenantId};
@@ -44,62 +41,48 @@ impl<
     }
 }
 
-fn allows(level: &FHIRBoolean) -> bool {
-    level.value.unwrap_or(false)
-}
-
-/// The resource types `definition` is defined on, or `None` for any.
-fn resource_types(definition: &OperationDefinition) -> Option<&[BoundCode<ResourceTypes>]> {
-    definition
-        .resource
-        .as_deref()
-        .filter(|types| !types.is_empty())
-}
-
-/// Whether `definition` defines the operation `request` invokes: its code, at
-/// a level it allows, on a resource type it's defined on.
+/// Whether `definition`, of any release, defines the operation `request`
+/// invokes: its code, at a level it allows, on a resource type it's defined
+/// on.
 #[must_use]
-pub fn defines(definition: &OperationDefinition, request: &InvocationRequest) -> bool {
-    let (operation, level, resource_type) = match request {
-        InvocationRequest::System(request) => (&request.operation, &definition.system, None),
+pub fn defines(definition: &dyn OperationDefinitionView, request: &InvocationRequest) -> bool {
+    let (operation, allowed, resource_type) = match request {
+        InvocationRequest::System(request) => (&request.operation, definition.system(), None),
         InvocationRequest::Type(request) => (
             &request.operation,
-            &definition.type_,
+            definition.type_(),
             Some(&request.resource_type),
         ),
         InvocationRequest::Instance(request) => (
             &request.operation,
-            &definition.instance,
+            definition.instance(),
             Some(&request.resource_type),
         ),
     };
 
-    definition.code.value.as_deref() == Some(operation.name())
-        && allows(level)
-        && resource_type.is_none_or(|resource_type| {
-            resource_types(definition).is_none_or(|types| {
-                types
-                    .iter()
-                    .any(|listed| listed.as_str() == Some(resource_type.as_ref()))
-            })
-        })
+    definition.code() == Some(operation.name())
+        && allowed
+        && resource_type
+            .is_none_or(|resource_type| definition.is_defined_on(resource_type.as_ref()))
 }
 
-/// Whether `a` and `b` both define some invocation: the same code at a level
-/// both allow, on a resource type both are defined on below the system level.
+/// Whether `a` and `b`, of any release, both define some invocation: the same
+/// code at a level both allow, on a resource type both are defined on below
+/// the system level.
 #[must_use]
-pub fn overlaps(a: &OperationDefinition, b: &OperationDefinition) -> bool {
-    let same_code = a.code.value.is_some() && a.code.value == b.code.value;
-    let shared_resource_type = match (resource_types(a), resource_types(b)) {
-        (Some(a), Some(b)) => a.iter().any(|resource_type| b.contains(resource_type)),
-        _ => true,
-    };
+pub fn overlaps(a: &dyn OperationDefinitionView, b: &dyn OperationDefinitionView) -> bool {
+    let same_code = a.code().is_some() && a.code() == b.code();
+    let (a_types, b_types) = (a.resource_types(), b.resource_types());
+    let shared_resource_type = a_types.is_empty()
+        || b_types.is_empty()
+        || a_types
+            .iter()
+            .any(|resource_type| b_types.contains(resource_type));
 
     same_code
-        && ((allows(&a.system) && allows(&b.system))
+        && ((a.system() && b.system())
             || (shared_resource_type
-                && ((allows(&a.type_) && allows(&b.type_))
-                    || (allows(&a.instance) && allows(&b.instance)))))
+                && ((a.type_() && b.type_()) || (a.instance() && b.instance()))))
 }
 
 pub trait OperationInvocation<CTX: Send>: Send + Sync {
