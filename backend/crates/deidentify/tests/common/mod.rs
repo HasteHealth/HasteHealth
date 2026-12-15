@@ -12,6 +12,7 @@ use std::sync::LazyLock;
 
 pub static SCHEMA: LazyLock<Schema> = LazyLock::new(|| {
     Schema::new(
+        FHIRRelease::R4,
         haste_artifacts::resources(FHIRRelease::R4)
             .iter()
             .filter_map(Resource::as_structure_definition),

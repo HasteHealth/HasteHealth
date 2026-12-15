@@ -22,7 +22,7 @@ use crate::{
 };
 use chrono::NaiveDate;
 use haste_fhir_model::Resource;
-use haste_fhir_model::r4::generated::types::{Extension, FHIRXhtml};
+use haste_fhir_model::types::{Extension, FHIRXhtml};
 use haste_reflect::MetaValue;
 use std::{any::Any, fmt};
 

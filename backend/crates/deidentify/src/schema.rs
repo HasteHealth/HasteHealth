@@ -2,6 +2,7 @@
 //! `StructureDefinition`s. Policies are checked and compiled against it.
 
 use haste_fhir_model::{
+    FHIRRelease,
     terminology::{StructureDefinitionKind, TypeDerivationRule},
     views::StructureDefinitionView,
 };
@@ -75,9 +76,10 @@ impl Resolved<'_> {
     }
 }
 
-/// Every resource and datatype the server knows, by element.
-#[derive(Debug, Default)]
+/// Every resource and datatype the server knows for a release, by element.
+#[derive(Debug)]
 pub struct Schema {
+    release: FHIRRelease,
     types: HashMap<Arc<str>, TypeInfo>,
     /// Children by parent: a type name, or the path of a backbone element.
     children: HashMap<Arc<str>, Vec<Element>>,
@@ -103,17 +105,31 @@ pub(crate) fn is_system_type(code: &str) -> bool {
 }
 
 impl Schema {
-    /// Reads the resources and datatypes among `definitions`, of any
-    /// release. Profiles are skipped: they constrain a type and add no
+    /// Reads the resources and datatypes among `definitions`, those of
+    /// `release`. Profiles are skipped: they constrain a type and add no
     /// element to it.
     #[must_use]
-    pub fn new<'a>(definitions: impl IntoIterator<Item = &'a dyn StructureDefinitionView>) -> Self {
+    pub fn new<'a>(
+        release: FHIRRelease,
+        definitions: impl IntoIterator<Item = &'a dyn StructureDefinitionView>,
+    ) -> Self {
+        let empty = Schema {
+            release,
+            types: HashMap::new(),
+            children: HashMap::new(),
+        };
         definitions
             .into_iter()
-            .fold(Self::default(), |mut schema, definition| {
+            .fold(empty, |mut schema, definition| {
                 schema.add(definition);
                 schema
             })
+    }
+
+    /// The release whose definitions this is.
+    #[must_use]
+    pub fn release(&self) -> FHIRRelease {
+        self.release
     }
 
     fn add(&mut self, definition: &dyn StructureDefinitionView) {
