@@ -32,7 +32,7 @@ use haste_fhir_client::FHIRClient;
 use haste_fhir_converter::Input;
 use haste_fhir_model::r4::generated::resources as r4;
 use haste_fhir_model::terminology::BundleType;
-use haste_fhir_model::{Resource, terminology::IssueType};
+use haste_fhir_model::{FHIRRelease, Resource, terminology::IssueType};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_hl7v2::ack::{AckCode, InboundHeader, build_ack};
 use haste_hl7v2::mllp_async::{FrameEnd, encode_frame, read_frame};
@@ -442,10 +442,12 @@ where
     let mut ctx = HashMap::new();
     ctx.insert("hl7v2", hl7v2);
 
+    // A profile's endpoint is its `r4_url`, so the message becomes an R4
+    // resource.
     let output = match haste_fhir_converter::transform(
         &template,
         ctx,
-        &haste_fhir_converter::OutputFormat::FHIR,
+        &haste_fhir_converter::OutputFormat::FHIR(FHIRRelease::R4),
     ) {
         Ok(output) => output,
         Err(e) => {
@@ -459,8 +461,11 @@ where
     let haste_fhir_converter::Output::FHIR(resource) = output else {
         return MessageOutcome::errored("The conversion template did not produce a FHIR resource");
     };
+    let Ok(resource) = resource.into_r4() else {
+        return MessageOutcome::errored("The conversion template did not produce an R4 resource");
+    };
 
-    submit(*resource, fhir_client).await
+    submit(resource, fhir_client).await
 }
 
 /// Writes the converted resource to the server.

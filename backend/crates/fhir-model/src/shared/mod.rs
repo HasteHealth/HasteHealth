@@ -9,14 +9,23 @@
 //! from `haste_fhir_model::terminology`: a version's own terminology module
 //! has only the value sets that version defines its own way.
 //!
-//! No resource is shared, but what is generated inside one is, by the rule of
-//! a data type: a backbone element, or the choice of a `value[x]`, that every
-//! version defines the same way from shared types. An
+//! What is generated from a resource is shared by the rule of a data type: a
+//! backbone element, the choice of a `value[x]`, or the resource's own struct,
+//! that every version defines the same way from shared types. An
 //! `OperationOutcomeIssue` is this module's, so an error is one list of issues
 //! whatever version answers it.
 //!
+//! A resource's own struct is this module's when it holds no resource, which
+//! would be its version's: Haste Health's own resources (`Membership`,
+//! `Project`, `AccessPolicyV3`), which belong to no version, and `Binary`.
+//! Such a resource has no version of its own. A version's `Resource` and
+//! `ResourceType`, and [`generated::FHIRRelease`], read it as that version;
+//! read directly as its struct, it is of no version unless the caller
+//! enters one (`FHIRRelease::enter`).
+//!
 //! `generated/shared-types.json` lists what is shared, and why every other
-//! data type, value set and type generated inside a resource is not.
+//! data type, value set, resource and type generated inside a resource is
+//! not.
 //!
 //! `AnyResourceType` is here as well: the resource types of every version
 //! together, R4's, the ones R5 adds, and Haste Health's own. Each answers which

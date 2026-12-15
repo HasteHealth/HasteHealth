@@ -328,3 +328,110 @@ fn a_shared_primitive_value_keeps_its_element() {
         assert_eq!(serde_json::to_string(&extension).unwrap(), json);
     }
 }
+
+/// A Membership whose `meta` carries an extension only R4 can read: `Dosage`
+/// is R4's own.
+fn membership_with_a_release_value() -> String {
+    format!(
+        r#"{{"resourceType":"Membership","id":"m","meta":{{"extension":[{DOSAGE}]}},"user":{{"reference":"User/u"}}}}"#
+    )
+}
+
+/// A resource every release defines alike from shared types is generated
+/// once: Haste Health's own resources, and `Binary`.
+#[test]
+fn a_resource_every_release_defines_alike_is_shared() {
+    assert_eq!(
+        TypeId::of::<r4::resources::Membership>(),
+        TypeId::of::<shared::resources::Membership>()
+    );
+    assert_eq!(
+        TypeId::of::<r4::resources::AccessPolicyV3>(),
+        TypeId::of::<shared::resources::AccessPolicyV3>()
+    );
+    assert_eq!(
+        TypeId::of::<r4::resources::Binary>(),
+        TypeId::of::<shared::resources::Binary>()
+    );
+}
+
+/// A shared resource has no release of its own. Whatever reads it for a
+/// release reads it as that release, so it keeps the extension values the
+/// release defines its own way.
+#[test]
+fn a_shared_resource_is_read_as_the_release_that_reads_it() {
+    use haste_fhir_model::AnyResourceType;
+
+    let json = membership_with_a_release_value();
+    let holds_the_dosage = |meta: &Option<Box<shared::types::Meta>>| {
+        matches!(
+            meta.as_ref().unwrap().extension.as_ref().unwrap()[0].value,
+            Some(ExtensionValueTypeChoice::R4(
+                r4::types::ExtensionValue::Dosage(_)
+            ))
+        )
+    };
+
+    // R4's resource, by its `resourceType`.
+    let resource: r4::resources::Resource = serde_json::from_str(&json).unwrap();
+    let r4::resources::Resource::Membership(membership) = &resource else {
+        panic!("a Membership: {resource:?}");
+    };
+    assert!(holds_the_dosage(&membership.meta));
+    assert_eq!(serde_json::to_string(&resource).unwrap(), json);
+    assert_eq!(FHIRRelease::current(), None);
+
+    // R4's resource of a type known beforehand.
+    let resource = r4::resources::ResourceType::Membership
+        .deserialize(&json)
+        .unwrap();
+    assert_eq!(serde_json::to_string(&resource).unwrap(), json);
+    assert_eq!(FHIRRelease::current(), None);
+
+    // Through the release, either way.
+    for resource in [
+        FHIRRelease::R4
+            .parse(AnyResourceType::Membership, json.as_bytes())
+            .unwrap(),
+        FHIRRelease::R4.parse_any_type(json.as_bytes()).unwrap(),
+    ] {
+        assert_eq!(serde_json::to_string(&resource).unwrap(), json);
+    }
+    assert_eq!(FHIRRelease::current(), None);
+
+    // Inside another resource of the release.
+    let bundle = format!(
+        r#"{{"resourceType":"Bundle","type":"collection","entry":[{{"resource":{json}}}]}}"#
+    );
+    let parsed: r4::resources::Bundle = serde_json::from_str(&bundle).unwrap();
+    assert_eq!(serde_json::to_string(&parsed).unwrap(), bundle);
+}
+
+/// Read on its own, a shared resource is of no release, and holds only what
+/// every release has, as a shared data type does.
+#[test]
+fn a_shared_resource_read_on_its_own_is_of_no_release() {
+    use shared::resources::Membership;
+
+    let json = membership_with_a_release_value();
+
+    let error = serde_json::from_str::<Membership>(&json).unwrap_err();
+    assert!(
+        error
+            .to_string()
+            .contains("'valueDosage' is not a value of the FHIR release being read"),
+        "{error}"
+    );
+
+    // Its own caller says which release it is read as.
+    {
+        let _r4 = FHIRRelease::R4.enter();
+        let membership = serde_json::from_str::<Membership>(&json).unwrap();
+        assert_eq!(serde_json::to_string(&membership).unwrap(), json);
+    }
+
+    // What every release has needs no release.
+    let plain = r#"{"resourceType":"Membership","id":"m","user":{"reference":"User/u"}}"#;
+    let membership = serde_json::from_str::<Membership>(plain).unwrap();
+    assert_eq!(serde_json::to_string(&membership).unwrap(), plain);
+}
