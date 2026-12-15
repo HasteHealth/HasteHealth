@@ -1,4 +1,7 @@
-use crate::fhir_client::middleware::{Backend, operations::ServerOperationContext};
+use crate::fhir_client::{
+    middleware::{Backend, operations::ServerOperationContext},
+    no_model,
+};
 use base64::{
     Engine as _,
     engine::general_purpose::{self, STANDARD},
@@ -192,15 +195,7 @@ pub fn tenant_branding_op<B: Backend>() -> OperationExecutor<
                                         .as_ref()
                                         .map(|d| general_purpose::STANDARD.encode(d)),
                                 )
-                                .ok_or_else(|| {
-                                    OperationOutcomeError::error(
-                                        IssueType::not_supported(),
-                                        format!(
-                                            "The server has no model of FHIR {}.",
-                                            release.name()
-                                        ),
-                                    )
-                                })
+                                .ok_or_else(|| no_model(release))
                         })
                         .transpose()?;
 

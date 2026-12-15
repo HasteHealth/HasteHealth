@@ -15,6 +15,7 @@ mod attachment;
 mod capability_statement;
 mod code_system;
 mod compartment_definition;
+mod implementation_guide;
 mod operation_definition;
 mod search_parameter;
 mod structure_definition;
@@ -25,6 +26,7 @@ pub use attachment::AttachmentView;
 pub use capability_statement::{CapabilityResourceView, CapabilityStatementView};
 pub use code_system::{CodeSystemConceptView, CodeSystemView};
 pub use compartment_definition::CompartmentDefinitionView;
+pub use implementation_guide::ImplementationGuideView;
 pub use operation_definition::{OperationDefinitionView, OperationParameterView};
 pub use search_parameter::SearchParameterView;
 pub use structure_definition::{
