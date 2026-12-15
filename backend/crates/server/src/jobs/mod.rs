@@ -19,9 +19,8 @@ use axum::{
     http::{HeaderMap, HeaderValue, StatusCode, header},
     response::{IntoResponse, Response},
 };
-use haste_fhir_model::r4::generated::resources::OperationOutcome;
 use haste_fhir_model::terminology::IssueType;
-use haste_fhir_operation_error::OperationOutcomeError;
+use haste_fhir_operation_error::{OperationOutcomeError, Outcome};
 use haste_fhir_search::SearchEngine;
 use haste_fhir_terminology::FHIRTerminology;
 use haste_jwt::{ProjectId, TenantId, UserRole};
@@ -175,9 +174,12 @@ pub async fn status_handler<
             Ok((StatusCode::OK, headers, body).into_response())
         }
         AsyncJobStatus::Failed => {
+            // The worker writes the error's `Outcome`, read back as the
+            // release of the project the job ran for.
+            let release = job.claims.0.fhir_version.release();
             let outcome = job
                 .error
-                .and_then(|error| serde_json::from_value::<OperationOutcome>(error.0).ok())
+                .and_then(|error| release.parse_value_as::<Outcome>(error.0).ok())
                 .ok_or_else(|| {
                     OperationOutcomeError::fatal(
                         IssueType::exception(),
@@ -185,7 +187,7 @@ pub async fn status_handler<
                     )
                 })?;
 
-            Err(OperationOutcomeError::new(None, outcome.issue))
+            Err(OperationOutcomeError::new(None, outcome))
         }
         AsyncJobStatus::Cancelled => Err(not_found(&path.id)),
     }

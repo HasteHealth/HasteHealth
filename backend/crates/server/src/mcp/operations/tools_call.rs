@@ -13,9 +13,9 @@ use crate::{
     },
 };
 use haste_fhir_client::{FHIRClient, url::ParsedParameters};
+use haste_fhir_model::Bundle;
 use haste_fhir_model::{AnyResourceType, FHIRRelease, Resource, terminology::IssueType};
-use haste_fhir_model::{Bundle, r4::generated::resources::OperationOutcome};
-use haste_fhir_operation_error::OperationOutcomeError;
+use haste_fhir_operation_error::{OperationOutcomeError, Outcome};
 use json_patch::Patch;
 use serde::de::DeserializeSeed;
 use std::{collections::HashMap, sync::Arc};
@@ -151,20 +151,29 @@ enum CallError {
     Fhir(OperationOutcomeError),
 }
 
-impl From<MCPError<serde_json::Value>> for CallError {
-    fn from(error: MCPError<serde_json::Value>) -> Self {
-        // An MCPError made from a FHIR error carries its OperationOutcome as
-        // `data`. Kept a FHIR error, it is reported like any other.
+impl CallError {
+    /// `error`, which a tool of a project of `release` returned. An MCPError
+    /// made from a FHIR error carries its `Outcome` as `data`. Kept a FHIR
+    /// error, it is reported like any other.
+    fn of(release: FHIRRelease, error: MCPError<serde_json::Value>) -> Self {
         if let Some(outcome) = error
             .error
             .data
             .as_ref()
             .and_then(serde_json::Value::as_str)
-            .and_then(|outcome| serde_json::from_str::<OperationOutcome>(outcome).ok())
+            .and_then(|outcome| release.parse_as::<Outcome>(outcome.as_bytes()).ok())
         {
-            return CallError::Fhir(OperationOutcomeError::new(None, outcome.issue));
+            return CallError::Fhir(OperationOutcomeError::new(None, outcome));
         }
 
+        CallError::Failed(error)
+    }
+}
+
+/// An MCPError the tool built itself, which carries no FHIR error. One a FHIR
+/// error made is read with [`CallError::of`].
+impl From<MCPError<serde_json::Value>> for CallError {
+    fn from(error: MCPError<serde_json::Value>) -> Self {
         CallError::Failed(error)
     }
 }
@@ -784,7 +793,9 @@ async fn call_tool<Client: FHIRClient<Arc<ServerCTX<Client>>, OperationOutcomeEr
         // Anything else is either a FHIR operation exposed as a tool -- built-in
         // or user-created -- or genuinely unknown.
         None if name.starts_with(OPERATION_TOOL_PREFIX) => {
-            let operations = discover_operations(ctx.clone()).await?;
+            let operations = discover_operations(ctx.clone())
+                .await
+                .map_err(|error| CallError::of(release, error))?;
 
             let Some(operation) = operations.iter().find(|o| o.tool_name == name) else {
                 return Err(CallError::UnknownTool(MCPError {
@@ -804,7 +815,8 @@ async fn call_tool<Client: FHIRClient<Arc<ServerCTX<Client>>, OperationOutcomeEr
                 request.params.arguments.clone(),
                 &request.id,
             )
-            .await?;
+            .await
+            .map_err(|error| CallError::of(release, error))?;
 
             let json_value = resource_to_json(&result)?;
             success_result(&json_value)
