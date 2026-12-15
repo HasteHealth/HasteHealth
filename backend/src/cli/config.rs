@@ -5,6 +5,7 @@
 //! Secret material (client secrets, cached OAuth tokens) is never stored here — see
 //! [`crate::cli::secrets`] — so this file is safe to inspect, back up, or share.
 
+use haste_fhir_model::FHIRRelease;
 use haste_fhir_model::terminology::IssueType;
 use haste_fhir_operation_error::OperationOutcomeError;
 use serde::{Deserialize, Serialize};
@@ -39,6 +40,11 @@ impl CliConfiguration {
         })
     }
 }
+
+/// The release a profile's endpoint serves: a profile holds the URL of its
+/// project's FHIR R4 API, `r4_url`. What the CLI reads and writes through a
+/// profile is of this release.
+pub(crate) const PROFILE_RELEASE: FHIRRelease = FHIRRelease::R4;
 
 /// A named connection to a FHIR server plus how the CLI should authenticate to it.
 #[derive(Serialize, Deserialize, Debug, Clone)]

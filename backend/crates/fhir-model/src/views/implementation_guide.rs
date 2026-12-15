@@ -12,6 +12,7 @@ pub trait ImplementationGuideView: Send + Sync {
     /// The package's name: `hl7.fhir.us.core`.
     fn package_id(&self) -> Option<&str>;
     fn version(&self) -> Option<&str>;
+    fn title(&self) -> Option<&str>;
     /// The reference of each resource `definition.resource` lists, as
     /// written: `StructureDefinition/us-core-patient`.
     fn resource_references(&self) -> Vec<&str>;
@@ -36,6 +37,10 @@ impl ImplementationGuideView for r4::ImplementationGuide {
 
     fn version(&self) -> Option<&str> {
         self.version.as_ref()?.value.as_deref()
+    }
+
+    fn title(&self) -> Option<&str> {
+        self.title.as_ref()?.value.as_deref()
     }
 
     fn resource_references(&self) -> Vec<&str> {
