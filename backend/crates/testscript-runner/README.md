@@ -1,6 +1,6 @@
 # haste-testscript-runner
 
-Runs FHIR `TestScript` resources against a FHIR server and produces a `TestReport`. It is the engine behind `haste-health testscript run`, which executes Haste Health's conformance suites (core resources, US Core, ONC (g)(10), access control, SQL on FHIR) in CI and feeds the conformance pages on the website. It is server-agnostic: anything reachable through a [`haste-fhir-client`](https://crates.io/crates/haste-fhir-client) HTTP client can be tested.
+Runs FHIR `TestScript` resources against a FHIR server and produces a `TestReport`. It is the engine behind `haste-health testscript run`, which executes Haste Health's conformance suites (core resources, US Core, ONC (g)(10), access control, SQL on FHIR) in CI and feeds the conformance pages on the website. It is server-agnostic: anything reachable through a [`haste-fhir-client`](https://crates.io/crates/haste-fhir-client) HTTP client can be tested. A TestScript and a TestReport are resources each FHIR release defines in its own way, so the runner is a release's: `haste_testscript_runner::r4` runs R4's.
 
 What a run covers:
 
@@ -28,7 +28,7 @@ use haste_fhir_client::http::{
     HttpRequestHeaders, WithRequestHeaders,
 };
 use haste_fhir_model::r4::generated::{resources::TestScript, terminology::ReportResultCodes};
-use haste_testscript_runner::{TestRunnerOptions, run};
+use haste_testscript_runner::r4::{TestRunnerOptions, run};
 
 // The per-request context carries the headers an operation's `requestHeader` asks for.
 #[derive(Clone, Debug, Default)]
@@ -75,7 +75,7 @@ assert_eq!(report.result, ReportResultCodes::pass());
 
 ## Generating TestScripts from examples
 
-`generate::generate_testscripts(paths)` turns each file of example resources (a resource or a `Bundle`) into a TestScript that creates them as fixtures, asserts the type of what was created and deletes them by tag in teardown. `haste-health generate test-scripts -i <examples> -o <directory>` writes them as JSON.
+`r4::generate::generate_testscripts(paths)` turns each file of example resources (a resource or a `Bundle`) into a TestScript that creates them as fixtures, asserts the type of what was created and deletes them by tag in teardown. `haste-health generate test-scripts -i <examples> -o <directory>` writes them as JSON.
 
 ## Command line
 
