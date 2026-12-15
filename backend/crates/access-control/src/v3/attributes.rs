@@ -37,7 +37,8 @@ use haste_fhir_client::{
 };
 use haste_fhir_model::{AnyResourceType, FHIRRelease, Resource, terminology::IssueType};
 use haste_fhir_model::{
-    r4::generated::resources::{AccessPolicyV3, AccessPolicyV3Attribute, Bundle, BundleEntry},
+    Bundle, BundleEntry,
+    r4::generated::resources::{AccessPolicyV3, AccessPolicyV3Attribute},
     terminology::{
         AccessPolicyAttributeOperationTypes, Accesspolicyv3attributescope, BoundCode,
         SearchEntryMode,
@@ -579,7 +580,7 @@ fn resources(bundle: Bundle, limits: Limits) -> Result<Vec<Resource>, OperationO
     }
     Ok(entries
         .into_iter()
-        .filter_map(|entry| entry.resource.map(|resource| Resource::R4(*resource)))
+        .filter_map(|entry| entry.resource.map(|resource| *resource))
         .collect())
 }
 

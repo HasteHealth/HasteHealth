@@ -29,11 +29,14 @@ use haste_fhir_client::request::{
     SearchResponse, UpdateRequest,
 };
 use haste_fhir_model::r4::generated::resources as r4;
-use haste_fhir_model::r4::generated::{
-    resources::{Binary, Bundle},
-    types::{Extension, ExtensionValueTypeChoice, FHIRString},
-};
 use haste_fhir_model::{AnyResourceType, Resource, terminology::IssueType};
+use haste_fhir_model::{
+    Bundle,
+    r4::generated::{
+        resources::Binary,
+        types::{Extension, ExtensionValueTypeChoice, FHIRString},
+    },
+};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_jwt::{ProjectId, TenantId};
 
@@ -230,19 +233,19 @@ fn response_resources_mut(
             None => Ok(Vec::new()),
         },
         FHIRResponse::Search(SearchResponse::Type(search)) => {
-            Ok(bundle_resources_mut(&mut search.bundle))
+            bundle_resources_mut(&mut search.bundle)
         }
         FHIRResponse::Search(SearchResponse::System(search)) => {
-            Ok(bundle_resources_mut(&mut search.bundle))
+            bundle_resources_mut(&mut search.bundle)
         }
         FHIRResponse::History(HistoryResponse::Instance(history)) => {
-            Ok(bundle_resources_mut(&mut history.bundle))
+            bundle_resources_mut(&mut history.bundle)
         }
         FHIRResponse::History(HistoryResponse::Type(history)) => {
-            Ok(bundle_resources_mut(&mut history.bundle))
+            bundle_resources_mut(&mut history.bundle)
         }
         FHIRResponse::History(HistoryResponse::System(history)) => {
-            Ok(bundle_resources_mut(&mut history.bundle))
+            bundle_resources_mut(&mut history.bundle)
         }
         // The entries of a batch or transaction went through a pipeline of
         // their own.
@@ -255,12 +258,20 @@ fn response_resources_mut(
     }
 }
 
-fn bundle_resources_mut(bundle: &mut Bundle) -> Vec<&mut r4::Resource> {
+/// The resources of `bundle`'s entries, as R4's.
+///
+/// # Errors
+///
+/// A Binary of another release; see [`r4_resource_mut`].
+fn bundle_resources_mut(
+    bundle: &mut Bundle,
+) -> Result<Vec<&mut r4::Resource>, OperationOutcomeError> {
     bundle
         .entry
         .iter_mut()
         .flatten()
         .filter_map(|entry| entry.resource.as_deref_mut())
+        .filter_map(|resource| r4_resource_mut(resource).transpose())
         .collect()
 }
 

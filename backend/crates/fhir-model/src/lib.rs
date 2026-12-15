@@ -15,6 +15,7 @@
 //! under [`types`], and what it reads of a resource every release defines,
 //! such as a `SearchParameter`, is a view under [`views`].
 
+mod bundle;
 pub mod conversion;
 pub mod datetime;
 pub mod r4;
@@ -22,6 +23,7 @@ mod release;
 pub mod shared;
 pub mod views;
 
+pub use bundle::{Bundle, BundleEntry, BundleEntryResponse, BundleLink, BundleSignature};
 pub use release::Resource;
 pub use shared::generated::FHIRRelease;
 pub use shared::generated::resources::{AnyResourceType, ResourceTypeError};

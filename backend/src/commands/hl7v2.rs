@@ -477,8 +477,10 @@ where
     // should send it again.
     let stored = match resource {
         r4::Resource::Bundle(bundle) => match &bundle.type_ {
-            t if t == &BundleType::transaction() => fhir_client.transaction((), bundle).await,
-            t if t == &BundleType::batch() => fhir_client.batch((), bundle).await,
+            t if t == &BundleType::transaction() => {
+                fhir_client.transaction((), bundle.into()).await
+            }
+            t if t == &BundleType::batch() => fhir_client.batch((), bundle.into()).await,
             other => {
                 return MessageOutcome::rejected(format!(
                     "A converted Bundle must be a transaction or a batch, got {:?}",

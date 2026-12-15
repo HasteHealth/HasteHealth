@@ -29,10 +29,11 @@ use haste_fhir_generated_ops::generated::{
 use haste_fhir_model::r4::generated::resources as r4;
 use haste_fhir_model::{AnyResourceType, FHIRRelease, Resource, terminology::IssueType};
 use haste_fhir_model::{
+    Bundle, BundleEntry,
     r4::generated::{
         resources::{
-            Bundle, BundleEntry, BundleEntryRequest, ImplementationGuide,
-            ImplementationGuideDefinition, ImplementationGuideDefinitionResource,
+            BundleEntryRequest, ImplementationGuide, ImplementationGuideDefinition,
+            ImplementationGuideDefinitionResource,
             ImplementationGuideDefinitionResourceExampleTypeChoice, ImplementationGuideDependsOn,
             OperationOutcome, OperationOutcomeIssue,
         },
@@ -217,7 +218,7 @@ fn tag(resource: &mut Resource, manifest: &Manifest) -> Result<(), OperationOutc
 
 fn entry(method: BoundCode<HttpVerb>, key: &Key, resource: Option<r4::Resource>) -> BundleEntry {
     BundleEntry {
-        resource: resource.map(Box::new),
+        resource: resource.map(|resource| Box::new(resource.into())),
         request: Some(BundleEntryRequest {
             method,
             url: Box::new(format!("{}/{}", key.0.as_ref(), key.1).into()),
@@ -1134,6 +1135,7 @@ async fn write_examples<B: Backend>(
             .response
             .as_ref()
             .and_then(|response| response.outcome.as_deref())
+            .and_then(Resource::as_r4)
         else {
             continue;
         };

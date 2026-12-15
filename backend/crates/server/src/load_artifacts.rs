@@ -10,10 +10,10 @@ use haste_fhir_client::{
 use haste_fhir_model::r4::generated::resources as r4;
 use haste_fhir_model::{AnyResourceType, Resource, terminology::IssueType};
 use haste_fhir_model::{
+    Bundle, BundleEntry,
     r4::generated::{
         resources::{
-            Bundle, BundleEntry, BundleEntryRequest, OperationDefinition, SearchParameter,
-            StructureDefinition,
+            BundleEntryRequest, OperationDefinition, SearchParameter, StructureDefinition,
         },
         types::{Coding, FHIRCode, FHIRUri, Meta},
     },
@@ -189,7 +189,7 @@ async fn _load_artifacts<Client: FHIRClient<Arc<ServerCTX<Client>>, OperationOut
                 entry_meta.push((resource_type, id.clone(), sha_hash.clone()));
 
                 artifact_transaction_bundle_entries.push(BundleEntry {
-                    resource: Some(Box::new(resource.clone())),
+                    resource: Some(Box::new(resource.clone().into())),
                     request: Some(BundleEntryRequest {
                         method: HttpVerb::put(),
                         url: Box::new(
@@ -226,7 +226,12 @@ async fn _load_artifacts<Client: FHIRClient<Arc<ServerCTX<Client>>, OperationOut
     for ((resource_type, id, sha_hash), entry) in
         entry_meta.iter().zip(batch_response.entry.iter().flatten())
     {
-        match entry.response.as_ref().and_then(|r| r.outcome.as_deref()) {
+        match entry
+            .response
+            .as_ref()
+            .and_then(|r| r.outcome.as_deref())
+            .and_then(Resource::as_r4)
+        {
             Some(r4::Resource::OperationOutcome(outcome)) if !outcome.issue.is_empty() => {
                 let issue = &outcome.issue[0];
                 let diagnostic = issue
@@ -404,8 +409,8 @@ pub async fn get_all_operation_definitions<
         .unwrap_or_default()
         .into_iter()
         .filter_map(|e| e.resource)
-        .filter_map(|r| match *r {
-            r4::Resource::OperationDefinition(operation) => Some(operation),
+        .filter_map(|r| match r.into_r4() {
+            Ok(r4::Resource::OperationDefinition(operation)) => Some(operation),
             _ => None,
         })
         .collect();

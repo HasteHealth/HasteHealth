@@ -23,10 +23,11 @@ use haste_fhir_client::{
 };
 use haste_fhir_generated_ops::generated::PatientEverything;
 use haste_fhir_model::r4::generated::resources as r4;
-use haste_fhir_model::{AnyResourceType, FHIRRelease, terminology::IssueType};
+use haste_fhir_model::{AnyResourceType, FHIRRelease, Resource, terminology::IssueType};
 use haste_fhir_model::{
+    Bundle, BundleEntry,
     r4::generated::{
-        resources::{Bundle, BundleEntry, CompartmentDefinition, CompartmentDefinitionResource},
+        resources::{CompartmentDefinition, CompartmentDefinitionResource},
         types::FHIRUnsignedInt,
     },
     terminology::{BundleType, CompartmentType},
@@ -81,7 +82,23 @@ pub fn patient_everything<B: Backend>()
                         everything(client.as_ref(), context.ctx.clone(), patient_id, &input)
                             .await?;
 
-                    Ok(PatientEverything::Output { return_: bundle })
+                    // The operation answers with R4's Bundle until operations
+                    // are generated for each release.
+                    match context
+                        .ctx
+                        .fhir_version
+                        .release()
+                        .bundle(bundle)
+                        .map(Resource::into_r4)
+                    {
+                        Some(Ok(r4::Resource::Bundle(return_))) => {
+                            Ok(PatientEverything::Output { return_ })
+                        }
+                        _ => Err(OperationOutcomeError::error(
+                            IssueType::not_supported(),
+                            "$everything answers with an R4 Bundle.".to_string(),
+                        )),
+                    }
                 })
             },
         ),
@@ -139,11 +156,7 @@ async fn everything<Client: FHIRClient<Arc<ServerCTX<Client>>, OperationOutcomeE
             Some(patient) => rows::reaches(ctx.fhir_version.release(), &ctx.rows, patient).await,
             None => false,
         };
-        // The bundle is R4's, so a Patient of another release is not found either.
-        if let Some(patient) = patient
-            .filter(|_| reached)
-            .and_then(|patient| patient.into_r4().ok())
-        {
+        if let Some(patient) = patient.filter(|_| reached) {
             push_entry(&mut entries, &mut seen, Box::new(patient));
         } else {
             return Err(OperationOutcomeError::error(
@@ -230,7 +243,7 @@ fn is_forbidden(error: &OperationOutcomeError) -> bool {
 fn push_entry(
     entries: &mut Vec<BundleEntry>,
     seen: &mut HashSet<(String, String)>,
-    resource: Box<r4::Resource>,
+    resource: Box<Resource>,
 ) {
     let Some(key) = resource_key(&resource) else {
         return;
@@ -243,7 +256,7 @@ fn push_entry(
     }
 }
 
-fn resource_key(resource: &r4::Resource) -> Option<(String, String)> {
+fn resource_key(resource: &Resource) -> Option<(String, String)> {
     let id = resource.id().clone()?;
     Some((resource.resource_type().as_ref().to_string(), id))
 }

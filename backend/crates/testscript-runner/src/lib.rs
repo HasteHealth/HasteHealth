@@ -647,7 +647,7 @@ fn transaction_request(
             }
 
             Ok(FHIRRequest::Transaction(FHIRTransactionRequest {
-                resource: bundle,
+                resource: bundle.into(),
             }))
         }
         _ => Err(TestScriptError::ExecutionError(format!(
@@ -673,7 +673,9 @@ fn batch_request(
                 )));
             }
 
-            Ok(FHIRRequest::Batch(FHIRBatchRequest { resource: bundle }))
+            Ok(FHIRRequest::Batch(FHIRBatchRequest {
+                resource: bundle.into(),
+            }))
         }
         _ => Err(TestScriptError::ExecutionError(format!(
             "Fixture '{source_id}' is not a batch Bundle resource."
@@ -2560,10 +2562,7 @@ pub async fn run<CTX: Clone + WithRequestHeaders, Client: FHIRHttpExchange<CTX>>
 mod tests {
     use super::*;
     use haste_fhir_client::request::{FHIRCreateResponse, FHIRDeleteInstanceResponse};
-    use haste_fhir_model::{
-        r4::generated::resources::{Bundle, BundleEntry},
-        terminology::BundleType,
-    };
+    use haste_fhir_model::{Bundle, BundleEntry, terminology::BundleType};
 
     fn patient(id: &str, version_id: &str) -> r4::Resource {
         serde_json::from_value(serde_json::json!({
@@ -2663,7 +2662,7 @@ mod tests {
     #[test]
     fn a_bundle_records_its_last_written_entry() {
         let entry = |resource: Option<r4::Resource>| BundleEntry {
-            resource: resource.map(Box::new),
+            resource: resource.map(|resource| Box::new(resource.into())),
             ..Default::default()
         };
         let response = FHIRResponse::Batch(FHIRBatchResponse {

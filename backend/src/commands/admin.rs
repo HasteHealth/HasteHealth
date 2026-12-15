@@ -4,13 +4,14 @@ use figment::{
     providers::{Env, Format, Toml},
 };
 use haste_fhir_client::FHIRClient;
+use haste_fhir_model::Resource;
 use haste_fhir_model::r4::generated::resources as r4;
 use haste_fhir_model::terminology::IssueType;
 use haste_fhir_model::{
+    Bundle, BundleEntry,
     r4::generated::{
         resources::{
-            AccessPolicyV2, AccessPolicyV2Assignment, Bundle, BundleEntry, BundleEntryRequest,
-            ClientApplication,
+            AccessPolicyV2, AccessPolicyV2Assignment, BundleEntryRequest, ClientApplication,
         },
         types::{FHIRString, FHIRUri, Reference},
     },
@@ -516,14 +517,16 @@ pub(crate) async fn run(command: &AdminCommands) -> Result<(), OperationOutcomeE
                             }),
                             ..Default::default()
                         }),
-                        resource: Some(Box::new(r4::Resource::AccessPolicyV2(AccessPolicyV2 {
-                            name: Box::new(FHIRString {
-                                value: Some("ADMIN".to_string()),
+                        resource: Some(Box::new(Resource::from(r4::Resource::AccessPolicyV2(
+                            AccessPolicyV2 {
+                                name: Box::new(FHIRString {
+                                    value: Some("ADMIN".to_string()),
+                                    ..Default::default()
+                                }),
+                                engine: AccessPolicyv2Engine::full_access(),
                                 ..Default::default()
-                            }),
-                            engine: AccessPolicyv2Engine::full_access(),
-                            ..Default::default()
-                        }))),
+                            },
+                        )))),
                         ..Default::default()
                     });
                     entries.push(BundleEntry {
@@ -535,8 +538,8 @@ pub(crate) async fn run(command: &AdminCommands) -> Result<(), OperationOutcomeE
                             }),
                             ..Default::default()
                         }),
-                        resource: Some(Box::new(r4::Resource::AccessPolicyV2Assignment(
-                            AccessPolicyV2Assignment {
+                        resource: Some(Box::new(Resource::from(
+                            r4::Resource::AccessPolicyV2Assignment(AccessPolicyV2Assignment {
                                 accessPolicy: Box::new(Reference {
                                     reference: Some(Box::new(FHIRString {
                                         value: Some("access-policy".to_string()),
@@ -552,7 +555,7 @@ pub(crate) async fn run(command: &AdminCommands) -> Result<(), OperationOutcomeE
                                     ..Default::default()
                                 }),
                                 ..Default::default()
-                            },
+                            }),
                         ))),
                         ..Default::default()
                     });
@@ -571,7 +574,9 @@ pub(crate) async fn run(command: &AdminCommands) -> Result<(), OperationOutcomeE
                         }),
                         ..Default::default()
                     }),
-                    resource: Some(Box::new(r4::Resource::ClientApplication(client_app))),
+                    resource: Some(Box::new(Resource::from(r4::Resource::ClientApplication(
+                        client_app,
+                    )))),
                     ..Default::default()
                 });
 

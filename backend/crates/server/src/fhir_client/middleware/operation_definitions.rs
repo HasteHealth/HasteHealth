@@ -24,7 +24,8 @@ use haste_fhir_client::url::{Parameter, ParsedParameter, ParsedParameters};
 use haste_fhir_model::r4::generated::resources as r4;
 use haste_fhir_model::{AnyResourceType, Resource, terminology::IssueType};
 use haste_fhir_model::{
-    r4::generated::resources::{BundleEntry, BundleEntrySearch, OperationDefinition},
+    BundleEntry,
+    r4::generated::resources::{BundleEntrySearch, OperationDefinition},
     terminology::SearchEntryMode,
 };
 use haste_fhir_operation_error::OperationOutcomeError;

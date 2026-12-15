@@ -2,7 +2,7 @@ use crate::{cli::state::CliState, utilities};
 use clap::Subcommand;
 use clap_complete::engine::{ArgValueCandidates, CompletionCandidate};
 use haste_fhir_client::{FHIRClient, url::ParsedParameters};
-use haste_fhir_model::r4::generated::resources::Bundle;
+use haste_fhir_model::r4::generated::resources as r4;
 use haste_fhir_model::{AnyResourceType, Resource, terminology::IssueType};
 use haste_fhir_operation_error::OperationOutcomeError;
 use std::sync::Arc;
@@ -361,7 +361,11 @@ pub(crate) async fn run(
             output,
             parallel,
         } => {
-            let bundle = derive_resource_data_arg_file_arg_or_stdin::<Bundle>(data, file).await?;
+            // The CLI's endpoint is its profile's `r4_url`.
+            let bundle: haste_fhir_model::Bundle =
+                derive_resource_data_arg_file_arg_or_stdin::<r4::Bundle>(data, file)
+                    .await?
+                    .into();
 
             let parallel = parallel.unwrap_or(1);
 
@@ -408,7 +412,11 @@ pub(crate) async fn run(
             Ok(())
         }
         ApiCommands::Batch { data, file, output } => {
-            let bundle = derive_resource_data_arg_file_arg_or_stdin::<Bundle>(data, file).await?;
+            // The CLI's endpoint is its profile's `r4_url`.
+            let bundle: haste_fhir_model::Bundle =
+                derive_resource_data_arg_file_arg_or_stdin::<r4::Bundle>(data, file)
+                    .await?
+                    .into();
 
             let result = fhir_client.batch((), bundle).await?;
 

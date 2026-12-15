@@ -3,12 +3,14 @@ use futures::future::{BoxFuture, try_join};
 use haste_fhir_client::{FHIRClient, url::ParsedParameters};
 use haste_fhir_generated_ops::generated::ViewDefinitionRun;
 use haste_fhir_model::r4::generated::resources as r4;
-use haste_fhir_model::{AnyResourceType, FHIRRelease, Resource, terminology::IssueType};
+use haste_fhir_model::{
+    AnyResourceType, BundleEntry, FHIRRelease, Resource, terminology::IssueType,
+};
 use haste_fhir_model::{
     r4::{
         datetime::Instant,
         generated::{
-            resources::{Binary, BundleEntry, ViewDefinition, ViewDefinitionSelect},
+            resources::{Binary, ViewDefinition, ViewDefinitionSelect},
             types::{FHIRBase64Binary, FHIRBoolean, FHIRCode, FHIRInstant, FHIRString, Reference},
         },
     },
@@ -582,7 +584,7 @@ async fn rows_from_compartments<
                     .entry
                     .into_iter()
                     .flatten()
-                    .filter_map(|entry| entry.resource.map(|resource| *resource))
+                    .filter_map(|entry| r4_resource(entry.resource))
                     .collect();
                 let last_page = resources.len() < PAGE_SIZE;
 
@@ -667,6 +669,12 @@ fn view_resource_type(
     })
 }
 
+/// A search or history entry's resource, as the R4 resource a view reads. The entries are the
+/// project's, and a view reads R4's resources until it reads any release's.
+fn r4_resource(resource: Option<Box<Resource>>) -> Option<r4::Resource> {
+    resource.and_then(|resource| resource.into_r4().ok())
+}
+
 /// The current version of each resource in a page of history, newest first as the history is.
 /// `seen` carries the ids of earlier pages: a view has one row set per resource, so earlier
 /// versions are dropped. A resource whose latest entry is a delete is left out, as is one not
@@ -679,7 +687,7 @@ fn current_versions(
     entries
         .into_iter()
         .filter_map(|entry| {
-            let resource = entry.resource?;
+            let resource = r4_resource(entry.resource)?;
             if !seen.insert(resource.id().clone()) {
                 return None;
             }
@@ -688,7 +696,7 @@ fn current_versions(
                 .request
                 .is_some_and(|request| request.method == HttpVerb::delete());
 
-            (!deleted && changed_after(&resource, since)).then_some(*resource)
+            (!deleted && changed_after(&resource, since)).then_some(resource)
         })
         .collect()
 }

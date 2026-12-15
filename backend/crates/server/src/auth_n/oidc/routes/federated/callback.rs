@@ -8,10 +8,10 @@ use haste_fhir_client::FHIRClient;
 use haste_fhir_model::r4::generated::resources as r4;
 use haste_fhir_model::{AnyResourceType, Resource, terminology::IssueType};
 use haste_fhir_model::{
+    Bundle, BundleEntry,
     r4::generated::{
         resources::{
-            AccessPolicyV2Assignment, Bundle, BundleEntry, BundleEntryRequest, IdentityProvider,
-            Membership, User,
+            AccessPolicyV2Assignment, BundleEntryRequest, IdentityProvider, Membership, User,
         },
         types::{FHIRBoolean, FHIRString, FHIRUri, HumanName, Reference},
     },
@@ -373,16 +373,16 @@ async fn create_user_if_not_exists<
     let user_resource = entries
         .next()
         .and_then(|entry| entry.resource)
-        .and_then(|resource| match *resource {
-            r4::Resource::User(user) => Some(user),
+        .and_then(|resource| match resource.into_r4() {
+            Ok(r4::Resource::User(user)) => Some(user),
             _ => None,
         });
 
     let has_membership = entries
         .next()
         .and_then(|entry| entry.resource)
-        .and_then(|resource| match *resource {
-            r4::Resource::Bundle(bundle) => bundle
+        .and_then(|resource| match resource.into_r4() {
+            Ok(r4::Resource::Bundle(bundle)) => bundle
                 .entry
                 .and_then(|entries| entries.into_iter().next())
                 .and_then(|entry| entry.resource),

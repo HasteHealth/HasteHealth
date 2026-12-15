@@ -231,7 +231,9 @@ pub(crate) async fn run(
                 )
                 .await?;
             for entry in bundle.entry.unwrap_or_default() {
-                if let Some(r4::Resource::ImplementationGuide(guide)) = entry.resource.as_deref() {
+                if let Some(r4::Resource::ImplementationGuide(guide)) =
+                    entry.resource.as_deref().and_then(Resource::as_r4)
+                {
                     let title = guide
                         .title
                         .as_deref()

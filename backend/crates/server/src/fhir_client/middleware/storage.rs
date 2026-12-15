@@ -29,14 +29,15 @@ use haste_fhir_client::{
     },
     url::{ParsedParameter, ParsedParameters},
 };
-use haste_fhir_model::{Resource, terminology::IssueType};
 use haste_fhir_model::{
+    Bundle, BundleEntry,
     r4::generated::{
-        resources::{Bundle, BundleEntry, BundleEntryRequest, BundleEntrySearch},
+        resources::{BundleEntryRequest, BundleEntrySearch},
         types::{FHIRUnsignedInt, FHIRUri},
     },
     terminology::{BoundCode, BundleType, HttpVerb, SearchEntryMode},
 };
+use haste_fhir_model::{Resource, terminology::IssueType};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_search::{SearchEngine, SearchEntry, SearchOptions};
 use haste_jwt::{
@@ -285,16 +286,7 @@ pub fn to_bundle_entry(
         })
     });
 
-    entry.resource = Some(Box::new(resource.into_r4().map_err(|resource| {
-        OperationOutcomeError::error(
-            IssueType::not_supported(),
-            format!(
-                "A {} of FHIR {} cannot be returned in this bundle.",
-                resource.resource_type().as_ref(),
-                resource.release().name()
-            ),
-        )
-    })?));
+    entry.resource = Some(Box::new(resource));
 
     Ok(entry)
 }

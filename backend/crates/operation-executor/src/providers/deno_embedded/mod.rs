@@ -11,7 +11,8 @@ use deno_core::{
 use deno_core::error::AnyError;
 use haste_fhir_client::FHIRClient;
 use haste_fhir_client::url::ParsedParameters;
-use haste_fhir_model::r4::generated::resources::{Bundle, Parameters};
+use haste_fhir_model::Bundle;
+use haste_fhir_model::r4::generated::resources::Parameters;
 use haste_fhir_model::{AnyResourceType, FHIRRelease, Resource};
 use haste_fhir_operation_error::OperationOutcomeError;
 use json_patch::Patch;
@@ -426,6 +427,14 @@ fn parse_body<T: serde::de::DeserializeOwned>(
 ) -> Result<T, JsErrorBox> {
     serde_json::from_value(value)
         .map_err(|error| JsErrorBox::type_error(format!("Invalid {what}: {error}")))
+}
+
+/// Reads a Bundle a script hands over: its resources are the project's
+/// release.
+fn parse_bundle(release: FHIRRelease, value: serde_json::Value) -> Result<Bundle, JsErrorBox> {
+    release
+        .parse_value_as(value)
+        .map_err(|error| JsErrorBox::type_error(format!("Invalid bundle: {error}")))
 }
 
 /// Reads a resource a script hands over as the project's release.
@@ -889,9 +898,9 @@ pub async fn fhir_transaction<
     state: Rc<RefCell<OpState>>,
     #[serde] bundle: serde_json::Value,
 ) -> Result<serde_json::Value, JsErrorBox> {
-    let bundle: Bundle = parse_body(bundle, "bundle")?;
     let app_state = runtime_state::<CTX, Client>(&state);
     let app_state = app_state.lock().await;
+    let bundle = parse_bundle(app_state.release, bundle)?;
 
     let result = app_state
         .fhir_client
@@ -911,9 +920,9 @@ pub async fn fhir_batch<
     state: Rc<RefCell<OpState>>,
     #[serde] bundle: serde_json::Value,
 ) -> Result<serde_json::Value, JsErrorBox> {
-    let bundle: Bundle = parse_body(bundle, "bundle")?;
     let app_state = runtime_state::<CTX, Client>(&state);
     let app_state = app_state.lock().await;
+    let bundle = parse_bundle(app_state.release, bundle)?;
 
     let result = app_state
         .fhir_client
@@ -1105,7 +1114,7 @@ pub(crate) mod tests {
     use deno_core::serde_json::json;
     use haste_fhir_client::request::{FHIRRequest, FHIRResponse};
     use haste_fhir_client::url::ParsedParameters;
-    use haste_fhir_model::r4::generated::resources::{Bundle, CapabilityStatement, Parameters};
+    use haste_fhir_model::r4::generated::resources::{CapabilityStatement, Parameters};
     use haste_fhir_model::{Resource, terminology::IssueType};
     use json_patch::Patch;
     use std::time::Instant;
