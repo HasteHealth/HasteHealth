@@ -399,6 +399,8 @@ struct Run<'v> {
     variables: Arc<HashMap<String, &'v dyn MetaValue>>,
     view_definition: &'v ViewDefinition,
     where_clauses: Vec<&'v str>,
+    /// The project's release, which the view's type is of.
+    release: FHIRRelease,
     resource_type: AnyResourceType,
     /// The caller's `_limit`.
     limit: Option<usize>,
@@ -572,7 +574,7 @@ async fn rows_from_compartments<
     let mut seen = HashSet::new();
     let mut read = 0;
 
-    for parameter in compartment::patient_search_parameters(run.resource_type)? {
+    for parameter in compartment::patient_search_parameters(run.release, run.resource_type)? {
         for patients in patients.chunks(PATIENTS_PER_SEARCH) {
             let mut offset = 0;
 
@@ -1259,6 +1261,7 @@ async fn process_view_definition<
             .flatten()
             .filter_map(|w| w.path.value.as_deref())
             .collect(),
+        release,
         resource_type: view_resource_type(release, view_definition)?,
         limit: requested_limit(input),
         limits,

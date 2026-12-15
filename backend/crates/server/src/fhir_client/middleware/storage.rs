@@ -319,10 +319,9 @@ fn search_options<B: Backend>(
         SearchRequest::Type(search) => Some(&search.resource_type),
         SearchRequest::System(_) => None,
     };
-    let compartment = ctx
-        .compartment
-        .as_deref()
-        .and_then(|patient_id| patient_scope::search_filter(patient_id, resource_type));
+    let compartment = ctx.compartment.as_deref().and_then(|patient_id| {
+        patient_scope::search_filter(ctx.fhir_version.release(), patient_id, resource_type)
+    });
     let granular = resource_type.and_then(|resource_type| {
         granular_scope::search_filter(
             &ctx.user.claims.scope,

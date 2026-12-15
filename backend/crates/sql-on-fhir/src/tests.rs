@@ -110,6 +110,7 @@ async fn run(
         variables: Arc::new(build_hashmap_fp_variables(view)),
         view_definition: view,
         where_clauses: Vec::new(),
+        release: FHIRRelease::R4,
         resource_type: view_resource_type(FHIRRelease::R4, view).unwrap(),
         limit,
         limits,

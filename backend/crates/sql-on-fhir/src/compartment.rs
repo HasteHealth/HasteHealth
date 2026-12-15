@@ -1,35 +1,39 @@
-use haste_artifacts::ARTIFACT_RESOURCES;
-use haste_fhir_model::r4::generated::resources as r4;
-use haste_fhir_model::{AnyResourceType, terminology::IssueType};
 use haste_fhir_model::{
-    r4::generated::resources::CompartmentDefinition, terminology::CompartmentType,
+    AnyResourceType, FHIRRelease, PerRelease, Resource, terminology::IssueType,
+    views::CompartmentDefinitionView,
 };
 use haste_fhir_operation_error::OperationOutcomeError;
-use std::sync::LazyLock;
 
-static PATIENT_COMPARTMENT: LazyLock<Option<&CompartmentDefinition>> = LazyLock::new(|| {
-    ARTIFACT_RESOURCES.iter().find_map(|r| match r {
-        r4::Resource::CompartmentDefinition(c) if c.code == CompartmentType::patient() => Some(c),
-        _ => None,
+static PATIENT_COMPARTMENT: PerRelease<Option<&'static dyn CompartmentDefinitionView>> =
+    PerRelease::new();
+
+/// The Patient compartment of `release`, from HL7's `CompartmentDefinition`.
+fn patient_compartment(release: FHIRRelease) -> Option<&'static dyn CompartmentDefinitionView> {
+    *PATIENT_COMPARTMENT.get_or_init(release, || {
+        haste_artifacts::resources(release)
+            .iter()
+            .filter_map(Resource::as_compartment_definition)
+            .find(|compartment| compartment.code() == Some(AnyResourceType::Patient.as_ref()))
     })
-});
+}
 
 /// The search parameters that link a resource of `resource_type` to a patient, from the
 /// Patient compartment. A Patient is found by its own `_id`. A type outside the compartment
 /// can't be limited to patients, so it is refused.
 pub(crate) fn patient_search_parameters(
+    release: FHIRRelease,
     resource_type: AnyResourceType,
 ) -> Result<Vec<String>, OperationOutcomeError> {
     if resource_type == AnyResourceType::Patient {
         return Ok(vec!["_id".to_string()]);
     }
 
-    let parameters: Vec<String> = PATIENT_COMPARTMENT
-        .iter()
-        .flat_map(|compartment| compartment.resource.iter().flatten())
-        .filter(|entry| entry.code.as_str() == Some(resource_type.as_ref()))
-        .flat_map(|entry| entry.param.iter().flatten())
-        .filter_map(|param| param.value.clone())
+    let parameters: Vec<String> = patient_compartment(release)
+        .into_iter()
+        .flat_map(|compartment| compartment.members())
+        .filter(|(member, _)| *member == resource_type.as_ref())
+        .flat_map(|(_, parameters)| parameters)
+        .map(str::to_string)
         .collect();
 
     if parameters.is_empty() {

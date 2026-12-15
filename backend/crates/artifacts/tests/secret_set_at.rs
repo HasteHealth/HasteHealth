@@ -2,11 +2,9 @@
 //! `data-absent-reason` of `masked`, when the server holds a secret for it and
 //! does not return it.
 
-use haste_artifacts::ARTIFACT_RESOURCES;
 use haste_fhir_client::canonical_resolver::CanonicalResolver;
-use haste_fhir_model::r4::generated::resources as r4;
-use haste_fhir_model::r4::generated::types::Extension;
-use haste_fhir_model::{AnyResourceType, Resource};
+use haste_fhir_model::types::Extension;
+use haste_fhir_model::{AnyResourceType, FHIRRelease, Resource};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_profiling::{FHIRProfileArguments, validate_profile_by_url};
 use serde_json::{Value, json};
@@ -16,9 +14,9 @@ const SECRET_SET_AT: &str = "https://haste.health/fhir/StructureDefinition/secre
 
 /// The embedded `StructureDefinition`s, as JSON.
 fn structure_definitions() -> impl Iterator<Item = Value> {
-    ARTIFACT_RESOURCES
+    haste_artifacts::resources(FHIRRelease::R4)
         .iter()
-        .filter(|resource| matches!(resource, r4::Resource::StructureDefinition(_)))
+        .filter(|resource| resource.as_structure_definition().is_some())
         .map(|resource| serde_json::to_value(resource).unwrap())
 }
 
@@ -31,16 +29,15 @@ impl CanonicalResolver for Embedded {
         _resource_type: AnyResourceType,
         canonical_url: &str,
     ) -> impl Future<Output = Result<Option<Arc<Resource>>, OperationOutcomeError>> + Send {
-        let found = ARTIFACT_RESOURCES
+        let found = haste_artifacts::resources(FHIRRelease::R4)
             .iter()
-            .find(|resource| match resource {
-                r4::Resource::StructureDefinition(definition) => {
-                    definition.url.value.as_deref() == Some(canonical_url)
-                }
-                _ => false,
+            .find(|resource| {
+                resource
+                    .as_structure_definition()
+                    .is_some_and(|definition| definition.url() == Some(canonical_url))
             })
             .cloned()
-            .map(|resource| Arc::new(Resource::R4(resource)));
+            .map(Arc::new);
         std::future::ready(Ok(found))
     }
 }

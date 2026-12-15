@@ -2,7 +2,6 @@ use std::{collections::HashSet, sync::Arc};
 
 use crate::{config::ServerConfig, fhir_client::ServerCTX, services::create_services};
 use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
-use haste_artifacts::ARTIFACT_RESOURCES;
 use haste_fhir_client::{
     FHIRClient,
     request::{FHIRSearchTypeRequest, SearchRequest},
@@ -11,21 +10,19 @@ use haste_fhir_model::r4::generated::resources as r4;
 use haste_fhir_model::{AnyResourceType, Resource, terminology::IssueType};
 use haste_fhir_model::{
     Bundle, BundleEntry,
-    r4::generated::{
-        resources::{
-            BundleEntryRequest, OperationDefinition, SearchParameter, StructureDefinition,
-        },
-        types::{Coding, FHIRCode, FHIRUri, Meta},
-    },
+    r4::generated::resources::{OperationDefinition, SearchParameter, StructureDefinition},
+    shared::generated::resources::BundleEntryRequest,
     terminology::{BundleType, HttpVerb},
+    types::{Coding, FHIRCode, FHIRUri, Meta},
 };
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_search::{MAX_COUNT, SearchEngine, SearchOptions};
 use haste_jwt::{ProjectId, TenantId};
+use haste_reflect::MetaValue;
 use haste_repository::{Repository, fhir::CachePolicy, types::SupportedFHIRVersions};
 use sha1::{Digest, Sha1};
 
-fn generate_sha256_hash(value: &r4::Resource) -> String {
+fn generate_sha256_hash(value: &Resource) -> String {
     let json = serde_json::to_string(value).expect("failed to serialize value.");
     let mut sha_hasher = Sha1::new();
     sha_hasher.update(json.as_bytes());
@@ -36,7 +33,16 @@ fn generate_sha256_hash(value: &r4::Resource) -> String {
 
 static HASH_TAG_SYSTEM: &str = "https://haste.health/fhir/CodeSystem/hash";
 
-fn _add_hash_tag(meta: &mut Option<Box<Meta>>, sha_hash: String) {
+/// Tags `resource`, of any release, with the hash of what it was loaded from.
+fn add_hash_tag(resource: &mut Resource, sha_hash: String) {
+    let Some(meta) = resource.get_field_mut("meta") else {
+        return;
+    };
+    let meta: &mut dyn std::any::Any = meta;
+    let Some(meta) = meta.downcast_mut::<Option<Box<Meta>>>() else {
+        return;
+    };
+
     let hash_tag = Coding {
         system: Some(Box::new(FHIRUri {
             value: Some(HASH_TAG_SYSTEM.to_string()),
@@ -49,61 +55,10 @@ fn _add_hash_tag(meta: &mut Option<Box<Meta>>, sha_hash: String) {
         ..Default::default()
     };
 
-    let meta = if let Some(meta) = meta {
-        meta
-    } else {
-        *meta = Some(Box::new(Meta::default()));
-        meta.as_mut().unwrap()
-    };
-
-    match &mut meta.tag {
-        Some(tags) => tags.push(hash_tag),
-        None => meta.tag = Some(vec![hash_tag]),
-    }
-}
-
-fn add_hash_tag(resource: &mut r4::Resource, sha_hash: String) {
-    match resource {
-        r4::Resource::StructureDefinition(structure_definition) => {
-            _add_hash_tag(&mut structure_definition.meta, sha_hash)
-        }
-        r4::Resource::CodeSystem(code_system) => _add_hash_tag(&mut code_system.meta, sha_hash),
-        r4::Resource::ValueSet(value_set) => _add_hash_tag(&mut value_set.meta, sha_hash),
-        r4::Resource::SearchParameter(search_parameter) => {
-            _add_hash_tag(&mut search_parameter.meta, sha_hash)
-        }
-        _ => {}
-    }
-}
-
-fn get_id(resource: &r4::Resource) -> String {
-    match resource {
-        r4::Resource::StructureDefinition(structure_definition) => {
-            structure_definition.id.clone().unwrap_or_default()
-        }
-        r4::Resource::CodeSystem(code_system) => code_system.id.clone().unwrap_or_default(),
-        r4::Resource::ValueSet(value_set) => value_set.id.clone().unwrap_or_default(),
-        r4::Resource::SearchParameter(search_parameter) => {
-            search_parameter.id.clone().unwrap_or_default()
-        }
-        _ => todo!(
-            "Unsupported resource type '{}'",
-            resource.resource_type().as_ref()
-        ),
-    }
-}
-
-pub fn get_resource_type(resource: &r4::Resource) -> AnyResourceType {
-    match resource {
-        r4::Resource::StructureDefinition(_) => AnyResourceType::StructureDefinition,
-        r4::Resource::CodeSystem(_) => AnyResourceType::CodeSystem,
-        r4::Resource::ValueSet(_) => AnyResourceType::ValueSet,
-        r4::Resource::SearchParameter(_) => AnyResourceType::SearchParameter,
-        _ => todo!(
-            "Unsupported resource type '{}'",
-            resource.resource_type().as_ref()
-        ),
-    }
+    meta.get_or_insert_default()
+        .tag
+        .get_or_insert_default()
+        .push(hash_tag);
 }
 
 /// This deletes existing artifacts and then reloads them. In a single transaction.
@@ -169,19 +124,18 @@ async fn _load_artifacts<Client: FHIRClient<Arc<ServerCTX<Client>>, OperationOut
     let mut artifact_transaction_bundle_entries: Vec<BundleEntry> = vec![];
     let mut entry_meta: Vec<(AnyResourceType, String, String)> = vec![];
 
-    for resource in ARTIFACT_RESOURCES.iter() {
+    for resource in haste_artifacts::resources(ctx.fhir_version.release()) {
         let sha_hash = generate_sha256_hash(resource);
         hashes.insert(sha_hash);
 
-        match &resource {
-            r4::Resource::SearchParameter(_)
-            | r4::Resource::CodeSystem(_)
-            | r4::Resource::ValueSet(_)
-            | r4::Resource::StructureDefinition(_) => {
+        match resource.resource_type() {
+            resource_type @ (AnyResourceType::SearchParameter
+            | AnyResourceType::CodeSystem
+            | AnyResourceType::ValueSet
+            | AnyResourceType::StructureDefinition) => {
                 let mut resource = resource.clone();
-                let resource_type = get_resource_type(&resource);
                 let resource_type_str = resource_type.as_ref();
-                let id = get_id(&resource);
+                let id = resource.id().clone().unwrap_or_default();
                 let sha_hash = generate_sha256_hash(&resource);
 
                 add_hash_tag(&mut resource, sha_hash.clone());
@@ -189,7 +143,7 @@ async fn _load_artifacts<Client: FHIRClient<Arc<ServerCTX<Client>>, OperationOut
                 entry_meta.push((resource_type, id.clone(), sha_hash.clone()));
 
                 artifact_transaction_bundle_entries.push(BundleEntry {
-                    resource: Some(Box::new(resource.clone().into())),
+                    resource: Some(Box::new(resource.clone())),
                     request: Some(BundleEntryRequest {
                         method: HttpVerb::put(),
                         url: Box::new(
@@ -230,10 +184,10 @@ async fn _load_artifacts<Client: FHIRClient<Arc<ServerCTX<Client>>, OperationOut
             .response
             .as_ref()
             .and_then(|r| r.outcome.as_deref())
-            .and_then(Resource::as_r4)
+            .and_then(Resource::outcome_issues)
         {
-            Some(r4::Resource::OperationOutcome(outcome)) if !outcome.issue.is_empty() => {
-                let issue = &outcome.issue[0];
+            Some(issues) if !issues.is_empty() => {
+                let issue = &issues[0];
                 let diagnostic = issue
                     .diagnostics
                     .as_deref()
@@ -241,7 +195,7 @@ async fn _load_artifacts<Client: FHIRClient<Arc<ServerCTX<Client>>, OperationOut
                     .unwrap_or("unknown");
 
                 if issue.code == IssueType::invalid() {
-                    tracing::error!("{:#?}", outcome);
+                    tracing::error!("{:#?}", issues);
                     panic!("INVALID");
                 } else if issue.code == IssueType::conflict() {
                     // Ignore.

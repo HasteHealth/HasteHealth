@@ -20,6 +20,34 @@ use serde::{
 
 use crate::r4::generated::resources as r4;
 use crate::shared::generated::{FHIRRelease, resources::AnyResourceType};
+use std::sync::OnceLock;
+
+/// A value for each release, made the first time it is asked for: what is
+/// built once from a release's definitions, such as its compartments.
+pub struct PerRelease<T> {
+    values: [OnceLock<T>; FHIRRelease::ALL.len()],
+}
+
+impl<T> PerRelease<T> {
+    #[must_use]
+    pub const fn new() -> Self {
+        PerRelease {
+            values: [const { OnceLock::new() }; FHIRRelease::ALL.len()],
+        }
+    }
+
+    /// The value of `release`, made by `init` if it is not made yet.
+    #[inline]
+    pub fn get_or_init(&self, release: FHIRRelease, init: impl FnOnce() -> T) -> &T {
+        self.values[release as usize].get_or_init(init)
+    }
+}
+
+impl<T> Default for PerRelease<T> {
+    fn default() -> Self {
+        Self::new()
+    }
+}
 
 /// A resource of any release: the release it is of, and that release's
 /// resource.
