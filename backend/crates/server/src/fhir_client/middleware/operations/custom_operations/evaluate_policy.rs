@@ -15,7 +15,7 @@ use crate::fhir_client::{
         custom_models::access_policy_v3::{check_draft, load_v2},
         operations::ServerOperationContext,
     },
-    version_agnostic_resource,
+    version_agnostic_to_resource,
 };
 use haste_access_control::{
     request_reflection::{Channel, RequestReflection},
@@ -69,7 +69,7 @@ async fn is_author<B: Backend>(
     };
     let create = FHIRRequest::Create(FHIRCreateRequest {
         resource_type: AnyResourceType::AccessPolicyV3,
-        resource: version_agnostic_resource(
+        resource: version_agnostic_to_resource(
             context.ctx.fhir_version.release(),
             AccessPolicyV3::default(),
         )?,
