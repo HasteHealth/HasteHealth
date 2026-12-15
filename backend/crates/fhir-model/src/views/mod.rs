@@ -19,6 +19,7 @@ mod operation_definition;
 mod search_parameter;
 mod structure_definition;
 mod value_set;
+mod view_definition;
 
 pub use attachment::AttachmentView;
 pub use capability_statement::{CapabilityResourceView, CapabilityStatementView};
@@ -34,3 +35,4 @@ pub use value_set::{
     ComposeConceptView, ComposeRuleView, ComposeView, ConceptDesignation, ExpansionConcept,
     ValueSetView,
 };
+pub use view_definition::{GroupView, ViewDefinitionView};
