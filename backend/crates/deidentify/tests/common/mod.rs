@@ -6,13 +6,15 @@
 use chrono::NaiveDate;
 use haste_artifacts::ARTIFACT_RESOURCES;
 use haste_deidentify::{CompiledPolicy, PolicyError, Schema, Trace};
-use haste_fhir_model::r4::generated::resources::{DeidentificationPolicy, Resource};
+use haste_fhir_model::r4::generated::resources as r4;
+use haste_fhir_model::r4::generated::resources::DeidentificationPolicy;
+use haste_fhir_model::{FHIRRelease, Resource};
 use serde_json::Value;
 use std::sync::LazyLock;
 
 pub static SCHEMA: LazyLock<Schema> = LazyLock::new(|| {
     Schema::new(ARTIFACT_RESOURCES.iter().filter_map(|r| match r {
-        Resource::StructureDefinition(definition) => Some(definition),
+        r4::Resource::StructureDefinition(definition) => Some(definition),
         _ => None,
     }))
 });
@@ -65,7 +67,7 @@ pub fn compile(default: &str, rules: &str) -> Result<CompiledPolicy, PolicyError
 }
 
 pub fn resource(json: &str) -> Resource {
-    serde_json::from_str(json).unwrap()
+    FHIRRelease::R4.parse_any_type(json.as_bytes()).unwrap()
 }
 
 pub fn json(resource: &Resource) -> Value {

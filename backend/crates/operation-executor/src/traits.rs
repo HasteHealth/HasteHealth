@@ -1,5 +1,6 @@
 use haste_fhir_client::{FHIRClient, request::InvocationRequest};
-use haste_fhir_model::r4::generated::resources::{OperationDefinition, Parameters};
+use haste_fhir_model::FHIRRelease;
+use haste_fhir_model::{Parameters, r4::generated::resources::OperationDefinition};
 use haste_fhir_operation_error::OperationOutcomeError;
 use std::sync::Arc;
 
@@ -10,6 +11,7 @@ pub trait OperationExecutor {
     >(
         &self,
         context: CTX,
+        release: FHIRRelease,
         client: Arc<Client>,
         operation: &OperationDefinition,
         input: &InvocationRequest,

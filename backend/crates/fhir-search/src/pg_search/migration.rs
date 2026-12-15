@@ -12,8 +12,9 @@
 
 use std::collections::HashSet;
 
-use haste_fhir_model::r4::generated::terminology::IssueType;
+use haste_fhir_model::terminology::IssueType;
 use haste_fhir_operation_error::OperationOutcomeError;
+use haste_repository::types::SupportedFHIRVersions;
 use sqlx::{Pool, Postgres};
 
 use super::PgSearchError;
@@ -31,7 +32,7 @@ use super::schema::{
 /// needs (a missing column would otherwise surface as a failed write or
 /// search later on), or if the catalog cannot be read.
 pub async fn check(pool: &Pool<Postgres>) -> Result<(), OperationOutcomeError> {
-    let missing = missing(pool, &super::R4_SCHEMA_REGISTRY).await?;
+    let missing = missing(pool).await?;
     if let Some(first) = missing.first() {
         return Err(OperationOutcomeError::fatal(
             IssueType::exception(),
@@ -56,7 +57,7 @@ pub async fn check(pool: &Pool<Postgres>) -> Result<(), OperationOutcomeError> {
 pub async fn pending_migration(
     pool: &Pool<Postgres>,
 ) -> Result<Option<String>, OperationOutcomeError> {
-    let statements = missing(pool, &super::R4_SCHEMA_REGISTRY).await?;
+    let statements = missing(pool).await?;
     Ok((!statements.is_empty()).then(|| HEADER.to_string() + &statements.concat()))
 }
 
@@ -65,16 +66,18 @@ const HEADER: &str = "\
 -- schema needs that the database lacked. Do not edit once it has run anywhere.
 ";
 
-/// The statements creating the schema objects the database lacks.
-async fn missing(
-    pool: &Pool<Postgres>,
-    registry: &SchemaRegistry,
-) -> Result<Vec<String>, OperationOutcomeError> {
+/// The statements creating the schema objects the database lacks: those of
+/// every FHIR version a project can be of, each in its own tables. What the
+/// versions have in common, the extensions, is created once.
+async fn missing(pool: &Pool<Postgres>) -> Result<Vec<String>, OperationOutcomeError> {
     let existing = existing_objects(pool).await?;
-    Ok(schema(registry)
-        .into_iter()
+    let mut listed = HashSet::new();
+
+    Ok(SupportedFHIRVersions::ALL
+        .iter()
+        .flat_map(|version| schema(super::schema_registry(version.release())))
         .filter(|(object, _)| !existing.contains(object))
-        .map(|(_, sql)| sql)
+        .filter_map(|(object, sql)| listed.insert(object).then_some(sql))
         .collect())
 }
 
@@ -128,7 +131,7 @@ fn schema(registry: &SchemaRegistry) -> Vec<(Object, String)> {
         .into_iter()
         .map(extension)
         .chain(parameter_table(
-            &resource_table_name(&registry.version),
+            &resource_table_name(registry.release),
             ANCHOR_COLUMNS,
             &registry.anchor.columns,
             ANCHOR_SCOPE,
@@ -234,7 +237,7 @@ fn column_indexes(table: &str, column: &ColumnDef, scope: &[&str]) -> Vec<(Objec
 /// the text they hash, and value columns are scalar so the same B-trees work
 /// as on the type tables.
 fn shared_table(registry: &SchemaRegistry, table: SharedTable) -> Vec<(Object, String)> {
-    let name = shared_table_name(&registry.version, table);
+    let name = shared_table_name(registry.release, table);
     let value_columns: Vec<String> = shared_value_columns(table)
         .iter()
         .map(|column| {
@@ -372,10 +375,10 @@ fn quote_ident(name: &str) -> String {
 /// against it. Its shape doesn't depend on the registered parameters.
 #[cfg(test)]
 pub(crate) fn shared_table_sql_for_test(
-    version: haste_repository::types::SupportedFHIRVersions,
+    release: haste_fhir_model::FHIRRelease,
     table: SharedTable,
 ) -> String {
-    shared_table(&super::schema::generate_schemas(version, &[]), table)
+    shared_table(&super::schema::generate_schemas(release, &[]), table)
         .swap_remove(0)
         .1
 }

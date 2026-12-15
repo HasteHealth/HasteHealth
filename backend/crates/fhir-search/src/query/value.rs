@@ -11,15 +11,13 @@
 //! the parameter's accessors, which resolve it: nothing here reads a
 //! backslash.
 
-use std::borrow::Cow;
+use std::{borrow::Cow, collections::HashMap, hash::Hash};
 
 use haste_fhir_client::url::{Parameter, Prefix, Segments, parse_prefix};
-use haste_fhir_model::r4::{
+use haste_fhir_model::{AnyResourceType, FHIRRelease};
+use haste_fhir_model::{
     datetime::parse_datetime,
-    generated::{
-        resources::ResourceType,
-        terminology::{BoundCode, SearchParamType},
-    },
+    terminology::{BoundCode, SearchParamType},
 };
 use haste_repository::utilities::parse_haste_canonical;
 
@@ -137,7 +135,7 @@ pub struct TokenValue<'a> {
 }
 
 /// What a token value says of the system.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum TokenSystem<'a> {
     /// Nothing (`code`, `|`): any system.
     Any,
@@ -216,7 +214,8 @@ impl Indexed {
 }
 
 impl<'a> Values<'a> {
-    /// `parameter`'s values parsed by `param_type`, under its modifier.
+    /// `parameter`'s values parsed by `param_type`, under its modifier. A
+    /// reference's `:[type]` names a resource type of `release`.
     ///
     /// # Errors
     ///
@@ -224,6 +223,7 @@ impl<'a> Values<'a> {
     /// specification doesn't define for the type, no values, and a value the
     /// type or modifier can't read.
     pub fn parse(
+        release: FHIRRelease,
         parameter: &'a Parameter,
         param_type: &BoundCode<SearchParamType>,
     ) -> Result<Self, QueryBuildError> {
@@ -248,7 +248,7 @@ impl<'a> Values<'a> {
             (Indexed::Token, _) => Values::Token(TokenValues::parse(modifier, parameter)?),
             (Indexed::Uri, _) => Values::Uri(UriValues::parse(modifier, parameter)?),
             (Indexed::Reference, _) => {
-                Values::Reference(ReferenceValues::parse(modifier, parameter)?)
+                Values::Reference(ReferenceValues::parse(release, modifier, parameter)?)
             }
             (Indexed::Date, None) => Values::Date(each(parameter, |v| DateValue::parse(&v))?),
             (Indexed::Number, None) => Values::Number(each(parameter, |v| NumberValue::parse(&v))?),
@@ -261,6 +261,40 @@ impl<'a> Values<'a> {
             }
         })
     }
+}
+
+/// The number of groups up to which a scan of them finds a key faster than a
+/// map does. A search rarely names more systems, or types, than this.
+const SCANNED_GROUPS: usize = 8;
+
+/// `pairs` grouped by key, groups in the order their keys first appear. The
+/// first few groups are found by a scan and the rest through a map, so the
+/// work per pair does not grow with the number of keys.
+pub fn grouped<K: Hash + Eq + Copy, V>(
+    pairs: impl IntoIterator<Item = (K, V)>,
+) -> Vec<(K, Vec<V>)> {
+    let mut index: HashMap<K, usize> = HashMap::new();
+    let mut groups: Vec<(K, Vec<V>)> = Vec::new();
+    for (key, value) in pairs {
+        let mapped = groups.len() >= SCANNED_GROUPS;
+        if mapped && index.is_empty() {
+            index.extend(groups.iter().enumerate().map(|(at, (key, _))| (*key, at)));
+        }
+        let found = if mapped {
+            index.get(&key).copied()
+        } else {
+            groups.iter().position(|(known, _)| *known == key)
+        };
+        if let Some(at) = found {
+            groups[at].1.push(value);
+        } else {
+            if mapped {
+                index.insert(key, groups.len());
+            }
+            groups.push((key, vec![value]));
+        }
+    }
+    groups
 }
 
 /// `:missing`'s value: exactly `true` or `false`.
@@ -385,8 +419,12 @@ impl<'a> UriValues<'a> {
 
 impl<'a> ReferenceValues<'a> {
     /// `:above`, `:below`, `:identifier` or `:[type]`, the name of a resource
-    /// type.
-    fn parse(modifier: Option<&'a str>, parameter: &'a Parameter) -> Result<Self, QueryBuildError> {
+    /// type of `release`.
+    fn parse(
+        release: FHIRRelease,
+        modifier: Option<&'a str>,
+        parameter: &'a Parameter,
+    ) -> Result<Self, QueryBuildError> {
         let references =
             |type_name| each(parameter, |value| ReferenceValue::parse(value, type_name));
         Ok(match modifier {
@@ -396,7 +434,7 @@ impl<'a> ReferenceValues<'a> {
             Some("identifier") => {
                 ReferenceValues::Identifier(segments(parameter, TokenValue::parse)?)
             }
-            Some(name) if ResourceType::try_from(name).is_ok() => {
+            Some(name) if AnyResourceType::parse(release, name).is_ok() => {
                 ReferenceValues::References(references(Some(name))?)
             }
             Some(other) => return Err(invalid_modifier(other)),
@@ -642,7 +680,25 @@ mod tests {
             value: values.iter().map(|v| (*v).to_string()).collect(),
             chains: Vec::new(),
         }));
-        Values::parse(parameter, type_)
+        Values::parse(FHIRRelease::R4, parameter, type_)
+    }
+
+    /// R5 added `DeviceAssociation`, which is no `:[type]` to an R4 search.
+    #[test]
+    fn a_reference_type_modifier_is_a_type_of_the_searched_release() {
+        let parameter = Parameter {
+            name: "subject".to_string(),
+            modifier: Some("DeviceAssociation".to_string()),
+            value: vec!["1".to_string()],
+            chains: Vec::new(),
+        };
+        let reference = SearchParamType::reference();
+
+        assert!(Values::parse(FHIRRelease::R4, &parameter, &reference).is_err());
+        assert!(matches!(
+            Values::parse(FHIRRelease::R5, &parameter, &reference),
+            Ok(Values::Reference(_))
+        ));
     }
 
     fn parse_token(value: &str) -> Result<TokenValue<'_>, QueryBuildError> {
@@ -751,5 +807,26 @@ mod tests {
         assert!(parse(&SearchParamType::token(), "exact", &["a"]).is_err());
         assert!(parse(&SearchParamType::reference(), "foo", &["a"]).is_err());
         assert!(parse(&SearchParamType::date(), "exact", &["2020"]).is_err());
+    }
+
+    /// Groups come in the order their keys first appear and hold their values
+    /// in order, for a few keys and for more than are scanned.
+    #[test]
+    fn grouping_keeps_the_order_of_keys_and_values() {
+        assert_eq!(
+            grouped([("b", 1), ("a", 2), ("b", 3), ("c", 4), ("a", 5)]),
+            vec![("b", vec![1, 3]), ("a", vec![2, 5]), ("c", vec![4])]
+        );
+
+        let keys = 3 * SCANNED_GROUPS;
+        let pairs = (0..4 * keys).map(|i| (i * 7 % keys, i));
+        let expected = (0..keys)
+            .map(|at| {
+                let key = at * 7 % keys;
+                let values = (0..4 * keys).filter(|i| i * 7 % keys == key).collect();
+                (key, values)
+            })
+            .collect::<Vec<(usize, Vec<usize>)>>();
+        assert_eq!(grouped(pairs), expected);
     }
 }

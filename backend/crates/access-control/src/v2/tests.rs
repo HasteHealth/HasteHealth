@@ -9,28 +9,33 @@ use crate::{
 use haste_fhir_client::request::{
     FHIRCreateRequest, FHIRDeleteInstanceRequest, FHIRReadRequest, FHIRRequest,
 };
-use haste_fhir_model::r4::generated::{
-    resources::{
-        AccessPolicyV2, AccessPolicyV2Attribute, AccessPolicyV2AttributeOperation,
-        AccessPolicyV2Rule, AccessPolicyV2RuleCondition, AccessPolicyV2RuleTarget, AccessPolicyV3,
-        AccessPolicyV3Rule, Observation, Resource, ResourceType,
+use haste_fhir_model::r4::generated::resources as r4;
+use haste_fhir_model::r4::generated::resources::AccessPolicyV2RuleTargetExpression as Expression;
+use haste_fhir_model::{AnyResourceType, FHIRRelease, Resource};
+use haste_fhir_model::{
+    r4::generated::{
+        resources::{
+            AccessPolicyV2, AccessPolicyV2Attribute, AccessPolicyV2AttributeOperation,
+            AccessPolicyV2Rule, AccessPolicyV2RuleCondition, AccessPolicyV2RuleTarget,
+            AccessPolicyV3, AccessPolicyV3Rule, Observation,
+        },
+        types::{FHIRCode, FHIRId, FHIRString},
     },
     terminology::{
         AccessPolicyAttributeOperationTypes, AccessPolicyRuleEffect, AccessPolicyv2CombineBehavior,
         AccessPolicyv2Engine, Accesspolicyv3attributescope,
     },
-    types::{Expression, FHIRCode, FHIRId, FHIRString},
 };
 
-fn written(language: &str, expression: &str) -> Box<Expression> {
-    Box::new(Expression {
+fn written(language: &str, expression: &str) -> Expression {
+    Expression {
         language: Box::new(FHIRCode::from(language.to_string())),
         expression: Some(Box::new(FHIRString::from(expression.to_string()))),
         ..Default::default()
-    })
+    }
 }
 
-fn fhirpath(expression: &str) -> Box<Expression> {
+fn fhirpath(expression: &str) -> Expression {
     written("text/fhirpath", expression)
 }
 
@@ -87,7 +92,7 @@ fn rule_engine(rules: Vec<AccessPolicyV2Rule>) -> AccessPolicyV2 {
     }
 }
 
-fn read(resource_type: ResourceType, id: &str) -> RequestReflection {
+fn read(resource_type: AnyResourceType, id: &str) -> RequestReflection {
     RequestReflection::from(FHIRRequest::Read(FHIRReadRequest {
         resource_type,
         id: id.to_string(),
@@ -96,12 +101,12 @@ fn read(resource_type: ResourceType, id: &str) -> RequestReflection {
 
 fn create_observation() -> RequestReflection {
     RequestReflection::from(FHIRRequest::Create(FHIRCreateRequest {
-        resource_type: ResourceType::Observation,
-        resource: Resource::Observation(Observation::default()),
+        resource_type: AnyResourceType::Observation,
+        resource: Resource::R4(r4::Resource::Observation(Observation::default())),
     }))
 }
 
-fn delete(resource_type: ResourceType) -> RequestReflection {
+fn delete(resource_type: AnyResourceType) -> RequestReflection {
     RequestReflection::from(FHIRRequest::Delete(
         haste_fhir_client::request::DeleteRequest::Instance(FHIRDeleteInstanceRequest {
             resource_type,
@@ -112,7 +117,7 @@ fn delete(resource_type: ResourceType) -> RequestReflection {
 
 /// What `policy`, translated, decides for `request` from user-1.
 async fn decide(policy: &AccessPolicyV2, request: &RequestReflection) -> Decision {
-    let translated = translate(policy).unwrap();
+    let translated = translate(FHIRRelease::R4, policy).unwrap();
     let principal = Principal {
         user: "user-1".to_string(),
         ..Default::default()
@@ -135,15 +140,15 @@ async fn full_access_permits_every_request() {
         ..Default::default()
     };
     assert_eq!(
-        decide(&policy, &read(ResourceType::Patient, "1")).await,
+        decide(&policy, &read(AnyResourceType::Patient, "1")).await,
         Decision::Permit
     );
     assert_eq!(
-        decide(&policy, &delete(ResourceType::Patient)).await,
+        decide(&policy, &delete(AnyResourceType::Patient)).await,
         Decision::Permit
     );
     assert_eq!(
-        translate(&policy).unwrap().id.as_deref(),
+        translate(FHIRRelease::R4, &policy).unwrap().id.as_deref(),
         Some("AccessPolicyV2/admin")
     );
 }
@@ -159,11 +164,11 @@ async fn a_permit_rule_permits_where_its_target_and_condition_hold() {
         "true",
     )]);
     assert_eq!(
-        decide(&policy, &read(ResourceType::Patient, "1")).await,
+        decide(&policy, &read(AnyResourceType::Patient, "1")).await,
         Decision::Permit
     );
     assert_eq!(
-        decide(&policy, &read(ResourceType::Observation, "1")).await,
+        decide(&policy, &read(AnyResourceType::Observation, "1")).await,
         Decision::NotApplicable
     );
 
@@ -180,11 +185,11 @@ async fn a_permit_rule_permits_where_its_target_and_condition_hold() {
 async fn a_deny_rule_whose_condition_is_false_no_longer_permits() {
     let policy = rule_engine(vec![leaf("deny", None, "%request.type = 'delete'")]);
     assert_eq!(
-        decide(&policy, &read(ResourceType::Patient, "1")).await,
+        decide(&policy, &read(AnyResourceType::Patient, "1")).await,
         Decision::NotApplicable
     );
     assert_eq!(
-        decide(&policy, &delete(ResourceType::Patient)).await,
+        decide(&policy, &delete(AnyResourceType::Patient)).await,
         Decision::Deny
     );
 }
@@ -196,11 +201,11 @@ async fn a_deny_rule_ends_the_policy_as_in_v2() {
         leaf("permit", None, "true"),
     ]);
     assert_eq!(
-        decide(&policy, &delete(ResourceType::Patient)).await,
+        decide(&policy, &delete(AnyResourceType::Patient)).await,
         Decision::Deny
     );
     assert_eq!(
-        decide(&policy, &read(ResourceType::Patient, "1")).await,
+        decide(&policy, &read(AnyResourceType::Patient, "1")).await,
         Decision::Permit
     );
 }
@@ -216,15 +221,15 @@ async fn any_permits_when_one_rule_does() {
         ],
     )]);
     assert_eq!(
-        decide(&policy, &read(ResourceType::Patient, "1")).await,
+        decide(&policy, &read(AnyResourceType::Patient, "1")).await,
         Decision::Permit
     );
     assert_eq!(
-        decide(&policy, &read(ResourceType::Observation, "1")).await,
+        decide(&policy, &read(AnyResourceType::Observation, "1")).await,
         Decision::Permit
     );
     assert_eq!(
-        decide(&policy, &read(ResourceType::Encounter, "1")).await,
+        decide(&policy, &read(AnyResourceType::Encounter, "1")).await,
         Decision::NotApplicable
     );
     // The parent's target gates it.
@@ -253,17 +258,17 @@ async fn all_of_applies_where_every_target_holds_and_permits_when_every_rule_doe
         ],
     )]);
     assert_eq!(
-        decide(&policy, &read(ResourceType::Observation, "1")).await,
+        decide(&policy, &read(AnyResourceType::Observation, "1")).await,
         Decision::Permit
     );
     // Every target holds and one condition does not: V2's deny.
     assert_eq!(
-        decide(&policy, &read(ResourceType::Observation, "2")).await,
+        decide(&policy, &read(AnyResourceType::Observation, "2")).await,
         Decision::Deny
     );
     // A target does not hold: V2 left it undetermined, which never ended a policy.
     assert_eq!(
-        decide(&policy, &read(ResourceType::Patient, "1")).await,
+        decide(&policy, &read(AnyResourceType::Patient, "1")).await,
         Decision::NotApplicable
     );
     assert_eq!(
@@ -276,12 +281,12 @@ async fn all_of_applies_where_every_target_holds_and_permits_when_every_rule_doe
 async fn an_empty_all_of_permits_and_an_empty_any_denies_as_in_v2() {
     let all_of = rule_engine(vec![combined("all-of", None, vec![])]);
     assert_eq!(
-        decide(&all_of, &read(ResourceType::Patient, "1")).await,
+        decide(&all_of, &read(AnyResourceType::Patient, "1")).await,
         Decision::Permit
     );
     let any = rule_engine(vec![combined("any", None, vec![])]);
     assert_eq!(
-        decide(&any, &read(ResourceType::Patient, "1")).await,
+        decide(&any, &read(AnyResourceType::Patient, "1")).await,
         Decision::Deny
     );
 }
@@ -290,7 +295,7 @@ async fn an_empty_all_of_permits_and_an_empty_any_denies_as_in_v2() {
 async fn user_id_is_the_principals_user() {
     let policy = rule_engine(vec![leaf("permit", None, "%user.id = 'user-1'")]);
     assert_eq!(
-        decide(&policy, &read(ResourceType::Patient, "1")).await,
+        decide(&policy, &read(AnyResourceType::Patient, "1")).await,
         Decision::Permit
     );
 }
@@ -298,8 +303,8 @@ async fn user_id_is_the_principals_user() {
 fn attribute(
     id: &str,
     type_: &str,
-    path: Option<Box<Expression>>,
-    params: Option<Box<Expression>>,
+    path: Option<Expression>,
+    params: Option<Expression>,
 ) -> AccessPolicyV2Attribute {
     AccessPolicyV2Attribute {
         attributeId: Box::new(FHIRId::from(id.to_string())),
@@ -400,7 +405,7 @@ fn attributes_become_principal_or_request_scope_x_fhir_query() {
         ),
     ]);
 
-    let translated = translate(&policy).unwrap();
+    let translated = translate(FHIRRelease::R4, &policy).unwrap();
     assert_eq!(
         attributes(&translated),
         [
@@ -448,7 +453,8 @@ fn attributes_become_principal_or_request_scope_x_fhir_query() {
 
 #[test]
 fn what_v3_cannot_express_does_not_translate() {
-    let refused = |policy: AccessPolicyV2| translate(&policy).unwrap_err().to_string();
+    let refused =
+        |policy: AccessPolicyV2| translate(FHIRRelease::R4, &policy).unwrap_err().to_string();
 
     let no_engine = AccessPolicyV2 {
         name: name("p"),
@@ -489,6 +495,17 @@ fn what_v3_cannot_express_does_not_translate() {
         Some(fhirpath("'_id=' + %request.id")),
     )]);
     assert!(refused(computed_type).contains("must be written as it is, not computed"));
+
+    // R5 added `DeviceAssociation`: a search of it translates for an R5 project only.
+    let mut later_type = rule_engine(vec![]);
+    later_type.attribute = Some(vec![attribute(
+        "devices",
+        "search-type",
+        Some(fhirpath("'DeviceAssociation'")),
+        Some(written("application/x-fhir-query", "status=active")),
+    )]);
+    assert!(translate(FHIRRelease::R5, &later_type).is_ok());
+    assert!(refused(later_type).contains("'DeviceAssociation' is not a resource type"));
 
     let mut computed_query = rule_engine(vec![]);
     computed_query.attribute = Some(vec![attribute(

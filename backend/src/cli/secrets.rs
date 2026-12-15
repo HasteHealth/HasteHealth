@@ -4,7 +4,7 @@
 //! up when a user inspects their config (e.g. `haste-health profile show`) and so
 //! the two files can be handled differently (e.g. excluded from dotfile backups/sync).
 
-use haste_fhir_model::r4::generated::terminology::IssueType;
+use haste_fhir_model::terminology::IssueType;
 use haste_fhir_operation_error::OperationOutcomeError;
 use serde::{Deserialize, Serialize};
 use std::{collections::HashMap, path::PathBuf};

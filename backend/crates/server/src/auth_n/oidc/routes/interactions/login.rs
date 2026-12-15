@@ -21,15 +21,15 @@ use axum::{
 };
 use axum_extra::{extract::Cached, routing::TypedPath};
 use haste_fhir_client::FHIRClient;
-use haste_fhir_model::r4::generated::{
-    resources::{Bundle, BundleEntry, BundleEntryRequest},
+use haste_fhir_model::{
+    Bundle, BundleEntry,
+    r4::generated::{resources::BundleEntryRequest, types::FHIRUri},
     terminology::HttpVerb,
-    types::FHIRUri,
 };
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_search::SearchEngine;
 use haste_fhir_terminology::FHIRTerminology;
-use haste_jwt::ProjectId;
+use haste_jwt::{ProjectId, SupportedFHIRVersions};
 use haste_repository::{
     Repository,
     types::user::{LoginMethod, LoginResult},
@@ -99,6 +99,7 @@ async fn resolve_identity_providers<
                 Arc::new(ServerCTX::system(
                     tenant,
                     ProjectId::System,
+                    SupportedFHIRVersions::SYSTEM_PROJECT,
                     state.fhir_client.clone(),
                     state.rate_limit.clone(),
                 )),
@@ -130,10 +131,10 @@ async fn resolve_identity_providers<
                 .unwrap_or_default()
                 .into_iter()
                 .filter_map(|entry| entry.resource)
-                .filter_map(|res| match *res {
-                    haste_fhir_model::r4::generated::resources::Resource::IdentityProvider(idp) => {
-                        Some(idp)
-                    }
+                .filter_map(|res| match res.into_r4() {
+                    Ok(haste_fhir_model::r4::generated::resources::Resource::IdentityProvider(
+                        idp,
+                    )) => Some(idp),
                     _ => None,
                 })
                 .collect::<Vec<_>>(),

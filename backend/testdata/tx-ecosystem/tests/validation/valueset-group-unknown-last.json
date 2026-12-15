@@ -1,0 +1,27 @@
+{
+  "resourceType": "ValueSet",
+  "id": "group-unknown-last",
+  "url": "http://hl7.org/fhir/test/ValueSet/group-unknown-last",
+  "version": "5.0.0",
+  "name": "GroupUnknownLast",
+  "title": "Group: Unknown Version Last",
+  "status": "active",
+  "experimental": false,
+  "date": "2026-12-11",
+  "publisher": "FHIR Project",
+  "description": "Imports other-system-child, then unknown-version-child (group-unknown-first the other way round)",
+  "compose": {
+    "include": [
+      {
+        "valueSet": [
+          "http://hl7.org/fhir/test/ValueSet/other-system-child"
+        ]
+      },
+      {
+        "valueSet": [
+          "http://hl7.org/fhir/test/ValueSet/unknown-version-child"
+        ]
+      }
+    ]
+  }
+}

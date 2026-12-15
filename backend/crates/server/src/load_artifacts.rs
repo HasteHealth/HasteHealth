@@ -7,13 +7,17 @@ use haste_fhir_client::{
     FHIRClient,
     request::{FHIRSearchTypeRequest, SearchRequest},
 };
-use haste_fhir_model::r4::generated::{
-    resources::{
-        Bundle, BundleEntry, BundleEntryRequest, OperationDefinition, Resource, ResourceType,
-        SearchParameter, StructureDefinition,
+use haste_fhir_model::r4::generated::resources as r4;
+use haste_fhir_model::{AnyResourceType, Resource, terminology::IssueType};
+use haste_fhir_model::{
+    Bundle, BundleEntry,
+    r4::generated::{
+        resources::{
+            BundleEntryRequest, OperationDefinition, SearchParameter, StructureDefinition,
+        },
+        types::{Coding, FHIRCode, FHIRUri, Meta},
     },
-    terminology::{BundleType, HttpVerb, IssueType},
-    types::{Coding, FHIRCode, FHIRUri, Meta},
+    terminology::{BundleType, HttpVerb},
 };
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_search::{MAX_COUNT, SearchEngine, SearchOptions};
@@ -21,7 +25,7 @@ use haste_jwt::{ProjectId, TenantId};
 use haste_repository::{Repository, fhir::CachePolicy, types::SupportedFHIRVersions};
 use sha1::{Digest, Sha1};
 
-fn generate_sha256_hash(value: &Resource) -> String {
+fn generate_sha256_hash(value: &r4::Resource) -> String {
     let json = serde_json::to_string(value).expect("failed to serialize value.");
     let mut sha_hasher = Sha1::new();
     sha_hasher.update(json.as_bytes());
@@ -58,28 +62,28 @@ fn _add_hash_tag(meta: &mut Option<Box<Meta>>, sha_hash: String) {
     }
 }
 
-fn add_hash_tag(resource: &mut Resource, sha_hash: String) {
+fn add_hash_tag(resource: &mut r4::Resource, sha_hash: String) {
     match resource {
-        Resource::StructureDefinition(structure_definition) => {
+        r4::Resource::StructureDefinition(structure_definition) => {
             _add_hash_tag(&mut structure_definition.meta, sha_hash)
         }
-        Resource::CodeSystem(code_system) => _add_hash_tag(&mut code_system.meta, sha_hash),
-        Resource::ValueSet(value_set) => _add_hash_tag(&mut value_set.meta, sha_hash),
-        Resource::SearchParameter(search_parameter) => {
+        r4::Resource::CodeSystem(code_system) => _add_hash_tag(&mut code_system.meta, sha_hash),
+        r4::Resource::ValueSet(value_set) => _add_hash_tag(&mut value_set.meta, sha_hash),
+        r4::Resource::SearchParameter(search_parameter) => {
             _add_hash_tag(&mut search_parameter.meta, sha_hash)
         }
         _ => {}
     }
 }
 
-fn get_id(resource: &Resource) -> String {
+fn get_id(resource: &r4::Resource) -> String {
     match resource {
-        Resource::StructureDefinition(structure_definition) => {
+        r4::Resource::StructureDefinition(structure_definition) => {
             structure_definition.id.clone().unwrap_or_default()
         }
-        Resource::CodeSystem(code_system) => code_system.id.clone().unwrap_or_default(),
-        Resource::ValueSet(value_set) => value_set.id.clone().unwrap_or_default(),
-        Resource::SearchParameter(search_parameter) => {
+        r4::Resource::CodeSystem(code_system) => code_system.id.clone().unwrap_or_default(),
+        r4::Resource::ValueSet(value_set) => value_set.id.clone().unwrap_or_default(),
+        r4::Resource::SearchParameter(search_parameter) => {
             search_parameter.id.clone().unwrap_or_default()
         }
         _ => todo!(
@@ -89,12 +93,12 @@ fn get_id(resource: &Resource) -> String {
     }
 }
 
-pub fn get_resource_type(resource: &Resource) -> ResourceType {
+pub fn get_resource_type(resource: &r4::Resource) -> AnyResourceType {
     match resource {
-        Resource::StructureDefinition(_) => ResourceType::StructureDefinition,
-        Resource::CodeSystem(_) => ResourceType::CodeSystem,
-        Resource::ValueSet(_) => ResourceType::ValueSet,
-        Resource::SearchParameter(_) => ResourceType::SearchParameter,
+        r4::Resource::StructureDefinition(_) => AnyResourceType::StructureDefinition,
+        r4::Resource::CodeSystem(_) => AnyResourceType::CodeSystem,
+        r4::Resource::ValueSet(_) => AnyResourceType::ValueSet,
+        r4::Resource::SearchParameter(_) => AnyResourceType::SearchParameter,
         _ => todo!(
             "Unsupported resource type '{}'",
             resource.resource_type().as_ref()
@@ -112,6 +116,7 @@ pub async fn reset_artifacts(config: Arc<ServerConfig>) -> Result<(), OperationO
         let ctx = Arc::new(ServerCTX::system(
             TenantId::System,
             ProjectId::System,
+            SupportedFHIRVersions::SYSTEM_PROJECT,
             transaction.fhir_client.clone(),
             transaction.rate_limit.clone(),
         ));
@@ -120,7 +125,7 @@ pub async fn reset_artifacts(config: Arc<ServerConfig>) -> Result<(), OperationO
         ctx.client
             .delete_type(
                 ctx.clone(),
-                ResourceType::CodeSystem,
+                AnyResourceType::CodeSystem,
                 (vec![] as Vec<(String, Vec<String>)>).into(),
             )
             .await?;
@@ -128,7 +133,7 @@ pub async fn reset_artifacts(config: Arc<ServerConfig>) -> Result<(), OperationO
         ctx.client
             .delete_type(
                 ctx.clone(),
-                ResourceType::ValueSet,
+                AnyResourceType::ValueSet,
                 (vec![] as Vec<(String, Vec<String>)>).into(),
             )
             .await?;
@@ -136,7 +141,7 @@ pub async fn reset_artifacts(config: Arc<ServerConfig>) -> Result<(), OperationO
         ctx.client
             .delete_type(
                 ctx.clone(),
-                ResourceType::StructureDefinition,
+                AnyResourceType::StructureDefinition,
                 (vec![] as Vec<(String, Vec<String>)>).into(),
             )
             .await?;
@@ -144,7 +149,7 @@ pub async fn reset_artifacts(config: Arc<ServerConfig>) -> Result<(), OperationO
         ctx.client
             .delete_type(
                 ctx.clone(),
-                ResourceType::SearchParameter,
+                AnyResourceType::SearchParameter,
                 (vec![] as Vec<(String, Vec<String>)>).into(),
             )
             .await?;
@@ -162,17 +167,17 @@ async fn _load_artifacts<Client: FHIRClient<Arc<ServerCTX<Client>>, OperationOut
 ) -> Result<(), OperationOutcomeError> {
     let mut hashes = HashSet::new();
     let mut artifact_transaction_bundle_entries: Vec<BundleEntry> = vec![];
-    let mut entry_meta: Vec<(ResourceType, String, String)> = vec![];
+    let mut entry_meta: Vec<(AnyResourceType, String, String)> = vec![];
 
     for resource in ARTIFACT_RESOURCES.iter() {
         let sha_hash = generate_sha256_hash(resource);
         hashes.insert(sha_hash);
 
         match &resource {
-            Resource::SearchParameter(_)
-            | Resource::CodeSystem(_)
-            | Resource::ValueSet(_)
-            | Resource::StructureDefinition(_) => {
+            r4::Resource::SearchParameter(_)
+            | r4::Resource::CodeSystem(_)
+            | r4::Resource::ValueSet(_)
+            | r4::Resource::StructureDefinition(_) => {
                 let mut resource = resource.clone();
                 let resource_type = get_resource_type(&resource);
                 let resource_type_str = resource_type.as_ref();
@@ -184,7 +189,7 @@ async fn _load_artifacts<Client: FHIRClient<Arc<ServerCTX<Client>>, OperationOut
                 entry_meta.push((resource_type, id.clone(), sha_hash.clone()));
 
                 artifact_transaction_bundle_entries.push(BundleEntry {
-                    resource: Some(Box::new(resource.clone())),
+                    resource: Some(Box::new(resource.clone().into())),
                     request: Some(BundleEntryRequest {
                         method: HttpVerb::put(),
                         url: Box::new(
@@ -221,8 +226,13 @@ async fn _load_artifacts<Client: FHIRClient<Arc<ServerCTX<Client>>, OperationOut
     for ((resource_type, id, sha_hash), entry) in
         entry_meta.iter().zip(batch_response.entry.iter().flatten())
     {
-        match entry.response.as_ref().and_then(|r| r.outcome.as_deref()) {
-            Some(Resource::OperationOutcome(outcome)) if !outcome.issue.is_empty() => {
+        match entry
+            .response
+            .as_ref()
+            .and_then(|r| r.outcome.as_deref())
+            .and_then(Resource::as_r4)
+        {
+            Some(r4::Resource::OperationOutcome(outcome)) if !outcome.issue.is_empty() => {
                 let issue = &outcome.issue[0];
                 let diagnostic = issue
                     .diagnostics
@@ -276,6 +286,7 @@ pub async fn load_artifacts(config: Arc<ServerConfig>) -> Result<(), OperationOu
     let ctx = Arc::new(ServerCTX::system(
         TenantId::System,
         ProjectId::System,
+        SupportedFHIRVersions::SYSTEM_PROJECT,
         services.fhir_client.clone(),
         services.rate_limit.clone(),
     ));
@@ -283,14 +294,15 @@ pub async fn load_artifacts(config: Arc<ServerConfig>) -> Result<(), OperationOu
     _load_artifacts(ctx.clone()).await
 }
 
-/// Every resource of `resource_type` in the project that matches
-/// `parameters`.
+/// Every resource of `resource_type` in the project, which is served as
+/// `fhir_version`, that matches `parameters`.
 pub async fn search_all<Repo: Repository, Search: SearchEngine>(
     repo: &Repo,
     search_engine: &Search,
     tenant: &TenantId,
     project: &ProjectId,
-    resource_type: ResourceType,
+    fhir_version: &SupportedFHIRVersions,
+    resource_type: AnyResourceType,
     parameters: &[(&str, &[&str])],
 ) -> Result<Vec<Resource>, OperationOutcomeError> {
     let parameters: Vec<(String, Vec<String>)> = parameters
@@ -304,7 +316,7 @@ pub async fn search_all<Repo: Repository, Search: SearchEngine>(
         .collect();
     let results = search_engine
         .search(
-            &SupportedFHIRVersions::R4,
+            fhir_version,
             tenant,
             project,
             &SearchRequest::Type(FHIRSearchTypeRequest {
@@ -334,7 +346,8 @@ pub async fn get_all_sds<Repo: Repository, Search: SearchEngine>(
         search_engine,
         &TenantId::System,
         &ProjectId::System,
-        ResourceType::StructureDefinition,
+        &SupportedFHIRVersions::SYSTEM_PROJECT,
+        AnyResourceType::StructureDefinition,
         &[
             ("kind", kinds),
             ("abstract", &["false"]),
@@ -346,7 +359,7 @@ pub async fn get_all_sds<Repo: Repository, Search: SearchEngine>(
     Ok(sds
         .into_iter()
         .filter_map(|r| match r {
-            Resource::StructureDefinition(sd) => Some(sd),
+            Resource::R4(r4::Resource::StructureDefinition(sd)) => Some(sd),
             _ => None,
         })
         .collect())
@@ -362,7 +375,8 @@ pub async fn get_all_sps<Repo: Repository, Search: SearchEngine>(
         search_engine,
         &TenantId::System,
         &ProjectId::System,
-        ResourceType::SearchParameter,
+        &SupportedFHIRVersions::SYSTEM_PROJECT,
+        AnyResourceType::SearchParameter,
         &[],
     )
     .await?;
@@ -370,7 +384,7 @@ pub async fn get_all_sps<Repo: Repository, Search: SearchEngine>(
     Ok(sps
         .into_iter()
         .filter_map(|r| match r {
-            Resource::SearchParameter(sp) => Some(sp),
+            Resource::R4(r4::Resource::SearchParameter(sp)) => Some(sp),
             _ => None,
         })
         .collect())
@@ -387,7 +401,7 @@ pub async fn get_all_operation_definitions<
         .client
         .search_type(
             ctx.clone(),
-            ResourceType::OperationDefinition,
+            AnyResourceType::OperationDefinition,
             (vec![] as Vec<(String, Vec<String>)>).into(),
         )
         .await?
@@ -395,8 +409,8 @@ pub async fn get_all_operation_definitions<
         .unwrap_or_default()
         .into_iter()
         .filter_map(|e| e.resource)
-        .filter_map(|r| match *r {
-            Resource::OperationDefinition(operation) => Some(operation),
+        .filter_map(|r| match r.into_r4() {
+            Ok(r4::Resource::OperationDefinition(operation)) => Some(operation),
             _ => None,
         })
         .collect();

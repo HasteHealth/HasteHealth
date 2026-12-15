@@ -35,12 +35,12 @@ use haste_fhir_client::{
     FHIRClient,
     url::{ParsedParameter, ParsedParameters},
 };
-use haste_fhir_model::r4::generated::{
-    resources::{
-        AccessPolicyV3, AccessPolicyV3Attribute, Bundle, BundleEntry, Resource, ResourceType,
-    },
+use haste_fhir_model::{AnyResourceType, FHIRRelease, Resource, terminology::IssueType};
+use haste_fhir_model::{
+    Bundle, BundleEntry,
+    r4::generated::resources::{AccessPolicyV3, AccessPolicyV3Attribute},
     terminology::{
-        AccessPolicyAttributeOperationTypes, Accesspolicyv3attributescope, BoundCode, IssueType,
+        AccessPolicyAttributeOperationTypes, Accesspolicyv3attributescope, BoundCode,
         SearchEntryMode,
     },
 };
@@ -134,7 +134,8 @@ fn referenced_principal_attributes(
     })
 }
 
-/// The principal-scope attributes the rules of `policies` reference, for `principal`.
+/// The principal-scope attributes the rules of `policies` reference, for `principal`,
+/// in a project of `release`.
 ///
 /// Each attribute's operation is evaluated with the principal's built-in fields into
 /// what to look up, and `lookup` answers it: with [`run_attribute_query`] under
@@ -142,6 +143,7 @@ fn referenced_principal_attributes(
 /// lookups run together, each distinct one once. An attribute whose lookup fails is
 /// logged and left without a value.
 pub async fn principal_attributes<'p, Lookup, Answer>(
+    release: FHIRRelease,
     principal: &Principal,
     policies: impl IntoIterator<Item = &'p AccessPolicyV3>,
     lookup: Lookup,
@@ -169,7 +171,7 @@ where
     let queries = join_all(
         attributes
             .iter()
-            .map(|(_, attribute)| query_of(attribute, &config, Reads::BuiltIn)),
+            .map(|(_, attribute)| query_of(release, attribute, &config, Reads::BuiltIn)),
     )
     .await;
     let pending = attributes
@@ -183,11 +185,14 @@ where
 
 /// What `attribute`'s operation asks; see [`Operation::parse`] and [`Operation::query`].
 async fn query_of(
+    release: FHIRRelease,
     attribute: &AccessPolicyV3Attribute,
     config: &Arc<Config<'_>>,
     allowed: Reads<'_>,
 ) -> Result<Option<AttributeQuery>, String> {
-    Operation::parse(attribute)?.query(config, allowed).await
+    Operation::parse(release, attribute)?
+        .query(config, allowed)
+        .await
 }
 
 /// How an attribute comes by its value.
@@ -266,12 +271,12 @@ fn no_value(policy: &AccessPolicyV3, attribute: &str, error: &dyn fmt::Display) 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum AttributeQuery {
     Read {
-        resource_type: ResourceType,
+        resource_type: AnyResourceType,
         id: String,
     },
     /// `parameters` as `name=value` pairs, values escaped.
     SearchType {
-        resource_type: ResourceType,
+        resource_type: AnyResourceType,
         parameters: Vec<(String, String)>,
     },
     /// `parameters` as `name=value` pairs, values escaped.
@@ -293,28 +298,32 @@ pub(super) struct Operation<'p> {
 enum Template {
     /// One resource: `Type/id`, or an id of `resource_type`.
     Read {
-        resource_type: Option<ResourceType>,
+        resource_type: Option<AnyResourceType>,
         target: ReadTemplate,
     },
     /// A search of `resource_type`, or of every type when there is none.
     Search {
-        resource_type: Option<ResourceType>,
+        resource_type: Option<AnyResourceType>,
         parameters: SearchTemplate,
     },
 }
 
 impl<'p> Operation<'p> {
-    /// `attribute`'s operation. A read's parameters name one resource, `Type/id` or an
-    /// id of the operation's `resourceType`; a search's are `name=value` pairs.
+    /// `attribute`'s operation, its resource types read as types of `release`. A read's
+    /// parameters name one resource, `Type/id` or an id of the operation's
+    /// `resourceType`; a search's are `name=value` pairs.
     ///
     /// # Errors
     ///
     /// Says why the attribute has no operation to ask: it declares none, or one of an
     /// unsupported type; its `resourceType` is unknown, or missing from a search-type;
     /// its parameters do not parse as x-fhir-query, or hold invalid `FHIRPath`.
-    pub(super) fn parse(attribute: &'p AccessPolicyV3Attribute) -> Result<Self, String> {
+    pub(super) fn parse(
+        release: FHIRRelease,
+        attribute: &'p AccessPolicyV3Attribute,
+    ) -> Result<Self, String> {
         let id = attribute_id(attribute);
-        Template::parse(attribute)
+        Template::parse(release, attribute)
             .and_then(|template| {
                 let reads = template.reads()?;
                 Ok(Operation {
@@ -389,14 +398,15 @@ impl<'p> Operation<'p> {
 }
 
 impl Template {
-    fn parse(attribute: &AccessPolicyV3Attribute) -> Result<Self, String> {
+    fn parse(release: FHIRRelease, attribute: &AccessPolicyV3Attribute) -> Result<Self, String> {
         let operation = attribute.operation.as_ref().ok_or("it has no operation")?;
         let resource_type = operation
             .resourceType
             .as_ref()
             .and_then(|code| code.value.as_deref())
             .map(|name| {
-                ResourceType::try_from(name).map_err(|_| format!("unknown resource type '{name}'"))
+                AnyResourceType::parse(release, name)
+                    .map_err(|_| format!("unknown resource type '{name}'"))
             })
             .transpose()?;
         let parameters = operation
@@ -410,7 +420,8 @@ impl Template {
         if *operation_type == AccessPolicyAttributeOperationTypes::read() {
             Ok(Template::Read {
                 resource_type,
-                target: ReadTemplate::parse(parameters).map_err(|error| error.to_string())?,
+                target: ReadTemplate::parse(release, parameters)
+                    .map_err(|error| error.to_string())?,
             })
         } else if *operation_type == AccessPolicyAttributeOperationTypes::search_type() {
             Ok(Template::Search {
@@ -438,9 +449,9 @@ impl Template {
 /// The type a read is of: its operation's `resourceType`, or the one its target names.
 /// When there are both they agree.
 fn read_type(
-    declared: Option<ResourceType>,
-    named: Option<ResourceType>,
-) -> Result<ResourceType, String> {
+    declared: Option<AnyResourceType>,
+    named: Option<AnyResourceType>,
+) -> Result<AnyResourceType, String> {
     match (declared, named) {
         (Some(declared), Some(named)) if declared != named => Err(format!(
             "the read names a {}, not a {}",
@@ -745,6 +756,7 @@ fn invalid(message: String) -> OperationOutcomeError {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use haste_fhir_model::r4::generated::resources as r4;
     use haste_fhir_model::r4::generated::{
         resources::{
             AccessPolicyV3AttributeOperation, AccessPolicyV3Manifest,
@@ -789,18 +801,24 @@ mod tests {
         principal: &Principal,
     ) -> Result<Option<AttributeQuery>, String> {
         let built_in = PolicyPrincipal::built_in(principal);
-        query_of(attribute, &config(None, &built_in), Reads::BuiltIn).await
+        query_of(
+            FHIRRelease::R4,
+            attribute,
+            &config(None, &built_in),
+            Reads::BuiltIn,
+        )
+        .await
     }
 
     fn care_team(id: &str, subject: &str) -> Resource {
-        Resource::CareTeam(CareTeam {
+        Resource::R4(r4::Resource::CareTeam(CareTeam {
             id: Some(id.to_string()),
             subject: Some(Box::new(Reference {
                 reference: Some(Box::new(FHIRString::from(subject.to_string()))),
                 ..Default::default()
             })),
             ..Default::default()
-        })
+        }))
     }
 
     fn pairs(parameters: &[(&str, &str)]) -> Vec<(String, String)> {
@@ -835,7 +853,7 @@ mod tests {
         assert_eq!(
             query,
             Some(AttributeQuery::SearchType {
-                resource_type: ResourceType::CareTeam,
+                resource_type: AnyResourceType::CareTeam,
                 parameters: pairs(&[
                     ("participant", "Practitioner/p-1"),
                     ("status", "active"),
@@ -869,7 +887,7 @@ mod tests {
         };
 
         let expected = Some(AttributeQuery::Read {
-            resource_type: ResourceType::Practitioner,
+            resource_type: AnyResourceType::Practitioner,
             id: "p-1".to_string(),
         });
         assert_eq!(
@@ -894,7 +912,7 @@ mod tests {
         assert_eq!(
             read(Some("User"), "{{%principal.user}}").await.unwrap(),
             Some(AttributeQuery::Read {
-                resource_type: ResourceType::User,
+                resource_type: AnyResourceType::User,
                 id: "user-1".to_string(),
             })
         );
@@ -939,7 +957,7 @@ mod tests {
         assert_eq!(
             of("code={{%loinc}}|1234-5").await.unwrap(),
             Some(AttributeQuery::SearchType {
-                resource_type: ResourceType::Observation,
+                resource_type: AnyResourceType::Observation,
                 parameters: pairs(&[("code", "http://loinc.org|1234-5")]),
             })
         );
@@ -953,6 +971,22 @@ mod tests {
         )
         .await;
         assert!(query.is_err());
+    }
+
+    /// R5 added `DeviceAssociation`, which an R4 project's attribute cannot ask for.
+    #[test]
+    fn an_operation_names_resource_types_of_the_release() {
+        let search = attribute("devices", "search-type", Some("DeviceAssociation"), "");
+        let read = attribute("device", "read", None, "DeviceAssociation/1");
+
+        let refused = Operation::parse(FHIRRelease::R4, &search).unwrap_err();
+        assert!(
+            refused.contains("unknown resource type 'DeviceAssociation'"),
+            "{refused}"
+        );
+        assert!(Operation::parse(FHIRRelease::R4, &read).is_err());
+        assert!(Operation::parse(FHIRRelease::R5, &search).is_ok());
+        assert!(Operation::parse(FHIRRelease::R5, &read).is_ok());
     }
 
     #[test]
@@ -993,7 +1027,7 @@ mod tests {
         };
         let (nurse, doctor) = (policy("nurse"), policy("doctor"));
         let read = |id: &str| AttributeQuery::Read {
-            resource_type: ResourceType::CareTeam,
+            resource_type: AnyResourceType::CareTeam,
             id: id.to_string(),
         };
         let asked = std::sync::Mutex::new(Vec::new());
@@ -1075,10 +1109,10 @@ mod tests {
             care_team("ct-1", "Patient/a"),
             care_team("ct-2", "Patient/b"),
         ]);
-        let list = Resource::List(List {
+        let list = Resource::R4(r4::Resource::List(List {
             id: Some("l-1".to_string()),
             ..Default::default()
-        });
+        }));
         principal
             .attributes
             .insert(&policy, "lists", Arc::new(vec![list]));

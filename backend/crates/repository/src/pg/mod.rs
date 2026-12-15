@@ -1,12 +1,13 @@
-use haste_fhir_model::r4::generated::resources::{Resource, ResourceType};
+use haste_fhir_model::{AnyResourceType, Resource};
 use haste_fhir_operation_error::derive::OperationOutcomeError;
+use haste_jwt::SupportedFHIRVersions;
 use sqlx::{Postgres, Row, postgres::PgRow};
 use std::sync::Arc;
 use tokio::sync::Mutex;
 
 use crate::Repository;
 
-pub use pending::PendingRows;
+pub use pending::{MAX_ROWS_PER_INSERT, PendingRows};
 pub use version_cache::VersionCache;
 
 mod async_job;
@@ -53,25 +54,29 @@ pub enum StoreError {
 }
 
 /// Decodes the `resource` jsonb column of `row` straight into the concrete
-/// struct for `resource_type`, skipping the `resourceType`-tagged enum's buffering.
+/// struct for `resource_type`, skipping the `resourceType`-tagged enum's
+/// buffering. The row is read as the release its `fhir_version` column says
+/// it was stored as, so the query must select that column too.
 pub(crate) fn decode_resource(
     row: &PgRow,
-    resource_type: ResourceType,
+    resource_type: AnyResourceType,
 ) -> Result<Resource, sqlx::Error> {
+    let fhir_version: SupportedFHIRVersions = row.try_get("fhir_version")?;
     let bytes = row
         .try_get_raw("resource")?
         .as_bytes()
         .map_err(sqlx::Error::Decode)?;
     // Strip the leading JSONB binary version-marker byte.
-    resource_type
-        .deserialize(&bytes[1..])
+    fhir_version
+        .release()
+        .parse(resource_type, &bytes[1..])
         .map_err(|e| sqlx::Error::Decode(e.into()))
 }
 
 /// Reads the `resource_type` column, failing the row on an unknown name.
-pub(crate) fn row_resource_type(row: &PgRow) -> Result<ResourceType, sqlx::Error> {
+pub(crate) fn row_resource_type(row: &PgRow) -> Result<AnyResourceType, sqlx::Error> {
     let name: &str = row.try_get("resource_type")?;
-    ResourceType::try_from(name)
+    AnyResourceType::parse_any_release(name)
         .map_err(|_| sqlx::Error::Decode(format!("unknown resource type '{name}'").into()))
 }
 

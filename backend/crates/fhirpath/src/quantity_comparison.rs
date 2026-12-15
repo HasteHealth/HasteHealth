@@ -7,7 +7,7 @@
 //! one (`1 year` and `1 'a'`) is uncomparable, though equivalent when the values are equal.
 
 use crate::{date_comparison::TemporalOrder, quantity_unit};
-use haste_fhir_model::r4::generated::types::Quantity;
+use haste_fhir_model::types::Quantity;
 use haste_reflect::MetaValue;
 use std::cmp::Ordering;
 

@@ -1,17 +1,20 @@
 use criterion::{Criterion, criterion_group, criterion_main};
 use haste_fhir_client::canonical_resolver::CanonicalResolver;
-use haste_fhir_generated_ops::generated::ValueSetExpand;
-use haste_fhir_model::r4::generated::{
-    resources::{
-        CodeSystem, CodeSystemConcept, CodeSystemConceptProperty,
-        CodeSystemConceptPropertyValueTypeChoice, Resource, ResourceType, ValueSet,
-        ValueSetCompose, ValueSetComposeInclude,
+use haste_fhir_model::r4::generated::resources as r4;
+use haste_fhir_model::{AnyResourceType, Resource};
+use haste_fhir_model::{
+    r4::generated::{
+        resources::{
+            CodeSystem, CodeSystemConcept, CodeSystemConceptProperty,
+            CodeSystemConceptPropertyValueTypeChoice, ValueSet, ValueSetCompose,
+            ValueSetComposeInclude,
+        },
+        types::{FHIRCode, FHIRString, FHIRUri},
     },
     terminology::CodesystemContentMode,
-    types::{FHIRCode, FHIRString, FHIRUri},
 };
 use haste_fhir_operation_error::OperationOutcomeError;
-use haste_fhir_terminology::{FHIRTerminology, client::FHIRCanonicalTerminology};
+use haste_fhir_terminology::{FHIRTerminology, ValueSetSource, client::FHIRCanonicalTerminology};
 use std::sync::Arc;
 
 #[derive(Clone)]
@@ -20,10 +23,10 @@ struct R(Arc<Resource>, Arc<Resource>);
 impl CanonicalResolver for R {
     fn resolve(
         &self,
-        t: ResourceType,
+        t: AnyResourceType,
         _u: &str,
     ) -> impl Future<Output = Result<Option<Arc<Resource>>, OperationOutcomeError>> + Send {
-        std::future::ready(Ok(Some(if t == ResourceType::CodeSystem {
+        std::future::ready(Ok(Some(if t == AnyResourceType::CodeSystem {
             self.0.clone()
         } else {
             self.1.clone()
@@ -46,7 +49,7 @@ fn string(s: String) -> FHIRString {
 }
 
 fn value_set_for(system: &str) -> Arc<Resource> {
-    Arc::new(Resource::ValueSet(ValueSet {
+    Arc::new(Resource::R4(r4::Resource::ValueSet(ValueSet {
         url: Some(Box::new(uri("http://x/vs"))),
         compose: Some(ValueSetCompose {
             include: vec![ValueSetComposeInclude {
@@ -56,7 +59,7 @@ fn value_set_for(system: &str) -> Arc<Resource> {
             ..Default::default()
         }),
         ..Default::default()
-    }))
+    })))
 }
 
 fn synthetic(n: usize) -> R {
@@ -92,7 +95,7 @@ fn synthetic(n: usize) -> R {
         ..Default::default()
     };
     R(
-        Arc::new(Resource::CodeSystem(cs)),
+        Arc::new(Resource::R4(r4::Resource::CodeSystem(cs))),
         value_set_for("http://x/cs"),
     )
 }
@@ -114,37 +117,15 @@ fn real(path: &str) -> (String, R) {
     );
     (
         name,
-        R(Arc::new(Resource::CodeSystem(cs)), value_set_for(&url)),
+        R(
+            Arc::new(Resource::R4(r4::Resource::CodeSystem(cs))),
+            value_set_for(&url),
+        ),
     )
 }
 
-fn input() -> ValueSetExpand::Input {
-    ValueSetExpand::Input {
-        url: Some(FHIRUri {
-            value: Some("http://x/vs".into()),
-            ..Default::default()
-        }),
-        valueSet: None,
-        valueSetVersion: None,
-        context: None,
-        contextDirection: None,
-        filter: None,
-        date: None,
-        offset: None,
-        count: None,
-        includeDesignations: None,
-        designation: None,
-        includeDefinition: None,
-        activeOnly: None,
-        excludeNested: None,
-        excludeNotForUI: None,
-        excludePostCoordinated: None,
-        displayLanguage: None,
-        exclude_system: None,
-        system_version: None,
-        check_system_version: None,
-        force_system_version: None,
-    }
+fn input() -> Option<ValueSetSource> {
+    Some(ValueSetSource::Canonical("http://x/vs".into()))
 }
 
 fn bench(c: &mut Criterion) {
@@ -161,8 +142,10 @@ fn bench(c: &mut Criterion) {
     }
     for (name, r) in &cases {
         let out = rt.block_on(t.expand(r.clone(), input())).unwrap();
+        let Ok(r4::Resource::ValueSet(out)) = out.into_r4() else {
+            panic!("an R4 ValueSet");
+        };
         let contains = out
-            .return_
             .expansion
             .as_ref()
             .and_then(|e| e.contains.as_ref())

@@ -2,10 +2,8 @@ use crate::{cli::state::CliState, utilities};
 use clap::Subcommand;
 use clap_complete::engine::{ArgValueCandidates, CompletionCandidate};
 use haste_fhir_client::{FHIRClient, url::ParsedParameters};
-use haste_fhir_model::r4::generated::{
-    resources::{Bundle, Resource, ResourceType},
-    terminology::IssueType,
-};
+use haste_fhir_model::r4::generated::resources as r4;
+use haste_fhir_model::{AnyResourceType, Resource, terminology::IssueType};
 use haste_fhir_operation_error::OperationOutcomeError;
 use std::sync::Arc;
 use tokio::sync::Mutex;
@@ -26,19 +24,19 @@ pub(crate) enum ApiCommands {
         file: Option<String>,
         /// FHIR resource type to create.
         #[arg(value_parser = parse_resource_type, add = ArgValueCandidates::new(resource_type_names))]
-        resource_type: ResourceType,
+        resource_type: AnyResourceType,
     },
     /// Read the current version of a resource (`GET [base]/[type]/[id]`).
     Read {
         #[arg(value_parser = parse_resource_type, add = ArgValueCandidates::new(resource_type_names))]
-        resource_type: ResourceType,
+        resource_type: AnyResourceType,
         id: String,
     },
 
     /// Read a specific historical version of a resource (`GET [base]/[type]/[id]/_history/[vid]`).
     VersionRead {
         #[arg(value_parser = parse_resource_type, add = ArgValueCandidates::new(resource_type_names))]
-        resource_type: ResourceType,
+        resource_type: AnyResourceType,
         id: String,
         version_id: String,
     },
@@ -52,7 +50,7 @@ pub(crate) enum ApiCommands {
         #[arg(short, long)]
         file: Option<String>,
         #[arg(value_parser = parse_resource_type, add = ArgValueCandidates::new(resource_type_names))]
-        resource_type: ResourceType,
+        resource_type: AnyResourceType,
         id: String,
     },
     /// Create or replace a resource at a known ID (`PUT [base]/[type]/[id]`).
@@ -64,7 +62,7 @@ pub(crate) enum ApiCommands {
         #[arg(short, long)]
         file: Option<String>,
         #[arg(value_parser = parse_resource_type, add = ArgValueCandidates::new(resource_type_names))]
-        resource_type: ResourceType,
+        resource_type: AnyResourceType,
         id: String,
     },
     /// Submit a transaction Bundle (`POST [base]`, type `transaction`).
@@ -104,7 +102,7 @@ pub(crate) enum ApiCommands {
     /// Fetch the history of a resource type (`GET [base]/[type]/_history`).
     HistoryType {
         #[arg(value_parser = parse_resource_type, add = ArgValueCandidates::new(resource_type_names))]
-        resource_type: ResourceType,
+        resource_type: AnyResourceType,
         /// FHIR search-style parameters, e.g. `_since=2024-01-01`.
         parameters: Option<String>,
     },
@@ -112,7 +110,7 @@ pub(crate) enum ApiCommands {
     /// Fetch the history of a single resource instance (`GET [base]/[type]/[id]/_history`).
     HistoryInstance {
         #[arg(value_parser = parse_resource_type, add = ArgValueCandidates::new(resource_type_names))]
-        resource_type: ResourceType,
+        resource_type: AnyResourceType,
         id: String,
         /// FHIR search-style parameters, e.g. `_since=2024-01-01`.
         parameters: Option<String>,
@@ -121,7 +119,7 @@ pub(crate) enum ApiCommands {
     /// Search a resource type (`GET [base]/[type]?...`).
     SearchType {
         #[arg(value_parser = parse_resource_type, add = ArgValueCandidates::new(resource_type_names))]
-        resource_type: ResourceType,
+        resource_type: AnyResourceType,
         /// FHIR search parameters, e.g. `name=eve&_count=20`.
         parameters: Option<String>,
     },
@@ -152,7 +150,7 @@ pub(crate) enum ApiCommands {
         #[arg(short, long)]
         file: Option<String>,
         #[arg(value_parser = parse_resource_type, add = ArgValueCandidates::new(resource_type_names))]
-        resource_type: ResourceType,
+        resource_type: AnyResourceType,
         operation_name: String,
     },
 
@@ -162,14 +160,14 @@ pub(crate) enum ApiCommands {
     /// Delete a single resource instance (`DELETE [base]/[type]/[id]`).
     DeleteInstance {
         #[arg(value_parser = parse_resource_type, add = ArgValueCandidates::new(resource_type_names))]
-        resource_type: ResourceType,
+        resource_type: AnyResourceType,
         id: String,
     },
 
     /// Delete all resources of a type matching search parameters (`DELETE [base]/[type]?...`).
     DeleteType {
         #[arg(value_parser = parse_resource_type, add = ArgValueCandidates::new(resource_type_names))]
-        resource_type: ResourceType,
+        resource_type: AnyResourceType,
         /// FHIR search parameters selecting which resources to delete.
         parameters: Option<String>,
     },
@@ -189,20 +187,21 @@ pub(crate) enum ApiCommands {
         #[arg(short, long)]
         file: Option<String>,
         #[arg(value_parser = parse_resource_type, add = ArgValueCandidates::new(resource_type_names))]
-        resource_type: ResourceType,
+        resource_type: AnyResourceType,
         id: String,
         operation_name: String,
     },
 }
 
 /// Parses a `resource_type` argument, so clap rejects an unknown type before the command runs.
-fn parse_resource_type(value: &str) -> Result<ResourceType, String> {
-    ResourceType::try_from(value).map_err(|_| "not a valid FHIR resource type".to_string())
+fn parse_resource_type(value: &str) -> Result<AnyResourceType, String> {
+    AnyResourceType::parse_any_release(value)
+        .map_err(|_| "not a valid FHIR resource type".to_string())
 }
 
 /// Shell completion candidates for a `resource_type` argument.
 fn resource_type_names() -> Vec<CompletionCandidate> {
-    ResourceType::NAMES
+    AnyResourceType::NAMES
         .iter()
         .map(|name| CompletionCandidate::new(*name))
         .collect()
@@ -262,8 +261,9 @@ pub(crate) async fn run(
         } => {
             let resource_type = *resource_type;
 
-            let resource =
-                derive_resource_data_arg_file_arg_or_stdin::<Resource>(data, file).await?;
+            let resource = derive_resource_data_arg_file_arg_or_stdin(data, file)
+                .await
+                .map(Resource::R4)?;
 
             let result = fhir_client.create((), resource_type, resource).await?;
 
@@ -341,8 +341,9 @@ pub(crate) async fn run(
         } => {
             let resource_type = *resource_type;
 
-            let resource =
-                derive_resource_data_arg_file_arg_or_stdin::<Resource>(data, file).await?;
+            let resource = derive_resource_data_arg_file_arg_or_stdin(data, file)
+                .await
+                .map(Resource::R4)?;
 
             let result = fhir_client
                 .update((), resource_type, id.clone(), resource)
@@ -360,7 +361,11 @@ pub(crate) async fn run(
             output,
             parallel,
         } => {
-            let bundle = derive_resource_data_arg_file_arg_or_stdin::<Bundle>(data, file).await?;
+            // The CLI's endpoint is its profile's `r4_url`.
+            let bundle: haste_fhir_model::Bundle =
+                derive_resource_data_arg_file_arg_or_stdin::<r4::Bundle>(data, file)
+                    .await?
+                    .into();
 
             let parallel = parallel.unwrap_or(1);
 
@@ -407,7 +412,11 @@ pub(crate) async fn run(
             Ok(())
         }
         ApiCommands::Batch { data, file, output } => {
-            let bundle = derive_resource_data_arg_file_arg_or_stdin::<Bundle>(data, file).await?;
+            // The CLI's endpoint is its profile's `r4_url`.
+            let bundle: haste_fhir_model::Bundle =
+                derive_resource_data_arg_file_arg_or_stdin::<r4::Bundle>(data, file)
+                    .await?
+                    .into();
 
             let result = fhir_client.batch((), bundle).await?;
 
@@ -520,10 +529,11 @@ pub(crate) async fn run(
             file,
             data,
         } => {
-            let parameters = derive_resource_data_arg_file_arg_or_stdin::<
-                haste_fhir_model::r4::generated::resources::Parameters,
-            >(data, file)
-            .await?;
+            // The CLI's endpoint is its profile's `r4_url`.
+            let parameters: haste_fhir_model::Parameters =
+                derive_resource_data_arg_file_arg_or_stdin::<r4::Parameters>(data, file)
+                    .await?
+                    .into();
 
             let result = fhir_client
                 .invoke_system((), operation_name.clone(), parameters)
@@ -544,10 +554,11 @@ pub(crate) async fn run(
         } => {
             let resource_type = *resource_type;
 
-            let parameters = derive_resource_data_arg_file_arg_or_stdin::<
-                haste_fhir_model::r4::generated::resources::Parameters,
-            >(data, file)
-            .await?;
+            // The CLI's endpoint is its profile's `r4_url`.
+            let parameters: haste_fhir_model::Parameters =
+                derive_resource_data_arg_file_arg_or_stdin::<r4::Parameters>(data, file)
+                    .await?
+                    .into();
 
             let result = fhir_client
                 .invoke_type((), resource_type, operation_name.clone(), parameters)
@@ -569,10 +580,11 @@ pub(crate) async fn run(
         } => {
             let resource_type = *resource_type;
 
-            let parameters = derive_resource_data_arg_file_arg_or_stdin::<
-                haste_fhir_model::r4::generated::resources::Parameters,
-            >(data, file)
-            .await?;
+            // The CLI's endpoint is its profile's `r4_url`.
+            let parameters: haste_fhir_model::Parameters =
+                derive_resource_data_arg_file_arg_or_stdin::<r4::Parameters>(data, file)
+                    .await?
+                    .into();
 
             let result = fhir_client
                 .invoke_instance(

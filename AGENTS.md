@@ -92,8 +92,24 @@ in an issue, a comment, a pull request or a file in the repository.
 
 ### Code generation (after changing anything in artifacts/)
 
-- backend types - from backend/ `bash scripts/types_build.sh`
-- backend operations - from backend/ `bash scripts/operation_build.sh`
+- backend types - from backend/ `cargo codegen types`
+- backend operations - from backend/ `cargo codegen operations`
+- backend search parameter cardinality table - from backend/ `cargo codegen search-param-cardinality`
+  (`cargo codegen all` runs these three). `cargo codegen` is an alias (backend/.cargo/config.toml)
+  for the `haste-codegen` binary. What it reads and writes for each FHIR release is listed under
+  `[workspace.metadata.codegen]` in backend/Cargo.toml: add an input there. It reads definitions through its own
+  types (backend/crates/codegen/src/definitions.rs), not the generated model, so it builds in
+  seconds and still runs when the model does not compile.
+  The data types R4 and R5 define the same way, the value sets R5 takes no code from, and the
+  resources and backbone elements that both define the same way from shared types are generated once,
+  into backend/crates/fhir-model/src/shared/generated (`[workspace.metadata.codegen.shared]`).
+  `r4::generated::types` and `r4::generated::resources` re-export the shared data types, resources and
+  backbone elements. A shared resource (Haste Health's own, and `Binary`) has no release of its own:
+  it is parsed as the release of whatever reads it. Generating fails unless every definition under
+  that table's `must_be_shared` comes out shared. The shared value sets, `BoundCode` and `ValueSetDef` are imported from
+  `haste_fhir_model::terminology`; `r4::generated::terminology` holds only R4's own value sets.
+  shared-types.json in that directory lists what is shared, and why every other one is not shared:
+  review its diff after `cargo codegen types`.
 - backend testscripts - from backend/ `bash scripts/testscript_build.sh`
 - PG search migration - from backend/ `bash scripts/search_migration_build.sh`, then rebuild.
   The PG search schema is checked in as sqlx migrations under crates/migrations/sql/search.
@@ -131,9 +147,14 @@ in an issue, a comment, a pull request or a file in the repository.
 - artifacts/ holds the FHIR artifacts (profiles, search parameters, terminology,
   operations, test data) shared by the backend and the frontend. Both stacks read
   these files; there is no second copy under backend/ or frontend/.
-- artifacts/r4/** and artifacts/r4b/**. One directory per FHIR package. Each is
-  both an npm package (package.json + .index.json, part of the frontend pnpm
+- artifacts/r4/**, artifacts/r4b/** and artifacts/haste/**. One directory per FHIR package. Each
+  is both an npm package (package.json + .index.json, part of the frontend pnpm
   workspace) and a source of embedded resources for the haste-artifacts crate.
+- artifacts/haste/hastehealth-core holds Haste Health's own definitions (User, Membership, Project,
+  the access policies and the rest, with their search parameters, operations and terminology). They
+  are the same in every FHIR version, so they are under no version's directory. A Haste Health
+  resource may only use data types every version shares, and holds no other resource: `cargo codegen
+  types` fails on one that does (`must_be_shared` in backend/Cargo.toml).
 - Upstream (HL7) files are never edited. A package with patches/manifest.toml (e.g.
   artifacts/r4/hl7-core/patches) builds its .min.json outputs - which the server,
   codegen and frontend load - from the upstream .json plus JSON Patch files and
@@ -147,7 +168,7 @@ in an issue, a comment, a pull request or a file in the repository.
 - artifacts/r4/hl7.fhir.us.carin-bb is the CARIN Blue Button 2.2.0 package exactly as HL7
   publishes it, installed (after US Core 7.0.0) for the CARIN Blue Button TestScripts in
   backend/testscripts/carin-bb. Never edited, out of the pnpm workspace for the same reason.
-- artifacts/r4/hastehealth-core/definitions/haste-health/operation-frontend-only -
+- artifacts/haste/hastehealth-core/definitions/haste-health/operation-frontend-only -
   OperationDefinitions used only by the TypeScript packages; excluded from the
   backend's generated ops and embedded resources on purpose.
 
@@ -165,6 +186,16 @@ in an issue, a comment, a pull request or a file in the repository.
 
 - Cargo.toml and package.json files manage dependencies.
 - Code in backend/crates/repository and backend/crates/fhir-search have high performance requirements.
+- A FHIR version belongs to a project. Backend code takes it from the request context
+  (`ctx.fhir_version`), the access token (`claims.fhir_version`) or `project_fhir_version`, and never
+  names a version (`SupportedFHIRVersions::R4`, or any other variant) outside tests:
+  `.github/scripts/fhir_version_literals.sh`, run in CI, fails on it. The few places that name one on
+  purpose are listed in that script.
+- A resource type's name is read as a type of the project's release:
+  `AnyResourceType::parse(release, name)`, the release from `fhir_version.release()`. Only what belongs to
+  no one project (a scope, a stored job, a tool's arguments) reads any release's name, and says so:
+  `AnyResourceType::parse_any_release(name)`. R4's own `ResourceType` is not imported outside the model
+  and tests: `.github/scripts/r4_resource_type.sh`, run in CI, fails on it.
 - Database migrations are sqlx migrations, and all of them live in backend/crates/migrations
   (`haste-migrations`, not published): the repository's under `sql/repository`, the PG search index's
   under `sql/search`, the Postgres document storage's under `sql/document-storage`. The crates that use

@@ -5,7 +5,8 @@ mod common;
 
 use common::{SAFE_HARBOR, SYNTHEA, compile, json, today};
 use haste_deidentify::{Source, Trace};
-use haste_fhir_model::r4::generated::resources::Resource;
+use haste_fhir_model::Resource;
+use haste_fhir_model::r4::generated::resources as r4;
 use serde_json::Value;
 
 fn transformed() -> Value {
@@ -147,7 +148,7 @@ fn every_element_left_was_kept_by_a_rule() {
         .unwrap()
         .observe(&mut bundle, today(), &mut trace)
         .unwrap();
-    assert!(matches!(bundle, Resource::Bundle(_)));
+    assert!(matches!(bundle, Resource::R4(r4::Resource::Bundle(_))));
     // Under a default of redact nothing is kept by default: what hits it is
     // what the policy does not speak of, and all of it is gone.
     assert!(

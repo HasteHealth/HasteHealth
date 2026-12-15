@@ -39,19 +39,25 @@
 mod tests;
 mod text;
 
-use haste_fhir_model::r4::generated::{
-    resources::{
-        AccessPolicyV2, AccessPolicyV2Attribute, AccessPolicyV2Rule, AccessPolicyV3,
-        AccessPolicyV3Attribute, AccessPolicyV3AttributeOperation, AccessPolicyV3Rule,
-        AccessPolicyV3RuleCondition, AccessPolicyV3RuleTarget, ResourceType,
+use haste_fhir_model::{
+    r4::generated::{
+        resources::{
+            AccessPolicyV2, AccessPolicyV2Attribute, AccessPolicyV2Rule, AccessPolicyV3,
+            AccessPolicyV3Attribute, AccessPolicyV3AttributeOperation, AccessPolicyV3Rule,
+            AccessPolicyV3RuleCondition, AccessPolicyV3RuleTarget,
+        },
+        types::{FHIRCode, FHIRId, FHIRString},
     },
     terminology::{
         AccessPolicyAttributeOperationTypes, AccessPolicyRuleEffect, AccessPolicyv2CombineBehavior,
         AccessPolicyv2Engine, Accesspolicyv3attributescope, Accesspolicyv3combining,
         Accesspolicyv3rulekind, Accesspolicyv3ruletype, BoundCode, IssueType,
     },
-    types::{Expression, FHIRCode, FHIRId, FHIRString},
 };
+// AccessPolicyV2's own expression element. It reads as FHIR's `Expression`
+// does, and is the same in every FHIR version, which that type is not.
+use haste_fhir_model::r4::generated::resources::AccessPolicyV2RuleTargetExpression as Expression;
+use haste_fhir_model::{AnyResourceType, FHIRRelease};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhirpath::external_constants;
 use haste_x_fhir_query::{ReadTemplate, SearchTemplate};
@@ -64,7 +70,8 @@ const X_FHIR_QUERY: &str = "application/x-fhir-query";
 /// of the request's instance.
 const TARGET: &str = "target";
 
-/// The V3 policy that decides as `policy` did, without a manifest: the server builds it
+/// The V3 policy that decides as `policy`, of a project of `release`, did, without a
+/// manifest: the server builds it
 /// as it does for a stored V3 policy, which also checks the result against V3's limits.
 /// Its id is `AccessPolicyV2/<id>`, so it is told apart from a V3 policy of the same id.
 ///
@@ -76,12 +83,15 @@ const TARGET: &str = "target";
 /// target or condition not in `FHIRPath`; an attribute without an operation, with an
 /// unknown operation type, a dynamic search-type resource type, or parameters that do
 /// not make x-fhir-query.
-pub fn translate(policy: &AccessPolicyV2) -> Result<AccessPolicyV3, OperationOutcomeError> {
+pub fn translate(
+    release: FHIRRelease,
+    policy: &AccessPolicyV2,
+) -> Result<AccessPolicyV3, OperationOutcomeError> {
     let engine = &policy.engine;
     let (attribute, rule) = if *engine == AccessPolicyv2Engine::full_access() {
         (Vec::new(), vec![decision(Accesspolicyv3ruletype::permit())])
     } else if *engine == AccessPolicyv2Engine::rule_engine() {
-        rule_engine(policy)?
+        rule_engine(release, policy)?
     } else if *engine == AccessPolicyv2Engine::null() {
         return Err(invalid(
             "AccessPolicyV2.engine",
@@ -110,6 +120,7 @@ pub fn translate(policy: &AccessPolicyV2) -> Result<AccessPolicyV3, OperationOut
 
 /// A `rule-engine` policy's attributes and rules.
 fn rule_engine(
+    release: FHIRRelease,
     policy: &AccessPolicyV2,
 ) -> Result<(Vec<AccessPolicyV3Attribute>, Vec<AccessPolicyV3Rule>), OperationOutcomeError> {
     let declared = policy.attribute.as_deref().unwrap_or_default();
@@ -129,7 +140,7 @@ fn rule_engine(
     let attributes = declared
         .iter()
         .enumerate()
-        .map(|(index, attribute)| Attribute::of(index, attribute, &rewrite))
+        .map(|(index, attribute)| Attribute::of(release, index, attribute, &rewrite))
         .collect::<Result<Vec<_>, _>>()?;
     let ids: Vec<&str> = attributes.iter().map(|attribute| attribute.id).collect();
     let is_attribute = |name: &str| name == TARGET || ids.contains(&name);
@@ -199,6 +210,7 @@ struct Attribute<'p> {
 
 impl<'p> Attribute<'p> {
     fn of(
+        release: FHIRRelease,
         index: usize,
         attribute: &'p AccessPolicyV2Attribute,
         rewrite: &Rewrite<'_>,
@@ -215,17 +227,17 @@ impl<'p> Attribute<'p> {
         let read = *type_ == AccessPolicyAttributeOperationTypes::read();
 
         let (resource_type, parameters) = if read {
-            let parameters = match written(operation.path.as_deref(), &target_path)? {
+            let parameters = match written(operation.path.as_ref(), &target_path)? {
                 Written::FhirPath(target) => format!("{{{{{}}}}}", rewrite.expression(target)),
                 Written::Query(target) => rewrite.query(target),
             };
             (None, parameters)
         } else if *type_ == AccessPolicyAttributeOperationTypes::search_type() {
-            let resource_type = search_type(operation.path.as_deref(), &target_path)?;
-            let parameters = search(operation.params.as_deref(), &params_path, rewrite)?;
+            let resource_type = search_type(release, operation.path.as_ref(), &target_path)?;
+            let parameters = search(operation.params.as_ref(), &params_path, rewrite)?;
             (Some(resource_type), parameters)
         } else if *type_ == AccessPolicyAttributeOperationTypes::search_system() {
-            let parameters = search(operation.params.as_deref(), &params_path, rewrite)?;
+            let parameters = search(operation.params.as_ref(), &params_path, rewrite)?;
             (None, parameters)
         } else {
             return Err(invalid(
@@ -235,7 +247,7 @@ impl<'p> Attribute<'p> {
         };
 
         let at = if read { &target_path } else { &params_path };
-        let reads = reads(read, &parameters).map_err(|message| invalid(at, &message))?;
+        let reads = reads(release, read, &parameters).map_err(|message| invalid(at, &message))?;
         Ok(Attribute {
             id,
             operation: AccessPolicyV3AttributeOperation {
@@ -279,8 +291,13 @@ fn written<'e>(
     }
 }
 
-/// A search-type's resource type, which V3 fixes: a string literal or literal text.
-fn search_type(path: Option<&Expression>, at: &str) -> Result<String, OperationOutcomeError> {
+/// A search-type's resource type, one of `release`, which V3 fixes: a string literal or
+/// literal text.
+fn search_type(
+    release: FHIRRelease,
+    path: Option<&Expression>,
+    at: &str,
+) -> Result<String, OperationOutcomeError> {
     let name = match written(path, at)? {
         Written::FhirPath(expression) => string_literal(expression.trim()),
         Written::Query(text) => (!text.contains("{{")).then(|| text.trim().to_string()),
@@ -291,7 +308,7 @@ fn search_type(path: Option<&Expression>, at: &str) -> Result<String, OperationO
             "a search-type's resource type must be written as it is, not computed",
         )
     })?;
-    ResourceType::try_from(name.as_str())
+    AnyResourceType::parse(release, &name)
         .map_err(|_| invalid(at, &format!("'{name}' is not a resource type")))?;
     Ok(name)
 }
@@ -310,9 +327,9 @@ fn search(
 }
 
 /// The names of the variables the x-fhir-query `parameters` read.
-fn reads(read: bool, parameters: &str) -> Result<Vec<String>, String> {
+fn reads(release: FHIRRelease, read: bool, parameters: &str) -> Result<Vec<String>, String> {
     let expressions: Vec<String> = if read {
-        ReadTemplate::parse(parameters)
+        ReadTemplate::parse(release, parameters)
             .map(|template| template.expressions().map(str::to_string).collect())
     } else {
         SearchTemplate::parse(parameters)

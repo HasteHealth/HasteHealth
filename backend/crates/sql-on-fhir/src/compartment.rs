@@ -1,14 +1,15 @@
 use haste_artifacts::ARTIFACT_RESOURCES;
-use haste_fhir_model::r4::generated::{
-    resources::{CompartmentDefinition, Resource, ResourceType},
-    terminology::{CompartmentType, IssueType},
+use haste_fhir_model::r4::generated::resources as r4;
+use haste_fhir_model::{AnyResourceType, terminology::IssueType};
+use haste_fhir_model::{
+    r4::generated::resources::CompartmentDefinition, terminology::CompartmentType,
 };
 use haste_fhir_operation_error::OperationOutcomeError;
 use std::sync::LazyLock;
 
 static PATIENT_COMPARTMENT: LazyLock<Option<&CompartmentDefinition>> = LazyLock::new(|| {
     ARTIFACT_RESOURCES.iter().find_map(|r| match r {
-        Resource::CompartmentDefinition(c) if c.code == CompartmentType::patient() => Some(c),
+        r4::Resource::CompartmentDefinition(c) if c.code == CompartmentType::patient() => Some(c),
         _ => None,
     })
 });
@@ -17,9 +18,9 @@ static PATIENT_COMPARTMENT: LazyLock<Option<&CompartmentDefinition>> = LazyLock:
 /// Patient compartment. A Patient is found by its own `_id`. A type outside the compartment
 /// can't be limited to patients, so it is refused.
 pub(crate) fn patient_search_parameters(
-    resource_type: ResourceType,
+    resource_type: AnyResourceType,
 ) -> Result<Vec<String>, OperationOutcomeError> {
-    if resource_type == ResourceType::Patient {
+    if resource_type == AnyResourceType::Patient {
         return Ok(vec!["_id".to_string()]);
     }
 

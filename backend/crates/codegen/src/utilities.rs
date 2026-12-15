@@ -80,19 +80,19 @@ pub static RUST_PRIMITIVES: LazyLock<HashMap<String, String>> = LazyLock::new(||
     );
     m.insert(
         "http://hl7.org/fhirpath/System.Time".to_string(),
-        "crate::r4::datetime::Time".to_string(),
+        "crate::datetime::Time".to_string(),
     );
     m.insert(
         "http://hl7.org/fhirpath/System.Date".to_string(),
-        "crate::r4::datetime::Date".to_string(),
+        "crate::datetime::Date".to_string(),
     );
     m.insert(
         "http://hl7.org/fhirpath/System.DateTime".to_string(),
-        "crate::r4::datetime::DateTime".to_string(),
+        "crate::datetime::DateTime".to_string(),
     );
     m.insert(
         "http://hl7.org/fhirpath/System.Instant".to_string(),
-        "crate::r4::datetime::Instant".to_string(),
+        "crate::datetime::Instant".to_string(),
     );
     m
 });
@@ -171,16 +171,60 @@ pub mod conversion {
     use std::collections::HashMap;
 
     use super::{FHIR_PRIMITIVES, RUST_PRIMITIVES};
-    use haste_fhir_model::r4::generated::{terminology::BindingStrength, types::ElementDefinition};
+    use crate::definitions::ElementDefinition;
     use proc_macro2::TokenStream;
     use quote::{format_ident, quote};
 
+    /// A type or value set of the model that generated code names.
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub enum Dependency {
+        /// A type of the model, by the name of its Rust type: a data type, a
+        /// resource, or a type generated inside one of them.
+        Type(String),
+        /// The bound code type of a value set.
+        ValueSet {
+            /// The value set's canonical.
+            url: String,
+            /// The name of its bound code type.
+            type_name: String,
+        },
+    }
+
+    /// The Rust type of an element, or of one type of a choice element.
+    #[derive(Debug, Clone)]
+    pub struct RustType {
+        pub tokens: TokenStream,
+        /// Whether one value of it is held in a `Box`: it is a generated FHIR
+        /// type, not a Rust primitive or a bound code.
+        pub boxed: bool,
+        /// What of the model `tokens` names. `None` for a Rust primitive.
+        pub names: Option<Dependency>,
+    }
+
+    impl RustType {
+        /// A Rust primitive: `String`, `u64`.
+        fn primitive(tokens: TokenStream) -> Self {
+            Self {
+                tokens,
+                boxed: false,
+                names: None,
+            }
+        }
+
+        /// The model's type named `name`.
+        #[must_use]
+        pub fn of_model(name: &str, boxed: bool) -> Self {
+            let ident = format_ident!("{name}");
+
+            Self {
+                tokens: quote! { #ident },
+                boxed,
+                names: Some(Dependency::Type(name.to_string())),
+            }
+        }
+    }
+
     /// Converts a FHIR type to its corresponding Rust type.
-    ///
-    /// Returns a tuple where:
-    /// - The first element is the Rust type as a `TokenStream`.
-    /// - The second element indicates whether the returned type is a generated
-    ///   FHIR type (`true`) or a built-in Rust type (`false`).
     ///
     /// This function performs special handling for:
     /// - `unsignedInt.value` and `positiveInt.value`, which map to `u64`.
@@ -197,100 +241,63 @@ pub mod conversion {
         element: &ElementDefinition,
         fhir_type: &str,
         inlined_terminology: &HashMap<String, String, S>,
-    ) -> (TokenStream, bool) {
-        let path = element.path.value.as_deref();
+    ) -> RustType {
+        let path = element.path.as_deref();
 
-        match path {
-            Some("unsignedInt.value" | "positiveInt.value") => {
-                let k = format_ident!("{}", "u64");
-                (
-                    quote! {
-                        #k
-                    },
-                    false,
-                )
-            }
-
-            _ => {
-                if let Some(rust_primitive) = RUST_PRIMITIVES.get(fhir_type) {
-                    if matches!(path, Some("instant.value")) {
-                        let k = RUST_PRIMITIVES
-                            .get("http://hl7.org/fhirpath/System.Instant")
-                            .unwrap()
-                            .parse::<TokenStream>()
-                            .unwrap();
-
-                        (
-                            quote! {
-                                #k
-                            },
-                            false,
-                        )
-                    } else {
-                        let k = rust_primitive.parse::<TokenStream>().unwrap();
-                        (
-                            quote! {
-                                #k
-                            },
-                            false,
-                        )
-                    }
-                } else if let Some(primitive) = FHIR_PRIMITIVES.get(fhir_type) {
-                    // Support for inlined types.
-                    // inlined could be a url | version for canonical.
-                    // Only do inlined if the binding is required and exists as inlined terminology.
-
-                    if Some(&BindingStrength::required())
-                        == element.binding.as_ref().map(|b| &b.strength)
-                        && let Some(canonical_string) = element
-                            .binding
-                            .as_ref()
-                            .and_then(|b| b.valueSet.as_ref())
-                            .and_then(|b| b.value.as_ref())
-                            .map(std::string::String::as_str)
-                        && let Some(url) = canonical_string.split('|').next()
-                        && let Some(inlined) = inlined_terminology.get(url)
-                    {
-                        let inline_type = format_ident!("{}", inlined);
-                        (
-                            quote! {
-                                terminology::BoundCode<terminology::#inline_type>
-                            },
-                            false,
-                        )
-                    } else {
-                        let k = format_ident!("{}", primitive.clone());
-                        (
-                            quote! {
-                                #k
-                            },
-                            true,
-                        )
-                    }
-                } else {
-                    let k = format_ident!("{}", fhir_type.to_string());
-                    (
-                        quote! {
-                            #k
-                        },
-                        true,
-                    )
-                }
-            }
+        if matches!(path, Some("unsignedInt.value" | "positiveInt.value")) {
+            return RustType::primitive(quote! { u64 });
         }
+
+        if let Some(rust_primitive) = RUST_PRIMITIVES.get(fhir_type) {
+            let rust_primitive = if matches!(path, Some("instant.value")) {
+                RUST_PRIMITIVES
+                    .get("http://hl7.org/fhirpath/System.Instant")
+                    .unwrap()
+            } else {
+                rust_primitive
+            };
+
+            return RustType::primitive(rust_primitive.parse().unwrap());
+        }
+
+        let Some(primitive) = FHIR_PRIMITIVES.get(fhir_type) else {
+            return RustType::of_model(fhir_type, true);
+        };
+
+        // A primitive with a required binding is the value set's bound code
+        // type, when the value set has one. The binding's canonical may carry
+        // a version: `url|version`.
+        if let Some(binding) = element.binding.as_ref()
+            && binding.strength.as_deref() == Some("required")
+            && let Some(canonical) = binding.value_set.as_deref()
+            && let Some(url) = canonical.split('|').next()
+            && let Some(inlined) = inlined_terminology.get(url)
+        {
+            let inline_type = format_ident!("{}", inlined);
+
+            return RustType {
+                tokens: quote! { terminology::BoundCode<terminology::#inline_type> },
+                boxed: false,
+                names: Some(Dependency::ValueSet {
+                    url: url.to_string(),
+                    type_name: inlined.clone(),
+                }),
+            };
+        }
+
+        RustType::of_model(primitive, true)
     }
 }
 
 pub mod extract {
-    use haste_fhir_model::r4::generated::resources::StructureDefinition;
-    use haste_fhir_model::r4::generated::types::ElementDefinition;
+    use crate::definitions::{ElementDefinition, StructureDefinition};
+    #[must_use]
     pub fn field_types(element: &ElementDefinition) -> Vec<&str> {
-        element.type_.as_ref().map_or_else(Vec::new, |types| {
-            types
-                .iter()
-                .filter_map(|t| t.code.value.as_deref())
-                .collect()
-        })
+        element
+            .type_
+            .iter()
+            .filter_map(|t| t.code.as_deref())
+            .collect()
     }
 
     #[must_use]
@@ -316,26 +323,23 @@ pub mod extract {
         }
     }
 
+    #[must_use]
     pub fn is_abstract(sd: &StructureDefinition) -> bool {
-        sd.abstract_.value == Some(true)
+        sd.abstract_ == Some(true)
     }
 
+    #[must_use]
     pub fn path(element: &ElementDefinition) -> String {
-        element.path.value.clone().unwrap_or_default()
+        element.path.clone().unwrap_or_default()
     }
+    #[must_use]
     pub fn element_description(element: &ElementDefinition) -> String {
-        element
-            .definition
-            .as_ref()
-            .and_then(|d| d.value.as_ref())
-            .cloned()
-            .unwrap_or_else(|| {
-                element
-                    .path
-                    .value
-                    .clone()
-                    .unwrap_or_else(|| "no description".to_string())
-            })
+        element.definition.clone().unwrap_or_else(|| {
+            element
+                .path
+                .clone()
+                .unwrap_or_else(|| "no description".to_string())
+        })
     }
 
     /// Returns the FHIR type associated with an element.
@@ -363,20 +367,18 @@ pub mod extract {
     ///
     /// A `String` containing the FHIR type name (e.g. `"Patient"`, `"string"`,
     /// `"CodeableConcept"`).
+    #[must_use]
     pub fn fhir_type(sd: &StructureDefinition, element: &ElementDefinition) -> String {
         if crate::utilities::conditionals::is_root(sd, element) {
             sd.type_
-                .value
                 .as_ref()
                 .expect("Root element must have a type")
                 .clone()
         } else {
-            let default_types = vec![];
-            let fhir_types = element.type_.as_ref().unwrap_or(&default_types);
+            let fhir_types = &element.type_;
             if fhir_types.len() == 1 {
                 fhir_types[0]
                     .code
-                    .value
                     .as_ref()
                     .expect("Type must have a code")
                     .clone()
@@ -392,21 +394,17 @@ pub mod extract {
         Fixed(u64),
     }
 
+    #[must_use]
     pub fn cardinality(element: &ElementDefinition) -> (u64, Max) {
-        let min = element.min.as_ref().and_then(|m| m.value).unwrap_or(0);
+        let min = element.min.unwrap_or(0);
 
-        let max = element
-            .max
-            .as_ref()
-            .and_then(|m| m.value.as_ref())
-            .map(std::string::String::as_str)
-            .and_then(|s| {
-                if s == "*" {
-                    Some(Max::Unlimited)
-                } else {
-                    s.parse::<u64>().ok().map(Max::Fixed)
-                }
-            });
+        let max = element.max.as_deref().and_then(|s| {
+            if s == "*" {
+                Some(Max::Unlimited)
+            } else {
+                s.parse::<u64>().ok().map(Max::Fixed)
+            }
+        });
 
         (min, max.unwrap_or(Max::Fixed(1)))
     }
@@ -415,12 +413,8 @@ pub mod extract {
 pub mod generate {
     use std::collections::HashMap;
 
-    use haste_fhir_model::r4::generated::{
-        resources::StructureDefinition, types::ElementDefinition,
-    };
-    use proc_macro2::TokenStream;
-    use quote::{format_ident, quote};
-
+    use crate::definitions::{ElementDefinition, StructureDefinition};
+    use crate::utilities::conversion::RustType;
     use crate::utilities::{FHIR_PRIMITIVES, conditionals, conversion, extract};
 
     /// Capitalize the first character in s.
@@ -459,6 +453,7 @@ pub mod generate {
     /// # Returns
     ///
     /// A `String` containing the generated Rust struct name.
+    #[must_use]
     pub fn struct_name(sd: &StructureDefinition, element: &ElementDefinition) -> String {
         if conditionals::is_root(sd, element) {
             let mut interface_name: String = capitalize(sd.id.as_ref().unwrap());
@@ -477,22 +472,26 @@ pub mod generate {
         }
     }
 
+    #[must_use]
     pub fn type_choice_name(sd: &StructureDefinition, element: &ElementDefinition) -> String {
         let name = struct_name(sd, element);
         name + "TypeChoice"
     }
 
+    #[must_use]
     pub fn type_choice_variant_name(element: &ElementDefinition, fhir_type: &str) -> String {
         let field_name = extract::field_name(&extract::path(element));
         format!("{:0}{:1}", field_name, capitalize(fhir_type))
     }
 
+    #[must_use]
     pub fn create_type_choice_variants(element: &ElementDefinition) -> Vec<String> {
         extract::field_types(element)
             .into_iter()
             .map(|fhir_type| type_choice_variant_name(element, fhir_type))
             .collect()
     }
+    #[must_use]
     pub fn create_type_choice_primitive_variants(element: &ElementDefinition) -> Vec<String> {
         extract::field_types(element)
             .into_iter()
@@ -510,56 +509,21 @@ pub mod generate {
     /// - **All other elements** are mapped from their FHIR type to the
     ///   corresponding Rust type.
     ///
-    /// The returned tuple contains:
-    /// - The Rust type as a [`TokenStream`].
-    /// - A boolean indicating whether the type is a primitive/value type, as
-    ///   determined by [`conversion::fhir_type_to_rust_type`].
-    ///
     /// # Panics
     ///
     /// This function will panic if a non-choice, non-nested element does not have
     /// a declared FHIR type or if the type code is missing.
-    ///
-    /// # Arguments
-    ///
-    /// * `sd` - The [`StructureDefinition`] containing the element.
-    /// * `element` - The [`ElementDefinition`] whose field type is being generated.
-    /// * `inlined_terminology` - A mapping of FHIR terminology bindings to generated
-    ///   Rust types.
-    ///
-    /// # Returns
-    ///
-    /// A tuple `(TokenStream, bool)` where:
-    /// - `TokenStream` is the generated Rust type.
-    /// - `bool` indicates whether the type is a primitive/value type.
     pub fn field_typename<S: ::std::hash::BuildHasher>(
         sd: &StructureDefinition,
         element: &ElementDefinition,
         inlined_terminology: &HashMap<String, String, S>,
-    ) -> (TokenStream, bool) {
+    ) -> RustType {
         if conditionals::is_typechoice(element) {
-            let k = format_ident!("{}", type_choice_name(sd, element));
-            (
-                quote! {
-                    #k
-                },
-                false,
-            )
+            RustType::of_model(&type_choice_name(sd, element), false)
         } else if conditionals::is_nested_complex(element) {
-            let k = format_ident!("{}", struct_name(sd, element));
-            (
-                quote! {
-                    #k
-                },
-                false,
-            )
+            RustType::of_model(&struct_name(sd, element), false)
         } else {
-            let fhir_type = element.type_.as_ref().unwrap()[0]
-                .code
-                .as_ref()
-                .value
-                .as_ref()
-                .unwrap();
+            let fhir_type = element.type_[0].code.as_ref().unwrap();
 
             conversion::fhir_type_to_rust_type(element, fhir_type, inlined_terminology)
         }
@@ -567,30 +531,30 @@ pub mod generate {
 }
 
 pub mod conditionals {
-    use haste_fhir_model::r4::generated::{
-        resources::StructureDefinition, terminology::StructureDefinitionKind,
-        types::ElementDefinition,
-    };
-
+    use crate::definitions::{ElementDefinition, StructureDefinition};
     use crate::utilities::{FHIR_PRIMITIVES, RUST_PRIMITIVES, extract};
 
+    #[must_use]
     pub fn is_root(sd: &StructureDefinition, element: &ElementDefinition) -> bool {
-        element.path.value == sd.id
+        element.path == sd.id
     }
 
+    #[must_use]
     pub fn is_resource_sd(sd: &StructureDefinition) -> bool {
-        sd.kind == StructureDefinitionKind::resource()
+        sd.kind.as_deref() == Some("resource")
     }
 
     pub fn is_primitive_type(fhir_type: &str) -> bool {
         FHIR_PRIMITIVES.contains_key(fhir_type)
     }
 
+    #[must_use]
     pub fn is_primitive_element(element: &ElementDefinition) -> bool {
         let types = extract::field_types(element);
         types.len() == 1 && is_primitive_type(types[0])
     }
 
+    #[must_use]
     pub fn is_nested_complex(element: &ElementDefinition) -> bool {
         let types = extract::field_types(element);
         // Backbone or Typechoice elements Have inlined types created.
@@ -602,159 +566,40 @@ pub mod conditionals {
         !RUST_PRIMITIVES.contains_key(fhir_type)
     }
 
+    #[must_use]
     pub fn is_primitive_sd(sd: &StructureDefinition) -> bool {
-        sd.kind == StructureDefinitionKind::primitive_type()
+        sd.kind.as_deref() == Some("primitive-type")
     }
 
+    #[must_use]
     pub fn is_typechoice(element: &ElementDefinition) -> bool {
         extract::field_types(element).len() > 1
     }
 }
 
 pub mod load {
-    use std::path::Path;
+    use crate::definitions::StructureDefinition;
 
-    use haste_fhir_model::r4::generated::{
-        resources::{Resource, StructureDefinition},
-        terminology::StructureDefinitionKind,
-    };
-
-    use crate::utilities::extract;
-
-    /// Loads a FHIR resource from a JSON file.
+    /// Keeps the definitions of one tier, or all of them when `level` is
+    /// `None`:
     ///
-    /// The file is read as UTF-8 text and deserialized into a [`Resource`] using
-    /// `serde_json`.
-    ///
-    /// # Arguments
-    ///
-    /// * `file_path` - The path to the JSON file containing the FHIR resource.
-    ///
-    /// # Errors
-    ///
-    /// Returns an error if:
-    ///
-    /// * The file cannot be read from the provided path.
-    /// * The file contents cannot be parsed as valid JSON.
-    /// * The parsed JSON does not match the expected [`Resource`] structure.
-    ///
-    /// The returned error message includes the underlying cause of the failure.
-    pub fn load_from_file(file_path: &Path) -> Result<Resource, String> {
-        let data =
-            std::fs::read_to_string(file_path).map_err(|e| format!("Failed to read file: {e}"))?;
-
-        let resource = serde_json::from_str::<Resource>(&data)
-            .map_err(|e| format!("Failed to parse JSON: {e}"))?;
-
-        Ok(resource)
-    }
-
-    /// Retrieves [`StructureDefinition`] resources from a FHIR [`Resource`].
-    ///
-    /// This function supports extracting structure definitions from:
-    ///
-    /// - A [`Resource::Bundle`], by collecting all entries containing a
-    ///   [`Resource::StructureDefinition`].
-    /// - A standalone [`Resource::StructureDefinition`].
-    ///
-    /// The returned definitions can optionally be filtered by their kind using the
-    /// `level` parameter:
-    ///
-    /// - `"resource"` - Includes resource definitions.
-    /// - `"complex-type"` - Includes complex type definitions.
-    /// - `"primitive-type"` - Includes primitive type definitions.
-    ///
-    /// If no level filter is provided, all matching [`StructureDefinition`] values
-    /// are returned.
-    ///
-    /// # Arguments
-    ///
-    /// * `resource` - The FHIR resource containing one or more structure
-    ///   definitions.
-    /// * `level` - Optional filter specifying the structure definition category to
-    ///   return.
-    ///
-    /// # Returns
-    ///
-    /// Returns a vector of references to matching [`StructureDefinition`] values.
-    ///
-    /// # Errors
-    ///
-    /// This function currently does not return any errors during execution and
-    /// returns `Ok` in all cases. The `Result` return type is reserved for future
-    /// error handling.
-    ///
-    /// # Lifetimes
-    ///
-    /// The returned references borrow from the provided `resource` and are valid
-    /// for the same lifetime as the input resource.
-    pub fn get_structure_definitions<'a>(
-        resource: &'a Resource,
-        level: Option<&'static str>,
-    ) -> Result<Vec<&'a StructureDefinition>, String> {
-        match resource {
-            Resource::Bundle(bundle) => {
-                if let Some(entries) = bundle.entry.as_ref() {
-                    let sds = entries
-                        .iter()
-                        .filter_map(|e| e.resource.as_ref())
-                        .filter_map(|sd| match sd.as_ref() {
-                            Resource::StructureDefinition(sd) => Some(sd),
-                            _ => None,
-                        });
-
-                    let filtered_sds = sds.filter(move |sd| {
-                        if let Some(level) = level {
-                            match &sd.kind {
-                                kind if kind == &StructureDefinitionKind::resource()
-                                    || kind == &StructureDefinitionKind::null() =>
-                                {
-                                    level == "resource"
-                                }
-                                kind if kind == &StructureDefinitionKind::complex_type() => {
-                                    level == "complex-type"
-                                }
-                                kind if kind == &StructureDefinitionKind::primitive_type() => {
-                                    level == "primitive-type"
-                                }
-                                _ => false,
-                            }
-                        } else {
-                            true
-                        }
-                    });
-
-                    Ok(filtered_sds.collect())
-                } else {
-                    Ok(vec![])
-                }
-            }
-            Resource::StructureDefinition(sd) => {
-                let resources = std::iter::once(sd);
-                let filtered_resources = resources.filter(|sd| {
-                    if let Some(level) = level {
-                        match &sd.kind {
-                            kind if kind == &StructureDefinitionKind::resource()
-                                || kind == &StructureDefinitionKind::null() =>
-                            {
-                                level == "resource"
-                            }
-                            kind if kind == &StructureDefinitionKind::complex_type() => {
-                                level == "complex-type"
-                            }
-                            kind if kind == &StructureDefinitionKind::primitive_type() => {
-                                level == "primitive-type"
-                            }
-                            _ => false,
-                        }
-                    } else {
-                        true
-                    }
-                });
-
-                Ok(filtered_resources.collect())
-            }
-            _ => Ok(vec![]),
-        }
+    /// - `"resource"` - resource definitions, and any with no kind.
+    /// - `"complex-type"` - complex type definitions.
+    /// - `"primitive-type"` - primitive type definitions.
+    #[must_use]
+    pub fn at_level<'a>(
+        definitions: &'a [StructureDefinition],
+        level: Option<&str>,
+    ) -> Vec<&'a StructureDefinition> {
+        definitions
+            .iter()
+            .filter(|sd| {
+                level.is_none_or(|level| match sd.kind.as_deref() {
+                    Some("resource") | None => level == "resource",
+                    Some(kind @ ("complex-type" | "primitive-type")) => level == kind,
+                    Some(_) => false,
+                })
+            })
+            .collect()
     }
 }

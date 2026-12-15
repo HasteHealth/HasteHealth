@@ -1,10 +1,11 @@
 use crate::fhir_client::{ServerCTX, middleware::Backend};
 use haste_fhir_client::request::InvocationRequest;
-use haste_fhir_model::r4::generated::{
-    resources::{Resource, ResourceType, ValueSet},
-    terminology::IssueType,
-};
+use haste_fhir_model::r4::generated::resources as r4;
+use haste_fhir_model::r4::generated::resources::ValueSet;
+use haste_fhir_model::types::FHIRUri;
+use haste_fhir_model::{AnyResourceType, Resource, terminology::IssueType};
 use haste_fhir_operation_error::OperationOutcomeError;
+use haste_fhir_terminology::ValueSetSource;
 use std::sync::Arc;
 
 pub use validate_code::*;
@@ -29,16 +30,34 @@ fn instance_id(request: &InvocationRequest) -> Option<String> {
 async fn read_value_set<B: Backend>(
     ctx: Arc<ServerCTX<B>>,
     id: String,
-) -> Result<ValueSet, OperationOutcomeError> {
+) -> Result<Resource, OperationOutcomeError> {
     match ctx
         .client
-        .read(ctx.clone(), ResourceType::ValueSet, id.clone())
+        .read(ctx.clone(), AnyResourceType::ValueSet, id.clone())
         .await?
     {
-        Some(Resource::ValueSet(value_set)) => Ok(value_set),
+        Some(resource) if resource.as_value_set().is_some() => Ok(resource),
         _ => Err(OperationOutcomeError::error(
             IssueType::not_found(),
             format!("ValueSet '{id}' not found."),
         )),
     }
+}
+
+/// The value set an invocation is about: the instance it is invoked on, else
+/// the one its `valueSet` parameter gives, else the one its `url` names.
+async fn value_set_of<B: Backend>(
+    ctx: Arc<ServerCTX<B>>,
+    request: Option<String>,
+    given: Option<ValueSet>,
+    url: Option<FHIRUri>,
+) -> Result<Option<ValueSetSource>, OperationOutcomeError> {
+    let given = match request {
+        Some(id) => Some(read_value_set(ctx, id).await?),
+        // The operation's parameters are R4's until operations are generated
+        // for each release.
+        None => given.map(|value_set| r4::Resource::ValueSet(value_set).into()),
+    };
+
+    Ok(ValueSetSource::of(given, url.and_then(|url| url.value)))
 }

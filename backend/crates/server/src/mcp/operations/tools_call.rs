@@ -16,12 +16,11 @@ use crate::{
     },
 };
 use haste_fhir_client::{FHIRClient, url::ParsedParameters};
-use haste_fhir_model::r4::generated::{
-    resources::{Bundle, OperationOutcome, Resource, ResourceType},
-    terminology::IssueType,
-};
+use haste_fhir_model::{AnyResourceType, FHIRRelease, Resource, terminology::IssueType};
+use haste_fhir_model::{Bundle, r4::generated::resources::OperationOutcome};
 use haste_fhir_operation_error::OperationOutcomeError;
 use json_patch::Patch;
+use serde::de::DeserializeSeed;
 use std::{collections::HashMap, sync::Arc};
 
 /// A search parameter value as a model sends it: one value, or several that
@@ -166,7 +165,7 @@ impl From<MCPError<serde_json::Value>> for CallError {
             .and_then(serde_json::Value::as_str)
             .and_then(|outcome| serde_json::from_str::<OperationOutcome>(outcome).ok())
         {
-            return CallError::Fhir(OperationOutcomeError::new(None, outcome));
+            return CallError::Fhir(OperationOutcomeError::new(None, outcome.issue));
         }
 
         CallError::Failed(error)
@@ -197,13 +196,15 @@ async fn supported_resource_types<
     };
 
     capabilities
-        .rest
+        .as_capability_statement()
+        .map(|statement| {
+            statement
+                .resources()
+                .into_iter()
+                .filter_map(|resource| resource.type_.map(str::to_string))
+                .collect()
+        })
         .unwrap_or_default()
-        .into_iter()
-        .filter_map(|rest| rest.resource)
-        .flatten()
-        .filter_map(|resource| resource.type_.as_str().map(str::to_string))
-        .collect()
 }
 
 /// Levenshtein distance between two names.
@@ -248,7 +249,7 @@ fn closest_resource_type<'a>(requested: &str, candidates: &'a [String]) -> Optio
         .map(|(_, candidate)| candidate.as_str())
 }
 
-/// Helper: parse resource type string into `ResourceType`. A miss names the
+/// Helper: parse resource type string into `AnyResourceType`. A miss names the
 /// closest supported type, since the argument schema no longer lists them.
 async fn parse_resource_type<
     Client: FHIRClient<Arc<ServerCTX<Client>>, OperationOutcomeError> + 'static,
@@ -256,8 +257,8 @@ async fn parse_resource_type<
     ctx: &Arc<ServerCTX<Client>>,
     resource_type: &str,
     request_id: &Option<crate::mcp::schemas::types::RequestId>,
-) -> Result<ResourceType, CallError> {
-    if let Ok(parsed) = ResourceType::try_from(resource_type) {
+) -> Result<AnyResourceType, CallError> {
+    if let Ok(parsed) = AnyResourceType::parse(ctx.fhir_version.release(), resource_type) {
         return Ok(parsed);
     }
 
@@ -343,9 +344,15 @@ fn resource_to_json(resource: &Resource) -> Result<serde_json::Value, CallError>
     serde_json::to_value(resource).map_err(|e| CallError::Fhir(ServerError::Serialize(e).into()))
 }
 
-/// Helper: deserialize a JSON value into a FHIR Resource.
-fn json_to_resource(value: serde_json::Value) -> Result<Resource, CallError> {
-    serde_path_to_error::deserialize::<_, Resource>(value).map_err(|e| {
+/// Helper: deserialize a JSON value into a resource of the project's release.
+fn json_to_resource(release: FHIRRelease, value: serde_json::Value) -> Result<Resource, CallError> {
+    let mut track = serde_path_to_error::Track::new();
+    DeserializeSeed::deserialize(
+        release,
+        serde_path_to_error::Deserializer::new(value, &mut track),
+    )
+    .map_err(|e| serde_path_to_error::Error::new(track.path(), e))
+    .map_err(|e| {
         OperationOutcomeError::error(
             IssueType::invalid(),
             format!(
@@ -434,17 +441,14 @@ async fn call_tool<Client: FHIRClient<Arc<ServerCTX<Client>>, OperationOutcomeEr
             parse_resource_type(&ctx, &args.resource_type, &request.id).await?;
 
             let capabilities = ctx.client.capabilities(ctx.clone()).await?;
-            let resource_capability_statement = capabilities
-                .rest
-                .unwrap_or_default()
-                .into_iter()
-                .filter_map(|rest| rest.resource)
-                .flatten()
-                .find(|r| r.type_.as_str() == Some(args.resource_type.as_str()));
-
-            let Some(resource_capability_statement_params) = resource_capability_statement
-                .as_ref()
-                .and_then(|rc| rc.searchParam.as_ref())
+            let served = capabilities
+                .as_capability_statement()
+                .map(|statement| statement.resources())
+                .unwrap_or_default();
+            let Some(resource_capability_statement_params) = served
+                .iter()
+                .find(|resource| resource.type_ == Some(args.resource_type.as_str()))
+                .and_then(|resource| resource.search_params)
             else {
                 return Err(CallError::Failed(MCPError {
                     id: request.id.clone(),
@@ -589,7 +593,7 @@ async fn call_tool<Client: FHIRClient<Arc<ServerCTX<Client>>, OperationOutcomeEr
                 serde_json::json!({"resourceType": "Patient", "resource": {"resourceType": "Patient", "name": [{"family": "Smith"}]}}),
             )?;
             let resource_type = parse_resource_type(&ctx, &args.resource_type, &request.id).await?;
-            let resource = json_to_resource(args.resource)?;
+            let resource = json_to_resource(ctx.fhir_version.release(), args.resource)?;
 
             let result = ctx
                 .client
@@ -606,7 +610,7 @@ async fn call_tool<Client: FHIRClient<Arc<ServerCTX<Client>>, OperationOutcomeEr
                 serde_json::json!({"resourceType": "Patient", "id": "123", "resource": {"resourceType": "Patient", "id": "123", "active": true}}),
             )?;
             let resource_type = parse_resource_type(&ctx, &args.resource_type, &request.id).await?;
-            let resource = json_to_resource(args.resource)?;
+            let resource = json_to_resource(ctx.fhir_version.release(), args.resource)?;
 
             let result = ctx
                 .client
@@ -712,7 +716,12 @@ async fn call_tool<Client: FHIRClient<Arc<ServerCTX<Client>>, OperationOutcomeEr
                 serde_json::json!({"bundle": {"resourceType": "Bundle", "type": "transaction", "entry": [{"request": {"method": "POST", "url": "Patient"}, "resource": {"resourceType": "Patient"}}]}}),
             )?;
 
-            let bundle: Bundle = serde_json::from_value(args.bundle).map_err(|e| MCPError {
+            // Its resources are of the project's release.
+            let bundle: Bundle = ctx
+                .fhir_version
+                .release()
+                .parse_value_as(args.bundle)
+                .map_err(|e| MCPError {
                 id: request.id.clone(),
                 jsonrpc: "2.0".to_string(),
                 error: MCPErrorDetail {
@@ -739,19 +748,24 @@ async fn call_tool<Client: FHIRClient<Arc<ServerCTX<Client>>, OperationOutcomeEr
                 serde_json::json!({"bundle": {"resourceType": "Bundle", "type": "batch", "entry": [{"request": {"method": "GET", "url": "Patient/123"}}]}}),
             )?;
 
-            let bundle: Bundle = serde_json::from_value(args.bundle).map_err(|e| MCPError {
-                id: request.id.clone(),
-                jsonrpc: "2.0".to_string(),
-                error: MCPErrorDetail {
-                    code: 400,
-                    message: format!(
-                        "Invalid 'bundle': {e}. Expected a FHIR Bundle of type 'batch' whose \
+            // Its resources are of the project's release.
+            let bundle: Bundle = ctx
+                .fhir_version
+                .release()
+                .parse_value_as(args.bundle)
+                .map_err(|e| MCPError {
+                    id: request.id.clone(),
+                    jsonrpc: "2.0".to_string(),
+                    error: MCPErrorDetail {
+                        code: 400,
+                        message: format!(
+                            "Invalid 'bundle': {e}. Expected a FHIR Bundle of type 'batch' whose \
                          entries each carry request.method and request.url, plus a resource for \
                          POST and PUT"
-                    ),
-                    data: None,
-                },
-            })?;
+                        ),
+                        data: None,
+                    },
+                })?;
 
             let result = ctx.client.batch(ctx.clone(), bundle).await?;
 

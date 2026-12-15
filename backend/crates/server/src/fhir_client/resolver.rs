@@ -1,9 +1,7 @@
 use crate::fhir_client::ServerCTX;
 use haste_fhir_client::{FHIRClient, canonical_resolver::CanonicalResolver};
-use haste_fhir_model::r4::generated::{
-    resources::{Resource, ResourceType},
-    types::FHIRString,
-};
+use haste_fhir_model::r4::generated::types::FHIRString;
+use haste_fhir_model::{AnyResourceType, Resource};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_jwt::{ProjectId, TenantId};
 use haste_reflect::MetaValue;
@@ -19,7 +17,7 @@ use std::{
 fn generate_key(
     tenant_id: &TenantId,
     project_id: &ProjectId,
-    resource_type: &ResourceType,
+    resource_type: &AnyResourceType,
     url: &str,
 ) -> String {
     format!(
@@ -132,7 +130,7 @@ impl<Client: FHIRClient<Arc<ServerCTX<Client>>, OperationOutcomeError>> Canonica
 {
     async fn resolve(
         &self,
-        resource_type: ResourceType,
+        resource_type: AnyResourceType,
         canonical_url: &str,
     ) -> Result<Option<Arc<Resource>>, OperationOutcomeError> {
         let key = generate_key(

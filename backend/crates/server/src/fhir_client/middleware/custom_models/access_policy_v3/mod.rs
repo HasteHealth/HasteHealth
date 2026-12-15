@@ -3,13 +3,16 @@ use crate::fhir_client::{
     middleware::{Backend, Middleware, Next, Output},
 };
 use haste_fhir_client::request::{FHIRRequest, UpdateRequest};
-use haste_fhir_model::r4::generated::{
-    resources::{AccessPolicyV2, AccessPolicyV3, AccessPolicyV3Rule, Resource},
-    terminology::{Accesspolicyv3rulekind, Accesspolicyv3ruletype, IssueType},
+use haste_fhir_model::r4::generated::resources as r4;
+use haste_fhir_model::{FHIRRelease, Resource, terminology::IssueType};
+use haste_fhir_model::{
+    r4::generated::resources::{AccessPolicyV2, AccessPolicyV3, AccessPolicyV3Rule},
+    terminology::{Accesspolicyv3rulekind, Accesspolicyv3ruletype},
 };
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_search::SearchEngine;
 use haste_jwt::{ProjectId, TenantId};
+use haste_repository::types::SupportedFHIRVersions;
 use std::sync::Arc;
 
 mod constraints;
@@ -60,7 +63,7 @@ async fn prepare<Search: SearchEngine>(
     policy: &mut AccessPolicyV3,
 ) -> Result<(), OperationOutcomeError> {
     validate_rules(policy.rule.as_deref().unwrap_or_default(), "AccessPolicyV3")?;
-    let manifest = references::manifest(policy)?;
+    let manifest = references::manifest(planner.fhir_version.release(), policy)?;
     constraints::check(planner, policy).await?;
     policy.manifest = (!manifest.is_empty()).then_some(manifest);
     Ok(())
@@ -74,19 +77,21 @@ async fn prepare<Search: SearchEngine>(
 /// What a save of the policy would be refused for.
 pub(crate) async fn check_draft<B: Backend>(
     state: &ClientState<B>,
+    fhir_version: &SupportedFHIRVersions,
     tenant: &TenantId,
     project: &ProjectId,
     policy: &mut AccessPolicyV3,
 ) -> Result<(), OperationOutcomeError> {
     let planner = constraints::Planner {
         search: state.search.as_ref(),
+        fhir_version,
         tenant,
         project,
     };
     prepare(&planner, policy).await
 }
 
-/// `policy` as the `AccessPolicyV3` the server evaluates in its place
+/// `policy`, of a project of `release`, as the `AccessPolicyV3` the server evaluates in its place
 /// ([`haste_access_control::v2::translate`]), checked and given its manifest as a stored
 /// V3 policy is. A translated policy has no constraint rules, so the search backend is
 /// not asked.
@@ -95,13 +100,16 @@ pub(crate) async fn check_draft<B: Backend>(
 ///
 /// The policy does not translate, or its translation breaks a rule or limit of V3. Paths
 /// in the second kind of message are those of the translation.
-pub(crate) fn load_v2(policy: &AccessPolicyV2) -> Result<AccessPolicyV3, OperationOutcomeError> {
-    let mut translated = haste_access_control::v2::translate(policy)?;
+pub(crate) fn load_v2(
+    release: FHIRRelease,
+    policy: &AccessPolicyV2,
+) -> Result<AccessPolicyV3, OperationOutcomeError> {
+    let mut translated = haste_access_control::v2::translate(release, policy)?;
     validate_rules(
         translated.rule.as_deref().unwrap_or_default(),
         "AccessPolicyV3",
     )?;
-    let manifest = references::manifest(&translated)?;
+    let manifest = references::manifest(release, &translated)?;
     translated.manifest = (!manifest.is_empty()).then_some(manifest);
     Ok(translated)
 }
@@ -126,9 +134,10 @@ impl<B: Backend> Middleware<B> for AccessPolicyV3Validation {
                 }
                 _ => None,
             };
-            if let Some(Resource::AccessPolicyV3(policy)) = resource {
+            if let Some(Resource::R4(r4::Resource::AccessPolicyV3(policy))) = resource {
                 let planner = constraints::Planner {
                     search: state.search.as_ref(),
+                    fhir_version: &ctx.fhir_version,
                     tenant: &ctx.tenant,
                     project: &ctx.project,
                 };
@@ -142,6 +151,7 @@ impl<B: Backend> Middleware<B> for AccessPolicyV3Validation {
 #[cfg(test)]
 mod tests {
     use super::load_v2;
+    use haste_fhir_model::FHIRRelease;
     use haste_fhir_model::r4::generated::resources::AccessPolicyV2;
     use serde_json::Value;
     use std::path::Path;
@@ -178,7 +188,7 @@ mod tests {
             for policy in found {
                 let policy: AccessPolicyV2 = serde_json::from_value(policy)
                     .unwrap_or_else(|error| panic!("{path}: {error}"));
-                load_v2(&policy).unwrap_or_else(|error| {
+                load_v2(FHIRRelease::R4, &policy).unwrap_or_else(|error| {
                     panic!(
                         "{path}: AccessPolicyV2/{:?} does not load: {error}",
                         policy.id

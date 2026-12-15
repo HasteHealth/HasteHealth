@@ -29,11 +29,15 @@ use haste_fhir_client::{
     },
     url::{ParsedParameter, ParsedParameters},
 };
-use haste_fhir_model::r4::generated::{
-    resources::{Bundle, BundleEntry, BundleEntryRequest, BundleEntrySearch, Resource},
-    terminology::{BoundCode, BundleType, HttpVerb, IssueType, SearchEntryMode},
-    types::{FHIRUnsignedInt, FHIRUri},
+use haste_fhir_model::{
+    Bundle, BundleEntry,
+    r4::generated::{
+        resources::{BundleEntryRequest, BundleEntrySearch},
+        types::{FHIRUnsignedInt, FHIRUri},
+    },
+    terminology::{BoundCode, BundleType, HttpVerb, SearchEntryMode},
 };
+use haste_fhir_model::{Resource, terminology::IssueType};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_search::{SearchEngine, SearchEntry, SearchOptions};
 use haste_jwt::{
@@ -43,7 +47,7 @@ use haste_reflect::MetaValue;
 use haste_repository::{
     Repository,
     fhir::FHIRRepository,
-    utilities::{set_resource_id, set_resource_meta},
+    utilities::{is_fhir_id, set_resource_id, set_resource_meta},
 };
 use std::sync::Arc;
 use url::Url;
@@ -197,14 +201,14 @@ pub fn patch_resource(
         return Err(result_too_large(max_bytes));
     }
 
-    let patched_resource = serde_json::from_value::<Resource>(json).map_err(|e| {
+    let patched_resource = resource.release().parse_any_type_value(json).map_err(|e| {
         OperationOutcomeError::error(
             IssueType::invalid(),
             format!("Failed to deserialize patched resource '{e}'."),
         )
     })?;
 
-    if std::mem::discriminant(resource) != std::mem::discriminant(&patched_resource) {
+    if resource.resource_type() != patched_resource.resource_type() {
         return Err(OperationOutcomeError::error(
             IssueType::conflict(),
             "Resource type mismatch after patching".to_string(),
@@ -239,11 +243,16 @@ pub fn patch_resource(
 /// Ends a lane: reads and writes the repository and search index.
 pub struct Storage;
 
+/// The bundle entry that holds `resource`.
+///
+/// # Errors
+///
+/// Returns an error if `resource` is not R4's: the bundle is.
 pub fn to_bundle_entry(
     fhir_api_url: &Url,
     resource: Resource,
     request_method: Option<String>,
-) -> BundleEntry {
+) -> Result<BundleEntry, OperationOutcomeError> {
     let resource_type = resource.resource_type();
     let id = resource.id().as_ref().map(|s| s.as_str()).unwrap_or("");
 
@@ -279,7 +288,21 @@ pub fn to_bundle_entry(
 
     entry.resource = Some(Box::new(resource));
 
-    entry
+    Ok(entry)
+}
+
+/// Refuses an id a caller gives a resource that does not exist yet unless it
+/// is a FHIR id: any other could not be addressed in a URL afterwards. A
+/// stored resource keeps the id it has.
+fn new_resource_id(id: &str) -> Result<(), OperationOutcomeError> {
+    if is_fhir_id(id) {
+        Ok(())
+    } else {
+        Err(OperationOutcomeError::error(
+            IssueType::invalid(),
+            "A new resource's id must be 1 to 64 letters, digits, '-' or '.'.".to_string(),
+        ))
+    }
 }
 
 /// The options a search runs with. A caller confined to a patient's
@@ -331,14 +354,14 @@ fn search_entries(
     fhir_api_root: &Url,
     matches: Vec<Resource>,
     included: Vec<Resource>,
-) -> Vec<BundleEntry> {
+) -> Result<Vec<BundleEntry>, OperationOutcomeError> {
     let entry = |resource, mode: BoundCode<SearchEntryMode>| {
-        let mut entry = to_bundle_entry(fhir_api_root, resource, None);
+        let mut entry = to_bundle_entry(fhir_api_root, resource, None)?;
         entry.search = Some(BundleEntrySearch {
             mode: Some(mode),
             ..Default::default()
         });
-        entry
+        Ok(entry)
     };
 
     matches
@@ -380,7 +403,7 @@ async fn writable<B: Backend>(
     ctx: &ServerCTX<B>,
     resource: &Resource,
 ) -> Result<(), OperationOutcomeError> {
-    if rows::reaches(&ctx.rows, resource).await {
+    if rows::reaches(ctx.fhir_version.release(), &ctx.rows, resource).await {
         Ok(())
     } else {
         Err(forbidden(
@@ -644,8 +667,13 @@ impl<B: Backend> Handler<B> for Storage {
                     // Only the versions the caller's access policies let a search
                     // of their type reach, each checked as it was written. A
                     // hidden resource's history is empty, as a missing one's is.
-                    let history_resources =
-                        rows::reached(&ctx.rows, history_resources, |entry| &entry.resource).await;
+                    let history_resources = rows::reached(
+                        ctx.fhir_version.release(),
+                        &ctx.rows,
+                        history_resources,
+                        |entry| &entry.resource,
+                    )
+                    .await;
 
                     let fhir_api_root =
                         api_fhir_root_url(&state.config.api_uri, &ctx.tenant, &ctx.project)?;
@@ -658,7 +686,7 @@ impl<B: Backend> Handler<B> for Storage {
                             .map(|r| {
                                 to_bundle_entry(&fhir_api_root, r.resource, Some(r.request_method))
                             })
-                            .collect(),
+                            .collect::<Result<_, _>>()?,
                     );
 
                     Ok(FHIRResponse::History(match history_request {
@@ -697,8 +725,9 @@ impl<B: Backend> Handler<B> for Storage {
                             &ResourceId::new(update_request.id.clone()),
                         )
                         .await?;
-                    if let Some(current) = &current {
-                        writable(&ctx, current).await?;
+                    match &current {
+                        Some(current) => writable(&ctx, current).await?,
+                        None => new_resource_id(&update_request.id)?,
                     }
                     writable_once_stored(
                         &ctx,
@@ -779,10 +808,13 @@ impl<B: Backend> Handler<B> for Storage {
                                             .to_string(),
                                     ));
                                 }
+                                new_resource_id(&id)?;
                                 writable_once_stored(&ctx, &mut update_request.resource, Some(&id))
                                     .await?;
 
-                                Ok(FHIRResponse::Update(FHIRUpdateResponse {
+                                // Update as create, answered as the instance
+                                // update answers it: the resource is new.
+                                Ok(FHIRResponse::Create(FHIRCreateResponse {
                                     resource: FHIRRepository::update(
                                         state.repo.as_ref(),
                                         &ctx.tenant,
@@ -920,7 +952,7 @@ impl<B: Backend> Handler<B> for Storage {
                     let bundle = to_bundle(
                         BundleType::searchset(),
                         search_results.total,
-                        search_entries(&fhir_api_root, resources, included),
+                        search_entries(&fhir_api_root, resources, included)?,
                     );
 
                     Ok(FHIRResponse::Search(match search_request {
@@ -1066,7 +1098,9 @@ impl<B: Backend> Handler<B> for Storage {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use haste_fhir_model::r4::generated::resources::{Patient, ResourceType};
+    use haste_fhir_model::r4::generated::resources as r4;
+    use haste_fhir_model::r4::generated::resources::Patient;
+    use haste_fhir_model::{AnyResourceType, FHIRRelease};
 
     /// `fullUrl` has to address the resource under the FHIR root. The root's
     /// last segment is `fhir`, which `Url::join` would treat as the document to
@@ -1077,12 +1111,13 @@ mod tests {
 
         let entry = to_bundle_entry(
             &root,
-            Resource::Patient(Patient {
+            Resource::R4(r4::Resource::Patient(Patient {
                 id: Some("123".to_string()),
                 ..Default::default()
-            }),
+            })),
             None,
-        );
+        )
+        .unwrap();
 
         assert_eq!(
             entry.fullUrl.and_then(|url| url.value).as_deref(),
@@ -1111,7 +1146,7 @@ mod tests {
             )
         };
         vec![Rows {
-            resource_type: ResourceType::Patient,
+            resource_type: AnyResourceType::Patient,
             permit: Some(AnyOf(vec![
                 branch("_id=a"),
                 branch("organization=Organization/1"),
@@ -1121,7 +1156,7 @@ mod tests {
     }
 
     fn patient(json: serde_json::Value) -> Resource {
-        serde_json::from_value(json).unwrap()
+        FHIRRelease::R4.parse_any_type_value(json).unwrap()
     }
 
     /// Whether the caller's rows reach `resource` once stored under `id`, or created.
@@ -1129,7 +1164,12 @@ mod tests {
         let author = AuthorId::new("member-1".to_string());
         let mut stored = resource.clone();
         stamp_as_stored(&mut stored, id, &AuthorKind::Membership, &author).unwrap();
-        rows::reaches(&patient_a_or_organization_1(), &stored).await
+        rows::reaches(
+            haste_fhir_model::FHIRRelease::R4,
+            &patient_a_or_organization_1(),
+            &stored,
+        )
+        .await
     }
 
     #[tokio::test]
@@ -1140,7 +1180,14 @@ mod tests {
             "managingOrganization": {"reference": "Organization/2"}
         }));
         // As sent it looks like the Patient the caller may reach.
-        assert!(rows::reaches(&patient_a_or_organization_1(), &outside).await);
+        assert!(
+            rows::reaches(
+                haste_fhir_model::FHIRRelease::R4,
+                &patient_a_or_organization_1(),
+                &outside
+            )
+            .await
+        );
         assert!(!reaches_as_stored(&outside, None).await);
 
         let inside = patient(serde_json::json!({
@@ -1178,15 +1225,16 @@ mod tests {
     }
 
     fn patch_patient(operations: serde_json::Value) -> Result<Resource, OperationOutcomeError> {
-        let patient = serde_json::from_str(
-            r#"{"resourceType":"Patient","id":"jp","name":[{"family":"Doe","given":["Jo"]}]}"#,
-        )
-        .unwrap();
+        let patient = FHIRRelease::R4
+            .parse_any_type(
+                br#"{"resourceType":"Patient","id":"jp","name":[{"family":"Doe","given":["Jo"]}]}"#,
+            )
+            .unwrap();
 
         patch_resource(
             &patient,
             &FHIRPatchRequest {
-                resource_type: ResourceType::Patient,
+                resource_type: AnyResourceType::Patient,
                 id: "jp".to_string(),
                 patch: serde_json::from_value(operations).unwrap(),
             },
@@ -1199,16 +1247,17 @@ mod tests {
         bytes: usize,
         operations: serde_json::Value,
     ) -> Result<Resource, OperationOutcomeError> {
-        let basic = serde_json::from_value(serde_json::json!({
-            "resourceType": "Basic", "id": "big", "code": {"text": "c"},
-            "extension": [{"url": "http://example.com/e", "valueString": "x".repeat(bytes)}]
-        }))
-        .unwrap();
+        let basic = FHIRRelease::R4
+            .parse_any_type_value(serde_json::json!({
+                "resourceType": "Basic", "id": "big", "code": {"text": "c"},
+                "extension": [{"url": "http://example.com/e", "valueString": "x".repeat(bytes)}]
+            }))
+            .unwrap();
 
         patch_resource(
             &basic,
             &FHIRPatchRequest {
-                resource_type: ResourceType::Basic,
+                resource_type: AnyResourceType::Basic,
                 id: "big".to_string(),
                 patch: serde_json::from_value(operations).unwrap(),
             },
@@ -1255,7 +1304,7 @@ mod tests {
         ]))
         .unwrap();
 
-        let Resource::Patient(patient) = patched else {
+        let Resource::R4(r4::Resource::Patient(patient)) = patched else {
             panic!("patched resource is not a Patient");
         };
         assert_eq!(patient.name.map(|names| names.len()), Some(2));
@@ -1270,6 +1319,26 @@ mod tests {
 
         assert_eq!(error.http_status(), 422);
         assert_eq!(error.outcome().issue[0].code.as_str(), Some("too-costly"));
+    }
+
+    /// A patch that leaves a valid resource of another type is refused: the
+    /// types are compared, not which release's resource each is.
+    #[test]
+    fn a_patch_may_not_change_the_resource_type() {
+        let error = patch_basic(
+            1,
+            serde_json::json!([
+                {"op": "replace", "path": "/resourceType", "value": "Patient"},
+                {"op": "remove", "path": "/code"}
+            ]),
+        )
+        .unwrap_err();
+
+        let diagnostics = error.outcome().issue[0].diagnostics.as_ref().unwrap();
+        assert_eq!(
+            diagnostics.value.as_deref(),
+            Some("Resource type mismatch after patching")
+        );
     }
 
     /// A failed operation is reported by its position in the patch.

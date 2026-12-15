@@ -9,11 +9,12 @@ use haste_fhir_generated_ops::generated::{
     HasteHealthImplementationguideInstall as Install,
     HasteHealthImplementationguideUninstall as Uninstall,
 };
+use haste_fhir_model::r4::generated::resources as r4;
 use haste_fhir_model::r4::generated::{
-    resources::{Parameters, Resource, ResourceType},
-    terminology::IssueType,
+    resources::Parameters,
     types::{FHIRBase64Binary, FHIRBoolean, FHIRString},
 };
+use haste_fhir_model::{AnyResourceType, Resource, terminology::IssueType};
 use haste_fhir_operation_error::OperationOutcomeError;
 use std::{path::Path, sync::Arc};
 use tokio::sync::Mutex;
@@ -87,13 +88,15 @@ fn upload(argument: &str) -> Result<Option<FHIRBase64Binary>, OperationOutcomeEr
     }))
 }
 
+/// An operation's generated input as the parameters to invoke it with.
 fn parameters(
     input: impl Into<Vec<haste_fhir_model::r4::generated::resources::ParametersParameter>>,
-) -> Parameters {
+) -> haste_fhir_model::Parameters {
     Parameters {
         parameter: Some(input.into()),
         ..Default::default()
     }
+    .into()
 }
 
 fn print_install_summary(output: &Install::Output) {
@@ -170,7 +173,7 @@ pub(crate) async fn run(
             let result = fhir_client
                 .invoke_type(
                     (),
-                    ResourceType::ImplementationGuide,
+                    AnyResourceType::ImplementationGuide,
                     "install".to_string(),
                     parameters(input),
                 )
@@ -183,7 +186,7 @@ pub(crate) async fn run(
                 );
                 return Ok(());
             }
-            let Resource::Parameters(result) = result else {
+            let Resource::R4(r4::Resource::Parameters(result)) = result else {
                 return Err(OperationOutcomeError::error(
                     IssueType::exception(),
                     "The server answered $install with something other than Parameters."
@@ -203,13 +206,13 @@ pub(crate) async fn run(
             let result = fhir_client
                 .invoke_type(
                     (),
-                    ResourceType::ImplementationGuide,
+                    AnyResourceType::ImplementationGuide,
                     "uninstall".to_string(),
                     parameters(input),
                 )
                 .await?;
             match result {
-                Resource::OperationOutcome(outcome) => {
+                Resource::R4(r4::Resource::OperationOutcome(outcome)) => {
                     for issue in outcome.issue {
                         println!("{}", value(issue.diagnostics.as_deref()));
                     }
@@ -225,12 +228,14 @@ pub(crate) async fn run(
             let bundle = fhir_client
                 .search_type(
                     (),
-                    ResourceType::ImplementationGuide,
+                    AnyResourceType::ImplementationGuide,
                     ParsedParameters::try_from("_count=1000")?,
                 )
                 .await?;
             for entry in bundle.entry.unwrap_or_default() {
-                if let Some(Resource::ImplementationGuide(guide)) = entry.resource.as_deref() {
+                if let Some(r4::Resource::ImplementationGuide(guide)) =
+                    entry.resource.as_deref().and_then(Resource::as_r4)
+                {
                     let title = guide
                         .title
                         .as_deref()

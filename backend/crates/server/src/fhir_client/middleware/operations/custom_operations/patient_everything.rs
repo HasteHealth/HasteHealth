@@ -22,13 +22,15 @@ use haste_fhir_client::{
     url::{Parameter, ParsedParameter, ParsedParameters},
 };
 use haste_fhir_generated_ops::generated::PatientEverything;
-use haste_fhir_model::r4::generated::{
-    resources::{
-        Bundle, BundleEntry, CompartmentDefinition, CompartmentDefinitionResource, Resource,
-        ResourceType,
+use haste_fhir_model::r4::generated::resources as r4;
+use haste_fhir_model::{AnyResourceType, FHIRRelease, Resource, terminology::IssueType};
+use haste_fhir_model::{
+    Bundle, BundleEntry,
+    r4::generated::{
+        resources::{CompartmentDefinition, CompartmentDefinitionResource},
+        types::FHIRUnsignedInt,
     },
-    terminology::{BundleType, CompartmentType, IssueType},
-    types::FHIRUnsignedInt,
+    terminology::{BundleType, CompartmentType},
 };
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_ops::OperationExecutor;
@@ -55,7 +57,7 @@ const SEARCH_PAGE_SIZE: usize = 500;
 /// The R4 Patient compartment, resolved once.
 static PATIENT_COMPARTMENT: LazyLock<Option<&CompartmentDefinition>> = LazyLock::new(|| {
     ARTIFACT_RESOURCES.iter().find_map(|r| match r {
-        Resource::CompartmentDefinition(c) if c.code == CompartmentType::patient() => Some(c),
+        r4::Resource::CompartmentDefinition(c) if c.code == CompartmentType::patient() => Some(c),
         _ => None,
     })
 });
@@ -80,7 +82,23 @@ pub fn patient_everything<B: Backend>()
                         everything(client.as_ref(), context.ctx.clone(), patient_id, &input)
                             .await?;
 
-                    Ok(PatientEverything::Output { return_: bundle })
+                    // The operation answers with R4's Bundle until operations
+                    // are generated for each release.
+                    match context
+                        .ctx
+                        .fhir_version
+                        .release()
+                        .bundle(bundle)
+                        .map(Resource::into_r4)
+                    {
+                        Some(Ok(r4::Resource::Bundle(return_))) => {
+                            Ok(PatientEverything::Output { return_ })
+                        }
+                        _ => Err(OperationOutcomeError::error(
+                            IssueType::not_supported(),
+                            "$everything answers with an R4 Bundle.".to_string(),
+                        )),
+                    }
                 })
             },
         ),
@@ -129,13 +147,13 @@ async fn everything<Client: FHIRClient<Arc<ServerCTX<Client>>, OperationOutcomeE
 
     if requested_types
         .as_ref()
-        .is_none_or(|types| types.contains(ResourceType::Patient.as_ref()))
+        .is_none_or(|types| types.contains(AnyResourceType::Patient.as_ref()))
     {
         let patient = fhir_client
-            .read(ctx.clone(), ResourceType::Patient, patient_id.clone())
+            .read(ctx.clone(), AnyResourceType::Patient, patient_id.clone())
             .await?;
         let reached = match &patient {
-            Some(patient) => rows::reaches(&ctx.rows, patient).await,
+            Some(patient) => rows::reaches(ctx.fhir_version.release(), &ctx.rows, patient).await,
             None => false,
         };
         if let Some(patient) = patient.filter(|_| reached) {
@@ -148,13 +166,16 @@ async fn everything<Client: FHIRClient<Arc<ServerCTX<Client>>, OperationOutcomeE
         }
     }
 
-    let reference = format!("{}/{patient_id}", ResourceType::Patient.as_ref());
+    let reference = format!("{}/{patient_id}", AnyResourceType::Patient.as_ref());
 
     // A truncated result is still a valid searchset; the Bundle records that it
     // is incomplete rather than silently looking whole.
     let mut truncated = false;
 
-    for (resource_type, parameter_name) in compartment_searches(compartment, &requested_types) {
+    let release = ctx.fhir_version.release();
+    for (resource_type, parameter_name) in
+        compartment_searches(release, compartment, &requested_types)
+    {
         if entries.len() >= max_entries {
             truncated = true;
             break;
@@ -291,9 +312,10 @@ fn requested_types(input: &PatientEverything::Input) -> Option<HashSet<String>> 
 /// the searches are OR-ed by union, since a single search cannot express
 /// `subject OR performer`.
 fn compartment_searches(
+    release: FHIRRelease,
     compartment: &CompartmentDefinition,
     requested_types: &Option<HashSet<String>>,
-) -> Vec<(ResourceType, String)> {
+) -> Vec<(AnyResourceType, String)> {
     compartment
         .resource
         .as_deref()
@@ -302,7 +324,7 @@ fn compartment_searches(
         .filter_map(|resource: &CompartmentDefinitionResource| {
             let code: &str = resource.code.as_str()?;
             // Read directly, and it has no parameter pointing at itself.
-            if code == ResourceType::Patient.as_ref() {
+            if code == AnyResourceType::Patient.as_ref() {
                 return None;
             }
             if requested_types
@@ -311,7 +333,7 @@ fn compartment_searches(
             {
                 return None;
             }
-            let resource_type: ResourceType = code.try_into().ok()?;
+            let resource_type = AnyResourceType::parse(release, code).ok()?;
 
             // No param means the type is named in the compartment but has no
             // link to it, so nothing can be searched for.

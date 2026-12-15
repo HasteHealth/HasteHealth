@@ -14,10 +14,13 @@ use crate::{
     },
 };
 use haste_fhir_client::FHIRClient;
+use haste_fhir_model::r4::generated::resources as r4;
 use haste_fhir_model::r4::generated::resources::{
-    OperationDefinition, OperationDefinitionParameter, Resource, ResourceType,
+    OperationDefinition, OperationDefinitionParameter,
 };
+use haste_fhir_model::{AnyResourceType, Resource};
 use haste_fhir_operation_error::OperationOutcomeError;
+use haste_operation_executor::has_custom_code;
 use serde_json::json;
 use std::sync::Arc;
 
@@ -56,14 +59,14 @@ impl OperationTool {
     }
 
     /// Resource types this operation is defined against.
-    pub fn resource_types(&self) -> Vec<ResourceType> {
+    pub fn resource_types(&self) -> Vec<AnyResourceType> {
         self.definition
             .resource
             .as_deref()
             .unwrap_or_default()
             .iter()
             .filter_map(|r| r.as_str())
-            .filter_map(|r| ResourceType::try_from(r).ok())
+            .filter_map(|r| AnyResourceType::parse_any_release(r).ok())
             .collect()
     }
 
@@ -293,13 +296,16 @@ pub fn operation_to_tool(operation: &OperationTool) -> Tool {
     // `true` a write treated as destructive and non-idempotent (the definition
     // says no more). An absent `affectsState` makes no claim, since clients
     // approve read-only tools without asking and none of the built-in
-    // definitions declares it yet, deletes included.
+    // definitions declares it yet, deletes included. Nor does a definition
+    // that runs its author's code claim to be a read: nothing holds the code
+    // to what the definition says.
     let annotations = match operation
         .definition
         .affectsState
         .as_ref()
         .and_then(|a| a.value)
     {
+        Some(false) if has_custom_code(&operation.definition) => None,
         Some(false) => Some(ToolAnnotations::read_only()),
         Some(true) => Some(ToolAnnotations::write(true, false)),
         None => None,
@@ -333,7 +339,7 @@ pub async fn discover_operations<
         .client
         .search_type(
             ctx.clone(),
-            ResourceType::OperationDefinition,
+            AnyResourceType::OperationDefinition,
             // Operation codes are unique per project; pull the full set so the
             // tool list reflects everything the caller can actually invoke.
             vec![("_count".to_string(), vec!["1000".to_string()])].into(),
@@ -343,7 +349,9 @@ pub async fn discover_operations<
     let mut operations: Vec<OperationTool> = Vec::new();
 
     for entry in bundle.entry.as_deref().unwrap_or_default() {
-        let Some(Resource::OperationDefinition(definition)) = entry.resource.as_deref() else {
+        let Some(r4::Resource::OperationDefinition(definition)) =
+            entry.resource.as_deref().and_then(Resource::as_r4)
+        else {
             continue;
         };
 
@@ -366,4 +374,55 @@ pub async fn discover_operations<
     }
 
     Ok(operations)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use haste_fhir_model::r4::generated::types::{
+        Extension, ExtensionValueTypeChoice, FHIRBoolean, FHIRString,
+    };
+    use haste_operation_executor::{CUSTOM_CODE_EXTENSION_URL, CUSTOM_CODE_TYPE_EXTENSION_URL};
+
+    fn string_extension(url: &str, value: &str, extension: Option<Vec<Extension>>) -> Extension {
+        Extension {
+            url: url.to_string(),
+            value: Some(ExtensionValueTypeChoice::String(Box::new(FHIRString {
+                value: Some(value.to_string()),
+                ..Default::default()
+            }))),
+            extension,
+            ..Default::default()
+        }
+    }
+
+    /// The hint of a tool whose definition declares `affectsState: false`.
+    fn read_only_hint(extension: Option<Vec<Extension>>) -> Option<bool> {
+        let tool = operation_to_tool(&OperationTool {
+            definition: OperationDefinition {
+                affectsState: Some(Box::new(FHIRBoolean {
+                    value: Some(false),
+                    ..Default::default()
+                })),
+                extension,
+                ..Default::default()
+            },
+            tool_name: "fhir_op_test".to_string(),
+        });
+        tool.annotations
+            .and_then(|annotations| annotations.read_only_hint)
+    }
+
+    #[test]
+    fn a_definition_with_its_authors_code_is_not_published_as_read_only() {
+        assert_eq!(read_only_hint(None), Some(true));
+
+        let media_type = string_extension(CUSTOM_CODE_TYPE_EXTENSION_URL, "javascript", None);
+        let code = string_extension(
+            CUSTOM_CODE_EXTENSION_URL,
+            "export default async function () { return {}; }",
+            Some(vec![media_type]),
+        );
+        assert_eq!(read_only_hint(Some(vec![code])), None);
+    }
 }

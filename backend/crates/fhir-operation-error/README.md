@@ -1,6 +1,6 @@
 # haste-fhir-operation-error
 
-The error type of the Haste Health Rust stack. An `OperationOutcomeError` wraps a FHIR `OperationOutcome` (one or more issues with a severity, an issue type code and diagnostics), so every failure already has the shape FHIR clients expect, and records where it came from: the source error it wraps, the file and line it was built at, and any context added on the way up. It knows which HTTP status it answers with; the `axum` feature turns it into a response.
+The error type of the Haste Health Rust stack. An `OperationOutcomeError` wraps the issues of a FHIR `OperationOutcome` (each with a severity, an issue type code and diagnostics), so every failure already has the shape FHIR clients expect, and records where it came from: the source error it wraps, the file and line it was built at, and any context added on the way up. It knows which HTTP status it answers with; the `axum` feature turns it into a response.
 
 Almost every Haste Health crate returns it, from [`haste-fhir-client`](https://crates.io/crates/haste-fhir-client) and [`haste-fhirpath`](https://crates.io/crates/haste-fhirpath) through to the server and worker binaries.
 
@@ -15,7 +15,7 @@ cargo add haste-fhir-operation-error --features derive
 Build one directly, with a code from the FHIR `IssueType` value set:
 
 ```rust
-use haste_fhir_model::r4::generated::terminology::IssueType;
+use haste_fhir_model::terminology::IssueType;
 use haste_fhir_operation_error::OperationOutcomeError;
 
 let missing = OperationOutcomeError::error(
@@ -66,9 +66,10 @@ The type is a single pointer, so a `Result<T, OperationOutcomeError>` costs the 
 
 ## API
 
-- Constructors: `new(source, outcome)`, `fatal`, `error`, `warning`, `information` (each takes an `IssueType` code and a diagnostic), `unprocessable(outcome)`.
+- Constructors: `new(source, outcome)`, `fatal`, `error`, `warning`, `information` (each takes an `IssueType` code and a diagnostic), `unprocessable(outcome)`. An outcome is an `Outcome` or a `Vec` of its issues.
 - Builders: `with_source(error)`, `context(message)`.
-- `outcome()` for the `OperationOutcome`, `push_issue` to add to it, `http_status()`, `is_server_error()`.
+- `outcome()` for the `Outcome`, `push_issue` to add to it, `http_status()`, `is_server_error()`.
+- `Outcome` is an `OperationOutcome` of any FHIR version: its `issue` list, which every version defines the same way. It serializes and reflects as the version's `OperationOutcome`, so an error names no version.
 - Origins: `origin()`, `trail()`, `causes()`, `backtrace()`, and `capture_backtraces(bool)` to turn backtraces on.
 - Implements `std::error::Error` (with the attached source) and `Display` (the issues' diagnostics joined with commas).
 
@@ -77,7 +78,7 @@ The type is a single pointer, so a `Result<T, OperationOutcomeError>` costs the 
 - [API reference](https://rust.haste.health/haste_fhir_operation_error/)
 - [Source](https://github.com/HasteHealth/HasteHealth/tree/main/backend/crates/fhir-operation-error)
 - [Rust SDK overview](https://haste.health/docs/api/sdks/rust)
-- Related: [haste-fhir-model](https://crates.io/crates/haste-fhir-model) for `OperationOutcome` and `IssueType`
+- Related: [haste-fhir-model](https://crates.io/crates/haste-fhir-model) for `OperationOutcomeIssue` and `IssueType`
 - TypeScript equivalent: [@haste-health/operation-outcomes](https://www.npmjs.com/package/@haste-health/operation-outcomes)
 
 Part of [Haste Health](https://haste.health), licensed under [Apache-2.0](https://github.com/HasteHealth/HasteHealth/blob/main/LICENSE).

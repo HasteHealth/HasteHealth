@@ -4,20 +4,25 @@ use figment::{
     providers::{Env, Format, Toml},
 };
 use haste_fhir_client::FHIRClient;
-use haste_fhir_model::r4::generated::{
-    resources::{
-        AccessPolicyV2, AccessPolicyV2Assignment, Bundle, BundleEntry, BundleEntryRequest,
-        ClientApplication, Resource,
+use haste_fhir_model::Resource;
+use haste_fhir_model::r4::generated::resources as r4;
+use haste_fhir_model::terminology::IssueType;
+use haste_fhir_model::{
+    Bundle, BundleEntry,
+    r4::generated::{
+        resources::{
+            AccessPolicyV2, AccessPolicyV2Assignment, BundleEntryRequest, ClientApplication,
+        },
+        types::{FHIRString, FHIRUri, Reference},
     },
     terminology::{
         AccessPolicyv2Engine, BundleType, ClientapplicationGrantType,
-        ClientapplicationResponseTypes, HttpVerb, IssueType, UserRole,
+        ClientapplicationResponseTypes, HttpVerb, UserRole,
     },
-    types::{FHIRString, FHIRUri, Reference},
 };
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_search::{SearchEngine, config::SearchConfig, pg_search::create_pg_search_pool};
-use haste_jwt::{ProjectId, TenantId, claims::SubscriptionTier};
+use haste_jwt::{ProjectId, SupportedFHIRVersions, TenantId, claims::SubscriptionTier};
 use haste_repository::{
     admin::TenantModelAdmin,
     pg::PGConnection,
@@ -32,6 +37,7 @@ use haste_server::{
     document_storage,
     fhir_client::ServerCTX,
     load_artifacts::{self, reset_artifacts},
+    project_version::project_fhir_version,
     services,
     tenants::{create_tenant, create_user},
 };
@@ -235,10 +241,10 @@ async fn migrate_search(config: Arc<ServerConfig>) -> Result<(), OperationOutcom
         // No SQL to run: the engine brings the index's mappings up to date.
         SearchConfig::Elasticsearch(_) => {
             let services = services::create_services(config).await?;
-            services
-                .search
-                .migrate(&haste_repository::types::SupportedFHIRVersions::R4)
-                .await
+            for fhir_version in SupportedFHIRVersions::ALL {
+                services.search.migrate(fhir_version).await?;
+            }
+            Ok(())
         }
     }
 }
@@ -480,9 +486,14 @@ pub(crate) async fn run(command: &AdminCommands) -> Result<(), OperationOutcomeE
 
                 let services = services::create_services(config).await?;
 
+                let tenant = TenantId::new(tenant.clone())?;
+                let project = ProjectId::new(project.clone())?;
+                let fhir_version =
+                    project_fhir_version(services.repo.as_ref(), &tenant, &project).await?;
                 let ctx = Arc::new(ServerCTX::system(
-                    TenantId::new(tenant.clone())?,
-                    ProjectId::new(project.clone())?,
+                    tenant,
+                    project,
+                    fhir_version,
                     services.fhir_client.clone(),
                     services.rate_limit.clone(),
                 ));
@@ -506,14 +517,16 @@ pub(crate) async fn run(command: &AdminCommands) -> Result<(), OperationOutcomeE
                             }),
                             ..Default::default()
                         }),
-                        resource: Some(Box::new(Resource::AccessPolicyV2(AccessPolicyV2 {
-                            name: Box::new(FHIRString {
-                                value: Some("ADMIN".to_string()),
+                        resource: Some(Box::new(Resource::from(r4::Resource::AccessPolicyV2(
+                            AccessPolicyV2 {
+                                name: Box::new(FHIRString {
+                                    value: Some("ADMIN".to_string()),
+                                    ..Default::default()
+                                }),
+                                engine: AccessPolicyv2Engine::full_access(),
                                 ..Default::default()
-                            }),
-                            engine: AccessPolicyv2Engine::full_access(),
-                            ..Default::default()
-                        }))),
+                            },
+                        )))),
                         ..Default::default()
                     });
                     entries.push(BundleEntry {
@@ -525,8 +538,8 @@ pub(crate) async fn run(command: &AdminCommands) -> Result<(), OperationOutcomeE
                             }),
                             ..Default::default()
                         }),
-                        resource: Some(Box::new(Resource::AccessPolicyV2Assignment(
-                            AccessPolicyV2Assignment {
+                        resource: Some(Box::new(Resource::from(
+                            r4::Resource::AccessPolicyV2Assignment(AccessPolicyV2Assignment {
                                 accessPolicy: Box::new(Reference {
                                     reference: Some(Box::new(FHIRString {
                                         value: Some("access-policy".to_string()),
@@ -542,7 +555,7 @@ pub(crate) async fn run(command: &AdminCommands) -> Result<(), OperationOutcomeE
                                     ..Default::default()
                                 }),
                                 ..Default::default()
-                            },
+                            }),
                         ))),
                         ..Default::default()
                     });
@@ -561,7 +574,9 @@ pub(crate) async fn run(command: &AdminCommands) -> Result<(), OperationOutcomeE
                         }),
                         ..Default::default()
                     }),
-                    resource: Some(Box::new(Resource::ClientApplication(client_app))),
+                    resource: Some(Box::new(Resource::from(r4::Resource::ClientApplication(
+                        client_app,
+                    )))),
                     ..Default::default()
                 });
 

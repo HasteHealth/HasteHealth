@@ -7,7 +7,7 @@ use crate::tenant_keys::TenantKeys;
 use crate::tenant_secrets::TenantSecrets;
 use haste_document_storage::DocumentStorage;
 use haste_encryption::{KeyWrapper, key_wrapper::local::LocalKeyWrapper};
-use haste_fhir_model::r4::generated::terminology::IssueType;
+use haste_fhir_model::terminology::IssueType;
 use haste_fhir_operation_error::{OperationOutcomeError, derive::OperationOutcomeError};
 use haste_fhir_search::SearchEngine;
 use haste_fhir_terminology::{FHIRTerminology, client::FHIRCanonicalTerminology};

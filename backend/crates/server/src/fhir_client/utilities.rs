@@ -2,13 +2,11 @@ use haste_fhir_client::request::{
     DeleteRequest, FHIRRequest, FHIRResponse, HistoryRequest, InvocationRequest, SearchRequest,
     SearchResponse, UpdateRequest,
 };
-use haste_fhir_model::r4::generated::{
-    resources::{BundleEntry, ResourceType},
-    terminology::SearchEntryMode,
-};
+use haste_fhir_model::AnyResourceType;
+use haste_fhir_model::{BundleEntry, terminology::SearchEntryMode};
 
-/// Converts a FHIRRequest to its corresponding ResourceType if applicable.
-pub fn request_to_resource_type(request: &FHIRRequest) -> Option<&ResourceType> {
+/// Converts a FHIRRequest to its corresponding AnyResourceType if applicable.
+pub fn request_to_resource_type(request: &FHIRRequest) -> Option<&AnyResourceType> {
     match request {
         FHIRRequest::Create(req) => Some(&req.resource_type),
         // Instance Operations

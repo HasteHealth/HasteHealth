@@ -4,11 +4,12 @@
 //! returns, or `$everything` reads of the Patient itself. A search applies them
 //! in its query instead.
 
-use haste_fhir_model::r4::generated::resources::{Resource, ResourceType};
+use haste_fhir_model::AnyResourceType;
+use haste_fhir_model::{FHIRRelease, Resource};
 use haste_fhir_search::{Rows, memory::search::satisfies};
 
 /// Whether `rows` let a search of `resource_type` reach none of its rows.
-pub(crate) fn hidden(rows: &[Rows], resource_type: ResourceType) -> bool {
+pub(crate) fn hidden(rows: &[Rows], resource_type: AnyResourceType) -> bool {
     Rows::of(rows, &resource_type).is_some_and(Rows::is_none)
 }
 
@@ -16,18 +17,18 @@ pub(crate) fn hidden(rows: &[Rows], resource_type: ResourceType) -> bool {
 /// its type and none of the deny branches, checked as the search backends would.
 /// One that cannot be checked in hand (a chained parameter, one of the project's
 /// own) is not reached.
-pub(crate) async fn reaches(rows: &[Rows], resource: &Resource) -> bool {
+pub(crate) async fn reaches(release: FHIRRelease, rows: &[Rows], resource: &Resource) -> bool {
     let Some(rows) = Rows::of(rows, &resource.resource_type()) else {
         return true;
     };
     let permitted = match &rows.permit {
         None => Ok(true),
-        Some(permit) => satisfies(resource, permit).await,
+        Some(permit) => satisfies(release, resource, permit).await,
     };
     let denied = if rows.deny.0.is_empty() {
         Ok(false)
     } else {
-        satisfies(resource, &rows.deny).await
+        satisfies(release, resource, &rows.deny).await
     };
     match (permitted, denied) {
         (Ok(permitted), Ok(denied)) => permitted && !denied,
@@ -40,6 +41,7 @@ pub(crate) async fn reaches(rows: &[Rows], resource: &Resource) -> bool {
 
 /// Of `resources`, those `rows` let a search reach, in order.
 pub(crate) async fn reached<T>(
+    release: FHIRRelease,
     rows: &[Rows],
     resources: Vec<T>,
     resource: impl Fn(&T) -> &Resource,
@@ -49,7 +51,7 @@ pub(crate) async fn reached<T>(
     }
     let mut kept = Vec::with_capacity(resources.len());
     for item in resources {
-        if reaches(rows, resource(&item)).await {
+        if reaches(release, rows, resource(&item)).await {
             kept.push(item);
         }
     }
@@ -60,6 +62,7 @@ pub(crate) async fn reached<T>(
 mod tests {
     use super::*;
     use haste_fhir_client::url::{ParsedParameter, ParsedParameters};
+    use haste_fhir_model::r4::generated::resources as r4;
     use haste_fhir_model::r4::generated::{
         resources::{Observation, Patient},
         types::{FHIRString, Reference},
@@ -82,26 +85,26 @@ mod tests {
     }
 
     fn observation(id: &str, patient: &str) -> Resource {
-        Resource::Observation(Observation {
+        Resource::R4(r4::Resource::Observation(Observation {
             id: Some(id.to_string()),
             subject: Some(Box::new(Reference {
                 reference: Some(Box::new(FHIRString::from(format!("Patient/{patient}")))),
                 ..Default::default()
             })),
             ..Default::default()
-        })
+        }))
     }
 
     /// Patient A's Observations and not B's; Encounters none.
     fn rows() -> Vec<Rows> {
         vec![
             Rows {
-                resource_type: ResourceType::Observation,
+                resource_type: AnyResourceType::Observation,
                 permit: Some(any_of("patient=Patient/A,Patient/B")),
                 deny: any_of("patient=Patient/B"),
             },
             Rows {
-                resource_type: ResourceType::Encounter,
+                resource_type: AnyResourceType::Encounter,
                 permit: Some(AnyOf(vec![])),
                 deny: AnyOf(vec![]),
             },
@@ -110,11 +113,12 @@ mod tests {
 
     #[tokio::test]
     async fn only_the_rows_a_search_could_reach_are_kept() {
-        let patient = Resource::Patient(Patient {
+        let patient = Resource::R4(r4::Resource::Patient(Patient {
             id: Some("A".to_string()),
             ..Default::default()
-        });
+        }));
         let kept = reached(
+            FHIRRelease::R4,
             &rows(),
             vec![
                 observation("a", "A"),
@@ -132,14 +136,19 @@ mod tests {
         // A type no constraint names is not narrowed.
         assert_eq!(ids, ["a", "A"]);
 
-        assert!(hidden(&rows(), ResourceType::Encounter));
-        assert!(!hidden(&rows(), ResourceType::Observation));
-        assert!(!hidden(&rows(), ResourceType::Patient));
+        assert!(hidden(&rows(), AnyResourceType::Encounter));
+        assert!(!hidden(&rows(), AnyResourceType::Observation));
+        assert!(!hidden(&rows(), AnyResourceType::Patient));
         // Nothing narrows a caller without rows.
         assert_eq!(
-            reached(&[], vec![observation("b", "B")], |resource| resource)
-                .await
-                .len(),
+            reached(
+                FHIRRelease::R4,
+                &[],
+                vec![observation("b", "B")],
+                |resource| { resource }
+            )
+            .await
+            .len(),
             1
         );
     }

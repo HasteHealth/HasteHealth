@@ -1,0 +1,2685 @@
+{
+  "releases": [
+    "r4",
+    "r5"
+  ],
+  "types": [
+    "Address",
+    "Age",
+    "BackboneElement",
+    "CodeableConcept",
+    "Coding",
+    "ContactDetail",
+    "ContactPoint",
+    "Contributor",
+    "Count",
+    "Distance",
+    "Duration",
+    "Element",
+    "Extension",
+    "HumanName",
+    "Identifier",
+    "Meta",
+    "Money",
+    "Narrative",
+    "Period",
+    "Quantity",
+    "Range",
+    "Ratio",
+    "Reference",
+    "Timing",
+    "UsageContext",
+    "base64Binary",
+    "boolean",
+    "canonical",
+    "code",
+    "date",
+    "dateTime",
+    "decimal",
+    "id",
+    "instant",
+    "integer",
+    "markdown",
+    "oid",
+    "positiveInt",
+    "string",
+    "time",
+    "unsignedInt",
+    "uri",
+    "url",
+    "uuid",
+    "xhtml"
+  ],
+  "value_sets": {
+    "http://hl7.org/fhir/ValueSet/FHIR-version": {
+      "type": "FHIRVersion",
+      "added": {
+        "0.0": "r5",
+        "0.4": "r5",
+        "0.5": "r5",
+        "1.0": "r5",
+        "1.1": "r5",
+        "1.4": "r5",
+        "1.6": "r5",
+        "1.8": "r5",
+        "3.0": "r5",
+        "3.0.2": "r5",
+        "3.3": "r5",
+        "3.5": "r5",
+        "4.0": "r5",
+        "4.1": "r5",
+        "4.1.0": "r5",
+        "4.2": "r5",
+        "4.2.0": "r5",
+        "4.3": "r5",
+        "4.3.0": "r5",
+        "4.3.0-cibuild": "r5",
+        "4.3.0-snapshot1": "r5",
+        "4.4": "r5",
+        "4.4.0": "r5",
+        "4.5": "r5",
+        "4.5.0": "r5",
+        "4.6": "r5",
+        "4.6.0": "r5",
+        "5.0": "r5",
+        "5.0.0": "r5",
+        "5.0.0-ballot": "r5",
+        "5.0.0-cibuild": "r5",
+        "5.0.0-draft-final": "r5",
+        "5.0.0-snapshot1": "r5",
+        "5.0.0-snapshot2": "r5",
+        "5.0.0-snapshot3": "r5"
+      }
+    },
+    "http://hl7.org/fhir/ValueSet/account-status": {
+      "type": "AccountStatus"
+    },
+    "http://hl7.org/fhir/ValueSet/action-cardinality-behavior": {
+      "type": "ActionCardinalityBehavior"
+    },
+    "http://hl7.org/fhir/ValueSet/action-condition-kind": {
+      "type": "ActionConditionKind"
+    },
+    "http://hl7.org/fhir/ValueSet/action-grouping-behavior": {
+      "type": "ActionGroupingBehavior"
+    },
+    "http://hl7.org/fhir/ValueSet/action-precheck-behavior": {
+      "type": "ActionPrecheckBehavior"
+    },
+    "http://hl7.org/fhir/ValueSet/action-relationship-type": {
+      "type": "ActionRelationshipType"
+    },
+    "http://hl7.org/fhir/ValueSet/action-required-behavior": {
+      "type": "ActionRequiredBehavior"
+    },
+    "http://hl7.org/fhir/ValueSet/action-selection-behavior": {
+      "type": "ActionSelectionBehavior"
+    },
+    "http://hl7.org/fhir/ValueSet/address-type": {
+      "type": "AddressType"
+    },
+    "http://hl7.org/fhir/ValueSet/address-use": {
+      "type": "AddressUse"
+    },
+    "http://hl7.org/fhir/ValueSet/administrative-gender": {
+      "type": "AdministrativeGender"
+    },
+    "http://hl7.org/fhir/ValueSet/adverse-event-actuality": {
+      "type": "AdverseEventActuality"
+    },
+    "http://hl7.org/fhir/ValueSet/age-units": {
+      "type": "AgeUnits"
+    },
+    "http://hl7.org/fhir/ValueSet/allergy-intolerance-category": {
+      "type": "AllergyIntoleranceCategory"
+    },
+    "http://hl7.org/fhir/ValueSet/allergy-intolerance-criticality": {
+      "type": "AllergyIntoleranceCriticality"
+    },
+    "http://hl7.org/fhir/ValueSet/allergy-intolerance-type": {
+      "type": "AllergyIntoleranceType"
+    },
+    "http://hl7.org/fhir/ValueSet/appointmentstatus": {
+      "type": "Appointmentstatus"
+    },
+    "http://hl7.org/fhir/ValueSet/assert-direction-codes": {
+      "type": "AssertDirectionCodes"
+    },
+    "http://hl7.org/fhir/ValueSet/assert-operator-codes": {
+      "type": "AssertOperatorCodes",
+      "added": {
+        "manualEval": "r5"
+      }
+    },
+    "http://hl7.org/fhir/ValueSet/asset-availability": {
+      "type": "AssetAvailability"
+    },
+    "http://hl7.org/fhir/ValueSet/audit-event-action": {
+      "type": "AuditEventAction"
+    },
+    "http://hl7.org/fhir/ValueSet/binding-strength": {
+      "type": "BindingStrength"
+    },
+    "http://hl7.org/fhir/ValueSet/bundle-type": {
+      "type": "BundleType",
+      "added": {
+        "subscription-notification": "r5"
+      }
+    },
+    "http://hl7.org/fhir/ValueSet/c80-facilitycodes": {
+      "type": "C80Facilitycodes"
+    },
+    "http://hl7.org/fhir/ValueSet/c80-practice-codes": {
+      "type": "C80PracticeCodes"
+    },
+    "http://hl7.org/fhir/ValueSet/capability-statement-kind": {
+      "type": "CapabilityStatementKind"
+    },
+    "http://hl7.org/fhir/ValueSet/care-plan-intent": {
+      "type": "CarePlanIntent",
+      "added": {
+        "directive": "r5"
+      }
+    },
+    "http://hl7.org/fhir/ValueSet/care-team-status": {
+      "type": "CareTeamStatus"
+    },
+    "http://hl7.org/fhir/ValueSet/catalogType": {
+      "type": "CatalogType"
+    },
+    "http://hl7.org/fhir/ValueSet/cdshooks-indicator": {
+      "type": "CdshooksIndicator"
+    },
+    "http://hl7.org/fhir/ValueSet/chargeitem-status": {
+      "type": "ChargeitemStatus"
+    },
+    "http://hl7.org/fhir/ValueSet/claim-use": {
+      "type": "ClaimUse"
+    },
+    "http://hl7.org/fhir/ValueSet/codesystem-content-mode": {
+      "type": "CodesystemContentMode"
+    },
+    "http://hl7.org/fhir/ValueSet/codesystem-hierarchy-meaning": {
+      "type": "CodesystemHierarchyMeaning"
+    },
+    "http://hl7.org/fhir/ValueSet/compartment-type": {
+      "type": "CompartmentType",
+      "added": {
+        "EpisodeOfCare": "r5"
+      }
+    },
+    "http://hl7.org/fhir/ValueSet/composition-attestation-mode": {
+      "type": "CompositionAttestationMode"
+    },
+    "http://hl7.org/fhir/ValueSet/composition-status": {
+      "type": "CompositionStatus",
+      "added": {
+        "appended": "r5",
+        "cancelled": "r5",
+        "corrected": "r5",
+        "deprecated": "r5",
+        "partial": "r5",
+        "registered": "r5",
+        "unknown": "r5"
+      }
+    },
+    "http://hl7.org/fhir/ValueSet/concept-property-type": {
+      "type": "ConceptPropertyType"
+    },
+    "http://hl7.org/fhir/ValueSet/concept-subsumption-outcome": {
+      "type": "ConceptSubsumptionOutcome"
+    },
+    "http://hl7.org/fhir/ValueSet/condition-severity": {
+      "type": "ConditionSeverity"
+    },
+    "http://hl7.org/fhir/ValueSet/conditional-delete-status": {
+      "type": "ConditionalDeleteStatus"
+    },
+    "http://hl7.org/fhir/ValueSet/conditional-read-status": {
+      "type": "ConditionalReadStatus"
+    },
+    "http://hl7.org/fhir/ValueSet/conformance-expectation": {
+      "type": "ConformanceExpectation"
+    },
+    "http://hl7.org/fhir/ValueSet/consent-data-meaning": {
+      "type": "ConsentDataMeaning"
+    },
+    "http://hl7.org/fhir/ValueSet/consent-provision-type": {
+      "type": "ConsentProvisionType"
+    },
+    "http://hl7.org/fhir/ValueSet/consistency-type": {
+      "type": "ConsistencyType"
+    },
+    "http://hl7.org/fhir/ValueSet/constraint-severity": {
+      "type": "ConstraintSeverity"
+    },
+    "http://hl7.org/fhir/ValueSet/contact-point-system": {
+      "type": "ContactPointSystem"
+    },
+    "http://hl7.org/fhir/ValueSet/contact-point-use": {
+      "type": "ContactPointUse"
+    },
+    "http://hl7.org/fhir/ValueSet/container-material": {
+      "type": "ContainerMaterial"
+    },
+    "http://hl7.org/fhir/ValueSet/contract-actionstatus": {
+      "type": "ContractActionstatus"
+    },
+    "http://hl7.org/fhir/ValueSet/contract-assetcontext": {
+      "type": "ContractAssetcontext"
+    },
+    "http://hl7.org/fhir/ValueSet/contract-assetscope": {
+      "type": "ContractAssetscope"
+    },
+    "http://hl7.org/fhir/ValueSet/contract-assetsubtype": {
+      "type": "ContractAssetsubtype"
+    },
+    "http://hl7.org/fhir/ValueSet/contract-assettype": {
+      "type": "ContractAssettype"
+    },
+    "http://hl7.org/fhir/ValueSet/contract-decision-mode": {
+      "type": "ContractDecisionMode"
+    },
+    "http://hl7.org/fhir/ValueSet/contract-definition-subtype": {
+      "type": "ContractDefinitionSubtype"
+    },
+    "http://hl7.org/fhir/ValueSet/contract-definition-type": {
+      "type": "ContractDefinitionType"
+    },
+    "http://hl7.org/fhir/ValueSet/contract-expiration-type": {
+      "type": "ContractExpirationType"
+    },
+    "http://hl7.org/fhir/ValueSet/contract-legalstate": {
+      "type": "ContractLegalstate"
+    },
+    "http://hl7.org/fhir/ValueSet/contract-party-role": {
+      "type": "ContractPartyRole"
+    },
+    "http://hl7.org/fhir/ValueSet/contract-publicationstatus": {
+      "type": "ContractPublicationstatus"
+    },
+    "http://hl7.org/fhir/ValueSet/contract-scope": {
+      "type": "ContractScope"
+    },
+    "http://hl7.org/fhir/ValueSet/contract-security-category": {
+      "type": "ContractSecurityCategory"
+    },
+    "http://hl7.org/fhir/ValueSet/contract-security-classification": {
+      "type": "ContractSecurityClassification"
+    },
+    "http://hl7.org/fhir/ValueSet/contract-security-control": {
+      "type": "ContractSecurityControl"
+    },
+    "http://hl7.org/fhir/ValueSet/contract-status": {
+      "type": "ContractStatus"
+    },
+    "http://hl7.org/fhir/ValueSet/contributor-type": {
+      "type": "ContributorType"
+    },
+    "http://hl7.org/fhir/ValueSet/days-of-week": {
+      "type": "DaysOfWeek"
+    },
+    "http://hl7.org/fhir/ValueSet/definition-resource-types": {
+      "type": "DefinitionResourceTypes",
+      "added": {
+        "ChargeItemDefinition": "r5",
+        "ClinicalUseDefinition": "r5",
+        "MessageDefinition": "r5",
+        "ObservationDefinition": "r5",
+        "Requirements": "r5",
+        "SubscriptionTopic": "r5",
+        "TestPlan": "r5",
+        "TestScript": "r5"
+      }
+    },
+    "http://hl7.org/fhir/ValueSet/designation-use": {
+      "type": "DesignationUse"
+    },
+    "http://hl7.org/fhir/ValueSet/detectedissue-severity": {
+      "type": "DetectedissueSeverity"
+    },
+    "http://hl7.org/fhir/ValueSet/device-safety": {
+      "type": "DeviceSafety"
+    },
+    "http://hl7.org/fhir/ValueSet/diagnostic-report-status": {
+      "type": "DiagnosticReportStatus",
+      "added": {
+        "modified": "r5"
+      }
+    },
+    "http://hl7.org/fhir/ValueSet/discriminator-type": {
+      "type": "DiscriminatorType",
+      "added": {
+        "position": "r5"
+      }
+    },
+    "http://hl7.org/fhir/ValueSet/distance-units": {
+      "type": "DistanceUnits"
+    },
+    "http://hl7.org/fhir/ValueSet/doc-section-codes": {
+      "type": "DocSectionCodes"
+    },
+    "http://hl7.org/fhir/ValueSet/document-mode": {
+      "type": "DocumentMode"
+    },
+    "http://hl7.org/fhir/ValueSet/document-reference-status": {
+      "type": "DocumentReferenceStatus"
+    },
+    "http://hl7.org/fhir/ValueSet/document-relationship-type": {
+      "type": "DocumentRelationshipType",
+      "added": {
+        "incorporates": "r5",
+        "summarizes": "r5"
+      }
+    },
+    "http://hl7.org/fhir/ValueSet/duration-units": {
+      "type": "DurationUnits"
+    },
+    "http://hl7.org/fhir/ValueSet/eligibilityrequest-purpose": {
+      "type": "EligibilityrequestPurpose"
+    },
+    "http://hl7.org/fhir/ValueSet/eligibilityresponse-purpose": {
+      "type": "EligibilityresponsePurpose"
+    },
+    "http://hl7.org/fhir/ValueSet/encounter-location-status": {
+      "type": "EncounterLocationStatus"
+    },
+    "http://hl7.org/fhir/ValueSet/encounter-special-courtesy": {
+      "type": "EncounterSpecialCourtesy"
+    },
+    "http://hl7.org/fhir/ValueSet/enteral-route": {
+      "type": "EnteralRoute"
+    },
+    "http://hl7.org/fhir/ValueSet/entformula-type": {
+      "type": "EntformulaType"
+    },
+    "http://hl7.org/fhir/ValueSet/episode-of-care-status": {
+      "type": "EpisodeOfCareStatus"
+    },
+    "http://hl7.org/fhir/ValueSet/event-capability-mode": {
+      "type": "EventCapabilityMode"
+    },
+    "http://hl7.org/fhir/ValueSet/event-status": {
+      "type": "EventStatus"
+    },
+    "http://hl7.org/fhir/ValueSet/event-timing": {
+      "type": "EventTiming",
+      "added": {
+        "IMD": "r5"
+      }
+    },
+    "http://hl7.org/fhir/ValueSet/example-filter": {
+      "type": "ExampleFilter"
+    },
+    "http://hl7.org/fhir/ValueSet/explanationofbenefit-status": {
+      "type": "ExplanationofbenefitStatus"
+    },
+    "http://hl7.org/fhir/ValueSet/extension-context-type": {
+      "type": "ExtensionContextType"
+    },
+    "http://hl7.org/fhir/ValueSet/filter-operator": {
+      "type": "FilterOperator",
+      "added": {
+        "child-of": "r5",
+        "descendent-leaf": "r5"
+      }
+    },
+    "http://hl7.org/fhir/ValueSet/flag-status": {
+      "type": "FlagStatus"
+    },
+    "http://hl7.org/fhir/ValueSet/fm-status": {
+      "type": "FmStatus"
+    },
+    "http://hl7.org/fhir/ValueSet/goal-start-event": {
+      "type": "GoalStartEvent"
+    },
+    "http://hl7.org/fhir/ValueSet/goal-status": {
+      "type": "GoalStatus"
+    },
+    "http://hl7.org/fhir/ValueSet/graph-compartment-rule": {
+      "type": "GraphCompartmentRule"
+    },
+    "http://hl7.org/fhir/ValueSet/guidance-response-status": {
+      "type": "GuidanceResponseStatus"
+    },
+    "http://hl7.org/fhir/ValueSet/guide-page-generation": {
+      "type": "GuidePageGeneration"
+    },
+    "http://hl7.org/fhir/ValueSet/guide-parameter-code": {
+      "type": "GuideParameterCode"
+    },
+    "http://hl7.org/fhir/ValueSet/history-status": {
+      "type": "HistoryStatus"
+    },
+    "http://hl7.org/fhir/ValueSet/http-operations": {
+      "type": "HttpOperations"
+    },
+    "http://hl7.org/fhir/ValueSet/http-verb": {
+      "type": "HttpVerb"
+    },
+    "http://hl7.org/fhir/ValueSet/icd-10-procedures": {
+      "type": "Icd10Procedures"
+    },
+    "http://hl7.org/fhir/ValueSet/identifier-type": {
+      "type": "IdentifierType"
+    },
+    "http://hl7.org/fhir/ValueSet/identifier-use": {
+      "type": "IdentifierUse"
+    },
+    "http://hl7.org/fhir/ValueSet/identity-assuranceLevel": {
+      "type": "IdentityAssuranceLevel"
+    },
+    "http://hl7.org/fhir/ValueSet/imagingstudy-status": {
+      "type": "ImagingstudyStatus"
+    },
+    "http://hl7.org/fhir/ValueSet/immunization-evaluation-status": {
+      "type": "ImmunizationEvaluationStatus"
+    },
+    "http://hl7.org/fhir/ValueSet/immunization-function": {
+      "type": "ImmunizationFunction"
+    },
+    "http://hl7.org/fhir/ValueSet/immunization-origin": {
+      "type": "ImmunizationOrigin"
+    },
+    "http://hl7.org/fhir/ValueSet/immunization-recommendation-date-criterion": {
+      "type": "ImmunizationRecommendationDateCriterion"
+    },
+    "http://hl7.org/fhir/ValueSet/immunization-recommendation-reason": {
+      "type": "ImmunizationRecommendationReason"
+    },
+    "http://hl7.org/fhir/ValueSet/immunization-site": {
+      "type": "ImmunizationSite"
+    },
+    "http://hl7.org/fhir/ValueSet/immunization-status": {
+      "type": "ImmunizationStatus"
+    },
+    "http://hl7.org/fhir/ValueSet/invoice-status": {
+      "type": "InvoiceStatus"
+    },
+    "http://hl7.org/fhir/ValueSet/issue-severity": {
+      "type": "IssueSeverity",
+      "added": {
+        "success": "r5"
+      }
+    },
+    "http://hl7.org/fhir/ValueSet/issue-type": {
+      "type": "IssueType",
+      "added": {
+        "limited-filter": "r5",
+        "success": "r5"
+      }
+    },
+    "http://hl7.org/fhir/ValueSet/languages": {
+      "type": "Languages",
+      "added": {
+        "bg": "r5",
+        "bg-BG": "r5",
+        "bs": "r5",
+        "bs-BA": "r5",
+        "cs-CZ": "r5",
+        "da-DK": "r5",
+        "el-GR": "r5",
+        "et": "r5",
+        "et-EE": "r5",
+        "fi-FI": "r5",
+        "fr-CA": "r5",
+        "hr-HR": "r5",
+        "is": "r5",
+        "is-IS": "r5",
+        "lt": "r5",
+        "lt-LT": "r5",
+        "lv": "r5",
+        "lv-LV": "r5",
+        "pl-PL": "r5",
+        "pt-PT": "r5",
+        "ro": "r5",
+        "ro-RO": "r5",
+        "sk": "r5",
+        "sk-SK": "r5",
+        "sl": "r5",
+        "sl-SI": "r5"
+      }
+    },
+    "http://hl7.org/fhir/ValueSet/link-type": {
+      "type": "LinkType"
+    },
+    "http://hl7.org/fhir/ValueSet/linkage-type": {
+      "type": "LinkageType"
+    },
+    "http://hl7.org/fhir/ValueSet/list-item-flag": {
+      "type": "ListItemFlag"
+    },
+    "http://hl7.org/fhir/ValueSet/list-mode": {
+      "type": "ListMode"
+    },
+    "http://hl7.org/fhir/ValueSet/list-status": {
+      "type": "ListStatus"
+    },
+    "http://hl7.org/fhir/ValueSet/location-mode": {
+      "type": "LocationMode"
+    },
+    "http://hl7.org/fhir/ValueSet/location-status": {
+      "type": "LocationStatus"
+    },
+    "http://hl7.org/fhir/ValueSet/map-input-mode": {
+      "type": "MapInputMode"
+    },
+    "http://hl7.org/fhir/ValueSet/map-model-mode": {
+      "type": "MapModelMode"
+    },
+    "http://hl7.org/fhir/ValueSet/map-source-list-mode": {
+      "type": "MapSourceListMode"
+    },
+    "http://hl7.org/fhir/ValueSet/map-transform": {
+      "type": "MapTransform"
+    },
+    "http://hl7.org/fhir/ValueSet/measure-report-status": {
+      "type": "MeasureReportStatus"
+    },
+    "http://hl7.org/fhir/ValueSet/medication-admin-status": {
+      "type": "MedicationAdminStatus"
+    },
+    "http://hl7.org/fhir/ValueSet/medication-status": {
+      "type": "MedicationStatus"
+    },
+    "http://hl7.org/fhir/ValueSet/medicationdispense-status": {
+      "type": "MedicationdispenseStatus"
+    },
+    "http://hl7.org/fhir/ValueSet/medicationdispense-status-reason": {
+      "type": "MedicationdispenseStatusReason"
+    },
+    "http://hl7.org/fhir/ValueSet/medicationknowledge-status": {
+      "type": "MedicationknowledgeStatus"
+    },
+    "http://hl7.org/fhir/ValueSet/medicationrequest-intent": {
+      "type": "MedicationrequestIntent"
+    },
+    "http://hl7.org/fhir/ValueSet/medicationrequest-status": {
+      "type": "MedicationrequestStatus",
+      "added": {
+        "ended": "r5"
+      }
+    },
+    "http://hl7.org/fhir/ValueSet/message-significance-category": {
+      "type": "MessageSignificanceCategory"
+    },
+    "http://hl7.org/fhir/ValueSet/message-transport": {
+      "type": "MessageTransport"
+    },
+    "http://hl7.org/fhir/ValueSet/messageheader-response-request": {
+      "type": "MessageheaderResponseRequest"
+    },
+    "http://hl7.org/fhir/ValueSet/metric-calibration-state": {
+      "type": "MetricCalibrationState"
+    },
+    "http://hl7.org/fhir/ValueSet/metric-calibration-type": {
+      "type": "MetricCalibrationType"
+    },
+    "http://hl7.org/fhir/ValueSet/metric-category": {
+      "type": "MetricCategory"
+    },
+    "http://hl7.org/fhir/ValueSet/metric-operational-status": {
+      "type": "MetricOperationalStatus"
+    },
+    "http://hl7.org/fhir/ValueSet/modified-foodtype": {
+      "type": "ModifiedFoodtype"
+    },
+    "http://hl7.org/fhir/ValueSet/name-use": {
+      "type": "NameUse"
+    },
+    "http://hl7.org/fhir/ValueSet/namingsystem-identifier-type": {
+      "type": "NamingsystemIdentifierType",
+      "added": {
+        "iri-stem": "r5",
+        "v2csmnemonic": "r5"
+      }
+    },
+    "http://hl7.org/fhir/ValueSet/namingsystem-type": {
+      "type": "NamingsystemType"
+    },
+    "http://hl7.org/fhir/ValueSet/narrative-status": {
+      "type": "NarrativeStatus"
+    },
+    "http://hl7.org/fhir/ValueSet/nhin-purposeofuse": {
+      "type": "NhinPurposeofuse"
+    },
+    "http://hl7.org/fhir/ValueSet/note-type": {
+      "type": "NoteType"
+    },
+    "http://hl7.org/fhir/ValueSet/observation-range-category": {
+      "type": "ObservationRangeCategory"
+    },
+    "http://hl7.org/fhir/ValueSet/observation-statistics": {
+      "type": "ObservationStatistics"
+    },
+    "http://hl7.org/fhir/ValueSet/observation-status": {
+      "type": "ObservationStatus"
+    },
+    "http://hl7.org/fhir/ValueSet/observation-vitalsignresult": {
+      "type": "ObservationVitalsignresult"
+    },
+    "http://hl7.org/fhir/ValueSet/operation-kind": {
+      "type": "OperationKind"
+    },
+    "http://hl7.org/fhir/ValueSet/operation-outcome": {
+      "type": "OperationOutcome",
+      "added": {
+        "MSG_REMOTE_FAIL": "r5"
+      }
+    },
+    "http://hl7.org/fhir/ValueSet/operation-parameter-use": {
+      "type": "OperationParameterUse"
+    },
+    "http://hl7.org/fhir/ValueSet/organization-role": {
+      "type": "OrganizationRole"
+    },
+    "http://hl7.org/fhir/ValueSet/orientation-type": {
+      "type": "OrientationType"
+    },
+    "http://hl7.org/fhir/ValueSet/participationstatus": {
+      "type": "Participationstatus"
+    },
+    "http://hl7.org/fhir/ValueSet/performer-function": {
+      "type": "PerformerFunction"
+    },
+    "http://hl7.org/fhir/ValueSet/permitted-data-type": {
+      "type": "PermittedDataType"
+    },
+    "http://hl7.org/fhir/ValueSet/procedure-category": {
+      "type": "ProcedureCategory"
+    },
+    "http://hl7.org/fhir/ValueSet/procedure-followup": {
+      "type": "ProcedureFollowup"
+    },
+    "http://hl7.org/fhir/ValueSet/procedure-outcome": {
+      "type": "ProcedureOutcome"
+    },
+    "http://hl7.org/fhir/ValueSet/product-category": {
+      "type": "ProductCategory"
+    },
+    "http://hl7.org/fhir/ValueSet/property-representation": {
+      "type": "PropertyRepresentation"
+    },
+    "http://hl7.org/fhir/ValueSet/provenance-history-agent-type": {
+      "type": "ProvenanceHistoryAgentType"
+    },
+    "http://hl7.org/fhir/ValueSet/provenance-history-record-activity": {
+      "type": "ProvenanceHistoryRecordActivity"
+    },
+    "http://hl7.org/fhir/ValueSet/publication-status": {
+      "type": "PublicationStatus"
+    },
+    "http://hl7.org/fhir/ValueSet/quantity-comparator": {
+      "type": "QuantityComparator",
+      "added": {
+        "ad": "r5"
+      }
+    },
+    "http://hl7.org/fhir/ValueSet/questionnaire-answers-status": {
+      "type": "QuestionnaireAnswersStatus"
+    },
+    "http://hl7.org/fhir/ValueSet/questionnaire-enable-behavior": {
+      "type": "QuestionnaireEnableBehavior"
+    },
+    "http://hl7.org/fhir/ValueSet/questionnaire-enable-operator": {
+      "type": "QuestionnaireEnableOperator"
+    },
+    "http://hl7.org/fhir/ValueSet/reaction-event-severity": {
+      "type": "ReactionEventSeverity"
+    },
+    "http://hl7.org/fhir/ValueSet/reference-handling-policy": {
+      "type": "ReferenceHandlingPolicy"
+    },
+    "http://hl7.org/fhir/ValueSet/reference-version-rules": {
+      "type": "ReferenceVersionRules"
+    },
+    "http://hl7.org/fhir/ValueSet/related-artifact-type": {
+      "type": "RelatedArtifactType",
+      "added": {
+        "amended-with": "r5",
+        "amends": "r5",
+        "appended-with": "r5",
+        "appends": "r5",
+        "cite-as": "r5",
+        "cited-by": "r5",
+        "cites": "r5",
+        "comment-in": "r5",
+        "comments-on": "r5",
+        "contained-in": "r5",
+        "contains": "r5",
+        "correction-in": "r5",
+        "corrects": "r5",
+        "created-with": "r5",
+        "documents": "r5",
+        "part-of": "r5",
+        "replaced-with": "r5",
+        "replaces": "r5",
+        "retracted-by": "r5",
+        "retracts": "r5",
+        "signs": "r5",
+        "similar-to": "r5",
+        "specification-of": "r5",
+        "supported-with": "r5",
+        "supports": "r5",
+        "transformed-into": "r5",
+        "transformed-with": "r5",
+        "transforms": "r5"
+      }
+    },
+    "http://hl7.org/fhir/ValueSet/relationship": {
+      "type": "Relationship"
+    },
+    "http://hl7.org/fhir/ValueSet/report-action-result-codes": {
+      "type": "ReportActionResultCodes"
+    },
+    "http://hl7.org/fhir/ValueSet/report-participant-type": {
+      "type": "ReportParticipantType"
+    },
+    "http://hl7.org/fhir/ValueSet/report-result-codes": {
+      "type": "ReportResultCodes"
+    },
+    "http://hl7.org/fhir/ValueSet/report-status-codes": {
+      "type": "ReportStatusCodes"
+    },
+    "http://hl7.org/fhir/ValueSet/request-intent": {
+      "type": "RequestIntent"
+    },
+    "http://hl7.org/fhir/ValueSet/request-priority": {
+      "type": "RequestPriority"
+    },
+    "http://hl7.org/fhir/ValueSet/request-status": {
+      "type": "RequestStatus"
+    },
+    "http://hl7.org/fhir/ValueSet/research-study-objective-type": {
+      "type": "ResearchStudyObjectiveType"
+    },
+    "http://hl7.org/fhir/ValueSet/research-study-phase": {
+      "type": "ResearchStudyPhase"
+    },
+    "http://hl7.org/fhir/ValueSet/research-study-prim-purp-type": {
+      "type": "ResearchStudyPrimPurpType"
+    },
+    "http://hl7.org/fhir/ValueSet/research-study-reason-stopped": {
+      "type": "ResearchStudyReasonStopped"
+    },
+    "http://hl7.org/fhir/ValueSet/research-study-status": {
+      "type": "ResearchStudyStatus",
+      "added": {
+        "active-but-not-recruiting": "r5",
+        "enrolling-by-invitation": "r5",
+        "not-yet-recruiting": "r5",
+        "overall-study": "r5",
+        "recruiting": "r5",
+        "terminated": "r5"
+      }
+    },
+    "http://hl7.org/fhir/ValueSet/resource-aggregation-mode": {
+      "type": "ResourceAggregationMode"
+    },
+    "http://hl7.org/fhir/ValueSet/resource-slicing-rules": {
+      "type": "ResourceSlicingRules"
+    },
+    "http://hl7.org/fhir/ValueSet/resource-status": {
+      "type": "ResourceStatus"
+    },
+    "http://hl7.org/fhir/ValueSet/resource-validation-mode": {
+      "type": "ResourceValidationMode"
+    },
+    "http://hl7.org/fhir/ValueSet/response-code": {
+      "type": "ResponseCode"
+    },
+    "http://hl7.org/fhir/ValueSet/restful-capability-mode": {
+      "type": "RestfulCapabilityMode"
+    },
+    "http://hl7.org/fhir/ValueSet/restful-security-service": {
+      "type": "RestfulSecurityService"
+    },
+    "http://hl7.org/fhir/ValueSet/search-comparator": {
+      "type": "SearchComparator"
+    },
+    "http://hl7.org/fhir/ValueSet/search-entry-mode": {
+      "type": "SearchEntryMode"
+    },
+    "http://hl7.org/fhir/ValueSet/search-param-type": {
+      "type": "SearchParamType"
+    },
+    "http://hl7.org/fhir/ValueSet/sequence-type": {
+      "type": "SequenceType"
+    },
+    "http://hl7.org/fhir/ValueSet/series-performer-function": {
+      "type": "SeriesPerformerFunction"
+    },
+    "http://hl7.org/fhir/ValueSet/servicerequest-category": {
+      "type": "ServicerequestCategory"
+    },
+    "http://hl7.org/fhir/ValueSet/signature-type": {
+      "type": "SignatureType",
+      "added": {
+        "ProofOfCreation": "r5",
+        "ProofOfDelivery": "r5",
+        "ProofOfOrigin": "r5",
+        "ProofOfReceipt": "r5",
+        "ProofOfSender": "r5",
+        "ProofOfapproval": "r5"
+      }
+    },
+    "http://hl7.org/fhir/ValueSet/slotstatus": {
+      "type": "Slotstatus"
+    },
+    "http://hl7.org/fhir/ValueSet/sort-direction": {
+      "type": "SortDirection"
+    },
+    "http://hl7.org/fhir/ValueSet/spdx-license": {
+      "type": "SpdxLicense"
+    },
+    "http://hl7.org/fhir/ValueSet/specimen-collection": {
+      "type": "SpecimenCollection"
+    },
+    "http://hl7.org/fhir/ValueSet/specimen-collection-method": {
+      "type": "SpecimenCollectionMethod"
+    },
+    "http://hl7.org/fhir/ValueSet/specimen-contained-preference": {
+      "type": "SpecimenContainedPreference"
+    },
+    "http://hl7.org/fhir/ValueSet/specimen-status": {
+      "type": "SpecimenStatus"
+    },
+    "http://hl7.org/fhir/ValueSet/strand-type": {
+      "type": "StrandType"
+    },
+    "http://hl7.org/fhir/ValueSet/structure-definition-kind": {
+      "type": "StructureDefinitionKind"
+    },
+    "http://hl7.org/fhir/ValueSet/subscription-status": {
+      "type": "SubscriptionStatus",
+      "added": {
+        "entered-in-error": "r5"
+      }
+    },
+    "http://hl7.org/fhir/ValueSet/substance-status": {
+      "type": "SubstanceStatus"
+    },
+    "http://hl7.org/fhir/ValueSet/supplement-type": {
+      "type": "SupplementType"
+    },
+    "http://hl7.org/fhir/ValueSet/supplydelivery-status": {
+      "type": "SupplydeliveryStatus"
+    },
+    "http://hl7.org/fhir/ValueSet/supplyrequest-status": {
+      "type": "SupplyrequestStatus"
+    },
+    "http://hl7.org/fhir/ValueSet/system-restful-interaction": {
+      "type": "SystemRestfulInteraction"
+    },
+    "http://hl7.org/fhir/ValueSet/task-code": {
+      "type": "TaskCode",
+      "added": {
+        "instantiate": "r5"
+      }
+    },
+    "http://hl7.org/fhir/ValueSet/task-intent": {
+      "type": "TaskIntent"
+    },
+    "http://hl7.org/fhir/ValueSet/task-status": {
+      "type": "TaskStatus"
+    },
+    "http://hl7.org/fhir/ValueSet/texture-code": {
+      "type": "TextureCode"
+    },
+    "http://hl7.org/fhir/ValueSet/timing-abbreviation": {
+      "type": "TimingAbbreviation",
+      "added": {
+        "C": "r5"
+      }
+    },
+    "http://hl7.org/fhir/ValueSet/trigger-type": {
+      "type": "TriggerType"
+    },
+    "http://hl7.org/fhir/ValueSet/type-derivation-rule": {
+      "type": "TypeDerivationRule"
+    },
+    "http://hl7.org/fhir/ValueSet/type-restful-interaction": {
+      "type": "TypeRestfulInteraction"
+    },
+    "http://hl7.org/fhir/ValueSet/ucum-bodylength": {
+      "type": "UcumBodylength"
+    },
+    "http://hl7.org/fhir/ValueSet/ucum-bodytemp": {
+      "type": "UcumBodytemp"
+    },
+    "http://hl7.org/fhir/ValueSet/ucum-bodyweight": {
+      "type": "UcumBodyweight"
+    },
+    "http://hl7.org/fhir/ValueSet/ucum-vitals-common": {
+      "type": "UcumVitalsCommon"
+    },
+    "http://hl7.org/fhir/ValueSet/udi-entry-type": {
+      "type": "UdiEntryType",
+      "added": {
+        "electronic-transmission": "r5"
+      }
+    },
+    "http://hl7.org/fhir/ValueSet/units-of-time": {
+      "type": "UnitsOfTime"
+    },
+    "http://hl7.org/fhir/ValueSet/verificationresult-status": {
+      "type": "VerificationresultStatus",
+      "added": {
+        "entered-in-error": "r5"
+      }
+    },
+    "http://hl7.org/fhir/ValueSet/versioning-policy": {
+      "type": "VersioningPolicy"
+    },
+    "http://hl7.org/fhir/ValueSet/vision-base-codes": {
+      "type": "VisionBaseCodes"
+    },
+    "http://hl7.org/fhir/ValueSet/vision-eye-codes": {
+      "type": "VisionEyeCodes"
+    },
+    "https://haste.health/fhir/ValueSet/AccessPolicyAttributeOperationTypes": {
+      "type": "AccessPolicyAttributeOperationTypes"
+    },
+    "https://haste.health/fhir/ValueSet/AccessPolicyEngineV2": {
+      "type": "AccessPolicyv2Engine"
+    },
+    "https://haste.health/fhir/ValueSet/AccessPolicyFHIRAPILevel": {
+      "type": "AccessPolicyFhirApiLevel"
+    },
+    "https://haste.health/fhir/ValueSet/AccessPolicyFHIRAPIMethod": {
+      "type": "AccessPolicyFhirApiMethods"
+    },
+    "https://haste.health/fhir/ValueSet/AccessPolicyFHIRAPIParameter": {
+      "type": "AccessPolicyFhirApiParameter"
+    },
+    "https://haste.health/fhir/ValueSet/AccessPolicyType": {
+      "type": "AccessPolicyType"
+    },
+    "https://haste.health/fhir/ValueSet/AccessPolicyV2CombineBehavior": {
+      "type": "AccessPolicyv2CombineBehavior"
+    },
+    "https://haste.health/fhir/ValueSet/AccessPolicyV2RuleConditionOperator": {
+      "type": "AccessPolicyv2RuleConditionOperator"
+    },
+    "https://haste.health/fhir/ValueSet/AccessPolicyV2RuleEffect": {
+      "type": "AccessPolicyRuleEffect"
+    },
+    "https://haste.health/fhir/ValueSet/AccessPolicyV3AttributeScope": {
+      "type": "Accesspolicyv3attributescope"
+    },
+    "https://haste.health/fhir/ValueSet/AccessPolicyV3Combining": {
+      "type": "Accesspolicyv3combining"
+    },
+    "https://haste.health/fhir/ValueSet/AccessPolicyV3FieldMode": {
+      "type": "Accesspolicyv3fieldmode"
+    },
+    "https://haste.health/fhir/ValueSet/AccessPolicyV3Obligation": {
+      "type": "Accesspolicyv3obligation"
+    },
+    "https://haste.health/fhir/ValueSet/AccessPolicyV3Redaction": {
+      "type": "Accesspolicyv3redaction"
+    },
+    "https://haste.health/fhir/ValueSet/AccessPolicyV3RuleKind": {
+      "type": "Accesspolicyv3rulekind"
+    },
+    "https://haste.health/fhir/ValueSet/AccessPolicyV3RuleType": {
+      "type": "Accesspolicyv3ruletype"
+    },
+    "https://haste.health/fhir/ValueSet/CanonicalResourceTypes": {
+      "type": "CanonicalResourceTypes"
+    },
+    "https://haste.health/fhir/ValueSet/ClientApplicationGrantType": {
+      "type": "ClientapplicationGrantType"
+    },
+    "https://haste.health/fhir/ValueSet/ClientApplicationResponseTypes": {
+      "type": "ClientapplicationResponseTypes"
+    },
+    "https://haste.health/fhir/ValueSet/DeidentificationPolicyAction": {
+      "type": "Deidentificationpolicyaction"
+    },
+    "https://haste.health/fhir/ValueSet/DeidentificationPolicyDefault": {
+      "type": "Deidentificationpolicydefault"
+    },
+    "https://haste.health/fhir/ValueSet/DeidentificationPolicyStatus": {
+      "type": "Deidentificationpolicystatus"
+    },
+    "https://haste.health/fhir/ValueSet/IdentityProviderAccessType": {
+      "type": "IdentityProviderAccessType"
+    },
+    "https://haste.health/fhir/ValueSet/IdentityProviderPKCEChallengeMethod": {
+      "type": "IdentityProviderPkceChallengeMethod"
+    },
+    "https://haste.health/fhir/ValueSet/IdentityProviderStatus": {
+      "type": "IdentityProviderStatus"
+    },
+    "https://haste.health/fhir/ValueSet/MembershipRole": {
+      "type": "MembershipRole"
+    },
+    "https://haste.health/fhir/ValueSet/MessageBrokerType": {
+      "type": "MessageBrokerType"
+    },
+    "https://haste.health/fhir/ValueSet/SupportedFHIRVersion": {
+      "type": "SupportedFhirVersion"
+    },
+    "https://haste.health/fhir/ValueSet/UserRole": {
+      "type": "UserRole"
+    },
+    "https://sql-on-fhir.org/ig/ValueSet/AllSQLContentTypeCodes": {
+      "type": "AllSQLContentTypeCodes"
+    },
+    "https://sql-on-fhir.org/ig/ValueSet/ExportStatusCodes": {
+      "type": "ExportStatusCodes"
+    },
+    "https://sql-on-fhir.org/ig/ValueSet/OutputFormatCodes": {
+      "type": "OutputFormatCodes"
+    },
+    "https://sql-on-fhir.org/ig/ValueSet/SQLQueryRunOutputFormatCodes": {
+      "type": "SQLQueryRunOutputFormatCodes"
+    }
+  },
+  "per_release": {
+    "Annotation": "`Annotation.author[x]` differs in r5",
+    "Attachment": "`Attachment.language` differs in r5",
+    "Availability": "not in r4",
+    "BackboneType": "not in r4",
+    "Base": "not in r4",
+    "CodeableReference": "not in r4",
+    "DataRequirement": "`DataRequirement.type` differs in r5",
+    "DataType": "not in r4",
+    "Dosage": "`Dosage.asNeeded[x]` is not in r5",
+    "ElementDefinition": "`ElementDefinition.defaultValue[x]` differs in r5",
+    "Expression": "`Expression.name` differs in r5",
+    "ExtendedContactDetail": "not in r4",
+    "MarketingStatus": "`MarketingStatus.country` differs in r5",
+    "MonetaryComponent": "not in r4",
+    "ParameterDefinition": "`ParameterDefinition.type` differs in r5",
+    "Population": "not in r5",
+    "PrimitiveType": "not in r4",
+    "ProdCharacteristic": "not in r5",
+    "ProductShelfLife": "`ProductShelfLife.identifier` is not in r5",
+    "RatioRange": "not in r4",
+    "RelatedArtifact": "`RelatedArtifact.url` is not in r5",
+    "SampledData": "`SampledData.period` is not in r5",
+    "Signature": "`Signature.type` differs in r5",
+    "SubstanceAmount": "not in r5",
+    "TriggerDefinition": "`TriggerDefinition.code` is new in r5",
+    "VirtualServiceDetail": "not in r4",
+    "integer64": "not in r4"
+  },
+  "value_sets_per_release": {
+    "http://hl7.org/fhir/ValueSet/abstract-types": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/action-participant-type": "`related-person` is not a code of it in r5",
+    "http://hl7.org/fhir/ValueSet/action-type": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/activity-definition-category": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/additionalmaterials": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/adjudication": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/adjudication-error": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/adjudication-reason": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/adverse-event-category": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/adverse-event-causality-assess": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/adverse-event-causality-method": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/adverse-event-outcome": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/adverse-event-seriousness": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/adverse-event-severity": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/all-types": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/allerg-intol-substance-exp-risk": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/allergyintolerance-clinical": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/allergyintolerance-verification": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/animal-genderstatus": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/animal-species": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/assert-response-code-types": "`bad` is not a code of it in r5",
+    "http://hl7.org/fhir/ValueSet/audit-entity-type": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/audit-event-outcome": "`0` is not a code of it in r5",
+    "http://hl7.org/fhir/ValueSet/audit-event-sub-type": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/audit-event-type": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/audit-source-type": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/basic-resource-type": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/benefit-network": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/benefit-term": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/benefit-type": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/benefit-unit": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/bodysite-laterality": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/bodystructure-relative-location": "`419161000` is not a code of it in r5",
+    "http://hl7.org/fhir/ValueSet/care-plan-activity-kind": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/care-plan-activity-status": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/certainty-subcomponent-rating": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/certainty-subcomponent-type": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/chargeitem-billingcodes": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/choice-list-orientation": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/chromosome-human": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/claim-careteamrole": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/claim-exception": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/claim-informationcategory": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/claim-modifiers": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/claim-subtype": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/claim-type": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/clinicalimpression-status": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/code-search-support": "`all` is not a code of it in r5",
+    "http://hl7.org/fhir/ValueSet/codesystem-altcode-kind": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/common-tags": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/communication-category": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/communication-not-done-reason": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/communication-topic": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/composite-measure-scoring": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/composition-altcode-kind": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/concept-map-equivalence": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/conceptmap-unmapped-mode": "`provided` is not a code of it in r5",
+    "http://hl7.org/fhir/ValueSet/condition-category": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/condition-clinical": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/condition-state": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/condition-ver-status": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/consent-action": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/consent-performer": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/consent-policy": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/consent-scope": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/consent-state-codes": "`proposed` is not a code of it in r5",
+    "http://hl7.org/fhir/ValueSet/contactentity-type": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/container-cap": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/contract-action": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/contract-actorrole": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/contract-content-derivative": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/contract-data-meaning": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/contract-signer-type": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/contract-subtype": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/contract-term-subtype": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/contract-term-type": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/contract-type": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/copy-number-event": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/coverage-class": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/coverage-copay-type": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/coverage-financial-exception": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/coverage-selfpay": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/coverageeligibilityresponse-ex-auth-support": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/data-absent-reason": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/data-types": "`MoneyQuantity` is not a code of it in r5",
+    "http://hl7.org/fhir/ValueSet/defined-types": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/definition-status": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/definition-topic": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/definition-use": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/device-component-property": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/device-definition-status": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/device-nametype": "`manufacturer-name` is not a code of it in r5",
+    "http://hl7.org/fhir/ValueSet/device-statement-status": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/device-status": "`unknown` is not a code of it in r5",
+    "http://hl7.org/fhir/ValueSet/device-status-reason": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/diagnosis-role": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/dicm-405-mediatype": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/document-classcodes": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/dose-rate-type": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/effect-estimate-type": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/encounter-admit-source": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/encounter-diet": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/encounter-discharge-disposition": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/encounter-participant-type": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/encounter-special-arrangements": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/encounter-status": "`arrived` is not a code of it in r5",
+    "http://hl7.org/fhir/ValueSet/encounter-type": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/endpoint-connection-type": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/endpoint-payload-type": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/endpoint-status": "`test` is not a code of it in r5",
+    "http://hl7.org/fhir/ValueSet/entformula-additive": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/episodeofcare-type": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/event-or-request-resource-types": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/event-resource-types": "`Condition` is not a code of it in r5",
+    "http://hl7.org/fhir/ValueSet/evidence-quality": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/evidence-variant-state": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/ex-benefitcategory": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/ex-diagnosis-on-admission": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/ex-diagnosisrelatedgroup": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/ex-diagnosistype": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/ex-onsettype": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/ex-payee-resource-type": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/ex-paymenttype": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/ex-procedure-type": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/ex-program-code": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/ex-revenue-center": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/example-extensional": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/example-hierarchical": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/examplescenario-actor-type": "`entity` is not a code of it in r5",
+    "http://hl7.org/fhir/ValueSet/expansion-parameter-source": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/expansion-processing-rule": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/exposure-state": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/expression-language": "`application/x-fhir-query` is not a code of it in r5",
+    "http://hl7.org/fhir/ValueSet/financial-taskcode": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/financial-taskinputtype": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/flag-category": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/flag-priority": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/fm-conditions": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/fm-itemtype": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/focal-subject": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/forms": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/fundsreserve": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/gender-identity": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/goal-acceptance-status": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/goal-achievement": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/goal-category": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/goal-priority": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/goal-relationship-type": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/goal-status-reason": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/graph-compartment-use": "`condition` is not a code of it in r5",
+    "http://hl7.org/fhir/ValueSet/group-measure": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/group-type": "`medication` is not a code of it in r5",
+    "http://hl7.org/fhir/ValueSet/handling-condition": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/history-absent-reason": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/hl7-work-group": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/icd-10": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/immunization-evaluation-dose-status": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/immunization-evaluation-dose-status-reason": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/immunization-evaluation-target-disease": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/immunization-funding-source": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/immunization-program-eligibility": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/immunization-reason": "`281657000` is not a code of it in r5",
+    "http://hl7.org/fhir/ValueSet/immunization-recommendation-status": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/immunization-recommendation-target-disease": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/immunization-route": "`NASINHLC` is not a code of it in r5",
+    "http://hl7.org/fhir/ValueSet/immunization-subpotent-reason": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/immunization-target-disease": "`1857005` is not a code of it in r5",
+    "http://hl7.org/fhir/ValueSet/implantStatus": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/inactive": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/instance-availability": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/insuranceplan-applicability": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/insuranceplan-type": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/intervention": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/investigation-sets": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/invoice-priceComponentType": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/iso3166-1-2": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/item-type": "`choice` is not a code of it in r5",
+    "http://hl7.org/fhir/ValueSet/knowledge-resource-types": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/language-preference-type": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/ldlcholesterol-codes": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/library-type": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/list-empty-reason": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/list-example-codes": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/list-order": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/location-physical-type": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/map-context-type": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/map-group-type-mode": "`none` is not a code of it in r5",
+    "http://hl7.org/fhir/ValueSet/map-target-list-mode": "`collate` is not a code of it in r5",
+    "http://hl7.org/fhir/ValueSet/marital-status": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/match-grade": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/measure-data-usage": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/measure-improvement-notation": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/measure-population": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/measure-report-type": "`data-collection` is not a code of it in r5",
+    "http://hl7.org/fhir/ValueSet/measure-scoring": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/measure-type": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/med-admin-perform-function": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/media-type": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/medication-admin-category": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/medication-statement-category": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/medication-statement-status": "`active` is not a code of it in r5",
+    "http://hl7.org/fhir/ValueSet/medicationdispense-category": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/medicationdispense-performer-function": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/medicationknowledge-characteristic": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/medicationknowledge-package-type": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/medicationrequest-category": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/medicationrequest-course-of-therapy": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/medicationrequest-status-reason": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/message-reason-encounter": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/metric-color": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/missing-tooth-reason": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/name-assembly-order": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/name-part-qualifier": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/name-v3-representation": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/network-type": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/object-lifecycle-events": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/object-role": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/observation-category": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/observation-interpretation": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/oral-prosthodontic-material": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/organization-type": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/parameter-group": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/parent-relationship-codes": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/participantrequired": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/payeetype": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/payment-adjustment-reason": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/payment-status": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/payment-type": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/plan-definition-type": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/postal-address-use": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/practitioner-specialty": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/precision-estimate-type": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/probability-distribution-type": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/procedure-progress-status-codes": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/process-priority": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/product-status": "`available` is not a code of it in r5",
+    "http://hl7.org/fhir/ValueSet/product-storage-scale": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/provenance-activity-type": "`ADM` is not a code of it in r5",
+    "http://hl7.org/fhir/ValueSet/provenance-agent-role": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/provenance-agent-type": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/provenance-entity-role": "`derivation` is not a code of it in r5",
+    "http://hl7.org/fhir/ValueSet/provider-qualification": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/quality-type": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/question-max-occurs": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/questionnaire-category": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/questionnaire-display-category": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/questionnaire-item-control": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/questionnaire-usage-mode": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/questionnaireresponse-mode": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/reaction-event-certainty": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/reason-medication-given-codes": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/recommendation-strength": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/referencerange-meaning": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/rejection-criteria": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/related-claim-relationship": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/relation-type": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/remittance-outcome": "`queued` is not a code of it in r5",
+    "http://hl7.org/fhir/ValueSet/repository-type": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/request-resource-types": "`Contract` is not a code of it in r5",
+    "http://hl7.org/fhir/ValueSet/research-element-type": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/research-subject-status": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/resource-security-category": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/resource-type-link": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/resource-types": "`AccessPolicyV2` is not a code of it in r5",
+    "http://hl7.org/fhir/ValueSet/risk-estimate-type": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/risk-probability": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/search-modifier-code": "`ofType` is not a code of it in r5",
+    "http://hl7.org/fhir/ValueSet/search-xpath-usage": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/secondary-finding": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/service-modifiers": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/service-pharmacy": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/service-place": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/service-product": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/service-provision-conditions": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/service-referral-method": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/service-uscls": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/servicerequest-orderdetail": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/sibling-relationship-codes": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/smart-capabilities": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/special-values": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/specimen-collection-priority": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/standards-status": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/study-type": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/subject-type": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/subscriber-relationship": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/subscription-channel-type": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/subscription-tag": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/substance-category": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/supplydelivery-type": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/supplyrequest-kind": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/supplyrequest-reason": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/surface": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/synthesis-type": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/teeth": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/template-status-code": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/testscript-operation-codes": "`apply` is not a code of it in r5",
+    "http://hl7.org/fhir/ValueSet/testscript-profile-destination-types": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/testscript-profile-origin-types": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/tooth": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/transaction-mode": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/udi": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/unknown-content-code": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/usage-context-type": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/variable-type": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/variant-state": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/verificationresult-can-push-updates": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/verificationresult-communication-method": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/verificationresult-failure-action": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/verificationresult-need": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/verificationresult-primary-source-type": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/verificationresult-push-type-available": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/verificationresult-validation-process": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/verificationresult-validation-status": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/verificationresult-validation-type": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/vision-product": "it has no bound code type in r5",
+    "http://hl7.org/fhir/ValueSet/written-language": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-AcknowledgementCondition": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-AcknowledgementDetailCode": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-AcknowledgementDetailType": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-AcknowledgementType": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-ActClass": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-ActClassClinicalDocument": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-ActClassDocument": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-ActClassInvestigation": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-ActClassObservation": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-ActClassProcedure": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-ActClassROI": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-ActClassSupply": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-ActExposureLevelCode": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-ActInvoiceElementModifier": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-ActMood": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-ActMoodIntent": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-ActMoodPredicate": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-ActPriority": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-ActReason": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-ActRelationshipCheckpoint": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-ActRelationshipConditional": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-ActRelationshipFulfills": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-ActRelationshipHasComponent": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-ActRelationshipJoin": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-ActRelationshipPertains": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-ActRelationshipSplit": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-ActRelationshipSubset": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-ActRelationshipType": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-ActSite": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-ActStatus": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-ActSubstanceAdminSubstitutionCode": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-ActUSPrivacyLaw": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-ActUncertainty": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-AddressPartType": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-AddressUse": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-AdministrativeGender": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-AmericanIndianAlaskaNativeLanguages": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-Calendar": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-CalendarCycle": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-CalendarType": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-Charset": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-CodingRationale": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-CommunicationFunctionType": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-CompressionAlgorithm": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-Confidentiality": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-ConfidentialityClassification": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-ContainerCap": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-ContainerSeparator": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-ContentProcessingMode": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-ContextControl": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-DataOperation": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-Dentition": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-DeviceAlertLevel": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-DocumentCompletion": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-DocumentStorage": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-EducationLevel": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-EmployeeJobClass": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-EncounterAdmissionSource": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-EncounterSpecialCourtesy": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-EntityClass": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-EntityClassDevice": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-EntityClassLivingSubject": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-EntityClassManufacturedMaterial": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-EntityClassOrganization": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-EntityClassPlace": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-EntityClassRoot": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-EntityCode": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-EntityDeterminer": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-EntityDeterminerDetermined": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-EntityHandling": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-EntityNamePartQualifier": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-EntityNamePartQualifierR2": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-EntityNamePartType": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-EntityNamePartTypeR2": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-EntityNameUse": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-EntityNameUseR2": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-EntityRisk": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-EntityStatus": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-EquipmentAlertLevel": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-Ethnicity": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-ExposureMode": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-FamilyMember": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-GTSAbbreviation": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-GenderStatus": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-GeneralPurposeOfUse": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-HL7ContextConductionStyle": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-HL7StandardVersionCode": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-HL7UpdateMode": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-HtmlLinkType": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-IdentifierReliability": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-IdentifierScope": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-IntegrityCheckAlgorithm": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-LanguageAbilityMode": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-LanguageAbilityProficiency": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-LivingArrangement": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-LocalMarkupIgnore": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-LocalRemoteControlState": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-ManagedParticipationStatus": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-MapRelationship": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-MaritalStatus": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-MessageWaitingPriority": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-MilitaryRoleType": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-ModifyIndicator": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-NullFlavor": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-ObservationCategory": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-ObservationInterpretation": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-ObservationMethod": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-ObservationValue": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-ParticipationFunction": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-ParticipationIndirectTarget": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-ParticipationInformationGenerator": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-ParticipationInformationTranscriber": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-ParticipationMode": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-ParticipationPhysicalPerformer": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-ParticipationSignature": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-ParticipationTargetDirect": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-ParticipationTargetLocation": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-ParticipationTargetSubject": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-ParticipationType": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-ParticipationVerifier": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-PatientImportance": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-PaymentTerms": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-PersonDisabilityType": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-PersonalRelationshipRoleType": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-ProbabilityDistributionType": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-ProcessingID": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-ProcessingMode": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-ProvenanceEventCurrentState": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-ProvenanceEventCurrentState-AS": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-ProvenanceEventCurrentState-DC": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-PurposeOfUse": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-QueryParameterValue": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-QueryPriority": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-QueryRequestLimit": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-QueryResponse": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-QueryStatusCode": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-RelationalOperator": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-RelationshipConjunction": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-ReligiousAffiliation": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-ResponseLevel": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-ResponseModality": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-ResponseMode": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-RoleClass": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-RoleClassAgent": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-RoleClassAssociative": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-RoleClassManufacturedProduct": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-RoleClassMutualRelationship": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-RoleClassPartitive": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-RoleClassPassive": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-RoleClassRelationshipFormal": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-RoleClassRoot": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-RoleClassServiceDeliveryLocation": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-RoleClassSpecimen": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-RoleCode": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-RoleLinkStatus": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-RoleLinkType": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-RoleStatus": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-RouteOfAdministration": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-SecurityIntegrityObservationValue": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-Sequencing": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-ServiceDeliveryLocationRoleType": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-SetOperator": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-SeverityObservation": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-SpecimenType": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-SubstanceAdminSubstitutionReason": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-SubstitutionCondition": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-TableCellHorizontalAlign": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-TableCellScope": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-TableCellVerticalAlign": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-TableFrame": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-TableRules": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-TargetAwareness": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-TelecommunicationCapabilities": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-TimingEvent": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-TransmissionRelationshipTypeCode": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-VaccineManufacturer": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-VerificationMethod": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-WorkClassificationODH": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-WorkScheduleODH": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-employmentStatusODH": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-hl7ApprovalStatus": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-hl7CMETAttribution": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-hl7ITSType": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-hl7ITSVersionCode": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-hl7PublishingDomain": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-hl7PublishingSection": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-hl7PublishingSubSection": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-hl7Realm": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-hl7V3Conformance": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-hl7VoteResolution": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-orderableDrugForm": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-styleType": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-substanceAdminSubstitution": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-triggerEventID": "it has no bound code type in r5",
+    "http://terminology.hl7.org/ValueSet/v3-xBasicConfidentialityKind": "it has no bound code type in r5",
+    "https://haste.health/fhir/ValueSet/ResourceTypes": "it has no bound code type in r5"
+  },
+  "resources": [
+    "AccessPolicyV2",
+    "AccessPolicyV2Assignment",
+    "AccessPolicyV3",
+    "AccessPolicyV3Assignment",
+    "Binary",
+    "ClientApplication",
+    "DeidentificationPolicy",
+    "HL7V2",
+    "IdentityProvider",
+    "Membership",
+    "Project",
+    "User"
+  ],
+  "resources_per_release": {
+    "Account": "its generated code differs in r5",
+    "ActivityDefinition": "its generated code differs in r5",
+    "AdverseEvent": "its generated code differs in r5",
+    "AllergyIntolerance": "its generated code differs in r5",
+    "Appointment": "its generated code differs in r5",
+    "AppointmentResponse": "its generated code differs in r5",
+    "AuditEvent": "its generated code differs in r5",
+    "Basic": "its generated code differs in r5",
+    "BiologicallyDerivedProduct": "its generated code differs in r5",
+    "BodyStructure": "its generated code differs in r5",
+    "Bundle": "its generated code differs in r5",
+    "CapabilityStatement": "its generated code differs in r5",
+    "CarePlan": "its generated code differs in r5",
+    "CareTeam": "its generated code differs in r5",
+    "CatalogEntry": "not in r5",
+    "ChargeItem": "its generated code differs in r5",
+    "ChargeItemDefinition": "its generated code differs in r5",
+    "Claim": "its generated code differs in r5",
+    "ClaimResponse": "its generated code differs in r5",
+    "ClinicalImpression": "its generated code differs in r5",
+    "CodeSystem": "its generated code differs in r5",
+    "Communication": "its generated code differs in r5",
+    "CommunicationRequest": "its generated code differs in r5",
+    "CompartmentDefinition": "its generated code differs in r5",
+    "Composition": "its generated code differs in r5",
+    "ConceptMap": "its generated code differs in r5",
+    "Condition": "its generated code differs in r5",
+    "Consent": "its generated code differs in r5",
+    "Contract": "names `Resource`, which is not shared",
+    "Coverage": "its generated code differs in r5",
+    "CoverageEligibilityRequest": "its generated code differs in r5",
+    "CoverageEligibilityResponse": "its generated code differs in r5",
+    "DetectedIssue": "its generated code differs in r5",
+    "Device": "its generated code differs in r5",
+    "DeviceDefinition": "its generated code differs in r5",
+    "DeviceMetric": "its generated code differs in r5",
+    "DeviceRequest": "its generated code differs in r5",
+    "DeviceUseStatement": "not in r5",
+    "DiagnosticReport": "its generated code differs in r5",
+    "DocumentManifest": "not in r5",
+    "DocumentReference": "its generated code differs in r5",
+    "EffectEvidenceSynthesis": "not in r5",
+    "Encounter": "its generated code differs in r5",
+    "Endpoint": "its generated code differs in r5",
+    "EnrollmentRequest": "names `Resource`, which is not shared",
+    "EnrollmentResponse": "its generated code differs in r5",
+    "EpisodeOfCare": "its generated code differs in r5",
+    "EventDefinition": "its generated code differs in r5",
+    "Evidence": "its generated code differs in r5",
+    "EvidenceVariable": "its generated code differs in r5",
+    "ExampleScenario": "its generated code differs in r5",
+    "ExplanationOfBenefit": "its generated code differs in r5",
+    "FamilyMemberHistory": "its generated code differs in r5",
+    "Flag": "its generated code differs in r5",
+    "Goal": "its generated code differs in r5",
+    "GraphDefinition": "its generated code differs in r5",
+    "Group": "its generated code differs in r5",
+    "GuidanceResponse": "its generated code differs in r5",
+    "HealthcareService": "its generated code differs in r5",
+    "ImagingStudy": "its generated code differs in r5",
+    "Immunization": "its generated code differs in r5",
+    "ImmunizationEvaluation": "its generated code differs in r5",
+    "ImmunizationRecommendation": "names `Resource`, which is not shared",
+    "ImplementationGuide": "its generated code differs in r5",
+    "InsurancePlan": "its generated code differs in r5",
+    "Invoice": "its generated code differs in r5",
+    "Library": "its generated code differs in r5",
+    "Linkage": "names `Resource`, which is not shared",
+    "List": "its generated code differs in r5",
+    "Location": "its generated code differs in r5",
+    "Measure": "its generated code differs in r5",
+    "MeasureReport": "its generated code differs in r5",
+    "Media": "not in r5",
+    "Medication": "its generated code differs in r5",
+    "MedicationAdministration": "its generated code differs in r5",
+    "MedicationDispense": "its generated code differs in r5",
+    "MedicationKnowledge": "its generated code differs in r5",
+    "MedicationRequest": "its generated code differs in r5",
+    "MedicationStatement": "its generated code differs in r5",
+    "MedicinalProduct": "not in r5",
+    "MedicinalProductAuthorization": "not in r5",
+    "MedicinalProductContraindication": "not in r5",
+    "MedicinalProductIndication": "not in r5",
+    "MedicinalProductIngredient": "not in r5",
+    "MedicinalProductInteraction": "not in r5",
+    "MedicinalProductManufactured": "not in r5",
+    "MedicinalProductPackaged": "not in r5",
+    "MedicinalProductPharmaceutical": "not in r5",
+    "MedicinalProductUndesirableEffect": "not in r5",
+    "MessageDefinition": "its generated code differs in r5",
+    "MessageHeader": "its generated code differs in r5",
+    "MolecularSequence": "its generated code differs in r5",
+    "NamingSystem": "its generated code differs in r5",
+    "NutritionOrder": "its generated code differs in r5",
+    "Observation": "its generated code differs in r5",
+    "ObservationDefinition": "its generated code differs in r5",
+    "OperationDefinition": "its generated code differs in r5",
+    "OperationOutcome": "names `Resource`, which is not shared",
+    "Organization": "its generated code differs in r5",
+    "OrganizationAffiliation": "its generated code differs in r5",
+    "Parameters": "names `ParametersParameter`, which is not shared",
+    "Patient": "names `Resource`, which is not shared",
+    "PaymentNotice": "its generated code differs in r5",
+    "PaymentReconciliation": "its generated code differs in r5",
+    "Person": "its generated code differs in r5",
+    "PlanDefinition": "its generated code differs in r5",
+    "Practitioner": "its generated code differs in r5",
+    "PractitionerRole": "its generated code differs in r5",
+    "Procedure": "its generated code differs in r5",
+    "Provenance": "its generated code differs in r5",
+    "Questionnaire": "its generated code differs in r5",
+    "QuestionnaireResponse": "its generated code differs in r5",
+    "RelatedPerson": "names `Resource`, which is not shared",
+    "RequestGroup": "not in r5",
+    "ResearchDefinition": "not in r5",
+    "ResearchElementDefinition": "not in r5",
+    "ResearchStudy": "its generated code differs in r5",
+    "ResearchSubject": "its generated code differs in r5",
+    "RiskAssessment": "its generated code differs in r5",
+    "RiskEvidenceSynthesis": "not in r5",
+    "Schedule": "its generated code differs in r5",
+    "SearchParameter": "its generated code differs in r5",
+    "ServiceRequest": "its generated code differs in r5",
+    "Slot": "its generated code differs in r5",
+    "Specimen": "its generated code differs in r5",
+    "SpecimenDefinition": "its generated code differs in r5",
+    "StructureDefinition": "its generated code differs in r5",
+    "StructureMap": "its generated code differs in r5",
+    "Subscription": "its generated code differs in r5",
+    "Substance": "its generated code differs in r5",
+    "SubstanceNucleicAcid": "names `Resource`, which is not shared",
+    "SubstancePolymer": "its generated code differs in r5",
+    "SubstanceProtein": "names `Resource`, which is not shared",
+    "SubstanceReferenceInformation": "its generated code differs in r5",
+    "SubstanceSourceMaterial": "names `Resource`, which is not shared",
+    "SubstanceSpecification": "not in r5",
+    "SupplyDelivery": "its generated code differs in r5",
+    "SupplyRequest": "its generated code differs in r5",
+    "Task": "its generated code differs in r5",
+    "TerminologyCapabilities": "its generated code differs in r5",
+    "TestReport": "its generated code differs in r5",
+    "TestScript": "its generated code differs in r5",
+    "ValueSet": "its generated code differs in r5",
+    "VerificationResult": "names `Resource`, which is not shared",
+    "ViewDefinition": "names `Resource`, which is not shared",
+    "VisionPrescription": "names `Resource`, which is not shared"
+  },
+  "types_in_resources": [
+    "AccessPolicyV2Attribute",
+    "AccessPolicyV2AttributeOperation",
+    "AccessPolicyV2Rule",
+    "AccessPolicyV2RuleCondition",
+    "AccessPolicyV2RuleTarget",
+    "AccessPolicyV2RuleTargetExpression",
+    "AccessPolicyV2Target",
+    "AccessPolicyV3Attribute",
+    "AccessPolicyV3AttributeOperation",
+    "AccessPolicyV3Manifest",
+    "AccessPolicyV3ManifestAttribute",
+    "AccessPolicyV3Rule",
+    "AccessPolicyV3RuleCondition",
+    "AccessPolicyV3RuleData",
+    "AccessPolicyV3RuleField",
+    "AccessPolicyV3RuleObligation",
+    "AccessPolicyV3RuleTarget",
+    "AccountCoverage",
+    "AccountGuarantor",
+    "AllergyIntoleranceOnsetTypeChoice",
+    "BiologicallyDerivedProductCollection",
+    "BiologicallyDerivedProductCollectionCollectedTypeChoice",
+    "BundleEntryRequest",
+    "BundleEntrySearch",
+    "CapabilityStatementDocument",
+    "CapabilityStatementMessaging",
+    "CapabilityStatementMessagingEndpoint",
+    "CapabilityStatementMessagingSupportedMessage",
+    "CapabilityStatementRestInteraction",
+    "CapabilityStatementRestResourceInteraction",
+    "CapabilityStatementRestResourceOperation",
+    "CapabilityStatementRestResourceSearchParam",
+    "CapabilityStatementRestSecurity",
+    "CapabilityStatementSoftware",
+    "ChargeItemOccurrenceTypeChoice",
+    "ClaimAccident",
+    "ClaimAccidentLocationTypeChoice",
+    "ClaimDiagnosisDiagnosisTypeChoice",
+    "ClaimInsurance",
+    "ClaimItemLocationTypeChoice",
+    "ClaimItemServicedTypeChoice",
+    "ClaimPayee",
+    "ClaimProcedure",
+    "ClaimProcedureProcedureTypeChoice",
+    "ClaimRelated",
+    "ClaimResponseAddItemLocationTypeChoice",
+    "ClaimResponseAddItemServicedTypeChoice",
+    "ClaimResponseInsurance",
+    "ClaimResponsePayment",
+    "ClaimResponseTotal",
+    "ClaimSupportingInfoTimingTypeChoice",
+    "ClinicalImpressionEffectiveTypeChoice",
+    "CodeSystemConceptProperty",
+    "CodeSystemConceptPropertyValueTypeChoice",
+    "CodeSystemFilter",
+    "CodeSystemProperty",
+    "CommunicationRequestOccurrenceTypeChoice",
+    "ConditionAbatementTypeChoice",
+    "ConditionOnsetTypeChoice",
+    "ConditionStage",
+    "ConsentProvisionData",
+    "ContractContentDefinition",
+    "ContractTermActionOccurrenceTypeChoice",
+    "ContractTermActionSubject",
+    "ContractTermAssetContext",
+    "ContractTermAssetValuedItem",
+    "ContractTermAssetValuedItemEntityTypeChoice",
+    "ContractTermOfferParty",
+    "ContractTermSecurityLabel",
+    "ContractTermTopicTypeChoice",
+    "ContractTopicTypeChoice",
+    "CoverageCostToBeneficiaryException",
+    "CoverageCostToBeneficiaryValueTypeChoice",
+    "CoverageEligibilityRequestInsurance",
+    "CoverageEligibilityRequestItem",
+    "CoverageEligibilityRequestItemDiagnosis",
+    "CoverageEligibilityRequestItemDiagnosisDiagnosisTypeChoice",
+    "CoverageEligibilityRequestServicedTypeChoice",
+    "CoverageEligibilityRequestSupportingInfo",
+    "CoverageEligibilityResponseInsurance",
+    "CoverageEligibilityResponseInsuranceItem",
+    "CoverageEligibilityResponseInsuranceItemBenefit",
+    "CoverageEligibilityResponseInsuranceItemBenefitAllowedTypeChoice",
+    "CoverageEligibilityResponseInsuranceItemBenefitUsedTypeChoice",
+    "CoverageEligibilityResponseServicedTypeChoice",
+    "DeidentificationPolicyRule",
+    "DeidentificationPolicyRuleParam",
+    "DeidentificationPolicyRuleParamCase",
+    "DeidentificationPolicyRuleTarget",
+    "DetectedIssueEvidence",
+    "DetectedIssueIdentifiedTypeChoice",
+    "DeviceDefinitionMaterial",
+    "DeviceMetricCalibration",
+    "DeviceRequestOccurrenceTypeChoice",
+    "DeviceRequestParameter",
+    "DeviceRequestParameterValueTypeChoice",
+    "DiagnosticReportEffectiveTypeChoice",
+    "EpisodeOfCareStatusHistory",
+    "EventDefinitionSubjectTypeChoice",
+    "ExplanationOfBenefitAccident",
+    "ExplanationOfBenefitAccidentLocationTypeChoice",
+    "ExplanationOfBenefitAddItemLocationTypeChoice",
+    "ExplanationOfBenefitAddItemServicedTypeChoice",
+    "ExplanationOfBenefitBenefitBalance",
+    "ExplanationOfBenefitBenefitBalanceFinancial",
+    "ExplanationOfBenefitBenefitBalanceFinancialAllowedTypeChoice",
+    "ExplanationOfBenefitBenefitBalanceFinancialUsedTypeChoice",
+    "ExplanationOfBenefitDiagnosisDiagnosisTypeChoice",
+    "ExplanationOfBenefitInsurance",
+    "ExplanationOfBenefitItemLocationTypeChoice",
+    "ExplanationOfBenefitItemServicedTypeChoice",
+    "ExplanationOfBenefitPayee",
+    "ExplanationOfBenefitPayment",
+    "ExplanationOfBenefitProcedure",
+    "ExplanationOfBenefitProcedureProcedureTypeChoice",
+    "ExplanationOfBenefitRelated",
+    "ExplanationOfBenefitSupportingInfoTimingTypeChoice",
+    "ExplanationOfBenefitTotal",
+    "FamilyMemberHistoryAgeTypeChoice",
+    "FamilyMemberHistoryBornTypeChoice",
+    "FamilyMemberHistoryConditionOnsetTypeChoice",
+    "FamilyMemberHistoryDeceasedTypeChoice",
+    "GoalStartTypeChoice",
+    "GoalTarget",
+    "GoalTargetDetailTypeChoice",
+    "GoalTargetDueTypeChoice",
+    "GroupCharacteristic",
+    "GroupCharacteristicValueTypeChoice",
+    "GuidanceResponseModuleTypeChoice",
+    "HL7V2Segments",
+    "HL7V2SegmentsFields",
+    "HL7V2SegmentsFieldsValue",
+    "HL7V2SegmentsFieldsValueValue",
+    "HealthcareServiceEligibility",
+    "IdentityProviderOidc",
+    "IdentityProviderOidcClient",
+    "IdentityProviderOidcPkce",
+    "ImagingStudySeriesInstance",
+    "ImmunizationOccurrenceTypeChoice",
+    "ImmunizationRecommendationRecommendationDateCriterion",
+    "ImplementationGuideDefinitionTemplate",
+    "ImplementationGuideManifestPage",
+    "InsurancePlanCoverage",
+    "InsurancePlanCoverageBenefit",
+    "InsurancePlanCoverageBenefitLimit",
+    "InsurancePlanPlan",
+    "InsurancePlanPlanGeneralCost",
+    "InsurancePlanPlanSpecificCost",
+    "InsurancePlanPlanSpecificCostBenefit",
+    "InsurancePlanPlanSpecificCostBenefitCost",
+    "InvoiceLineItemChargeItemTypeChoice",
+    "InvoiceParticipant",
+    "LibrarySubjectTypeChoice",
+    "LinkageItem",
+    "ListEntry",
+    "LocationPosition",
+    "MeasureSubjectTypeChoice",
+    "MedicationAdministrationDosage",
+    "MedicationAdministrationDosageRateTypeChoice",
+    "MedicationBatch",
+    "MedicationKnowledgeMonitoringProgram",
+    "MedicationKnowledgeRegulatoryMaxDispense",
+    "MedicationKnowledgeRegulatorySubstitution",
+    "MedicationKnowledgeRelatedMedicationKnowledge",
+    "MedicationRequestDispenseRequestInitialFill",
+    "MedicationRequestSubstitution",
+    "MedicationRequestSubstitutionAllowedTypeChoice",
+    "MessageDefinitionAllowedResponse",
+    "MessageDefinitionEventTypeChoice",
+    "NutritionOrderEnteralFormulaAdministrationRateTypeChoice",
+    "NutritionOrderOralDietNutrient",
+    "NutritionOrderOralDietTexture",
+    "ObservationEffectiveTypeChoice",
+    "OperationDefinitionOverload",
+    "OperationDefinitionParameterBinding",
+    "OperationDefinitionParameterReferencedFrom",
+    "OperationOutcomeIssue",
+    "PatientCommunication",
+    "PatientContact",
+    "PatientDeceasedTypeChoice",
+    "PatientLink",
+    "PatientMultipleBirthTypeChoice",
+    "PaymentReconciliationProcessNote",
+    "PersonLink",
+    "PlanDefinitionActionDefinitionTypeChoice",
+    "PlanDefinitionActionRelatedActionOffsetTypeChoice",
+    "PractitionerQualification",
+    "ProcedureFocalDevice",
+    "ProjectIdentityProviderSetting",
+    "ProvenanceOccurredTypeChoice",
+    "QuestionnaireItemAnswerOption",
+    "QuestionnaireItemAnswerOptionValueTypeChoice",
+    "QuestionnaireItemEnableWhen",
+    "QuestionnaireItemEnableWhenAnswerTypeChoice",
+    "RelatedPersonCommunication",
+    "RiskAssessmentOccurrenceTypeChoice",
+    "RiskAssessmentPrediction",
+    "RiskAssessmentPredictionProbabilityTypeChoice",
+    "RiskAssessmentPredictionWhenTypeChoice",
+    "SearchParameterComponent",
+    "ServiceRequestAsNeededTypeChoice",
+    "ServiceRequestOccurrenceTypeChoice",
+    "ServiceRequestQuantityTypeChoice",
+    "SpecimenCollectionCollectedTypeChoice",
+    "SpecimenCollectionFastingStatusTypeChoice",
+    "SpecimenDefinitionTypeTestedContainerMinimumVolumeTypeChoice",
+    "SpecimenProcessingTimeTypeChoice",
+    "StructureDefinitionContext",
+    "StructureDefinitionMapping",
+    "StructureMapGroupInput",
+    "StructureMapStructure",
+    "SubstanceIngredient",
+    "SubstanceIngredientSubstanceTypeChoice",
+    "SubstanceNucleicAcidSubunitLinkage",
+    "SubstanceNucleicAcidSubunitSugar",
+    "SubstanceReferenceInformationGene",
+    "SubstanceReferenceInformationGeneElement",
+    "SubstanceReferenceInformationTarget",
+    "SubstanceReferenceInformationTargetAmountTypeChoice",
+    "SubstanceSourceMaterialFractionDescription",
+    "SubstanceSourceMaterialOrganism",
+    "SubstanceSourceMaterialOrganismAuthor",
+    "SubstanceSourceMaterialOrganismHybrid",
+    "SubstanceSourceMaterialOrganismOrganismGeneral",
+    "SubstanceSourceMaterialPartDescription",
+    "SupplyDeliveryOccurrenceTypeChoice",
+    "SupplyRequestOccurrenceTypeChoice",
+    "SupplyRequestParameter",
+    "SupplyRequestParameterValueTypeChoice",
+    "TaskRestriction",
+    "TerminologyCapabilitiesClosure",
+    "TerminologyCapabilitiesCodeSystemVersionFilter",
+    "TerminologyCapabilitiesExpansion",
+    "TerminologyCapabilitiesExpansionParameter",
+    "TerminologyCapabilitiesImplementation",
+    "TerminologyCapabilitiesSoftware",
+    "TerminologyCapabilitiesTranslation",
+    "TerminologyCapabilitiesValidateCode",
+    "TestReportParticipant",
+    "TestReportSetupActionOperation",
+    "TestReportTeardown",
+    "TestReportTeardownAction",
+    "TestScriptFixture",
+    "TestScriptMetadata",
+    "TestScriptMetadataCapability",
+    "TestScriptMetadataLink",
+    "TestScriptSetupActionOperationRequestHeader",
+    "TestScriptVariable",
+    "ValueSetComposeIncludeFilter",
+    "ValueSetExpansionParameter",
+    "ValueSetExpansionParameterValueTypeChoice",
+    "VerificationResultPrimarySource",
+    "ViewDefinitionConstant",
+    "ViewDefinitionConstantValueTypeChoice",
+    "ViewDefinitionSelect",
+    "ViewDefinitionSelectColumn",
+    "ViewDefinitionSelectColumnTag",
+    "ViewDefinitionVersionAlgorithmTypeChoice",
+    "ViewDefinitionWhere",
+    "VisionPrescriptionLensSpecificationPrism"
+  ],
+  "types_in_resources_per_release": {
+    "ActivityDefinitionDynamicValue": "names `Expression`, which is not shared",
+    "ActivityDefinitionParticipant": "its generated code differs in r5",
+    "ActivityDefinitionProductTypeChoice": "its generated code differs in r5",
+    "ActivityDefinitionSubjectTypeChoice": "its generated code differs in r5",
+    "ActivityDefinitionTimingTypeChoice": "its generated code differs in r5",
+    "AdverseEventSuspectEntity": "its generated code differs in r5",
+    "AdverseEventSuspectEntityCausality": "its generated code differs in r5",
+    "AllergyIntoleranceReaction": "its generated code differs in r5",
+    "AppointmentParticipant": "its generated code differs in r5",
+    "AuditEventAgent": "its generated code differs in r5",
+    "AuditEventAgentNetwork": "not in r5",
+    "AuditEventEntity": "its generated code differs in r5",
+    "AuditEventEntityDetail": "its generated code differs in r5",
+    "AuditEventEntityDetailValueTypeChoice": "its generated code differs in r5",
+    "AuditEventSource": "its generated code differs in r5",
+    "BiologicallyDerivedProductManipulation": "not in r5",
+    "BiologicallyDerivedProductManipulationTimeTypeChoice": "not in r5",
+    "BiologicallyDerivedProductProcessing": "not in r5",
+    "BiologicallyDerivedProductProcessingTimeTypeChoice": "not in r5",
+    "BiologicallyDerivedProductStorage": "not in r5",
+    "BundleEntry": "names `BundleLink`, which is not shared",
+    "BundleEntryResponse": "names `Resource`, which is not shared",
+    "BundleLink": "its generated code differs in r5",
+    "CapabilityStatementImplementation": "its generated code differs in r5",
+    "CapabilityStatementRest": "names `CapabilityStatementRestResource`, which is not shared",
+    "CapabilityStatementRestResource": "its generated code differs in r5",
+    "CarePlanActivity": "its generated code differs in r5",
+    "CarePlanActivityDetail": "not in r5",
+    "CarePlanActivityDetailProductTypeChoice": "not in r5",
+    "CarePlanActivityDetailScheduledTypeChoice": "not in r5",
+    "CareTeamParticipant": "its generated code differs in r5",
+    "CatalogEntryRelatedEntry": "not in r5",
+    "ChargeItemDefinitionApplicability": "its generated code differs in r5",
+    "ChargeItemDefinitionPropertyGroup": "its generated code differs in r5",
+    "ChargeItemDefinitionPropertyGroupPriceComponent": "not in r5",
+    "ChargeItemPerformer": "its generated code differs in r5",
+    "ChargeItemProductTypeChoice": "not in r5",
+    "ClaimCareTeam": "its generated code differs in r5",
+    "ClaimDiagnosis": "its generated code differs in r5",
+    "ClaimItem": "its generated code differs in r5",
+    "ClaimItemDetail": "its generated code differs in r5",
+    "ClaimItemDetailSubDetail": "its generated code differs in r5",
+    "ClaimResponseAddItem": "its generated code differs in r5",
+    "ClaimResponseAddItemDetail": "its generated code differs in r5",
+    "ClaimResponseAddItemDetailSubDetail": "its generated code differs in r5",
+    "ClaimResponseError": "its generated code differs in r5",
+    "ClaimResponseItem": "its generated code differs in r5",
+    "ClaimResponseItemAdjudication": "its generated code differs in r5",
+    "ClaimResponseItemDetail": "its generated code differs in r5",
+    "ClaimResponseItemDetailSubDetail": "its generated code differs in r5",
+    "ClaimResponseProcessNote": "its generated code differs in r5",
+    "ClaimSupportingInfo": "its generated code differs in r5",
+    "ClaimSupportingInfoValueTypeChoice": "its generated code differs in r5",
+    "ClinicalImpressionFinding": "its generated code differs in r5",
+    "ClinicalImpressionInvestigation": "not in r5",
+    "CodeSystemConcept": "names `CodeSystemConceptDesignation`, which is not shared",
+    "CodeSystemConceptDesignation": "its generated code differs in r5",
+    "CommunicationPayload": "its generated code differs in r5",
+    "CommunicationPayloadContentTypeChoice": "its generated code differs in r5",
+    "CommunicationRequestPayload": "its generated code differs in r5",
+    "CommunicationRequestPayloadContentTypeChoice": "its generated code differs in r5",
+    "CompartmentDefinitionResource": "its generated code differs in r5",
+    "CompositionAttester": "its generated code differs in r5",
+    "CompositionEvent": "its generated code differs in r5",
+    "CompositionRelatesTo": "not in r5",
+    "CompositionRelatesToTargetTypeChoice": "not in r5",
+    "CompositionSection": "its generated code differs in r5",
+    "ConceptMapGroup": "its generated code differs in r5",
+    "ConceptMapGroupElement": "its generated code differs in r5",
+    "ConceptMapGroupElementTarget": "its generated code differs in r5",
+    "ConceptMapGroupElementTargetDependsOn": "its generated code differs in r5",
+    "ConceptMapGroupUnmapped": "its generated code differs in r5",
+    "ConceptMapSourceTypeChoice": "not in r5",
+    "ConceptMapTargetTypeChoice": "not in r5",
+    "ConditionEvidence": "not in r5",
+    "ConsentPolicy": "not in r5",
+    "ConsentProvision": "its generated code differs in r5",
+    "ConsentProvisionActor": "its generated code differs in r5",
+    "ConsentSourceTypeChoice": "not in r5",
+    "ConsentVerification": "its generated code differs in r5",
+    "ContractFriendly": "names `ContractFriendlyContentTypeChoice`, which is not shared",
+    "ContractFriendlyContentTypeChoice": "names `Attachment`, which is not shared",
+    "ContractLegal": "names `ContractLegalContentTypeChoice`, which is not shared",
+    "ContractLegalContentTypeChoice": "names `Attachment`, which is not shared",
+    "ContractLegallyBindingTypeChoice": "names `Attachment`, which is not shared",
+    "ContractRule": "names `ContractRuleContentTypeChoice`, which is not shared",
+    "ContractRuleContentTypeChoice": "names `Attachment`, which is not shared",
+    "ContractSigner": "names `Signature`, which is not shared",
+    "ContractTerm": "names `ContractTermOffer`, which is not shared",
+    "ContractTermAction": "its generated code differs in r5",
+    "ContractTermAsset": "names `ContractTermOfferAnswer`, which is not shared",
+    "ContractTermOffer": "names `ContractTermOfferAnswer`, which is not shared",
+    "ContractTermOfferAnswer": "names `ContractTermOfferAnswerValueTypeChoice`, which is not shared",
+    "ContractTermOfferAnswerValueTypeChoice": "names `Attachment`, which is not shared",
+    "CoverageClass": "its generated code differs in r5",
+    "CoverageCostToBeneficiary": "its generated code differs in r5",
+    "CoverageEligibilityResponseError": "its generated code differs in r5",
+    "DetectedIssueMitigation": "its generated code differs in r5",
+    "DeviceDefinitionCapability": "not in r5",
+    "DeviceDefinitionDeviceName": "binds `DeviceNametype`, which is not shared",
+    "DeviceDefinitionManufacturerTypeChoice": "not in r5",
+    "DeviceDefinitionProperty": "its generated code differs in r5",
+    "DeviceDefinitionSpecialization": "not in r5",
+    "DeviceDefinitionUdiDeviceIdentifier": "its generated code differs in r5",
+    "DeviceDeviceName": "not in r5",
+    "DeviceProperty": "its generated code differs in r5",
+    "DeviceRequestCodeTypeChoice": "not in r5",
+    "DeviceSpecialization": "not in r5",
+    "DeviceUdiCarrier": "its generated code differs in r5",
+    "DeviceUseStatementTimingTypeChoice": "not in r5",
+    "DeviceVersion": "its generated code differs in r5",
+    "DiagnosticReportMedia": "its generated code differs in r5",
+    "DocumentManifestRelated": "not in r5",
+    "DocumentReferenceContent": "its generated code differs in r5",
+    "DocumentReferenceContext": "not in r5",
+    "DocumentReferenceRelatesTo": "its generated code differs in r5",
+    "EffectEvidenceSynthesisCertainty": "not in r5",
+    "EffectEvidenceSynthesisCertaintyCertaintySubcomponent": "not in r5",
+    "EffectEvidenceSynthesisEffectEstimate": "not in r5",
+    "EffectEvidenceSynthesisEffectEstimatePrecisionEstimate": "not in r5",
+    "EffectEvidenceSynthesisResultsByExposure": "not in r5",
+    "EffectEvidenceSynthesisSampleSize": "not in r5",
+    "EncounterClassHistory": "not in r5",
+    "EncounterDiagnosis": "its generated code differs in r5",
+    "EncounterHospitalization": "not in r5",
+    "EncounterLocation": "its generated code differs in r5",
+    "EncounterParticipant": "its generated code differs in r5",
+    "EncounterStatusHistory": "not in r5",
+    "EpisodeOfCareDiagnosis": "its generated code differs in r5",
+    "EvidenceVariableCharacteristic": "its generated code differs in r5",
+    "EvidenceVariableCharacteristicDefinitionTypeChoice": "not in r5",
+    "EvidenceVariableCharacteristicParticipantEffectiveTypeChoice": "not in r5",
+    "ExampleScenarioActor": "its generated code differs in r5",
+    "ExampleScenarioInstance": "its generated code differs in r5",
+    "ExampleScenarioInstanceContainedInstance": "its generated code differs in r5",
+    "ExampleScenarioInstanceVersion": "its generated code differs in r5",
+    "ExampleScenarioProcess": "names `ExampleScenarioProcessStep`, which is not shared",
+    "ExampleScenarioProcessStep": "its generated code differs in r5",
+    "ExampleScenarioProcessStepAlternative": "names `ExampleScenarioProcessStep`, which is not shared",
+    "ExampleScenarioProcessStepOperation": "its generated code differs in r5",
+    "ExplanationOfBenefitAddItem": "its generated code differs in r5",
+    "ExplanationOfBenefitAddItemDetail": "its generated code differs in r5",
+    "ExplanationOfBenefitAddItemDetailSubDetail": "its generated code differs in r5",
+    "ExplanationOfBenefitCareTeam": "its generated code differs in r5",
+    "ExplanationOfBenefitDiagnosis": "its generated code differs in r5",
+    "ExplanationOfBenefitItem": "its generated code differs in r5",
+    "ExplanationOfBenefitItemAdjudication": "its generated code differs in r5",
+    "ExplanationOfBenefitItemDetail": "its generated code differs in r5",
+    "ExplanationOfBenefitItemDetailSubDetail": "its generated code differs in r5",
+    "ExplanationOfBenefitProcessNote": "its generated code differs in r5",
+    "ExplanationOfBenefitSupportingInfo": "its generated code differs in r5",
+    "ExplanationOfBenefitSupportingInfoValueTypeChoice": "its generated code differs in r5",
+    "FamilyMemberHistoryCondition": "names `Annotation`, which is not shared",
+    "GraphDefinitionLink": "its generated code differs in r5",
+    "GraphDefinitionLinkTarget": "not in r5",
+    "GraphDefinitionLinkTargetCompartment": "not in r5",
+    "GroupMember": "its generated code differs in r5",
+    "HealthcareServiceAvailableTime": "not in r5",
+    "HealthcareServiceNotAvailable": "not in r5",
+    "ImagingStudySeries": "its generated code differs in r5",
+    "ImagingStudySeriesPerformer": "its generated code differs in r5",
+    "ImmunizationEducation": "not in r5",
+    "ImmunizationEvaluationDoseNumberTypeChoice": "not in r5",
+    "ImmunizationEvaluationSeriesDosesTypeChoice": "not in r5",
+    "ImmunizationPerformer": "its generated code differs in r5",
+    "ImmunizationProtocolApplied": "its generated code differs in r5",
+    "ImmunizationProtocolAppliedDoseNumberTypeChoice": "not in r5",
+    "ImmunizationProtocolAppliedSeriesDosesTypeChoice": "not in r5",
+    "ImmunizationReaction": "its generated code differs in r5",
+    "ImmunizationRecommendationRecommendation": "its generated code differs in r5",
+    "ImmunizationRecommendationRecommendationDoseNumberTypeChoice": "not in r5",
+    "ImmunizationRecommendationRecommendationSeriesDosesTypeChoice": "not in r5",
+    "ImplementationGuideDefinition": "its generated code differs in r5",
+    "ImplementationGuideDefinitionGrouping": "its generated code differs in r5",
+    "ImplementationGuideDefinitionPage": "its generated code differs in r5",
+    "ImplementationGuideDefinitionPageNameTypeChoice": "not in r5",
+    "ImplementationGuideDefinitionParameter": "its generated code differs in r5",
+    "ImplementationGuideDefinitionResource": "its generated code differs in r5",
+    "ImplementationGuideDefinitionResourceExampleTypeChoice": "not in r5",
+    "ImplementationGuideDependsOn": "its generated code differs in r5",
+    "ImplementationGuideGlobal": "binds `ResourceTypes`, which is not shared",
+    "ImplementationGuideManifest": "names `ImplementationGuideManifestResource`, which is not shared",
+    "ImplementationGuideManifestResource": "its generated code differs in r5",
+    "ImplementationGuideManifestResourceExampleTypeChoice": "not in r5",
+    "InsurancePlanContact": "not in r5",
+    "InvoiceLineItem": "its generated code differs in r5",
+    "InvoiceLineItemPriceComponent": "not in r5",
+    "LocationHoursOfOperation": "not in r5",
+    "MeasureGroup": "its generated code differs in r5",
+    "MeasureGroupPopulation": "its generated code differs in r5",
+    "MeasureGroupStratifier": "its generated code differs in r5",
+    "MeasureGroupStratifierComponent": "its generated code differs in r5",
+    "MeasureReportGroup": "its generated code differs in r5",
+    "MeasureReportGroupPopulation": "its generated code differs in r5",
+    "MeasureReportGroupStratifier": "its generated code differs in r5",
+    "MeasureReportGroupStratifierStratum": "its generated code differs in r5",
+    "MeasureReportGroupStratifierStratumComponent": "its generated code differs in r5",
+    "MeasureReportGroupStratifierStratumPopulation": "its generated code differs in r5",
+    "MeasureSupplementalData": "its generated code differs in r5",
+    "MediaCreatedTypeChoice": "not in r5",
+    "MedicationAdministrationEffectiveTypeChoice": "not in r5",
+    "MedicationAdministrationMedicationTypeChoice": "not in r5",
+    "MedicationAdministrationPerformer": "its generated code differs in r5",
+    "MedicationDispenseMedicationTypeChoice": "not in r5",
+    "MedicationDispensePerformer": "its generated code differs in r5",
+    "MedicationDispenseStatusReasonTypeChoice": "not in r5",
+    "MedicationDispenseSubstitution": "its generated code differs in r5",
+    "MedicationIngredient": "its generated code differs in r5",
+    "MedicationIngredientItemTypeChoice": "not in r5",
+    "MedicationKnowledgeAdministrationGuidelines": "not in r5",
+    "MedicationKnowledgeAdministrationGuidelinesDosage": "not in r5",
+    "MedicationKnowledgeAdministrationGuidelinesIndicationTypeChoice": "not in r5",
+    "MedicationKnowledgeAdministrationGuidelinesPatientCharacteristics": "not in r5",
+    "MedicationKnowledgeAdministrationGuidelinesPatientCharacteristicsCharacteristicTypeChoice": "not in r5",
+    "MedicationKnowledgeCost": "its generated code differs in r5",
+    "MedicationKnowledgeDrugCharacteristic": "not in r5",
+    "MedicationKnowledgeDrugCharacteristicValueTypeChoice": "not in r5",
+    "MedicationKnowledgeIngredient": "not in r5",
+    "MedicationKnowledgeIngredientItemTypeChoice": "not in r5",
+    "MedicationKnowledgeKinetics": "not in r5",
+    "MedicationKnowledgeMedicineClassification": "its generated code differs in r5",
+    "MedicationKnowledgeMonograph": "its generated code differs in r5",
+    "MedicationKnowledgePackaging": "its generated code differs in r5",
+    "MedicationKnowledgeRegulatory": "its generated code differs in r5",
+    "MedicationKnowledgeRegulatorySchedule": "not in r5",
+    "MedicationRequestDispenseRequest": "its generated code differs in r5",
+    "MedicationRequestMedicationTypeChoice": "not in r5",
+    "MedicationRequestReportedTypeChoice": "not in r5",
+    "MedicationStatementEffectiveTypeChoice": "its generated code differs in r5",
+    "MedicationStatementMedicationTypeChoice": "not in r5",
+    "MedicinalProductAuthorizationJurisdictionalAuthorization": "not in r5",
+    "MedicinalProductAuthorizationProcedure": "not in r5",
+    "MedicinalProductAuthorizationProcedureDateTypeChoice": "not in r5",
+    "MedicinalProductContraindicationOtherTherapy": "not in r5",
+    "MedicinalProductContraindicationOtherTherapyMedicationTypeChoice": "not in r5",
+    "MedicinalProductIndicationOtherTherapy": "not in r5",
+    "MedicinalProductIndicationOtherTherapyMedicationTypeChoice": "not in r5",
+    "MedicinalProductIngredientSpecifiedSubstance": "not in r5",
+    "MedicinalProductIngredientSpecifiedSubstanceStrength": "not in r5",
+    "MedicinalProductIngredientSpecifiedSubstanceStrengthReferenceStrength": "not in r5",
+    "MedicinalProductIngredientSubstance": "not in r5",
+    "MedicinalProductInteractionInteractant": "not in r5",
+    "MedicinalProductInteractionInteractantItemTypeChoice": "not in r5",
+    "MedicinalProductManufacturingBusinessOperation": "not in r5",
+    "MedicinalProductName": "not in r5",
+    "MedicinalProductNameCountryLanguage": "not in r5",
+    "MedicinalProductNameNamePart": "not in r5",
+    "MedicinalProductPackagedBatchIdentifier": "not in r5",
+    "MedicinalProductPackagedPackageItem": "not in r5",
+    "MedicinalProductPharmaceuticalCharacteristics": "not in r5",
+    "MedicinalProductPharmaceuticalRouteOfAdministration": "not in r5",
+    "MedicinalProductPharmaceuticalRouteOfAdministrationTargetSpecies": "not in r5",
+    "MedicinalProductPharmaceuticalRouteOfAdministrationTargetSpeciesWithdrawalPeriod": "not in r5",
+    "MedicinalProductSpecialDesignation": "not in r5",
+    "MedicinalProductSpecialDesignationIndicationTypeChoice": "not in r5",
+    "MessageDefinitionFocus": "binds `ResourceTypes`, which is not shared",
+    "MessageHeaderDestination": "its generated code differs in r5",
+    "MessageHeaderEventTypeChoice": "its generated code differs in r5",
+    "MessageHeaderResponse": "its generated code differs in r5",
+    "MessageHeaderSource": "its generated code differs in r5",
+    "MolecularSequenceQuality": "not in r5",
+    "MolecularSequenceQualityRoc": "not in r5",
+    "MolecularSequenceReferenceSeq": "not in r5",
+    "MolecularSequenceRepository": "not in r5",
+    "MolecularSequenceStructureVariant": "not in r5",
+    "MolecularSequenceStructureVariantInner": "not in r5",
+    "MolecularSequenceStructureVariantOuter": "not in r5",
+    "MolecularSequenceVariant": "not in r5",
+    "NamingSystemUniqueId": "its generated code differs in r5",
+    "NutritionOrderEnteralFormula": "its generated code differs in r5",
+    "NutritionOrderEnteralFormulaAdministration": "its generated code differs in r5",
+    "NutritionOrderOralDiet": "its generated code differs in r5",
+    "NutritionOrderSupplement": "its generated code differs in r5",
+    "ObservationComponent": "its generated code differs in r5",
+    "ObservationComponentValueTypeChoice": "its generated code differs in r5",
+    "ObservationDefinitionQualifiedInterval": "not in r5",
+    "ObservationDefinitionQuantitativeDetails": "not in r5",
+    "ObservationReferenceRange": "its generated code differs in r5",
+    "ObservationValueTypeChoice": "its generated code differs in r5",
+    "OperationDefinitionParameter": "its generated code differs in r5",
+    "OrganizationContact": "not in r5",
+    "ParametersParameter": "its generated code differs in r5",
+    "ParametersParameterValueTypeChoice": "its generated code differs in r5",
+    "PaymentReconciliationDetail": "not in r5",
+    "PlanDefinitionAction": "its generated code differs in r5",
+    "PlanDefinitionActionCondition": "names `Expression`, which is not shared",
+    "PlanDefinitionActionDynamicValue": "names `Expression`, which is not shared",
+    "PlanDefinitionActionParticipant": "its generated code differs in r5",
+    "PlanDefinitionActionRelatedAction": "its generated code differs in r5",
+    "PlanDefinitionActionSubjectTypeChoice": "its generated code differs in r5",
+    "PlanDefinitionActionTimingTypeChoice": "its generated code differs in r5",
+    "PlanDefinitionGoal": "names `RelatedArtifact`, which is not shared",
+    "PlanDefinitionGoalTarget": "its generated code differs in r5",
+    "PlanDefinitionGoalTargetDetailTypeChoice": "its generated code differs in r5",
+    "PlanDefinitionSubjectTypeChoice": "its generated code differs in r5",
+    "PractitionerRoleAvailableTime": "not in r5",
+    "PractitionerRoleNotAvailable": "not in r5",
+    "ProcedurePerformedTypeChoice": "not in r5",
+    "ProcedurePerformer": "its generated code differs in r5",
+    "ProvenanceAgent": "its generated code differs in r5",
+    "ProvenanceEntity": "binds `ProvenanceEntityRole`, which is not shared",
+    "QuestionnaireItem": "its generated code differs in r5",
+    "QuestionnaireItemInitial": "names `QuestionnaireItemInitialValueTypeChoice`, which is not shared",
+    "QuestionnaireItemInitialValueTypeChoice": "names `Attachment`, which is not shared",
+    "QuestionnaireResponseItem": "names `QuestionnaireResponseItemAnswer`, which is not shared",
+    "QuestionnaireResponseItemAnswer": "its generated code differs in r5",
+    "QuestionnaireResponseItemAnswerValueTypeChoice": "names `Attachment`, which is not shared",
+    "RequestGroupAction": "not in r5",
+    "RequestGroupActionCondition": "not in r5",
+    "RequestGroupActionRelatedAction": "not in r5",
+    "RequestGroupActionRelatedActionOffsetTypeChoice": "not in r5",
+    "RequestGroupActionTimingTypeChoice": "not in r5",
+    "ResearchDefinitionSubjectTypeChoice": "not in r5",
+    "ResearchElementDefinitionCharacteristic": "not in r5",
+    "ResearchElementDefinitionCharacteristicDefinitionTypeChoice": "not in r5",
+    "ResearchElementDefinitionCharacteristicParticipantEffectiveTypeChoice": "not in r5",
+    "ResearchElementDefinitionCharacteristicStudyEffectiveTypeChoice": "not in r5",
+    "ResearchElementDefinitionSubjectTypeChoice": "not in r5",
+    "ResearchStudyArm": "not in r5",
+    "ResearchStudyObjective": "its generated code differs in r5",
+    "RiskEvidenceSynthesisCertainty": "not in r5",
+    "RiskEvidenceSynthesisCertaintyCertaintySubcomponent": "not in r5",
+    "RiskEvidenceSynthesisRiskEstimate": "not in r5",
+    "RiskEvidenceSynthesisRiskEstimatePrecisionEstimate": "not in r5",
+    "RiskEvidenceSynthesisSampleSize": "not in r5",
+    "SpecimenCollection": "its generated code differs in r5",
+    "SpecimenContainer": "its generated code differs in r5",
+    "SpecimenContainerAdditiveTypeChoice": "not in r5",
+    "SpecimenDefinitionTypeTested": "its generated code differs in r5",
+    "SpecimenDefinitionTypeTestedContainer": "its generated code differs in r5",
+    "SpecimenDefinitionTypeTestedContainerAdditive": "names `SpecimenDefinitionTypeTestedContainerAdditiveAdditiveTypeChoice`, which is not shared",
+    "SpecimenDefinitionTypeTestedContainerAdditiveAdditiveTypeChoice": "its generated code differs in r5",
+    "SpecimenDefinitionTypeTestedHandling": "its generated code differs in r5",
+    "SpecimenProcessing": "its generated code differs in r5",
+    "StructureDefinitionDifferential": "names `ElementDefinition`, which is not shared",
+    "StructureDefinitionSnapshot": "names `ElementDefinition`, which is not shared",
+    "StructureMapGroup": "its generated code differs in r5",
+    "StructureMapGroupRule": "its generated code differs in r5",
+    "StructureMapGroupRuleDependent": "its generated code differs in r5",
+    "StructureMapGroupRuleSource": "its generated code differs in r5",
+    "StructureMapGroupRuleSourceDefaultValueTypeChoice": "not in r5",
+    "StructureMapGroupRuleTarget": "its generated code differs in r5",
+    "StructureMapGroupRuleTargetParameter": "its generated code differs in r5",
+    "StructureMapGroupRuleTargetParameterValueTypeChoice": "its generated code differs in r5",
+    "SubscriptionChannel": "not in r5",
+    "SubstanceInstance": "not in r5",
+    "SubstanceNucleicAcidSubunit": "names `Attachment`, which is not shared",
+    "SubstancePolymerMonomerSet": "names `SubstancePolymerMonomerSetStartingMaterial`, which is not shared",
+    "SubstancePolymerMonomerSetStartingMaterial": "its generated code differs in r5",
+    "SubstancePolymerRepeat": "its generated code differs in r5",
+    "SubstancePolymerRepeatRepeatUnit": "its generated code differs in r5",
+    "SubstancePolymerRepeatRepeatUnitDegreeOfPolymerisation": "its generated code differs in r5",
+    "SubstancePolymerRepeatRepeatUnitStructuralRepresentation": "its generated code differs in r5",
+    "SubstanceProteinSubunit": "names `Attachment`, which is not shared",
+    "SubstanceReferenceInformationClassification": "not in r5",
+    "SubstanceSpecificationCode": "not in r5",
+    "SubstanceSpecificationMoiety": "not in r5",
+    "SubstanceSpecificationMoietyAmountTypeChoice": "not in r5",
+    "SubstanceSpecificationName": "not in r5",
+    "SubstanceSpecificationNameOfficial": "not in r5",
+    "SubstanceSpecificationProperty": "not in r5",
+    "SubstanceSpecificationPropertyAmountTypeChoice": "not in r5",
+    "SubstanceSpecificationPropertyDefiningSubstanceTypeChoice": "not in r5",
+    "SubstanceSpecificationRelationship": "not in r5",
+    "SubstanceSpecificationRelationshipAmountTypeChoice": "not in r5",
+    "SubstanceSpecificationRelationshipSubstanceTypeChoice": "not in r5",
+    "SubstanceSpecificationStructure": "not in r5",
+    "SubstanceSpecificationStructureIsotope": "not in r5",
+    "SubstanceSpecificationStructureIsotopeMolecularWeight": "not in r5",
+    "SubstanceSpecificationStructureRepresentation": "not in r5",
+    "SupplyDeliverySuppliedItem": "names `SupplyDeliverySuppliedItemItemTypeChoice`, which is not shared",
+    "SupplyDeliverySuppliedItemItemTypeChoice": "its generated code differs in r5",
+    "SupplyRequestItemTypeChoice": "not in r5",
+    "TaskInput": "its generated code differs in r5",
+    "TaskInputValueTypeChoice": "its generated code differs in r5",
+    "TaskOutput": "its generated code differs in r5",
+    "TaskOutputValueTypeChoice": "its generated code differs in r5",
+    "TerminologyCapabilitiesCodeSystem": "its generated code differs in r5",
+    "TerminologyCapabilitiesCodeSystemVersion": "its generated code differs in r5",
+    "TestReportSetup": "names `TestReportSetupAction`, which is not shared",
+    "TestReportSetupAction": "names `TestReportSetupActionAssert`, which is not shared",
+    "TestReportSetupActionAssert": "its generated code differs in r5",
+    "TestReportTest": "names `TestReportTestAction`, which is not shared",
+    "TestReportTestAction": "names `TestReportSetupActionAssert`, which is not shared",
+    "TestScriptDestination": "its generated code differs in r5",
+    "TestScriptOrigin": "its generated code differs in r5",
+    "TestScriptSetup": "names `TestScriptSetupAction`, which is not shared",
+    "TestScriptSetupAction": "names `TestScriptSetupActionOperation`, which is not shared",
+    "TestScriptSetupActionAssert": "its generated code differs in r5",
+    "TestScriptSetupActionOperation": "its generated code differs in r5",
+    "TestScriptTeardown": "names `TestScriptTeardownAction`, which is not shared",
+    "TestScriptTeardownAction": "names `TestScriptSetupActionOperation`, which is not shared",
+    "TestScriptTest": "names `TestScriptTestAction`, which is not shared",
+    "TestScriptTestAction": "names `TestScriptSetupActionOperation`, which is not shared",
+    "ValueSetCompose": "its generated code differs in r5",
+    "ValueSetComposeInclude": "its generated code differs in r5",
+    "ValueSetComposeIncludeConcept": "names `ValueSetComposeIncludeConceptDesignation`, which is not shared",
+    "ValueSetComposeIncludeConceptDesignation": "its generated code differs in r5",
+    "ValueSetExpansion": "its generated code differs in r5",
+    "ValueSetExpansionContains": "its generated code differs in r5",
+    "VerificationResultAttestation": "names `Signature`, which is not shared",
+    "VerificationResultValidator": "names `Signature`, which is not shared",
+    "VisionPrescriptionLensSpecification": "names `Annotation`, which is not shared"
+  },
+  "extension_values": {
+    "shared": [
+      "base64Binary",
+      "boolean",
+      "canonical",
+      "code",
+      "date",
+      "dateTime",
+      "decimal",
+      "id",
+      "instant",
+      "integer",
+      "markdown",
+      "oid",
+      "positiveInt",
+      "string",
+      "time",
+      "unsignedInt",
+      "uri",
+      "url",
+      "uuid",
+      "Address",
+      "Age",
+      "CodeableConcept",
+      "Coding",
+      "ContactPoint",
+      "Count",
+      "Distance",
+      "Duration",
+      "HumanName",
+      "Identifier",
+      "Money",
+      "Period",
+      "Quantity",
+      "Range",
+      "Ratio",
+      "Reference",
+      "Timing",
+      "ContactDetail",
+      "Contributor",
+      "UsageContext",
+      "Meta"
+    ],
+    "per_release": {
+      "r4": [
+        "Annotation",
+        "Attachment",
+        "SampledData",
+        "Signature",
+        "DataRequirement",
+        "Expression",
+        "ParameterDefinition",
+        "RelatedArtifact",
+        "TriggerDefinition",
+        "Dosage"
+      ],
+      "r5": [
+        "integer64",
+        "Annotation",
+        "Attachment",
+        "CodeableReference",
+        "RatioRange",
+        "SampledData",
+        "Signature",
+        "DataRequirement",
+        "Expression",
+        "ParameterDefinition",
+        "RelatedArtifact",
+        "TriggerDefinition",
+        "Availability",
+        "ExtendedContactDetail",
+        "Dosage"
+      ]
+    }
+  },
+  "resource_types": {
+    "ActorDefinition": [
+      "r5"
+    ],
+    "AdministrableProductDefinition": [
+      "r5"
+    ],
+    "ArtifactAssessment": [
+      "r5"
+    ],
+    "BiologicallyDerivedProductDispense": [
+      "r5"
+    ],
+    "CatalogEntry": [
+      "r4"
+    ],
+    "Citation": [
+      "r5"
+    ],
+    "ClinicalUseDefinition": [
+      "r5"
+    ],
+    "ConditionDefinition": [
+      "r5"
+    ],
+    "DeviceAssociation": [
+      "r5"
+    ],
+    "DeviceDispense": [
+      "r5"
+    ],
+    "DeviceUsage": [
+      "r5"
+    ],
+    "DeviceUseStatement": [
+      "r4"
+    ],
+    "DocumentManifest": [
+      "r4"
+    ],
+    "EffectEvidenceSynthesis": [
+      "r4"
+    ],
+    "EncounterHistory": [
+      "r5"
+    ],
+    "EvidenceReport": [
+      "r5"
+    ],
+    "FormularyItem": [
+      "r5"
+    ],
+    "GenomicStudy": [
+      "r5"
+    ],
+    "ImagingSelection": [
+      "r5"
+    ],
+    "Ingredient": [
+      "r5"
+    ],
+    "InventoryItem": [
+      "r5"
+    ],
+    "InventoryReport": [
+      "r5"
+    ],
+    "ManufacturedItemDefinition": [
+      "r5"
+    ],
+    "Media": [
+      "r4"
+    ],
+    "MedicinalProduct": [
+      "r4"
+    ],
+    "MedicinalProductAuthorization": [
+      "r4"
+    ],
+    "MedicinalProductContraindication": [
+      "r4"
+    ],
+    "MedicinalProductDefinition": [
+      "r5"
+    ],
+    "MedicinalProductIndication": [
+      "r4"
+    ],
+    "MedicinalProductIngredient": [
+      "r4"
+    ],
+    "MedicinalProductInteraction": [
+      "r4"
+    ],
+    "MedicinalProductManufactured": [
+      "r4"
+    ],
+    "MedicinalProductPackaged": [
+      "r4"
+    ],
+    "MedicinalProductPharmaceutical": [
+      "r4"
+    ],
+    "MedicinalProductUndesirableEffect": [
+      "r4"
+    ],
+    "NutritionIntake": [
+      "r5"
+    ],
+    "NutritionProduct": [
+      "r5"
+    ],
+    "PackagedProductDefinition": [
+      "r5"
+    ],
+    "Permission": [
+      "r5"
+    ],
+    "RegulatedAuthorization": [
+      "r5"
+    ],
+    "RequestGroup": [
+      "r4"
+    ],
+    "RequestOrchestration": [
+      "r5"
+    ],
+    "Requirements": [
+      "r5"
+    ],
+    "ResearchDefinition": [
+      "r4"
+    ],
+    "ResearchElementDefinition": [
+      "r4"
+    ],
+    "RiskEvidenceSynthesis": [
+      "r4"
+    ],
+    "SubscriptionStatus": [
+      "r5"
+    ],
+    "SubscriptionTopic": [
+      "r5"
+    ],
+    "SubstanceDefinition": [
+      "r5"
+    ],
+    "SubstanceSpecification": [
+      "r4"
+    ],
+    "TestPlan": [
+      "r5"
+    ],
+    "Transport": [
+      "r5"
+    ]
+  }
+}

@@ -16,17 +16,23 @@ use haste_fhir_client::request::{
     FHIRInvokeInstanceRequest, FHIRInvokeSystemRequest, FHIRInvokeTypeRequest, FHIRRequest,
     InvocationRequest, Operation,
 };
-use haste_fhir_model::r4::generated::{
-    resources::{OperationDefinition, Parameters, ResourceType},
-    terminology::{BoundCode, IssueType, OperationParameterUse},
+use haste_fhir_model::{AnyResourceType, FHIRRelease, terminology::IssueType};
+use haste_fhir_model::{
+    Parameters,
+    r4::generated::resources::OperationDefinition,
+    terminology::{BoundCode, OperationParameterUse},
 };
 use haste_fhir_operation_error::OperationOutcomeError;
+use haste_repository::types::SupportedFHIRVersions;
 use serde_json::{Map, Number, Value, json};
 use std::sync::Arc;
 
 /// The operation `url_chunks` invokes, without its parameters, or `None` if
 /// they name no operation.
-pub fn target(url_chunks: &[String]) -> Result<Option<InvocationRequest>, FHIRRequestParsingError> {
+pub fn target(
+    fhir_version: &SupportedFHIRVersions,
+    url_chunks: &[String],
+) -> Result<Option<InvocationRequest>, FHIRRequestParsingError> {
     let parameters = Parameters::default();
     Ok(Some(match url_chunks {
         [operation] if operation.starts_with('$') => {
@@ -37,14 +43,14 @@ pub fn target(url_chunks: &[String]) -> Result<Option<InvocationRequest>, FHIRRe
         }
         [resource_type, operation] if operation.starts_with('$') => {
             InvocationRequest::Type(FHIRInvokeTypeRequest {
-                resource_type: ResourceType::try_from(resource_type.as_str())?,
+                resource_type: AnyResourceType::parse(fhir_version.release(), resource_type)?,
                 operation: Operation::new(operation),
                 parameters,
             })
         }
         [resource_type, id, operation] if operation.starts_with('$') => {
             InvocationRequest::Instance(FHIRInvokeInstanceRequest {
-                resource_type: ResourceType::try_from(resource_type.as_str())?,
+                resource_type: AnyResourceType::parse(fhir_version.release(), resource_type)?,
                 id: id.clone(),
                 operation: Operation::new(operation),
                 parameters,
@@ -61,8 +67,12 @@ pub async fn invocation<B: Backend>(
     ctx: &Arc<ServerCTX<B>>,
 ) -> Result<FHIRRequest, OperationOutcomeError> {
     let parameters = match req.method {
-        Method::POST => get_parameters(req)?,
-        Method::GET => query_parameters(&*operation_definition(ctx, &target).await?, req.query)?,
+        Method::POST => get_parameters(&ctx.fhir_version, req)?,
+        Method::GET => query_parameters(
+            ctx.fhir_version.release(),
+            &*operation_definition(ctx, &target).await?,
+            req.query,
+        )?,
         _ => Err(FHIRRequestParsingError::Unsupported(
             "Invalid method for invocation".to_string(),
         ))?,
@@ -104,10 +114,11 @@ fn primitive(kind: &str, raw: &str) -> Option<Result<Value, String>> {
     })
 }
 
-/// `query` as the input parameters of `definition`: each query parameter
-/// becomes a parameter of that name, repeats included, typed as the
+/// `query` as the input parameters of `definition`, of `release`: each query
+/// parameter becomes a parameter of that name, repeats included, typed as the
 /// definition declares it.
 fn query_parameters(
+    release: FHIRRelease,
     definition: &OperationDefinition,
     query: &str,
 ) -> Result<Parameters, OperationOutcomeError> {
@@ -157,6 +168,7 @@ fn query_parameters(
         typed.push(Value::Object(entry));
     }
 
-    serde_json::from_value(json!({ "resourceType": "Parameters", "parameter": typed }))
+    release
+        .parse_value_as(json!({ "resourceType": "Parameters", "parameter": typed }))
         .map_err(|error| invalid(format!("Invalid query parameters: {error}")))
 }

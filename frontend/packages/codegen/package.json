@@ -1,6 +1,6 @@
 {
   "name": "@haste-health/codegen",
-  "version": "0.131.6",
+  "version": "0.131.20",
   "homepage": "https://haste.health",
   "repository": {
     "type": "git",
@@ -16,7 +16,7 @@
   "author": "",
   "license": "Apache-2.0",
   "devDependencies": {
-    "@types/node": "^26.6.6",
+    "@types/node": "^26.6.11",
     "typescript": "6.0.3"
   },
   "dependencies": {

@@ -10,14 +10,13 @@ use crate::{
 };
 use email_address::EmailAddress;
 use haste_fhir_client::FHIRClient;
-use haste_fhir_model::r4::generated::{
-    resources::{Resource, ResourceType, User as UserResource},
-    terminology::IssueType,
-};
+use haste_fhir_model::r4::generated::resources as r4;
+use haste_fhir_model::r4::generated::resources::User as UserResource;
+use haste_fhir_model::{AnyResourceType, Resource, terminology::IssueType};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_search::SearchEngine;
 use haste_fhir_terminology::FHIRTerminology;
-use haste_jwt::{ProjectId, TenantId};
+use haste_jwt::{ProjectId, SupportedFHIRVersions, TenantId};
 use haste_repository::{
     Repository,
     admin::{ProjectModelAdmin, TenantModelAdmin},
@@ -171,6 +170,7 @@ fn system_ctx<
     Arc::new(ServerCTX::system(
         tenant.clone(),
         ProjectId::System,
+        SupportedFHIRVersions::SYSTEM_PROJECT,
         state.fhir_client.clone(),
         state.rate_limit.clone(),
     ))
@@ -194,18 +194,18 @@ pub async fn accept<
 
     match state
         .fhir_client
-        .read(ctx.clone(), ResourceType::User, user.id.clone())
+        .read(ctx.clone(), AnyResourceType::User, user.id.clone())
         .await?
     {
-        Some(Resource::User(mut resource)) => {
+        Some(Resource::R4(r4::Resource::User(mut resource))) => {
             set_resource_email_verified(&mut resource, true);
             state
                 .fhir_client
                 .update(
                     ctx,
-                    ResourceType::User,
+                    AnyResourceType::User,
                     user.id.clone(),
-                    Resource::User(resource),
+                    Resource::R4(r4::Resource::User(resource)),
                 )
                 .await?;
         }
@@ -254,13 +254,13 @@ pub async fn decline<
 
     match state
         .fhir_client
-        .read(ctx.clone(), ResourceType::User, user.id.clone())
+        .read(ctx.clone(), AnyResourceType::User, user.id.clone())
         .await?
     {
-        Some(Resource::User(_)) => {
+        Some(Resource::R4(r4::Resource::User(_))) => {
             state
                 .fhir_client
-                .delete_instance(ctx, ResourceType::User, user.id.clone())
+                .delete_instance(ctx, AnyResourceType::User, user.id.clone())
                 .await?;
         }
         _ => {

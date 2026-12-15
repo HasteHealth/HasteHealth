@@ -17,10 +17,7 @@ use std::{
 };
 
 use haste_fhir_client::canonical_resolver::CanonicalResolver;
-use haste_fhir_model::r4::generated::{
-    resources::{Resource, ResourceType},
-    terminology::IssueType,
-};
+use haste_fhir_model::{AnyResourceType, Resource, terminology::IssueType};
 use haste_fhir_operation_error::OperationOutcomeError;
 
 use crate::{
@@ -172,13 +169,11 @@ fn compiled(resource: &Arc<Resource>) -> Compiled {
     if let Some(compiled) = COMPILED.get(resource, always) {
         return compiled;
     }
-    let compiled = match resource.as_ref() {
-        Resource::StructureDefinition(sd) => {
-            compile(sd).map(Arc::new).map_err(|error| match error {
-                CompileError::NoRootElement => Link::NoRootElement,
-            })
-        }
-        _ => Err(Link::NotStructureDefinition),
+    let compiled = match resource.as_structure_definition() {
+        Some(sd) => compile(sd).map(Arc::new).map_err(|error| match error {
+            CompileError::NoRootElement => Link::NoRootElement,
+        }),
+        None => Err(Link::NotStructureDefinition),
     };
     COMPILED.insert(resource, compiled.clone(), always);
     compiled
@@ -220,10 +215,8 @@ async fn assemble(
     let mut by_canonical: HashMap<String, Link> = HashMap::new();
     // The root answers to its own canonical like every other profile does, so
     // a profile that names itself is not added a second time.
-    if let Resource::StructureDefinition(sd) = root.as_ref()
-        && let Some(url) = sd.url.value.clone()
-    {
-        by_canonical.insert(url, Link::Profile(0));
+    if let Some(url) = root.as_structure_definition().and_then(|sd| sd.url()) {
+        by_canonical.insert(url.to_string(), Link::Profile(0));
     }
 
     // Every profile reachable through `type.profile`, breadth first. A
@@ -270,7 +263,7 @@ async fn link(
     sources: &mut Vec<Weak<Resource>>,
 ) -> Result<Link, OperationOutcomeError> {
     let Some(resource) = resolver
-        .resolve(ResourceType::StructureDefinition, canonical)
+        .resolve(AnyResourceType::StructureDefinition, canonical)
         .await?
     else {
         return Ok(Link::Missing(canonical.to_string()));
@@ -441,7 +434,7 @@ async fn binding_codes(
     let Some(url) = binding.value_set.as_deref().filter(|_| binding.required) else {
         return Ok(BindingCodes::Codes(Arc::new(ValueSetCodes::default())));
     };
-    let codes = match resolver.resolve(ResourceType::ValueSet, url).await? {
+    let codes = match resolver.resolve(AnyResourceType::ValueSet, url).await? {
         None => None,
         Some(resource) => {
             let entry = if let Some(entry) = VALUE_SETS.get(&resource, always) {

@@ -1,10 +1,11 @@
-use haste_fhir_model::r4::generated::resources::{Resource, SearchParameter};
-use rust_embed::Embed;
+use haste_fhir_model::r4::generated::resources as r4;
+use haste_fhir_model::{FHIRRelease, views::SearchParameterView};
+use rust_embed::{Embed, EmbeddedFile};
 use std::{collections::HashMap, sync::LazyLock};
 
-fn flatten_if_bundle(resource: Resource) -> Vec<Resource> {
+fn flatten_if_bundle(resource: r4::Resource) -> Vec<r4::Resource> {
     match resource {
-        Resource::Bundle(bundle) => bundle
+        r4::Resource::Bundle(bundle) => bundle
             .entry
             .unwrap_or_default()
             .into_iter()
@@ -14,12 +15,19 @@ fn flatten_if_bundle(resource: Resource) -> Vec<Resource> {
     }
 }
 
-fn load_resources() -> Vec<Resource> {
+fn load_resources() -> Vec<r4::Resource> {
     let mut resources = HashMap::new();
 
-    for path in EmbededResourceAssets::iter() {
-        let data = EmbededResourceAssets::get(path.as_ref()).unwrap();
-        let resource = serde_json::from_str::<Resource>(str::from_utf8(&data.data).unwrap())
+    let files = EmbededHasteResourceAssets::iter()
+        .map(|path| (EmbededHasteResourceAssets::get(path.as_ref()), path))
+        .chain(
+            EmbededResourceAssets::iter()
+                .map(|path| (EmbededResourceAssets::get(path.as_ref()), path)),
+        );
+
+    for (data, path) in files {
+        let data = data.unwrap();
+        let resource = serde_json::from_str::<r4::Resource>(str::from_utf8(&data.data).unwrap())
             .expect("Failed to parse artifact parameters JSON");
 
         for r in flatten_if_bundle(resource) {
@@ -46,11 +54,10 @@ fn load_resources() -> Vec<Resource> {
     resources.into_values().collect()
 }
 
+/// Haste Health's own definitions, which belong to no FHIR release.
 #[derive(Embed)]
-#[folder = "../../../artifacts/r4"]
+#[folder = "../../../artifacts/haste"]
 #[include = "hastehealth-core/definitions/**/*.json"]
-#[include = "hl7-core/definitions/hl7/*.min.json"]
-#[include = "r5-subscription-backport/**/*.json"]
 // Consumed by the TypeScript packages only; the server implements none of these.
 #[exclude = "hastehealth-core/definitions/haste-health/operation-frontend-only/**"]
 // The artifact folders are also pnpm workspace packages; none of the npm
@@ -59,35 +66,62 @@ fn load_resources() -> Vec<Resource> {
 #[exclude = "**/package.json"]
 #[exclude = "**/typedoc.json"]
 #[exclude = "**/.index.json"]
-struct EmbededResourceAssets;
-
-pub static ARTIFACT_RESOURCES: LazyLock<Vec<Resource>> = LazyLock::new(load_resources);
+struct EmbededHasteResourceAssets;
 
 #[derive(Embed)]
 #[folder = "../../../artifacts/r4"]
+#[include = "hl7-core/definitions/hl7/*.min.json"]
+#[include = "r5-subscription-backport/**/*.json"]
+#[exclude = "*/node_modules/**"]
+#[exclude = "**/package.json"]
+#[exclude = "**/typedoc.json"]
+#[exclude = "**/.index.json"]
+struct EmbededResourceAssets;
+
+pub static ARTIFACT_RESOURCES: LazyLock<Vec<r4::Resource>> = LazyLock::new(load_resources);
+
+#[derive(Embed)]
+#[folder = "../../../artifacts/haste"]
 #[include = "hastehealth-core/definitions/haste-health/search_parameter/*.json"]
+#[exclude = "*/node_modules/**"]
+struct EmbededHasteSearchParameterAssets;
+
+#[derive(Embed)]
+#[folder = "../../../artifacts/r4"]
 #[include = "hl7-core/definitions/hl7/search-parameters.min.json"]
 #[exclude = "*/node_modules/**"]
 struct EmbededSearchParameterAssets;
 
-/// System level Search Parameters. These are used for all tenants and projects and are loaded from embedded assets at startup.
-pub static R4_SEARCH_PARAMETERS: LazyLock<Vec<SearchParameter>> =
-    LazyLock::new(|| {
-        let mut search_parameters = Vec::new();
+/// The search parameters every project of `release` has, whatever its tenant:
+/// Haste Health's own first, then HL7's, the order they had in one folder.
+///
+/// Reads the embedded definitions each time it is called, so its caller keeps
+/// what it returns. A release without a model has none yet.
+///
+/// # Panics
+///
+/// Panics if an embedded file is not a resource of the release.
+#[must_use]
+pub fn search_parameters(release: FHIRRelease) -> Vec<SearchParameterView> {
+    let files: Vec<Option<EmbeddedFile>> = match release {
+        FHIRRelease::R4 => EmbededHasteSearchParameterAssets::iter()
+            .map(|path| EmbededHasteSearchParameterAssets::get(path.as_ref()))
+            .chain(
+                EmbededSearchParameterAssets::iter()
+                    .map(|path| EmbededSearchParameterAssets::get(path.as_ref())),
+            )
+            .collect(),
+        FHIRRelease::R5 => Vec::new(),
+    };
 
-        for path in EmbededSearchParameterAssets::iter() {
-            let data = EmbededSearchParameterAssets::get(path.as_ref()).unwrap();
-
-            let bundle = serde_json::from_str::<Resource>(std::str::from_utf8(&data.data).unwrap())
+    files
+        .into_iter()
+        .flat_map(|file| {
+            let resource = release
+                .parse_any_type(&file.unwrap().data)
                 .expect("Failed to parse search parameters JSON");
 
-            search_parameters.extend(flatten_if_bundle(bundle).into_iter().filter_map(
-                |resource| match resource {
-                    Resource::SearchParameter(param) => Some(param),
-                    _ => None,
-                },
-            ));
-        }
-
-        search_parameters
-    });
+            SearchParameterView::all_in(resource)
+        })
+        .collect()
+}

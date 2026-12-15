@@ -4,13 +4,13 @@
 use std::hint::black_box;
 
 use criterion::{Criterion, criterion_group, criterion_main};
-use haste_fhir_model::r4::generated::resources::{Resource, ResourceType};
+use haste_fhir_model::AnyResourceType;
+use haste_fhir_model::FHIRRelease;
 use haste_fhir_search::{
-    SearchParameterResolve, expression_branches::for_resource_type,
-    indexing_conversion::to_insertable_index, memory::R4_SEARCH_PARAMETERS_INDEX,
+    expression_branches::for_resource_type, indexing_conversion::to_insertable_index,
+    memory::system_parameters,
 };
 use haste_fhirpath::FPEngine;
-use haste_jwt::{ProjectId, TenantId};
 
 static RESOURCES: &[(&str, &str)] = &[
     (
@@ -34,21 +34,15 @@ fn bench(c: &mut Criterion, group_name: &str, prune: bool) {
     let engine = FPEngine::new();
     let mut group = c.benchmark_group(group_name);
     for (name, json) in RESOURCES {
-        let resource: Resource = serde_json::from_str(json).unwrap();
-        let resource_type: ResourceType = resource.resource_type();
-        let params = rt
-            .block_on(R4_SEARCH_PARAMETERS_INDEX.by_resource_type(
-                &TenantId::new("tenant".into()).unwrap(),
-                &ProjectId::new("project".into()).unwrap(),
-                &resource_type,
-            ))
-            .unwrap();
-        let params: Vec<_> = params
+        let resource = FHIRRelease::R4.parse_any_type(json.as_bytes()).unwrap();
+        let resource_type: AnyResourceType = resource.resource_type();
+        let params: Vec<_> = system_parameters(FHIRRelease::R4)
+            .of_resource_type(&resource_type)
             .into_iter()
             .filter_map(|p| {
                 let expr = p.search_parameter.expression.as_ref()?.value.clone()?;
                 let expr = if prune {
-                    for_resource_type(&expr, resource_type.as_ref())
+                    for_resource_type(FHIRRelease::R4, &expr, resource_type.as_ref())
                 } else {
                     Some(expr)
                 };
@@ -62,10 +56,15 @@ fn bench(c: &mut Criterion, group_name: &str, prune: bool) {
                         if let Some(expr) = expr {
                             let evaluated = engine.evaluate(expr, vec![&resource]).await.unwrap();
                             black_box(
-                                to_insertable_index(p, &evaluated.iter().collect::<Vec<_>>()).ok(),
+                                to_insertable_index(
+                                    FHIRRelease::R4,
+                                    p,
+                                    &evaluated.iter().collect::<Vec<_>>(),
+                                )
+                                .ok(),
                             );
                         } else {
-                            black_box(to_insertable_index(p, &[]).ok());
+                            black_box(to_insertable_index(FHIRRelease::R4, p, &[]).ok());
                         }
                     }
                 });

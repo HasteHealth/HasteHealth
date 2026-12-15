@@ -1,0 +1,1415 @@
+{
+    "id": "parameter-without-value",
+    "url": "https://haste.health/fhir/TestScript/parameter-without-value",
+    "title": "Parameters a resource has no value for",
+    "name": "Parameter without value tests",
+    "status": "active",
+    "description": "A resource that has no value for a search parameter, because it never had one or because an update removed it, is not matched by the old value, is matched by `:missing=true` and sorts after the resources that have one. Covers token, date, reference, quantity, string and number parameters, and a project's own SearchParameter.",
+    "resourceType": "TestScript",
+    "contained": [
+        {
+            "id": "ra-with",
+            "resourceType": "RiskAssessment",
+            "status": "final",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "parameter-without-value-test"
+                    }
+                ]
+            },
+            "subject": {
+                "reference": "Patient/parameter-without-value-patient"
+            },
+            "prediction": [
+                {
+                    "outcome": {
+                        "text": "with"
+                    },
+                    "probabilityDecimal": 0.5
+                }
+            ]
+        },
+        {
+            "id": "ra-without",
+            "resourceType": "RiskAssessment",
+            "status": "final",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "parameter-without-value-test"
+                    }
+                ]
+            },
+            "subject": {
+                "reference": "Patient/parameter-without-value-patient"
+            },
+            "prediction": [
+                {
+                    "outcome": {
+                        "text": "without"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "obs-control",
+            "resourceType": "Observation",
+            "status": "final",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "parameter-without-value-test"
+                    }
+                ]
+            },
+            "code": {
+                "text": "control"
+            },
+            "category": [
+                {
+                    "coding": [
+                        {
+                            "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+                            "code": "vital-signs"
+                        }
+                    ]
+                }
+            ],
+            "effectiveDateTime": "2020-01-01",
+            "subject": {
+                "reference": "Patient/parameter-without-value-patient"
+            },
+            "valueQuantity": {
+                "value": 5,
+                "unit": "kg",
+                "system": "http://unitsofmeasure.org",
+                "code": "kg"
+            }
+        },
+        {
+            "id": "obs-with-values",
+            "resourceType": "Observation",
+            "status": "final",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "parameter-without-value-test"
+                    }
+                ]
+            },
+            "code": {
+                "text": "updated"
+            },
+            "category": [
+                {
+                    "coding": [
+                        {
+                            "system": "http://terminology.hl7.org/CodeSystem/observation-category",
+                            "code": "vital-signs"
+                        }
+                    ]
+                }
+            ],
+            "effectiveDateTime": "2020-01-01",
+            "subject": {
+                "reference": "Patient/parameter-without-value-patient"
+            },
+            "valueQuantity": {
+                "value": 5,
+                "unit": "kg",
+                "system": "http://unitsofmeasure.org",
+                "code": "kg"
+            }
+        },
+        {
+            "id": "obs-without-values",
+            "resourceType": "Observation",
+            "status": "final",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "parameter-without-value-test"
+                    }
+                ]
+            },
+            "code": {
+                "text": "updated"
+            }
+        },
+        {
+            "id": "patient-with-family",
+            "resourceType": "Patient",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "parameter-without-value-test"
+                    }
+                ]
+            },
+            "name": [
+                {
+                    "family": "Parameterwithoutvalue",
+                    "given": [
+                        "Updated"
+                    ]
+                }
+            ]
+        },
+        {
+            "id": "patient-without-family",
+            "resourceType": "Patient",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "parameter-without-value-test"
+                    }
+                ]
+            },
+            "name": [
+                {
+                    "given": [
+                        "Updated"
+                    ]
+                }
+            ]
+        },
+        {
+            "id": "pwv-search-parameter",
+            "resourceType": "SearchParameter",
+            "url": "https://haste.health/fhir/SearchParameter/testscript-parameter-without-value",
+            "name": "TestScriptParameterWithoutValue",
+            "status": "active",
+            "description": "Patient.maritalStatus, under a name no base parameter uses.",
+            "code": "testscript-absent-marital",
+            "base": [
+                "Patient"
+            ],
+            "type": "token",
+            "expression": "Patient.maritalStatus"
+        },
+        {
+            "id": "pwv-patient-with",
+            "resourceType": "Patient",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "parameter-without-value-project-test"
+                    }
+                ]
+            },
+            "maritalStatus": {
+                "coding": [
+                    {
+                        "system": "https://haste.health/fhir/CodeSystem/testscript-marital",
+                        "code": "testscript-absent-value"
+                    }
+                ]
+            }
+        },
+        {
+            "id": "pwv-patient-without",
+            "resourceType": "Patient",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "parameter-without-value-project-test"
+                    }
+                ]
+            }
+        },
+        {
+            "id": "pwv-patient-with-removed",
+            "resourceType": "Patient",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "parameter-without-value-project-test"
+                    }
+                ]
+            }
+        }
+    ],
+    "fixture": [
+        {
+            "id": "fixture-ra-with",
+            "resource": {
+                "reference": "#ra-with"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-ra-without",
+            "resource": {
+                "reference": "#ra-without"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-obs-control",
+            "resource": {
+                "reference": "#obs-control"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-obs-with-values",
+            "resource": {
+                "reference": "#obs-with-values"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-obs-without-values",
+            "resource": {
+                "reference": "#obs-without-values"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patient-with-family",
+            "resource": {
+                "reference": "#patient-with-family"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patient-without-family",
+            "resource": {
+                "reference": "#patient-without-family"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-pwv-search-parameter",
+            "resource": {
+                "reference": "#pwv-search-parameter"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-pwv-patient-with",
+            "resource": {
+                "reference": "#pwv-patient-with"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-pwv-patient-without",
+            "resource": {
+                "reference": "#pwv-patient-without"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-pwv-patient-with-removed",
+            "resource": {
+                "reference": "#pwv-patient-with-removed"
+            },
+            "autocreate": false,
+            "autodelete": false
+        }
+    ],
+    "test": [
+        {
+            "id": "01-never-had-a-value",
+            "name": "A resource that never had a value is missing it and sorts last",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "create"
+                        },
+                        "resource": "RiskAssessment",
+                        "sourceId": "fixture-ra-with",
+                        "encodeRequestUrl": false
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "create"
+                        },
+                        "resource": "RiskAssessment",
+                        "sourceId": "fixture-ra-without",
+                        "encodeRequestUrl": false
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "search"
+                        },
+                        "resource": "RiskAssessment",
+                        "params": "probability:missing=true&_tag=parameter-without-value-test",
+                        "encodeRequestUrl": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "probability:missing=true matches one RiskAssessment",
+                        "expression": "Bundle.entry.count()",
+                        "operator": "equals",
+                        "value": "1",
+                        "warningOnly": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "probability:missing=true matches the one without a probability",
+                        "expression": "Bundle.entry[0].resource.prediction.outcome.text",
+                        "operator": "equals",
+                        "value": "without",
+                        "warningOnly": false
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "search"
+                        },
+                        "resource": "RiskAssessment",
+                        "params": "probability:missing=false&_tag=parameter-without-value-test",
+                        "encodeRequestUrl": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "probability:missing=false matches one RiskAssessment",
+                        "expression": "Bundle.entry.count()",
+                        "operator": "equals",
+                        "value": "1",
+                        "warningOnly": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "probability:missing=false matches the one with a probability",
+                        "expression": "Bundle.entry[0].resource.prediction.outcome.text",
+                        "operator": "equals",
+                        "value": "with",
+                        "warningOnly": false
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "search"
+                        },
+                        "resource": "RiskAssessment",
+                        "params": "_tag=parameter-without-value-test&_sort=probability",
+                        "encodeRequestUrl": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "_sort=probability returns both RiskAssessments",
+                        "expression": "Bundle.entry.count()",
+                        "operator": "equals",
+                        "value": "2",
+                        "warningOnly": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "_sort=probability puts the one with a probability first",
+                        "expression": "Bundle.entry[0].resource.prediction.outcome.text",
+                        "operator": "equals",
+                        "value": "with",
+                        "warningOnly": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "_sort=probability puts the one without a probability last",
+                        "expression": "Bundle.entry[1].resource.prediction.outcome.text",
+                        "operator": "equals",
+                        "value": "without",
+                        "warningOnly": false
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "search"
+                        },
+                        "resource": "RiskAssessment",
+                        "params": "_tag=parameter-without-value-test&_sort=-probability",
+                        "encodeRequestUrl": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "_sort=-probability returns both RiskAssessments",
+                        "expression": "Bundle.entry.count()",
+                        "operator": "equals",
+                        "value": "2",
+                        "warningOnly": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "_sort=-probability puts the one with a probability first",
+                        "expression": "Bundle.entry[0].resource.prediction.outcome.text",
+                        "operator": "equals",
+                        "value": "with",
+                        "warningOnly": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "_sort=-probability puts the one without a probability last",
+                        "expression": "Bundle.entry[1].resource.prediction.outcome.text",
+                        "operator": "equals",
+                        "value": "without",
+                        "warningOnly": false
+                    }
+                }
+            ]
+        },
+        {
+            "id": "02-value-removed-by-update",
+            "name": "An update that removes a value removes it from search",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "create"
+                        },
+                        "resource": "Observation",
+                        "sourceId": "fixture-obs-control",
+                        "encodeRequestUrl": false
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "create"
+                        },
+                        "resource": "Observation",
+                        "sourceId": "fixture-obs-with-values",
+                        "responseId": "observation-created",
+                        "encodeRequestUrl": false
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "create"
+                        },
+                        "resource": "Patient",
+                        "sourceId": "fixture-patient-with-family",
+                        "responseId": "patient-created",
+                        "encodeRequestUrl": false
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "search"
+                        },
+                        "resource": "Observation",
+                        "params": "category=vital-signs&_tag=parameter-without-value-test",
+                        "encodeRequestUrl": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "category matches both Observations before the update",
+                        "expression": "Bundle.entry.count()",
+                        "operator": "equals",
+                        "value": "2",
+                        "warningOnly": false
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "search"
+                        },
+                        "resource": "Observation",
+                        "params": "date=2020-01-01&_tag=parameter-without-value-test",
+                        "encodeRequestUrl": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "date matches both Observations before the update",
+                        "expression": "Bundle.entry.count()",
+                        "operator": "equals",
+                        "value": "2",
+                        "warningOnly": false
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "search"
+                        },
+                        "resource": "Observation",
+                        "params": "subject=Patient/parameter-without-value-patient&_tag=parameter-without-value-test",
+                        "encodeRequestUrl": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "subject matches both Observations before the update",
+                        "expression": "Bundle.entry.count()",
+                        "operator": "equals",
+                        "value": "2",
+                        "warningOnly": false
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "search"
+                        },
+                        "resource": "Observation",
+                        "params": "value-quantity=5|http://unitsofmeasure.org|kg&_tag=parameter-without-value-test",
+                        "encodeRequestUrl": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "value-quantity matches both Observations before the update",
+                        "expression": "Bundle.entry.count()",
+                        "operator": "equals",
+                        "value": "2",
+                        "warningOnly": false
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "search"
+                        },
+                        "resource": "Patient",
+                        "params": "family=Parameterwithoutvalue&_tag=parameter-without-value-test",
+                        "encodeRequestUrl": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "family matches the Patient before the update",
+                        "expression": "Bundle.entry.count()",
+                        "operator": "equals",
+                        "value": "1",
+                        "warningOnly": false
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "update"
+                        },
+                        "description": "Replace the Observation with one that has no category, date, subject or value.",
+                        "resource": "Observation",
+                        "targetId": "observation-created",
+                        "sourceId": "fixture-obs-without-values",
+                        "encodeRequestUrl": false
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "update"
+                        },
+                        "description": "Replace the Patient with one that has no family name.",
+                        "resource": "Patient",
+                        "targetId": "patient-created",
+                        "sourceId": "fixture-patient-without-family",
+                        "encodeRequestUrl": false
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "search"
+                        },
+                        "resource": "Observation",
+                        "params": "category=vital-signs&_tag=parameter-without-value-test",
+                        "encodeRequestUrl": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "category no longer matches the updated Observation",
+                        "expression": "Bundle.entry.count()",
+                        "operator": "equals",
+                        "value": "1",
+                        "warningOnly": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "category still matches the Observation that kept its value",
+                        "expression": "Bundle.entry[0].resource.code.text",
+                        "operator": "equals",
+                        "value": "control",
+                        "warningOnly": false
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "search"
+                        },
+                        "resource": "Observation",
+                        "params": "category:missing=true&_tag=parameter-without-value-test",
+                        "encodeRequestUrl": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "category:missing=true matches one Observation",
+                        "expression": "Bundle.entry.count()",
+                        "operator": "equals",
+                        "value": "1",
+                        "warningOnly": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "category:missing=true matches the updated Observation",
+                        "expression": "Bundle.entry[0].resource.code.text",
+                        "operator": "equals",
+                        "value": "updated",
+                        "warningOnly": false
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "search"
+                        },
+                        "resource": "Observation",
+                        "params": "category:missing=false&_tag=parameter-without-value-test",
+                        "encodeRequestUrl": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "category:missing=false matches one Observation",
+                        "expression": "Bundle.entry.count()",
+                        "operator": "equals",
+                        "value": "1",
+                        "warningOnly": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "category:missing=false matches the Observation that kept its value",
+                        "expression": "Bundle.entry[0].resource.code.text",
+                        "operator": "equals",
+                        "value": "control",
+                        "warningOnly": false
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "search"
+                        },
+                        "resource": "Observation",
+                        "params": "date=2020-01-01&_tag=parameter-without-value-test",
+                        "encodeRequestUrl": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "date no longer matches the updated Observation",
+                        "expression": "Bundle.entry.count()",
+                        "operator": "equals",
+                        "value": "1",
+                        "warningOnly": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "date still matches the Observation that kept its value",
+                        "expression": "Bundle.entry[0].resource.code.text",
+                        "operator": "equals",
+                        "value": "control",
+                        "warningOnly": false
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "search"
+                        },
+                        "resource": "Observation",
+                        "params": "date:missing=true&_tag=parameter-without-value-test",
+                        "encodeRequestUrl": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "date:missing=true matches one Observation",
+                        "expression": "Bundle.entry.count()",
+                        "operator": "equals",
+                        "value": "1",
+                        "warningOnly": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "date:missing=true matches the updated Observation",
+                        "expression": "Bundle.entry[0].resource.code.text",
+                        "operator": "equals",
+                        "value": "updated",
+                        "warningOnly": false
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "search"
+                        },
+                        "resource": "Observation",
+                        "params": "date:missing=false&_tag=parameter-without-value-test",
+                        "encodeRequestUrl": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "date:missing=false matches one Observation",
+                        "expression": "Bundle.entry.count()",
+                        "operator": "equals",
+                        "value": "1",
+                        "warningOnly": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "date:missing=false matches the Observation that kept its value",
+                        "expression": "Bundle.entry[0].resource.code.text",
+                        "operator": "equals",
+                        "value": "control",
+                        "warningOnly": false
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "search"
+                        },
+                        "resource": "Observation",
+                        "params": "subject=Patient/parameter-without-value-patient&_tag=parameter-without-value-test",
+                        "encodeRequestUrl": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "subject no longer matches the updated Observation",
+                        "expression": "Bundle.entry.count()",
+                        "operator": "equals",
+                        "value": "1",
+                        "warningOnly": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "subject still matches the Observation that kept its value",
+                        "expression": "Bundle.entry[0].resource.code.text",
+                        "operator": "equals",
+                        "value": "control",
+                        "warningOnly": false
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "search"
+                        },
+                        "resource": "Observation",
+                        "params": "subject:missing=true&_tag=parameter-without-value-test",
+                        "encodeRequestUrl": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "subject:missing=true matches one Observation",
+                        "expression": "Bundle.entry.count()",
+                        "operator": "equals",
+                        "value": "1",
+                        "warningOnly": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "subject:missing=true matches the updated Observation",
+                        "expression": "Bundle.entry[0].resource.code.text",
+                        "operator": "equals",
+                        "value": "updated",
+                        "warningOnly": false
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "search"
+                        },
+                        "resource": "Observation",
+                        "params": "subject:missing=false&_tag=parameter-without-value-test",
+                        "encodeRequestUrl": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "subject:missing=false matches one Observation",
+                        "expression": "Bundle.entry.count()",
+                        "operator": "equals",
+                        "value": "1",
+                        "warningOnly": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "subject:missing=false matches the Observation that kept its value",
+                        "expression": "Bundle.entry[0].resource.code.text",
+                        "operator": "equals",
+                        "value": "control",
+                        "warningOnly": false
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "search"
+                        },
+                        "resource": "Observation",
+                        "params": "value-quantity=5|http://unitsofmeasure.org|kg&_tag=parameter-without-value-test",
+                        "encodeRequestUrl": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "value-quantity no longer matches the updated Observation",
+                        "expression": "Bundle.entry.count()",
+                        "operator": "equals",
+                        "value": "1",
+                        "warningOnly": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "value-quantity still matches the Observation that kept its value",
+                        "expression": "Bundle.entry[0].resource.code.text",
+                        "operator": "equals",
+                        "value": "control",
+                        "warningOnly": false
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "search"
+                        },
+                        "resource": "Observation",
+                        "params": "value-quantity:missing=true&_tag=parameter-without-value-test",
+                        "encodeRequestUrl": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "value-quantity:missing=true matches one Observation",
+                        "expression": "Bundle.entry.count()",
+                        "operator": "equals",
+                        "value": "1",
+                        "warningOnly": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "value-quantity:missing=true matches the updated Observation",
+                        "expression": "Bundle.entry[0].resource.code.text",
+                        "operator": "equals",
+                        "value": "updated",
+                        "warningOnly": false
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "search"
+                        },
+                        "resource": "Observation",
+                        "params": "value-quantity:missing=false&_tag=parameter-without-value-test",
+                        "encodeRequestUrl": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "value-quantity:missing=false matches one Observation",
+                        "expression": "Bundle.entry.count()",
+                        "operator": "equals",
+                        "value": "1",
+                        "warningOnly": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "value-quantity:missing=false matches the Observation that kept its value",
+                        "expression": "Bundle.entry[0].resource.code.text",
+                        "operator": "equals",
+                        "value": "control",
+                        "warningOnly": false
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "search"
+                        },
+                        "resource": "Observation",
+                        "params": "_tag=parameter-without-value-test&_sort=value-quantity",
+                        "encodeRequestUrl": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "_sort=value-quantity returns both Observations",
+                        "expression": "Bundle.entry.count()",
+                        "operator": "equals",
+                        "value": "2",
+                        "warningOnly": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "_sort=value-quantity puts the Observation with a value first",
+                        "expression": "Bundle.entry[0].resource.code.text",
+                        "operator": "equals",
+                        "value": "control",
+                        "warningOnly": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "_sort=value-quantity puts the updated Observation last",
+                        "expression": "Bundle.entry[1].resource.code.text",
+                        "operator": "equals",
+                        "value": "updated",
+                        "warningOnly": false
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "search"
+                        },
+                        "resource": "Observation",
+                        "params": "_tag=parameter-without-value-test&_sort=-value-quantity",
+                        "encodeRequestUrl": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "_sort=-value-quantity returns both Observations",
+                        "expression": "Bundle.entry.count()",
+                        "operator": "equals",
+                        "value": "2",
+                        "warningOnly": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "_sort=-value-quantity puts the Observation with a value first",
+                        "expression": "Bundle.entry[0].resource.code.text",
+                        "operator": "equals",
+                        "value": "control",
+                        "warningOnly": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "_sort=-value-quantity puts the updated Observation last",
+                        "expression": "Bundle.entry[1].resource.code.text",
+                        "operator": "equals",
+                        "value": "updated",
+                        "warningOnly": false
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "search"
+                        },
+                        "resource": "Patient",
+                        "params": "family=Parameterwithoutvalue&_tag=parameter-without-value-test",
+                        "encodeRequestUrl": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "family no longer matches the updated Patient",
+                        "expression": "Bundle.entry.count()",
+                        "operator": "equals",
+                        "value": "0",
+                        "warningOnly": false
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "search"
+                        },
+                        "resource": "Patient",
+                        "params": "family:missing=true&_tag=parameter-without-value-test",
+                        "encodeRequestUrl": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "family:missing=true matches the updated Patient",
+                        "expression": "Bundle.entry.count()",
+                        "operator": "equals",
+                        "value": "1",
+                        "warningOnly": false
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "search"
+                        },
+                        "resource": "Patient",
+                        "params": "family:missing=false&_tag=parameter-without-value-test",
+                        "encodeRequestUrl": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "family:missing=false no longer matches the updated Patient",
+                        "expression": "Bundle.entry.count()",
+                        "operator": "equals",
+                        "value": "0",
+                        "warningOnly": false
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "search"
+                        },
+                        "resource": "Patient",
+                        "params": "given=Updated&_tag=parameter-without-value-test",
+                        "encodeRequestUrl": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "A value the update kept still matches",
+                        "expression": "Bundle.entry.count()",
+                        "operator": "equals",
+                        "value": "1",
+                        "warningOnly": false
+                    }
+                }
+            ]
+        },
+        {
+            "id": "03-project-search-parameter",
+            "name": "A project SearchParameter without a value",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "update"
+                        },
+                        "description": "Create the project SearchParameter.",
+                        "targetId": "fixture-pwv-search-parameter",
+                        "sourceId": "fixture-pwv-search-parameter",
+                        "encodeRequestUrl": false
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "update"
+                        },
+                        "targetId": "fixture-pwv-patient-with",
+                        "sourceId": "fixture-pwv-patient-with",
+                        "encodeRequestUrl": false
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "update"
+                        },
+                        "targetId": "fixture-pwv-patient-without",
+                        "sourceId": "fixture-pwv-patient-without",
+                        "encodeRequestUrl": false
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "search"
+                        },
+                        "resource": "Patient",
+                        "params": "testscript-absent-marital=testscript-absent-value&_tag=parameter-without-value-project-test",
+                        "encodeRequestUrl": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "The parameter matches one Patient",
+                        "expression": "Bundle.entry.count()",
+                        "operator": "equals",
+                        "value": "1",
+                        "warningOnly": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "The match is the Patient with that code",
+                        "expression": "Bundle.entry.resource.id",
+                        "operator": "equals",
+                        "value": "pwv-patient-with",
+                        "warningOnly": false
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "search"
+                        },
+                        "resource": "Patient",
+                        "params": "testscript-absent-marital:missing=true&_tag=parameter-without-value-project-test",
+                        "encodeRequestUrl": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": ":missing=true matches one Patient",
+                        "expression": "Bundle.entry.count()",
+                        "operator": "equals",
+                        "value": "1",
+                        "warningOnly": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": ":missing=true matches the Patient without a value",
+                        "expression": "Bundle.entry.resource.id",
+                        "operator": "equals",
+                        "value": "pwv-patient-without",
+                        "warningOnly": false
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "search"
+                        },
+                        "resource": "Patient",
+                        "params": "testscript-absent-marital:missing=false&_tag=parameter-without-value-project-test",
+                        "encodeRequestUrl": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": ":missing=false matches one Patient",
+                        "expression": "Bundle.entry.count()",
+                        "operator": "equals",
+                        "value": "1",
+                        "warningOnly": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": ":missing=false matches the Patient with a value",
+                        "expression": "Bundle.entry.resource.id",
+                        "operator": "equals",
+                        "value": "pwv-patient-with",
+                        "warningOnly": false
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "update"
+                        },
+                        "description": "Replace the Patient that had a value with one that has none.",
+                        "targetId": "fixture-pwv-patient-with",
+                        "sourceId": "fixture-pwv-patient-with-removed",
+                        "encodeRequestUrl": false
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "search"
+                        },
+                        "resource": "Patient",
+                        "params": "testscript-absent-marital=testscript-absent-value&_tag=parameter-without-value-project-test",
+                        "encodeRequestUrl": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "The parameter no longer matches the updated Patient",
+                        "expression": "Bundle.entry.count()",
+                        "operator": "equals",
+                        "value": "0",
+                        "warningOnly": false
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "search"
+                        },
+                        "resource": "Patient",
+                        "params": "testscript-absent-marital:missing=true&_tag=parameter-without-value-project-test",
+                        "encodeRequestUrl": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": ":missing=true matches both Patients",
+                        "expression": "Bundle.entry.count()",
+                        "operator": "equals",
+                        "value": "2",
+                        "warningOnly": false
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "search"
+                        },
+                        "resource": "Patient",
+                        "params": "testscript-absent-marital:missing=false&_tag=parameter-without-value-project-test",
+                        "encodeRequestUrl": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": ":missing=false matches neither Patient",
+                        "expression": "Bundle.entry.count()",
+                        "operator": "equals",
+                        "value": "0",
+                        "warningOnly": false
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "search"
+                        },
+                        "resource": "Patient",
+                        "params": "_tag=parameter-without-value-project-test",
+                        "encodeRequestUrl": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "Both Patients are still found without the parameter",
+                        "expression": "Bundle.entry.count()",
+                        "operator": "equals",
+                        "value": "2",
+                        "warningOnly": false
+                    }
+                }
+            ]
+        }
+    ],
+    "teardown": {
+        "action": [
+            {
+                "operation": {
+                    "type": {
+                        "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                        "code": "delete"
+                    },
+                    "description": "Remove the project SearchParameter.",
+                    "resource": "SearchParameter",
+                    "targetId": "fixture-pwv-search-parameter",
+                    "encodeRequestUrl": false
+                }
+            },
+            {
+                "operation": {
+                    "type": {
+                        "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                        "code": "deleteCondMultiple"
+                    },
+                    "description": "Delete the Patients written for the project SearchParameter.",
+                    "resource": "Patient",
+                    "params": "_tag=parameter-without-value-project-test",
+                    "encodeRequestUrl": false
+                }
+            },
+            {
+                "operation": {
+                    "type": {
+                        "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                        "code": "deleteCondMultiple"
+                    },
+                    "params": "_tag=parameter-without-value-test",
+                    "encodeRequestUrl": false
+                }
+            }
+        ]
+    }
+}

@@ -6,8 +6,9 @@ use crate::{
     DeserializeComplexType,
     utilities::{
         CardinalityAttribute, FieldInformation, TypeChoiceAttribute, TypeInformation,
-        get_attribute_value, get_field_type, get_inner_type_if_optional, is_attribute_present,
-        is_optional_field, is_type_string, process_field,
+        get_attribute_value, get_field_type, get_inner_type_if_optional,
+        get_inner_type_if_vector_or_optional_or_box, get_release, is_attribute_present,
+        is_optional_field, is_type_string, process_field, type_as_turbofish_tokens,
     },
 };
 
@@ -175,9 +176,13 @@ pub fn typechoice_deserialization(input: DeriveInput) -> TokenStream {
         panic!("Only enums can be deserialized for type choice deserializer.")
     };
 
-    // 2. Split variants into primitive and complex variants
-    let (primitive_variants, complex_variants): (Vec<Variant>, Vec<Variant>) = data_enum
+    // 2. Split variants into those that hold a release's own values, and the
+    //    primitive and complex variants
+    let (release_variants, variants): (Vec<Variant>, Vec<Variant>) = data_enum
         .variants
+        .into_iter()
+        .partition(|variant| is_attribute_present(&variant.attrs, "fhir_release"));
+    let (primitive_variants, complex_variants): (Vec<Variant>, Vec<Variant>) = variants
         .into_iter()
         .partition(|variant| is_attribute_present(&variant.attrs, "primitive"));
 
@@ -192,6 +197,11 @@ pub fn typechoice_deserialization(input: DeriveInput) -> TokenStream {
         gen_primitive_from_element_matches(&type_choice_field_name, &primitive_variants);
     let empty_matches = gen_empty_matches(&complex_variants, &primitive_variants);
 
+    let release_key = gen_release_key(&release_variants);
+    let release_merge_matches = gen_release_merge_matches(&release_variants);
+    let release_element = gen_release_element(&release_variants);
+    let release_empty_matches = gen_empty_matches(&release_variants, &[]);
+
     // 4. Generate the final implementation
     quote! {
         impl #name {
@@ -204,7 +214,7 @@ pub fn typechoice_deserialization(input: DeriveInput) -> TokenStream {
             ) -> Result<Option<Self>, A::Error> {
                 match key {
                     #key_matches
-                    _ => Ok(None),
+                    _ => #release_key,
                 }
             }
 
@@ -213,6 +223,7 @@ pub fn typechoice_deserialization(input: DeriveInput) -> TokenStream {
             pub fn merge_element(&mut self, key: &str, element: Element) -> bool {
                 match (key, self) {
                     #merge_matches
+                    #release_merge_matches
                     _ => false,
                 }
             }
@@ -225,7 +236,7 @@ pub fn typechoice_deserialization(input: DeriveInput) -> TokenStream {
             ) -> Option<Self> {
                 match key {
                     #element_matches
-                    _ => None,
+                    _ => #release_element,
                 }
             }
 
@@ -233,11 +244,93 @@ pub fn typechoice_deserialization(input: DeriveInput) -> TokenStream {
             pub fn empty(&self) -> bool {
                 match self {
                     #empty_matches
+                    #release_empty_matches
                 }
             }
         }
     }
     .into()
+}
+
+/// A variant that holds a release's own values: the release's number, the
+/// variant, and the release's type choice (the variant's type, unboxed).
+fn release_variant(variant: &Variant) -> (syn::Expr, &Ident, proc_macro2::TokenStream) {
+    let release = get_release(&variant.attrs).expect("the variant has a fhir_release");
+    let values = type_as_turbofish_tokens(&get_inner_type_if_vector_or_optional_or_box(
+        &get_variant_single_field_type(variant),
+    ));
+
+    (release, &variant.ident, values)
+}
+
+/// What a key no shared variant has is read as: a value of the release being
+/// parsed, by that release's type choice. Without release variants every key
+/// is a shared one, and another key is not this type choice's.
+///
+/// With them, a key that reaches here is one a release has and the release
+/// being parsed has not, so it is an error and not a key to skip: its value
+/// has not been read.
+fn gen_release_key(release_variants: &[Variant]) -> proc_macro2::TokenStream {
+    if release_variants.is_empty() {
+        return quote! { Ok(None) };
+    }
+
+    let releases = release_variants.iter().map(|variant| {
+        let (release, variant_ident, values) = release_variant(variant);
+
+        quote! {
+            Some(release) if release == (#release as u8) => {
+                #values::try_deserialize_from_key(key, map)?
+                    .map(|value| Self::#variant_ident(value.into()))
+            }
+        }
+    });
+
+    quote! {
+        match haste_fhir_serialization_json::release::current() {
+            #(#releases)*
+            _ => None,
+        }
+        .map(Some)
+        .ok_or_else(|| serde::de::Error::custom(format_args!(
+            "'{key}' is not a value of the FHIR release being read"
+        )))
+    }
+}
+
+fn gen_release_merge_matches(release_variants: &[Variant]) -> proc_macro2::TokenStream {
+    let matches = release_variants.iter().map(|variant| {
+        let variant_ident = &variant.ident;
+        quote! {
+            (key, Self::#variant_ident(v)) => v.merge_element(key, element),
+        }
+    });
+    quote! { #(#matches)* }
+}
+
+/// A primitive of the release being parsed, built from its `_<choiceKey>`.
+fn gen_release_element(release_variants: &[Variant]) -> proc_macro2::TokenStream {
+    if release_variants.is_empty() {
+        return quote! { None };
+    }
+
+    let releases = release_variants.iter().map(|variant| {
+        let (release, variant_ident, values) = release_variant(variant);
+
+        quote! {
+            Some(release) if release == (#release as u8) => {
+                #values::try_deserialize_primitive_element_from_key(key, element)
+                    .map(|value| Self::#variant_ident(value.into()))
+            }
+        }
+    });
+
+    quote! {
+        match haste_fhir_serialization_json::release::current() {
+            #(#releases)*
+            _ => None,
+        }
+    }
 }
 
 fn get_variant_single_field_type(variant: &Variant) -> syn::Type {
@@ -770,6 +863,8 @@ fn generate_complex_deserializer(
 
     let empty_impl = complex_empty_impl(field_meta, struct_ident);
 
+    let release_scope = release_scope(attrs);
+
     quote! {
         impl<'de> serde::Deserialize<'de> for #struct_ident {
             fn deserialize<D: serde::Deserializer<'de>>(
@@ -830,12 +925,25 @@ fn generate_complex_deserializer(
                     }
                 }
 
+                #release_scope
+
                 d.deserialize_map(#visitor_name)
             }
         }
 
         #empty_impl
     }
+}
+
+/// Enters the release of a resource that has one, for as long as it is being
+/// read. What it holds is parsed as that release; a resource inside it enters
+/// its own.
+fn release_scope(attrs: &[Attribute]) -> Option<proc_macro2::TokenStream> {
+    get_release(attrs).map(|release| {
+        quote! {
+            let _release = haste_fhir_serialization_json::release::enter(#release as u8);
+        }
+    })
 }
 
 fn generate_seen_resource_declaration(

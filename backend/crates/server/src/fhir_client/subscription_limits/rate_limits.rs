@@ -5,7 +5,7 @@
 use crate::config::ServerConfig;
 
 use haste_fhir_client::request::FHIRRequest;
-use haste_fhir_model::r4::generated::{resources::Bundle, terminology::HttpVerb};
+use haste_fhir_model::{Bundle, terminology::HttpVerb};
 use haste_jwt::claims::SubscriptionTier;
 use haste_subscription::{OPERATION_POINTS, TIERS};
 use std::sync::OnceLock;
@@ -119,9 +119,8 @@ pub fn points_for_operation(config: &ServerConfig, request: &FHIRRequest) -> u32
 #[cfg(test)]
 mod tests {
     use super::*;
-    use haste_fhir_model::r4::generated::{
-        resources::{BundleEntry, BundleEntryRequest},
-        terminology::BoundCode,
+    use haste_fhir_model::{
+        BundleEntry, r4::generated::resources::BundleEntryRequest, terminology::BoundCode,
     };
 
     fn entry(method: BoundCode<HttpVerb>, url: &str) -> BundleEntry {

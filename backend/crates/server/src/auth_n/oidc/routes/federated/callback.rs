@@ -5,18 +5,22 @@ use axum::{
 use axum_extra::{extract::Cached, routing::TypedPath};
 use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
 use haste_fhir_client::FHIRClient;
-use haste_fhir_model::r4::generated::{
-    resources::{
-        AccessPolicyV2Assignment, Bundle, BundleEntry, BundleEntryRequest, IdentityProvider,
-        Membership, Resource, ResourceType, User,
+use haste_fhir_model::r4::generated::resources as r4;
+use haste_fhir_model::{AnyResourceType, Resource, terminology::IssueType};
+use haste_fhir_model::{
+    Bundle, BundleEntry,
+    r4::generated::{
+        resources::{
+            AccessPolicyV2Assignment, BundleEntryRequest, IdentityProvider, Membership, User,
+        },
+        types::{FHIRBoolean, FHIRString, FHIRUri, HumanName, Reference},
     },
-    terminology::{BundleType, HttpVerb, IssueType, UserRole},
-    types::{FHIRBoolean, FHIRString, FHIRUri, HumanName, Reference},
+    terminology::{BundleType, HttpVerb, UserRole},
 };
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_search::SearchEngine;
 use haste_fhir_terminology::FHIRTerminology;
-use haste_jwt::{ProjectId, TenantId};
+use haste_jwt::{ProjectId, SupportedFHIRVersions, TenantId};
 use haste_repository::{Repository, admin::TenantModelAdmin, types::user::CreateUser};
 use jsonwebtoken::DecodingKey;
 use serde::{Deserialize, Serialize};
@@ -34,6 +38,7 @@ use crate::{
     },
     extract::path_tenant::{ProjectIdentifier, TenantIdentifier},
     fhir_client::ServerCTX,
+    project_version::project_fhir_version,
     services::ServerState,
 };
 
@@ -225,7 +230,7 @@ async fn default_access_policies<
     let Some(idp_id) = idp.id.as_ref() else {
         return Ok(vec![]);
     };
-    let idp_reference = format!("{}/{}", ResourceType::IdentityProvider.as_ref(), idp_id);
+    let idp_reference = format!("{}/{}", AnyResourceType::IdentityProvider.as_ref(), idp_id);
 
     // Projects live in the tenant's system project.
     let project = app_state
@@ -234,15 +239,16 @@ async fn default_access_policies<
             Arc::new(ServerCTX::system(
                 tenant.clone(),
                 ProjectId::System,
+                SupportedFHIRVersions::SYSTEM_PROJECT,
                 app_state.fhir_client.clone(),
                 app_state.rate_limit.clone(),
             )),
-            ResourceType::Project,
+            AnyResourceType::Project,
             target_project.as_ref().to_string(),
         )
         .await?;
 
-    let Some(Resource::Project(project)) = project else {
+    let Some(Resource::R4(r4::Resource::Project(project))) = project else {
         return Ok(vec![]);
     };
 
@@ -305,6 +311,8 @@ async fn create_user_if_not_exists<
     claims: &FederatedTokenClaims,
 ) -> Result<haste_fhir_model::r4::generated::resources::User, OperationOutcomeError> {
     let user_id = user_federated_id(idp, &claims.sub)?;
+    let target_version =
+        project_fhir_version(app_state.repo.as_ref(), tenant, target_project).await?;
 
     let existing_user = app_state
         .fhir_client
@@ -312,6 +320,7 @@ async fn create_user_if_not_exists<
             Arc::new(ServerCTX::system(
                 tenant.clone(),
                 target_project.clone(),
+                target_version.clone(),
                 app_state.fhir_client.clone(),
                 app_state.rate_limit.clone(),
             )),
@@ -322,7 +331,11 @@ async fn create_user_if_not_exists<
                         request: Some(BundleEntryRequest {
                             method: HttpVerb::get(),
                             url: Box::new(FHIRUri {
-                                value: Some(format!("{}/{}", ResourceType::User.as_ref(), user_id)),
+                                value: Some(format!(
+                                    "{}/{}",
+                                    AnyResourceType::User.as_ref(),
+                                    user_id
+                                )),
                                 ..Default::default()
                             }),
                             ..Default::default()
@@ -336,8 +349,8 @@ async fn create_user_if_not_exists<
                             url: Box::new(FHIRUri {
                                 value: Some(format!(
                                     "{}?user={}/{}&_count=1",
-                                    ResourceType::Membership.as_ref(),
-                                    ResourceType::User.as_ref(),
+                                    AnyResourceType::Membership.as_ref(),
+                                    AnyResourceType::User.as_ref(),
                                     user_id
                                 )),
                                 ..Default::default()
@@ -360,22 +373,22 @@ async fn create_user_if_not_exists<
     let user_resource = entries
         .next()
         .and_then(|entry| entry.resource)
-        .and_then(|resource| match *resource {
-            Resource::User(user) => Some(user),
+        .and_then(|resource| match resource.into_r4() {
+            Ok(r4::Resource::User(user)) => Some(user),
             _ => None,
         });
 
     let has_membership = entries
         .next()
         .and_then(|entry| entry.resource)
-        .and_then(|resource| match *resource {
-            Resource::Bundle(bundle) => bundle
+        .and_then(|resource| match resource.into_r4() {
+            Ok(r4::Resource::Bundle(bundle)) => bundle
                 .entry
                 .and_then(|entries| entries.into_iter().next())
                 .and_then(|entry| entry.resource),
             _ => None,
         })
-        .is_some_and(|resource| matches!(*resource, Resource::Membership(_)));
+        .is_some_and(|resource| matches!(*resource, r4::Resource::Membership(_)));
 
     if let Some(user) = user_resource
         && has_membership
@@ -392,12 +405,13 @@ async fn create_user_if_not_exists<
                     Arc::new(ServerCTX::system(
                         tenant.clone(),
                         ProjectId::System,
+                        SupportedFHIRVersions::SYSTEM_PROJECT,
                         transaction.fhir_client.clone(),
                         transaction.rate_limit.clone(),
                     )),
-                    ResourceType::User,
+                    AnyResourceType::User,
                     user_id.clone(),
-                    Resource::User(User {
+                    Resource::R4(r4::Resource::User(User {
                         id: Some(user_id.clone()),
                         email: claims.email.clone().map(|email| {
                             Box::new(FHIRString {
@@ -417,7 +431,7 @@ async fn create_user_if_not_exists<
                             reference: Some(Box::new(FHIRString {
                                 value: Some(format!(
                                     "{}/{}",
-                                    ResourceType::IdentityProvider.as_ref(),
+                                    AnyResourceType::IdentityProvider.as_ref(),
                                     idp.id.as_ref().unwrap()
                                 )),
                                 ..Default::default()
@@ -425,7 +439,7 @@ async fn create_user_if_not_exists<
                             ..Default::default()
                         })),
                         ..Default::default()
-                    }),
+                    })),
                 )
                 .await?;
 
@@ -435,18 +449,19 @@ async fn create_user_if_not_exists<
                     Arc::new(ServerCTX::system(
                         tenant.clone(),
                         target_project.clone(),
+                        target_version.clone(),
                         transaction.fhir_client.clone(),
                         transaction.rate_limit.clone(),
                     )),
-                    ResourceType::Membership,
+                    AnyResourceType::Membership,
                     user_id.clone(),
-                    Resource::Membership(Membership {
+                    Resource::R4(r4::Resource::Membership(Membership {
                         id: Some(user_id.clone()),
                         user: Box::new(Reference {
                             reference: Some(Box::new(FHIRString {
                                 value: Some(format!(
                                     "{}/{}",
-                                    ResourceType::User.as_ref(),
+                                    AnyResourceType::User.as_ref(),
                                     user_id.clone()
                                 )),
                                 ..Default::default()
@@ -454,7 +469,7 @@ async fn create_user_if_not_exists<
                             ..Default::default()
                         }),
                         ..Default::default()
-                    }),
+                    })),
                 )
                 .await?;
 
@@ -468,25 +483,28 @@ async fn create_user_if_not_exists<
                         Arc::new(ServerCTX::system(
                             tenant.clone(),
                             target_project.clone(),
+                            target_version.clone(),
                             transaction.fhir_client.clone(),
                             transaction.rate_limit.clone(),
                         )),
-                        ResourceType::AccessPolicyV2Assignment,
-                        Resource::AccessPolicyV2Assignment(AccessPolicyV2Assignment {
-                            accessPolicy: Box::new(policy),
-                            link: Box::new(Reference {
-                                reference: Some(Box::new(FHIRString {
-                                    value: Some(format!(
-                                        "{}/{}",
-                                        ResourceType::Membership.as_ref(),
-                                        user_id.clone()
-                                    )),
+                        AnyResourceType::AccessPolicyV2Assignment,
+                        Resource::R4(r4::Resource::AccessPolicyV2Assignment(
+                            AccessPolicyV2Assignment {
+                                accessPolicy: Box::new(policy),
+                                link: Box::new(Reference {
+                                    reference: Some(Box::new(FHIRString {
+                                        value: Some(format!(
+                                            "{}/{}",
+                                            AnyResourceType::Membership.as_ref(),
+                                            user_id.clone()
+                                        )),
+                                        ..Default::default()
+                                    })),
                                     ..Default::default()
-                                })),
+                                }),
                                 ..Default::default()
-                            }),
-                            ..Default::default()
-                        }),
+                            },
+                        )),
                     )
                     .await?;
             }
@@ -497,7 +515,7 @@ async fn create_user_if_not_exists<
         transaction.commit().await?;
 
         Ok(match created_user {
-            Resource::User(user) => user,
+            Resource::R4(r4::Resource::User(user)) => user,
             _ => {
                 return Err(OperationOutcomeError::error(
                     IssueType::exception(),

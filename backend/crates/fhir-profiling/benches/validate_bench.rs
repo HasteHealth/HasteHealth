@@ -1,6 +1,7 @@
 use criterion::{Criterion, criterion_group, criterion_main};
 use haste_fhir_client::canonical_resolver::CanonicalResolver;
-use haste_fhir_model::r4::generated::resources::{Observation, Resource, ResourceType};
+use haste_fhir_model::r4::generated::resources::Observation;
+use haste_fhir_model::{AnyResourceType, FHIRRelease, Resource};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_profiling::{FHIRProfileArguments, validate_profile_by_url};
 use std::sync::{
@@ -18,7 +19,7 @@ struct Resolver {
 impl CanonicalResolver for Resolver {
     fn resolve(
         &self,
-        _t: ResourceType,
+        _t: AnyResourceType,
         _u: &str,
     ) -> impl Future<Output = Result<Option<Arc<Resource>>, OperationOutcomeError>> + Send {
         self.calls.fetch_add(1, Ordering::Relaxed);
@@ -58,7 +59,9 @@ fn bench(c: &mut Criterion) {
         env!("CARGO_MANIFEST_DIR"),
         "/../../../artifacts/r4/hl7.fhir.us.core/StructureDefinition-us-core-vital-signs.json"
     );
-    let sd: Resource = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    let sd = FHIRRelease::R4
+        .parse_any_type(&std::fs::read(path).unwrap())
+        .unwrap();
     let resolver = Arc::new(Resolver {
         profile: Arc::new(sd),
         calls: AtomicUsize::new(0),

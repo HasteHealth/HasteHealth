@@ -1,0 +1,41 @@
+{
+  "resourceType" : "Parameters",
+  "parameter" : [{
+      "name" : "issues",
+      "resource" : {
+        "resourceType" : "OperationOutcome",
+        "issue" : [{
+            "extension" : [{
+                "$optional$" : "!tx.fhir.org",
+                "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-message-id",
+                "valueString" : "$$"
+              }],
+            "severity" : "warning",
+            "code" : "invalid",
+            "details" : {
+              "coding" : [{
+                  "system" : "http://hl7.org/fhir/tools/CodeSystem/tx-issue-type",
+                  "code" : "invalid-data"
+                }],
+              "text" : "$external:1:no code$"
+            },
+            "expression" : [
+              "Coding"
+            ]
+          }]
+      }
+    },
+    {
+      "name" : "message",
+      "valueString" : "$external:1:no code$"
+    },
+    {
+      "name" : "result",
+      "valueBoolean" : false
+    },
+    {
+      "name" : "system",
+      "valueUri" : "http://hl7.org/fhir/test/CodeSystem/simple",
+      "$optional$" : true
+    }]
+}

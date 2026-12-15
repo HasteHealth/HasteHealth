@@ -26,20 +26,23 @@ use haste_fhir_generated_ops::generated::{
     HasteHealthImplementationguideInstall as Install,
     HasteHealthImplementationguideUninstall as Uninstall,
 };
-use haste_fhir_model::r4::generated::{
-    resources::{
-        Bundle, BundleEntry, BundleEntryRequest, ImplementationGuide,
-        ImplementationGuideDefinition, ImplementationGuideDefinitionResource,
-        ImplementationGuideDefinitionResourceExampleTypeChoice, ImplementationGuideDependsOn,
-        OperationOutcome, OperationOutcomeIssue, Resource, ResourceType,
+use haste_fhir_model::r4::generated::resources as r4;
+use haste_fhir_model::{AnyResourceType, FHIRRelease, Resource, terminology::IssueType};
+use haste_fhir_model::{
+    Bundle, BundleEntry,
+    r4::generated::{
+        resources::{
+            BundleEntryRequest, ImplementationGuide, ImplementationGuideDefinition,
+            ImplementationGuideDefinitionResource,
+            ImplementationGuideDefinitionResourceExampleTypeChoice, ImplementationGuideDependsOn,
+            OperationOutcome, OperationOutcomeIssue,
+        },
+        types::{
+            Coding, FHIRBoolean, FHIRCanonical, FHIRCode, FHIRId, FHIRInteger, FHIRMarkdown,
+            FHIRString, FHIRUri, Meta, Reference,
+        },
     },
-    terminology::{
-        BoundCode, BundleType, FHIRVersion, HttpVerb, IssueSeverity, IssueType, PublicationStatus,
-    },
-    types::{
-        Coding, FHIRBoolean, FHIRCanonical, FHIRCode, FHIRId, FHIRInteger, FHIRMarkdown,
-        FHIRString, FHIRUri, Meta, Reference,
-    },
+    terminology::{BoundCode, BundleType, FHIRVersion, HttpVerb, IssueSeverity, PublicationStatus},
 };
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_ops::OperationExecutor;
@@ -61,33 +64,33 @@ pub const PACKAGE_TAG_SYSTEM: &str = "https://haste.health/fhir/CodeSystem/fhir-
 /// The conformance resource types installed from a package. HAPI's default
 /// set, without Subscription: an installed Subscription would start sending
 /// notifications.
-const INSTALL_TYPES: [ResourceType; 6] = [
-    ResourceType::StructureDefinition,
-    ResourceType::ValueSet,
-    ResourceType::CodeSystem,
-    ResourceType::SearchParameter,
-    ResourceType::ConceptMap,
-    ResourceType::NamingSystem,
+const INSTALL_TYPES: [AnyResourceType; 6] = [
+    AnyResourceType::StructureDefinition,
+    AnyResourceType::ValueSet,
+    AnyResourceType::CodeSystem,
+    AnyResourceType::SearchParameter,
+    AnyResourceType::ConceptMap,
+    AnyResourceType::NamingSystem,
 ];
 
 /// Example resource types never installed, as they would change what the
 /// server does rather than add data: custom operations, subscriptions,
 /// search parameters, and Haste Health's own administrative types.
-const EXAMPLE_SKIP_TYPES: [ResourceType; 14] = [
-    ResourceType::OperationDefinition,
-    ResourceType::Subscription,
-    ResourceType::SearchParameter,
-    ResourceType::ImplementationGuide,
-    ResourceType::AccessPolicyV2,
-    ResourceType::AccessPolicyV2Assignment,
-    ResourceType::AccessPolicyV3,
-    ResourceType::AccessPolicyV3Assignment,
-    ResourceType::ClientApplication,
-    ResourceType::DeidentificationPolicy,
-    ResourceType::IdentityProvider,
-    ResourceType::Membership,
-    ResourceType::Project,
-    ResourceType::User,
+const EXAMPLE_SKIP_TYPES: [AnyResourceType; 14] = [
+    AnyResourceType::OperationDefinition,
+    AnyResourceType::Subscription,
+    AnyResourceType::SearchParameter,
+    AnyResourceType::ImplementationGuide,
+    AnyResourceType::AccessPolicyV2,
+    AnyResourceType::AccessPolicyV2Assignment,
+    AnyResourceType::AccessPolicyV3,
+    AnyResourceType::AccessPolicyV3Assignment,
+    AnyResourceType::ClientApplication,
+    AnyResourceType::DeidentificationPolicy,
+    AnyResourceType::IdentityProvider,
+    AnyResourceType::Membership,
+    AnyResourceType::Project,
+    AnyResourceType::User,
 ];
 
 /// The most warnings one response lists; the rest are counted.
@@ -213,9 +216,9 @@ fn tag(resource: &mut Resource, manifest: &Manifest) -> Result<(), OperationOutc
     Ok(())
 }
 
-fn entry(method: BoundCode<HttpVerb>, key: &Key, resource: Option<Resource>) -> BundleEntry {
+fn entry(method: BoundCode<HttpVerb>, key: &Key, resource: Option<r4::Resource>) -> BundleEntry {
     BundleEntry {
-        resource: resource.map(Box::new),
+        resource: resource.map(|resource| Box::new(resource.into())),
         request: Some(BundleEntryRequest {
             method,
             url: Box::new(format!("{}/{}", key.0.as_ref(), key.1).into()),
@@ -226,10 +229,11 @@ fn entry(method: BoundCode<HttpVerb>, key: &Key, resource: Option<Resource>) -> 
 }
 
 /// A resource in the project: its type and id.
-type Key = (ResourceType, String);
+type Key = (AnyResourceType, String);
 
-/// The resources a package record lists in `definition.resource`.
-fn record_resources(record: &ImplementationGuide) -> Vec<Key> {
+/// The resources a package record lists in `definition.resource`, each of a
+/// resource type of `release`.
+fn record_resources(release: FHIRRelease, record: &ImplementationGuide) -> Vec<Key> {
     record
         .definition
         .iter()
@@ -237,7 +241,10 @@ fn record_resources(record: &ImplementationGuide) -> Vec<Key> {
         .filter_map(|resource| resource.reference.reference.as_ref()?.value.as_deref())
         .filter_map(|reference| {
             let (resource_type, id) = reference.split_once('/')?;
-            Some((ResourceType::try_from(resource_type).ok()?, id.to_string()))
+            Some((
+                AnyResourceType::parse(release, resource_type).ok()?,
+                id.to_string(),
+            ))
         })
         .collect()
 }
@@ -255,12 +262,12 @@ async fn installed_record<B: Backend>(
         .read_latest(
             tenant,
             project,
-            &ResourceType::ImplementationGuide,
+            &AnyResourceType::ImplementationGuide,
             &ResourceId::new(record_id(name)),
         )
         .await?;
     Ok(match record {
-        Some(Resource::ImplementationGuide(record))
+        Some(Resource::R4(r4::Resource::ImplementationGuide(record)))
             if record.packageId.value.as_deref() == Some(name)
                 && package_tag(record.meta.as_deref()) == Some(name) =>
         {
@@ -790,6 +797,7 @@ struct Write {
 /// install already wrote, or whose type the caller's plan does not allow
 /// (`SearchParameter` on the Free tier) are reported and left out.
 fn package_writes(
+    release: FHIRRelease,
     selected: &mut Selected,
     examples: bool,
     tier: &SubscriptionTier,
@@ -815,11 +823,12 @@ fn package_writes(
     let mut retargeted = HashSet::new();
     let mut withheld = BTreeMap::<String, usize>::new();
     for (file, example) in files {
-        let Some(resource) = parse_file(&file, example, &label, &mut retargeted, report) else {
+        let Some(resource) = parse_file(release, &file, example, &label, &mut retargeted, report)
+        else {
             continue;
         };
         let resource_type = resource.resource_type();
-        if let Resource::ImplementationGuide(guide) = resource {
+        if let Resource::R4(r4::Resource::ImplementationGuide(guide)) = resource {
             own_guide.get_or_insert(guide);
             continue;
         }
@@ -888,6 +897,7 @@ struct FileHead {
 /// versions named). `hl7.fhir.uv.extensions.r4@1.0.0`, which US Core 6
 /// depends on, labels every extension 5.0.0.
 fn parse_file(
+    release: FHIRRelease,
     file: &PackageFile,
     example: bool,
     label: &str,
@@ -908,11 +918,12 @@ fn parse_file(
         }
     };
     // Not a resource (an index, say), or a type from another FHIR version.
-    let resource_type = ResourceType::try_from(head.resource_type?.as_str()).ok()?;
+    let resource_type = AnyResourceType::parse(release, head.resource_type?.as_str()).ok()?;
     let wanted = if example {
         !EXAMPLE_SKIP_TYPES.contains(&resource_type)
     } else {
-        INSTALL_TYPES.contains(&resource_type) || resource_type == ResourceType::ImplementationGuide
+        INSTALL_TYPES.contains(&resource_type)
+            || resource_type == AnyResourceType::ImplementationGuide
     };
     if !wanted {
         return None;
@@ -920,7 +931,7 @@ fn parse_file(
 
     let foreign_version = match &head.fhir_version {
         Some(serde_json::Value::String(version))
-            if resource_type == ResourceType::StructureDefinition
+            if resource_type == AnyResourceType::StructureDefinition
                 && BoundCode::<FHIRVersion>::new(version).is_none() =>
         {
             Some(version.clone())
@@ -928,11 +939,11 @@ fn parse_file(
         _ => None,
     };
     let parsed = match &foreign_version {
-        None => serde_json::from_slice::<Resource>(&file.content),
+        None => release.parse_any_type(&file.content),
         Some(_) => {
             serde_json::from_slice::<serde_json::Value>(&file.content).and_then(|mut value| {
                 value["fhirVersion"] = serde_json::Value::String("4.0.1".to_string());
-                serde_json::from_value::<Resource>(value)
+                release.parse_any_type_value(value)
             })
         }
     };
@@ -943,7 +954,7 @@ fn parse_file(
         }
         // A package's own ImplementationGuide only seeds its record, which
         // is made from package.json when it cannot be read.
-        Err(_) if resource_type == ResourceType::ImplementationGuide => None,
+        Err(_) if resource_type == AnyResourceType::ImplementationGuide => None,
         Err(error) => {
             unreadable(report, &error);
             None
@@ -1120,10 +1131,11 @@ async fn write_examples<B: Backend>(
         )
         .await?;
     for ((owner, label, key), entry) in owners.iter().zip(response.entry.unwrap_or_default()) {
-        let Some(Resource::OperationOutcome(outcome)) = entry
+        let Some(r4::Resource::OperationOutcome(outcome)) = entry
             .response
             .as_ref()
             .and_then(|response| response.outcome.as_deref())
+            .and_then(Resource::as_r4)
         else {
             continue;
         };
@@ -1152,13 +1164,14 @@ async fn write_examples<B: Backend>(
 /// Deletes for what the replaced version of package `name` installed and
 /// this one does not (`written`), limited to what the package still owns.
 fn removals(
+    release: FHIRRelease,
     previous: &ImplementationGuide,
     written: &[(Key, bool)],
     existing: &HashMap<Key, Resource>,
     name: &str,
 ) -> Vec<BundleEntry> {
     let kept = written.iter().map(|(key, _)| key).collect::<HashSet<_>>();
-    record_resources(previous)
+    record_resources(release, previous)
         .into_iter()
         .filter(|key| {
             !kept.contains(key)
@@ -1178,6 +1191,7 @@ async fn install<B: Backend>(
 ) -> Result<Install::Output, OperationOutcomeError> {
     let config = &context.state.config.packages;
     let tier = context.ctx.user.claims.subscription_tier.clone();
+    let release = context.ctx.fhir_version.release();
     let dependencies = input
         .dependencies
         .and_then(|value| value.value)
@@ -1249,7 +1263,16 @@ async fn install<B: Backend>(
     let mut claimed = HashMap::new();
     let planned = selected
         .iter_mut()
-        .map(|selected| package_writes(selected, examples, &tier, &mut claimed, &mut report))
+        .map(|selected| {
+            package_writes(
+                release,
+                selected,
+                examples,
+                &tier,
+                &mut claimed,
+                &mut report,
+            )
+        })
         .collect::<Vec<_>>();
 
     // What is in the project now: every id about to be written, and
@@ -1261,7 +1284,7 @@ async fn install<B: Backend>(
             selected
                 .iter()
                 .filter_map(|selected| selected.previous.as_ref())
-                .flat_map(record_resources),
+                .flat_map(|record| record_resources(release, record)),
         )
         .collect::<Vec<_>>();
     let existing = read_existing(&context, &tenant, &project, keys).await?;
@@ -1289,7 +1312,16 @@ async fn install<B: Backend>(
                 continue;
             }
             tag(&mut write.resource, manifest)?;
-            let put = entry(HttpVerb::put(), &write.key, Some(write.resource));
+            // The transaction that installs is an R4 bundle.
+            let Ok(resource) = write.resource.into_r4() else {
+                report.warn(format!(
+                    "{label}: {}/{} was not installed, as it is not an R4 resource.",
+                    write.key.0.as_ref(),
+                    write.key.1
+                ));
+                continue;
+            };
+            let put = entry(HttpVerb::put(), &write.key, Some(resource));
             if write.example {
                 example_entries.push(put);
                 example_owners.push((installed.len(), label.clone(), write.key.clone()));
@@ -1300,15 +1332,24 @@ async fn install<B: Backend>(
         }
 
         if let Some(previous) = &selected.previous {
-            entries.extend(removals(previous, &written, &existing, &manifest.name));
+            entries.extend(removals(
+                release,
+                previous,
+                &written,
+                &existing,
+                &manifest.name,
+            ));
         }
 
         let record = package_record(manifest, own_guide, &written, &canonicals);
-        let record_key = (ResourceType::ImplementationGuide, record_id(&manifest.name));
+        let record_key = (
+            AnyResourceType::ImplementationGuide,
+            record_id(&manifest.name),
+        );
         entries.push(entry(
             HttpVerb::put(),
             &record_key,
-            Some(Resource::ImplementationGuide(record)),
+            Some(r4::Resource::ImplementationGuide(record)),
         ));
 
         installed.push(Install::OutputPackage {
@@ -1421,7 +1462,7 @@ async fn uninstall<B: Backend>(
         ));
     }
 
-    let keys = record_resources(&record);
+    let keys = record_resources(context.ctx.fhir_version.release(), &record);
     let existing = read_existing(&context, &tenant, &project, keys.clone()).await?;
     let mut entries = keys
         .iter()
@@ -1435,7 +1476,7 @@ async fn uninstall<B: Backend>(
     let deleted = entries.len();
     entries.push(entry(
         HttpVerb::delete(),
-        &(ResourceType::ImplementationGuide, record_id(name)),
+        &(AnyResourceType::ImplementationGuide, record_id(name)),
         None,
     ));
 

@@ -9,22 +9,26 @@ use haste_fhir_client::{
     FHIRClient,
     request::{FHIRCapabilitiesResponse, FHIRRequest, FHIRResponse},
 };
-use haste_fhir_model::r4::{
-    datetime::DateTime,
-    generated::{
-        resources::{
-            CapabilityStatement, CapabilityStatementRest, CapabilityStatementRestInteraction,
-            CapabilityStatementRestResource, CapabilityStatementRestResourceInteraction,
-            CapabilityStatementRestResourceOperation, CapabilityStatementRestResourceSearchParam,
-            CapabilityStatementRestSecurity, OperationDefinition, Resource, ResourceType,
-            SearchParameter, StructureDefinition,
+use haste_fhir_model::r4::generated::resources as r4;
+use haste_fhir_model::{AnyResourceType, Resource, terminology::IssueType};
+use haste_fhir_model::{
+    r4::{
+        datetime::DateTime,
+        generated::{
+            resources::{
+                CapabilityStatement, CapabilityStatementRest, CapabilityStatementRestInteraction,
+                CapabilityStatementRestResource, CapabilityStatementRestResourceInteraction,
+                CapabilityStatementRestResourceOperation,
+                CapabilityStatementRestResourceSearchParam, CapabilityStatementRestSecurity,
+                OperationDefinition, SearchParameter, StructureDefinition,
+            },
+            terminology::ResourceTypes,
+            types::{FHIRBoolean, FHIRCanonical, FHIRCode, FHIRDateTime, FHIRString},
         },
-        terminology::{
-            BoundCode, CapabilityStatementKind, FHIRVersion, IssueType, PublicationStatus,
-            ResourceTypes, RestfulCapabilityMode, SystemRestfulInteraction, TypeRestfulInteraction,
-            VersioningPolicy,
-        },
-        types::{FHIRBoolean, FHIRCanonical, FHIRCode, FHIRDateTime, FHIRString},
+    },
+    terminology::{
+        BoundCode, CapabilityStatementKind, FHIRVersion, PublicationStatus, RestfulCapabilityMode,
+        SystemRestfulInteraction, TypeRestfulInteraction, VersioningPolicy,
     },
 };
 use haste_fhir_operation_error::OperationOutcomeError;
@@ -45,7 +49,7 @@ const CAPABILITIES_TTL: Duration = Duration::from_secs(30);
 // operations, profiles and search parameters, so a single process-wide value
 // would serve one project's to every other tenant (and, through the public
 // metadata route, to unauthenticated callers).
-static CAPABILITIES: LazyLock<Cache<(TenantId, ProjectId), CapabilityStatement>> =
+static CAPABILITIES: LazyLock<Cache<(TenantId, ProjectId), Resource>> =
     LazyLock::new(|| Cache::builder().time_to_live(CAPABILITIES_TTL).build());
 
 /// Build a `CapabilityStatementRestResourceOperation` entry from an `OperationDefinition`.
@@ -191,7 +195,35 @@ fn create_capability_rest_statement(
     })
 }
 
+/// The project's `CapabilityStatement`, of its release. A statement names its
+/// release's own elements, and R4's is the one built so far.
 async fn generate_capabilities<
+    Repo: Repository + Send + Sync + 'static,
+    Search: SearchEngine + Send + Sync + 'static,
+    Client: FHIRClient<Arc<ServerCTX<Client>>, OperationOutcomeError> + 'static,
+>(
+    ctx: Arc<ServerCTX<Client>>,
+    repo: &Repo,
+    search_engine: &Search,
+) -> Result<Resource, OperationOutcomeError> {
+    let release = ctx.fhir_version.release();
+    let statement = Resource::from(r4::Resource::CapabilityStatement(
+        generate_r4_capabilities(ctx, repo, search_engine).await?,
+    ));
+    if statement.release() == release {
+        Ok(statement)
+    } else {
+        Err(OperationOutcomeError::error(
+            IssueType::not_supported(),
+            format!(
+                "The capability statement of FHIR {} is not built yet.",
+                release.name()
+            ),
+        ))
+    }
+}
+
+async fn generate_r4_capabilities<
     Repo: Repository + Send + Sync + 'static,
     Search: SearchEngine + Send + Sync + 'static,
     Client: FHIRClient<Arc<ServerCTX<Client>>, OperationOutcomeError> + 'static,
@@ -211,7 +243,8 @@ async fn generate_capabilities<
             search_engine,
             &ctx.tenant,
             &ctx.project,
-            ResourceType::StructureDefinition,
+            &ctx.fhir_version,
+            AnyResourceType::StructureDefinition,
             &[("derivation", &["constraint"]), ("status", &["active"])],
         ),
         search_all(
@@ -219,7 +252,8 @@ async fn generate_capabilities<
             search_engine,
             &ctx.tenant,
             &ctx.project,
-            ResourceType::SearchParameter,
+            &ctx.fhir_version,
+            AnyResourceType::SearchParameter,
             &[("status", &["active"])],
         ),
     )?;
@@ -227,7 +261,7 @@ async fn generate_capabilities<
     // Constraint profile urls grouped by the resource type they constrain.
     let mut profiles: HashMap<String, Vec<FHIRCanonical>> = HashMap::new();
     for resource in project_sds {
-        if let Resource::StructureDefinition(sd) = resource
+        if let Resource::R4(r4::Resource::StructureDefinition(sd)) = resource
             && let (Some(url), Some(type_)) = (sd.url.value, sd.type_.value)
         {
             profiles.entry(type_).or_default().push(FHIRCanonical {
@@ -243,7 +277,7 @@ async fn generate_capabilities<
         project_sps
             .into_iter()
             .filter_map(|resource| match resource {
-                Resource::SearchParameter(sp)
+                Resource::R4(r4::Resource::SearchParameter(sp))
                     if !sp.url.value.as_ref().is_some_and(|url| known.contains(url)) =>
                 {
                     Some(sp)

@@ -8,12 +8,15 @@ use haste_fhir_client::{
     },
     url::{Parameter, ParsedParameter, ParsedParameters},
 };
-use haste_fhir_model::r4::generated::{
-    resources::{Bundle, CompartmentDefinition, Resource, ResourceType},
-    terminology::{BoundCode, BundleType, CompartmentType, IssueType},
+use haste_fhir_model::r4::generated::resources as r4;
+use haste_fhir_model::{AnyResourceType, FHIRRelease, Resource, terminology::IssueType};
+use haste_fhir_model::{
+    Bundle,
+    r4::generated::resources::CompartmentDefinition,
+    terminology::{BoundCode, BundleType, CompartmentType},
 };
 use haste_fhir_operation_error::OperationOutcomeError;
-use haste_fhir_search::{indexing_conversion, memory::R4_SEARCH_PARAMETERS_INDEX};
+use haste_fhir_search::{indexing_conversion, memory::system_parameters};
 use haste_fhirpath::FPEngine;
 use std::{
     collections::HashMap,
@@ -25,7 +28,7 @@ static COMPARTMENTS: LazyLock<Vec<&'static CompartmentDefinition>> = LazyLock::n
     ARTIFACT_RESOURCES
         .iter()
         .filter_map(|r| match r {
-            Resource::CompartmentDefinition(c) => Some(c),
+            r4::Resource::CompartmentDefinition(c) => Some(c),
             _ => None,
         })
         .collect::<Vec<_>>()
@@ -60,7 +63,7 @@ static PATIENT_COMPARTMENT_PARAMETERS: LazyLock<HashMap<String, Vec<String>>> =
 /// so a resource can be placed without the index.
 static PATIENT_COMPARTMENT_EXPRESSIONS: LazyLock<HashMap<String, Vec<String>>> =
     LazyLock::new(|| {
-        let parameters = R4_SEARCH_PARAMETERS_INDEX.all_parameters();
+        let parameters = system_parameters(FHIRRelease::R4).all_parameters();
         let expressions: HashMap<(&str, &str), &str> = parameters
             .iter()
             .flat_map(|parameter| {
@@ -73,7 +76,7 @@ static PATIENT_COMPARTMENT_EXPRESSIONS: LazyLock<HashMap<String, Vec<String>>> =
                 parameter
                     .base
                     .iter()
-                    .filter_map(move |base| Some(((base.as_str()?, code?), expression?)))
+                    .filter_map(move |base| Some(((*base, code?), expression?)))
             })
             .collect();
 
@@ -93,18 +96,24 @@ static PATIENT_COMPARTMENT_EXPRESSIONS: LazyLock<HashMap<String, Vec<String>>> =
 /// The search parameters that place a `resource_type` in a Patient
 /// compartment; `None` when the type is not a member.
 #[must_use]
-pub fn patient_compartment_parameters(resource_type: &ResourceType) -> Option<&'static [String]> {
+pub fn patient_compartment_parameters(
+    resource_type: &AnyResourceType,
+) -> Option<&'static [String]> {
     PATIENT_COMPARTMENT_PARAMETERS
         .get(resource_type.as_ref())
         .map(Vec::as_slice)
 }
 
-/// Whether `resource` is in `patient_id`'s compartment: the Patient itself, or
+/// Whether `resource`, of `release`, is in `patient_id`'s compartment: the Patient itself, or
 /// a resource one of its compartment parameters, evaluated as indexing does,
 /// points at `Patient/{patient_id}`.
-pub async fn in_patient_compartment(resource: &Resource, patient_id: &str) -> bool {
+pub async fn in_patient_compartment(
+    release: FHIRRelease,
+    resource: &Resource,
+    patient_id: &str,
+) -> bool {
     let resource_type = resource.resource_type();
-    if resource_type == ResourceType::Patient && resource.id().as_deref() == Some(patient_id) {
+    if resource_type == AnyResourceType::Patient && resource.id().as_deref() == Some(patient_id) {
         return true;
     }
 
@@ -116,7 +125,7 @@ pub async fn in_patient_compartment(resource: &Resource, patient_id: &str) -> bo
             Ok(values) => {
                 let references_patient = values
                     .iter()
-                    .flat_map(indexing_conversion::index_reference_values)
+                    .flat_map(|value| indexing_conversion::index_reference_values(release, value))
                     .any(|r| r.resource_type() == Some("Patient") && r.id() == Some(patient_id));
                 if references_patient {
                     return true;
@@ -133,13 +142,13 @@ pub async fn in_patient_compartment(resource: &Resource, patient_id: &str) -> bo
 
 fn compartment_type_to_resource_type(
     compartment_type: &BoundCode<CompartmentType>,
-) -> Option<ResourceType> {
+) -> Option<AnyResourceType> {
     match compartment_type {
-        c if c == &CompartmentType::device() => Some(ResourceType::Device),
-        c if c == &CompartmentType::encounter() => Some(ResourceType::Encounter),
-        c if c == &CompartmentType::patient() => Some(ResourceType::Patient),
-        c if c == &CompartmentType::practitioner() => Some(ResourceType::Practitioner),
-        c if c == &CompartmentType::related_person() => Some(ResourceType::RelatedPerson),
+        c if c == &CompartmentType::device() => Some(AnyResourceType::Device),
+        c if c == &CompartmentType::encounter() => Some(AnyResourceType::Encounter),
+        c if c == &CompartmentType::patient() => Some(AnyResourceType::Patient),
+        c if c == &CompartmentType::practitioner() => Some(AnyResourceType::Practitioner),
+        c if c == &CompartmentType::related_person() => Some(AnyResourceType::RelatedPerson),
         _ => None,
     }
 }

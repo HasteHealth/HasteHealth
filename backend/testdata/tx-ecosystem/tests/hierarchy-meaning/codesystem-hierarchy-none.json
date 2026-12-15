@@ -1,0 +1,23 @@
+{
+  "resourceType" : "CodeSystem",
+  "id" : "hierarchy-none",
+  "url" : "http://hl7.org/fhir/test/CodeSystem/hierarchy-none",
+  "version" : "1.0.0",
+  "name" : "TestCodeSystemHierarchyNone",
+  "title" : "Test Code System: hierarchyMeaning (not stated)",
+  "status" : "active",
+  "experimental" : false,
+  "date" : "2026-12-04",
+  "publisher" : "FHIR Project",
+  "description" : "A code with a code nested in it, in a code system whose hierarchyMeaning is not stated",
+  "caseSensitive" : true,
+  "content" : "complete",
+  "concept" : [{
+    "code" : "parent",
+    "display" : "Parent",
+    "concept" : [{
+      "code" : "child",
+      "display" : "Child"
+    }]
+  }]
+}

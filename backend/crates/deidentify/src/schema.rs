@@ -1,9 +1,9 @@
 //! The element tree of every resource and datatype, read once from their
 //! `StructureDefinition`s. Policies are checked and compiled against it.
 
-use haste_fhir_model::r4::generated::{
-    resources::StructureDefinition,
+use haste_fhir_model::{
     terminology::{StructureDefinitionKind, TypeDerivationRule},
+    views::StructureDefinitionView,
 };
 use std::{collections::HashMap, sync::Arc};
 
@@ -106,7 +106,9 @@ impl Schema {
     /// Reads the resources and datatypes among `definitions`. Profiles are
     /// skipped: they constrain a type and add no element to it.
     #[must_use]
-    pub fn new<'a>(definitions: impl IntoIterator<Item = &'a StructureDefinition>) -> Self {
+    pub fn new<'a, Definition: StructureDefinitionView + 'a>(
+        definitions: impl IntoIterator<Item = &'a Definition>,
+    ) -> Self {
         definitions
             .into_iter()
             .fold(Self::default(), |mut schema, definition| {
@@ -115,30 +117,28 @@ impl Schema {
             })
     }
 
-    fn add(&mut self, definition: &StructureDefinition) {
-        let kind = match &definition.kind {
+    fn add(&mut self, definition: &dyn StructureDefinitionView) {
+        let kind = match definition.kind() {
             kind if *kind == StructureDefinitionKind::primitive_type() => TypeKind::Primitive,
             kind if *kind == StructureDefinitionKind::complex_type() => TypeKind::Complex,
             kind if *kind == StructureDefinitionKind::resource() => TypeKind::Resource,
             _ => return,
         };
-        if definition.derivation == Some(TypeDerivationRule::constraint()) {
+        if definition.derivation() == Some(&TypeDerivationRule::constraint()) {
             return;
         }
-        let Some(name) = definition.type_.value.as_deref().map(Arc::<str>::from) else {
+        let Some(name) = definition.type_().map(Arc::<str>::from) else {
             return;
         };
         let base = definition
-            .baseDefinition
-            .as_ref()
-            .and_then(|b| b.value.as_deref())
+            .base_definition()
             .and_then(|url| url.rsplit('/').next())
             .map(Arc::from);
         self.types.insert(
             name.clone(),
             TypeInfo {
                 kind,
-                is_abstract: definition.abstract_.value == Some(true),
+                is_abstract: definition.is_abstract() == Some(true),
                 base,
             },
         );
@@ -147,22 +147,17 @@ impl Schema {
         }
         self.children.entry(name).or_default();
 
-        for element in definition.snapshot.iter().flat_map(|s| &s.element) {
-            let Some((parent, name)) = element
-                .path
-                .value
-                .as_deref()
-                .and_then(|path| path.rsplit_once('.'))
-            else {
+        for element in definition.snapshot().unwrap_or_default() {
+            let Some((parent, name)) = element.path().and_then(|path| path.rsplit_once('.')) else {
                 continue;
             };
             let stem = name.strip_suffix("[x]");
             let path = Arc::<str>::from(format!("{parent}.{}", stem.unwrap_or(name)));
             let types: Vec<Arc<str>> = element
-                .type_
+                .types()
                 .iter()
                 .flatten()
-                .filter_map(|t| t.code.value.as_deref())
+                .filter_map(|t| t.code)
                 .map(Arc::from)
                 .collect();
             self.children
@@ -174,11 +169,9 @@ impl Schema {
                     choice: stem.is_some(),
                     types,
                     content: element
-                        .contentReference
-                        .as_ref()
-                        .and_then(|r| r.value.as_deref())
+                        .content_reference()
                         .map(|r| Arc::from(r.trim_start_matches('#'))),
-                    required: element.min.as_ref().and_then(|m| m.value).unwrap_or(0) > 0,
+                    required: element.min().unwrap_or(0) > 0,
                 });
         }
     }

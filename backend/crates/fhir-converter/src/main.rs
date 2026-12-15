@@ -1,10 +1,10 @@
+use haste_fhir_model::FHIRRelease;
 use std::{collections::HashMap, io::Read};
 
 use clap::{Arg, Command};
 use haste_fhir_converter::{
     Input, Output, OutputFormat, convert_input, create_environment, transform,
 };
-use haste_fhir_model::r4::generated::resources::Resource;
 use minijinja::Value;
 
 #[derive(Clone, Copy, Debug)]
@@ -23,13 +23,24 @@ fn parse_input_type(value: &str) -> Result<InputType, String> {
     }
 }
 
-fn parse_output_type(value: &str) -> Result<OutputFormat, String> {
-    match value.to_ascii_lowercase().as_str() {
-        "hl7v2" => Ok(OutputFormat::HL7V2),
-        "fhir" => Ok(OutputFormat::FHIR),
-        "json" => Ok(OutputFormat::JSON),
-        _ => Err("invalid output type; expected one of: hl7v2, fhir, json".to_string()),
-    }
+fn parse_output_type(value: &str) -> Result<InputType, String> {
+    parse_input_type(value)
+        .map_err(|_| "invalid output type; expected one of: hl7v2, fhir, json".to_string())
+}
+
+/// The release a FHIR input or output is read as, by its name: `r4`.
+fn parse_release(value: &str) -> Result<FHIRRelease, String> {
+    FHIRRelease::ALL
+        .iter()
+        .copied()
+        .find(|release| release.name() == value.to_ascii_lowercase())
+        .ok_or_else(|| {
+            let names: Vec<&str> = FHIRRelease::ALL.iter().map(|r| r.name()).collect();
+            format!(
+                "invalid FHIR release; expected one of: {}",
+                names.join(", ")
+            )
+        })
 }
 
 fn read_stdin() -> Result<String, std::io::Error> {
@@ -38,10 +49,15 @@ fn read_stdin() -> Result<String, std::io::Error> {
     Ok(input)
 }
 
-fn parse_input_value(input_type: InputType, raw_input: String) -> Result<Input, String> {
+fn parse_input_value(
+    input_type: InputType,
+    release: FHIRRelease,
+    raw_input: String,
+) -> Result<Input, String> {
     match input_type {
         InputType::HL7V2 => Ok(Input::HL7V2(raw_input)),
-        InputType::Fhir => serde_json::from_str::<Resource>(&raw_input)
+        InputType::Fhir => release
+            .parse_any_type(raw_input.as_bytes())
             .map(Box::new)
             .map(Input::FHIR)
             .map_err(|e| format!("failed to parse FHIR input: {e}")),
@@ -51,8 +67,9 @@ fn parse_input_value(input_type: InputType, raw_input: String) -> Result<Input, 
     }
 }
 
-fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let command = Command::new("haste-fhir-converter")
+/// The program's arguments.
+fn arguments() -> Command {
+    Command::new("haste-fhir-converter")
         .about("Transforms template input from one format to another")
         .arg(
             Arg::new("template")
@@ -86,13 +103,24 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 .help("Output type: hl7v2, fhir, json"),
         )
         .arg(
+            Arg::new("fhir-release")
+                .long("fhir-release")
+                .value_name("RELEASE")
+                .default_value(FHIRRelease::ALL[0].name())
+                .value_parser(parse_release)
+                .help("FHIR release a fhir input or output is read as"),
+        )
+        .arg(
             Arg::new("input")
                 .long("input")
                 .short('i')
                 .value_name("INPUT")
                 .help("Raw input content. If omitted, stdin is used"),
         )
-        .get_matches();
+}
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let command = arguments().get_matches();
 
     let main_template_id = command
         .get_one::<String>("template")
@@ -106,16 +134,25 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .get_one::<InputType>("input-type")
         .expect("input-type is required");
 
-    let output_type = command
-        .get_one::<OutputFormat>("output-type")
-        .expect("output-type is required");
+    let release = *command
+        .get_one::<FHIRRelease>("fhir-release")
+        .expect("fhir-release has a default");
+
+    let output_type = match command
+        .get_one::<InputType>("output-type")
+        .expect("output-type is required")
+    {
+        InputType::HL7V2 => OutputFormat::HL7V2,
+        InputType::Fhir => OutputFormat::FHIR(release),
+        InputType::Json => OutputFormat::JSON,
+    };
 
     let raw_input = match command.get_one::<String>("input") {
         Some(input) => input.clone(),
         None => read_stdin()?,
     };
 
-    let input = parse_input_value(*input_type, raw_input)?;
+    let input = parse_input_value(*input_type, release, raw_input)?;
     let converted_input = convert_input(input).map_err(|e| e.to_string())?;
 
     let mut context = HashMap::<&str, Value>::new();
@@ -138,7 +175,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .get_template(main_template_id)
         .map_err(|e| e.to_string())?;
 
-    let output = transform(&template, context, output_type).map_err(|e| e.to_string())?;
+    let output = transform(&template, context, &output_type).map_err(|e| e.to_string())?;
 
     match output {
         Output::FHIR(resource) => {

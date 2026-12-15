@@ -94,8 +94,8 @@ fn expand_struct(input: &DeriveInput, data: &syn::DataStruct) -> TokenStream {
 
     quote! {
         impl haste_reflect::MetaValue for #name {
-            fn fields(&self) -> Vec<&'static str> {
-                vec![#(#all_fields),*]
+            fn fields(&self) -> &'static [&'static str] {
+                &[#(#all_fields),*]
             }
 
             fn get_field<'a>(&'a self, field: &str) -> Option<&'a dyn MetaValue> {
@@ -136,6 +136,10 @@ fn expand_struct(input: &DeriveInput, data: &syn::DataStruct) -> TokenStream {
                 vec![self]
             }
 
+            fn flatten_into<'a>(&'a self, out: &mut Vec<&'a dyn MetaValue>) {
+                out.push(self);
+            }
+
             fn is_many(&self) -> bool {
                 false
             }
@@ -169,11 +173,12 @@ fn expand_enum(input: &DeriveInput, data: &syn::DataEnum) -> TokenStream {
     let variants_clear = delegate(data, quote! { clear() });
     let variants_retain = delegate(data, quote! { retain(keep) });
     let variants_flatten = delegate(data, quote! { flatten() });
+    let variants_flatten_into = delegate(data, quote! { flatten_into(out) });
     let variants_fhir_type = delegate(data, quote! { fhir_type() });
 
     quote! {
         impl haste_reflect::MetaValue for #enum_name {
-            fn fields(&self) -> Vec<&'static str> {
+            fn fields(&self) -> &'static [&'static str] {
                 match self {
                     #(#variants_fields),*
                 }
@@ -236,6 +241,12 @@ fn expand_enum(input: &DeriveInput, data: &syn::DataEnum) -> TokenStream {
             fn flatten(&self) -> Vec<&dyn MetaValue> {
                 match self {
                     #(#variants_flatten),*
+                }
+            }
+
+            fn flatten_into<'a>(&'a self, out: &mut Vec<&'a dyn MetaValue>) {
+                match self {
+                    #(#variants_flatten_into),*
                 }
             }
 

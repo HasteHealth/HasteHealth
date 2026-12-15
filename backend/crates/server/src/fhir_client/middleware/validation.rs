@@ -4,7 +4,8 @@ use crate::fhir_client::{
     resolver::ServerCTXResolver,
 };
 use haste_fhir_client::request::{FHIRRequest, UpdateRequest};
-use haste_fhir_model::r4::generated::{resources::Resource, terminology::IssueType, types::Meta};
+use haste_fhir_model::r4::generated::types::Meta;
+use haste_fhir_model::{Resource, terminology::IssueType};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_profiling::FHIRProfileArguments;
 use haste_reflect::MetaValue;
@@ -98,7 +99,7 @@ impl<B: Backend> Middleware<B> for Validation {
 
                     if !validation_operation_outcome.issue.is_empty() {
                         return Err(OperationOutcomeError::unprocessable(
-                            validation_operation_outcome,
+                            validation_operation_outcome.issue,
                         ));
                     }
                 }

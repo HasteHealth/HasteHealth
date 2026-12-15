@@ -17,10 +17,8 @@ use haste_fhir_client::{
         Operation,
     },
 };
-use haste_fhir_model::r4::generated::{
-    resources::{Parameters, ResourceType},
-    terminology::IssueType,
-};
+use haste_fhir_model::Parameters;
+use haste_fhir_model::{AnyResourceType, terminology::IssueType};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_search::SearchEngine;
 use haste_fhir_terminology::FHIRTerminology;
@@ -90,7 +88,8 @@ impl TryFrom<StoredInvocation> for InvocationRequest {
 
     fn try_from(stored: StoredInvocation) -> Result<Self, Self::Error> {
         let resource_type = |name: Option<String>| {
-            ResourceType::try_from(name.unwrap_or_default()).map_err(|_| {
+            // A job is stored for any project, so its type is of any release.
+            AnyResourceType::parse_any_release(&name.unwrap_or_default()).map_err(|_| {
                 OperationOutcomeError::error(
                     IssueType::invalid(),
                     "The stored invocation names an unknown resource type.".to_string(),
@@ -228,7 +227,15 @@ impl<
     fn run<'a>(&'a self, context: &'a JobContext) -> HandlerFuture<'a, JobOutput> {
         Box::pin(async move {
             let job = &context.job;
-            let stored: StoredInvocation = serde_json::from_value(job.parameters.0.clone())
+            // The submitter's verified claims, so the operation runs with
+            // their scopes and access policies. No token: it was checked at
+            // kick-off, and nothing downstream reads it.
+            let claims = job.claims.0.clone();
+            // Its parameters are of the release of the project it runs in.
+            let stored: StoredInvocation = claims
+                .fhir_version
+                .release()
+                .parse_value_as(job.parameters.0.clone())
                 .map_err(|e| {
                     OperationOutcomeError::fatal(
                         IssueType::exception(),
@@ -237,10 +244,6 @@ impl<
                 })?;
             let request = InvocationRequest::try_from(stored)?;
 
-            // The submitter's verified claims, so the operation runs with
-            // their scopes and access policies. No token: it was checked at
-            // kick-off, and nothing downstream reads it.
-            let claims = job.claims.0.clone();
             let ctx = Arc::new(
                 ServerCTX::new(
                     job.tenant.clone(),

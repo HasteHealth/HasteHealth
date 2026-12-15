@@ -12,7 +12,7 @@ use std::collections::HashMap;
 use std::fmt::Write as _;
 use std::sync::Arc;
 
-use haste_fhir_model::r4::generated::terminology::IssueType;
+use haste_fhir_model::{FHIRRelease, terminology::IssueType};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhirpath::FPEngine;
 use haste_repository::types::FHIRMethod;
@@ -79,7 +79,9 @@ pub async fn index_resources<Resolver: SearchParameterResolve + 'static>(
     let (resources, superseded) = dedupe_keep_last(resources);
 
     // Resolve once per (tenant, project, type): a cold cache hits the database.
-    let parameter_sets = resolve_parameter_sets(parameter_resolver.as_ref(), &resources).await?;
+    let release = schema_registry.release;
+    let parameter_sets =
+        resolve_parameter_sets(parameter_resolver.as_ref(), release, &resources).await?;
 
     let (converted, mut failed) = convert_batch(
         fp_engine,
@@ -212,6 +214,7 @@ struct ParameterSet {
 /// skipped.
 async fn resolve_parameter_sets<Resolver: SearchParameterResolve>(
     resolver: &Resolver,
+    release: FHIRRelease,
     resources: &[IndexResource],
 ) -> Result<HashMap<GroupKey, Arc<ParameterSet>>, OperationOutcomeError> {
     let mut sets = HashMap::new();
@@ -223,9 +226,14 @@ async fn resolve_parameter_sets<Resolver: SearchParameterResolve>(
         }
 
         let parameters = resolver
-            .by_resource_type(&resource.tenant, &resource.project, &resource.resource_type)
+            .by_resource_type(
+                release,
+                &resource.tenant,
+                &resource.project,
+                &resource.resource_type,
+            )
             .await?;
-        let set = parameter_set(resource, parameters)?;
+        let set = parameter_set(release, resource, parameters)?;
         sets.insert(group, Arc::new(set));
     }
 
@@ -235,6 +243,7 @@ async fn resolve_parameter_sets<Resolver: SearchParameterResolve>(
 /// Fails if two parameters share an identity, since each would answer the
 /// other's searches.
 fn parameter_set(
+    release: FHIRRelease,
     resource: &IndexResource,
     parameters: Vec<ResolvedParameter>,
 ) -> Result<ParameterSet, OperationOutcomeError> {
@@ -273,7 +282,7 @@ fn parameter_set(
             // kept for the life of the process.
             match p.level {
                 ParameterLevel::System => {
-                    expression_branches::for_system_parameter(expression, resource_type)
+                    expression_branches::for_system_parameter(release, expression, resource_type)
                 }
                 ParameterLevel::Project => Some(Arc::from(expression.as_str())),
             }
@@ -394,6 +403,9 @@ async fn convert_write(
 ) -> Result<ConvertedWrite, OperationOutcomeError> {
     let index = resource_to_search_index(
         fp_engine.clone(),
+        // A reference in the resource names a type of the release the
+        // registry's tables are of.
+        schema_registry.release,
         &set.parameters,
         &set.expressions,
         &resource.resource,
@@ -883,7 +895,7 @@ async fn insert_shared_table(
 ) -> Result<(), OperationOutcomeError> {
     debug_assert_eq!(values.len(), shared_value_columns(table).len());
 
-    let sql = dynamic_insert_sql(&shared_table_name(&registry.version, table), table);
+    let sql = dynamic_insert_sql(&shared_table_name(registry.release, table), table);
     let query = sqlx::query(AssertSqlSafe(sql))
         .bind(keys.res_key.as_slice())
         .bind(keys.param_identity.as_slice());
@@ -1102,7 +1114,7 @@ async fn delete_anchors(
              AND sr.resource_type = k.resource_type AND sr.resource_id = k.resource_id \
              AND sr.sequence <= k.sequence \
          RETURNING sr.res_key, sr.resource_type",
-        anchor = resource_table_name(&schema_registry.version),
+        anchor = resource_table_name(schema_registry.release),
     );
 
     let rows = sqlx::query(AssertSqlSafe(sql))
@@ -1226,7 +1238,7 @@ async fn clear_rows(
 
     let all: Vec<i64> = stale.iter().map(|(res_key, _)| *res_key).collect();
     for table in SHARED_TABLES {
-        let name = shared_table_name(&schema_registry.version, table);
+        let name = shared_table_name(schema_registry.release, table);
         delete_by_res_key(&mut *conn, &name, &all).await?;
     }
 
@@ -1350,7 +1362,6 @@ async fn insert_type_rows(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use haste_repository::types::SupportedFHIRVersions;
 
     /// The columns of `INSERT INTO <table> (...)`.
     fn inserted_columns(sql: &str) -> Vec<String> {
@@ -1377,7 +1388,7 @@ mod tests {
     #[test]
     fn every_shared_insert_matches_its_table_definition() {
         for table in SHARED_TABLES {
-            let name = shared_table_name(&SupportedFHIRVersions::R4, table);
+            let name = shared_table_name(FHIRRelease::R4, table);
             let expected: Vec<String> = SHARED_KEY_COLUMNS
                 .iter()
                 .map(|column| (*column).to_string())
@@ -1396,7 +1407,7 @@ mod tests {
             );
             assert_eq!(
                 declared_columns(&crate::pg_search::migration::shared_table_sql_for_test(
-                    SupportedFHIRVersions::R4,
+                    FHIRRelease::R4,
                     table,
                 )),
                 expected,

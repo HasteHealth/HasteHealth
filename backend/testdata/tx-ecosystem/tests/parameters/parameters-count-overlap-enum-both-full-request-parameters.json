@@ -1,0 +1,16 @@
+{
+  "resourceType" : "Parameters",
+  "parameter" : [{
+    "name" : "url",
+    "valueUri" : "http://hl7.org/fhir/test/ValueSet/parameters-count-overlap-enum"
+  },{
+    "name" : "excludeNested",
+    "valueBoolean" : true
+  },{
+    "name" : "activeOnly",
+    "valueBoolean" : true
+  },{
+    "name" : "excludeNotForUI",
+    "valueBoolean" : true
+  }]
+}

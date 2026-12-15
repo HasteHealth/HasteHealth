@@ -10,11 +10,12 @@ use axum::{
 };
 use axum_extra::{extract::Cached, routing::TypedPath};
 use haste_fhir_client::FHIRClient;
-use haste_fhir_model::r4::generated::resources::{Resource, ResourceType};
+use haste_fhir_model::AnyResourceType;
+use haste_fhir_model::r4::generated::resources as r4;
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_search::SearchEngine;
 use haste_fhir_terminology::FHIRTerminology;
-use haste_jwt::ProjectId;
+use haste_jwt::{ProjectId, SupportedFHIRVersions};
 use haste_repository::Repository;
 use std::sync::Arc;
 
@@ -37,10 +38,11 @@ pub async fn project_get<
             Arc::new(ServerCTX::system(
                 tenant.clone(),
                 ProjectId::System,
+                SupportedFHIRVersions::SYSTEM_PROJECT,
                 state.fhir_client.clone(),
                 state.rate_limit.clone(),
             )),
-            ResourceType::Project,
+            AnyResourceType::Project,
             (vec![] as Vec<(String, Vec<String>)>).into(),
         )
         .await?
@@ -48,8 +50,8 @@ pub async fn project_get<
         .unwrap_or(vec![])
         .into_iter()
         .filter_map(|e| e.resource)
-        .filter_map(|r| match *r {
-            Resource::Project(project) => Some(project),
+        .filter_map(|r| match r.into_r4() {
+            Ok(r4::Resource::Project(project)) => Some(project),
             _ => None,
         })
         .collect::<Vec<_>>();

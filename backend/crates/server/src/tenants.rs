@@ -1,19 +1,25 @@
 use crate::{
     auth_n::{invitations::set_resource_email_verified, oidc::utilities::set_user_password},
-    fhir_client::ServerCTX,
+    fhir_client::{ServerCTX, fhir_version_code},
     services::ServerState,
     ui::components::TenantName,
 };
 use haste_fhir_client::FHIRClient;
-use haste_fhir_model::r4::generated::{
-    resources::{Project, Resource, ResourceType, User},
-    terminology::{IssueType, SupportedFhirVersion, UserRole},
-    types::FHIRString,
+use haste_fhir_model::r4::generated::resources as r4;
+use haste_fhir_model::{AnyResourceType, Resource, terminology::IssueType};
+use haste_fhir_model::{
+    r4::generated::{
+        resources::{Project, User},
+        types::FHIRString,
+    },
+    terminology::UserRole,
 };
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_search::SearchEngine;
 use haste_fhir_terminology::FHIRTerminology;
-use haste_jwt::{ProjectId, TenantId, claims::SubscriptionTier, random_hostname_id};
+use haste_jwt::{
+    ProjectId, SupportedFHIRVersions, TenantId, claims::SubscriptionTier, random_hostname_id,
+};
 use haste_repository::{
     Repository,
     admin::TenantModelAdmin,
@@ -44,17 +50,22 @@ pub async fn create_user<
     let ctx = Arc::new(ServerCTX::system(
         tenant.clone(),
         ProjectId::System,
+        SupportedFHIRVersions::SYSTEM_PROJECT,
         services.fhir_client.clone(),
         services.rate_limit.clone(),
     ));
 
     let user = services
         .fhir_client
-        .create(ctx, ResourceType::User, Resource::User(user_resource))
+        .create(
+            ctx,
+            AnyResourceType::User,
+            Resource::R4(r4::Resource::User(user_resource)),
+        )
         .await?;
 
     let user = match user {
-        Resource::User(user) => user,
+        Resource::R4(r4::Resource::User(user)) => user,
         _ => panic!("Created resource is not a User"),
     };
 
@@ -256,19 +267,20 @@ pub async fn create_tenant<
             Arc::new(ServerCTX::system(
                 new_tenant.id.clone(),
                 ProjectId::System,
+                SupportedFHIRVersions::SYSTEM_PROJECT,
                 services.fhir_client.clone(),
                 services.rate_limit.clone(),
             )),
-            ResourceType::Project,
-            Resource::Project(Project {
+            AnyResourceType::Project,
+            Resource::R4(r4::Resource::Project(Project {
                 id: Some(ProjectId::System.to_string()),
                 name: Box::new(FHIRString {
                     value: Some(ProjectId::System.to_string()),
                     ..Default::default()
                 }),
-                fhirVersion: SupportedFhirVersion::r4(),
+                fhirVersion: fhir_version_code(&SupportedFHIRVersions::SYSTEM_PROJECT),
                 ..Default::default()
-            }),
+            })),
         )
         .await?;
 

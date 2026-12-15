@@ -8,7 +8,7 @@ use crate::fhir_client::{
     utilities::request_to_resource_type,
 };
 use haste_fhir_client::request::FHIRRequest;
-use haste_fhir_model::r4::generated::terminology::IssueType;
+use haste_fhir_model::terminology::IssueType;
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_jwt::claims::SubscriptionTier;
 use std::sync::Arc;

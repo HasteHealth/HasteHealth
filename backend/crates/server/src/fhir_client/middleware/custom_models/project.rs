@@ -7,9 +7,11 @@ use haste_fhir_client::request::{
     DeleteRequest, FHIRRequest, FHIRUpdateInstanceRequest, HistoryRequest, SearchRequest,
     UpdateRequest,
 };
-use haste_fhir_model::r4::generated::{
-    resources::{Project, Resource, ResourceType},
-    terminology::{IssueType, SupportedFhirVersion},
+use haste_fhir_model::r4::generated::resources as r4;
+use haste_fhir_model::{AnyResourceType, Resource, terminology::IssueType};
+use haste_fhir_model::{
+    r4::generated::resources::Project,
+    terminology::{BoundCode, SupportedFhirVersion},
 };
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_jwt::{AuthorKind, ProjectId};
@@ -21,6 +23,15 @@ use haste_repository::{
     },
 };
 use std::sync::Arc;
+
+/// The `Project.fhirVersion` code of `version`.
+pub(crate) fn fhir_version_code(
+    version: &SupportedFHIRVersions,
+) -> BoundCode<SupportedFhirVersion> {
+    match version {
+        SupportedFHIRVersions::R4 => SupportedFhirVersion::r4(),
+    }
+}
 
 /// The FHIR version a `Project` resource names, which the server must support.
 fn fhir_version(project: &Project) -> Result<SupportedFHIRVersions, OperationOutcomeError> {
@@ -55,7 +66,7 @@ impl<B: Backend> Middleware<B> for ProjectSync {
     ) -> Output<'a> {
         // Skip if not a project resource.
         if request_to_resource_type(&request)
-            .is_some_and(|resource_type| *resource_type != ResourceType::Project)
+            .is_some_and(|resource_type| *resource_type != AnyResourceType::Project)
         {
             return next.run(state, ctx, request);
         }
@@ -63,7 +74,8 @@ impl<B: Backend> Middleware<B> for ProjectSync {
         Box::pin(async move {
             match &request {
                 FHIRRequest::Create(create_request) => {
-                    let Resource::Project(project) = &create_request.resource else {
+                    let Resource::R4(r4::Resource::Project(project)) = &create_request.resource
+                    else {
                         return Err(invalid_project());
                     };
                     let fhir_version = fhir_version(project)?;
@@ -90,22 +102,21 @@ impl<B: Backend> Middleware<B> for ProjectSync {
                     let id = id.as_ref().to_string();
                     let update =
                         FHIRRequest::Update(UpdateRequest::Instance(FHIRUpdateInstanceRequest {
-                            resource_type: ResourceType::Project,
+                            resource_type: AnyResourceType::Project,
                             id: id.clone(),
-                            resource: Resource::Project(Project {
+                            resource: Resource::R4(r4::Resource::Project(Project {
                                 id: Some(id),
                                 name,
-                                fhirVersion: match project_model.fhir_version {
-                                    SupportedFHIRVersions::R4 => SupportedFhirVersion::r4(),
-                                },
+                                fhirVersion: fhir_version_code(&project_model.fhir_version),
                                 ..Default::default()
-                            }),
+                            })),
                         }));
                     next.run(state, ctx, update).await
                 }
 
                 FHIRRequest::Update(UpdateRequest::Instance(update_request)) => {
-                    let Resource::Project(project) = &update_request.resource else {
+                    let Resource::R4(r4::Resource::Project(project)) = &update_request.resource
+                    else {
                         return Err(invalid_project());
                     };
                     let fhir_version = fhir_version(project)?;

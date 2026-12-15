@@ -1,0 +1,49 @@
+{
+  "resourceType" : "Parameters",
+  "parameter" : [{
+    "$optional$" : true,
+    "name" : "code",
+    "valueCode" : "d"
+  },{
+    "$optional$" : true,
+    "name" : "display",
+    "valueString" : "Delta"
+  },{
+    "name" : "issues",
+    "resource" : {
+      "resourceType" : "OperationOutcome",
+      "issue" : [{
+        "$optional-properties$" : ["location"],
+        "severity" : "error",
+        "code" : "code-invalid",
+        "details" : {
+          "text" : "$external:1:http://hl7.org/fhir/test/ValueSet/stored-expansion|1.0.0$",
+          "coding" : [{
+            "system" : "http://hl7.org/fhir/tools/CodeSystem/tx-issue-type",
+            "code" : "not-in-vs"
+          }]
+        },
+        "expression" : ["code"],
+        "extension" : [{
+          "$optional$" : "!tx.fhir.org",
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-message-id",
+          "valueString" : "None_of_the_provided_codes_are_in_the_value_set_one"
+        }]
+      }]
+    }
+  },{
+    "name" : "message",
+    "valueString" : "$external:2:http://hl7.org/fhir/test/ValueSet/stored-expansion|1.0.0$"
+  },{
+    "name" : "result",
+    "valueBoolean" : false
+  },{
+    "$optional$" : true,
+    "name" : "system",
+    "valueUri" : "http://hl7.org/fhir/test/CodeSystem/stored-expansion"
+  },{
+    "name" : "version",
+    "valueString" : "1.0.0",
+    "$optional$" : "warning:version"
+  }]
+}

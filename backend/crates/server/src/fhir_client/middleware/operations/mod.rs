@@ -6,10 +6,9 @@ use haste_fhir_client::request::{
     FHIRInvokeInstanceResponse, FHIRInvokeSystemResponse, FHIRInvokeTypeResponse, FHIRRequest,
     FHIRResponse, InvocationRequest, InvokeResponse,
 };
-use haste_fhir_model::r4::generated::{
-    resources::{OperationDefinition, Resource, ResourceType},
-    terminology::IssueType,
-};
+use haste_fhir_model::r4::generated::resources as r4;
+use haste_fhir_model::r4::generated::resources::OperationDefinition;
+use haste_fhir_model::{AnyResourceType, Resource, terminology::IssueType};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_ops::{OperationInvocation, defines};
 use haste_operation_executor::{
@@ -102,7 +101,7 @@ async fn find_custom_operation<B: Backend>(
         .client
         .search_type(
             ctx.clone(),
-            ResourceType::OperationDefinition,
+            AnyResourceType::OperationDefinition,
             vec![
                 ("code".to_string(), vec![code.to_string()]),
                 (level.to_string(), vec!["true".to_string()]),
@@ -116,10 +115,12 @@ async fn find_custom_operation<B: Backend>(
         .as_deref()
         .unwrap_or_default()
         .iter()
-        .filter_map(|entry| match entry.resource.as_deref() {
-            Some(Resource::OperationDefinition(definition)) => Some(definition),
-            _ => None,
-        })
+        .filter_map(
+            |entry| match entry.resource.as_deref().and_then(Resource::as_r4) {
+                Some(r4::Resource::OperationDefinition(definition)) => Some(definition),
+                _ => None,
+            },
+        )
         .find(|definition| defines(definition, request))
         .cloned())
 }
@@ -244,16 +245,27 @@ impl<B: Backend> Handler<B> for Operations<B> {
                 .deno_pool
                 .execute_operation(
                     ctx.clone(),
+                    ctx.fhir_version.release(),
                     ctx.client.clone(),
                     &operation_definition,
                     invoke_request,
                 )
                 .await?;
 
-            Ok(invoke_response(
-                invoke_request,
-                Resource::Parameters(output),
-            ))
+            let output = ctx
+                .fhir_version
+                .release()
+                .parameters(output)
+                .ok_or_else(|| {
+                    OperationOutcomeError::error(
+                        IssueType::not_supported(),
+                        format!(
+                            "Operation output cannot be returned as FHIR {}.",
+                            ctx.fhir_version.release().name()
+                        ),
+                    )
+                })?;
+            Ok(invoke_response(invoke_request, output))
         })
     }
 }

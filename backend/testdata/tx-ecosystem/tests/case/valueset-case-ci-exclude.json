@@ -1,0 +1,23 @@
+{
+  "resourceType" : "ValueSet",
+  "id" : "case-ci-exclude",
+  "url" : "http://hl7.org/fhir/test/ValueSet/case-ci-exclude",
+  "version" : "5.0.0",
+  "name" : "CaseCiExcludeTestValueSet",
+  "title" : "Case test value set: all codes, excluding beta (the code written in a different case)",
+  "status" : "active",
+  "experimental" : false,
+  "date" : "2026-12-01",
+  "publisher" : "FHIR Project",
+  "compose" : {
+    "include" : [{
+      "system" : "http://hl7.org/fhir/test/CodeSystem/case-insensitive-hierarchy"
+    }],
+    "exclude" : [{
+      "system" : "http://hl7.org/fhir/test/CodeSystem/case-insensitive-hierarchy",
+      "concept" : [{
+        "code" : "beta"
+      }]
+    }]
+  }
+}

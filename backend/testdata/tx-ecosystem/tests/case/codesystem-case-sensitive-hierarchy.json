@@ -1,0 +1,36 @@
+{
+  "resourceType" : "CodeSystem",
+  "language" : "en",
+  "id" : "case-sensitive-hierarchy",
+  "url" : "http://hl7.org/fhir/test/CodeSystem/case-sensitive-hierarchy",
+  "version" : "0.1.0",
+  "name" : "CaseSensitiveHierarchyTestCodeSystem",
+  "title" : "Case Sensitive Hierarchy Test Code System",
+  "status" : "active",
+  "experimental" : false,
+  "date" : "2026-12-01",
+  "publisher" : "FHIR Project",
+  "caseSensitive" : true,
+  "content" : "complete",
+  "hierarchyMeaning" : "is-a",
+  "property" : [{
+    "code" : "flavour",
+    "type" : "string"
+  }],
+  "concept" : [{
+    "code" : "Alpha",
+    "display" : "Alpha",
+    "concept" : [{
+      "code" : "Beta",
+      "display" : "Beta",
+      "property" : [{
+        "code" : "flavour",
+        "valueString" : "sweet"
+      }]
+    }]
+  },
+  {
+    "code" : "Gamma",
+    "display" : "Gamma"
+  }]
+}

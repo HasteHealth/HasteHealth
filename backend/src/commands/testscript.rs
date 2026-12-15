@@ -1,10 +1,14 @@
 use crate::cli::state::CliState;
 use clap::Subcommand;
 use haste_fhir_client::http::{HeaderMap, HttpRequestHeaders, WithRequestHeaders};
-use haste_fhir_model::r4::generated::{
-    resources::{Bundle, BundleEntry, BundleEntryRequest, Resource, TestReport, TestScript},
-    terminology::{BundleType, HttpVerb, IssueType, ReportResultCodes},
-    types::{Extension, ExtensionValueTypeChoice, FHIRBoolean, FHIRUri},
+use haste_fhir_model::r4::generated::resources as r4;
+use haste_fhir_model::terminology::IssueType;
+use haste_fhir_model::{
+    r4::generated::{
+        resources::{Bundle, BundleEntry, BundleEntryRequest, TestReport, TestScript},
+        types::{Extension, ExtensionValueTypeChoice, FHIRBoolean, FHIRUri},
+    },
+    terminology::{BundleType, HttpVerb, ReportResultCodes},
 };
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_testscript_runner::TestRunnerOptions;
@@ -69,25 +73,27 @@ fn load_testscript_files(path: &Path) -> Result<Vec<TestScript>, String> {
     let mut testscripts = vec![];
 
     let data = std::fs::read_to_string(path).map_err(|e| format!("Failed to read file: {e}"))?;
-    let resource = serde_json::from_str::<Resource>(&data)
+    let resource = serde_json::from_str::<r4::Resource>(&data)
         .map_err(|e| format!("Failed to parse FHIR resource: {e}"))?;
 
     match resource {
-        Resource::Bundle(bundle) => bundle
-            .entry
-            .unwrap_or(vec![])
-            .into_iter()
-            .for_each(|entry| {
-                if let Some(resource) = entry.resource {
-                    match *resource {
-                        Resource::TestScript(testscript) => {
-                            testscripts.push(testscript);
+        r4::Resource::Bundle(bundle) => {
+            bundle
+                .entry
+                .unwrap_or(vec![])
+                .into_iter()
+                .for_each(|entry| {
+                    if let Some(resource) = entry.resource {
+                        match *resource {
+                            r4::Resource::TestScript(testscript) => {
+                                testscripts.push(testscript);
+                            }
+                            _ => {}
                         }
-                        _ => {}
                     }
-                }
-            }),
-        Resource::TestScript(testscript) => {
+                })
+        }
+        r4::Resource::TestScript(testscript) => {
             testscripts.push(testscript);
         }
         _ => {}
@@ -269,7 +275,7 @@ pub(crate) async fn run(
                                 }),
                                 ..Default::default()
                             }),
-                            resource: Some(Box::new(Resource::TestReport(test_report))),
+                            resource: Some(Box::new(r4::Resource::TestReport(test_report))),
                             ..Default::default()
                         });
                     }

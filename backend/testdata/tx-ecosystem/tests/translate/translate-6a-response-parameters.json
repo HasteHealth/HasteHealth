@@ -1,0 +1,69 @@
+{
+  "resourceType" : "Parameters",
+  "parameter" : [{
+    "$optional$" : "!tx.fhir.org",
+    "name" : "issues",
+    "resource" : {
+      "resourceType" : "OperationOutcome",
+      "issue" : [{
+        "$optional-properties$" : ["location", "expression", "diagnostics"],
+        "extension" : [{
+          "$optional$" : "!tx.fhir.org",
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-message-id",
+          "valueString" : "TRANSLATE_CONCEPTMAP_SOURCE_SCOPE"
+        }],
+        "severity" : "error",
+        "code" : "business-rule",
+        "details" : {
+          "coding" : [{
+            "system" : "http://hl7.org/fhir/tools/CodeSystem/tx-issue-type",
+            "code" : "not-in-vs"
+          }],
+          "text" : "$external:1:code-6|http://hl7.org/fhir/test/ConceptMap/full|0.1.0|http://hl7.org/fhir/test/ValueSet/source$"
+        }
+      },
+      {
+        "$optional-properties$" : ["location", "expression", "diagnostics"],
+        "extension" : [{
+          "$optional$" : "!tx.fhir.org",
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-message-id",
+          "valueString" : "TRANSLATE_CONCEPTMAP_SOURCE_SCOPE"
+        }],
+        "severity" : "error",
+        "code" : "business-rule",
+        "details" : {
+          "coding" : [{
+            "system" : "http://hl7.org/fhir/tools/CodeSystem/tx-issue-type",
+            "code" : "not-in-vs"
+          }],
+          "text" : "$external:2:code-6|http://hl7.org/fhir/test/ConceptMap/othermap2|0.1.0|http://hl7.org/fhir/test/ValueSet/source$"
+        }
+      },
+      {
+        "$optional-properties$" : ["location", "expression", "diagnostics"],
+        "extension" : [{
+          "$optional$" : "!tx.fhir.org",
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-message-id",
+          "valueString" : "TRANSLATE_CONCEPTMAP_SOURCE_SCOPE"
+        }],
+        "severity" : "error",
+        "code" : "business-rule",
+        "details" : {
+          "coding" : [{
+            "system" : "http://hl7.org/fhir/tools/CodeSystem/tx-issue-type",
+            "code" : "not-in-vs"
+          }],
+          "text" : "$external:3:code-6|http://hl7.org/fhir/test/ConceptMap/othermap|0.1.0|http://hl7.org/fhir/test/ValueSet/source$"
+        }
+      }]
+    }
+  },
+  {
+    "name" : "message",
+    "valueString" : "$fragments:code-6$"
+  },
+  {
+    "name" : "result",
+    "valueBoolean" : false
+  }]
+}

@@ -10,7 +10,7 @@
 //! removing expired ones, letting their handlers remove what they produced.
 
 use crate::traits::Worker;
-use haste_fhir_model::r4::generated::{resources::Resource, terminology::IssueType};
+use haste_fhir_model::{Resource, terminology::IssueType};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_repository::{
     async_job::{AsyncJob, AsyncJobProvider, JobLease, JobResult, LeaseRenewal},

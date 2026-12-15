@@ -59,12 +59,14 @@ let parameters = template
 `ReadTemplate` is the resource a read names: `Type/id`, or an id alone, such as `Practitioner/{{$this.id}}` or `{{%reference}}`. Each expression must yield one value, and the substituted whole must still be a resource type and a FHIR id, so a value cannot name a path of its own:
 
 ```rust
+use haste_fhir_model::FHIRRelease;
 use haste_x_fhir_query::ReadTemplate;
 
-let template = ReadTemplate::parse("Practitioner/{{$this.generalPractitioner.getReferenceKey(Practitioner)}}")?;
+// The type before the `/` is read as one of the project's FHIR release.
+let template = ReadTemplate::parse(FHIRRelease::R4, "Practitioner/{{$this.generalPractitioner.getReferenceKey(Practitioner)}}")?;
 // `None` when an expression yields nothing: there is nothing to read.
 if let Some(target) = template.evaluate(vec![&patient], Arc::new(Config::default())).await? {
-    // target.resource_type: Some(ResourceType::Practitioner), target.id: the id
+    // target.resource_type: Some(AnyResourceType::Practitioner), target.id: the id
 }
 ```
 

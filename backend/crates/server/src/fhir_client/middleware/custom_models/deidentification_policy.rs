@@ -19,10 +19,9 @@ use crate::fhir_client::{
 use haste_artifacts::ARTIFACT_RESOURCES;
 use haste_deidentify::{CompiledPolicy, Schema, sort_rules};
 use haste_fhir_client::request::{FHIRRequest, UpdateRequest};
-use haste_fhir_model::r4::generated::{
-    resources::{DeidentificationPolicy, Resource},
-    terminology::IssueType,
-};
+use haste_fhir_model::r4::generated::resources as r4;
+use haste_fhir_model::r4::generated::resources::DeidentificationPolicy;
+use haste_fhir_model::{Resource, terminology::IssueType};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_jwt::{ProjectId, TenantId};
 use moka::future::Cache;
@@ -43,7 +42,7 @@ static SCHEMA: LazyLock<Schema> = LazyLock::new(|| {
         ARTIFACT_RESOURCES
             .iter()
             .filter_map(|resource| match resource {
-                Resource::StructureDefinition(definition) => Some(definition),
+                r4::Resource::StructureDefinition(definition) => Some(definition),
                 _ => None,
             }),
     )
@@ -129,7 +128,7 @@ impl<B: Backend> Middleware<B> for DeidentificationPolicyValidation {
             FHIRRequest::Update(UpdateRequest::Conditional(update)) => Some(&mut update.resource),
             _ => None,
         };
-        if let Some(Resource::DeidentificationPolicy(policy)) = resource {
+        if let Some(Resource::R4(r4::Resource::DeidentificationPolicy(policy))) = resource {
             if let Err(error) = compile(policy) {
                 return Box::pin(std::future::ready(Err(error)));
             }

@@ -7,11 +7,12 @@
 //! the same resources. Validating a resource is then a synchronous walk over
 //! the value with no path parsing and no resolver calls.
 use haste_fhir_client::canonical_resolver::CanonicalResolver;
-use haste_fhir_model::r4::generated::{
-    resources::{OperationOutcome, Resource, ResourceType, StructureDefinition},
+use haste_fhir_model::{
+    AnyResourceType, Resource,
     terminology::{IssueType, TypeDerivationRule},
+    views::StructureDefinitionView,
 };
-use haste_fhir_operation_error::OperationOutcomeError;
+use haste_fhir_operation_error::{OperationOutcomeError, Outcome};
 use haste_reflect::MetaValue;
 use std::sync::Arc;
 
@@ -44,38 +45,37 @@ impl<'a, Resolver: CanonicalResolver> FHIRProfileCTX<'a, Resolver> {
     /// # Errors
     ///
     /// Returns [`OperationOutcomeError`] if `profile` is not a
-    /// [`StructureDefinition`] resource.
+    /// `StructureDefinition` resource.
     pub fn new(
         resolver: Arc<Resolver>,
         profile: Arc<Resource>,
         root: &'a dyn MetaValue,
     ) -> Result<Self, OperationOutcomeError> {
-        match &*profile {
-            Resource::StructureDefinition(_profile) => Ok(Self {
-                resolver,
-                profile,
-                root,
-            }),
-            _ => Err(OperationOutcomeError::error(
+        if profile.as_structure_definition().is_none() {
+            return Err(OperationOutcomeError::error(
                 IssueType::invalid(),
                 "Profile resource must be a StructureDefinition".to_string(),
-            )),
+            ));
         }
+        Ok(Self {
+            resolver,
+            profile,
+            root,
+        })
     }
 
-    /// Returns the [`StructureDefinition`] associated with this profile context.
+    /// The `StructureDefinition` of this profile context, of whichever
+    /// release it is.
     ///
     /// # Panics
     ///
-    /// Panics if the profile is not a [`Resource::StructureDefinition`].
+    /// Panics if the profile is not a `StructureDefinition`, which
+    /// [`FHIRProfileCTX::new`] refuses.
     #[must_use]
-    pub fn profile(&'a self) -> &'a StructureDefinition {
-        match self.profile.as_ref() {
-            Resource::StructureDefinition(sd) => sd,
-            _ => panic!(
-                "Invalid state for profile ctx, profile field must be a StructureDefinition."
-            ),
-        }
+    pub fn profile(&'a self) -> &'a dyn StructureDefinitionView {
+        self.profile
+            .as_structure_definition()
+            .expect("Invalid state for profile ctx, profile field must be a StructureDefinition.")
     }
 }
 
@@ -88,17 +88,16 @@ impl<'a, Resolver: CanonicalResolver> FHIRProfileCTX<'a, Resolver> {
 /// - the profile does not have a derivation of `constraint`.
 pub async fn validate_profile(
     ctx: Arc<FHIRProfileCTX<'_, impl CanonicalResolver>>,
-) -> Result<OperationOutcome, OperationOutcomeError> {
-    if ctx.profile().derivation.as_ref() != Some(&TypeDerivationRule::constraint()) {
+) -> Result<Outcome, OperationOutcomeError> {
+    if ctx.profile().derivation() != Some(&TypeDerivationRule::constraint()) {
         return Err(OperationOutcomeError::error(
             IssueType::invalid(),
             "Only profiles with derivation 'constraint' are supported".to_string(),
         ));
     }
     let graph = graph::graph_for(ctx.resolver.as_ref(), &ctx.profile).await?;
-    Ok(OperationOutcome {
+    Ok(Outcome {
         issue: validate::validate(&graph, ctx.root)?,
-        ..Default::default()
     })
 }
 
@@ -112,14 +111,14 @@ pub async fn validate_profile_by_url(
     args: FHIRProfileArguments<impl CanonicalResolver>,
     canonical_url: &str,
     value: &dyn MetaValue,
-) -> Result<OperationOutcome, OperationOutcomeError> {
+) -> Result<Outcome, OperationOutcomeError> {
     let Some(profile) = args
         .resolver
-        .resolve(ResourceType::StructureDefinition, canonical_url)
+        .resolve(AnyResourceType::StructureDefinition, canonical_url)
         .await?
     else {
         tracing::warn!("Profile with url '{canonical_url}' not found");
-        return Ok(OperationOutcome::default());
+        return Ok(Outcome::default());
     };
 
     let ctx = Arc::new(FHIRProfileCTX::new(args.resolver.clone(), profile, value)?);

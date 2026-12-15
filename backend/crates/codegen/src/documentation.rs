@@ -1,9 +1,12 @@
+use crate::definitions::ResourceTypes;
 use crate::utilities::FHIR_PRIMITIVES;
-use haste_fhir_model::r4::generated::resources::ResourceType;
 use proc_macro2::TokenStream;
 use quote::quote;
 
-pub(crate) fn format_documentation(documentation: &str) -> String {
+/// Rewrites FHIR prose so rustdoc and clippy's `doc_markdown` accept it.
+/// `resource_types` are the release's resource types: a path that starts with
+/// one (`Patient.name`) becomes a code span.
+pub(crate) fn format_documentation(documentation: &str, resource_types: &ResourceTypes) -> String {
     let documentation = normalize_malformed_markdown_links(documentation);
     let mut output = String::with_capacity(documentation.len());
     let mut position = 0;
@@ -41,7 +44,7 @@ pub(crate) fn format_documentation(documentation: &str) -> String {
             continue;
         }
 
-        if let Some(consumed) = normalize_fhir_type_path(remaining, &mut output) {
+        if let Some(consumed) = normalize_fhir_type_path(remaining, &mut output, resource_types) {
             position += consumed;
             continue;
         }
@@ -585,7 +588,11 @@ fn normalize_fhir_reference(documentation: &str, output: &mut String) -> Option<
     Some(end)
 }
 
-fn normalize_fhir_type_path(documentation: &str, output: &mut String) -> Option<usize> {
+fn normalize_fhir_type_path(
+    documentation: &str,
+    output: &mut String,
+    resource_types: &ResourceTypes,
+) -> Option<usize> {
     let first = documentation.chars().next()?;
 
     if !first.is_alphabetic() {
@@ -595,7 +602,7 @@ fn normalize_fhir_type_path(documentation: &str, output: &mut String) -> Option<
     let identifier_end = find_identifier_end(documentation, 0)?;
     let identifier = &documentation[..identifier_end];
 
-    if !(FHIR_PRIMITIVES.contains_key(identifier) || ResourceType::try_from(identifier).is_ok()) {
+    if !(FHIR_PRIMITIVES.contains_key(identifier) || resource_types.contains(identifier)) {
         return None;
     }
 
@@ -896,7 +903,20 @@ fn wrap_documentation_line(line: &str, width: usize) -> Vec<String> {
 
 #[cfg(test)]
 mod tests {
-    use super::format_documentation;
+    use crate::definitions::ResourceTypes;
+
+    fn format_documentation(documentation: &str) -> String {
+        let resource_types: ResourceTypes = ["Patient", "Observation"].into_iter().collect();
+        super::format_documentation(documentation, &resource_types)
+    }
+
+    #[test]
+    fn a_path_from_a_resource_type_is_code() {
+        assert_eq!(
+            format_documentation("See Patient.name, not Widget.name"),
+            "See `Patient.name`, not Widget.name"
+        );
+    }
 
     #[test]
     fn bracketed_names_with_underscores_are_code() {

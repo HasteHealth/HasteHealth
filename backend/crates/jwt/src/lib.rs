@@ -1,7 +1,7 @@
 use derivative::Derivative;
-use haste_fhir_model::r4::generated::terminology::{
-    BoundCode, IssueType, UserRole as FHIRUserRole,
-};
+use haste_fhir_model::shared::generated::FHIRRelease;
+use haste_fhir_model::terminology::IssueType;
+use haste_fhir_model::terminology::{BoundCode, UserRole as FHIRUserRole};
 use haste_fhir_operation_error::OperationOutcomeError;
 use serde::{Deserialize, Serialize};
 use std::fmt::Display;
@@ -99,11 +99,24 @@ impl SupportedFHIRVersions {
     /// registered for them.
     pub const ALL: &[SupportedFHIRVersions] = &[SupportedFHIRVersions::R4];
 
+    /// The version of every `system` project. A `system` project holds only
+    /// Haste Health resources, which are the same in every version.
+    pub const SYSTEM_PROJECT: SupportedFHIRVersions = SupportedFHIRVersions::R4;
+
     /// The version as it appears in a URL.
     #[must_use]
     pub fn as_str(&self) -> &'static str {
         match self {
             SupportedFHIRVersions::R4 => "r4",
+        }
+    }
+
+    /// The release of the model the version's resources are of. A resource
+    /// type, an extension value or a code is asked of it.
+    #[must_use]
+    pub fn release(&self) -> FHIRRelease {
+        match self {
+            SupportedFHIRVersions::R4 => FHIRRelease::R4,
         }
     }
 

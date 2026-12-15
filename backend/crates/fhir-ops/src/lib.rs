@@ -1,10 +1,15 @@
 use std::{pin::Pin, sync::Arc};
 
 use haste_fhir_client::request::InvocationRequest;
-use haste_fhir_model::r4::generated::{
-    resources::{OperationDefinition, Parameters, ParametersParameter, Resource},
-    terminology::{BoundCode, ResourceTypes},
-    types::FHIRBoolean,
+use haste_fhir_model::r4::generated::resources as r4;
+use haste_fhir_model::{
+    Parameters, Resource,
+    r4::generated::{
+        resources::{OperationDefinition, ParametersParameter},
+        terminology::ResourceTypes,
+        types::FHIRBoolean,
+    },
+    terminology::{BoundCode, IssueType},
 };
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_jwt::{ProjectId, TenantId};
@@ -27,10 +32,13 @@ impl<
 {
     pub fn as_parameters(self) -> Parameters {
         match self {
-            Param::Value(v) => Parameters {
-                parameter: Some(v.into()),
-                ..Default::default()
-            },
+            Param::Value(v) => {
+                let parameter: Vec<ParametersParameter> = v.into();
+                Parameters {
+                    parameter: Some(parameter.into_iter().map(Into::into).collect()),
+                    ..Default::default()
+                }
+            }
             Param::Parameters(p) => p,
         }
     }
@@ -123,7 +131,7 @@ pub struct OperationExecutor<
     I: TryFrom<Vec<ParametersParameter>, Error = OperationOutcomeError>
         + Into<Vec<ParametersParameter>>
         + Send,
-    O: TryFrom<Vec<ParametersParameter>, Error = OperationOutcomeError> + Into<Resource> + Send,
+    O: TryFrom<Vec<ParametersParameter>, Error = OperationOutcomeError> + Into<r4::Resource> + Send,
 > {
     _ctx: std::marker::PhantomData<CTX>,
     operation_definition: &'static OperationDefinition,
@@ -135,7 +143,7 @@ impl<
     I: TryFrom<Vec<ParametersParameter>, Error = OperationOutcomeError>
         + Into<Vec<ParametersParameter>>
         + Send,
-    O: TryFrom<Vec<ParametersParameter>, Error = OperationOutcomeError> + Into<Resource> + Send,
+    O: TryFrom<Vec<ParametersParameter>, Error = OperationOutcomeError> + Into<r4::Resource> + Send,
 > OperationExecutor<CTX, I, O>
 {
     /// Runs the operation `operation_definition` (a generated module's
@@ -161,7 +169,7 @@ impl<
         + Send
         + 'static,
     O: TryFrom<Vec<ParametersParameter>, Error = OperationOutcomeError>
-        + Into<Resource>
+        + Into<r4::Resource>
         + Send
         + 'static,
 > OperationInvocation<CTX> for OperationExecutor<CTX, I, O>
@@ -181,11 +189,19 @@ impl<
                 InvocationRequest::System(system_request) => &system_request.parameters,
             };
 
-            let input = I::try_from(parameters.parameter.clone().unwrap_or_default())?;
+            // An operation's input reads R4's parameters until operations
+            // are generated for each release.
+            let parameter = parameters.parameter_to_r4().ok_or_else(|| {
+                OperationOutcomeError::error(
+                    IssueType::not_supported(),
+                    "The operation reads parameters of FHIR R4 only.".to_string(),
+                )
+            })?;
+            let input = I::try_from(parameter)?;
 
             let output = (executor)(ctx, tenant, project, request, input).await?;
 
-            Ok(output.into())
+            Ok(Resource::R4(output.into()))
         })
     }
 

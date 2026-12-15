@@ -9,7 +9,7 @@
 
 use chrono::{Datelike, NaiveDate, TimeDelta, TimeZone, Utc};
 use haste_fhir_client::url::{Prefix, Segments};
-use haste_fhir_model::r4::{
+use haste_fhir_model::{
     datetime::{DateTime, parse_datetime},
     strategies::{
         calendar_date, date_string, date_time_value, decimal_string_with_exponent, id_string,

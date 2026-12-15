@@ -15,6 +15,7 @@ use crate::{
     },
     config::ServerConfig,
     extract::path_tenant::{ProjectIdentifier, TenantIdentifier},
+    project_version::project_fhir_version,
     route_path::{api_fhir_root_url, api_v1_oidc_path, issuer_url},
     services::ServerState,
 };
@@ -28,10 +29,11 @@ use haste_fhir_client::{
     FHIRClient,
     request::{FHIRReadRequest, FHIRRequest, FHIRResponse},
 };
-use haste_fhir_model::r4::generated::{
-    resources::{ClientApplication, Resource, ResourceType},
+use haste_fhir_model::r4::generated::resources as r4;
+use haste_fhir_model::{AnyResourceType, Resource};
+use haste_fhir_model::{
+    r4::generated::{resources::ClientApplication, types::FHIRUrl},
     terminology::{BoundCode, ClientapplicationGrantType},
-    types::FHIRUrl,
 };
 use haste_fhir_search::SearchEngine;
 use haste_fhir_terminology::FHIRTerminology;
@@ -396,6 +398,20 @@ async fn create_token_response<Repo: Repository>(
     })?
     .fhir_version;
 
+    // A scope names a resource type of any FHIR version. One the project's
+    // version does not define is refused like a type that does not exist.
+    if args
+        .scopes
+        .resource_type_not_in(project_fhir_version.release())
+        .is_some()
+    {
+        return Err(OIDCError::new(
+            OIDCErrorCode::InvalidScope,
+            Some("Invalid scope requested.".to_string()),
+            None,
+        ));
+    }
+
     let issued_at = chrono::Utc::now().timestamp() as usize;
 
     let mut header = Header::new(Algorithm::RS256);
@@ -627,6 +643,40 @@ fn verify_client_allows(
     };
     let allowed = client_scopes(client_app).map_err(no_longer_allowed)?;
     verify_requested_scope_is_subset(approved_scopes, &allowed).map_err(no_longer_allowed)
+}
+
+/// Spends `code`, a refresh token or an authorization code, for this request
+/// alone: one that finds it already gone lost the race to another and is
+/// refused.
+async fn spend_code<Repo: Repository>(
+    repo: &Repo,
+    tenant: &TenantId,
+    project: &ProjectId,
+    code: &AuthorizationCode,
+) -> Result<(), OIDCError> {
+    let name = match code.kind {
+        AuthorizationCodeKind::RefreshToken => "refresh token",
+        _ => "authorization code",
+    };
+    let redeemed = repo
+        .redeem_code(tenant, project, &code.code)
+        .await
+        .map_err(|_e| {
+            OIDCError::new(
+                OIDCErrorCode::ServerError,
+                Some(format!("Failed to delete used {name}.")),
+                None,
+            )
+        })?;
+    if redeemed {
+        Ok(())
+    } else {
+        Err(OIDCError::new(
+            OIDCErrorCode::InvalidGrant,
+            Some(format!("Invalid {name}.")),
+            None,
+        ))
+    }
 }
 
 async fn get_approved_scopes<Repo: Repository>(
@@ -921,17 +971,27 @@ async fn membership_link<
         return Ok(None);
     };
 
+    let fhir_version = project_fhir_version(state.repo.as_ref(), tenant, project)
+        .await
+        .map_err(|_| {
+            OIDCError::new(
+                OIDCErrorCode::ServerError,
+                Some("Failed to retrieve project.".to_string()),
+                None,
+            )
+        })?;
     let response = state
         .fhir_client
         .request(
             Arc::new(crate::fhir_client::ServerCTX::system(
                 tenant.clone(),
                 project.clone(),
+                fhir_version,
                 state.fhir_client.clone(),
                 state.rate_limit.clone(),
             )),
             FHIRRequest::Read(FHIRReadRequest {
-                resource_type: ResourceType::Membership,
+                resource_type: AnyResourceType::Membership,
                 id: membership_id.to_string(),
             }),
         )
@@ -947,7 +1007,7 @@ async fn membership_link<
     let membership_link_reference = match response {
         FHIRResponse::Read(read_response) => {
             read_response.resource.and_then(|resource| match resource {
-                Resource::Membership(membership) => membership
+                Resource::R4(r4::Resource::Membership(membership)) => membership
                     .link
                     .as_ref()
                     .and_then(|reference| reference.reference.as_ref())
@@ -1151,20 +1211,7 @@ pub async fn token<
             .await?;
             verify_client_allows(&client_app, &approved_scopes)?;
 
-            ProjectModelAdmin::<CreateAuthorizationCode, _, _, _, _>::delete(
-                &*state.repo,
-                &tenant,
-                &project,
-                refresh_token,
-            )
-            .await
-            .map_err(|_e| {
-                OIDCError::new(
-                    OIDCErrorCode::ServerError,
-                    Some("Failed to delete used refresh token.".to_string()),
-                    None,
-                )
-            })?;
+            spend_code(&*state.repo, &tenant, &project, &code).await?;
 
             let user =
                 TenantModelAdmin::<_, User, _, _, _>::read(&*state.repo, &tenant, &code.user_id)
@@ -1305,21 +1352,7 @@ pub async fn token<
             .await?;
             verify_client_allows(&client_app, &approved_scopes)?;
 
-            // Remove the code once valid.
-            ProjectModelAdmin::<CreateAuthorizationCode, _, _, _, _>::delete(
-                &*state.repo,
-                &tenant,
-                &project,
-                &code.code,
-            )
-            .await
-            .map_err(|_e| {
-                OIDCError::new(
-                    OIDCErrorCode::ServerError,
-                    Some("Failed to delete used authorization code.".to_string()),
-                    None,
-                )
-            })?;
+            spend_code(&*state.repo, &tenant, &project, &code).await?;
 
             let user =
                 TenantModelAdmin::<_, User, _, _, _>::read(&*state.repo, &tenant, &code.user_id)

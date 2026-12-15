@@ -9,10 +9,9 @@ use crate::{
 use haste_fhir_client::request::{
     DeleteRequest, DeleteResponse, FHIRRequest, FHIRResponse, UpdateRequest,
 };
-use haste_fhir_model::r4::generated::{
-    resources::{Resource, ResourceType, User},
-    terminology::IssueType,
-};
+use haste_fhir_model::r4::generated::resources as r4;
+use haste_fhir_model::r4::generated::resources::User;
+use haste_fhir_model::{AnyResourceType, Resource, terminology::IssueType};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_jwt::{AuthorKind, TenantId, UserRole, claims::UserTokenClaims};
 use haste_repository::{
@@ -40,7 +39,7 @@ fn modifiable_roles(caller: &UserRole) -> &'static [RepoUserRole] {
 /// The role a `User` resource would be stored with.
 fn written_role(resource: &Resource) -> Option<RepoUserRole> {
     match resource {
-        Resource::User(user) => Some(user.role.clone().into()),
+        Resource::R4(r4::Resource::User(user)) => Some(user.role.clone().into()),
         _ => None,
     }
 }
@@ -56,7 +55,7 @@ async fn stored_user<Repo: Repository>(
         FHIRRequest::Update(UpdateRequest::Instance(update)) => &update.id,
         FHIRRequest::Delete(DeleteRequest::Instance(delete)) => &delete.id,
         FHIRRequest::Update(UpdateRequest::Conditional(update)) => match &update.resource {
-            Resource::User(User { id: Some(id), .. }) => id,
+            Resource::R4(r4::Resource::User(User { id: Some(id), .. })) => id,
             _ => return Ok(None),
         },
         _ => return Ok(None),
@@ -134,7 +133,7 @@ fn constrain_email_verified(request: &mut FHIRRequest, stored: Option<&StoredUse
         _ => return,
     };
 
-    if let Resource::User(user) = resource {
+    if let Resource::R4(r4::Resource::User(user)) = resource {
         set_resource_email_verified(user, stored.is_some_and(|stored| stored.email_verified));
     }
 }
@@ -169,7 +168,7 @@ async fn guard_identity<Repo: Repository>(
 
 /// The `User` in a response, with its id.
 fn response_user(resource: &Resource) -> Result<(&User, &String), OperationOutcomeError> {
-    if let Resource::User(user) = resource
+    if let Resource::R4(r4::Resource::User(user)) = resource
         && let Some(id) = user.id.as_ref()
     {
         Ok((user, id))
@@ -193,7 +192,7 @@ impl<B: Backend> Middleware<B> for UserSync {
         mut request: FHIRRequest,
         next: Next<'a, B>,
     ) -> Output<'a> {
-        if request_to_resource_type(&request) != Some(&ResourceType::User) {
+        if request_to_resource_type(&request) != Some(&AnyResourceType::User) {
             return next.run(state, ctx, request);
         }
 

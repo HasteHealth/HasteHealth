@@ -43,3 +43,12 @@ fn the_rust_identifier_of_a_renamed_field_is_not_its_name() {
     assert!(task.get_field("for_").is_none());
     assert!(task.get_field_mut("type_").is_none());
 }
+
+#[test]
+fn a_struct_flattens_to_itself() {
+    let task = task();
+    let mut out = Vec::new();
+    task.flatten_into(&mut out);
+    assert_eq!(out.len(), 1);
+    assert!(out[0].as_any().is::<Task>());
+}

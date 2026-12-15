@@ -1,0 +1,17 @@
+{
+  "resourceType" : "ValueSet",
+  "id" : "designation-display",
+  "url" : "http://hl7.org/fhir/test/ValueSet/designation-display",
+  "version" : "1.0.0",
+  "name" : "TestValueSetDesignationDisplay",
+  "title" : "Test Value Set: displays in designations",
+  "status" : "active",
+  "experimental" : false,
+  "date" : "2026-12-04",
+  "publisher" : "FHIR Project",
+  "compose" : {
+    "include" : [{
+      "system" : "http://hl7.org/fhir/test/CodeSystem/designation-display"
+    }]
+  }
+}

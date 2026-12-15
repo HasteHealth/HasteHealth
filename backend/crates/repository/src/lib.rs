@@ -3,6 +3,7 @@ use crate::{
     async_job::AsyncJobProvider,
     client_assertion::ClientAssertionReplayProvider,
     client_secret_hash::ClientSecretHashProvider,
+    code_redemption::CodeRedemptionProvider,
     failed_indexing::FailedIndexingProvider,
     fhir::FHIRRepository,
     sequence::ResourceSequential,
@@ -28,6 +29,7 @@ pub mod admin;
 pub mod async_job;
 pub mod client_assertion;
 pub mod client_secret_hash;
+pub mod code_redemption;
 pub mod config;
 pub mod failed_indexing;
 pub mod fhir;
@@ -69,6 +71,7 @@ pub trait Repository:
     + AsyncJobProvider
     + ClientAssertionReplayProvider
     + ClientSecretHashProvider
+    + CodeRedemptionProvider
     + TenantKeyProvider
     + TenantSecretProvider
     + Login

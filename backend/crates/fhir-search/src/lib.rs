@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use haste_fhir_client::{request::SearchRequest, url::Parameter};
-use haste_fhir_model::r4::generated::resources::{Resource, ResourceType, SearchParameter};
+use haste_fhir_model::{AnyResourceType, FHIRRelease, Resource, views::SearchParameterView};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_jwt::{ProjectId, ResourceId, TenantId, VersionId};
 use haste_repository::types::{FHIRMethod, SupportedFHIRVersions};
@@ -38,7 +38,7 @@ pub struct IndexResource {
     pub project: ProjectId,
 
     pub fhir_method: FHIRMethod,
-    pub resource_type: ResourceType,
+    pub resource_type: AnyResourceType,
     pub resource: Resource,
 
     /// The repository's write sequence for this version. Versions of one
@@ -50,7 +50,7 @@ pub struct IndexResource {
 #[derive(Deserialize, Debug)]
 pub struct SearchEntry {
     pub id: ResourceId,
-    pub resource_type: ResourceType,
+    pub resource_type: AnyResourceType,
     pub version_id: VersionId,
     pub project: ProjectId,
 }
@@ -91,7 +91,7 @@ impl AnyOf {
 /// policies constrain the type; they never come from a URL.
 #[derive(Debug, Clone)]
 pub struct Rows {
-    pub resource_type: ResourceType,
+    pub resource_type: AnyResourceType,
     /// `None` lets every row of the type through; an empty filter, none.
     pub permit: Option<AnyOf>,
     /// Empty hides nothing.
@@ -109,7 +109,7 @@ impl Rows {
 
     /// The entry for `resource_type` among `rows`, if it is narrowed.
     #[must_use]
-    pub fn of<'a>(rows: &'a [Rows], resource_type: &ResourceType) -> Option<&'a Rows> {
+    pub fn of<'a>(rows: &'a [Rows], resource_type: &AnyResourceType) -> Option<&'a Rows> {
         rows.iter()
             .find(|rows| rows.resource_type == *resource_type)
     }
@@ -138,10 +138,10 @@ pub enum ParameterLevel {
 pub struct ResolvedParameter {
     #[allow(dead_code)]
     pub level: ParameterLevel,
-    pub search_parameter: Arc<SearchParameter>,
+    pub search_parameter: Arc<SearchParameterView>,
 }
 impl ResolvedParameter {
-    pub fn new(level: ParameterLevel, search_parameter: Arc<SearchParameter>) -> Self {
+    pub fn new(level: ParameterLevel, search_parameter: Arc<SearchParameterView>) -> Self {
         ResolvedParameter {
             level,
             search_parameter,
@@ -149,25 +149,31 @@ impl ResolvedParameter {
     }
 }
 
+/// The search parameters of a project. `release` is the project's: each
+/// release has its own parameters, and a project's own are stored as that
+/// release's `SearchParameter`.
 pub trait SearchParameterResolve: Send + Sync {
     // Returns all search parameters for the given resource type, if any exist.
     fn by_resource_type(
         &self,
+        release: FHIRRelease,
         tenant: &TenantId,
         project: &ProjectId,
-        resource_type: &ResourceType,
+        resource_type: &AnyResourceType,
     ) -> impl Future<Output = Result<Vec<ResolvedParameter>, OperationOutcomeError>> + Send;
     // Returns the search parameter for the given resource type and code, if it exists.
     fn by_name(
         &self,
+        release: FHIRRelease,
         tenant: &TenantId,
         project: &ProjectId,
-        resource_type: Option<&ResourceType>,
+        resource_type: Option<&AnyResourceType>,
         code: &str,
     ) -> impl Future<Output = Result<Option<ResolvedParameter>, OperationOutcomeError>> + Send;
     // Returns all search parameters, regardless of resource type.
     fn all(
         &self,
+        release: FHIRRelease,
         tenant: &TenantId,
         project: &ProjectId,
     ) -> impl Future<Output = Result<Vec<ResolvedParameter>, OperationOutcomeError>> + Send;
@@ -203,9 +209,10 @@ pub trait SearchEngine: Send + Sync {
     ) -> impl Future<Output = Result<SearchReturn, OperationOutcomeError>> + Send;
 
     /// Refuses `filter` unless this backend can apply it, from what it
-    /// indexes, to a search of `resource_type` in `tenant` and `project`. The
-    /// filter's query is built as [`SearchEngine::search`] builds it and not
-    /// run. An access policy's constraint is checked this way before the
+    /// indexes, to a search of `resource_type` in `tenant` and `project`,
+    /// which is of `fhir_version`. The filter's query is built as
+    /// [`SearchEngine::search`] builds it and not run. An access policy's
+    /// constraint is checked this way before the
     /// policy is kept, on the backend that will apply it.
     ///
     /// Stricter than a search in one way: a parameter without an expression
@@ -217,9 +224,10 @@ pub trait SearchEngine: Send + Sync {
     /// modifier, value or chain is one this backend does not search.
     fn check_filter(
         &self,
+        fhir_version: &SupportedFHIRVersions,
         tenant: &TenantId,
         project: &ProjectId,
-        resource_type: &ResourceType,
+        resource_type: &AnyResourceType,
         filter: &AnyOf,
     ) -> impl Future<Output = Result<(), OperationOutcomeError>> + Send;
 

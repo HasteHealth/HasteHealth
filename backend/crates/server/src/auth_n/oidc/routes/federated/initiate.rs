@@ -17,16 +17,16 @@ use axum::{
 };
 use axum_extra::{extract::Cached, routing::TypedPath};
 use haste_fhir_client::FHIRClient;
-use haste_fhir_model::r4::generated::{
-    resources::{
-        IdentityProvider, IdentityProviderOidc, Project as FHIRProject, Resource, ResourceType,
-    },
-    terminology::{BoundCode, IdentityProviderPkceChallengeMethod, IssueType},
+use haste_fhir_model::r4::generated::resources as r4;
+use haste_fhir_model::{AnyResourceType, Resource, terminology::IssueType};
+use haste_fhir_model::{
+    r4::generated::resources::{IdentityProvider, IdentityProviderOidc, Project as FHIRProject},
+    terminology::{BoundCode, IdentityProviderPkceChallengeMethod},
 };
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_search::SearchEngine;
 use haste_fhir_terminology::FHIRTerminology;
-use haste_jwt::{ProjectId, TenantId};
+use haste_jwt::{ProjectId, SupportedFHIRVersions, TenantId};
 use haste_rate_limit::RateLimit;
 use haste_repository::{
     Repository, types::authorization_code::PKCECodeChallengeMethod, utilities::generate_id,
@@ -76,15 +76,16 @@ pub async fn get_idp<
             Arc::new(ServerCTX::system(
                 tenant.clone(),
                 ProjectId::System,
+                SupportedFHIRVersions::SYSTEM_PROJECT,
                 fhir_client.clone(),
                 rate_limit.clone(),
             )),
-            ResourceType::IdentityProvider,
+            AnyResourceType::IdentityProvider,
             identity_provider_id,
         )
         .await?
         .and_then(|r| match r {
-            Resource::IdentityProvider(ip) => Some(ip),
+            Resource::R4(r4::Resource::IdentityProvider(ip)) => Some(ip),
             _ => None,
         })
         .ok_or(AuthError::IdentityProviderNotFound)?;

@@ -11,8 +11,8 @@ use crate::{
     },
 };
 use haste_fhir_client::FHIRClient;
-use haste_fhir_model::r4::generated::{
-    resources::CapabilityStatementRestResourceSearchParam,
+use haste_fhir_model::{
+    shared::generated::resources::CapabilityStatementRestResourceSearchParam,
     terminology::{BoundCode, SearchParamType},
 };
 use haste_fhir_operation_error::OperationOutcomeError;
@@ -102,7 +102,7 @@ fn search_value_syntax(type_: &BoundCode<SearchParamType>) -> Option<SearchValue
 }
 
 pub fn search_tool_parameters(
-    capability_search_params: &Vec<CapabilityStatementRestResourceSearchParam>,
+    capability_search_params: &[CapabilityStatementRestResourceSearchParam],
 ) -> serde_json::Value {
     let mut properties: serde_json::Map<String, serde_json::Value> = serde_json::Map::new();
 

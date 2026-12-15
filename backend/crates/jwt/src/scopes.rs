@@ -1,4 +1,5 @@
-use haste_fhir_model::r4::generated::{resources::ResourceType, terminology::IssueType};
+use haste_fhir_model::shared::generated::FHIRRelease;
+use haste_fhir_model::{AnyResourceType, terminology::IssueType};
 use haste_fhir_operation_error::OperationOutcomeError;
 use serde::{Deserialize, Serialize};
 
@@ -23,22 +24,39 @@ impl From<OIDCScope> for String {
     }
 }
 
+impl OIDCScope {
+    /// The OIDC scope `value` names. `None` for any other text, which costs
+    /// nothing: most of a SMART token's scopes are not OIDC scopes.
+    fn parse(value: &str) -> Option<Self> {
+        match value {
+            "openid" => Some(Self::OpenId),
+            "profile" => Some(Self::Profile),
+            "email" => Some(Self::Email),
+            "offline_access" => Some(Self::OfflineAccess),
+            "online_access" => Some(Self::OnlineAccess),
+            _ => None,
+        }
+    }
+}
+
 impl TryFrom<&str> for OIDCScope {
     type Error = OperationOutcomeError;
 
     fn try_from(value: &str) -> Result<Self, Self::Error> {
-        match value {
-            "openid" => Ok(Self::OpenId),
-            "profile" => Ok(Self::Profile),
-            "email" => Ok(Self::Email),
-            "offline_access" => Ok(Self::OfflineAccess),
-            "online_access" => Ok(Self::OnlineAccess),
-            _ => Err(OperationOutcomeError::error(
+        Self::parse(value).ok_or_else(|| {
+            OperationOutcomeError::error(
                 IssueType::not_supported(),
                 format!("OIDC Scope '{value}' not supported."),
-            )),
-        }
+            )
+        })
     }
+}
+
+/// The two parts of `text` around its one `separator`. `None` when it holds
+/// none or more than one.
+fn split_in_two(text: &str, separator: char) -> Option<(&str, &str)> {
+    text.split_once(separator)
+        .filter(|(_, rest)| !rest.contains(separator))
 }
 
 #[derive(Debug, PartialEq, Eq, Clone)]
@@ -111,7 +129,7 @@ impl TryFrom<&str> for SmartResourceScopeUser {
 
 #[derive(Debug, PartialEq, Eq, Clone)]
 pub enum SmartResourceScopeLevel {
-    ResourceType(ResourceType),
+    ResourceType(AnyResourceType),
     AllResources,
 }
 
@@ -122,7 +140,9 @@ impl TryFrom<&str> for SmartResourceScopeLevel {
         match value {
             "*" => Ok(SmartResourceScopeLevel::AllResources),
             resource_type => {
-                let resource_type = ResourceType::try_from(value).map_err(|_e| {
+                // A scope is read before its project is known. A token is refused a
+                // type its project's release lacks (`resource_type_not_in`).
+                let resource_type = AnyResourceType::parse_any_release(value).map_err(|_e| {
                     OperationOutcomeError::error(
                         IssueType::not_supported(),
                         format!(
@@ -496,15 +516,14 @@ impl TryFrom<&str> for SmartScope {
             "fhirUser" => Ok(SmartScope::FHIRUser),
             "launch" => Ok(SmartScope::LaunchSystem(LaunchSystemScope)),
             _ if value.starts_with("launch/") => {
-                let chunks: Vec<&str> = value.split('/').collect();
-                if chunks.len() != 2 {
+                let Some((_, launch_type)) = split_in_two(value, '/') else {
                     return Err(OperationOutcomeError::error(
                         IssueType::not_supported(),
                         format!("Invalid launch scope: '{value}'."),
                     ));
-                }
+                };
 
-                let launch_type = LaunchType::try_from(chunks[1])?;
+                let launch_type = LaunchType::try_from(launch_type)?;
 
                 Ok(SmartScope::LaunchType(LaunchTypeScope { launch_type }))
             }
@@ -519,25 +538,18 @@ impl TryFrom<&str> for SmartScope {
                     Some((scope, query)) => (scope, Some(query)),
                     None => (value, None),
                 };
-                let parts: Vec<&str> = scope.split('/').collect();
-                if parts.len() != 2 {
-                    return Err(OperationOutcomeError::error(
+                let invalid = || {
+                    OperationOutcomeError::error(
                         IssueType::not_supported(),
                         format!("Invalid smart resource scope: '{value}'."),
-                    ));
-                }
+                    )
+                };
+                let (user, access) = split_in_two(scope, '/').ok_or_else(invalid)?;
+                let user = SmartResourceScopeUser::try_from(user)?;
+                let (level, permissions_text) = split_in_two(access, '.').ok_or_else(invalid)?;
 
-                let user = SmartResourceScopeUser::try_from(parts[0])?;
-                let permissions_parts: Vec<&str> = parts[1].split('.').collect();
-                if permissions_parts.len() != 2 {
-                    return Err(OperationOutcomeError::error(
-                        IssueType::not_supported(),
-                        format!("Invalid smart resource scope: '{value}'."),
-                    ));
-                }
-
-                let level = SmartResourceScopeLevel::try_from(permissions_parts[0])?;
-                let permissions = SmartResourceScopePermissions::try_from(permissions_parts[1])?;
+                let level = SmartResourceScopeLevel::try_from(level)?;
+                let permissions = SmartResourceScopePermissions::try_from(permissions_text)?;
                 let constraints = query
                     .map(|query| {
                         query
@@ -563,8 +575,7 @@ impl TryFrom<&str> for SmartScope {
                     return Err(OperationOutcomeError::error(
                         IssueType::not_supported(),
                         format!(
-                            "Invalid smart resource scope: '{value}'. Search parameters need v2 permissions (letters of 'cruds'), not '{}'.",
-                            permissions_parts[1]
+                            "Invalid smart resource scope: '{value}'. Search parameters need v2 permissions (letters of 'cruds'), not '{permissions_text}'."
                         ),
                     ));
                 }
@@ -594,7 +605,7 @@ impl TryFrom<&str> for Scope {
     type Error = OperationOutcomeError;
 
     fn try_from(value: &str) -> Result<Self, Self::Error> {
-        if let Ok(oidc_scope) = OIDCScope::try_from(value) {
+        if let Some(oidc_scope) = OIDCScope::parse(value) {
             Ok(Self::OIDC(oidc_scope))
         } else {
             Ok(Self::SMART(SmartScope::try_from(value)?))
@@ -615,6 +626,20 @@ impl From<Scope> for String {
 pub struct Scopes(pub Vec<Scope>);
 
 impl Scopes {
+    /// The first resource type a scope names that `release` does not define.
+    /// `AnyResourceType` has the types of every release, and a scope for a type
+    /// a project's release lacks reaches nothing in the project.
+    #[must_use]
+    pub fn resource_type_not_in(&self, release: FHIRRelease) -> Option<AnyResourceType> {
+        self.0.iter().find_map(|scope| match scope {
+            Scope::SMART(SmartScope::Resource(SMARTResourceScope {
+                level: SmartResourceScopeLevel::ResourceType(resource_type),
+                ..
+            })) if !resource_type.defined_in(release) => Some(*resource_type),
+            _ => None,
+        })
+    }
+
     #[must_use]
     pub fn contains_scope(&self, scope: &Scope) -> bool {
         self.0.contains(scope)
@@ -705,7 +730,84 @@ impl Serialize for Scopes {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use haste_fhir_model::r4::generated::resources::ResourceType;
+    use haste_fhir_model::AnyResourceType;
+
+    /// A scope parses for a resource type of any release, and is asked which
+    /// release it is for where a project is known.
+    #[test]
+    fn a_scope_for_a_type_a_release_lacks_is_found() {
+        let scopes = |text: &str| Scopes::try_from(text).expect("the scopes parse");
+
+        let r5_only = scopes("openid user/Patient.read user/DeviceAssociation.read");
+        assert_eq!(
+            r5_only.resource_type_not_in(FHIRRelease::R4),
+            Some(AnyResourceType::DeviceAssociation)
+        );
+        assert_eq!(r5_only.resource_type_not_in(FHIRRelease::R5), None);
+
+        // R5 dropped `CatalogEntry`.
+        assert_eq!(
+            scopes("system/CatalogEntry.rs").resource_type_not_in(FHIRRelease::R5),
+            Some(AnyResourceType::CatalogEntry)
+        );
+
+        for every_release in ["openid fhirUser", "user/*.cruds", "patient/Observation.rs"] {
+            for release in FHIRRelease::ALL {
+                assert_eq!(scopes(every_release).resource_type_not_in(*release), None);
+            }
+        }
+    }
+
+    #[test]
+    fn an_unsupported_scope_is_refused_with_its_reason() {
+        for (scope, reason) in [
+            ("foo", "Smart Scope 'foo' not supported."),
+            ("a/b/c.rs", "Smart Scope 'a/b/c.rs' not supported."),
+            ("OpenID", "Smart Scope 'OpenID' not supported."),
+            (
+                "user/Patient",
+                "Invalid smart resource scope: 'user/Patient'.",
+            ),
+            (
+                "user/Patient.rs.x",
+                "Invalid smart resource scope: 'user/Patient.rs.x'.",
+            ),
+            (
+                "user/Patient/x.rs",
+                "Invalid smart resource scope: 'user/Patient/x.rs'.",
+            ),
+            ("user/", "Invalid smart resource scope: 'user/'."),
+            (
+                "user/.",
+                "Smart resource scope resource type '' not supported.",
+            ),
+            ("launch/a/b", "Invalid launch scope: 'launch/a/b'."),
+            ("launch/", "Launch type '' not supported."),
+            (
+                "user/.rs",
+                "Smart resource scope resource type '' not supported.",
+            ),
+            (
+                "nobody/Patient.rs",
+                "Smart Scope 'nobody/Patient.rs' not supported.",
+            ),
+            (
+                "user/Patient.rs?",
+                "Invalid smart resource scope: 'user/Patient.rs?'. Expected 'param=value' after '?'.",
+            ),
+        ] {
+            let error = Scope::try_from(scope).expect_err(scope);
+            assert_eq!(
+                error.to_string(),
+                format!("Operation Error: '{reason}'"),
+                "{scope}"
+            );
+            assert!(Scopes::try_from(scope).is_err(), "{scope}");
+        }
+
+        // The `/` and `.` of a granular scope's query are not separators.
+        assert!(Scope::try_from("user/Patient.rs?a/b=c.d").is_ok());
+    }
 
     #[test]
     fn test_multiple_correct() {
@@ -743,7 +845,7 @@ mod tests {
                 })),
                 Scope::SMART(SmartScope::Resource(SMARTResourceScope {
                     user: SmartResourceScopeUser::System,
-                    level: SmartResourceScopeLevel::ResourceType(ResourceType::Patient),
+                    level: SmartResourceScopeLevel::ResourceType(AnyResourceType::Patient),
                     permissions: SmartResourceScopePermissions::new(vec![
                         SmartResourceScopePermission::Create,
                         SmartResourceScopePermission::Update,
@@ -766,7 +868,7 @@ mod tests {
             Scopes(vec![Scope::SMART(SmartScope::Resource(
                 SMARTResourceScope {
                     user: SmartResourceScopeUser::Patient,
-                    level: SmartResourceScopeLevel::ResourceType(ResourceType::Observation),
+                    level: SmartResourceScopeLevel::ResourceType(AnyResourceType::Observation),
                     permissions: SmartResourceScopePermissions::new(vec![
                         SmartResourceScopePermission::Read,
                         SmartResourceScopePermission::Search,

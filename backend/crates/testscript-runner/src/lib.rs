@@ -18,20 +18,25 @@ use haste_fhir_client::{
     },
     url::ParsedParameters,
 };
-use haste_fhir_model::r4::generated::{
-    resources::{
-        Resource, ResourceType, TestReport, TestReportSetup, TestReportSetupAction,
-        TestReportSetupActionAssert, TestReportSetupActionOperation, TestReportTeardown,
-        TestReportTeardownAction, TestReportTest, TestReportTestAction, TestScript,
-        TestScriptFixture, TestScriptSetup, TestScriptSetupAction, TestScriptSetupActionAssert,
-        TestScriptSetupActionOperation, TestScriptTeardown, TestScriptTeardownAction,
-        TestScriptTest, TestScriptTestAction, TestScriptVariable,
+use haste_fhir_model::r4::generated::resources as r4;
+use haste_fhir_model::{AnyResourceType, Resource, terminology::IssueType};
+use haste_fhir_model::{
+    r4::generated::{
+        resources::{
+            TestReport, TestReportSetup, TestReportSetupAction, TestReportSetupActionAssert,
+            TestReportSetupActionOperation, TestReportTeardown, TestReportTeardownAction,
+            TestReportTest, TestReportTestAction, TestScript, TestScriptFixture, TestScriptSetup,
+            TestScriptSetupAction, TestScriptSetupActionAssert, TestScriptSetupActionOperation,
+            TestScriptTeardown, TestScriptTeardownAction, TestScriptTest, TestScriptTestAction,
+            TestScriptVariable,
+        },
+        terminology::TestscriptOperationCodes,
+        types::{ExtensionValueTypeChoice, FHIRId, FHIRMarkdown, FHIRString, Reference},
     },
     terminology::{
-        AssertDirectionCodes, AssertOperatorCodes, BoundCode, BundleType, IssueType,
-        ReportActionResultCodes, ReportResultCodes, ReportStatusCodes, TestscriptOperationCodes,
+        AssertDirectionCodes, AssertOperatorCodes, BoundCode, BundleType, ReportActionResultCodes,
+        ReportResultCodes, ReportStatusCodes,
     },
-    types::{ExtensionValueTypeChoice, FHIRId, FHIRMarkdown, FHIRString, Reference},
 };
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_pointer::{Key, TypedPointer};
@@ -48,6 +53,7 @@ use tokio::sync::Mutex;
 use crate::conversion::ConvertedValue;
 
 mod conversion;
+pub mod generate;
 
 #[derive(Debug)]
 pub enum TestScriptError {
@@ -64,7 +70,7 @@ enum Response {
     OperationError(Arc<OperationOutcomeError>),
     /// The response to a request that is not a FHIR interaction (an operation
     /// with a `url` and no `type`): its body, when that is a FHIR resource.
-    Http(Option<Box<Resource>>),
+    Http(Option<Box<r4::Resource>>),
 }
 
 /// A response as fixtures, variables and assertions see it: the FHIR
@@ -78,7 +84,7 @@ struct RecordedResponse {
 
 #[derive(Debug)]
 enum Fixtures {
-    Resource(Resource),
+    Resource(r4::Resource),
     Request(FHIRRequest),
     Response(RecordedResponse),
 }
@@ -102,7 +108,7 @@ struct TestState {
 /// visible every earlier one is too.
 #[derive(Debug, Clone)]
 struct IndexedWrite {
-    resource_type: ResourceType,
+    resource_type: AnyResourceType,
     id: String,
     /// The version search should return; `None` for a delete, which search
     /// should no longer return at all.
@@ -268,16 +274,16 @@ fn derive_resource_type(
     operation: &TestScriptSetupActionOperation,
     target: Option<&dyn MetaValue>,
     path: &str,
-) -> Result<ResourceType, TestScriptError> {
+) -> Result<AnyResourceType, TestScriptError> {
     if let Some(operation_resource_type) = operation.resource.as_ref() {
         let string_type = operation_resource_type.as_str();
-        ResourceType::try_from(string_type.unwrap_or_default()).map_err(|_| {
+        AnyResourceType::parse_any_release(string_type.unwrap_or_default()).map_err(|_| {
             TestScriptError::ExecutionError(format!(
                 "Unsupported resource type '{operation_resource_type:?}' for operation at '{path}'."
             ))
         })
     } else if let Some(target) = target {
-        ResourceType::try_from(target.fhir_type()).map_err(|_| {
+        AnyResourceType::parse_any_release(target.fhir_type()).map_err(|_| {
             TestScriptError::ExecutionError(format!(
                 "Unsupported resource type '{}' for operation at '{path}'.",
                 target.fhir_type()
@@ -633,7 +639,7 @@ fn transaction_request(
     let resource = fixture_resource(source, source_id)?;
 
     match resource {
-        Resource::Bundle(bundle) => {
+        r4::Resource::Bundle(bundle) => {
             if bundle.type_ != BundleType::transaction() {
                 return Err(TestScriptError::ExecutionError(format!(
                     "Fixture must be a transaction bundle for transaction operations for sourceId '{source_id}'."
@@ -641,7 +647,7 @@ fn transaction_request(
             }
 
             Ok(FHIRRequest::Transaction(FHIRTransactionRequest {
-                resource: bundle,
+                resource: bundle.into(),
             }))
         }
         _ => Err(TestScriptError::ExecutionError(format!(
@@ -660,14 +666,16 @@ fn batch_request(
     let resource = fixture_resource(source, source_id)?;
 
     match resource {
-        Resource::Bundle(bundle) => {
+        r4::Resource::Bundle(bundle) => {
             if bundle.type_ != BundleType::batch() {
                 return Err(TestScriptError::ExecutionError(format!(
                     "Fixture must be a batch bundle for batch operations for sourceId '{source_id}'."
                 )));
             }
 
-            Ok(FHIRRequest::Batch(FHIRBatchRequest { resource: bundle }))
+            Ok(FHIRRequest::Batch(FHIRBatchRequest {
+                resource: bundle.into(),
+            }))
         }
         _ => Err(TestScriptError::ExecutionError(format!(
             "Fixture '{source_id}' is not a batch Bundle resource."
@@ -686,7 +694,7 @@ fn create_request(
 
     Ok(FHIRRequest::Create(FHIRCreateRequest {
         resource_type: derive_resource_type(operation, Some(source), pointer.path())?,
-        resource,
+        resource: Resource::R4(resource),
     }))
 }
 
@@ -717,7 +725,7 @@ fn update_request(
         FHIRUpdateInstanceRequest {
             resource_type: derive_resource_type(operation, Some(target), pointer.path())?,
             id,
-            resource,
+            resource: Resource::R4(resource),
         },
     )))
 }
@@ -748,7 +756,7 @@ async fn conditional_update_request(
         FHIRConditionalUpdateRequest {
             resource_type: derive_resource_type(operation, Some(source), pointer.path())?,
             parameters,
-            resource,
+            resource: Resource::R4(resource),
         },
     )))
 }
@@ -817,7 +825,7 @@ fn patch_request(
 
     let source_id = require_source_id(operation, pointer.path(), "Patch")?;
     let source = state.resolve_fixture(source_id)?;
-    let Resource::Binary(binary) = fixture_resource(source, source_id)? else {
+    let r4::Resource::Binary(binary) = fixture_resource(source, source_id)? else {
         return Err(TestScriptError::ExecutionError(format!(
             "Patch source fixture '{source_id}' must be a Binary resource containing the JSON Patch document."
         )));
@@ -880,11 +888,12 @@ fn invoke_request(
     let source_id = require_source_id(operation, pointer.path(), "Invoke")?;
     let source = state.resolve_fixture(source_id)?;
 
-    let Resource::Parameters(parameters) = fixture_resource(source, source_id)? else {
+    let r4::Resource::Parameters(parameters) = fixture_resource(source, source_id)? else {
         return Err(TestScriptError::ExecutionError(format!(
             "Source fixture '{source_id}' is not a Parameters resource."
         )));
     };
+    let parameters = haste_fhir_model::Parameters::from(parameters);
 
     if let Some(target_id) = operation
         .targetId
@@ -1014,12 +1023,16 @@ fn fixture_version_id(
         })
 }
 
+/// The R4 resource `fixture` holds. A fixture of the `TestScript`'s own is R4's
+/// resource; a request or response fixture holds the any-release one.
 fn fixture_resource(
     fixture: &dyn MetaValue,
     fixture_name: &str,
-) -> Result<Resource, TestScriptError> {
-    (fixture as &dyn Any)
-        .downcast_ref::<Resource>()
+) -> Result<r4::Resource, TestScriptError> {
+    let fixture = fixture as &dyn Any;
+    fixture
+        .downcast_ref::<r4::Resource>()
+        .or_else(|| fixture.downcast_ref::<Resource>().and_then(Resource::as_r4))
         .cloned()
         .ok_or_else(|| {
             TestScriptError::ExecutionError(format!("Fixture '{fixture_name}' is not a Resource."))
@@ -1104,23 +1117,23 @@ fn indexed_write(response: &FHIRResponse) -> Option<IndexedWrite> {
         FHIRResponse::Delete(DeleteResponse::Instance(deleted)) => (&deleted.resource, true),
         FHIRResponse::Batch(FHIRBatchResponse { resource: bundle })
         | FHIRResponse::Transaction(FHIRTransactionResponse { resource: bundle }) => {
-            return bundle
-                .entry
-                .iter()
-                .flatten()
-                .rev()
-                .find_map(|entry| resource_write(entry.resource.as_deref()?, false));
+            return bundle.entry.iter().flatten().rev().find_map(|entry| {
+                resource_write(
+                    &serde_json::to_value(entry.resource.as_deref()?).ok()?,
+                    false,
+                )
+            });
         }
         _ => return None,
     };
-    resource_write(resource, deleted)
+    resource_write(&serde_json::to_value(resource).ok()?, deleted)
 }
 
-/// The write of `resource`, which a delete removed when `deleted`.
-fn resource_write(resource: &Resource, deleted: bool) -> Option<IndexedWrite> {
-    let json = serde_json::to_value(resource).ok()?;
+/// The write of the resource `json` is, which a delete removed when `deleted`.
+fn resource_write(json: &serde_json::Value, deleted: bool) -> Option<IndexedWrite> {
     Some(IndexedWrite {
-        resource_type: ResourceType::try_from(json.get("resourceType")?.as_str()?).ok()?,
+        resource_type: AnyResourceType::parse_any_release(json.get("resourceType")?.as_str()?)
+            .ok()?,
         id: json.get("id")?.as_str()?.to_string(),
         version_id: if deleted {
             None
@@ -1284,7 +1297,9 @@ async fn send_operation<CTX: Clone + WithRequestHeaders, Client: FHIRHttpExchang
                 // A body that is not a FHIR resource (a Bulk Data manifest,
                 // say) is left to the HTTP-level assertions.
                 response: Response::Http(
-                    serde_json::from_slice::<Resource>(&body).ok().map(Box::new),
+                    serde_json::from_slice::<r4::Resource>(&body)
+                        .ok()
+                        .map(Box::new),
                 ),
                 http: Some(metadata),
             },
@@ -2070,7 +2085,7 @@ async fn setup_fixtures<CTX: Clone + WithRequestHeaders, Client: FHIRHttpExchang
         {
             let resolved_resource = if reference_string.starts_with('#')
                 && let Some(contained) =
-                    pointer.descend::<Vec<Resource>>(&Key::Field("contained".to_string()))
+                    pointer.descend::<Vec<r4::Resource>>(&Key::Field("contained".to_string()))
                 && let Some(contained) = contained.value()
             {
                 let local_id = &reference_string[1..];
@@ -2105,7 +2120,7 @@ async fn setup_fixtures<CTX: Clone + WithRequestHeaders, Client: FHIRHttpExchang
                 let Some(remote_resource) = client
                     .read(
                         ctx.clone(),
-                        ResourceType::try_from(resource_type).map_err(|_| {
+                        AnyResourceType::parse_any_release(resource_type).map_err(|_| {
                             OperationOutcomeError::error(
                                 IssueType::invalid(),
                                 format!(
@@ -2123,7 +2138,13 @@ async fn setup_fixtures<CTX: Clone + WithRequestHeaders, Client: FHIRHttpExchang
                     ));
                 };
 
-                remote_resource
+                // Fixtures are R4 resources, as the TestScript that holds them is.
+                remote_resource.into_r4().map_err(|_| {
+                    OperationOutcomeError::error(
+                        IssueType::not_supported(),
+                        format!("Resource '{resource_type}/{id}' is not an R4 resource."),
+                    )
+                })?
             };
 
             state_lock.fixtures.insert(
@@ -2542,12 +2563,9 @@ pub async fn run<CTX: Clone + WithRequestHeaders, Client: FHIRHttpExchange<CTX>>
 mod tests {
     use super::*;
     use haste_fhir_client::request::{FHIRCreateResponse, FHIRDeleteInstanceResponse};
-    use haste_fhir_model::r4::generated::{
-        resources::{Bundle, BundleEntry},
-        terminology::BundleType,
-    };
+    use haste_fhir_model::{Bundle, BundleEntry, terminology::BundleType};
 
-    fn patient(id: &str, version_id: &str) -> Resource {
+    fn patient(id: &str, version_id: &str) -> r4::Resource {
         serde_json::from_value(serde_json::json!({
             "resourceType": "Patient",
             "id": id,
@@ -2556,20 +2574,82 @@ mod tests {
         .expect("valid Patient")
     }
 
+    /// A response fixture holds the any-release resource and a fixture of
+    /// the `TestScript`'s own holds R4's: both are read as the R4 resource.
+    #[test]
+    fn a_fixture_resource_is_read_from_a_response_and_from_the_testscript() {
+        let mut state = TestState::new();
+        state.fixtures.insert(
+            "create-response".to_string(),
+            Fixtures::Response(RecordedResponse {
+                response: Response::Interaction(Box::new(FHIRResponse::Create(
+                    FHIRCreateResponse {
+                        resource: Resource::R4(patient("p1", "v1")),
+                    },
+                ))),
+                http: None,
+            }),
+        );
+        state
+            .fixtures
+            .insert("own".to_string(), Fixtures::Resource(patient("p2", "v1")));
+
+        for (fixture_id, id) in [("create-response", "p1"), ("own", "p2")] {
+            let fixture = state.resolve_fixture(fixture_id).unwrap();
+            let resource = fixture_resource(fixture, fixture_id).unwrap();
+            assert!(
+                matches!(&resource, r4::Resource::Patient(patient) if patient.id.as_deref() == Some(id)),
+                "{fixture_id}"
+            );
+        }
+    }
+
+    /// An error holds its issues and names no release. An assertion reads
+    /// them as the `OperationOutcome` the error answers with.
+    #[tokio::test]
+    async fn an_assertion_reads_an_errors_outcome_as_an_operation_outcome() {
+        let response = Response::OperationError(Arc::new(OperationOutcomeError::error(
+            haste_fhir_model::terminology::IssueType::not_found(),
+            "Patient/1 was not found.".to_string(),
+        )));
+        let outcome = response_to_meta_value(&response).expect("an error has an outcome");
+
+        assert_eq!(outcome.fhir_type(), "OperationOutcome");
+
+        let engine = haste_fhirpath::FPEngine::new();
+        for (expression, expected) in [
+            ("issue.code", "not-found"),
+            ("OperationOutcome.issue.severity", "error"),
+            (
+                "issue.where(code = 'not-found').diagnostics",
+                "Patient/1 was not found.",
+            ),
+        ] {
+            let result = engine.evaluate(expression, vec![outcome]).await.unwrap();
+            let values: Vec<_> = result.iter().map(conversion::convert_meta_value).collect();
+
+            assert_eq!(
+                values,
+                [conversion::ConvertedValue::String(expected.to_string())],
+                "{expression}"
+            );
+        }
+    }
+
     #[test]
     fn writes_record_the_version_search_must_return() {
         let created = FHIRResponse::Create(FHIRCreateResponse {
-            resource: patient("p1", "v1"),
+            resource: Resource::R4(patient("p1", "v1")),
         });
         let write = indexed_write(&created).expect("a create is a write");
-        assert_eq!(write.resource_type, ResourceType::Patient);
+        assert_eq!(write.resource_type, AnyResourceType::Patient);
         assert_eq!(write.id, "p1");
         assert_eq!(write.version_id.as_deref(), Some("v1"));
 
         // A delete must be gone from search, whatever version it was.
         let deleted = FHIRResponse::Delete(DeleteResponse::Instance(Box::new(
             FHIRDeleteInstanceResponse {
-                resource: patient("p1", "v2"),
+                resource: Resource::R4(patient("p1", "v2")),
             },
         )));
         assert_eq!(
@@ -2582,8 +2662,8 @@ mod tests {
 
     #[test]
     fn a_bundle_records_its_last_written_entry() {
-        let entry = |resource: Option<Resource>| BundleEntry {
-            resource: resource.map(Box::new),
+        let entry = |resource: Option<r4::Resource>| BundleEntry {
+            resource: resource.map(|resource| Box::new(resource.into())),
             ..Default::default()
         };
         let response = FHIRResponse::Batch(FHIRBatchResponse {
@@ -2607,13 +2687,13 @@ mod tests {
     #[test]
     fn only_index_backed_requests_wait() {
         let search = FHIRRequest::Search(SearchRequest::Type(FHIRSearchTypeRequest {
-            resource_type: ResourceType::Patient,
+            resource_type: AnyResourceType::Patient,
             parameters: ParsedParameters::try_from("_tag=x").unwrap(),
         }));
         assert!(reads_search_index(&search));
 
         let read = FHIRRequest::Read(FHIRReadRequest {
-            resource_type: ResourceType::Patient,
+            resource_type: AnyResourceType::Patient,
             id: "p1".to_string(),
         });
         assert!(!reads_search_index(&read), "a read goes to the repository");

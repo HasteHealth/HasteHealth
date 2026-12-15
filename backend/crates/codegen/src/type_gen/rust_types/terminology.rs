@@ -1,47 +1,35 @@
+use super::GenerationTarget;
+use super::shared::{release_variant, shared_module};
+use crate::definitions::{CodeSystem, CodeSystemConcept, ResourceTypes, ValueSet, ValueSetInclude};
 use crate::documentation::{format_documentation, generate_doc_attributes};
-use crate::utilities::{RUST_KEYWORDS, generate::capitalize, load};
-use haste_fhir_client::canonical_resolver::CanonicalResolver;
-use haste_fhir_generated_ops::generated::ValueSetExpand;
-use haste_fhir_model::r4::generated::{
-    resources::{Resource, ResourceType, ValueSet, ValueSetExpansionContains},
-    terminology::IssueType,
-};
-use haste_fhir_operation_error::OperationOutcomeError;
-use haste_fhir_terminology::{FHIRTerminology, client::FHIRCanonicalTerminology};
+use crate::utilities::{RUST_KEYWORDS, generate::capitalize};
 use proc_macro2::TokenStream;
 use quote::{format_ident, quote};
 use regex::Regex;
-use std::{
-    collections::{BTreeMap, HashMap},
-    sync::Arc,
-};
-use walkdir::WalkDir;
+use std::collections::{BTreeMap, HashMap};
 
-#[derive(Hash, Ord, PartialOrd, Eq, PartialEq)]
-struct Code {
-    description: Option<String>,
-    code: String,
+#[derive(Clone, Debug, Hash, Ord, PartialOrd, Eq, PartialEq)]
+pub(super) struct Code {
+    pub(super) description: Option<String>,
+    pub(super) code: String,
 }
 
-fn flatten_concepts(contains: ValueSetExpansionContains) -> BTreeMap<String, Code> {
-    let mut codes = BTreeMap::new();
+/// A value set that gets a bound code type.
+#[derive(Clone, Debug)]
+pub(super) struct BoundValueSet {
+    pub(super) id: String,
+    /// Sorted by code, each code once.
+    pub(super) codes: Vec<Code>,
+    /// The codes the oldest release sharing the value set lacks, to the first
+    /// release that has them.
+    pub(super) added: BTreeMap<String, String>,
+}
 
-    if let Some(code) = contains.code
-        && let Some(code_string) = code.value.as_ref()
-    {
-        codes.insert(
-            code_string.clone(),
-            Code {
-                description: contains.display.and_then(|d| d.value),
-                code: code_string.clone(),
-            },
-        );
+impl BoundValueSet {
+    /// The name of the value set's bound code type.
+    pub(super) fn type_name(&self) -> String {
+        format_term_struct_name(&self.id)
     }
-    for contains in contains.contains.unwrap_or_default() {
-        codes.extend(flatten_concepts(contains));
-    }
-
-    codes
 }
 
 fn camelcase_to_snake_case(s: &str) -> String {
@@ -115,228 +103,312 @@ fn format_const_code_name(identifier: &str) -> String {
     camelcase_with_split(&safe_string, '-', Some("_"))
 }
 
-fn generate_const_variants(value_set: ValueSet) -> Option<TokenStream> {
-    let terminology_enum_name_str =
-        format_term_struct_name(value_set.id.as_ref().expect("ValueSet must have an id"));
+/// The codes of a bound code type, sorted and each once, or `None` when the
+/// expansion is empty or too large to be worth a type.
+fn bound_codes(expansion: Vec<Code>) -> Option<Vec<Code>> {
+    // A code listed twice keeps its last display.
+    let codes: BTreeMap<String, Code> = expansion
+        .into_iter()
+        .map(|code| (code.code.clone(), code))
+        .collect();
+
+    (!codes.is_empty() && codes.len() < 400).then(|| codes.into_values().collect())
+}
+
+/// The bound code type of the value set at `terminology_url`.
+fn generate_const_variants(
+    value_set: &BoundValueSet,
+    terminology_url: &str,
+    resource_types: &ResourceTypes,
+) -> TokenStream {
+    // The oldest release's codes come first, so reading one of them never
+    // looks at the codes later releases added. Both runs stay sorted.
+    let (later, oldest): (Vec<&Code>, Vec<&Code>) = value_set
+        .codes
+        .iter()
+        .partition(|c| value_set.added.contains_key(&c.code));
+    let codes: Vec<&Code> = oldest.into_iter().chain(later).collect();
+
+    let terminology_enum_name_str = value_set.type_name();
     let terminology_enum_name = format_ident!("{terminology_enum_name_str}");
 
-    let terminology_url = value_set
-        .url
-        .as_ref()
-        .and_then(|v| v.value.as_ref())
-        .expect("ValueSet must have a url");
+    let code_vec = codes.iter().map(|c| &c.code).collect::<Vec<_>>();
 
-    if let Some(expansion) = value_set.expansion {
-        let codes_map = expansion
-            .clone()
-            .contains
-            .unwrap_or_default()
-            .into_iter()
-            .map(flatten_concepts)
-            .reduce(|mut codes, cur| {
-                codes.extend(cur);
-                codes
-            })
-            .unwrap_or_default();
+    // The release that adds each code the oldest release lacks.
+    let added = codes
+        .iter()
+        .filter_map(|c| {
+            let release = format_ident!("{}", release_variant(value_set.added.get(&c.code)?));
 
-        let mut codes = codes_map.values().collect::<Vec<_>>();
+            Some(quote! { FHIRRelease::#release as u8 })
+        })
+        .collect::<Vec<_>>();
 
-        codes.sort_by(|a, b| a.code.cmp(&b.code));
+    let added = if added.is_empty() {
+        quote! {}
+    } else {
+        quote! { const ADDED: &[u8] = &[#(#added),*]; }
+    };
 
-        let code_vec = codes.iter().map(|c| &c.code).collect::<Vec<_>>();
+    let type_name_snake_case = camelcase_to_snake_case(&terminology_enum_name_str).to_lowercase();
 
-        let type_name_snake_case =
-            camelcase_to_snake_case(&terminology_enum_name_str).to_lowercase();
+    // In event of concurrent `_` characters, replace with a single `_`.
+    let repeated_underscores = Regex::new(r"_+").unwrap();
 
-        // In event of concurrent `_` characters, replace with a single `_`.
-        let repeated_underscores = Regex::new(r"_+").unwrap();
+    let code_fn_variants = codes.iter().enumerate().map(|(i, c)| {
+        let mut variant_name_str = repeated_underscores
+            .replace_all(&format_const_code_name(&c.code).to_lowercase(), "_")
+            .to_string();
 
-        let code_fn_variants = codes.iter().enumerate().map(|(i, c)| {
-            let mut variant_name_str = repeated_underscores
-                .replace_all(&format_const_code_name(&c.code).to_lowercase(), "_")
-                .to_string();
+        if RUST_KEYWORDS.contains(variant_name_str.as_str()) {
+            variant_name_str.push('_');
+        }
 
-            if RUST_KEYWORDS.contains(variant_name_str.as_str()) {
-                variant_name_str.push('_');
-            }
+        // A code named like its ValueSet (`MeasurePopulation::measure_population`)
+        // keeps its name, like every other code.
+        let self_named_allow = if variant_name_str == type_name_snake_case {
+            quote! { #[allow(clippy::self_named_constructors)] }
+        } else {
+            quote! {}
+        };
 
-            // A code named like its ValueSet (`MeasurePopulation::measure_population`)
-            // keeps its name, like every other code.
-            let self_named_allow = if variant_name_str == type_name_snake_case {
-                quote! { #[allow(clippy::self_named_constructors)] }
-            } else {
-                quote! {}
-            };
+        let variant = format_ident!("{variant_name_str}");
+        let display = c.description.as_deref().unwrap_or(c.code.as_str());
 
-            let variant = format_ident!("{variant_name_str}");
-            let display = c.description.as_deref().unwrap_or(c.code.as_str());
+        let formatted_display = format_documentation(display, resource_types);
+        let doc_attributes = generate_doc_attributes(&formatted_display);
 
-            let formatted_display = format_documentation(display);
-            let doc_attributes = generate_doc_attributes(&formatted_display);
-
-            let index = u16::try_from(i).expect("too many code variants");
+        let added_doc = value_set.added.get(&c.code).map(|release| {
+            let line = format!("Not in releases before `{release}`.");
 
             quote! {
-                #doc_attributes
-                #[inline]
-                #[must_use]
-                #self_named_allow
-                pub fn #variant() -> BoundCode<Self> {
-                    BoundCode::from_index(#index)
-                }
+                #[doc = ""]
+                #[doc = #line]
             }
         });
 
-        if !codes.is_empty() && codes.len() < 400 {
-            let formatted_url = format_documentation(terminology_url);
-            let doc_attributes = generate_doc_attributes(&formatted_url);
+        let index = u16::try_from(i).expect("too many code variants");
 
-            return Some(quote! {
-                #doc_attributes
-                pub struct #terminology_enum_name;
-
-                impl ValueSetDef for #terminology_enum_name {
-                    const URL: &str = #terminology_url;
-                    const CODES: &[&str] = &[#(#code_vec),*];
-                }
-
-                impl #terminology_enum_name {
-                    #(#code_fn_variants)*
-
-                    #[inline]
-                    #[must_use]
-                    pub fn null() -> BoundCode<Self> {
-                        BoundCode::null()
-                    }
-                }
-            });
+        quote! {
+            #doc_attributes
+            #added_doc
+            #[inline]
+            #[must_use]
+            #self_named_allow
+            pub fn #variant() -> BoundCode<Self> {
+                BoundCode::from_index(#index)
+            }
         }
-    }
+    });
 
-    None
-}
+    let formatted_url = format_documentation(terminology_url, resource_types);
+    let doc_attributes = generate_doc_attributes(&formatted_url);
 
-type ResolverData = BTreeMap<ResourceType, BTreeMap<String, Arc<Resource>>>;
+    quote! {
+        #doc_attributes
+        pub struct #terminology_enum_name;
 
-fn load_terminologies(
-    file_paths: &Vec<String>,
-) -> Result<Arc<ResolverData>, OperationOutcomeError> {
-    let mut resolver_data: ResolverData = BTreeMap::new();
-    resolver_data.insert(ResourceType::ValueSet, BTreeMap::new());
-    resolver_data.insert(ResourceType::CodeSystem, BTreeMap::new());
+        impl ValueSetDef for #terminology_enum_name {
+            const URL: &str = #terminology_url;
+            const CODES: &[&str] = &[#(#code_vec),*];
+            #added
+        }
 
-    for dir_path in file_paths {
-        let walker = WalkDir::new(dir_path).sort_by_file_name().into_iter();
-        for entry in walker
-            .filter_map(std::result::Result::ok)
-            .filter(|e| e.metadata().unwrap().is_file())
-            // Filter for json only
-            .filter(|e| e.path().extension().is_some_and(|ext| ext == "json"))
-        {
-            let resource = load::load_from_file(entry.path())
-                .map_err(|f| OperationOutcomeError::error(IssueType::exception(), f))?;
+        impl #terminology_enum_name {
+            #(#code_fn_variants)*
 
-            match resource {
-                Resource::Bundle(bundle) => {
-                    bundle.entry.unwrap_or_default().into_iter().for_each(|e| {
-                        if let Some(resource) = e.resource {
-                            match *resource {
-                                Resource::ValueSet(vs) => {
-                                    let data = resolver_data
-                                        .get_mut(&ResourceType::ValueSet)
-                                        .expect("Must have ValueSet");
-                                    data.insert(
-                                        vs.url
-                                            .clone()
-                                            .expect("VS Must have url")
-                                            .value
-                                            .expect("VS must have url"),
-                                        Arc::new(Resource::ValueSet(vs)),
-                                    );
-                                }
-                                Resource::CodeSystem(cs) => {
-                                    let data = resolver_data
-                                        .get_mut(&ResourceType::CodeSystem)
-                                        .expect("Must have CodeSystem");
-                                    data.insert(
-                                        cs.url
-                                            .clone()
-                                            .expect("CS Must have url")
-                                            .value
-                                            .expect("CS must have url"),
-                                        Arc::new(Resource::CodeSystem(cs)),
-                                    );
-                                }
-                                _ => {}
-                            }
-                        }
-                    });
-                }
-                Resource::ValueSet(vs) => {
-                    let data = resolver_data
-                        .get_mut(&ResourceType::ValueSet)
-                        .expect("Must have ValueSet");
-                    data.insert(
-                        vs.url
-                            .clone()
-                            .expect("VS Must have url")
-                            .value
-                            .expect("VS must have url"),
-                        Arc::new(Resource::ValueSet(vs)),
-                    );
-                }
-                Resource::CodeSystem(cs) => {
-                    let data = resolver_data
-                        .get_mut(&ResourceType::CodeSystem)
-                        .expect("Must have CodeSystem");
-                    data.insert(
-                        cs.url
-                            .clone()
-                            .expect("CS Must have url")
-                            .value
-                            .expect("CS must have url"),
-                        Arc::new(Resource::CodeSystem(cs)),
-                    );
-                }
-                _ => {}
+            #[inline]
+            #[must_use]
+            pub fn null() -> BoundCode<Self> {
+                BoundCode::null()
             }
         }
     }
-
-    Ok(Arc::new(resolver_data))
 }
 
-#[derive(Clone)]
-struct InlineResolver {
-    data: Arc<ResolverData>,
+/// The value sets and code systems of a release, by canonical URL. A URL
+/// defined twice keeps its last definition.
+struct Terminology {
+    value_sets: BTreeMap<String, ValueSet>,
+    code_systems: BTreeMap<String, CodeSystem>,
 }
 
-impl InlineResolver {
-    pub fn new(data: Arc<ResolverData>) -> Self {
-        InlineResolver { data }
-    }
-}
-
-impl CanonicalResolver for InlineResolver {
-    fn resolve(
-        &self,
-        resource_type: ResourceType,
-        url: &str,
-    ) -> impl Future<Output = Result<Option<Arc<Resource>>, OperationOutcomeError>> + Send {
-        let data = self.data.clone();
-        Box::pin(async move {
-            if let Some(resources) = data.clone().get(&resource_type)
-                && let Some(resource) = resources.get(url)
-            {
-                Ok(Some(resource.clone()))
-            } else {
-                Err(OperationOutcomeError::error(
-                    IssueType::not_found(),
-                    format!("Could not resolve canonical url: {url}"),
-                ))
-            }
+impl Terminology {
+    fn new(value_sets: Vec<ValueSet>, code_systems: Vec<CodeSystem>) -> Result<Self, String> {
+        Ok(Self {
+            value_sets: value_sets
+                .into_iter()
+                .map(|value_set| match value_set.url.clone() {
+                    Some(url) => Ok((url, value_set)),
+                    None => Err(format!(
+                        "ValueSet '{}' has no url",
+                        value_set.id.as_deref().unwrap_or("?")
+                    )),
+                })
+                .collect::<Result<_, _>>()?,
+            code_systems: code_systems
+                .into_iter()
+                .map(|code_system| match code_system.url.clone() {
+                    Some(url) => Ok((url, code_system)),
+                    None => Err("A CodeSystem has no url".to_string()),
+                })
+                .collect::<Result<_, _>>()?,
         })
     }
+}
+
+/// Most concepts an expansion holds, nested concepts counted.
+const MAX_EXPANSION_CONCEPTS: usize = 100_000;
+/// Most value sets an expansion resolves through `compose.include.valueSet`.
+const MAX_INCLUDED_VALUE_SETS: usize = 1_000;
+/// Longest chain of `compose.include.valueSet` references an expansion follows.
+const MAX_VALUE_SET_DEPTH: usize = 32;
+
+/// One value set being expanded from the definitions alone.
+///
+/// This follows what the server's `$expand` does, so a bound code type holds
+/// the codes the server would answer with: the codes a value set lists, every
+/// concept of a code system it includes whole, and the expansion of each value
+/// set it includes. Filters and excludes are not applied. An expansion that
+/// needs a code system the definitions do not carry fails, and the value set
+/// gets no type.
+struct Expansion<'a> {
+    terminology: &'a Terminology,
+    /// Canonical of the value set the expansion is of.
+    root: Option<&'a str>,
+    /// Canonicals of the included value sets being expanded, outermost first.
+    path: Vec<&'a str>,
+    included_value_sets: usize,
+    concepts: usize,
+    /// The codes found so far, in the order the expansion lists them.
+    codes: Vec<Code>,
+}
+
+impl<'a> Expansion<'a> {
+    fn of(terminology: &'a Terminology, value_set: &'a ValueSet) -> Result<Vec<Code>, String> {
+        let mut expansion = Self {
+            terminology,
+            root: value_set.url.as_deref(),
+            path: Vec::new(),
+            included_value_sets: 0,
+            concepts: 0,
+            codes: Vec::new(),
+        };
+
+        expansion.value_set(value_set)?;
+
+        Ok(expansion.codes)
+    }
+
+    fn value_set(&mut self, value_set: &'a ValueSet) -> Result<(), String> {
+        let includes = value_set
+            .compose
+            .as_ref()
+            .map_or(&[][..], |compose| compose.include.as_slice());
+
+        includes
+            .iter()
+            .try_for_each(|include| self.include(include))
+    }
+
+    fn include(&mut self, include: &'a ValueSetInclude) -> Result<(), String> {
+        if let Some(concepts) = include.concept.as_ref() {
+            self.add_concepts(concepts.len())?;
+            self.codes.extend(concepts.iter().filter_map(|concept| {
+                Some(Code {
+                    code: concept.code.clone()?,
+                    description: concept.display.clone(),
+                })
+            }));
+        } else if let Some(canonicals) = include.value_set.as_ref() {
+            for canonical in canonicals {
+                self.enter(canonical)?;
+
+                let included = self
+                    .terminology
+                    .value_sets
+                    .get(canonical)
+                    .ok_or_else(|| format!("Could not resolve canonical url: {canonical}"))?;
+                self.value_set(included)?;
+
+                self.path.pop();
+            }
+        } else if let Some(system) = include.system.as_ref() {
+            let code_system = self
+                .terminology
+                .code_systems
+                .get(system)
+                .ok_or_else(|| format!("Could not resolve canonical url: {system}"))?;
+
+            let concepts = match code_system.content.as_deref() {
+                Some("fragment" | "complete" | "supplement") => {
+                    code_system.concept.as_deref().unwrap_or_default()
+                }
+                Some("not-present") => {
+                    return Err("CodeSystem content is 'not-present'".to_string());
+                }
+                _ => return Err("CodeSystem content has invalid value".to_string()),
+            };
+
+            self.add_concepts(count_concepts(concepts))?;
+            self.code_system_concepts(concepts);
+        }
+
+        Ok(())
+    }
+
+    /// Adds `concepts` and the concepts under them, parents first.
+    fn code_system_concepts(&mut self, concepts: &[CodeSystemConcept]) {
+        for concept in concepts {
+            if let Some(code) = concept.code.clone() {
+                self.codes.push(Code {
+                    code,
+                    description: concept.display.clone(),
+                });
+            }
+            self.code_system_concepts(concept.concept.as_deref().unwrap_or_default());
+        }
+    }
+
+    /// Records that the value set at `canonical` is about to be expanded
+    /// inside the ones already on the path.
+    fn enter(&mut self, canonical: &'a str) -> Result<(), String> {
+        if self.root == Some(canonical) || self.path.contains(&canonical) {
+            return Err(format!(
+                "ValueSet '{canonical}' includes itself through compose.include.valueSet"
+            ));
+        }
+        if self.path.len() >= MAX_VALUE_SET_DEPTH {
+            return Err(format!(
+                "ValueSet includes other value sets more than {MAX_VALUE_SET_DEPTH} levels deep"
+            ));
+        }
+        self.included_value_sets += 1;
+        if self.included_value_sets > MAX_INCLUDED_VALUE_SETS {
+            return Err(format!(
+                "ValueSet includes more than {MAX_INCLUDED_VALUE_SETS} other value sets"
+            ));
+        }
+        self.path.push(canonical);
+        Ok(())
+    }
+
+    fn add_concepts(&mut self, count: usize) -> Result<(), String> {
+        self.concepts = self.concepts.saturating_add(count);
+        if self.concepts > MAX_EXPANSION_CONCEPTS {
+            return Err(format!(
+                "ValueSet expands to more than {MAX_EXPANSION_CONCEPTS} concepts"
+            ));
+        }
+        Ok(())
+    }
+}
+
+fn count_concepts(concepts: &[CodeSystemConcept]) -> usize {
+    concepts
+        .iter()
+        .map(|c| 1 + c.concept.as_deref().map_or(0, count_concepts))
+        .sum()
 }
 
 pub struct GeneratedTerminologies {
@@ -344,9 +416,10 @@ pub struct GeneratedTerminologies {
     pub inlined_terminologies: HashMap<String, String>,
 }
 
-// Sets up the main datastructures to be used by generated inline terminologies
-fn prebuilt_code() -> TokenStream {
-    let imports = prebuilt_code_imports();
+/// `BoundCode` and `ValueSetDef`, which every bound code type is built on.
+/// `types` is the path of the module that has `Element` and `Extension`.
+fn prebuilt_code(types: &TokenStream) -> TokenStream {
+    let imports = prebuilt_code_imports(types);
     let structure = prebuilt_code_struct();
     let implementation = prebuilt_code_impl();
     let traits = prebuilt_code_traits();
@@ -361,9 +434,9 @@ fn prebuilt_code() -> TokenStream {
     }
 }
 
-fn prebuilt_code_imports() -> TokenStream {
+fn prebuilt_code_imports(types: &TokenStream) -> TokenStream {
     quote! {
-        use crate::r4::generated::types::{Element, Extension};
+        use #types::{Element, Extension};
         use haste_reflect::MetaValue;
         use serde::{Deserialize, Deserializer, Serialize, Serializer};
         use std::{any::Any, fmt, marker::PhantomData, sync::OnceLock};
@@ -374,7 +447,13 @@ fn prebuilt_code_struct() -> TokenStream {
     quote! {
         pub trait ValueSetDef: 'static + Send + Sync {
             const URL: &str;
+            /// The codes, sorted. For a value set shared between FHIR releases:
+            /// the oldest release's, sorted, then the ones later releases
+            /// added, sorted.
             const CODES: &[&str];
+            /// For each code a later release added, the number of the first
+            /// release that has it. They are the last `ADDED.len()` of `CODES`.
+            const ADDED: &[u8] = &[];
         }
 
         pub struct BoundCode<VS: ValueSetDef> {
@@ -409,13 +488,26 @@ fn prebuilt_code_impl() -> TokenStream {
                 }
             }
 
+            /// The code `s`, if every release has it. Nothing here knows
+            /// which release the value is for, so a code a later release
+            /// added is refused. Parsing a resource knows, and reads the
+            /// codes of the resource's release.
             #[must_use]
             pub fn new(s: &str) -> Option<Self> {
-                VS::CODES
+                VS::CODES[..VS::CODES.len() - VS::ADDED.len()]
                     .binary_search(&s)
                     .ok()
                     .and_then(|i| u16::try_from(i).ok())
                     .map(Self::from_index)
+            }
+
+            /// The number of the first release that has the code, when the
+            /// oldest release lacks it.
+            #[must_use]
+            pub fn added_in_release(&self) -> Option<u8> {
+                usize::from(self.code?)
+                    .checked_sub(VS::CODES.len() - VS::ADDED.len())
+                    .map(|added| VS::ADDED[added])
             }
 
             pub fn as_str(&self) -> Option<&'static str> {
@@ -543,8 +635,8 @@ fn prebuilt_code_traits() -> TokenStream {
         impl<VS: ValueSetDef> Eq for BoundCode<VS> {}
 
         impl<VS: ValueSetDef> MetaValue for BoundCode<VS> {
-            fn fields(&self) -> Vec<&'static str> {
-                vec!["value", "id", "extension"]
+            fn fields(&self) -> &'static [&'static str] {
+                &["value", "id", "extension"]
             }
 
             fn get_field<'a>(&'a self, field: &str) -> Option<&'a dyn MetaValue> {
@@ -586,6 +678,10 @@ fn prebuilt_code_traits() -> TokenStream {
                 vec![self]
             }
 
+            fn flatten_into<'a>(&'a self, out: &mut Vec<&'a dyn MetaValue>) {
+                out.push(self);
+            }
+
             fn as_any(&self) -> &dyn Any {
                 self
             }
@@ -616,17 +712,36 @@ fn prebuilt_code_serde() -> TokenStream {
         // Non-generic over VS — monomorphizes per Deserializer, i.e. ~once.
         fn parse_code<E: serde::de::Error>(
             codes: &[&str],
+            added: &[u8],
             url: &str,
             s: &str,
         ) -> Result<u16, E> {
             // A ValueSet has fewer than 400 codes, so every index fits a u16.
-            codes
+            codes[..codes.len() - added.len()]
                 .binary_search(&s)
                 .ok()
+                .or_else(|| added_code(codes, added, s))
                 .and_then(|i| u16::try_from(i).ok())
                 .ok_or_else(|| {
                     E::custom(format_args!("'{s}' is not a valid code in ValueSet {url}"))
                 })
+        }
+
+        /// The index of `s` among the codes later releases added, when the
+        /// release being parsed has it. A code a later release added is valid
+        /// in a resource of that release or a newer one. Outside a resource
+        /// only the codes every release has are.
+        ///
+        /// Out of line: reading a code of the oldest release never gets here.
+        #[cold]
+        #[inline(never)]
+        fn added_code(codes: &[&str], added: &[u8], s: &str) -> Option<usize> {
+            let oldest = codes.len() - added.len();
+            let i = codes[oldest..].binary_search(&s).ok()?;
+
+            haste_fhir_serialization_json::release::current()
+                .is_some_and(|release| release >= added[i])
+                .then_some(oldest + i)
         }
 
         struct BoundCodeVisitor<VS>(PhantomData<VS>);
@@ -642,7 +757,7 @@ fn prebuilt_code_serde() -> TokenStream {
                 self,
                 v: &str,
             ) -> Result<Self::Value, E> {
-                parse_code::<E>(VS::CODES, VS::URL, v)
+                parse_code::<E>(VS::CODES, VS::ADDED, VS::URL, v)
                     .map(BoundCode::from_index)
             }
         }
@@ -675,82 +790,383 @@ fn prebuilt_code_serde() -> TokenStream {
     }
 }
 
-pub async fn generate(
-    file_paths: &Vec<String>,
-) -> Result<GeneratedTerminologies, OperationOutcomeError> {
-    let data = load_terminologies(file_paths)?;
+/// The value sets that get a bound code type, by canonical: every one that
+/// expands, from the definitions alone, to between 1 and 399 codes.
+///
+/// # Errors
+///
+/// Returns an error if a value set or code system has no `url`, or a value
+/// set that expands has no `id`.
+pub(super) fn bound_value_sets(
+    value_sets: Vec<ValueSet>,
+    code_systems: Vec<CodeSystem>,
+) -> Result<BTreeMap<String, BoundValueSet>, String> {
+    let terminology = Terminology::new(value_sets, code_systems)?;
 
-    let resolver = InlineResolver::new(data.clone());
-    let terminology = FHIRCanonicalTerminology::new();
+    let mut bound = BTreeMap::new();
 
-    let mut codes = Vec::new();
+    for (url, value_set) in &terminology.value_sets {
+        let Ok(expansion) = Expansion::of(&terminology, value_set) else {
+            continue;
+        };
 
-    let mut inlined_terminologies = HashMap::new();
+        let id = value_set
+            .id
+            .clone()
+            .ok_or_else(|| format!("ValueSet '{url}' has no id"))?;
 
-    for resource in data.get(&ResourceType::ValueSet).unwrap().values() {
-        match &**resource {
-            Resource::ValueSet(valueset) => {
-                let expanded_valueset = terminology
-                    .expand(
-                        resolver.clone(),
-                        ValueSetExpand::Input {
-                            valueSet: Some(valueset.clone()),
-                            url: None,
-                            valueSetVersion: None,
-                            context: None,
-                            contextDirection: None,
-                            filter: None,
-                            date: None,
-                            offset: None,
-                            count: None,
-                            includeDesignations: None,
-                            designation: None,
-                            includeDefinition: None,
-                            activeOnly: None,
-                            excludeNested: None,
-                            excludeNotForUI: None,
-                            excludePostCoordinated: None,
-                            displayLanguage: None,
-                            exclude_system: None,
-                            system_version: None,
-                            check_system_version: None,
-                            force_system_version: None,
-                        },
-                    )
-                    .await;
-                if let Ok(expanded_valueset) = expanded_valueset
-                    && let Some(code_enum_code) = generate_const_variants(expanded_valueset.return_)
-                {
-                    inlined_terminologies.insert(
-                        valueset
-                            .url
-                            .clone()
-                            .expect("VS must have url")
-                            .value
-                            .clone()
-                            .expect("VS must have url"),
-                        format_term_struct_name(
-                            &valueset.id.clone().expect("ValueSet must have an id"),
-                        ),
-                    );
-                    codes.push(code_enum_code);
-                }
-            }
-            _ => panic!("Expected ValueSet resource"),
+        if let Some(codes) = bound_codes(expansion) {
+            bound.insert(
+                url.clone(),
+                BoundValueSet {
+                    id,
+                    codes,
+                    added: BTreeMap::new(),
+                },
+            );
         }
     }
 
-    let prebuilt_code = prebuilt_code();
+    Ok(bound)
+}
 
-    Ok(GeneratedTerminologies {
-        inlined_terminologies,
+/// Generates the terminology module of `target`: a bound code type for each of
+/// its value sets, on `BoundCode` and `ValueSetDef`, which the shared module
+/// defines when there is one.
+///
+/// `release` is the module of the model the code is generated into (`r4`),
+/// and `bound` the release's value sets that get a type.
+pub(super) fn generate(
+    release: &str,
+    bound: &BTreeMap<String, BoundValueSet>,
+    target: GenerationTarget,
+    resource_types: &ResourceTypes,
+) -> GeneratedTerminologies {
+    let (prelude, value_sets): (TokenStream, Vec<(&String, &BoundValueSet)>) = match target {
+        GenerationTarget::WholeModel => {
+            let release = format_ident!("{release}");
+
+            (
+                prebuilt_code(&quote! { crate::#release::generated::types }),
+                bound.iter().collect(),
+            )
+        }
+        GenerationTarget::SharedAcrossReleases(shared) => {
+            let prebuilt = prebuilt_code(&quote! { super::types });
+
+            (
+                quote! {
+                    use super::FHIRRelease;
+                    #prebuilt
+
+                    impl<VS: ValueSetDef> BoundCode<VS> {
+                        /// The first release that has the code, when the
+                        /// oldest release lacks it.
+                        #[must_use]
+                        pub fn added_in(&self) -> Option<FHIRRelease> {
+                            self.added_in_release().and_then(FHIRRelease::from_number)
+                        }
+                    }
+                },
+                shared.value_sets.iter().collect(),
+            )
+        }
+        GenerationTarget::OwnToRelease(shared) => {
+            let module = shared_module();
+            let names = shared
+                .value_sets
+                .values()
+                .map(|value_set| format_ident!("{}", value_set.type_name()));
+
+            // For the release's own generated code only, which binds some of
+            // them: code outside it imports what is shared from the shared
+            // module.
+            (
+                quote! {
+                    #[allow(unused_imports)]
+                    pub(super) use #module::terminology::{BoundCode, ValueSetDef, #(#names),*};
+                },
+                bound
+                    .iter()
+                    .filter(|(url, _)| !shared.value_sets.contains_key(*url))
+                    .collect(),
+            )
+        }
+    };
+
+    let codes = value_sets
+        .iter()
+        .map(|(url, value_set)| generate_const_variants(value_set, url, resource_types));
+
+    // A shared type binds only shared value sets; the rest of a release sees
+    // every value set of the release.
+    let inlined = match target {
+        GenerationTarget::SharedAcrossReleases(shared) => &shared.value_sets,
+        GenerationTarget::WholeModel | GenerationTarget::OwnToRelease(_) => bound,
+    };
+
+    GeneratedTerminologies {
+        inlined_terminologies: inlined
+            .iter()
+            .map(|(url, value_set)| (url.clone(), value_set.type_name()))
+            .collect(),
         tokens: quote! {
             #![allow(dead_code)]
             #![allow(non_camel_case_types)]
-            #![doc = " @generated by `bash scripts/types_build.sh` - do not edit."]
-            #prebuilt_code
+            #![doc = " @generated by `cargo codegen types` - do not edit."]
+            #prelude
 
             #(#codes)*
         },
-    })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::definitions::{ValueSetCompose, ValueSetConcept};
+
+    const VALUE_SET: &str = "http://example.org/ValueSet/a";
+    const CODE_SYSTEM: &str = "http://example.org/CodeSystem/a";
+
+    fn concept(code: &str, display: &str, children: Vec<CodeSystemConcept>) -> CodeSystemConcept {
+        CodeSystemConcept {
+            code: Some(code.to_string()),
+            display: Some(display.to_string()),
+            concept: (!children.is_empty()).then_some(children),
+        }
+    }
+
+    fn code_system(content: &str, concept: Vec<CodeSystemConcept>) -> CodeSystem {
+        CodeSystem {
+            url: Some(CODE_SYSTEM.to_string()),
+            content: Some(content.to_string()),
+            concept: Some(concept),
+        }
+    }
+
+    fn value_set(url: &str, include: Vec<ValueSetInclude>) -> ValueSet {
+        ValueSet {
+            id: url.rsplit('/').next().map(ToString::to_string),
+            url: Some(url.to_string()),
+            compose: Some(ValueSetCompose { include }),
+        }
+    }
+
+    fn system(url: &str) -> ValueSetInclude {
+        ValueSetInclude {
+            system: Some(url.to_string()),
+            ..Default::default()
+        }
+    }
+
+    fn value_sets(urls: &[&str]) -> ValueSetInclude {
+        ValueSetInclude {
+            value_set: Some(urls.iter().map(ToString::to_string).collect()),
+            ..Default::default()
+        }
+    }
+
+    fn listed(codes: &[&str]) -> ValueSetInclude {
+        ValueSetInclude {
+            system: Some(CODE_SYSTEM.to_string()),
+            concept: Some(
+                codes
+                    .iter()
+                    .map(|code| ValueSetConcept {
+                        code: Some((*code).to_string()),
+                        display: None,
+                    })
+                    .collect(),
+            ),
+            ..Default::default()
+        }
+    }
+
+    /// The codes `VALUE_SET` expands to, in expansion order.
+    fn expand(
+        value_sets: Vec<ValueSet>,
+        code_systems: Vec<CodeSystem>,
+    ) -> Result<Vec<String>, String> {
+        let terminology = Terminology::new(value_sets, code_systems)?;
+
+        Expansion::of(&terminology, &terminology.value_sets[VALUE_SET])
+            .map(|codes| codes.into_iter().map(|code| code.code).collect())
+    }
+
+    #[test]
+    fn an_included_code_system_contributes_every_concept_parents_first() {
+        let codes = expand(
+            vec![value_set(VALUE_SET, vec![system(CODE_SYSTEM)])],
+            vec![code_system(
+                "complete",
+                vec![
+                    concept("a", "A", vec![concept("a1", "A1", vec![])]),
+                    concept("b", "B", vec![]),
+                ],
+            )],
+        );
+
+        assert_eq!(codes.unwrap(), ["a", "a1", "b"]);
+    }
+
+    /// Codes the value set lists win over the code system it names: the
+    /// system is not expanded, and need not be among the definitions.
+    #[test]
+    fn listed_codes_are_taken_as_listed() {
+        let codes = expand(
+            vec![value_set(VALUE_SET, vec![listed(&["x", "y"])])],
+            vec![],
+        );
+
+        assert_eq!(codes.unwrap(), ["x", "y"]);
+    }
+
+    #[test]
+    fn an_included_value_set_is_expanded_in_place() {
+        let other = "http://example.org/ValueSet/b";
+        let codes = expand(
+            vec![
+                value_set(VALUE_SET, vec![listed(&["x"]), value_sets(&[other])]),
+                value_set(other, vec![listed(&["y"])]),
+            ],
+            vec![],
+        );
+
+        assert_eq!(codes.unwrap(), ["x", "y"]);
+    }
+
+    /// Without the code system there is nothing to say which codes are in,
+    /// so the value set gets no bound code type rather than a partial one.
+    #[test]
+    fn a_code_system_that_is_not_defined_fails_the_expansion() {
+        let error = expand(
+            vec![value_set(VALUE_SET, vec![system(CODE_SYSTEM)])],
+            vec![],
+        );
+
+        assert_eq!(
+            error.unwrap_err(),
+            format!("Could not resolve canonical url: {CODE_SYSTEM}")
+        );
+    }
+
+    #[test]
+    fn a_code_system_without_its_content_fails_the_expansion() {
+        for content in ["not-present", "example"] {
+            let error = expand(
+                vec![value_set(VALUE_SET, vec![system(CODE_SYSTEM)])],
+                vec![code_system(content, vec![concept("a", "A", vec![])])],
+            );
+
+            assert!(error.is_err(), "{content}");
+        }
+    }
+
+    #[test]
+    fn value_sets_that_include_each_other_fail_the_expansion() {
+        let other = "http://example.org/ValueSet/b";
+        let error = expand(
+            vec![
+                value_set(VALUE_SET, vec![value_sets(&[other])]),
+                value_set(other, vec![value_sets(&[VALUE_SET])]),
+            ],
+            vec![],
+        );
+
+        assert_eq!(
+            error.unwrap_err(),
+            format!("ValueSet '{VALUE_SET}' includes itself through compose.include.valueSet")
+        );
+    }
+
+    fn code(code: &str, description: &str) -> Code {
+        Code {
+            code: code.to_string(),
+            description: Some(description.to_string()),
+        }
+    }
+
+    /// The bound code type of a value set `id` of `codes`, with those a later
+    /// release added.
+    fn bound_code_type(id: &str, codes: Vec<Code>, added: &[(&str, &str)]) -> String {
+        let value_set = BoundValueSet {
+            id: id.to_string(),
+            codes,
+            added: added
+                .iter()
+                .map(|(code, release)| ((*code).to_string(), (*release).to_string()))
+                .collect(),
+        };
+
+        generate_const_variants(&value_set, VALUE_SET, &ResourceTypes::default()).to_string()
+    }
+
+    #[test]
+    fn a_bound_code_type_lists_its_codes_sorted_and_once() {
+        let codes = bound_codes(vec![code("b", "B"), code("a", "first"), code("a", "last")])
+            .expect("a type is generated");
+
+        let generated = bound_code_type("example-status", codes, &[]);
+
+        assert!(
+            generated.contains("pub struct ExampleStatus"),
+            "{generated}"
+        );
+        assert!(generated.contains(r#"& ["a" , "b"]"#), "{generated}");
+        // A code listed twice keeps its last display.
+        assert!(generated.contains("last") && !generated.contains("first"));
+    }
+
+    #[test]
+    fn an_empty_or_very_large_expansion_gets_no_type() {
+        let codes = |count: usize| {
+            (0..count)
+                .map(|i| Code {
+                    code: format!("c{i}"),
+                    description: None,
+                })
+                .collect()
+        };
+
+        for (count, generated) in [(0, false), (399, true), (400, false)] {
+            assert_eq!(
+                bound_codes(codes(count)).is_some(),
+                generated,
+                "{count} codes"
+            );
+        }
+    }
+
+    #[test]
+    fn a_code_a_later_release_added_is_listed_after_the_oldest_releases() {
+        let codes = vec![
+            code("a", "Added"),
+            code("b", "Before"),
+            code("c", "Added too"),
+            code("d", "Before too"),
+        ];
+
+        let generated = bound_code_type(
+            "quantity-comparator",
+            codes.clone(),
+            &[("a", "r5"), ("c", "r5")],
+        );
+
+        assert!(
+            generated.contains(r#"& ["b" , "d" , "a" , "c"]"#),
+            "{generated}"
+        );
+        assert!(
+            generated.contains(
+                "const ADDED : & [u8] = & [FHIRRelease :: R5 as u8 , FHIRRelease :: R5 as u8]"
+            ),
+            "{generated}"
+        );
+        assert!(generated.contains("Not in releases before `r5`."));
+
+        // A value set no release added to keeps the trait's empty default.
+        let unchanged = bound_code_type("quantity-comparator", codes, &[]);
+        assert!(!unchanged.contains("ADDED"), "{unchanged}");
+    }
 }

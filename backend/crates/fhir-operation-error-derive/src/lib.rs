@@ -3,7 +3,7 @@
 //! `OperationOutcomeError`, and a `#[from]` field makes it convert from the
 //! error it wraps.
 
-use haste_fhir_model::r4::generated::terminology::{IssueType, ValueSetDef};
+use haste_fhir_model::terminology::{BoundCode, IssueType, ValueSetDef};
 use proc_macro::TokenStream;
 use proc_macro2::Span;
 use quote::{format_ident, quote};
@@ -38,13 +38,18 @@ fn parse_issue(attr: &Attribute) -> syn::Result<Option<Issue>> {
         if meta.path.is_ident("code") {
             let literal: LitStr = meta.value()?.parse()?;
             let value = literal.value();
-            if IssueType::CODES.binary_search(&value.as_str()).is_err() {
+            // An error is answered in any release, so its code is one every
+            // release has.
+            if BoundCode::<IssueType>::new(&value).is_none() {
+                let codes: Vec<&str> = IssueType::CODES
+                    .iter()
+                    .filter(|code| BoundCode::<IssueType>::new(code).is_some())
+                    .copied()
+                    .collect();
+
                 return Err(syn::Error::new(
                     literal.span(),
-                    format!(
-                        "'{value}' is not a FHIR issue type; expected one of {:?}",
-                        IssueType::CODES
-                    ),
+                    format!("'{value}' is not a FHIR issue type; expected one of {codes:?}"),
                 ));
             }
             code = Some(Ident::new(&value.replace('-', "_"), literal.span()));
@@ -78,7 +83,7 @@ fn issue_expr(issue: &Issue) -> proc_macro2::TokenStream {
         || quote! { None },
         |text| {
             quote! {
-                Some(Box::new(haste_fhir_model::r4::generated::types::FHIRString {
+                Some(Box::new(haste_fhir_model::shared::generated::types::FHIRString {
                     value: Some(format!(#text)),
                     ..Default::default()
                 }))
@@ -86,9 +91,9 @@ fn issue_expr(issue: &Issue) -> proc_macro2::TokenStream {
         },
     );
     quote! {
-        haste_fhir_model::r4::generated::resources::OperationOutcomeIssue {
-            severity: haste_fhir_model::r4::generated::terminology::IssueSeverity::#severity(),
-            code: haste_fhir_model::r4::generated::terminology::IssueType::#code(),
+        haste_fhir_model::shared::generated::resources::OperationOutcomeIssue {
+            severity: haste_fhir_model::terminology::IssueSeverity::#severity(),
+            code: haste_fhir_model::terminology::IssueType::#code(),
             diagnostics: #diagnostics,
             ..Default::default()
         }
@@ -162,11 +167,8 @@ fn variant_arm(
     // The diagnostics format the fields before the `#[from]` field moves into the source.
     let arm = quote! {
         #pattern => {
-            let outcome = haste_fhir_model::r4::generated::resources::OperationOutcome {
-                issue: vec![#(#issues),*],
-                ..Default::default()
-            };
-            haste_fhir_operation_error::OperationOutcomeError::new(#source, outcome)
+            let issues = vec![#(#issues),*];
+            haste_fhir_operation_error::OperationOutcomeError::new(#source, issues)
         }
     };
     Ok((arm, from))
@@ -228,4 +230,38 @@ pub fn operation_error(input: TokenStream) -> TokenStream {
     expand(&input)
         .unwrap_or_else(syn::Error::into_compile_error)
         .into()
+}
+
+#[cfg(test)]
+mod tests {
+    use syn::parse_quote;
+
+    use super::*;
+
+    fn code_of(attribute: &Attribute) -> Result<String, String> {
+        parse_issue(attribute)
+            .map(|issue| issue.expect("an issue attribute").code.to_string())
+            .map_err(|error| error.to_string())
+    }
+
+    #[test]
+    fn an_issue_names_a_code_every_release_has() {
+        assert_eq!(
+            code_of(&parse_quote!(#[error(code = "not-found")])).unwrap(),
+            "not_found"
+        );
+
+        let refused = code_of(&parse_quote!(#[error(code = "no-such-code")])).unwrap_err();
+        assert!(refused.contains("'no-such-code' is not a FHIR issue type"));
+        assert!(refused.contains("\"not-found\""));
+    }
+
+    /// R5 adds `success`, which an R4 outcome may not hold.
+    #[test]
+    fn a_code_a_later_release_added_is_refused() {
+        let refused = code_of(&parse_quote!(#[information(code = "success")])).unwrap_err();
+
+        assert!(refused.contains("'success' is not a FHIR issue type"));
+        assert!(!refused.contains("\"success\""), "{refused}");
+    }
 }

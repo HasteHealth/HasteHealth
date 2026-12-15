@@ -10,7 +10,10 @@ use axum::{
     response::IntoResponse,
     response::Response,
 };
-use haste_fhir_model::r4::generated::terminology::{IssueType, StructureDefinitionKind};
+use haste_fhir_model::{
+    terminology::{IssueType, StructureDefinitionKind},
+    views::{SearchParameterView, StructureDefinitionView},
+};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_search::SearchEngine;
 use haste_fhir_terminology::FHIRTerminology;
@@ -36,9 +39,7 @@ static RESOURCE_SCHEMAS: LazyLock<Mutex<Option<HashMap<String, String>>>> =
 
 /// Extract the set of supported resource type names from the loaded StructureDefinitions.
 /// In the current architecture, every loaded resource SD is considered "supported".
-fn get_supported_resource_names(
-    sds: &[haste_fhir_model::r4::generated::resources::StructureDefinition],
-) -> HashSet<String> {
+fn get_supported_resource_names(sds: &[&dyn StructureDefinitionView]) -> HashSet<String> {
     haste_openapi_schema_generator::all_resource_names(sds)
 }
 
@@ -48,7 +49,7 @@ fn get_supported_resource_names(
 /// schemas are themselves served from — rather than being inlined, so there's
 /// no need to track or embed transitively-referenced types.
 fn build_resource_schemas(
-    sds: &[haste_fhir_model::r4::generated::resources::StructureDefinition],
+    sds: &[&dyn StructureDefinitionView],
     supported_names: &HashSet<String>,
     schema_base_url: &str,
 ) -> Result<HashMap<String, String>, OperationOutcomeError> {
@@ -57,28 +58,24 @@ fn build_resource_schemas(
     // "Element" is matched by name too since it's FHIR's abstract base type
     // and isn't always loaded with `kind: complex-type`.
     let named_sds = sds.iter().filter(|sd| {
-        (sd.kind == StructureDefinitionKind::resource()
+        (*sd.kind() == StructureDefinitionKind::resource()
             && sd
-                .type_
-                .value
-                .as_ref()
+                .type_()
                 .is_some_and(|name| supported_names.contains(name)))
-            || sd.kind == StructureDefinitionKind::complex_type()
-            || sd.name.value.as_deref() == Some("Element")
+            || *sd.kind() == StructureDefinitionKind::complex_type()
+            || sd.name() == Some("Element")
     });
 
-    for sd in named_sds {
+    for &sd in named_sds {
         let type_name = sd
-            .type_
-            .value
-            .as_ref()
+            .type_()
             .ok_or_else(|| {
                 OperationOutcomeError::error(
                     IssueType::structure(),
                     "StructureDefinition missing type".to_string(),
                 )
             })?
-            .clone();
+            .to_string();
 
         let schema = haste_sd_to_json_schema::isolated_schema(schema_base_url, sd)?;
 
@@ -109,13 +106,21 @@ async fn ensure_schemas_generated<
     }
 
     // Generate everything
-    let sps = get_all_sps(state.repo.as_ref(), state.search.as_ref()).await?;
+    let sps: Vec<SearchParameterView> = get_all_sps(state.repo.as_ref(), state.search.as_ref())
+        .await?
+        .into_iter()
+        .map(SearchParameterView::from)
+        .collect();
     let sds = get_all_sds(
         &["resource", "complex-type"],
         state.repo.as_ref(),
         state.search.as_ref(),
     )
     .await?;
+    let sds: Vec<&dyn StructureDefinitionView> = sds
+        .iter()
+        .map(|sd| sd as &dyn StructureDefinitionView)
+        .collect();
 
     let api_url = &state.config.api_uri;
     let supported_names = get_supported_resource_names(&sds);

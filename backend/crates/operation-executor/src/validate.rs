@@ -1,8 +1,6 @@
-use haste_fhir_model::r4::generated::{
-    resources::{
-        OperationDefinitionParameter, OperationOutcome, OperationOutcomeIssue, Parameters,
-        ParametersParameter,
-    },
+use haste_fhir_model::{
+    Parameters, ParametersParameter,
+    r4::generated::resources::{OperationDefinitionParameter, OperationOutcomeIssue},
     terminology::{BoundCode, IssueSeverity, IssueType, OperationParameterUse},
 };
 use haste_fhir_operation_error::OperationOutcomeError;
@@ -169,26 +167,23 @@ pub fn validate_parameters(
     if issues.is_empty() {
         Ok(())
     } else {
-        Err(OperationOutcomeError::new(
-            None,
-            OperationOutcome {
-                issue: issues,
-                ..Default::default()
-            },
-        ))
+        Err(OperationOutcomeError::new(None, issues))
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use haste_fhir_model::r4::generated::{
-        resources::{
-            OperationDefinitionParameter, Parameters, ParametersParameter,
-            ParametersParameterValueTypeChoice, Patient, Practitioner, Resource,
+    use haste_fhir_model::r4::generated::resources as r4;
+    use haste_fhir_model::{
+        Parameters, ParametersParameter, Resource,
+        r4::generated::{
+            resources::{OperationDefinitionParameter, Patient, Practitioner},
+            terminology::AllTypes,
+            types::{FHIRCode, FHIRInteger, FHIRString},
         },
-        terminology::{AllTypes, OperationParameterUse},
-        types::{FHIRCode, FHIRInteger, FHIRString},
+        terminology::OperationParameterUse,
+        types::ExtensionValueTypeChoice,
     };
 
     fn make_def(
@@ -334,12 +329,10 @@ mod tests {
         )];
 
         let mut parameter_note = make_param("note");
-        parameter_note.value = Some(ParametersParameterValueTypeChoice::String(Box::new(
-            FHIRString {
-                value: Some("This is a note.".to_string()),
-                ..Default::default()
-            },
-        )));
+        parameter_note.value = Some(ExtensionValueTypeChoice::String(Box::new(FHIRString {
+            value: Some("This is a note.".to_string()),
+            ..Default::default()
+        })));
 
         let params = Parameters {
             parameter: Some(vec![parameter_note.clone(), parameter_note.clone()]),
@@ -348,12 +341,10 @@ mod tests {
 
         assert!(validate_parameters(&params, &defs, &OperationParameterUse::in_()).is_ok());
 
-        parameter_note.value = Some(ParametersParameterValueTypeChoice::Integer(Box::new(
-            FHIRInteger {
-                value: Some(42),
-                ..Default::default()
-            },
-        )));
+        parameter_note.value = Some(ExtensionValueTypeChoice::Integer(Box::new(FHIRInteger {
+            value: Some(42),
+            ..Default::default()
+        })));
 
         let params = Parameters {
             parameter: Some(vec![parameter_note]),
@@ -374,9 +365,9 @@ mod tests {
         )];
 
         let mut parameter_note = make_param("note");
-        parameter_note.resource = Some(Box::new(Resource::Patient(Patient {
+        parameter_note.resource = Some(Box::new(Resource::from(r4::Resource::Patient(Patient {
             ..Default::default()
-        })));
+        }))));
 
         let params = Parameters {
             parameter: Some(vec![parameter_note.clone(), parameter_note.clone()]),
@@ -385,9 +376,11 @@ mod tests {
 
         assert!(validate_parameters(&params, &defs, &OperationParameterUse::in_()).is_ok());
 
-        parameter_note.resource = Some(Box::new(Resource::Practitioner(Practitioner {
-            ..Default::default()
-        })));
+        parameter_note.resource = Some(Box::new(Resource::from(r4::Resource::Practitioner(
+            Practitioner {
+                ..Default::default()
+            },
+        ))));
 
         let params = Parameters {
             parameter: Some(vec![parameter_note]),
@@ -412,12 +405,10 @@ mod tests {
         let defs = vec![parent];
 
         let mut child_param = make_param("child");
-        child_param.value = Some(ParametersParameterValueTypeChoice::String(Box::new(
-            FHIRString {
-                value: Some("I am a child parameter.".to_string()),
-                ..Default::default()
-            },
-        )));
+        child_param.value = Some(ExtensionValueTypeChoice::String(Box::new(FHIRString {
+            value: Some("I am a child parameter.".to_string()),
+            ..Default::default()
+        })));
 
         let mut parent_param = make_param("parent");
         parent_param.part = Some(vec![child_param.clone()]);
@@ -429,12 +420,10 @@ mod tests {
 
         assert!(validate_parameters(&params, &defs, &OperationParameterUse::in_()).is_ok());
 
-        child_param.value = Some(ParametersParameterValueTypeChoice::Integer(Box::new(
-            FHIRInteger {
-                value: Some(42),
-                ..Default::default()
-            },
-        )));
+        child_param.value = Some(ExtensionValueTypeChoice::Integer(Box::new(FHIRInteger {
+            value: Some(42),
+            ..Default::default()
+        })));
 
         parent_param.part = Some(vec![child_param]);
 

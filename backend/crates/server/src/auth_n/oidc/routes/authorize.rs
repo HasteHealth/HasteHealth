@@ -13,6 +13,7 @@ use crate::{
         csrf_token::CSRFToken,
         path_tenant::{Project, ProjectIdentifier},
     },
+    project_version::project_fhir_version,
     route_path::api_fhir_root_url,
     services::ServerState,
     ui::{components::TenantContext, pages},
@@ -51,8 +52,9 @@ use tracing::warn;
 use url::Url;
 
 /// Whether `aud` names this project's FHIR endpoint. The version segment is
-/// optional in FHIR URLs, so `…/fhir` and `…/fhir/r4` are the same endpoint.
-fn is_project_fhir_base(aud: &str, fhir_root: &Url) -> bool {
+/// optional in FHIR URLs, so for a project served as R4 `…/fhir` and
+/// `…/fhir/r4` are the same endpoint. No other version names it.
+fn is_project_fhir_base(aud: &str, fhir_root: &Url, fhir_version: &SupportedFHIRVersions) -> bool {
     let Ok(aud) = Url::parse(aud) else {
         return false;
     };
@@ -65,9 +67,10 @@ fn is_project_fhir_base(aud: &str, fhir_root: &Url) -> bool {
     let root = fhir_root.as_str().trim_end_matches('/');
 
     aud == root
-        || SupportedFHIRVersions::ALL
-            .iter()
-            .any(|version| aud == format!("{root}/{version}"))
+        || aud
+            .strip_prefix(root)
+            .and_then(|rest| rest.strip_prefix('/'))
+            == Some(fhir_version.as_str())
 }
 
 /// The context of the SMART EHR launch `launch` names: the patient (and
@@ -275,7 +278,17 @@ pub async fn authorize<
                 )
             })?;
 
-        if !is_project_fhir_base(aud, &fhir_root) {
+        let fhir_version = project_fhir_version(app_state.repo.as_ref(), &tenant, &project)
+            .await
+            .map_err(|_| {
+                OIDCError::new(
+                    OIDCErrorCode::ServerError,
+                    Some("Failed to retrieve project.".to_string()),
+                    Some(redirect_uri.to_string()),
+                )
+            })?;
+
+        if !is_project_fhir_base(aud, &fhir_root, &fhir_version) {
             return Err(OIDCError::new(
                 OIDCErrorCode::InvalidRequest,
                 Some("aud must be this project's FHIR base URL.".to_string()),
@@ -502,4 +515,36 @@ pub async fn authorize<
     let redirect = Redirect::to(&redirection.to_string());
     let response = redirect.into_response();
     Ok(response)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn aud_is_the_fhir_base_with_or_without_the_projects_version() {
+        let base = "https://api.example.org/w/acme/clinic/api/v1/fhir";
+        let root = Url::parse(base).unwrap();
+        let names_it = |aud: &str| is_project_fhir_base(aud, &root, &SupportedFHIRVersions::R4);
+
+        for aud in [
+            base.to_string(),
+            format!("{base}/"),
+            format!("{base}/r4"),
+            format!("{base}/r4/"),
+        ] {
+            assert!(names_it(&aud), "{aud}");
+        }
+        for aud in [
+            // Another version, a location under the base, and a longer name.
+            format!("{base}/r5"),
+            format!("{base}/r4/Patient"),
+            format!("{base}r4"),
+            format!("{base}?version=r4"),
+            "https://api.example.org/w/acme/other/api/v1/fhir".to_string(),
+            "not a url".to_string(),
+        ] {
+            assert!(!names_it(&aud), "{aud}");
+        }
+    }
 }

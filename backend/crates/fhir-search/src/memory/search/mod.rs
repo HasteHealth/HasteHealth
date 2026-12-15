@@ -19,14 +19,14 @@ use crate::{
     AnyOf, IndexOutcome, IndexResource, MAX_COUNT, ResolvedParameter, SearchEngine, SearchEntry,
     SearchOptions, SearchReturn,
     indexing_conversion::to_insertable_index,
-    memory::R4_SEARCH_PARAMETERS_INDEX,
+    memory::system_parameters,
     query::{QueryBuildError, max_count, parse_u64, type_filter, value::Values},
 };
 use haste_fhir_client::{
     request::SearchRequest,
     url::{Parameter, ParsedParameter, ParsedParameters},
 };
-use haste_fhir_model::r4::generated::resources::{Resource, ResourceType};
+use haste_fhir_model::{AnyResourceType, FHIRRelease, Resource};
 use haste_fhir_operation_error::{OperationOutcomeError, derive::OperationOutcomeError};
 use haste_fhirpath::FPEngine;
 use haste_jwt::{ProjectId, ResourceId, TenantId, VersionId};
@@ -48,7 +48,7 @@ enum MemorySearchError {
 struct Stored {
     id: ResourceId,
     version_id: VersionId,
-    resource_type: ResourceType,
+    resource_type: AnyResourceType,
     resource: Resource,
 }
 
@@ -59,6 +59,8 @@ struct Criterion<'a> {
     definition: &'static ResolvedParameter,
     expression: &'static str,
     predicate: Predicate<'a>,
+    /// The release of the resources it is evaluated on.
+    release: FHIRRelease,
 }
 
 /// What a resource must satisfy: every criterion, and, for each filter the
@@ -72,7 +74,7 @@ struct Criteria<'a> {
 
 /// [`Rows`](crate::Rows) as criteria on its type.
 struct TypeRows<'a> {
-    resource_type: ResourceType,
+    resource_type: AnyResourceType,
     /// `None` lets every row through.
     permit: Option<Vec<Vec<Criterion<'a>>>>,
     deny: Vec<Vec<Criterion<'a>>>,
@@ -110,7 +112,7 @@ impl MemorySearch {
 impl SearchEngine for MemorySearch {
     async fn search(
         &self,
-        _fhir_version: &SupportedFHIRVersions,
+        fhir_version: &SupportedFHIRVersions,
         _tenant: &TenantId,
         project: &ProjectId,
         search_request: &SearchRequest,
@@ -122,7 +124,14 @@ impl SearchEngine for MemorySearch {
             .read()
             .unwrap_or_else(PoisonError::into_inner)
             .clone();
-        search(&resources, project, search_request, options).await
+        search(
+            &resources,
+            fhir_version.release(),
+            project,
+            search_request,
+            options,
+        )
+        .await
     }
 
     /// A filter is checked against the R4 search parameters, as a search
@@ -130,12 +139,13 @@ impl SearchEngine for MemorySearch {
     /// refused.
     fn check_filter(
         &self,
+        fhir_version: &SupportedFHIRVersions,
         _tenant: &TenantId,
         _project: &ProjectId,
-        resource_type: &ResourceType,
+        resource_type: &AnyResourceType,
         filter: &AnyOf,
     ) -> impl Future<Output = Result<(), OperationOutcomeError>> + Send {
-        std::future::ready(branches(Some(resource_type), filter).map(drop))
+        std::future::ready(branches(fhir_version.release(), Some(resource_type), filter).map(drop))
     }
 
     /// Adds, replaces or removes each resource by type and id. The resources
@@ -212,6 +222,7 @@ fn indexed(existing: &[Stored], batch: Vec<IndexResource>) -> Vec<Stored> {
 /// are stamped with `project`: the resources are the same in every project.
 async fn search(
     resources: &[Stored],
+    release: FHIRRelease,
     project: &ProjectId,
     request: &SearchRequest,
     options: Option<SearchOptions>,
@@ -224,13 +235,13 @@ async fn search(
             .parameters()
             .iter()
             .filter_map(resource_parameter)
-            .map(|parameter| criterion(resource_type, parameter))
+            .map(|parameter| criterion(release, resource_type, parameter))
             .collect::<Result<_, _>>()?,
         // `ANDed` with the client's parameters; an empty filter matches nothing.
         filters: options
             .iter()
             .flat_map(|options| &options.filters)
-            .map(|any_of| branches(resource_type, any_of))
+            .map(|any_of| branches(release, resource_type, any_of))
             .collect::<Result<_, _>>()?,
         rows: options
             .iter()
@@ -243,9 +254,9 @@ async fn search(
                     permit: rows
                         .permit
                         .as_ref()
-                        .map(|permit| branches(of_type, permit))
+                        .map(|permit| branches(release, of_type, permit))
                         .transpose()?,
-                    deny: branches(of_type, &rows.deny)?,
+                    deny: branches(release, of_type, &rows.deny)?,
                 })
             })
             .collect::<Result<_, _>>()?,
@@ -256,7 +267,7 @@ async fn search(
         .filter_map(result_parameter)
         .try_fold(Page { count, offset: 0 }, paged)?;
 
-    let types = type_filter(request)?;
+    let types = type_filter(release, request)?;
     let candidates = resources
         .iter()
         .filter(|stored| resource_type.is_none_or(|rt| *rt == stored.resource_type))
@@ -279,7 +290,7 @@ async fn search(
     })
 }
 
-fn request_parts(request: &SearchRequest) -> (Option<&ResourceType>, &ParsedParameters) {
+fn request_parts(request: &SearchRequest) -> (Option<&AnyResourceType>, &ParsedParameters) {
     match request {
         SearchRequest::Type(request) => (Some(&request.resource_type), &request.parameters),
         SearchRequest::System(request) => (None, &request.parameters),
@@ -300,9 +311,10 @@ fn result_parameter(parameter: &ParsedParameter) -> Option<&Parameter> {
     }
 }
 
-/// The criteria of a filter's branches on `resource_type`.
+/// The criteria of a filter's branches on `resource_type`, a type of `release`.
 fn branches<'a>(
-    resource_type: Option<&ResourceType>,
+    release: FHIRRelease,
+    resource_type: Option<&AnyResourceType>,
     any_of: &'a AnyOf,
 ) -> Result<Vec<Vec<Criterion<'a>>>, OperationOutcomeError> {
     any_of
@@ -312,14 +324,14 @@ fn branches<'a>(
             branch
                 .0
                 .iter()
-                .map(|parameter| criterion(resource_type, parameter))
+                .map(|parameter| criterion(release, resource_type, parameter))
                 .collect()
         })
         .collect()
 }
 
-/// Whether `resource` satisfies `filter`: every parameter of one of its
-/// branches, by the R4 search parameters of the resource's type, evaluated
+/// Whether `resource`, of `release`, satisfies `filter`: every parameter of one
+/// of its branches, by the R4 search parameters of the resource's type, evaluated
 /// as this backend searches. For checking one resource already in hand (a
 /// read) against a filter the searches run with.
 ///
@@ -328,15 +340,20 @@ fn branches<'a>(
 /// A parameter the R4 index does not define for the type, or one only a
 /// query can evaluate (a chain), is an error rather than a miss, so a caller
 /// can fail closed on it.
-pub async fn satisfies(resource: &Resource, filter: &AnyOf) -> Result<bool, OperationOutcomeError> {
+pub async fn satisfies(
+    release: FHIRRelease,
+    resource: &Resource,
+    filter: &AnyOf,
+) -> Result<bool, OperationOutcomeError> {
     let resource_type = resource.resource_type();
-    let branches = branches(Some(&resource_type), filter)?;
+    let branches = branches(release, Some(&resource_type), filter)?;
     satisfies_any(&branches, resource).await
 }
 
 /// The criterion for one resource parameter on `resource_type`.
 fn criterion<'a>(
-    resource_type: Option<&ResourceType>,
+    release: FHIRRelease,
+    resource_type: Option<&AnyResourceType>,
     parameter: &'a Parameter,
 ) -> Result<Criterion<'a>, OperationOutcomeError> {
     // Following a reference needs the referenced resource, which only a
@@ -345,7 +362,7 @@ fn criterion<'a>(
         return Err(QueryBuildError::UnsupportedParameter(parameter.key()).into());
     }
 
-    let definition = R4_SEARCH_PARAMETERS_INDEX
+    let definition = system_parameters(release)
         .get(resource_type, &parameter.name)
         .ok_or_else(|| QueryBuildError::MissingParameter(parameter.name.clone()))?;
     let search_parameter = &definition.search_parameter;
@@ -358,7 +375,8 @@ fn criterion<'a>(
     Ok(Criterion {
         definition,
         expression,
-        predicate: Predicate::new(Values::parse(parameter, &search_parameter.type_)?)?,
+        predicate: Predicate::new(Values::parse(release, parameter, &search_parameter.type_)?)?,
+        release,
     })
 }
 
@@ -435,7 +453,11 @@ async fn matches(
         .evaluate(criterion.expression, vec![resource])
         .await
         .map_err(MemorySearchError::from)?;
-    let index = to_insertable_index(criterion.definition, &found.iter().collect::<Vec<_>>())?;
+    let index = to_insertable_index(
+        criterion.release,
+        criterion.definition,
+        &found.iter().collect::<Vec<_>>(),
+    )?;
     Ok(criterion.predicate.holds(&index))
 }
 
@@ -487,6 +509,7 @@ async fn retained<T: Copy, C: Copy, E>(
 mod tests {
     use super::*;
     use crate::AllOf;
+    use haste_fhir_model::r4::generated::resources as r4;
 
     /// `query`'s parameters as one branch of a filter.
     fn filter(query: &str) -> AnyOf {
@@ -506,9 +529,10 @@ mod tests {
     #[tokio::test]
     async fn a_filter_is_checked_as_a_search_here_evaluates_it() {
         let search = MemorySearch::new([]);
-        let check = async |resource_type: ResourceType, query: &str| {
+        let check = async |resource_type: AnyResourceType, query: &str| {
             search
                 .check_filter(
+                    &SupportedFHIRVersions::R4,
                     &TenantId::System,
                     &ProjectId::System,
                     &resource_type,
@@ -517,14 +541,14 @@ mod tests {
                 .await
         };
 
-        assert!(check(ResourceType::Patient, "active=true").await.is_ok());
+        assert!(check(AnyResourceType::Patient, "active=true").await.is_ok());
         for (resource_type, query) in [
             // Not a parameter of the type.
-            (ResourceType::Patient, "nope=1"),
+            (AnyResourceType::Patient, "nope=1"),
             // No expression, so nothing to evaluate.
-            (ResourceType::Patient, "_text=x"),
+            (AnyResourceType::Patient, "_text=x"),
             // Following a reference needs a query.
-            (ResourceType::Observation, "subject.name=smith"),
+            (AnyResourceType::Observation, "subject.name=smith"),
         ] {
             assert!(
                 check(resource_type, query).await.is_err(),
@@ -538,14 +562,14 @@ mod tests {
             resources::Observation,
             types::{FHIRString, Reference},
         };
-        Resource::Observation(Observation {
+        Resource::R4(r4::Resource::Observation(Observation {
             id: Some(id.to_string()),
             subject: Some(Box::new(Reference {
                 reference: Some(Box::new(FHIRString::from(format!("Patient/{patient}")))),
                 ..Default::default()
             })),
             ..Default::default()
-        })
+        }))
     }
 
     /// The ids `request` finds among Observations of patients A, B and C and one
@@ -556,13 +580,13 @@ mod tests {
             observation("obs-a", "A"),
             observation("obs-b", "B"),
             observation("obs-c", "C"),
-            Resource::Patient(Patient {
+            Resource::R4(r4::Resource::Patient(Patient {
                 id: Some("A".to_string()),
                 ..Default::default()
-            }),
+            })),
         ]);
         let rows = crate::Rows {
-            resource_type: ResourceType::Observation,
+            resource_type: AnyResourceType::Observation,
             permit: Some(filter("patient=Patient/A,Patient/B")),
             deny: filter("patient=Patient/B"),
         };
@@ -598,7 +622,7 @@ mod tests {
     async fn a_search_returns_only_the_rows_the_caller_may_see() {
         use haste_fhir_client::request::{FHIRSearchSystemRequest, FHIRSearchTypeRequest};
         let of_type = SearchRequest::Type(FHIRSearchTypeRequest {
-            resource_type: ResourceType::Observation,
+            resource_type: AnyResourceType::Observation,
             parameters: ParsedParameters::new(vec![]),
         });
         assert_eq!(found(of_type).await, ["obs-a"]);

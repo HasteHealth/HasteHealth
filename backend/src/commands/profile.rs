@@ -19,7 +19,7 @@ use crate::cli::{
 use clap::{Args, Subcommand, ValueEnum};
 use clap_complete::engine::{ArgValueCandidates, CompletionCandidate};
 use dialoguer::{Confirm, Input, Password, Select, theme::ColorfulTheme};
-use haste_fhir_model::r4::generated::terminology::IssueType;
+use haste_fhir_model::terminology::IssueType;
 use haste_fhir_operation_error::OperationOutcomeError;
 use std::{io::IsTerminal, sync::Arc};
 use tokio::sync::Mutex;
