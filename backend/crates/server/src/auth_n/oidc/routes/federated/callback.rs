@@ -547,8 +547,7 @@ pub async fn federated_callback<
 ) -> Result<Redirect, OperationOutcomeError> {
     let identity_provider = get_idp(
         &tenant,
-        app_state.fhir_client.clone(),
-        app_state.rate_limit.clone(),
+        app_state.repo.as_ref(),
         identity_provider_id.clone(),
     )
     .await?;

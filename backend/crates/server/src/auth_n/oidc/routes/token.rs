@@ -1,7 +1,7 @@
 use crate::{
     auth_n::{
         certificates::get_certification_provider,
-        constant_time,
+        client_secret,
         oidc::{
             client_assertion, code_verification,
             error::{OIDCError, OIDCErrorCode},
@@ -783,10 +783,14 @@ async fn authenticate_client<
         find_client_app(state, tenant.clone(), project.clone(), client_id.clone()).await?;
 
     verify_client_credentials(
+        state.repo.as_ref(),
+        tenant,
+        project,
         &client_app,
         Some(client_id),
         token_body.client_secret.as_deref(),
-    )?;
+    )
+    .await?;
 
     if token_body.client_secret.is_none() && client_assertion::has_registered_keys(&client_app) {
         return Err(OIDCError::new(
@@ -832,44 +836,48 @@ fn verify_client_grant(
 }
 
 /// Checks that `client_id` names `client_app` and `client_secret` matches its
-/// stored secret. Two missing secrets match, so a confidential caller must
-/// also pass [`require_client_secret`].
-pub(crate) fn verify_client_credentials(
+/// secret (see [`client_secret`]). Two missing secrets match, so a
+/// confidential caller must also pass [`require_client_secret`].
+pub(crate) async fn verify_client_credentials<Repo: Repository>(
+    repo: &Repo,
+    tenant: &TenantId,
+    project: &ProjectId,
     client_app: &ClientApplication,
     client_id: Option<&str>,
     client_secret: Option<&str>,
 ) -> Result<(), OIDCError> {
+    let invalid = || {
+        OIDCError::new(
+            OIDCErrorCode::InvalidClient,
+            Some("Invalid credentials".to_string()),
+            None,
+        )
+    };
+
     if client_app.id.as_deref() != client_id {
-        return Err(OIDCError::new(
-            OIDCErrorCode::InvalidClient,
-            Some("Invalid credentials".to_string()),
-            None,
-        ));
+        return Err(invalid());
     }
 
-    if !constant_time::optional_str_eq(
-        client_app.secret.as_ref().and_then(|s| s.value.as_deref()),
-        client_secret,
-    ) {
-        return Err(OIDCError::new(
-            OIDCErrorCode::InvalidClient,
-            Some("Invalid credentials".to_string()),
-            None,
-        ));
-    }
+    let current = client_secret::current(repo, tenant, project, client_app)
+        .await
+        .map_err(|_| {
+            OIDCError::new(
+                OIDCErrorCode::ServerError,
+                Some("Failed to read the client's secret.".to_string()),
+                None,
+            )
+        })?;
 
-    Ok(())
+    if client_secret::matches(&current, client_secret).await {
+        Ok(())
+    } else {
+        Err(invalid())
+    }
 }
 
 /// Refuses a confidential grant for a client that has no secret stored.
 pub(crate) fn require_client_secret(client_app: &ClientApplication) -> Result<(), OIDCError> {
-    let has_secret = client_app
-        .secret
-        .as_ref()
-        .and_then(|s| s.value.as_deref())
-        .is_some_and(|secret| !secret.is_empty());
-
-    if has_secret {
+    if client_secret::has_secret(client_app) {
         Ok(())
     } else {
         Err(OIDCError::new(

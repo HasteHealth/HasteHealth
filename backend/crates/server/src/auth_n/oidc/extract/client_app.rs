@@ -7,8 +7,6 @@ use crate::{
         middleware::OIDCParameters,
     },
     extract::path_tenant::{ProjectIdentifier, TenantIdentifier},
-    fhir_client::ServerCTX,
-    project_version::project_fhir_version,
     services::ServerState,
 };
 use axum::{
@@ -18,14 +16,13 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use axum_extra::extract::Cached;
-use haste_fhir_client::FHIRClient;
 use haste_fhir_model::r4::generated::resources as r4;
 use haste_fhir_model::r4::generated::resources::ClientApplication;
 use haste_fhir_model::{AnyResourceType, Resource};
 
 use haste_fhir_search::SearchEngine;
 use haste_fhir_terminology::FHIRTerminology;
-use haste_jwt::{ProjectId, TenantId};
+use haste_jwt::{ProjectId, ResourceId, TenantId};
 use haste_repository::Repository;
 
 pub async fn find_client_app<
@@ -69,21 +66,15 @@ pub async fn find_client_app<
             }
         };
 
-        let fhir_version = project_fhir_version(state.repo.as_ref(), &tenant, &project)
-            .await
-            .map_err(not_retrieved)?;
+        // Read from the repository: the FHIR API masks the stored secret,
+        // which authenticating the client needs.
         let client_app = state
-            .fhir_client
-            .read(
-                Arc::new(ServerCTX::system(
-                    tenant,
-                    project,
-                    fhir_version,
-                    state.fhir_client.clone(),
-                    state.rate_limit.clone(),
-                )),
-                AnyResourceType::ClientApplication,
-                client_id,
+            .repo
+            .read_latest(
+                &tenant,
+                &project,
+                &AnyResourceType::ClientApplication,
+                &ResourceId::new(client_id),
             )
             .await
             .map_err(not_retrieved)?;

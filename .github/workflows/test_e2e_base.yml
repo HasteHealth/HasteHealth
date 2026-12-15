@@ -169,6 +169,14 @@ jobs:
         env:
           RUST_LOG: info
 
+      # A ClientApplication's secret, which a TestScript cannot check: the
+      # token endpoint takes a form POST, and Basic auth a header. Each way a
+      # client is deleted or written again must leave the old secret refused,
+      # also through a Basic-auth token cached before. The suite writes its own
+      # clients and removes them afterwards.
+      - name: Client secrets
+        run: node --test --test-reporter=spec .github/scripts/client_secrets.test.mjs
+
       # binary-content.testscript.json writes Binaries above the threshold.
       # The sweep lists every stored document, so in_use > 0 shows their
       # content went to document storage, and nothing to remove shows every

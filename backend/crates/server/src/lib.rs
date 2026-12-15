@@ -15,6 +15,7 @@ mod openapi;
 pub mod project_version;
 mod route_path;
 mod safe_fetch;
+mod secret_elements;
 pub mod server;
 pub mod services;
 mod static_assets;
