@@ -179,10 +179,9 @@ mod tests {
         r4::generated::{
             resources::{OperationDefinitionParameter, Patient, Practitioner},
             terminology::AllTypes,
-            types::{FHIRCode, FHIRInteger, FHIRString},
         },
         terminology::OperationParameterUse,
-        types::ExtensionValueTypeChoice,
+        types::{ExtensionValueTypeChoice, FHIRCode, FHIRInteger, FHIRString},
     };
 
     fn make_def(

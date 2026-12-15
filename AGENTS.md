@@ -196,6 +196,13 @@ in an issue, a comment, a pull request or a file in the repository.
   no one project (a scope, a stored job, a tool's arguments) reads any release's name, and says so:
   `AnyResourceType::parse_any_release(name)`. R4's own `ResourceType` is not imported outside the model
   and tests: `.github/scripts/r4_resource_type.sh`, run in CI, fails on it.
+- What every release defines the same way is named by its shared path (`haste_fhir_model::types`,
+  `haste_fhir_model::shared::generated::resources`) and a resource of any release is read through
+  `haste_fhir_model::views`. What only R4 has (its own resources, its generated operations'
+  inputs, a builder of its AuditEvent or CapabilityStatement) lives in a module named `r4` (`r4.rs` or
+  `r4/`), reached by matching the project's release. Outside the model, `r4` modules and tests, no code
+  names `haste_fhir_model::r4`, `haste_fhir_generated_ops::r4`, `Resource::R4`, `as_r4` or `into_r4`:
+  `.github/scripts/r4_modules.sh`, run in CI, fails on it.
 - Database migrations are sqlx migrations, and all of them live in backend/crates/migrations
   (`haste-migrations`, not published): the repository's under `sql/repository`, the PG search index's
   under `sql/search`, the Postgres document storage's under `sql/document-storage`. The crates that use

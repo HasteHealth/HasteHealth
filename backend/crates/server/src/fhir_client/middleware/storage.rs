@@ -31,11 +31,9 @@ use haste_fhir_client::{
 };
 use haste_fhir_model::{
     Bundle, BundleEntry,
-    r4::generated::{
-        resources::{BundleEntryRequest, BundleEntrySearch},
-        types::{FHIRUnsignedInt, FHIRUri},
-    },
+    shared::generated::resources::{BundleEntryRequest, BundleEntrySearch},
     terminology::{BoundCode, BundleType, HttpVerb, SearchEntryMode},
+    types::{FHIRUnsignedInt, FHIRUri},
 };
 use haste_fhir_model::{Resource, terminology::IssueType};
 use haste_fhir_operation_error::OperationOutcomeError;

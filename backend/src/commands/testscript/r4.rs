@@ -6,11 +6,10 @@ use crate::cli::state::CliState;
 use haste_fhir_model::r4::generated::resources as r4;
 use haste_fhir_model::terminology::IssueType;
 use haste_fhir_model::{
-    r4::generated::{
-        resources::{Bundle, BundleEntry, BundleEntryRequest, TestReport, TestScript},
-        types::{Extension, ExtensionValueTypeChoice, FHIRBoolean, FHIRUri},
-    },
+    r4::generated::resources::{Bundle, BundleEntry, TestReport, TestScript},
+    shared::generated::resources::BundleEntryRequest,
     terminology::{BundleType, HttpVerb, ReportResultCodes},
+    types::{Extension, ExtensionValueTypeChoice, FHIRBoolean, FHIRUri},
 };
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_testscript_runner::r4::TestRunnerOptions;

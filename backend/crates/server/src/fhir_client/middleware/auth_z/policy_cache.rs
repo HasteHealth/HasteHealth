@@ -570,14 +570,12 @@ mod tests {
     use super::*;
     use haste_fhir_model::r4::generated::resources as r4;
     use haste_fhir_model::{
-        r4::generated::{
-            resources::{
-                AccessPolicyV2, AccessPolicyV2Assignment, AccessPolicyV3Assignment, CareTeam,
-                Membership,
-            },
-            types::{FHIRId, FHIRString},
+        r4::generated::resources::CareTeam,
+        shared::generated::resources::{
+            AccessPolicyV2, AccessPolicyV2Assignment, AccessPolicyV3Assignment, Membership,
         },
         terminology::{AccessPolicyv2Engine, IssueType},
+        types::{FHIRId, FHIRString},
     };
     use haste_jwt::{AuthorId, UserRole, claims::SubscriptionTier, scopes::Scopes};
     use std::sync::{

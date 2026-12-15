@@ -320,14 +320,14 @@ pub async fn federated_initiate<
 #[cfg(test)]
 mod tests {
     use super::*;
-    use haste_fhir_model::r4::generated::resources::IdentityProviderOidcClient;
+    use haste_fhir_model::shared::generated::resources::IdentityProviderOidcClient;
 
     fn oidc(scopes: Option<Vec<&str>>) -> IdentityProviderOidc {
         IdentityProviderOidc {
             scopes: scopes.map(|scopes| {
                 scopes
                     .into_iter()
-                    .map(|scope| haste_fhir_model::r4::generated::types::FHIRString {
+                    .map(|scope| haste_fhir_model::types::FHIRString {
                         value: Some(scope.to_string()),
                         ..Default::default()
                     })

@@ -558,8 +558,8 @@ mod tests {
     }
 
     fn observation(id: &str, patient: &str) -> Resource {
-        use haste_fhir_model::r4::generated::{
-            resources::Observation,
+        use haste_fhir_model::{
+            r4::generated::resources::Observation,
             types::{FHIRString, Reference},
         };
         Resource::R4(r4::Resource::Observation(Observation {

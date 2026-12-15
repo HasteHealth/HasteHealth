@@ -3,18 +3,18 @@
 use super::{OperationEntry, ResourceEntry, Statement};
 use haste_fhir_model::{
     Resource,
-    r4::{
-        datetime::DateTime,
-        generated::{
-            resources::{
-                self as r4, CapabilityStatement, CapabilityStatementRest,
-                CapabilityStatementRestInteraction, CapabilityStatementRestResource,
-                CapabilityStatementRestResourceInteraction,
-                CapabilityStatementRestResourceOperation,
-                CapabilityStatementRestResourceSearchParam, CapabilityStatementRestSecurity,
-            },
-            terminology::ResourceTypes,
+    datetime::DateTime,
+    r4::generated::{
+        resources::{
+            self as r4, CapabilityStatement, CapabilityStatementRest,
+            CapabilityStatementRestResource,
         },
+        terminology::ResourceTypes,
+    },
+    shared::generated::resources::{
+        CapabilityStatementRestInteraction, CapabilityStatementRestResourceInteraction,
+        CapabilityStatementRestResourceOperation, CapabilityStatementRestResourceSearchParam,
+        CapabilityStatementRestSecurity,
     },
     terminology::{
         BoundCode, CapabilityStatementKind, FHIRVersion, IssueType, PublicationStatus,

@@ -26,19 +26,21 @@ use haste_fhir_model::{
     r4::generated::{
         resources::{
             TestReport, TestReportSetup, TestReportSetupAction, TestReportSetupActionAssert,
-            TestReportSetupActionOperation, TestReportTeardown, TestReportTeardownAction,
-            TestReportTest, TestReportTestAction, TestScript, TestScriptFixture, TestScriptSetup,
+            TestReportTest, TestReportTestAction, TestScript, TestScriptSetup,
             TestScriptSetupAction, TestScriptSetupActionAssert, TestScriptSetupActionOperation,
             TestScriptTeardown, TestScriptTeardownAction, TestScriptTest, TestScriptTestAction,
-            TestScriptVariable,
         },
         terminology::TestscriptOperationCodes,
-        types::{ExtensionValueTypeChoice, FHIRId, FHIRMarkdown, FHIRString, Reference},
+    },
+    shared::generated::resources::{
+        TestReportSetupActionOperation, TestReportTeardown, TestReportTeardownAction,
+        TestScriptFixture, TestScriptVariable,
     },
     terminology::{
         AssertDirectionCodes, AssertOperatorCodes, BoundCode, BundleType, ReportActionResultCodes,
         ReportResultCodes, ReportStatusCodes,
     },
+    types::{ExtensionValueTypeChoice, FHIRId, FHIRMarkdown, FHIRString, Reference},
 };
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_pointer::{Key, TypedPointer};

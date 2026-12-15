@@ -10,14 +10,14 @@ use haste_fhir_model::r4::generated::resources as r4;
 use haste_fhir_model::{
     r4::generated::{
         resources::{
-            TestScript, TestScriptFixture, TestScriptSetupActionAssert,
-            TestScriptSetupActionOperation, TestScriptTeardown, TestScriptTeardownAction,
-            TestScriptTest, TestScriptTestAction,
+            TestScript, TestScriptSetupActionAssert, TestScriptSetupActionOperation,
+            TestScriptTeardown, TestScriptTeardownAction, TestScriptTest, TestScriptTestAction,
         },
         terminology::DefinedTypes,
-        types::{Coding, Meta, Reference},
     },
+    shared::generated::resources::TestScriptFixture,
     terminology::{AssertDirectionCodes, BoundCode, PublicationStatus},
+    types::{Coding, Meta, Reference},
 };
 use haste_reflect::MetaValue;
 

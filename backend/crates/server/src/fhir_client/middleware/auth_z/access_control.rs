@@ -18,7 +18,7 @@ use haste_fhir_client::{
     request::{FHIRReadRequest, FHIRRequest, SearchRequest},
 };
 use haste_fhir_model::{AnyResourceType, Resource};
-use haste_fhir_model::{BundleEntry, r4::generated::resources::AccessPolicyV3RuleObligation};
+use haste_fhir_model::{BundleEntry, shared::generated::resources::AccessPolicyV3RuleObligation};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_search::{AllOf, AnyOf, Rows};
 use haste_jwt::{ProjectId, TenantId, UserRole, VersionId};
@@ -418,17 +418,13 @@ mod tests {
     use haste_fhir_model::{AnyResourceType, terminology::IssueType};
     use haste_fhir_model::{
         Bundle, Parameters,
-        r4::generated::{
-            resources::{
-                AccessPolicyV2, AccessPolicyV2Attribute, AccessPolicyV2AttributeOperation,
-                AccessPolicyV2Rule, AccessPolicyV2RuleCondition,
-                AccessPolicyV2RuleTargetExpression, AccessPolicyV3, AccessPolicyV3Attribute,
-                AccessPolicyV3AttributeOperation, AccessPolicyV3Manifest,
-                AccessPolicyV3ManifestAttribute, AccessPolicyV3Rule, AccessPolicyV3RuleCondition,
-                AccessPolicyV3RuleTarget, BundleEntrySearch, CareTeam, Encounter, Observation,
-                Patient, Practitioner,
-            },
-            types::{CodeableConcept, FHIRBoolean, FHIRCode, FHIRId, FHIRString, Reference},
+        r4::generated::resources::{CareTeam, Encounter, Observation, Patient, Practitioner},
+        shared::generated::resources::{
+            AccessPolicyV2, AccessPolicyV2Attribute, AccessPolicyV2AttributeOperation,
+            AccessPolicyV2Rule, AccessPolicyV2RuleCondition, AccessPolicyV2RuleTargetExpression,
+            AccessPolicyV3, AccessPolicyV3Attribute, AccessPolicyV3AttributeOperation,
+            AccessPolicyV3Manifest, AccessPolicyV3ManifestAttribute, AccessPolicyV3Rule,
+            AccessPolicyV3RuleCondition, AccessPolicyV3RuleTarget, BundleEntrySearch,
         },
         terminology::{
             AccessPolicyAttributeOperationTypes, AccessPolicyRuleEffect, AccessPolicyv2Engine,
@@ -436,6 +432,7 @@ mod tests {
             Accesspolicyv3rulekind, Accesspolicyv3ruletype, BoundCode, ObservationStatus,
             SearchEntryMode,
         },
+        types::{CodeableConcept, FHIRBoolean, FHIRCode, FHIRId, FHIRString, Reference},
     };
     use haste_jwt::{
         AuthorId, AuthorKind, ProjectId, ResourceId, TenantId, UserRole,
@@ -1827,7 +1824,7 @@ mod tests {
                 Accesspolicyv3ruletype::deny()
             },
             data: Some(vec![
-                haste_fhir_model::r4::generated::resources::AccessPolicyV3RuleData {
+                haste_fhir_model::shared::generated::resources::AccessPolicyV3RuleData {
                     resourceType: Box::new(FHIRCode::from("Observation".to_string())),
                     search: Box::new(string(search)),
                 },

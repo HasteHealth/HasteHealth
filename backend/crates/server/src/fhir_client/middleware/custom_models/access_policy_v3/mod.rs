@@ -153,7 +153,7 @@ impl<B: Backend> Middleware<B> for AccessPolicyV3Validation {
 mod tests {
     use super::load_v2;
     use haste_fhir_model::FHIRRelease;
-    use haste_fhir_model::r4::generated::resources::AccessPolicyV2;
+    use haste_fhir_model::shared::generated::resources::AccessPolicyV2;
     use serde_json::Value;
     use std::path::Path;
 
