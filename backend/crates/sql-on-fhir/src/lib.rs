@@ -1,7 +1,7 @@
 use base64::{Engine as _, engine::general_purpose};
 use futures::future::{BoxFuture, try_join};
 use haste_fhir_client::{FHIRClient, url::ParsedParameters};
-use haste_fhir_generated_ops::generated::ViewDefinitionRun;
+use haste_fhir_generated_ops::shared::ViewDefinitionRun;
 use haste_fhir_model::r4::generated::resources as r4;
 use haste_fhir_model::{
     AnyResourceType, BundleEntry, FHIRRelease, Resource, terminology::IssueType,
@@ -204,8 +204,19 @@ async fn resolve_view_definition<
         ));
     }
 
-    if let Some(view_definition) = &input.viewResource {
-        Ok(Cow::Borrowed(view_definition))
+    if let Some(view_resource) = &input.viewResource {
+        match view_resource.as_r4() {
+            Some(r4::Resource::ViewDefinition(view_definition)) => {
+                Ok(Cow::Borrowed(view_definition))
+            }
+            _ => Err(OperationOutcomeError::error(
+                IssueType::not_supported(),
+                format!(
+                    "A ViewDefinition of FHIR {} is not run yet.",
+                    view_resource.release().name()
+                ),
+            )),
+        }
     } else if let Some(view_definition_reference) = input.viewReference.as_ref() {
         let view_definition_reference = view_definition_reference
             .reference
@@ -401,9 +412,9 @@ struct Run<'v> {
 /// A resource's rows are built only as far as the run can use them: up to `_limit`, else one row
 /// past `max_rows`, which is all it takes to refuse the run. At least one is built, so that a
 /// `_limit` of 0 still reports a mistake in the view.
-async fn add_rows<'v>(
+async fn add_rows<'v, 'r>(
     run: &Run<'v>,
-    resources: &[r4::Resource],
+    resources: impl IntoIterator<Item = &'r r4::Resource>,
     rows: &mut Vec<Row<'v>>,
 ) -> Result<bool, OperationOutcomeError> {
     let cap = run
@@ -485,7 +496,7 @@ async fn view_rows<
     let mut rows = Vec::new();
 
     if let Some(resources) = &input.resource {
-        add_rows(run, resources, &mut rows).await?;
+        add_rows(run, resources.iter().filter_map(Resource::as_r4), &mut rows).await?;
         return Ok(rows);
     }
 
@@ -1141,10 +1152,10 @@ async fn column_row<'r, 'v>(
 /// The resources a view runs over: those of its resource type. A Bundle of another type stands
 /// for its entries, so its entries of that type are kept. Resources sent with the request can be
 /// of any type, and a view gives rows only for its own.
-fn resources_of_type(
-    resources: &[r4::Resource],
+fn resources_of_type<'r>(
+    resources: impl IntoIterator<Item = &'r r4::Resource>,
     resource_type: AnyResourceType,
-) -> Vec<&r4::Resource> {
+) -> Vec<&'r r4::Resource> {
     let mut matching = Vec::new();
     for resource in resources {
         if AnyResourceType::from(resource.resource_type()) == resource_type {
@@ -1350,5 +1361,12 @@ pub async fn view_definition_run<
     )
     .await?;
 
-    Ok(ViewDefinitionRun::Output { return_: output })
+    Ok(ViewDefinitionRun::Output {
+        return_: release.resource(output).ok_or_else(|| {
+            OperationOutcomeError::error(
+                IssueType::not_supported(),
+                format!("A Binary of FHIR {} cannot be returned.", release.name()),
+            )
+        })?,
+    })
 }

@@ -32,8 +32,8 @@ output = "crates/fhir-model/src/r4/generated"
 [workspace.metadata.codegen.release.r4.operations]
 # OperationDefinition files or directories. The release's resource types are
 # read from its `types` inputs.
-inputs = ["../artifacts/haste/hastehealth-core/definitions/haste-health/operation"]
-output = "crates/fhir-generated-ops/src/generated.rs"
+inputs = ["../artifacts/r4/hl7-core/definitions/hl7/profiles-resources.min.json"]
+output = "crates/fhir-generated-ops/src/r4.rs"
 
 [workspace.metadata.codegen.release.r4.search_param_cardinality]
 definitions = ["../artifacts/r4/hl7-core/definitions/hl7/profiles-resources.min.json"]
@@ -53,6 +53,12 @@ Most FHIR data types are the same from one release to the next. A `shared` table
 releases = ["r4", "r5"]
 # Directory for types.rs, terminology.rs, mod.rs and shared-types.json.
 output = "crates/fhir-model/src/shared/generated"
+
+# Operations that belong to no release, generated once with the shared data
+# types (read from shared-types.json, so run `types` first).
+[workspace.metadata.codegen.shared.operations]
+inputs = ["../artifacts/haste/hastehealth-core/definitions/haste-health/operation"]
+output = "crates/fhir-generated-ops/src/shared.rs"
 
 # A release can be compared before it has a model: leave `output` out.
 [workspace.metadata.codegen.release.r5.types]

@@ -1,12 +1,12 @@
-use std::{pin::Pin, sync::Arc};
+use std::{
+    pin::Pin,
+    sync::{Arc, OnceLock},
+};
 
 use haste_fhir_client::request::InvocationRequest;
-use haste_fhir_model::r4::generated::resources as r4;
 use haste_fhir_model::{
-    Parameters, Resource,
-    r4::generated::resources::{OperationDefinition, ParametersParameter},
-    terminology::IssueType,
-    views::OperationDefinitionView,
+    AnyResourceType, FHIRRelease, Parameters, ParametersParameter, Resource,
+    terminology::IssueType, views::OperationDefinitionView,
 };
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_jwt::{ProjectId, TenantId};
@@ -14,29 +14,81 @@ use haste_jwt::{ProjectId, TenantId};
 #[cfg(feature = "derive")]
 pub mod derive;
 
-pub enum Param<
-    T: TryFrom<Vec<ParametersParameter>, Error = OperationOutcomeError>
-        + Into<Vec<ParametersParameter>>,
-> {
-    Value(T),
+const RELEASES: usize = FHIRRelease::ALL.len();
+
+/// The `OperationDefinition` a generated operation module carries, read as
+/// the release that asks for it, once.
+pub struct Definition {
+    json: &'static str,
+    release: Option<FHIRRelease>,
+    read: [OnceLock<Option<Resource>>; RELEASES],
+}
+
+impl Definition {
+    /// The definition `json`, generated for `release`, or, with `None`, one
+    /// every release defines alike.
+    #[must_use]
+    pub const fn new(json: &'static str, release: Option<FHIRRelease>) -> Self {
+        Definition {
+            json,
+            release,
+            read: [const { OnceLock::new() }; RELEASES],
+        }
+    }
+
+    /// The definition as a resource of `release`. `None` if it is not defined
+    /// for that release, or the release has no model.
+    #[must_use]
+    pub fn resource(&self, release: FHIRRelease) -> Option<&Resource> {
+        if self.release.is_some_and(|own| own != release) {
+            return None;
+        }
+        self.read[release as usize]
+            .get_or_init(|| {
+                release
+                    .parse(AnyResourceType::OperationDefinition, self.json.as_bytes())
+                    .ok()
+            })
+            .as_ref()
+    }
+
+    /// The definition read through its view, as [`Definition::resource`]
+    /// answers.
+    #[must_use]
+    pub fn view(&self, release: FHIRRelease) -> Option<&dyn OperationDefinitionView> {
+        self.resource(release)?.as_operation_definition()
+    }
+}
+
+/// What an operation answers with: the one resource it returns, or its
+/// output parameters.
+// Built and taken apart once per response: a move costs less than a box.
+#[allow(clippy::large_enum_variant)]
+pub enum OperationOutput {
+    Resource(Resource),
     Parameters(Parameters),
 }
 
-impl<
-    T: TryFrom<Vec<ParametersParameter>, Error = OperationOutcomeError>
-        + Into<Vec<ParametersParameter>>,
-> Param<T>
-{
-    pub fn as_parameters(self) -> Parameters {
+impl OperationOutput {
+    /// The response's resource, of `release`.
+    ///
+    /// # Errors
+    ///
+    /// Not supported if `release` cannot hold the output parameters.
+    pub fn into_resource(self, release: FHIRRelease) -> Result<Resource, OperationOutcomeError> {
         match self {
-            Param::Value(v) => {
-                let parameter: Vec<ParametersParameter> = v.into();
-                Parameters {
-                    parameter: Some(parameter.into_iter().map(Into::into).collect()),
-                    ..Default::default()
-                }
+            OperationOutput::Resource(resource) => Ok(resource),
+            OperationOutput::Parameters(parameters) => {
+                release.parameters(parameters).ok_or_else(|| {
+                    OperationOutcomeError::error(
+                        IssueType::not_supported(),
+                        format!(
+                            "Operation output cannot be returned as FHIR {}.",
+                            release.name()
+                        ),
+                    )
+                })
             }
-            Param::Parameters(p) => p,
         }
     }
 }
@@ -86,15 +138,17 @@ pub fn overlaps(a: &dyn OperationDefinitionView, b: &dyn OperationDefinitionView
 }
 
 pub trait OperationInvocation<CTX: Send>: Send + Sync {
+    /// Runs the operation for a project of `release`.
     fn execute<'a>(
         &self,
         ctx: CTX,
         tenant: TenantId,
         project: ProjectId,
+        release: FHIRRelease,
         request: &'a InvocationRequest,
     ) -> Pin<Box<dyn Future<Output = Result<Resource, OperationOutcomeError>> + Send + 'a>>;
     /// The `OperationDefinition` this operation implements.
-    fn operation_definition(&self) -> &'static OperationDefinition;
+    fn definition(&self) -> &'static Definition;
 }
 
 type Executor<CTX, I, O> = Box<
@@ -111,50 +165,37 @@ type Executor<CTX, I, O> = Box<
 
 pub struct OperationExecutor<
     CTX: Send,
-    I: TryFrom<Vec<ParametersParameter>, Error = OperationOutcomeError>
-        + Into<Vec<ParametersParameter>>
-        + Send,
-    O: TryFrom<Vec<ParametersParameter>, Error = OperationOutcomeError> + Into<r4::Resource> + Send,
+    I: TryFrom<Vec<ParametersParameter>, Error = OperationOutcomeError> + Send,
+    O: Into<OperationOutput> + Send,
 > {
     _ctx: std::marker::PhantomData<CTX>,
-    operation_definition: &'static OperationDefinition,
+    definition: &'static Definition,
     executor: Arc<Executor<CTX, I, O>>,
 }
 
 impl<
     CTX: Send,
-    I: TryFrom<Vec<ParametersParameter>, Error = OperationOutcomeError>
-        + Into<Vec<ParametersParameter>>
-        + Send,
-    O: TryFrom<Vec<ParametersParameter>, Error = OperationOutcomeError> + Into<r4::Resource> + Send,
+    I: TryFrom<Vec<ParametersParameter>, Error = OperationOutcomeError> + Send,
+    O: Into<OperationOutput> + Send,
 > OperationExecutor<CTX, I, O>
 {
-    /// Runs the operation `operation_definition` (a generated module's
+    /// Runs the operation `definition` (a generated module's
     /// `OPERATION_DEFINITION`) defines, when it's invoked where the definition
     /// allows.
     #[must_use]
-    pub fn new(
-        operation_definition: &'static OperationDefinition,
-        executor: Executor<CTX, I, O>,
-    ) -> Self {
+    pub fn new(definition: &'static Definition, executor: Executor<CTX, I, O>) -> Self {
         Self {
             _ctx: std::marker::PhantomData,
             executor: Arc::new(executor),
-            operation_definition,
+            definition,
         }
     }
 }
 
 impl<
     CTX: Send + Sync + 'static,
-    I: TryFrom<Vec<ParametersParameter>, Error = OperationOutcomeError>
-        + Into<Vec<ParametersParameter>>
-        + Send
-        + 'static,
-    O: TryFrom<Vec<ParametersParameter>, Error = OperationOutcomeError>
-        + Into<r4::Resource>
-        + Send
-        + 'static,
+    I: TryFrom<Vec<ParametersParameter>, Error = OperationOutcomeError> + Send + 'static,
+    O: Into<OperationOutput> + Send + 'static,
 > OperationInvocation<CTX> for OperationExecutor<CTX, I, O>
 {
     fn execute<'a>(
@@ -162,6 +203,7 @@ impl<
         ctx: CTX,
         tenant: TenantId,
         project: ProjectId,
+        release: FHIRRelease,
         request: &'a InvocationRequest,
     ) -> Pin<Box<dyn Future<Output = Result<Resource, OperationOutcomeError>> + Send + 'a>> {
         let executor = self.executor.clone();
@@ -171,24 +213,15 @@ impl<
                 InvocationRequest::Type(type_request) => &type_request.parameters,
                 InvocationRequest::System(system_request) => &system_request.parameters,
             };
-
-            // An operation's input reads R4's parameters until operations
-            // are generated for each release.
-            let parameter = parameters.parameter_to_r4().ok_or_else(|| {
-                OperationOutcomeError::error(
-                    IssueType::not_supported(),
-                    "The operation reads parameters of FHIR R4 only.".to_string(),
-                )
-            })?;
-            let input = I::try_from(parameter)?;
+            let input = I::try_from(parameters.parameter.clone().unwrap_or_default())?;
 
             let output = (executor)(ctx, tenant, project, request, input).await?;
 
-            Ok(Resource::R4(output.into()))
+            output.into().into_resource(release)
         })
     }
 
-    fn operation_definition(&self) -> &'static OperationDefinition {
-        self.operation_definition
+    fn definition(&self) -> &'static Definition {
+        self.definition
     }
 }

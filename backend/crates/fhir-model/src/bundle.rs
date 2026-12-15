@@ -292,6 +292,18 @@ impl TryFrom<Resource> for Bundle {
     }
 }
 
+impl Resource {
+    /// The issues of this resource, if it is an `OperationOutcome`, of any
+    /// release.
+    #[must_use]
+    pub fn outcome_issues(&self) -> Option<&[OperationOutcomeIssue]> {
+        match self {
+            Resource::R4(r4::Resource::OperationOutcome(outcome)) => Some(&outcome.issue),
+            Resource::R4(_) => None,
+        }
+    }
+}
+
 impl FHIRRelease {
     /// This release's `OperationOutcome` of `issue`: what an entry of a
     /// [`Bundle`] holds when its request failed. `None` if the release has no

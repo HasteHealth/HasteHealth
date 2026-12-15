@@ -6,12 +6,12 @@ use haste_fhir_client::request::{
     FHIRInvokeInstanceResponse, FHIRInvokeSystemResponse, FHIRInvokeTypeResponse, FHIRRequest,
     FHIRResponse, InvocationRequest, InvokeResponse,
 };
-use haste_fhir_model::r4::generated::resources::OperationDefinition;
 use haste_fhir_model::{
-    AnyResourceType, Resource, terminology::IssueType, views::OperationDefinitionView,
+    AnyResourceType, FHIRRelease, Resource, shared::generated::resources::OperationOutcomeIssue,
+    terminology::IssueType, views::OperationDefinitionView,
 };
 use haste_fhir_operation_error::OperationOutcomeError;
-use haste_fhir_ops::{OperationInvocation, defines};
+use haste_fhir_ops::{OperationInvocation, OperationOutput, defines};
 use haste_operation_executor::{
     providers::deno_embedded::pool::DenoPool, traits::OperationExecutor,
 };
@@ -24,6 +24,26 @@ mod custom_operations;
 pub struct ServerOperationContext<B: Backend> {
     pub ctx: Arc<ServerCTX<B>>,
     pub state: ClientState<B>,
+}
+
+impl<B: Backend> ServerOperationContext<B> {
+    /// The `OperationOutcome` of `issue`, of the project's release.
+    ///
+    /// # Errors
+    ///
+    /// Not supported if the server has no model of the project's release.
+    pub fn outcome(
+        &self,
+        issue: Vec<OperationOutcomeIssue>,
+    ) -> Result<Resource, OperationOutcomeError> {
+        let release = self.ctx.fhir_version.release();
+        release.outcome(issue).ok_or_else(|| {
+            OperationOutcomeError::error(
+                IssueType::not_supported(),
+                format!("The server has no model of FHIR {}.", release.name()),
+            )
+        })
+    }
 }
 
 type BuiltinOperation<B> = Box<dyn OperationInvocation<ServerOperationContext<B>>>;
@@ -73,19 +93,25 @@ impl<B: Backend> Operations<B> {
     pub fn operation_definitions(&self) -> operation_definitions::Builtins {
         self.builtins
             .iter()
-            .map(|operation| operation.operation_definition())
+            .map(|operation| operation.definition())
             .collect()
     }
 
-    /// The built-in operation whose definition defines `request`: its code,
-    /// at that level, on that resource type.
+    /// The built-in operation whose definition, as `release` reads it,
+    /// defines `request`: its code, at that level, on that resource type.
     fn find_operation(
         &self,
+        release: FHIRRelease,
         request: &InvocationRequest,
     ) -> Option<&dyn OperationInvocation<ServerOperationContext<B>>> {
         self.builtins
             .iter()
-            .find(|operation| defines(operation.operation_definition(), request))
+            .find(|operation| {
+                operation
+                    .definition()
+                    .view(release)
+                    .is_some_and(|definition| defines(definition, request))
+            })
             .map(|operation| operation.as_ref())
     }
 }
@@ -125,10 +151,10 @@ async fn find_custom_operation<B: Backend>(
         .and_then(|resource| Resource::into_operation_definition(*resource).ok()))
 }
 
-/// The `OperationDefinition` an invocation names: a built-in's, or a project's
-/// own, of the project's release.
+/// The `OperationDefinition` an invocation names, of the project's release: a
+/// built-in's, or the project's own.
 pub enum Definition {
-    Builtin(&'static OperationDefinition),
+    Builtin(&'static dyn OperationDefinitionView),
     Project(Box<dyn OperationDefinitionView>),
 }
 
@@ -149,8 +175,14 @@ pub async fn operation_definition<B: Backend>(
     ctx: &Arc<ServerCTX<B>>,
     request: &InvocationRequest,
 ) -> Result<Definition, OperationOutcomeError> {
-    let builtins = ctx.client.builtin_operations();
-    if let Some(builtin) = builtins.iter().find(|builtin| defines(**builtin, request)) {
+    let release = ctx.fhir_version.release();
+    if let Some(builtin) = ctx
+        .client
+        .builtin_operations()
+        .iter()
+        .filter_map(|builtin| builtin.view(release))
+        .find(|builtin| defines(*builtin, request))
+    {
         return Ok(Definition::Builtin(builtin));
     }
     find_custom_operation(ctx, request)
@@ -219,7 +251,8 @@ impl<B: Backend> Handler<B> for Operations<B> {
                 ));
             };
 
-            let builtin = self.find_operation(invoke_request);
+            let release = ctx.fhir_version.release();
+            let builtin = self.find_operation(release, invoke_request);
             let custom = match builtin {
                 Some(_) => None,
                 None => Some(
@@ -251,6 +284,7 @@ impl<B: Backend> Handler<B> for Operations<B> {
                         },
                         ctx.tenant.clone(),
                         ctx.project.clone(),
+                        release,
                         invoke_request,
                     )
                     .await?;
@@ -263,26 +297,14 @@ impl<B: Backend> Handler<B> for Operations<B> {
                 .deno_pool
                 .execute_operation(
                     ctx.clone(),
-                    ctx.fhir_version.release(),
+                    release,
                     ctx.client.clone(),
                     operation_definition.as_ref(),
                     invoke_request,
                 )
                 .await?;
 
-            let output = ctx
-                .fhir_version
-                .release()
-                .parameters(output)
-                .ok_or_else(|| {
-                    OperationOutcomeError::error(
-                        IssueType::not_supported(),
-                        format!(
-                            "Operation output cannot be returned as FHIR {}.",
-                            ctx.fhir_version.release().name()
-                        ),
-                    )
-                })?;
+            let output = OperationOutput::Parameters(output).into_resource(release)?;
             Ok(invoke_response(invoke_request, output))
         })
     }

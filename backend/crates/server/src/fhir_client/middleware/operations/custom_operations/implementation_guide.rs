@@ -22,7 +22,7 @@ use crate::{
 };
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use haste_fhir_client::request::InvocationRequest;
-use haste_fhir_generated_ops::generated::{
+use haste_fhir_generated_ops::shared::{
     HasteHealthImplementationguideInstall as Install,
     HasteHealthImplementationguideUninstall as Uninstall,
 };
@@ -35,7 +35,7 @@ use haste_fhir_model::{
             BundleEntryRequest, ImplementationGuide, ImplementationGuideDefinition,
             ImplementationGuideDefinitionResource,
             ImplementationGuideDefinitionResourceExampleTypeChoice, ImplementationGuideDependsOn,
-            OperationOutcome, OperationOutcomeIssue,
+            OperationOutcomeIssue,
         },
         types::{
             Coding, FHIRBoolean, FHIRCanonical, FHIRCode, FHIRId, FHIRInteger, FHIRMarkdown,
@@ -1423,10 +1423,7 @@ async fn install<B: Backend>(
         outcome: if report.issues.is_empty() {
             None
         } else {
-            Some(OperationOutcome {
-                issue: report.issues,
-                ..Default::default()
-            })
+            Some(context.outcome(report.issues)?)
         },
     })
 }
@@ -1495,17 +1492,14 @@ async fn uninstall<B: Backend>(
     resolver::invalidate_project(&tenant, &project);
 
     Ok(Uninstall::Output {
-        return_: OperationOutcome {
-            issue: vec![OperationOutcomeIssue {
-                severity: IssueSeverity::information(),
-                code: IssueType::informational(),
-                diagnostics: Some(fhir_string(format!(
-                    "Uninstalled {name}@{installed_version}: deleted {deleted} resources."
-                ))),
-                ..Default::default()
-            }],
+        return_: context.outcome(vec![OperationOutcomeIssue {
+            severity: IssueSeverity::information(),
+            code: IssueType::informational(),
+            diagnostics: Some(fhir_string(format!(
+                "Uninstalled {name}@{installed_version}: deleted {deleted} resources."
+            ))),
             ..Default::default()
-        },
+        }])?,
     })
 }
 

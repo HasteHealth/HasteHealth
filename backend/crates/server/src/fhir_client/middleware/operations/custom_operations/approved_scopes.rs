@@ -1,6 +1,6 @@
 use crate::fhir_client::middleware::{Backend, operations::ServerOperationContext};
 use haste_fhir_client::request::InvocationRequest;
-use haste_fhir_generated_ops::generated::HasteHealthListScopes;
+use haste_fhir_generated_ops::shared::HasteHealthListScopes;
 use haste_fhir_model::r4::{
     datetime::parse_datetime,
     generated::types::{FHIRDateTime, FHIRId, FHIRString},

@@ -1,7 +1,5 @@
 use crate::fhir_client::{ServerCTX, middleware::Backend};
 use haste_fhir_client::request::InvocationRequest;
-use haste_fhir_model::r4::generated::resources as r4;
-use haste_fhir_model::r4::generated::resources::ValueSet;
 use haste_fhir_model::types::FHIRUri;
 use haste_fhir_model::{AnyResourceType, Resource, terminology::IssueType};
 use haste_fhir_operation_error::OperationOutcomeError;
@@ -49,14 +47,12 @@ async fn read_value_set<B: Backend>(
 async fn value_set_of<B: Backend>(
     ctx: Arc<ServerCTX<B>>,
     request: Option<String>,
-    given: Option<ValueSet>,
+    given: Option<Resource>,
     url: Option<FHIRUri>,
 ) -> Result<Option<ValueSetSource>, OperationOutcomeError> {
     let given = match request {
         Some(id) => Some(read_value_set(ctx, id).await?),
-        // The operation's parameters are R4's until operations are generated
-        // for each release.
-        None => given.map(|value_set| r4::Resource::ValueSet(value_set).into()),
+        None => given,
     };
 
     Ok(ValueSetSource::of(given, url.and_then(|url| url.value)))

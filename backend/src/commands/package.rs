@@ -5,16 +5,13 @@ use crate::cli::state::CliState;
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use clap::Subcommand;
 use haste_fhir_client::{FHIRClient, url::ParsedParameters};
-use haste_fhir_generated_ops::generated::{
+use haste_fhir_generated_ops::shared::{
     HasteHealthImplementationguideInstall as Install,
     HasteHealthImplementationguideUninstall as Uninstall,
 };
 use haste_fhir_model::r4::generated::resources as r4;
-use haste_fhir_model::r4::generated::{
-    resources::Parameters,
-    types::{FHIRBase64Binary, FHIRBoolean, FHIRString},
-};
-use haste_fhir_model::{AnyResourceType, Resource, terminology::IssueType};
+use haste_fhir_model::types::{FHIRBase64Binary, FHIRBoolean, FHIRString};
+use haste_fhir_model::{AnyResourceType, Parameters, Resource, terminology::IssueType};
 use haste_fhir_operation_error::OperationOutcomeError;
 use std::{path::Path, sync::Arc};
 use tokio::sync::Mutex;
@@ -89,16 +86,6 @@ fn upload(argument: &str) -> Result<Option<FHIRBase64Binary>, OperationOutcomeEr
 }
 
 /// An operation's generated input as the parameters to invoke it with.
-fn parameters(
-    input: impl Into<Vec<haste_fhir_model::r4::generated::resources::ParametersParameter>>,
-) -> haste_fhir_model::Parameters {
-    Parameters {
-        parameter: Some(input.into()),
-        ..Default::default()
-    }
-    .into()
-}
-
 fn print_install_summary(output: &Install::Output) {
     for package in output.package.iter().flatten() {
         let name = value(Some(&package.name));
@@ -124,7 +111,8 @@ fn print_install_summary(output: &Install::Output) {
     let warnings = output
         .outcome
         .iter()
-        .flat_map(|outcome| &outcome.issue)
+        .filter_map(Resource::outcome_issues)
+        .flatten()
         .filter_map(|issue| issue.diagnostics.as_ref()?.value.as_deref())
         .collect::<Vec<_>>();
     if !warnings.is_empty() {
@@ -175,7 +163,7 @@ pub(crate) async fn run(
                     (),
                     AnyResourceType::ImplementationGuide,
                     "install".to_string(),
-                    parameters(input),
+                    Parameters::from(input),
                 )
                 .await?;
 
@@ -186,7 +174,7 @@ pub(crate) async fn run(
                 );
                 return Ok(());
             }
-            let Resource::R4(r4::Resource::Parameters(result)) = result else {
+            let Ok(result) = Parameters::try_from(result) else {
                 return Err(OperationOutcomeError::error(
                     IssueType::exception(),
                     "The server answered $install with something other than Parameters."
@@ -208,18 +196,18 @@ pub(crate) async fn run(
                     (),
                     AnyResourceType::ImplementationGuide,
                     "uninstall".to_string(),
-                    parameters(input),
+                    Parameters::from(input),
                 )
                 .await?;
-            match result {
-                Resource::R4(r4::Resource::OperationOutcome(outcome)) => {
-                    for issue in outcome.issue {
+            match result.outcome_issues() {
+                Some(issues) => {
+                    for issue in issues {
                         println!("{}", value(issue.diagnostics.as_deref()));
                     }
                 }
-                other => println!(
+                None => println!(
                     "{}",
-                    serde_json::to_string_pretty(&other).expect("Failed to serialize response")
+                    serde_json::to_string_pretty(&result).expect("Failed to serialize response")
                 ),
             }
             Ok(())

@@ -11,9 +11,8 @@
 //! own: it is read as the release of whatever reads it
 //! ([`FHIRRelease::parse_as`]).
 //!
-//! An operation's generated input and output read R4's own `Parameters`
-//! ([`Parameters::parameter_to_r4`], [`Parameters::from`]) until operations
-//! are generated for each release.
+//! A value is read out of a parameter, and put into one, as the type an
+//! operation declares through [`ParameterValue`], whatever its release.
 
 use haste_fhir_serialization_json::derive::{FHIRSerdeDeserialize, FHIRSerdeSerialize};
 use haste_reflect::{MetaValue, derive::Reflect};
@@ -22,8 +21,104 @@ use crate::Resource;
 use crate::r4::generated::{resources as r4, types as r4_types};
 use crate::shared::generated::{
     FHIRRelease,
-    types::{Element, Extension, ExtensionValueTypeChoice, FHIRCode, FHIRString, FHIRUri, Meta},
+    types::{
+        Address, Age, CodeableConcept, Coding, ContactDetail, ContactPoint, Contributor, Count,
+        Distance, Duration, Element, Extension, ExtensionValueTypeChoice, FHIRBase64Binary,
+        FHIRBoolean, FHIRCanonical, FHIRCode, FHIRDate, FHIRDateTime, FHIRDecimal, FHIRId,
+        FHIRInstant, FHIRInteger, FHIRMarkdown, FHIROid, FHIRPositiveInt, FHIRString, FHIRTime,
+        FHIRUnsignedInt, FHIRUri, FHIRUrl, FHIRUuid, HumanName, Identifier, Meta, Money, Period,
+        Quantity, Range, Ratio, Reference, Timing, UsageContext,
+    },
 };
+
+/// A type a parameter's value (`value[x]`) can be, of any release: a type
+/// every release shares, a release's own type, or the open type itself.
+///
+/// An operation's generated input and output read and write their values
+/// through it, so what reads a parameter names no release.
+pub trait ParameterValue: Sized {
+    /// `value` as this type, or `None` if it holds another.
+    fn from_value(value: ExtensionValueTypeChoice) -> Option<Self>;
+
+    /// This as a parameter's value.
+    fn into_value(self) -> ExtensionValueTypeChoice;
+}
+
+impl ParameterValue for ExtensionValueTypeChoice {
+    #[inline]
+    fn from_value(value: ExtensionValueTypeChoice) -> Option<Self> {
+        Some(value)
+    }
+
+    #[inline]
+    fn into_value(self) -> ExtensionValueTypeChoice {
+        self
+    }
+}
+
+/// The types every release shares, by the variant that holds them.
+macro_rules! shared_parameter_values {
+    ($($variant:ident: $type:ty),* $(,)?) => {
+        $(
+            impl ParameterValue for $type {
+                #[inline]
+                fn from_value(value: ExtensionValueTypeChoice) -> Option<Self> {
+                    match value {
+                        ExtensionValueTypeChoice::$variant(value) => Some(*value),
+                        _ => None,
+                    }
+                }
+
+                #[inline]
+                fn into_value(self) -> ExtensionValueTypeChoice {
+                    ExtensionValueTypeChoice::$variant(Box::new(self))
+                }
+            }
+        )*
+    };
+}
+
+shared_parameter_values!(
+    Base64Binary: FHIRBase64Binary, Boolean: FHIRBoolean, Canonical: FHIRCanonical,
+    Code: FHIRCode, Date: FHIRDate, DateTime: FHIRDateTime, Decimal: FHIRDecimal, Id: FHIRId,
+    Instant: FHIRInstant, Integer: FHIRInteger, Markdown: FHIRMarkdown, Oid: FHIROid,
+    PositiveInt: FHIRPositiveInt, String: FHIRString, Time: FHIRTime,
+    UnsignedInt: FHIRUnsignedInt, Uri: FHIRUri, Url: FHIRUrl, Uuid: FHIRUuid, Address: Address,
+    Age: Age, CodeableConcept: CodeableConcept, Coding: Coding, ContactPoint: ContactPoint,
+    Count: Count, Distance: Distance, Duration: Duration, HumanName: HumanName,
+    Identifier: Identifier, Money: Money, Period: Period, Quantity: Quantity, Range: Range,
+    Ratio: Ratio, Reference: Reference, Timing: Timing, ContactDetail: ContactDetail,
+    Contributor: Contributor, UsageContext: UsageContext, Meta: Meta,
+);
+
+/// R4's own types, held in its variant.
+macro_rules! r4_parameter_values {
+    ($($own:ident)*) => {
+        $(
+            impl ParameterValue for r4_types::$own {
+                #[inline]
+                fn from_value(value: ExtensionValueTypeChoice) -> Option<Self> {
+                    match value {
+                        ExtensionValueTypeChoice::R4(r4_types::ExtensionValue::$own(value)) => {
+                            Some(*value)
+                        }
+                        _ => None,
+                    }
+                }
+
+                #[inline]
+                fn into_value(self) -> ExtensionValueTypeChoice {
+                    ExtensionValueTypeChoice::R4(r4_types::ExtensionValue::$own(Box::new(self)))
+                }
+            }
+        )*
+    };
+}
+
+r4_parameter_values!(
+    Annotation Attachment SampledData Signature DataRequirement Expression ParameterDefinition
+    RelatedArtifact TriggerDefinition Dosage
+);
 
 /// `Parameters` of any release.
 #[derive(Clone, Reflect, Debug, Default, FHIRSerdeSerialize, FHIRSerdeDeserialize)]

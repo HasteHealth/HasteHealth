@@ -4,12 +4,9 @@ use base64::{
     engine::general_purpose::{self, STANDARD},
 };
 use haste_fhir_client::request::InvocationRequest;
-use haste_fhir_generated_ops::generated::{
-    HasteHealthTenantBranding, HasteHealthTenantCustomization,
-};
-use haste_fhir_model::r4::generated::types::FHIRBase64Binary;
-use haste_fhir_model::r4::generated::types::{Attachment, FHIRCode, FHIRString};
+use haste_fhir_generated_ops::shared::{HasteHealthTenantBranding, HasteHealthTenantCustomization};
 use haste_fhir_model::terminology::IssueType;
+use haste_fhir_model::types::FHIRString;
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_ops::OperationExecutor;
 use haste_jwt::{ProjectId, TenantId, UserRole};
@@ -108,13 +105,14 @@ pub fn tenant_customization_op<B: Backend>() -> OperationExecutor<
 
                     match input.logo {
                         Some(logo) => {
-                            let encoded =
-                                logo.data.and_then(|data| data.value).ok_or_else(|| {
-                                    invalid("Logo attachment must include base64-encoded data.")
-                                })?;
+                            let logo = logo
+                                .as_attachment()
+                                .ok_or_else(|| invalid("Logo must be an Attachment."))?;
+                            let encoded = logo.data().ok_or_else(|| {
+                                invalid("Logo attachment must include base64-encoded data.")
+                            })?;
 
-                            logo.contentType
-                                .and_then(|c| c.value)
+                            logo.content_type()
                                 .filter(|c| c.eq_ignore_ascii_case("image/png"))
                                 .ok_or_else(|| {
                                     invalid(
@@ -182,20 +180,29 @@ pub fn tenant_branding_op<B: Backend>() -> OperationExecutor<
                         ..Default::default()
                     });
 
-                    let logo = current.logo_content_type.map(|content_type| Attachment {
-                        contentType: Some(Box::new(FHIRCode {
-                            value: Some(content_type),
-                            ..Default::default()
-                        })),
-                        data: Some(Box::new(FHIRBase64Binary {
-                            value: current
-                                .logo_data
-                                .as_ref()
-                                .map(|d| general_purpose::STANDARD.encode(d)),
-                            ..Default::default()
-                        })),
-                        ..Default::default()
-                    });
+                    let release = context.ctx.fhir_version.release();
+                    let logo = current
+                        .logo_content_type
+                        .map(|content_type| {
+                            release
+                                .attachment(
+                                    content_type,
+                                    current
+                                        .logo_data
+                                        .as_ref()
+                                        .map(|d| general_purpose::STANDARD.encode(d)),
+                                )
+                                .ok_or_else(|| {
+                                    OperationOutcomeError::error(
+                                        IssueType::not_supported(),
+                                        format!(
+                                            "The server has no model of FHIR {}.",
+                                            release.name()
+                                        ),
+                                    )
+                                })
+                        })
+                        .transpose()?;
 
                     Ok(HasteHealthTenantBranding::Output { name, logo })
                 })

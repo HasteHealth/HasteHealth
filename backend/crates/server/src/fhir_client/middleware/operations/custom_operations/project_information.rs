@@ -1,6 +1,9 @@
-use crate::fhir_client::middleware::{Backend, operations::ServerOperationContext};
+use crate::fhir_client::{
+    middleware::{Backend, operations::ServerOperationContext},
+    version_agnostic_resource,
+};
 use haste_fhir_client::request::InvocationRequest;
-use haste_fhir_generated_ops::generated::ProjectInformation;
+use haste_fhir_generated_ops::shared::ProjectInformation;
 use haste_fhir_model::{
     AnyResourceType, shared::generated::resources::Project, terminology::IssueType,
 };
@@ -34,10 +37,17 @@ pub fn project_information_op<B: Backend>() -> OperationExecutor<
                         )
                         .await?;
 
+                    // Read from the tenant's system project, and answered as the
+                    // release of the project it describes.
                     if let Some(project) =
                         output.and_then(|resource| Project::try_from(resource).ok())
                     {
-                        Ok(ProjectInformation::Output { project })
+                        Ok(ProjectInformation::Output {
+                            project: version_agnostic_resource(
+                                context.ctx.fhir_version.release(),
+                                project,
+                            )?,
+                        })
                     } else {
                         Err(OperationOutcomeError::fatal(
                             IssueType::not_found(),

@@ -21,7 +21,7 @@ use haste_fhir_client::{
     request::InvocationRequest,
     url::{Parameter, ParsedParameter, ParsedParameters},
 };
-use haste_fhir_generated_ops::generated::PatientEverything;
+use haste_fhir_generated_ops::r4::PatientEverything;
 use haste_fhir_model::r4::generated::resources as r4;
 use haste_fhir_model::{AnyResourceType, FHIRRelease, Resource, terminology::IssueType};
 use haste_fhir_model::{
@@ -82,23 +82,17 @@ pub fn patient_everything<B: Backend>()
                         everything(client.as_ref(), context.ctx.clone(), patient_id, &input)
                             .await?;
 
-                    // The operation answers with R4's Bundle until operations
-                    // are generated for each release.
-                    match context
-                        .ctx
-                        .fhir_version
-                        .release()
-                        .bundle(bundle)
-                        .map(Resource::into_r4)
-                    {
-                        Some(Ok(r4::Resource::Bundle(return_))) => {
-                            Ok(PatientEverything::Output { return_ })
-                        }
-                        _ => Err(OperationOutcomeError::error(
+                    let release = context.ctx.fhir_version.release();
+                    let return_ = release.bundle(bundle).ok_or_else(|| {
+                        OperationOutcomeError::error(
                             IssueType::not_supported(),
-                            "$everything answers with an R4 Bundle.".to_string(),
-                        )),
-                    }
+                            format!(
+                                "$everything cannot answer with a Bundle of FHIR {}.",
+                                release.name()
+                            ),
+                        )
+                    })?;
+                    Ok(PatientEverything::Output { return_ })
                 })
             },
         ),

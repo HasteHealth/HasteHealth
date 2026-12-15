@@ -13,7 +13,7 @@ cargo add haste-fhir-terminology
 ## Usage
 
 ```rust
-use haste_fhir_generated_ops::generated::{ValueSetExpand, ValueSetValidateCode};
+use haste_fhir_generated_ops::r4::{ValueSetExpand, ValueSetValidateCode};
 use haste_fhir_terminology::{FHIRTerminology, client::FHIRCanonicalTerminology};
 
 let terminology = FHIRCanonicalTerminology::new();

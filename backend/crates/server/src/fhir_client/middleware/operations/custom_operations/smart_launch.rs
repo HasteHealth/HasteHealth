@@ -16,7 +16,7 @@ use crate::{
     route_path::api_fhir_root_url,
 };
 use haste_fhir_client::request::InvocationRequest;
-use haste_fhir_generated_ops::generated::HasteHealthSmartLaunch;
+use haste_fhir_generated_ops::shared::HasteHealthSmartLaunch;
 use haste_fhir_model::r4::generated::resources as r4;
 use haste_fhir_model::r4::generated::resources::Encounter;
 use haste_fhir_model::{AnyResourceType, Resource, terminology::IssueType};
