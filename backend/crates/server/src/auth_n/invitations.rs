@@ -5,7 +5,7 @@
 use crate::{
     auth_n::email::send_invitation_email,
     config::ServerConfig,
-    fhir_client::{FHIRServerClient, ServerCTX, version_agnostic_resource},
+    fhir_client::{FHIRServerClient, ServerCTX, version_agnostic_to_resource},
     services::ServerState,
 };
 use email_address::EmailAddress;
@@ -206,7 +206,7 @@ pub async fn accept<
                     ctx,
                     AnyResourceType::User,
                     user.id.clone(),
-                    version_agnostic_resource(release, resource)?,
+                    version_agnostic_to_resource(release, resource)?,
                 )
                 .await?;
         }

@@ -71,7 +71,7 @@ pub(crate) use middleware::custom_models::project::fhir_version_code;
 mod resolver;
 mod subscription_limits;
 mod utilities;
-pub(crate) use utilities::version_agnostic_resource;
+pub(crate) use utilities::version_agnostic_to_resource;
 
 pub use middleware::{
     Backend, auth_z::policy_cache::ServerPolicyCache,
