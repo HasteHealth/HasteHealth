@@ -417,7 +417,7 @@ mod tests {
     use haste_fhir_model::r4::generated::resources as r4;
     use haste_fhir_model::{AnyResourceType, terminology::IssueType};
     use haste_fhir_model::{
-        Bundle,
+        Bundle, Parameters,
         r4::generated::{
             resources::{
                 AccessPolicyV2, AccessPolicyV2Attribute, AccessPolicyV2AttributeOperation,
@@ -426,7 +426,7 @@ mod tests {
                 AccessPolicyV3AttributeOperation, AccessPolicyV3Manifest,
                 AccessPolicyV3ManifestAttribute, AccessPolicyV3Rule, AccessPolicyV3RuleCondition,
                 AccessPolicyV3RuleTarget, BundleEntrySearch, CapabilityStatement, CareTeam,
-                Encounter, Observation, Parameters, Patient, Practitioner,
+                Encounter, Observation, Patient, Practitioner,
             },
             types::{CodeableConcept, FHIRBoolean, FHIRCode, FHIRId, FHIRString, Reference},
         },

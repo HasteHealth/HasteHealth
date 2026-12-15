@@ -88,13 +88,15 @@ fn upload(argument: &str) -> Result<Option<FHIRBase64Binary>, OperationOutcomeEr
     }))
 }
 
+/// An operation's generated input as the parameters to invoke it with.
 fn parameters(
     input: impl Into<Vec<haste_fhir_model::r4::generated::resources::ParametersParameter>>,
-) -> Parameters {
+) -> haste_fhir_model::Parameters {
     Parameters {
         parameter: Some(input.into()),
         ..Default::default()
     }
+    .into()
 }
 
 fn print_install_summary(output: &Install::Output) {

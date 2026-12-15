@@ -529,10 +529,11 @@ pub(crate) async fn run(
             file,
             data,
         } => {
-            let parameters = derive_resource_data_arg_file_arg_or_stdin::<
-                haste_fhir_model::r4::generated::resources::Parameters,
-            >(data, file)
-            .await?;
+            // The CLI's endpoint is its profile's `r4_url`.
+            let parameters: haste_fhir_model::Parameters =
+                derive_resource_data_arg_file_arg_or_stdin::<r4::Parameters>(data, file)
+                    .await?
+                    .into();
 
             let result = fhir_client
                 .invoke_system((), operation_name.clone(), parameters)
@@ -553,10 +554,11 @@ pub(crate) async fn run(
         } => {
             let resource_type = *resource_type;
 
-            let parameters = derive_resource_data_arg_file_arg_or_stdin::<
-                haste_fhir_model::r4::generated::resources::Parameters,
-            >(data, file)
-            .await?;
+            // The CLI's endpoint is its profile's `r4_url`.
+            let parameters: haste_fhir_model::Parameters =
+                derive_resource_data_arg_file_arg_or_stdin::<r4::Parameters>(data, file)
+                    .await?
+                    .into();
 
             let result = fhir_client
                 .invoke_type((), resource_type, operation_name.clone(), parameters)
@@ -578,10 +580,11 @@ pub(crate) async fn run(
         } => {
             let resource_type = *resource_type;
 
-            let parameters = derive_resource_data_arg_file_arg_or_stdin::<
-                haste_fhir_model::r4::generated::resources::Parameters,
-            >(data, file)
-            .await?;
+            // The CLI's endpoint is its profile's `r4_url`.
+            let parameters: haste_fhir_model::Parameters =
+                derive_resource_data_arg_file_arg_or_stdin::<r4::Parameters>(data, file)
+                    .await?
+                    .into();
 
             let result = fhir_client
                 .invoke_instance(
