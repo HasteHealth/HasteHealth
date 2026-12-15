@@ -1,6 +1,6 @@
 //! Integration tests for the `client_secret_hash` table and
 //! `ClientSecretHashProvider`
-//! (see `../migrations/sql/repository/20261201120000_client_secret_hash.sql`).
+//! (see `../migrations/sql/repository/20261215120000_client_secret_hash.sql`).
 //!
 //! Requires a reachable Postgres instance, e.g. `docker-services-compose.yml`'s
 //! `postgres` service, with `DATABASE_URL` set to an admin-capable connection

@@ -8,7 +8,7 @@
 //! A hash is found by its tenant, its project and the id of the
 //! `ClientApplication` it belongs to, and a client has at most one.
 //!
-//! See the `20261201120000_client_secret_hash` migration.
+//! See the `20261215120000_client_secret_hash` migration.
 
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_jwt::{ProjectId, TenantId};
