@@ -96,12 +96,6 @@ impl RestTool {
     }
 }
 
-/// Base URL of the `/schemas/fhir/{ResourceType}` endpoint, which serves the
-/// JSON Schema of each FHIR type.
-pub fn schema_base_url(api_uri: &str) -> String {
-    format!("{}/schemas/fhir", api_uri)
-}
-
 /// How a value of one search parameter type is written: its syntax, an
 /// example and the modifiers the search engine accepts for it.
 struct SearchValueSyntax {

@@ -233,6 +233,39 @@ async fn public_metadata_handler<
         .map(|fhir_response| fhir_response.into_response())
 }
 
+/// The OpenAPI document and type schemas: each supported version's at
+/// `/openapi/{version}.json` and `/schemas/fhir/{version}/{resource_type}`,
+/// and the system project's version's at the unversioned routes.
+fn openapi_router<
+    Repo: Repository + Send + Sync + 'static,
+    Search: SearchEngine + Send + Sync + 'static,
+    Terminology: FHIRTerminology + Send + Sync + 'static,
+>() -> Router<Arc<ServerState<Repo, Search, Terminology>>> {
+    let mut router = Router::new()
+        .route(
+            "/openapi.json",
+            get(|state| openapi::openapi_document_handler(None, state)),
+        )
+        .route(
+            "/schemas/fhir/{resource_type}",
+            get(|path, state| openapi::resource_schema_handler(None, path, state)),
+        );
+    for version in SupportedFHIRVersions::ALL {
+        router = router
+            .route(
+                &format!("/openapi/{version}.json"),
+                get(move |state| openapi::openapi_document_handler(Some(version), state)),
+            )
+            .route(
+                &format!("/schemas/fhir/{version}/{{resource_type}}"),
+                get(move |path, state| {
+                    openapi::resource_schema_handler(Some(version), path, state)
+                }),
+            );
+    }
+    router
+}
+
 pub async fn server(
     config: Arc<ServerConfig>,
 ) -> Result<NormalizePath<Router>, OperationOutcomeError> {
@@ -382,11 +415,7 @@ pub async fn server(
             "/auth",
             auth_n::global::routes::create_router(shared_state.clone()),
         )
-        .route("/openapi.json", get(openapi::openapi_document_handler))
-        .route(
-            "/schemas/fhir/{resource_type}",
-            get(openapi::resource_schema_handler),
-        )
+        .merge(openapi_router())
         .nest("/w/{tenant}", tenant_router)
         .layer(
             ServiceBuilder::new()
