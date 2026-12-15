@@ -542,3 +542,62 @@ fn an_expansion_is_built_as_the_value_sets_release() {
         })
     );
 }
+
+#[test]
+fn a_capability_statement_lists_the_types_it_serves() {
+    let statement = FHIRRelease::R4
+        .parse_any_type_value(json!({
+            "resourceType": "CapabilityStatement",
+            "status": "active",
+            "date": "2025",
+            "kind": "capability",
+            "fhirVersion": "4.0.1",
+            "format": ["application/fhir+json"],
+            "rest": [
+                {
+                    "mode": "server",
+                    "resource": [
+                        {
+                            "type": "Patient",
+                            "searchParam": [
+                                { "name": "name", "type": "string" },
+                                { "name": "birthdate", "type": "date" }
+                            ]
+                        },
+                        { "type": "Observation" }
+                    ]
+                },
+                { "mode": "client", "resource": [{ "type": "Encounter" }] }
+            ]
+        }))
+        .unwrap();
+
+    let view = statement.as_capability_statement().unwrap();
+    let resources = view.resources();
+
+    assert_eq!(
+        resources
+            .iter()
+            .map(|resource| resource.type_)
+            .collect::<Vec<_>>(),
+        [Some("Patient"), Some("Observation"), Some("Encounter")]
+    );
+    let names: Vec<_> = resources[0]
+        .search_params
+        .unwrap()
+        .iter()
+        .map(|parameter| parameter.name.value.as_deref().unwrap())
+        .collect();
+    assert_eq!(names, ["name", "birthdate"]);
+    assert_eq!(
+        resources[0].search_params.unwrap()[1].type_,
+        SearchParamType::date()
+    );
+    // A type listed without search parameters has none, not an empty list.
+    assert!(resources[1].search_params.is_none());
+
+    let patient = FHIRRelease::R4
+        .parse_any_type(br#"{"resourceType":"Patient"}"#)
+        .unwrap();
+    assert!(patient.as_capability_statement().is_none());
+}

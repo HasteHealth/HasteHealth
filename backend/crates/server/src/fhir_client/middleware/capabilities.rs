@@ -49,7 +49,7 @@ const CAPABILITIES_TTL: Duration = Duration::from_secs(30);
 // operations, profiles and search parameters, so a single process-wide value
 // would serve one project's to every other tenant (and, through the public
 // metadata route, to unauthenticated callers).
-static CAPABILITIES: LazyLock<Cache<(TenantId, ProjectId), CapabilityStatement>> =
+static CAPABILITIES: LazyLock<Cache<(TenantId, ProjectId), Resource>> =
     LazyLock::new(|| Cache::builder().time_to_live(CAPABILITIES_TTL).build());
 
 /// Build a `CapabilityStatementRestResourceOperation` entry from an `OperationDefinition`.
@@ -195,7 +195,35 @@ fn create_capability_rest_statement(
     })
 }
 
+/// The project's `CapabilityStatement`, of its release. A statement names its
+/// release's own elements, and R4's is the one built so far.
 async fn generate_capabilities<
+    Repo: Repository + Send + Sync + 'static,
+    Search: SearchEngine + Send + Sync + 'static,
+    Client: FHIRClient<Arc<ServerCTX<Client>>, OperationOutcomeError> + 'static,
+>(
+    ctx: Arc<ServerCTX<Client>>,
+    repo: &Repo,
+    search_engine: &Search,
+) -> Result<Resource, OperationOutcomeError> {
+    let release = ctx.fhir_version.release();
+    let statement = Resource::from(r4::Resource::CapabilityStatement(
+        generate_r4_capabilities(ctx, repo, search_engine).await?,
+    ));
+    if statement.release() == release {
+        Ok(statement)
+    } else {
+        Err(OperationOutcomeError::error(
+            IssueType::not_supported(),
+            format!(
+                "The capability statement of FHIR {} is not built yet.",
+                release.name()
+            ),
+        ))
+    }
+}
+
+async fn generate_r4_capabilities<
     Repo: Repository + Send + Sync + 'static,
     Search: SearchEngine + Send + Sync + 'static,
     Client: FHIRClient<Arc<ServerCTX<Client>>, OperationOutcomeError> + 'static,

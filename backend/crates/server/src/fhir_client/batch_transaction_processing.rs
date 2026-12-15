@@ -18,7 +18,6 @@ use haste_fhir_client::{
     },
     url::{ParsedParameter, ParsedParameters},
 };
-use haste_fhir_model::r4::generated::resources as r4;
 use haste_fhir_model::{AnyResourceType, FHIRRelease, Resource, terminology::IssueType};
 use haste_fhir_model::{
     Bundle, BundleEntry, BundleEntryResponse,
@@ -107,9 +106,7 @@ fn convert_bundle_entry(
 
         Ok(FHIRResponse::Patch(res)) => resource_entry(res.resource),
 
-        Ok(FHIRResponse::Capabilities(res)) => {
-            resource_entry(r4::Resource::CapabilityStatement(res.capabilities).into())
-        }
+        Ok(FHIRResponse::Capabilities(res)) => resource_entry(res.capabilities),
 
         Ok(FHIRResponse::Invoke(res)) => match res {
             InvokeResponse::Instance(res) => resource_entry(res.resource),
@@ -718,6 +715,7 @@ pub async fn process_transaction_bundle<Client: Backend>(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use haste_fhir_model::r4::generated::resources as r4;
     use haste_fhir_model::r4::generated::{
         resources::{Patient, PatientContact},
         types::{Extension, ExtensionValueTypeChoice, FHIRString},

@@ -17,10 +17,7 @@ use crate::{
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use derivative::Derivative;
 use haste_fhir_model::{AnyResourceType, Bundle, FHIRRelease, Resource, terminology::IssueType};
-use haste_fhir_model::{
-    Parameters,
-    r4::generated::resources::{CapabilityStatement, OperationOutcome},
-};
+use haste_fhir_model::{Parameters, r4::generated::resources::OperationOutcome};
 use haste_fhir_operation_error::{OperationOutcomeError, derive::OperationOutcomeError};
 use haste_jwt::VersionId;
 pub use http::{HeaderMap, HeaderName, HeaderValue, Method, StatusCode, header};
@@ -750,7 +747,7 @@ fn build_response(
             build_update_response(release, request, status, body)
         }
         FHIRResponseRequest::Delete(request) => build_delete_response(release, request, body),
-        FHIRResponseRequest::Capabilities => build_capabilities_response(body),
+        FHIRResponseRequest::Capabilities => build_capabilities_response(release, body),
         FHIRResponseRequest::Search(request) => build_search_response(release, request, body),
         FHIRResponseRequest::History(request) => build_history_response(release, request, body),
         FHIRResponseRequest::Invocation(request) => {
@@ -758,12 +755,6 @@ fn build_response(
         }
         FHIRResponseRequest::Batch => build_batch_response(release, body),
     }
-}
-
-fn deserialize<T: serde::de::DeserializeOwned>(body: &[u8]) -> Result<T, OperationOutcomeError> {
-    serde_json::from_slice(body)
-        .map_err(FHIRHTTPError::from)
-        .map_err(Into::into)
 }
 
 /// Reads `body` as a `Bundle` of the release the API serves.
@@ -859,11 +850,15 @@ fn build_update_response(
     })
 }
 
-fn build_capabilities_response(body: &[u8]) -> Result<FHIRResponse, OperationOutcomeError> {
+fn build_capabilities_response(
+    release: FHIRRelease,
+    body: &[u8],
+) -> Result<FHIRResponse, OperationOutcomeError> {
+    let capabilities = release
+        .parse(AnyResourceType::CapabilityStatement, body)
+        .map_err(FHIRHTTPError::from)?;
     Ok(FHIRResponse::Capabilities(
-        request::FHIRCapabilitiesResponse {
-            capabilities: deserialize(body)?,
-        },
+        request::FHIRCapabilitiesResponse { capabilities },
     ))
 }
 
@@ -1108,7 +1103,7 @@ impl<CTX: 'static + Send + Sync + Debug + HttpRequestHeaders> FHIRClient<CTX, Op
         http_response_to_fhir_response(self.state.release, &request, response).await
     }
 
-    async fn capabilities(&self, ctx: CTX) -> Result<CapabilityStatement, OperationOutcomeError> {
+    async fn capabilities(&self, ctx: CTX) -> Result<Resource, OperationOutcomeError> {
         match self.request(ctx, FHIRRequest::Capabilities).await? {
             FHIRResponse::Capabilities(response) => Ok(response.capabilities),
             _ => Err(FHIRHTTPError::UnexpectedResponse.into()),

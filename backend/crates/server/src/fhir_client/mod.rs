@@ -24,7 +24,7 @@ use haste_fhir_client::{
     url::ParsedParameters,
 };
 use haste_fhir_model::{AnyResourceType, FHIRRelease, Resource};
-use haste_fhir_model::{Bundle, Parameters, r4::generated::resources::CapabilityStatement};
+use haste_fhir_model::{Bundle, Parameters};
 use haste_fhir_operation_error::{OperationOutcomeError, derive::OperationOutcomeError};
 use haste_fhir_search::SearchEngine;
 use haste_fhir_terminology::FHIRTerminology;
@@ -769,7 +769,7 @@ impl<
     async fn capabilities(
         &self,
         _ctx: Arc<ServerCTX<Self>>,
-    ) -> Result<CapabilityStatement, OperationOutcomeError> {
+    ) -> Result<Resource, OperationOutcomeError> {
         match self.run(_ctx, FHIRRequest::Capabilities).await? {
             FHIRResponse::Capabilities(response) => Ok(response.capabilities),
             _ => Err(StorageError::UnexpectedResponse.into()),
