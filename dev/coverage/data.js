@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797288202944,
+  "lastUpdate": 1797295096472,
   "repoUrl": "https://github.com/HasteHealth/HasteHealth",
   "entries": {
     "Coverage": [
@@ -3390,6 +3390,36 @@ window.BENCHMARK_DATA = {
             "value": 51.6,
             "unit": "%",
             "extra": "42198 of 81800 lines"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "ralph@haste.health",
+            "name": "RP",
+            "username": "confused-moniker"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "db70c9a22ae5e8e3d97b032b9b78d9ce3b4bd6aa",
+          "message": "A Bundle is of any release (#1705)",
+          "timestamp": "2026-12-14T18:26:13-06:00",
+          "tree_id": "47f27a60d8c73d783cfb73ec932f73cd32d775e8",
+          "url": "https://github.com/HasteHealth/HasteHealth/commit/db70c9a22ae5e8e3d97b032b9b78d9ce3b4bd6aa"
+        },
+        "date": 1797295095171,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "Unit test line coverage",
+            "value": 51.7,
+            "unit": "%",
+            "extra": "42374 of 82001 lines"
           }
         ]
       }
