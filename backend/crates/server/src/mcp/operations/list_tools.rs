@@ -12,6 +12,7 @@ use crate::{
 };
 use haste_fhir_client::FHIRClient;
 use haste_fhir_model::{
+    FHIRRelease,
     shared::generated::resources::CapabilityStatementRestResourceSearchParam,
     terminology::{BoundCode, SearchParamType},
 };
@@ -20,20 +21,80 @@ use haste_jwt::scopes::{Scopes, SmartResourceScopePermission};
 use serde_json::json;
 use std::sync::Arc;
 
-pub const R4_SEARCH_TOOL_NAME: &str = "fhir_r4_search";
-pub const GET_SEARCH_PARAMETERS_TOOL_NAME: &str = "fhir_r4_get_search_parameters";
-pub const GET_RESOURCE_SCHEMA_TOOL_NAME: &str = "fhir_r4_get_resource_schema";
-pub const R4_READ_TOOL_NAME: &str = "fhir_r4_read";
-pub const R4_VREAD_TOOL_NAME: &str = "fhir_r4_vread";
-pub const R4_CREATE_TOOL_NAME: &str = "fhir_r4_create";
-pub const R4_UPDATE_TOOL_NAME: &str = "fhir_r4_update";
-pub const R4_PATCH_TOOL_NAME: &str = "fhir_r4_patch";
-pub const R4_DELETE_TOOL_NAME: &str = "fhir_r4_delete";
-pub const R4_HISTORY_INSTANCE_TOOL_NAME: &str = "fhir_r4_history_instance";
-pub const R4_HISTORY_TYPE_TOOL_NAME: &str = "fhir_r4_history_type";
-pub const R4_CAPABILITIES_TOOL_NAME: &str = "fhir_r4_capabilities";
-pub const R4_TRANSACTION_TOOL_NAME: &str = "fhir_r4_transaction";
-pub const R4_BATCH_TOOL_NAME: &str = "fhir_r4_batch";
+/// A tool of the FHIR REST API. Each is named for the project's release:
+/// `fhir_r4_search` in an R4 project.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RestTool {
+    Search,
+    GetSearchParameters,
+    GetResourceSchema,
+    Read,
+    VRead,
+    Create,
+    Update,
+    Patch,
+    Delete,
+    HistoryInstance,
+    HistoryType,
+    Capabilities,
+    Transaction,
+    Batch,
+}
+
+impl RestTool {
+    const ALL: [RestTool; 14] = [
+        RestTool::Search,
+        RestTool::GetSearchParameters,
+        RestTool::GetResourceSchema,
+        RestTool::Read,
+        RestTool::VRead,
+        RestTool::Create,
+        RestTool::Update,
+        RestTool::Patch,
+        RestTool::Delete,
+        RestTool::HistoryInstance,
+        RestTool::HistoryType,
+        RestTool::Capabilities,
+        RestTool::Transaction,
+        RestTool::Batch,
+    ];
+
+    /// The end of its name, what it does: `search`.
+    const fn action(self) -> &'static str {
+        match self {
+            RestTool::Search => "search",
+            RestTool::GetSearchParameters => "get_search_parameters",
+            RestTool::GetResourceSchema => "get_resource_schema",
+            RestTool::Read => "read",
+            RestTool::VRead => "vread",
+            RestTool::Create => "create",
+            RestTool::Update => "update",
+            RestTool::Patch => "patch",
+            RestTool::Delete => "delete",
+            RestTool::HistoryInstance => "history_instance",
+            RestTool::HistoryType => "history_type",
+            RestTool::Capabilities => "capabilities",
+            RestTool::Transaction => "transaction",
+            RestTool::Batch => "batch",
+        }
+    }
+
+    /// Its name in a project of `release`: `fhir_r4_search`.
+    pub fn name(self, release: FHIRRelease) -> String {
+        format!("fhir_{}_{}", release.name(), self.action())
+    }
+
+    /// The tool `name` names in a project of `release`.
+    pub fn parse(release: FHIRRelease, name: &str) -> Option<RestTool> {
+        let action = name
+            .strip_prefix("fhir_")?
+            .strip_prefix(release.name())?
+            .strip_prefix('_')?;
+        RestTool::ALL
+            .into_iter()
+            .find(|tool| tool.action() == action)
+    }
+}
 
 /// Base URL of the `/schemas/fhir/{ResourceType}` endpoint, which serves the
 /// JSON Schema of each FHIR type.
@@ -154,22 +215,22 @@ pub fn search_tool_parameters(
 /// 155 values and, repeated on 11 tools, was close to half of the tool list.
 /// The server validates the type on each call and suggests the closest name on
 /// a miss; the capabilities tool lists the full set.
-fn resource_type_schema() -> serde_json::Value {
+fn resource_type_schema(release: FHIRRelease) -> serde_json::Value {
     json!({
         "type": "string",
         "description": format!(
             "FHIR resource type, e.g. Patient or Observation (case-sensitive). \
              The '{}' tool lists every type this project supports.",
-            R4_CAPABILITIES_TOOL_NAME
+            RestTool::Capabilities.name(release)
         ),
     })
 }
 
-fn generate_search_schema() -> Tool {
+fn generate_search_schema(release: FHIRRelease) -> Tool {
     let input_schema = json!({
       "type": "object",
       "properties": {
-        "resourceType": resource_type_schema(),
+        "resourceType": resource_type_schema(release),
         "search_parameters": {
           "type": "object",
           "description": format!(
@@ -183,7 +244,7 @@ fn generate_search_schema() -> Tool {
              (subject.name). Result parameters: _count and _offset to page; _sort (-name for \
              descending); _include and _revinclude (Observation:subject); _elements (comma-separated \
              element names) or _summary=true to shrink each resource; _total=accurate or estimate.",
-            GET_SEARCH_PARAMETERS_TOOL_NAME),
+            RestTool::GetSearchParameters.name(release)),
           "additionalProperties": {
             "oneOf": [
               { "type": "string" },
@@ -201,7 +262,7 @@ fn generate_search_schema() -> Tool {
 
         input_schema,
         meta: None,
-        name: R4_SEARCH_TOOL_NAME.to_string(),
+        name: RestTool::Search.name(release),
         output_schema: Some(haste_sd_to_json_schema::bundle_of_resource(&json!({
             "type": "object"
         }))),
@@ -209,11 +270,11 @@ fn generate_search_schema() -> Tool {
     }
 }
 
-fn generate_get_search_parameters_tool() -> Tool {
+fn generate_get_search_parameters_tool(release: FHIRRelease) -> Tool {
     let input_schema = json!({
       "type": "object",
       "properties": {
-        "resourceType": resource_type_schema(),
+        "resourceType": resource_type_schema(release),
       },
       "required": ["resourceType"]
     });
@@ -226,7 +287,7 @@ fn generate_get_search_parameters_tool() -> Tool {
 
         input_schema,
         meta: None,
-        name: GET_SEARCH_PARAMETERS_TOOL_NAME.to_string(),
+        name: RestTool::GetSearchParameters.name(release),
         output_schema: Some(json!({
             "type": "object",
             "description": "JSON Schema describing the available search parameters for the specified FHIR Resource Type",
@@ -235,11 +296,11 @@ fn generate_get_search_parameters_tool() -> Tool {
     }
 }
 
-fn generate_get_resource_schema_tool() -> Tool {
+fn generate_get_resource_schema_tool(release: FHIRRelease) -> Tool {
     let input_schema = json!({
       "type": "object",
       "properties": {
-        "resourceType": resource_type_schema(),
+        "resourceType": resource_type_schema(release),
       },
       "required": ["resourceType"]
     });
@@ -255,7 +316,7 @@ fn generate_get_resource_schema_tool() -> Tool {
 
         input_schema,
         meta: None,
-        name: GET_RESOURCE_SCHEMA_TOOL_NAME.to_string(),
+        name: RestTool::GetResourceSchema.name(release),
         output_schema: Some(json!({
             "type": "object",
             "description": "JSON Schema describing the structure of the specified FHIR Resource Type",
@@ -264,7 +325,7 @@ fn generate_get_resource_schema_tool() -> Tool {
     }
 }
 
-fn generate_read_tool() -> Tool {
+fn generate_read_tool(release: FHIRRelease) -> Tool {
     Tool {
         annotations: Some(ToolAnnotations::read_only()),
         description: Some(
@@ -274,7 +335,7 @@ fn generate_read_tool() -> Tool {
         input_schema: json!({
             "type": "object",
             "properties": {
-                "resourceType": resource_type_schema(),
+                "resourceType": resource_type_schema(release),
                 "id": {
                     "type": "string",
                     "description": "The logical ID of the resource to read",
@@ -283,19 +344,19 @@ fn generate_read_tool() -> Tool {
             "required": ["resourceType", "id"]
         }),
         meta: None,
-        name: R4_READ_TOOL_NAME.to_string(),
+        name: RestTool::Read.name(release),
         output_schema: Some(json!({
             "type": "object",
             "description": format!(
                 "The requested FHIR resource. Shape depends on the resourceType - use the '{}' tool to get its exact schema.",
-                GET_RESOURCE_SCHEMA_TOOL_NAME
+                RestTool::GetResourceSchema.name(release)
             ),
         })),
         title: Some("Read FHIR Resource".to_string()),
     }
 }
 
-fn generate_vread_tool() -> Tool {
+fn generate_vread_tool(release: FHIRRelease) -> Tool {
     Tool {
         annotations: Some(ToolAnnotations::read_only()),
         description: Some(
@@ -306,7 +367,7 @@ fn generate_vread_tool() -> Tool {
         input_schema: json!({
             "type": "object",
             "properties": {
-                "resourceType": resource_type_schema(),
+                "resourceType": resource_type_schema(release),
                 "id": {
                     "type": "string",
                     "description": "The logical ID of the resource",
@@ -319,19 +380,19 @@ fn generate_vread_tool() -> Tool {
             "required": ["resourceType", "id", "versionId"]
         }),
         meta: None,
-        name: R4_VREAD_TOOL_NAME.to_string(),
+        name: RestTool::VRead.name(release),
         output_schema: Some(json!({
             "type": "object",
             "description": format!(
                 "The requested version of the FHIR resource. Shape depends on the resourceType - use the '{}' tool to get its exact schema.",
-                GET_RESOURCE_SCHEMA_TOOL_NAME
+                RestTool::GetResourceSchema.name(release)
             ),
         })),
         title: Some("Version Read FHIR Resource".to_string()),
     }
 }
 
-fn generate_create_tool() -> Tool {
+fn generate_create_tool(release: FHIRRelease) -> Tool {
     Tool {
         annotations: Some(ToolAnnotations::write(false, false)),
         description: Some(
@@ -342,7 +403,7 @@ fn generate_create_tool() -> Tool {
         input_schema: json!({
             "type": "object",
             "properties": {
-                "resourceType": resource_type_schema(),
+                "resourceType": resource_type_schema(release),
                 "resource": {
                     "type": "object",
                     "description": "The FHIR resource to create. Must include resourceType field matching the resourceType parameter.",
@@ -351,19 +412,19 @@ fn generate_create_tool() -> Tool {
             "required": ["resourceType", "resource"]
         }),
         meta: None,
-        name: R4_CREATE_TOOL_NAME.to_string(),
+        name: RestTool::Create.name(release),
         output_schema: Some(json!({
             "type": "object",
             "description": format!(
                 "The created FHIR resource with server-assigned ID. Shape depends on the resourceType - use the '{}' tool to get its exact schema.",
-                GET_RESOURCE_SCHEMA_TOOL_NAME
+                RestTool::GetResourceSchema.name(release)
             ),
         })),
         title: Some("Create FHIR Resource".to_string()),
     }
 }
 
-fn generate_update_tool() -> Tool {
+fn generate_update_tool(release: FHIRRelease) -> Tool {
     Tool {
         annotations: Some(ToolAnnotations::write(true, true)),
         description: Some(
@@ -374,7 +435,7 @@ fn generate_update_tool() -> Tool {
         input_schema: json!({
             "type": "object",
             "properties": {
-                "resourceType": resource_type_schema(),
+                "resourceType": resource_type_schema(release),
                 "id": {
                     "type": "string",
                     "description": "The logical ID of the resource to update",
@@ -387,19 +448,19 @@ fn generate_update_tool() -> Tool {
             "required": ["resourceType", "id", "resource"]
         }),
         meta: None,
-        name: R4_UPDATE_TOOL_NAME.to_string(),
+        name: RestTool::Update.name(release),
         output_schema: Some(json!({
             "type": "object",
             "description": format!(
                 "The updated FHIR resource. Shape depends on the resourceType - use the '{}' tool to get its exact schema.",
-                GET_RESOURCE_SCHEMA_TOOL_NAME
+                RestTool::GetResourceSchema.name(release)
             ),
         })),
         title: Some("Update FHIR Resource".to_string()),
     }
 }
 
-fn generate_patch_tool() -> Tool {
+fn generate_patch_tool(release: FHIRRelease) -> Tool {
     Tool {
         annotations: Some(ToolAnnotations::write(true, false)),
         description: Some(
@@ -410,7 +471,7 @@ fn generate_patch_tool() -> Tool {
         input_schema: json!({
             "type": "object",
             "properties": {
-                "resourceType": resource_type_schema(),
+                "resourceType": resource_type_schema(release),
                 "id": {
                     "type": "string",
                     "description": "The logical ID of the resource to patch",
@@ -444,19 +505,19 @@ fn generate_patch_tool() -> Tool {
             "required": ["resourceType", "id", "patches"]
         }),
         meta: None,
-        name: R4_PATCH_TOOL_NAME.to_string(),
+        name: RestTool::Patch.name(release),
         output_schema: Some(json!({
             "type": "object",
             "description": format!(
                 "The patched FHIR resource. Shape depends on the resourceType - use the '{}' tool to get its exact schema.",
-                GET_RESOURCE_SCHEMA_TOOL_NAME
+                RestTool::GetResourceSchema.name(release)
             ),
         })),
         title: Some("Patch FHIR Resource".to_string()),
     }
 }
 
-fn generate_delete_tool() -> Tool {
+fn generate_delete_tool(release: FHIRRelease) -> Tool {
     Tool {
         annotations: Some(ToolAnnotations::write(true, true)),
         description: Some("Delete a FHIR resource by its resource type and logical ID".to_string()),
@@ -464,7 +525,7 @@ fn generate_delete_tool() -> Tool {
         input_schema: json!({
             "type": "object",
             "properties": {
-                "resourceType": resource_type_schema(),
+                "resourceType": resource_type_schema(release),
                 "id": {
                     "type": "string",
                     "description": "The logical ID of the resource to delete",
@@ -473,7 +534,7 @@ fn generate_delete_tool() -> Tool {
             "required": ["resourceType", "id"]
         }),
         meta: None,
-        name: R4_DELETE_TOOL_NAME.to_string(),
+        name: RestTool::Delete.name(release),
         output_schema: Some(json!({
             "type": "object",
             "properties": {
@@ -485,7 +546,7 @@ fn generate_delete_tool() -> Tool {
     }
 }
 
-fn generate_history_instance_tool() -> Tool {
+fn generate_history_instance_tool(release: FHIRRelease) -> Tool {
     Tool {
         annotations: Some(ToolAnnotations::read_only()),
         description: Some(
@@ -495,7 +556,7 @@ fn generate_history_instance_tool() -> Tool {
         input_schema: json!({
             "type": "object",
             "properties": {
-                "resourceType": resource_type_schema(),
+                "resourceType": resource_type_schema(release),
                 "id": {
                     "type": "string",
                     "description": "The logical ID of the resource",
@@ -512,7 +573,7 @@ fn generate_history_instance_tool() -> Tool {
             "required": ["resourceType", "id"]
         }),
         meta: None,
-        name: R4_HISTORY_INSTANCE_TOOL_NAME.to_string(),
+        name: RestTool::HistoryInstance.name(release),
         output_schema: Some(haste_sd_to_json_schema::bundle_of_resource(&json!({
             "type": "object"
         }))),
@@ -520,7 +581,7 @@ fn generate_history_instance_tool() -> Tool {
     }
 }
 
-fn generate_history_type_tool() -> Tool {
+fn generate_history_type_tool(release: FHIRRelease) -> Tool {
     Tool {
         annotations: Some(ToolAnnotations::read_only()),
         description: Some(
@@ -530,7 +591,7 @@ fn generate_history_type_tool() -> Tool {
         input_schema: json!({
             "type": "object",
             "properties": {
-                "resourceType": resource_type_schema(),
+                "resourceType": resource_type_schema(release),
                 "_count": {
                     "type": "string",
                     "description": "Maximum number of history entries to return",
@@ -543,7 +604,7 @@ fn generate_history_type_tool() -> Tool {
             "required": ["resourceType"]
         }),
         meta: None,
-        name: R4_HISTORY_TYPE_TOOL_NAME.to_string(),
+        name: RestTool::HistoryType.name(release),
         output_schema: Some(haste_sd_to_json_schema::bundle_of_resource(&json!({
             "type": "object"
         }))),
@@ -551,7 +612,7 @@ fn generate_history_type_tool() -> Tool {
     }
 }
 
-fn generate_capabilities_tool() -> Tool {
+fn generate_capabilities_tool(release: FHIRRelease) -> Tool {
     Tool {
         annotations: Some(ToolAnnotations::read_only()),
         description: Some(
@@ -564,7 +625,7 @@ fn generate_capabilities_tool() -> Tool {
             "properties": {},
         }),
         meta: None,
-        name: R4_CAPABILITIES_TOOL_NAME.to_string(),
+        name: RestTool::Capabilities.name(release),
         output_schema: Some(json!({
             "type": "object",
             "description": "FHIR CapabilityStatement resource describing server capabilities",
@@ -578,7 +639,11 @@ fn generate_capabilities_tool() -> Tool {
 /// Written out here rather than as a `$ref` to the `/schemas/fhir/Bundle`
 /// endpoint: MCP clients must not fetch a `$ref` that resolves to a network URI,
 /// and should reject a schema they cannot resolve.
-fn request_bundle_schema(bundle_type: &str, description: &str) -> serde_json::Value {
+fn request_bundle_schema(
+    release: FHIRRelease,
+    bundle_type: &str,
+    description: &str,
+) -> serde_json::Value {
     json!({
         "type": "object",
         "description": description,
@@ -598,7 +663,7 @@ fn request_bundle_schema(bundle_type: &str, description: &str) -> serde_json::Va
                             "type": "object",
                             "description": format!(
                                 "The FHIR resource to create or update. Use the '{}' tool to get its exact schema.",
-                                GET_RESOURCE_SCHEMA_TOOL_NAME
+                                RestTool::GetResourceSchema.name(release)
                             ),
                         },
                         "request": {
@@ -667,7 +732,7 @@ fn response_bundle_schema(bundle_type: &str, description: &str) -> serde_json::V
     })
 }
 
-fn generate_transaction_tool() -> Tool {
+fn generate_transaction_tool(release: FHIRRelease) -> Tool {
     Tool {
         annotations: Some(ToolAnnotations::write(true, false)),
         description: Some(
@@ -679,6 +744,7 @@ fn generate_transaction_tool() -> Tool {
             "type": "object",
             "properties": {
                 "bundle": request_bundle_schema(
+                    release,
                     "transaction",
                     "A FHIR Bundle with type 'transaction'. Each entry must have a request element with method and url.",
                 ),
@@ -686,7 +752,7 @@ fn generate_transaction_tool() -> Tool {
             "required": ["bundle"]
         }),
         meta: None,
-        name: R4_TRANSACTION_TOOL_NAME.to_string(),
+        name: RestTool::Transaction.name(release),
         output_schema: Some(response_bundle_schema(
             "transaction-response",
             "Transaction response Bundle with one entry per request, containing status and resource outcomes.",
@@ -695,7 +761,7 @@ fn generate_transaction_tool() -> Tool {
     }
 }
 
-fn generate_batch_tool() -> Tool {
+fn generate_batch_tool(release: FHIRRelease) -> Tool {
     Tool {
         annotations: Some(ToolAnnotations::write(true, false)),
         description: Some(
@@ -707,6 +773,7 @@ fn generate_batch_tool() -> Tool {
             "type": "object",
             "properties": {
                 "bundle": request_bundle_schema(
+                    release,
                     "batch",
                     "A FHIR Bundle with type 'batch'. Each entry must have a request element with method and url.",
                 ),
@@ -714,7 +781,7 @@ fn generate_batch_tool() -> Tool {
             "required": ["bundle"]
         }),
         meta: None,
-        name: R4_BATCH_TOOL_NAME.to_string(),
+        name: RestTool::Batch.name(release),
         output_schema: Some(response_bundle_schema(
             "batch-response",
             "Batch response Bundle with one entry per request, containing individual status codes and outcomes.",
@@ -729,24 +796,27 @@ fn generate_batch_tool() -> Tool {
 /// statement, bundles) are always listed: they either describe the server
 /// rather than touch data, or -- in the case of bundles -- carry requests whose
 /// individual entries are scope-checked as they are processed.
-fn static_tool_permission(tool_name: &str) -> Option<SmartResourceScopePermission> {
-    match tool_name {
-        R4_SEARCH_TOOL_NAME | R4_HISTORY_INSTANCE_TOOL_NAME | R4_HISTORY_TYPE_TOOL_NAME => {
+fn static_tool_permission(
+    release: FHIRRelease,
+    tool_name: &str,
+) -> Option<SmartResourceScopePermission> {
+    match RestTool::parse(release, tool_name)? {
+        RestTool::Search | RestTool::HistoryInstance | RestTool::HistoryType => {
             Some(SmartResourceScopePermission::Search)
         }
-        R4_READ_TOOL_NAME | R4_VREAD_TOOL_NAME => Some(SmartResourceScopePermission::Read),
-        R4_CREATE_TOOL_NAME => Some(SmartResourceScopePermission::Create),
-        R4_UPDATE_TOOL_NAME | R4_PATCH_TOOL_NAME => Some(SmartResourceScopePermission::Update),
-        R4_DELETE_TOOL_NAME => Some(SmartResourceScopePermission::Delete),
+        RestTool::Read | RestTool::VRead => Some(SmartResourceScopePermission::Read),
+        RestTool::Create => Some(SmartResourceScopePermission::Create),
+        RestTool::Update | RestTool::Patch => Some(SmartResourceScopePermission::Update),
+        RestTool::Delete => Some(SmartResourceScopePermission::Delete),
         _ => None,
     }
 }
 
 /// Drop tools the caller's SMART scopes could never permit.
-fn filter_by_scopes(tools: Vec<Tool>, scopes: &Scopes) -> Vec<Tool> {
+fn filter_by_scopes(release: FHIRRelease, tools: Vec<Tool>, scopes: &Scopes) -> Vec<Tool> {
     tools
         .into_iter()
-        .filter(|tool| match static_tool_permission(&tool.name) {
+        .filter(|tool| match static_tool_permission(release, &tool.name) {
             Some(permission) => allows_any(scopes, &permission),
             None => true,
         })
@@ -760,25 +830,26 @@ pub async fn list_tools<
     _request: &ListToolsRequest,
 ) -> Result<ListToolsResult, MCPError<serde_json::Value>> {
     let scopes = &ctx.user.claims.scope;
+    let release = ctx.fhir_version.release();
 
     let static_tools = vec![
-        generate_search_schema(),
-        generate_get_search_parameters_tool(),
-        generate_get_resource_schema_tool(),
-        generate_read_tool(),
-        generate_vread_tool(),
-        generate_create_tool(),
-        generate_update_tool(),
-        generate_patch_tool(),
-        generate_delete_tool(),
-        generate_history_instance_tool(),
-        generate_history_type_tool(),
-        generate_capabilities_tool(),
-        generate_transaction_tool(),
-        generate_batch_tool(),
+        generate_search_schema(release),
+        generate_get_search_parameters_tool(release),
+        generate_get_resource_schema_tool(release),
+        generate_read_tool(release),
+        generate_vread_tool(release),
+        generate_create_tool(release),
+        generate_update_tool(release),
+        generate_patch_tool(release),
+        generate_delete_tool(release),
+        generate_history_instance_tool(release),
+        generate_history_type_tool(release),
+        generate_capabilities_tool(release),
+        generate_transaction_tool(release),
+        generate_batch_tool(release),
     ];
 
-    let mut tools = filter_by_scopes(static_tools, scopes);
+    let mut tools = filter_by_scopes(release, static_tools, scopes);
 
     // Every operation the caller can invoke -- the server's built-in ones and any
     // the project has defined -- is advertised as its own tool.
@@ -795,4 +866,25 @@ pub async fn list_tools<
         meta: None,
         next_cursor: None,
     })
+}
+
+#[cfg(test)]
+mod rest_tool_tests {
+    use super::*;
+
+    #[test]
+    fn a_tool_is_named_for_the_projects_release() {
+        assert_eq!(RestTool::Search.name(FHIRRelease::R4), "fhir_r4_search");
+        assert_eq!(
+            RestTool::parse(FHIRRelease::R4, "fhir_r4_history_instance"),
+            Some(RestTool::HistoryInstance)
+        );
+        assert_eq!(RestTool::parse(FHIRRelease::R5, "fhir_r4_search"), None);
+        assert_eq!(RestTool::parse(FHIRRelease::R4, "fhir_op_everything"), None);
+        for release in FHIRRelease::ALL {
+            for tool in RestTool::ALL {
+                assert_eq!(RestTool::parse(*release, &tool.name(*release)), Some(tool));
+            }
+        }
+    }
 }
