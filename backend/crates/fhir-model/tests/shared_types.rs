@@ -435,3 +435,31 @@ fn a_shared_resource_read_on_its_own_is_of_no_release() {
     let membership = serde_json::from_str::<Membership>(plain).unwrap();
     assert_eq!(serde_json::to_string(&membership).unwrap(), plain);
 }
+
+/// A version-agnostic resource is read out of a resource of any release, and put back
+/// in as the release asked for.
+#[test]
+fn a_version_agnostic_resource_is_read_out_of_and_into_a_release() {
+    use shared::resources::{Membership, User};
+
+    let user = User {
+        id: Some("u".to_string()),
+        ..Default::default()
+    };
+    let mut resource = FHIRRelease::R4.resource(user).unwrap();
+    assert_eq!(resource.release(), FHIRRelease::R4);
+    assert_eq!(
+        resource
+            .as_version_agnostic::<User>()
+            .and_then(|user| user.id.as_deref()),
+        Some("u")
+    );
+    assert!(resource.as_version_agnostic::<Membership>().is_none());
+
+    resource.as_version_agnostic_mut::<User>().unwrap().id = Some("v".to_string());
+    let resource = Membership::try_from(resource).unwrap_err();
+    assert_eq!(User::try_from(resource).unwrap().id.as_deref(), Some("v"));
+
+    // A release without a model has none to put it in.
+    assert!(FHIRRelease::R5.resource(User::default()).is_none());
+}

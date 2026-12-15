@@ -3,7 +3,29 @@ use haste_fhir_client::request::{
     SearchResponse, UpdateRequest,
 };
 use haste_fhir_model::AnyResourceType;
-use haste_fhir_model::{BundleEntry, terminology::SearchEntryMode};
+use haste_fhir_model::{
+    BundleEntry, FHIRRelease, Resource, VersionAgnosticResource,
+    terminology::{IssueType, SearchEntryMode},
+};
+use haste_fhir_operation_error::OperationOutcomeError;
+
+/// `resource`, which every release defines alike, as a resource of
+/// `release`.
+///
+/// # Errors
+///
+/// Not supported if the server has no model of `release`.
+pub fn version_agnostic_to_resource<T: VersionAgnosticResource>(
+    release: FHIRRelease,
+    resource: T,
+) -> Result<Resource, OperationOutcomeError> {
+    release.resource(resource).ok_or_else(|| {
+        OperationOutcomeError::error(
+            IssueType::not_supported(),
+            format!("The server has no model of FHIR {}.", release.name()),
+        )
+    })
+}
 
 /// Converts a FHIRRequest to its corresponding AnyResourceType if applicable.
 pub fn request_to_resource_type(request: &FHIRRequest) -> Option<&AnyResourceType> {

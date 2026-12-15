@@ -28,14 +28,11 @@ use haste_fhir_client::request::{
     FHIRPatchResponse, FHIRRequest, FHIRResponse, FHIRUpdateInstanceRequest, HistoryResponse,
     SearchResponse, UpdateRequest,
 };
-use haste_fhir_model::r4::generated::resources as r4;
 use haste_fhir_model::{AnyResourceType, Resource, terminology::IssueType};
 use haste_fhir_model::{
     Bundle,
-    r4::generated::{
-        resources::Binary,
-        types::{Extension, ExtensionValueTypeChoice, FHIRString},
-    },
+    shared::generated::resources::Binary,
+    types::{Extension, ExtensionValueTypeChoice, FHIRString},
 };
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_jwt::{ProjectId, TenantId};
@@ -79,7 +76,10 @@ impl<B: Backend> Middleware<B> for BinaryContent {
                         state.binary_storage.as_deref(),
                         &ctx.tenant,
                         &ctx.project,
-                        r4_resource_mut(&mut current)?.into_iter().collect(),
+                        current
+                            .as_version_agnostic_mut::<Binary>()
+                            .into_iter()
+                            .collect(),
                     )
                     .await?;
                     let patched =
@@ -117,14 +117,14 @@ async fn write<'a, B: Backend>(
     next: Next<'a, B>,
 ) -> Result<FHIRResponse, OperationOutcomeError> {
     let storage = state.binary_storage.as_deref();
-    let offloaded = match request_resource_mut(&mut request)? {
-        Some(resource) => {
+    let offloaded = match request_binary_mut(&mut request) {
+        Some(binary) => {
             offload(
                 storage,
                 state.config.document_storage.binary_min_bytes,
                 &ctx.tenant,
                 &ctx.project,
-                resource,
+                binary,
             )
             .await?
         }
@@ -133,8 +133,8 @@ async fn write<'a, B: Backend>(
 
     match next.run(state, ctx, request).await {
         Ok(mut response) => {
-            if let Some(resource) = response_resources_mut(&mut response)?.into_iter().next() {
-                restore(resource, offloaded);
+            if let Some(binary) = response_binaries_mut(&mut response).into_iter().next() {
+                restore(binary, offloaded);
             }
             Ok(response)
         }
@@ -164,88 +164,53 @@ async fn read<'a, B: Backend>(
             state.binary_storage.as_deref(),
             &ctx.tenant,
             &ctx.project,
-            response_resources_mut(&mut response)?,
+            response_binaries_mut(&mut response),
         )
         .await?;
     }
     Ok(response)
 }
 
-/// `resource` as R4's, which this layer is written for. A resource of another
-/// release is left out, as this layer has nothing to do to it, unless it is a
-/// Binary.
-///
-/// # Errors
-///
-/// A Binary of another release is refused: passed through, its content
-/// would not be kept in document storage.
-fn r4_resource_mut(
-    resource: &mut Resource,
-) -> Result<Option<&mut r4::Resource>, OperationOutcomeError> {
-    let resource_type = resource.resource_type();
-    let release = resource.release();
-    match resource.as_r4_mut() {
-        Some(resource) => Ok(Some(resource)),
-        None if resource_type == AnyResourceType::Binary => Err(OperationOutcomeError::error(
-            IssueType::not_supported(),
-            format!(
-                "Binary content of FHIR {} cannot be kept in document storage.",
-                release.name()
-            ),
-        )),
-        None => Ok(None),
-    }
-}
-
-fn request_resource_mut(
-    request: &mut FHIRRequest,
-) -> Result<Option<&mut r4::Resource>, OperationOutcomeError> {
+/// The Binary a create or update writes. Binary is the same in every
+/// release.
+fn request_binary_mut(request: &mut FHIRRequest) -> Option<&mut Binary> {
     match request {
-        FHIRRequest::Create(create) => r4_resource_mut(&mut create.resource),
+        FHIRRequest::Create(create) => create.resource.as_version_agnostic_mut(),
         FHIRRequest::Update(UpdateRequest::Instance(update)) => {
-            r4_resource_mut(&mut update.resource)
+            update.resource.as_version_agnostic_mut()
         }
         FHIRRequest::Update(UpdateRequest::Conditional(update)) => {
-            r4_resource_mut(&mut update.resource)
+            update.resource.as_version_agnostic_mut()
         }
-        _ => Ok(None),
+        _ => None,
     }
 }
 
-/// Every resource a response carries, as R4's.
-///
-/// # Errors
-///
-/// A Binary of another release; see [`r4_resource_mut`].
-fn response_resources_mut(
-    response: &mut FHIRResponse,
-) -> Result<Vec<&mut r4::Resource>, OperationOutcomeError> {
-    fn one(resource: &mut Resource) -> Result<Vec<&mut r4::Resource>, OperationOutcomeError> {
-        r4_resource_mut(resource).map(|resource| resource.into_iter().collect())
+/// Every Binary a response carries.
+fn response_binaries_mut(response: &mut FHIRResponse) -> Vec<&mut Binary> {
+    fn one(resource: &mut Resource) -> Vec<&mut Binary> {
+        resource.as_version_agnostic_mut().into_iter().collect()
     }
     match response {
         FHIRResponse::Create(create) => one(&mut create.resource),
         FHIRResponse::Update(update) => one(&mut update.resource),
         FHIRResponse::Patch(patch) => one(&mut patch.resource),
         FHIRResponse::VersionRead(vread) => one(&mut vread.resource),
-        FHIRResponse::Read(read) => match read.resource.as_mut() {
-            Some(resource) => one(resource),
-            None => Ok(Vec::new()),
-        },
+        FHIRResponse::Read(read) => read.resource.as_mut().map(one).unwrap_or_default(),
         FHIRResponse::Search(SearchResponse::Type(search)) => {
-            bundle_resources_mut(&mut search.bundle)
+            bundle_binaries_mut(&mut search.bundle)
         }
         FHIRResponse::Search(SearchResponse::System(search)) => {
-            bundle_resources_mut(&mut search.bundle)
+            bundle_binaries_mut(&mut search.bundle)
         }
         FHIRResponse::History(HistoryResponse::Instance(history)) => {
-            bundle_resources_mut(&mut history.bundle)
+            bundle_binaries_mut(&mut history.bundle)
         }
         FHIRResponse::History(HistoryResponse::Type(history)) => {
-            bundle_resources_mut(&mut history.bundle)
+            bundle_binaries_mut(&mut history.bundle)
         }
         FHIRResponse::History(HistoryResponse::System(history)) => {
-            bundle_resources_mut(&mut history.bundle)
+            bundle_binaries_mut(&mut history.bundle)
         }
         // The entries of a batch or transaction went through a pipeline of
         // their own.
@@ -254,24 +219,18 @@ fn response_resources_mut(
         | FHIRResponse::Invoke(_)
         | FHIRResponse::Accepted(_)
         | FHIRResponse::Batch(_)
-        | FHIRResponse::Transaction(_) => Ok(Vec::new()),
+        | FHIRResponse::Transaction(_) => Vec::new(),
     }
 }
 
-/// The resources of `bundle`'s entries, as R4's.
-///
-/// # Errors
-///
-/// A Binary of another release; see [`r4_resource_mut`].
-fn bundle_resources_mut(
-    bundle: &mut Bundle,
-) -> Result<Vec<&mut r4::Resource>, OperationOutcomeError> {
+/// The Binaries among `bundle`'s entries.
+fn bundle_binaries_mut(bundle: &mut Bundle) -> Vec<&mut Binary> {
     bundle
         .entry
         .iter_mut()
         .flatten()
         .filter_map(|entry| entry.resource.as_deref_mut())
-        .filter_map(|resource| r4_resource_mut(resource).transpose())
+        .filter_map(Resource::as_version_agnostic_mut)
         .collect()
 }
 
@@ -290,11 +249,8 @@ async fn offload(
     min_bytes: usize,
     tenant: &TenantId,
     project: &ProjectId,
-    resource: &mut r4::Resource,
+    binary: &mut Binary,
 ) -> Result<Option<Offloaded>, OperationOutcomeError> {
-    let r4::Resource::Binary(binary) = resource else {
-        return Ok(None);
-    };
     remove_marker(binary);
 
     let Some(storage) = storage else {
@@ -339,9 +295,9 @@ async fn offload(
     Ok(Some(Offloaded { value, scope, name }))
 }
 
-/// Puts what [`offload`] took back on `resource`.
-fn restore(resource: &mut r4::Resource, offloaded: Option<Offloaded>) {
-    let (r4::Resource::Binary(binary), Some(offloaded)) = (resource, offloaded) else {
+/// Puts what [`offload`] took back on `binary`.
+fn restore(binary: &mut Binary, offloaded: Option<Offloaded>) {
+    let Some(offloaded) = offloaded else {
         return;
     };
     remove_marker(binary);
@@ -358,20 +314,17 @@ async fn discard(storage: Option<&dyn DocumentStorage>, offloaded: Option<&Offlo
     }
 }
 
-/// Puts the stored content back on every Binary in `resources` that carries
+/// Puts the stored content back on every Binary in `binaries` that carries
 /// the marker.
 async fn rehydrate(
     storage: Option<&dyn DocumentStorage>,
     tenant: &TenantId,
     project: &ProjectId,
-    resources: Vec<&mut r4::Resource>,
+    binaries: Vec<&mut Binary>,
 ) -> Result<(), OperationOutcomeError> {
-    let stored = resources
+    let stored = binaries
         .into_iter()
-        .filter_map(|resource| match resource {
-            r4::Resource::Binary(binary) if has_marker(binary) => Some(binary),
-            _ => None,
-        })
+        .filter(|binary| has_marker(binary))
         .collect::<Vec<_>>();
     if stored.is_empty() {
         return Ok(());

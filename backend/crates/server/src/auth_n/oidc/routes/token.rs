@@ -29,11 +29,11 @@ use haste_fhir_client::{
     FHIRClient,
     request::{FHIRReadRequest, FHIRRequest, FHIRResponse},
 };
-use haste_fhir_model::r4::generated::resources as r4;
-use haste_fhir_model::{AnyResourceType, Resource};
+use haste_fhir_model::AnyResourceType;
 use haste_fhir_model::{
-    r4::generated::{resources::ClientApplication, types::FHIRUrl},
+    shared::generated::resources::{ClientApplication, Membership as MembershipResource},
     terminology::{BoundCode, ClientapplicationGrantType},
+    types::FHIRUrl,
 };
 use haste_fhir_search::SearchEngine;
 use haste_fhir_terminology::FHIRTerminology;
@@ -1005,16 +1005,14 @@ async fn membership_link<
         })?;
 
     let membership_link_reference = match response {
-        FHIRResponse::Read(read_response) => {
-            read_response.resource.and_then(|resource| match resource {
-                Resource::R4(r4::Resource::Membership(membership)) => membership
-                    .link
-                    .as_ref()
-                    .and_then(|reference| reference.reference.as_ref())
-                    .and_then(|reference| reference.value.clone()),
-                _ => None,
-            })
-        }
+        FHIRResponse::Read(read_response) => read_response.resource.and_then(|resource| {
+            resource
+                .as_version_agnostic::<MembershipResource>()?
+                .link
+                .as_ref()
+                .and_then(|reference| reference.reference.as_ref())
+                .and_then(|reference| reference.value.clone())
+        }),
         _ => None,
     };
 

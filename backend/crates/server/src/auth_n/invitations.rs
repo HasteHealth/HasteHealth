@@ -5,14 +5,13 @@
 use crate::{
     auth_n::email::send_invitation_email,
     config::ServerConfig,
-    fhir_client::{FHIRServerClient, ServerCTX},
+    fhir_client::{FHIRServerClient, ServerCTX, version_agnostic_to_resource},
     services::ServerState,
 };
 use email_address::EmailAddress;
 use haste_fhir_client::FHIRClient;
-use haste_fhir_model::r4::generated::resources as r4;
-use haste_fhir_model::r4::generated::resources::User as UserResource;
-use haste_fhir_model::{AnyResourceType, Resource, terminology::IssueType};
+use haste_fhir_model::shared::generated::resources::User as UserResource;
+use haste_fhir_model::{AnyResourceType, terminology::IssueType};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_search::SearchEngine;
 use haste_fhir_terminology::FHIRTerminology;
@@ -191,13 +190,15 @@ pub async fn accept<
     }
 
     let ctx = system_ctx(state, &user.tenant);
+    let release = ctx.fhir_version.release();
 
     match state
         .fhir_client
         .read(ctx.clone(), AnyResourceType::User, user.id.clone())
         .await?
+        .and_then(|resource| UserResource::try_from(resource).ok())
     {
-        Some(Resource::R4(r4::Resource::User(mut resource))) => {
+        Some(mut resource) => {
             set_resource_email_verified(&mut resource, true);
             state
                 .fhir_client
@@ -205,7 +206,7 @@ pub async fn accept<
                     ctx,
                     AnyResourceType::User,
                     user.id.clone(),
-                    Resource::R4(r4::Resource::User(resource)),
+                    version_agnostic_to_resource(release, resource)?,
                 )
                 .await?;
         }
@@ -257,7 +258,7 @@ pub async fn decline<
         .read(ctx.clone(), AnyResourceType::User, user.id.clone())
         .await?
     {
-        Some(Resource::R4(r4::Resource::User(_))) => {
+        Some(resource) if resource.as_version_agnostic::<UserResource>().is_some() => {
             state
                 .fhir_client
                 .delete_instance(ctx, AnyResourceType::User, user.id.clone())

@@ -1077,6 +1077,7 @@ fn shared_resources(shared: &Shared) -> TokenStream {
     });
     // A shared resource filters its own elements, so the error is shared.
     let filter_fields_error = generate_filter_fields_error();
+    let version_agnostic = version_agnostic_resources(shared);
 
     // Generated code: a match on a resource type has an arm for each of them.
     quote! {
@@ -1089,7 +1090,93 @@ fn shared_resources(shared: &Shared) -> TokenStream {
         #definition
         #releases
         #filter_fields_error
+        #version_agnostic
     }
+}
+
+/// `VersionAgnosticResource` and `TryFrom<Resource>` for each shared resource:
+/// the variant of its name in the `Resource` of each release with a model.
+fn version_agnostic_resources(shared: &Shared) -> TokenStream {
+    let (models, unmodeled): (Vec<_>, Vec<_>) = shared
+        .releases
+        .iter()
+        .partition(|release| shared.has_model(release));
+    let variants: Vec<_> = models
+        .iter()
+        .map(|release| format_ident!("{}", shared::release_variant(release)))
+        .collect();
+    let modules: Vec<_> = models
+        .iter()
+        .map(|release| format_ident!("{release}"))
+        .collect();
+    let unmodeled = (!unmodeled.is_empty()).then(|| {
+        let variants = unmodeled
+            .iter()
+            .map(|release| format_ident!("{}", shared::release_variant(release)));
+        quote! { #(FHIRRelease::#variants)|* => None, }
+    });
+    // Every release's resource, named: a wildcard would match a release
+    // `Resource` gains without the generator knowing it.
+    let any_release = quote! { #(crate::Resource::#variants(_))|* };
+    let any_release_bound = if variants.len() == 1 {
+        any_release.clone()
+    } else {
+        quote! { (#any_release) }
+    };
+
+    let impls = shared.resources().map(|name| {
+        let resource = type_ident(name);
+        let variant = rust_resource_ident(name);
+        let held = quote! {
+            #(crate::Resource::#variants(crate::#modules::generated::resources::Resource::#variant(resource)))|*
+        };
+
+        quote! {
+            impl crate::VersionAgnosticResource for #resource {
+                #[inline]
+                fn of(resource: &crate::Resource) -> Option<&Self> {
+                    match resource {
+                        #held => Some(resource),
+                        #any_release => None,
+                    }
+                }
+
+                #[inline]
+                fn of_mut(resource: &mut crate::Resource) -> Option<&mut Self> {
+                    match resource {
+                        #held => Some(resource),
+                        #any_release => None,
+                    }
+                }
+
+                #[inline]
+                fn into_release(self, release: FHIRRelease) -> Option<crate::Resource> {
+                    match release {
+                        #(FHIRRelease::#variants => Some(crate::Resource::#variants(
+                            crate::#modules::generated::resources::Resource::#variant(self),
+                        )),)*
+                        #unmodeled
+                    }
+                }
+            }
+
+            impl TryFrom<crate::Resource> for #resource {
+                type Error = crate::Resource;
+
+                /// The resource `resource` holds. A resource of any other type
+                /// is handed back.
+                #[inline]
+                fn try_from(resource: crate::Resource) -> Result<Self, crate::Resource> {
+                    match resource {
+                        #held => Ok(resource),
+                        resource @ #any_release_bound => Err(resource),
+                    }
+                }
+            }
+        }
+    });
+
+    quote! { #(#impls)* }
 }
 
 /// A release's `ResourceType` to and from `AnyResourceType`. Every type of a

@@ -3,10 +3,9 @@ use crate::fhir_client::{
     middleware::{Backend, Middleware, Next, Output},
 };
 use haste_fhir_client::request::{FHIRRequest, UpdateRequest};
-use haste_fhir_model::r4::generated::resources as r4;
 use haste_fhir_model::{FHIRRelease, Resource, terminology::IssueType};
 use haste_fhir_model::{
-    r4::generated::resources::{AccessPolicyV2, AccessPolicyV3, AccessPolicyV3Rule},
+    shared::generated::resources::{AccessPolicyV2, AccessPolicyV3, AccessPolicyV3Rule},
     terminology::{Accesspolicyv3rulekind, Accesspolicyv3ruletype},
 };
 use haste_fhir_operation_error::OperationOutcomeError;
@@ -134,7 +133,9 @@ impl<B: Backend> Middleware<B> for AccessPolicyV3Validation {
                 }
                 _ => None,
             };
-            if let Some(Resource::R4(r4::Resource::AccessPolicyV3(policy))) = resource {
+            if let Some(policy) =
+                resource.and_then(Resource::as_version_agnostic_mut::<AccessPolicyV3>)
+            {
                 let planner = constraints::Planner {
                     search: state.search.as_ref(),
                     fhir_version: &ctx.fhir_version,

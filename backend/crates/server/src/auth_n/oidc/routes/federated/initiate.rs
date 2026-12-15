@@ -17,10 +17,11 @@ use axum::{
 };
 use axum_extra::{extract::Cached, routing::TypedPath};
 use haste_fhir_client::FHIRClient;
-use haste_fhir_model::r4::generated::resources as r4;
-use haste_fhir_model::{AnyResourceType, Resource, terminology::IssueType};
+use haste_fhir_model::{AnyResourceType, terminology::IssueType};
 use haste_fhir_model::{
-    r4::generated::resources::{IdentityProvider, IdentityProviderOidc, Project as FHIRProject},
+    shared::generated::resources::{
+        IdentityProvider, IdentityProviderOidc, Project as FHIRProject,
+    },
     terminology::{BoundCode, IdentityProviderPkceChallengeMethod},
 };
 use haste_fhir_operation_error::OperationOutcomeError;
@@ -84,10 +85,7 @@ pub async fn get_idp<
             identity_provider_id,
         )
         .await?
-        .and_then(|r| match r {
-            Resource::R4(r4::Resource::IdentityProvider(ip)) => Some(ip),
-            _ => None,
-        })
+        .and_then(|resource| IdentityProvider::try_from(resource).ok())
         .ok_or(AuthError::IdentityProviderNotFound)?;
 
     Ok(identity_provider)

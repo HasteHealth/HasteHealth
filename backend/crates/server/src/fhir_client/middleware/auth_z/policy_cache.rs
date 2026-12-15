@@ -33,12 +33,14 @@ use haste_access_control::{
     v3::{AttributeQuery, AttributeValue},
 };
 use haste_fhir_client::request::{FHIRSearchTypeRequest, SearchRequest};
-use haste_fhir_model::r4::generated::resources as r4;
-use haste_fhir_model::r4::generated::{
-    resources::AccessPolicyV3,
+use haste_fhir_model::{AnyResourceType, FHIRRelease, Resource};
+use haste_fhir_model::{
+    shared::generated::resources::{
+        AccessPolicyV2, AccessPolicyV2Assignment, AccessPolicyV3, AccessPolicyV3Assignment,
+        Membership,
+    },
     types::{Meta, Reference},
 };
-use haste_fhir_model::{AnyResourceType, FHIRRelease, Resource};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_search::{MAX_COUNT, SearchEngine};
 use haste_jwt::{AuthorKind, ProjectId, ResourceId, TenantId, VersionId, claims::UserTokenClaims};
@@ -459,27 +461,32 @@ async fn principal_facts<Source: PolicySource>(
     };
     let mut practitioner = None;
     for resource in stored {
-        let (link, access_policy, policy_type) = match &resource {
-            Resource::R4(r4::Resource::Membership(membership)) => {
-                practitioner = membership
-                    .link
-                    .as_deref()
-                    .and_then(reference)
-                    .filter(|link| link.starts_with("Practitioner/"))
-                    .map(ToString::to_string);
-                continue;
-            }
-            Resource::R4(r4::Resource::AccessPolicyV2Assignment(assignment)) => (
+        let (link, access_policy, policy_type) = if let Some(membership) =
+            resource.as_version_agnostic::<Membership>()
+        {
+            practitioner = membership
+                .link
+                .as_deref()
+                .and_then(reference)
+                .filter(|link| link.starts_with("Practitioner/"))
+                .map(ToString::to_string);
+            continue;
+        } else if let Some(assignment) = resource.as_version_agnostic::<AccessPolicyV2Assignment>()
+        {
+            (
                 &assignment.link,
                 &assignment.accessPolicy,
                 AnyResourceType::AccessPolicyV2,
-            ),
-            Resource::R4(r4::Resource::AccessPolicyV3Assignment(assignment)) => (
+            )
+        } else if let Some(assignment) = resource.as_version_agnostic::<AccessPolicyV3Assignment>()
+        {
+            (
                 &assignment.link,
                 &assignment.accessPolicy,
                 AnyResourceType::AccessPolicyV3,
-            ),
-            _ => continue,
+            )
+        } else {
+            continue;
         };
         if reference(link) != Some(principal) {
             continue;
@@ -517,8 +524,8 @@ fn cached_policy(
     project: &ProjectId,
     resource: Resource,
 ) -> Option<((AnyResourceType, String), CachedPolicy)> {
-    match resource {
-        Resource::R4(r4::Resource::AccessPolicyV2(policy)) => {
+    let resource = match AccessPolicyV2::try_from(resource) {
+        Ok(policy) => {
             let id = policy.id.clone()?;
             let version_id = version_id(policy.meta.as_deref());
             let loaded = match load_v2(release, &policy) {
@@ -535,18 +542,17 @@ fn cached_policy(
                     CachedPolicy::Absent
                 }
             };
-            Some(((AnyResourceType::AccessPolicyV2, id), loaded))
+            return Some(((AnyResourceType::AccessPolicyV2, id), loaded));
         }
-        Resource::R4(r4::Resource::AccessPolicyV3(policy)) => {
-            let id = policy.id.clone()?;
-            let version_id = version_id(policy.meta.as_deref());
-            Some((
-                (AnyResourceType::AccessPolicyV3, id),
-                CachedPolicy::V3(version_id, Arc::new(policy)),
-            ))
-        }
-        _ => None,
-    }
+        Err(resource) => resource,
+    };
+    let policy = AccessPolicyV3::try_from(resource).ok()?;
+    let id = policy.id.clone()?;
+    let version_id = version_id(policy.meta.as_deref());
+    Some((
+        (AnyResourceType::AccessPolicyV3, id),
+        CachedPolicy::V3(version_id, Arc::new(policy)),
+    ))
 }
 
 /// A stored resource's version. Every stored resource has one; a policy
@@ -562,6 +568,7 @@ fn version_id(meta: Option<&Meta>) -> VersionId {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use haste_fhir_model::r4::generated::resources as r4;
     use haste_fhir_model::{
         r4::generated::{
             resources::{
