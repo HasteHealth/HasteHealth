@@ -18,9 +18,7 @@ use haste_fhir_client::request::{
 };
 use haste_fhir_model::{AnyResourceType, FHIRRelease, terminology::IssueType};
 use haste_fhir_model::{
-    Parameters,
-    r4::generated::resources::OperationDefinition,
-    terminology::{BoundCode, OperationParameterUse},
+    Parameters, terminology::OperationParameterUse, views::OperationDefinitionView,
 };
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_repository::types::SupportedFHIRVersions;
@@ -119,36 +117,30 @@ fn primitive(kind: &str, raw: &str) -> Option<Result<Value, String>> {
 /// definition declares it.
 fn query_parameters(
     release: FHIRRelease,
-    definition: &OperationDefinition,
+    definition: &dyn OperationDefinitionView,
     query: &str,
 ) -> Result<Parameters, OperationOutcomeError> {
-    if definition
-        .affectsState
-        .as_ref()
-        .and_then(|affects| affects.value)
-        .unwrap_or(false)
-    {
+    if definition.affects_state().unwrap_or(false) {
         return Err(OperationOutcomeError::error(
             IssueType::business_rule(),
             format!(
                 "Operation '{}' affects state and must be invoked with POST.",
-                definition.code.value.as_deref().unwrap_or_default()
+                definition.code().unwrap_or_default()
             ),
         ));
     }
 
-    let inputs = definition.parameter.as_deref().unwrap_or_default();
+    let inputs = definition.parameters();
     let mut typed = Vec::new();
 
     for (name, raw) in url::form_urlencoded::parse(query.as_bytes()) {
         let input = inputs
             .iter()
             .find(|input| {
-                input.use_ == OperationParameterUse::in_()
-                    && input.name.value.as_deref() == Some(name.as_ref())
+                *input.use_() == OperationParameterUse::in_() && input.name() == Some(name.as_ref())
             })
             .ok_or_else(|| invalid(format!("Unknown parameter '{name}'.")))?;
-        let kind = input.type_.as_ref().and_then(BoundCode::as_str);
+        let kind = input.type_();
         let value = kind
             .and_then(|kind| primitive(kind, &raw))
             .ok_or_else(|| {

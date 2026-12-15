@@ -10,7 +10,7 @@ use haste_fhir_client::FHIRClient;
 use haste_fhir_client::request::InvocationRequest;
 use haste_fhir_model::terminology::OperationParameterUse;
 use haste_fhir_model::{FHIRRelease, terminology::IssueType};
-use haste_fhir_model::{Parameters, r4::generated::resources::OperationDefinition};
+use haste_fhir_model::{Parameters, views::OperationDefinitionView};
 use haste_fhir_operation_error::OperationOutcomeError;
 use std::cell::Cell;
 use std::collections::VecDeque;
@@ -225,7 +225,7 @@ impl OperationExecutor for DenoPool {
         context: CTX,
         release: FHIRRelease,
         client: Arc<Client>,
-        operation: &OperationDefinition,
+        operation: &dyn OperationDefinitionView,
         input: &InvocationRequest,
     ) -> Result<Parameters, OperationOutcomeError> {
         // Custom code that invokes a custom operation asks for a second worker
@@ -242,7 +242,7 @@ impl OperationExecutor for DenoPool {
 
         validate_parameters(
             get_parameters(input),
-            operation.parameter.as_deref().unwrap_or_default(),
+            &operation.parameters(),
             &OperationParameterUse::in_(),
         )?;
 
@@ -308,7 +308,7 @@ impl OperationExecutor for DenoPool {
 
         validate_parameters(
             &output,
-            operation.parameter.as_deref().unwrap_or_default(),
+            &operation.parameters(),
             &OperationParameterUse::out(),
         )?;
 
@@ -405,7 +405,8 @@ mod tests {
     use crate::CUSTOM_CODE_TYPE_EXTENSION_URL;
     use crate::providers::deno_embedded::tests::{MockClient, TestCtx};
     use haste_fhir_client::request::{FHIRInvokeSystemRequest, Operation};
-    use haste_fhir_model::r4::generated::types::{Extension, ExtensionValueTypeChoice, FHIRString};
+    use haste_fhir_model::r4::generated::resources::OperationDefinition;
+    use haste_fhir_model::types::{Extension, ExtensionValueTypeChoice, FHIRString};
 
     /// Runs several jobs back-to-back on a single-worker pool -- forcing
     /// every job after the first to consume a runtime the *previous* job's
