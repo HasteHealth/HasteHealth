@@ -127,7 +127,7 @@ async fn find_custom_operation<B: Backend>(
 
 /// The `OperationDefinition` an invocation names: a built-in's, or a project's
 /// own, of the project's release.
-pub enum Definition {
+enum Definition {
     Builtin(&'static OperationDefinition),
     Project(Box<dyn OperationDefinitionView>),
 }
@@ -148,7 +148,7 @@ impl Deref for Definition {
 pub async fn operation_definition<B: Backend>(
     ctx: &Arc<ServerCTX<B>>,
     request: &InvocationRequest,
-) -> Result<Definition, OperationOutcomeError> {
+) -> Result<impl Deref<Target = dyn OperationDefinitionView>, OperationOutcomeError> {
     let builtins = ctx.client.builtin_operations();
     if let Some(builtin) = builtins.iter().find(|builtin| defines(**builtin, request)) {
         return Ok(Definition::Builtin(builtin));
