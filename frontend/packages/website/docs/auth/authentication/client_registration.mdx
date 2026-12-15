@@ -107,8 +107,7 @@ const createdClient = await client.create(
 );
 
 console.log('Client ID:', createdClient.id);
-console.log('Client Secret:', createdClient.secret);
-// ⚠️ Save the secret immediately!
+// The secret is not returned: keep the one you sent.
 ```
 
 </TabItem>
@@ -155,6 +154,38 @@ You can also register clients through the Haste Health Admin App:
    - Scopes
 4. Choose **Actions → Create**.
 
+### Client secrets
+
+The server stores a hash of a client's `secret`, never the secret, and does not return it: keep the value you send. A read, a search or a history shows only that a secret is set, and when:
+
+```json
+"_secret": {
+  "extension": [
+    {
+      "url": "http://hl7.org/fhir/StructureDefinition/data-absent-reason",
+      "valueCode": "masked"
+    },
+    {
+      "url": "https://haste.health/fhir/StructureDefinition/secret-set-at",
+      "valueInstant": "2026-12-15T22:08:56.158821+00:00"
+    }
+  ]
+}
+```
+
+An update is read against that:
+
+| The update sends | The client's secret |
+|---|---|
+| `secret` with a value | is replaced by that value. The old secret stops working |
+| `_secret` as it was read (masked) | stays as it is |
+| neither | is removed |
+
+So a client read, changed and written back keeps its secret. A conditional update keeps the secret only when the resource it sends has its `id`. A secret is kept only from the client as it is now: a client created, or written again with the id of a deleted one, has no secret unless the write sends one, whatever `_secret` it sends.
+
+A PATCH applies to the resource as it is read: `add /secret` sets a new secret and `remove /_secret` removes it. There is no secret to `copy`, `move` or `test`.
+
+A client stored by a version of the server that kept its secret as written still authenticates with that secret, and its secret is hashed the next time the client is written. A server from before that change cannot check a hashed secret, so write clients only once the whole deployment is upgraded.
 
 ## Client Configuration Examples
 

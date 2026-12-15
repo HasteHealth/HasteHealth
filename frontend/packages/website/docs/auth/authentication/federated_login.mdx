@@ -110,6 +110,15 @@ The identity provider must also be listed in `Project.identityProvider`; a setti
 - [Keycloak Integration Guide](/docs/integration/identity_providers/keycloak)
 - [Haste Health Integration Guide](/docs/integration/identity_providers/haste-health)
 
+## Client secret
+
+`IdentityProvider.oidc.client.secret` is the secret of the client registered
+with the provider. The server sends it to the provider's token endpoint and does
+not return it: a read shows `_secret` as masked, as it does for a
+[`ClientApplication` secret](/docs/auth/authentication/client_registration#client-secrets).
+Send the resource back as it was read to keep the secret, send `secret` to
+replace it, or leave both out to remove it.
+
 ## Scopes
 
 `IdentityProvider.oidc.scopes` is sent to the provider's authorization endpoint.
