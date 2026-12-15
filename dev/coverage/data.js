@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797303825844,
+  "lastUpdate": 1797371723171,
   "repoUrl": "https://github.com/HasteHealth/HasteHealth",
   "entries": {
     "Coverage": [
@@ -3480,6 +3480,36 @@ window.BENCHMARK_DATA = {
             "value": 51.7,
             "unit": "%",
             "extra": "42465 of 82190 lines"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "ralph@haste.health",
+            "name": "RP",
+            "username": "confused-moniker"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "bf1772f83768f1f7e2cfde91d0a24382ee52bfe0",
+          "message": "Client secret hash provider and table (#1709)",
+          "timestamp": "2026-12-15T15:39:45-06:00",
+          "tree_id": "2c8732e9c4ebacccf09311960598636a24d9a652",
+          "url": "https://github.com/HasteHealth/HasteHealth/commit/bf1772f83768f1f7e2cfde91d0a24382ee52bfe0"
+        },
+        "date": 1797371722318,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "Unit test line coverage",
+            "value": 51.8,
+            "unit": "%",
+            "extra": "42592 of 82303 lines"
           }
         ]
       }
