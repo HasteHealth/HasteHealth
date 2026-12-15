@@ -1,5 +1,5 @@
 //! Keeps the secrets of a `ClientApplication` and an `IdentityProvider` in
-//! the server (see [`crate::secret_elements`]).
+//! the server (see [`haste_repository::secret_elements`]).
 //!
 //! On the way out every resource is masked: a caller sees that a secret is
 //! set, never the secret or what is stored for it. That holds for every kind
@@ -37,7 +37,6 @@ use crate::{
         ClientState, ServerCTX,
         middleware::{Backend, Middleware, Next, Output, storage::patch_resource},
     },
-    secret_elements::{self, mask, mask_bundle},
     services::TransactionError,
 };
 use haste_fhir_client::request::{
@@ -49,7 +48,11 @@ use haste_fhir_model::{
 };
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_jwt::ResourceId;
-use haste_repository::{client_secret_hash::ClientSecretHashProvider, fhir::FHIRRepository};
+use haste_repository::{
+    client_secret_hash::ClientSecretHashProvider,
+    fhir::FHIRRepository,
+    secret_elements::{self, mask, mask_bundle},
+};
 use std::sync::Arc;
 
 pub struct SecretElements;

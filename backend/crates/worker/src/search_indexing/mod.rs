@@ -13,6 +13,7 @@ use haste_repository::{
     failed_indexing::{FailedIndexRecord, FailedIndexingProvider},
     fhir::FHIRRepository,
     pg::PGConnection,
+    secret_elements,
     sequence::{ResourcePollingValue, ResourceSequential},
     types::{SearchIndexBackend, SupportedFHIRVersions},
 };
@@ -333,15 +334,22 @@ async fn index_project_next_sequence<
                 project.fhir_version.clone(),
                 resources
                     .into_iter()
-                    .map(|r| IndexResource {
-                        tenant: r.tenant,
-                        id: r.id,
-                        version_id: VersionId::new(r.version_id),
-                        project: r.project,
-                        fhir_method: r.fhir_method,
-                        resource_type: r.resource_type,
-                        resource: r.resource.0,
-                        sequence: r.sequence,
+                    .map(|r| {
+                        // Indexed as the API shows it, so no search parameter
+                        // makes a stored secret a value to search by.
+                        let mut resource = r.resource.0;
+                        secret_elements::mask(&mut resource);
+
+                        IndexResource {
+                            tenant: r.tenant,
+                            id: r.id,
+                            version_id: VersionId::new(r.version_id),
+                            project: r.project,
+                            fhir_method: r.fhir_method,
+                            resource_type: r.resource_type,
+                            resource,
+                            sequence: r.sequence,
+                        }
                     })
                     .collect(),
             )
