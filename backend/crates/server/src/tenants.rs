@@ -1,6 +1,6 @@
 use crate::{
     auth_n::{invitations::set_resource_email_verified, oidc::utilities::set_user_password},
-    fhir_client::{ServerCTX, fhir_version_code, version_agnostic_resource},
+    fhir_client::{ServerCTX, fhir_version_code, version_agnostic_to_resource},
     services::ServerState,
     ui::components::TenantName,
 };
@@ -52,7 +52,7 @@ pub async fn create_user<
         services.rate_limit.clone(),
     ));
 
-    let user = version_agnostic_resource(
+    let user = version_agnostic_to_resource(
         SupportedFHIRVersions::SYSTEM_PROJECT.release(),
         user_resource,
     )?;
@@ -268,7 +268,7 @@ pub async fn create_tenant<
                 services.rate_limit.clone(),
             )),
             AnyResourceType::Project,
-            version_agnostic_resource(
+            version_agnostic_to_resource(
                 SupportedFHIRVersions::SYSTEM_PROJECT.release(),
                 Project {
                     id: Some(ProjectId::System.to_string()),
