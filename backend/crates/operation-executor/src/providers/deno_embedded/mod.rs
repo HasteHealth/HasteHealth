@@ -1147,11 +1147,12 @@ pub(crate) mod tests {
             unimplemented!("not used by these tests")
         }
 
-        async fn capabilities(
-            &self,
-            _ctx: TestCtx,
-        ) -> Result<CapabilityStatement, OperationOutcomeError> {
-            Ok(CapabilityStatement::default())
+        async fn capabilities(&self, _ctx: TestCtx) -> Result<Resource, OperationOutcomeError> {
+            Ok(Resource::from(
+                haste_fhir_model::r4::generated::resources::Resource::CapabilityStatement(
+                    CapabilityStatement::default(),
+                ),
+            ))
         }
 
         async fn search_system(

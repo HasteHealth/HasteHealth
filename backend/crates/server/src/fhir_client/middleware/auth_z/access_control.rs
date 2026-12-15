@@ -425,8 +425,8 @@ mod tests {
                 AccessPolicyV2RuleTargetExpression, AccessPolicyV3, AccessPolicyV3Attribute,
                 AccessPolicyV3AttributeOperation, AccessPolicyV3Manifest,
                 AccessPolicyV3ManifestAttribute, AccessPolicyV3Rule, AccessPolicyV3RuleCondition,
-                AccessPolicyV3RuleTarget, BundleEntrySearch, CapabilityStatement, CareTeam,
-                Encounter, Observation, Patient, Practitioner,
+                AccessPolicyV3RuleTarget, BundleEntrySearch, CareTeam, Encounter, Observation,
+                Patient, Practitioner,
             },
             types::{CodeableConcept, FHIRBoolean, FHIRCode, FHIRId, FHIRString, Reference},
         },
@@ -496,7 +496,7 @@ mod tests {
         async fn capabilities(
             &self,
             _ctx: Arc<ServerCTX<FakeClient>>,
-        ) -> Result<CapabilityStatement, OperationOutcomeError> {
+        ) -> Result<Resource, OperationOutcomeError> {
             unimplemented!("not needed for policy evaluation")
         }
         async fn search_system(

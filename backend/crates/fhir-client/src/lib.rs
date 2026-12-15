@@ -1,6 +1,6 @@
 use haste_fhir_model::Bundle;
+use haste_fhir_model::Parameters;
 use haste_fhir_model::{AnyResourceType, Resource};
-use haste_fhir_model::{Parameters, r4::generated::resources::CapabilityStatement};
 use haste_fhir_operation_error::OperationOutcomeError;
 use json_patch::Patch;
 
@@ -29,10 +29,11 @@ pub trait FHIRClient<CTX, Error>: Send + Sync {
         request: FHIRRequest,
     ) -> impl Future<Output = Result<FHIRResponse, Error>> + Send;
 
+    /// The project's `CapabilityStatement`, of its release.
     fn capabilities(
         &self,
         ctx: CTX,
-    ) -> impl Future<Output = Result<CapabilityStatement, OperationOutcomeError>> + Send;
+    ) -> impl Future<Output = Result<Resource, OperationOutcomeError>> + Send;
 
     fn search_system(
         &self,

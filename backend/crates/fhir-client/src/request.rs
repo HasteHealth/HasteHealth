@@ -1,6 +1,6 @@
 use derivative::Derivative;
+use haste_fhir_model::Parameters;
 use haste_fhir_model::{AnyResourceType, Bundle, Resource};
-use haste_fhir_model::{Parameters, r4::generated::resources::CapabilityStatement};
 use haste_jwt::VersionId;
 use json_patch::Patch;
 use thiserror::Error;
@@ -316,7 +316,8 @@ pub struct FHIRDeleteSystemResponse {}
 #[derive(Derivative, Clone)]
 #[derivative(Debug)]
 pub struct FHIRCapabilitiesResponse {
-    pub capabilities: CapabilityStatement,
+    /// The project's `CapabilityStatement`, of its release.
+    pub capabilities: Resource,
 }
 
 #[derive(Derivative, Clone)]

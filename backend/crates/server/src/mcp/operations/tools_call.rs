@@ -196,13 +196,15 @@ async fn supported_resource_types<
     };
 
     capabilities
-        .rest
+        .as_capability_statement()
+        .map(|statement| {
+            statement
+                .resources()
+                .into_iter()
+                .filter_map(|resource| resource.type_.map(str::to_string))
+                .collect()
+        })
         .unwrap_or_default()
-        .into_iter()
-        .filter_map(|rest| rest.resource)
-        .flatten()
-        .filter_map(|resource| resource.type_.as_str().map(str::to_string))
-        .collect()
 }
 
 /// Levenshtein distance between two names.
@@ -439,17 +441,14 @@ async fn call_tool<Client: FHIRClient<Arc<ServerCTX<Client>>, OperationOutcomeEr
             parse_resource_type(&ctx, &args.resource_type, &request.id).await?;
 
             let capabilities = ctx.client.capabilities(ctx.clone()).await?;
-            let resource_capability_statement = capabilities
-                .rest
-                .unwrap_or_default()
-                .into_iter()
-                .filter_map(|rest| rest.resource)
-                .flatten()
-                .find(|r| r.type_.as_str() == Some(args.resource_type.as_str()));
-
-            let Some(resource_capability_statement_params) = resource_capability_statement
-                .as_ref()
-                .and_then(|rc| rc.searchParam.as_ref())
+            let served = capabilities
+                .as_capability_statement()
+                .map(|statement| statement.resources())
+                .unwrap_or_default();
+            let Some(resource_capability_statement_params) = served
+                .iter()
+                .find(|resource| resource.type_ == Some(args.resource_type.as_str()))
+                .and_then(|resource| resource.search_params)
             else {
                 return Err(CallError::Failed(MCPError {
                     id: request.id.clone(),
