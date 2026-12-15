@@ -15,6 +15,7 @@ use crate::fhir_client::{
         custom_models::access_policy_v3::{check_draft, load_v2},
         operations::ServerOperationContext,
     },
+    version_agnostic_resource,
 };
 use haste_access_control::{
     request_reflection::{Channel, RequestReflection},
@@ -25,17 +26,15 @@ use haste_fhir_generated_ops::generated::HasteHealthEvaluatePolicy;
 use haste_repository::{fhir::FHIRRepository, utilities::set_resource_id};
 use std::sync::Arc;
 
-use haste_fhir_model::r4::generated::resources as r4;
 use haste_fhir_model::{AnyResourceType, FHIRRelease, Resource, terminology::IssueType};
 use haste_fhir_model::{
-    r4::generated::{
-        resources::{
-            AccessPolicyV2, AccessPolicyV3, AccessPolicyV3RuleObligation, Bundle,
-            BundleEntryRequest, OperationOutcome, OperationOutcomeIssue,
-        },
-        types::{CodeableConcept, FHIRString, Reference},
+    r4::generated::resources::{Bundle, OperationOutcome},
+    shared::generated::resources::{
+        AccessPolicyV2, AccessPolicyV3, AccessPolicyV3RuleObligation, BundleEntryRequest,
+        Membership, OperationOutcomeIssue,
     },
     terminology::{Accesspolicyv3attributescope, HttpVerb, IssueSeverity},
+    types::{CodeableConcept, FHIRString, Reference},
 };
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_ops::OperationExecutor;
@@ -70,17 +69,18 @@ async fn is_author<B: Backend>(
     };
     let create = FHIRRequest::Create(FHIRCreateRequest {
         resource_type: AnyResourceType::AccessPolicyV3,
-        resource: Resource::R4(r4::Resource::AccessPolicyV3(AccessPolicyV3::default())),
+        resource: version_agnostic_resource(
+            context.ctx.fhir_version.release(),
+            AccessPolicyV3::default(),
+        )?,
     });
     Ok(policies.check(&create).await.is_ok())
 }
 
 /// The practitioner `membership` links, as `%principal.practitioner` has it.
 fn practitioner(membership: &Resource) -> Option<String> {
-    let Resource::R4(r4::Resource::Membership(membership)) = membership else {
-        return None;
-    };
     membership
+        .as_version_agnostic::<Membership>()?
         .link
         .as_ref()
         .and_then(|link| link.reference.as_ref())
@@ -150,16 +150,17 @@ async fn principal<B: Backend>(
                     format!("Membership/{id} not found"),
                 ));
             };
-            let user = match &found {
-                Resource::R4(r4::Resource::Membership(membership)) => membership
-                    .user
-                    .reference
-                    .as_ref()
-                    .and_then(|reference| reference.value.as_deref())
-                    .and_then(|reference| reference.strip_prefix("User/"))
-                    .map(ToString::to_string),
-                _ => None,
-            };
+            let user = found
+                .as_version_agnostic::<Membership>()
+                .and_then(|membership| {
+                    membership
+                        .user
+                        .reference
+                        .as_ref()
+                        .and_then(|reference| reference.value.as_deref())
+                        .and_then(|reference| reference.strip_prefix("User/"))
+                        .map(ToString::to_string)
+                });
             Ok(v3::Principal {
                 user: user.ok_or_else(|| invalid("The membership names no user"))?,
                 practitioner: practitioner(&found),
@@ -568,27 +569,31 @@ async fn evaluate_stored<B: Backend>(
         )
         .await?;
 
-    match policy {
-        Some(Resource::R4(r4::Resource::AccessPolicyV2(policy))) => {
-            let Some(first) = requests.into_iter().next() else {
-                return Err(invalid("EvaluatePolicy operation requires a request entry"));
-            };
-            let message =
-                evaluate_v2(context, tenant, project, &policy, first, principal).await?;
-            Ok(vec![issue(false, None, None, Some(message))])
-        }
-        Some(Resource::R4(r4::Resource::AccessPolicyV3(policy))) => Ok(evaluate_v3(
-            context, tenant, project, &policy, requests, principal, explained,
+    let Some(policy) = policy else {
+        return Err(OperationOutcomeError::fatal(
+            IssueType::not_found(),
+            format!(
+                "{} resource with id '{id}' not found",
+                resource_type.as_ref()
+            ),
+        ));
+    };
+    if let Some(policy) = policy.as_version_agnostic::<AccessPolicyV2>() {
+        let Some(first) = requests.into_iter().next() else {
+            return Err(invalid("EvaluatePolicy operation requires a request entry"));
+        };
+        let message = evaluate_v2(context, tenant, project, policy, first, principal).await?;
+        Ok(vec![issue(false, None, None, Some(message))])
+    } else if let Some(policy) = policy.as_version_agnostic::<AccessPolicyV3>() {
+        Ok(evaluate_v3(
+            context, tenant, project, policy, requests, principal, explained,
         )
-        .await),
-        Some(_) => Err(OperationOutcomeError::fatal(
+        .await)
+    } else {
+        Err(OperationOutcomeError::fatal(
             IssueType::invalid(),
             "EvaluatePolicy operation must be invoked on an AccessPolicyV2 or AccessPolicyV3 resource".to_string(),
-        )),
-        None => Err(OperationOutcomeError::fatal(
-            IssueType::not_found(),
-            format!("{} resource with id '{id}' not found", resource_type.as_ref()),
-        )),
+        ))
     }
 }
 

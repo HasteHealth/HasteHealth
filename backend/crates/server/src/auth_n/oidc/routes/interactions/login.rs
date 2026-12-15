@@ -87,9 +87,9 @@ async fn resolve_identity_providers<
 >(
     state: &Arc<ServerState<Repo, Search, Terminology>>,
     tenant: haste_jwt::TenantId,
-    project_resource: &haste_fhir_model::r4::generated::resources::Project,
+    project_resource: &haste_fhir_model::shared::generated::resources::Project,
 ) -> Result<
-    Option<Vec<haste_fhir_model::r4::generated::resources::IdentityProvider>>,
+    Option<Vec<haste_fhir_model::shared::generated::resources::IdentityProvider>>,
     OperationOutcomeError,
 > {
     let identity_providers = if let Some(idps) = project_resource.identityProvider.as_ref() {
@@ -131,11 +131,9 @@ async fn resolve_identity_providers<
                 .unwrap_or_default()
                 .into_iter()
                 .filter_map(|entry| entry.resource)
-                .filter_map(|res| match res.into_r4() {
-                    Ok(haste_fhir_model::r4::generated::resources::Resource::IdentityProvider(
-                        idp,
-                    )) => Some(idp),
-                    _ => None,
+                .filter_map(|res| {
+                    haste_fhir_model::shared::generated::resources::IdentityProvider::try_from(*res)
+                        .ok()
                 })
                 .collect::<Vec<_>>(),
         )

@@ -1399,6 +1399,522 @@ pub enum FilterFieldsError {
     #[error("Unknown or unsupported _elements field '{0}' for resource type '{1}'")]
     UnknownField(String, String),
 }
+impl crate::VersionAgnosticResource for AccessPolicyV2 {
+    #[inline]
+    fn of(resource: &crate::Resource) -> Option<&Self> {
+        match resource {
+            crate::Resource::R4(crate::r4::generated::resources::Resource::AccessPolicyV2(
+                resource,
+            )) => Some(resource),
+            crate::Resource::R4(_) => None,
+        }
+    }
+    #[inline]
+    fn of_mut(resource: &mut crate::Resource) -> Option<&mut Self> {
+        match resource {
+            crate::Resource::R4(crate::r4::generated::resources::Resource::AccessPolicyV2(
+                resource,
+            )) => Some(resource),
+            crate::Resource::R4(_) => None,
+        }
+    }
+    #[inline]
+    fn into_release(self, release: FHIRRelease) -> Option<crate::Resource> {
+        match release {
+            FHIRRelease::R4 => Some(crate::Resource::R4(
+                crate::r4::generated::resources::Resource::AccessPolicyV2(self),
+            )),
+            FHIRRelease::R5 => None,
+        }
+    }
+}
+impl TryFrom<crate::Resource> for AccessPolicyV2 {
+    type Error = crate::Resource;
+    #[doc = r" The resource `resource` holds. A resource of any other type"]
+    #[doc = r" is handed back."]
+    #[inline]
+    fn try_from(resource: crate::Resource) -> Result<Self, crate::Resource> {
+        match resource {
+            crate::Resource::R4(crate::r4::generated::resources::Resource::AccessPolicyV2(
+                resource,
+            )) => Ok(resource),
+            resource @ crate::Resource::R4(_) => Err(resource),
+        }
+    }
+}
+impl crate::VersionAgnosticResource for AccessPolicyV2Assignment {
+    #[inline]
+    fn of(resource: &crate::Resource) -> Option<&Self> {
+        match resource {
+            crate::Resource::R4(
+                crate::r4::generated::resources::Resource::AccessPolicyV2Assignment(resource),
+            ) => Some(resource),
+            crate::Resource::R4(_) => None,
+        }
+    }
+    #[inline]
+    fn of_mut(resource: &mut crate::Resource) -> Option<&mut Self> {
+        match resource {
+            crate::Resource::R4(
+                crate::r4::generated::resources::Resource::AccessPolicyV2Assignment(resource),
+            ) => Some(resource),
+            crate::Resource::R4(_) => None,
+        }
+    }
+    #[inline]
+    fn into_release(self, release: FHIRRelease) -> Option<crate::Resource> {
+        match release {
+            FHIRRelease::R4 => Some(crate::Resource::R4(
+                crate::r4::generated::resources::Resource::AccessPolicyV2Assignment(self),
+            )),
+            FHIRRelease::R5 => None,
+        }
+    }
+}
+impl TryFrom<crate::Resource> for AccessPolicyV2Assignment {
+    type Error = crate::Resource;
+    #[doc = r" The resource `resource` holds. A resource of any other type"]
+    #[doc = r" is handed back."]
+    #[inline]
+    fn try_from(resource: crate::Resource) -> Result<Self, crate::Resource> {
+        match resource {
+            crate::Resource::R4(
+                crate::r4::generated::resources::Resource::AccessPolicyV2Assignment(resource),
+            ) => Ok(resource),
+            resource @ crate::Resource::R4(_) => Err(resource),
+        }
+    }
+}
+impl crate::VersionAgnosticResource for AccessPolicyV3 {
+    #[inline]
+    fn of(resource: &crate::Resource) -> Option<&Self> {
+        match resource {
+            crate::Resource::R4(crate::r4::generated::resources::Resource::AccessPolicyV3(
+                resource,
+            )) => Some(resource),
+            crate::Resource::R4(_) => None,
+        }
+    }
+    #[inline]
+    fn of_mut(resource: &mut crate::Resource) -> Option<&mut Self> {
+        match resource {
+            crate::Resource::R4(crate::r4::generated::resources::Resource::AccessPolicyV3(
+                resource,
+            )) => Some(resource),
+            crate::Resource::R4(_) => None,
+        }
+    }
+    #[inline]
+    fn into_release(self, release: FHIRRelease) -> Option<crate::Resource> {
+        match release {
+            FHIRRelease::R4 => Some(crate::Resource::R4(
+                crate::r4::generated::resources::Resource::AccessPolicyV3(self),
+            )),
+            FHIRRelease::R5 => None,
+        }
+    }
+}
+impl TryFrom<crate::Resource> for AccessPolicyV3 {
+    type Error = crate::Resource;
+    #[doc = r" The resource `resource` holds. A resource of any other type"]
+    #[doc = r" is handed back."]
+    #[inline]
+    fn try_from(resource: crate::Resource) -> Result<Self, crate::Resource> {
+        match resource {
+            crate::Resource::R4(crate::r4::generated::resources::Resource::AccessPolicyV3(
+                resource,
+            )) => Ok(resource),
+            resource @ crate::Resource::R4(_) => Err(resource),
+        }
+    }
+}
+impl crate::VersionAgnosticResource for AccessPolicyV3Assignment {
+    #[inline]
+    fn of(resource: &crate::Resource) -> Option<&Self> {
+        match resource {
+            crate::Resource::R4(
+                crate::r4::generated::resources::Resource::AccessPolicyV3Assignment(resource),
+            ) => Some(resource),
+            crate::Resource::R4(_) => None,
+        }
+    }
+    #[inline]
+    fn of_mut(resource: &mut crate::Resource) -> Option<&mut Self> {
+        match resource {
+            crate::Resource::R4(
+                crate::r4::generated::resources::Resource::AccessPolicyV3Assignment(resource),
+            ) => Some(resource),
+            crate::Resource::R4(_) => None,
+        }
+    }
+    #[inline]
+    fn into_release(self, release: FHIRRelease) -> Option<crate::Resource> {
+        match release {
+            FHIRRelease::R4 => Some(crate::Resource::R4(
+                crate::r4::generated::resources::Resource::AccessPolicyV3Assignment(self),
+            )),
+            FHIRRelease::R5 => None,
+        }
+    }
+}
+impl TryFrom<crate::Resource> for AccessPolicyV3Assignment {
+    type Error = crate::Resource;
+    #[doc = r" The resource `resource` holds. A resource of any other type"]
+    #[doc = r" is handed back."]
+    #[inline]
+    fn try_from(resource: crate::Resource) -> Result<Self, crate::Resource> {
+        match resource {
+            crate::Resource::R4(
+                crate::r4::generated::resources::Resource::AccessPolicyV3Assignment(resource),
+            ) => Ok(resource),
+            resource @ crate::Resource::R4(_) => Err(resource),
+        }
+    }
+}
+impl crate::VersionAgnosticResource for ClientApplication {
+    #[inline]
+    fn of(resource: &crate::Resource) -> Option<&Self> {
+        match resource {
+            crate::Resource::R4(crate::r4::generated::resources::Resource::ClientApplication(
+                resource,
+            )) => Some(resource),
+            crate::Resource::R4(_) => None,
+        }
+    }
+    #[inline]
+    fn of_mut(resource: &mut crate::Resource) -> Option<&mut Self> {
+        match resource {
+            crate::Resource::R4(crate::r4::generated::resources::Resource::ClientApplication(
+                resource,
+            )) => Some(resource),
+            crate::Resource::R4(_) => None,
+        }
+    }
+    #[inline]
+    fn into_release(self, release: FHIRRelease) -> Option<crate::Resource> {
+        match release {
+            FHIRRelease::R4 => Some(crate::Resource::R4(
+                crate::r4::generated::resources::Resource::ClientApplication(self),
+            )),
+            FHIRRelease::R5 => None,
+        }
+    }
+}
+impl TryFrom<crate::Resource> for ClientApplication {
+    type Error = crate::Resource;
+    #[doc = r" The resource `resource` holds. A resource of any other type"]
+    #[doc = r" is handed back."]
+    #[inline]
+    fn try_from(resource: crate::Resource) -> Result<Self, crate::Resource> {
+        match resource {
+            crate::Resource::R4(crate::r4::generated::resources::Resource::ClientApplication(
+                resource,
+            )) => Ok(resource),
+            resource @ crate::Resource::R4(_) => Err(resource),
+        }
+    }
+}
+impl crate::VersionAgnosticResource for DeidentificationPolicy {
+    #[inline]
+    fn of(resource: &crate::Resource) -> Option<&Self> {
+        match resource {
+            crate::Resource::R4(
+                crate::r4::generated::resources::Resource::DeidentificationPolicy(resource),
+            ) => Some(resource),
+            crate::Resource::R4(_) => None,
+        }
+    }
+    #[inline]
+    fn of_mut(resource: &mut crate::Resource) -> Option<&mut Self> {
+        match resource {
+            crate::Resource::R4(
+                crate::r4::generated::resources::Resource::DeidentificationPolicy(resource),
+            ) => Some(resource),
+            crate::Resource::R4(_) => None,
+        }
+    }
+    #[inline]
+    fn into_release(self, release: FHIRRelease) -> Option<crate::Resource> {
+        match release {
+            FHIRRelease::R4 => Some(crate::Resource::R4(
+                crate::r4::generated::resources::Resource::DeidentificationPolicy(self),
+            )),
+            FHIRRelease::R5 => None,
+        }
+    }
+}
+impl TryFrom<crate::Resource> for DeidentificationPolicy {
+    type Error = crate::Resource;
+    #[doc = r" The resource `resource` holds. A resource of any other type"]
+    #[doc = r" is handed back."]
+    #[inline]
+    fn try_from(resource: crate::Resource) -> Result<Self, crate::Resource> {
+        match resource {
+            crate::Resource::R4(
+                crate::r4::generated::resources::Resource::DeidentificationPolicy(resource),
+            ) => Ok(resource),
+            resource @ crate::Resource::R4(_) => Err(resource),
+        }
+    }
+}
+impl crate::VersionAgnosticResource for HL7V2 {
+    #[inline]
+    fn of(resource: &crate::Resource) -> Option<&Self> {
+        match resource {
+            crate::Resource::R4(crate::r4::generated::resources::Resource::HL7V2(resource)) => {
+                Some(resource)
+            }
+            crate::Resource::R4(_) => None,
+        }
+    }
+    #[inline]
+    fn of_mut(resource: &mut crate::Resource) -> Option<&mut Self> {
+        match resource {
+            crate::Resource::R4(crate::r4::generated::resources::Resource::HL7V2(resource)) => {
+                Some(resource)
+            }
+            crate::Resource::R4(_) => None,
+        }
+    }
+    #[inline]
+    fn into_release(self, release: FHIRRelease) -> Option<crate::Resource> {
+        match release {
+            FHIRRelease::R4 => Some(crate::Resource::R4(
+                crate::r4::generated::resources::Resource::HL7V2(self),
+            )),
+            FHIRRelease::R5 => None,
+        }
+    }
+}
+impl TryFrom<crate::Resource> for HL7V2 {
+    type Error = crate::Resource;
+    #[doc = r" The resource `resource` holds. A resource of any other type"]
+    #[doc = r" is handed back."]
+    #[inline]
+    fn try_from(resource: crate::Resource) -> Result<Self, crate::Resource> {
+        match resource {
+            crate::Resource::R4(crate::r4::generated::resources::Resource::HL7V2(resource)) => {
+                Ok(resource)
+            }
+            resource @ crate::Resource::R4(_) => Err(resource),
+        }
+    }
+}
+impl crate::VersionAgnosticResource for IdentityProvider {
+    #[inline]
+    fn of(resource: &crate::Resource) -> Option<&Self> {
+        match resource {
+            crate::Resource::R4(crate::r4::generated::resources::Resource::IdentityProvider(
+                resource,
+            )) => Some(resource),
+            crate::Resource::R4(_) => None,
+        }
+    }
+    #[inline]
+    fn of_mut(resource: &mut crate::Resource) -> Option<&mut Self> {
+        match resource {
+            crate::Resource::R4(crate::r4::generated::resources::Resource::IdentityProvider(
+                resource,
+            )) => Some(resource),
+            crate::Resource::R4(_) => None,
+        }
+    }
+    #[inline]
+    fn into_release(self, release: FHIRRelease) -> Option<crate::Resource> {
+        match release {
+            FHIRRelease::R4 => Some(crate::Resource::R4(
+                crate::r4::generated::resources::Resource::IdentityProvider(self),
+            )),
+            FHIRRelease::R5 => None,
+        }
+    }
+}
+impl TryFrom<crate::Resource> for IdentityProvider {
+    type Error = crate::Resource;
+    #[doc = r" The resource `resource` holds. A resource of any other type"]
+    #[doc = r" is handed back."]
+    #[inline]
+    fn try_from(resource: crate::Resource) -> Result<Self, crate::Resource> {
+        match resource {
+            crate::Resource::R4(crate::r4::generated::resources::Resource::IdentityProvider(
+                resource,
+            )) => Ok(resource),
+            resource @ crate::Resource::R4(_) => Err(resource),
+        }
+    }
+}
+impl crate::VersionAgnosticResource for Membership {
+    #[inline]
+    fn of(resource: &crate::Resource) -> Option<&Self> {
+        match resource {
+            crate::Resource::R4(crate::r4::generated::resources::Resource::Membership(
+                resource,
+            )) => Some(resource),
+            crate::Resource::R4(_) => None,
+        }
+    }
+    #[inline]
+    fn of_mut(resource: &mut crate::Resource) -> Option<&mut Self> {
+        match resource {
+            crate::Resource::R4(crate::r4::generated::resources::Resource::Membership(
+                resource,
+            )) => Some(resource),
+            crate::Resource::R4(_) => None,
+        }
+    }
+    #[inline]
+    fn into_release(self, release: FHIRRelease) -> Option<crate::Resource> {
+        match release {
+            FHIRRelease::R4 => Some(crate::Resource::R4(
+                crate::r4::generated::resources::Resource::Membership(self),
+            )),
+            FHIRRelease::R5 => None,
+        }
+    }
+}
+impl TryFrom<crate::Resource> for Membership {
+    type Error = crate::Resource;
+    #[doc = r" The resource `resource` holds. A resource of any other type"]
+    #[doc = r" is handed back."]
+    #[inline]
+    fn try_from(resource: crate::Resource) -> Result<Self, crate::Resource> {
+        match resource {
+            crate::Resource::R4(crate::r4::generated::resources::Resource::Membership(
+                resource,
+            )) => Ok(resource),
+            resource @ crate::Resource::R4(_) => Err(resource),
+        }
+    }
+}
+impl crate::VersionAgnosticResource for Project {
+    #[inline]
+    fn of(resource: &crate::Resource) -> Option<&Self> {
+        match resource {
+            crate::Resource::R4(crate::r4::generated::resources::Resource::Project(resource)) => {
+                Some(resource)
+            }
+            crate::Resource::R4(_) => None,
+        }
+    }
+    #[inline]
+    fn of_mut(resource: &mut crate::Resource) -> Option<&mut Self> {
+        match resource {
+            crate::Resource::R4(crate::r4::generated::resources::Resource::Project(resource)) => {
+                Some(resource)
+            }
+            crate::Resource::R4(_) => None,
+        }
+    }
+    #[inline]
+    fn into_release(self, release: FHIRRelease) -> Option<crate::Resource> {
+        match release {
+            FHIRRelease::R4 => Some(crate::Resource::R4(
+                crate::r4::generated::resources::Resource::Project(self),
+            )),
+            FHIRRelease::R5 => None,
+        }
+    }
+}
+impl TryFrom<crate::Resource> for Project {
+    type Error = crate::Resource;
+    #[doc = r" The resource `resource` holds. A resource of any other type"]
+    #[doc = r" is handed back."]
+    #[inline]
+    fn try_from(resource: crate::Resource) -> Result<Self, crate::Resource> {
+        match resource {
+            crate::Resource::R4(crate::r4::generated::resources::Resource::Project(resource)) => {
+                Ok(resource)
+            }
+            resource @ crate::Resource::R4(_) => Err(resource),
+        }
+    }
+}
+impl crate::VersionAgnosticResource for User {
+    #[inline]
+    fn of(resource: &crate::Resource) -> Option<&Self> {
+        match resource {
+            crate::Resource::R4(crate::r4::generated::resources::Resource::User(resource)) => {
+                Some(resource)
+            }
+            crate::Resource::R4(_) => None,
+        }
+    }
+    #[inline]
+    fn of_mut(resource: &mut crate::Resource) -> Option<&mut Self> {
+        match resource {
+            crate::Resource::R4(crate::r4::generated::resources::Resource::User(resource)) => {
+                Some(resource)
+            }
+            crate::Resource::R4(_) => None,
+        }
+    }
+    #[inline]
+    fn into_release(self, release: FHIRRelease) -> Option<crate::Resource> {
+        match release {
+            FHIRRelease::R4 => Some(crate::Resource::R4(
+                crate::r4::generated::resources::Resource::User(self),
+            )),
+            FHIRRelease::R5 => None,
+        }
+    }
+}
+impl TryFrom<crate::Resource> for User {
+    type Error = crate::Resource;
+    #[doc = r" The resource `resource` holds. A resource of any other type"]
+    #[doc = r" is handed back."]
+    #[inline]
+    fn try_from(resource: crate::Resource) -> Result<Self, crate::Resource> {
+        match resource {
+            crate::Resource::R4(crate::r4::generated::resources::Resource::User(resource)) => {
+                Ok(resource)
+            }
+            resource @ crate::Resource::R4(_) => Err(resource),
+        }
+    }
+}
+impl crate::VersionAgnosticResource for Binary {
+    #[inline]
+    fn of(resource: &crate::Resource) -> Option<&Self> {
+        match resource {
+            crate::Resource::R4(crate::r4::generated::resources::Resource::Binary(resource)) => {
+                Some(resource)
+            }
+            crate::Resource::R4(_) => None,
+        }
+    }
+    #[inline]
+    fn of_mut(resource: &mut crate::Resource) -> Option<&mut Self> {
+        match resource {
+            crate::Resource::R4(crate::r4::generated::resources::Resource::Binary(resource)) => {
+                Some(resource)
+            }
+            crate::Resource::R4(_) => None,
+        }
+    }
+    #[inline]
+    fn into_release(self, release: FHIRRelease) -> Option<crate::Resource> {
+        match release {
+            FHIRRelease::R4 => Some(crate::Resource::R4(
+                crate::r4::generated::resources::Resource::Binary(self),
+            )),
+            FHIRRelease::R5 => None,
+        }
+    }
+}
+impl TryFrom<crate::Resource> for Binary {
+    type Error = crate::Resource;
+    #[doc = r" The resource `resource` holds. A resource of any other type"]
+    #[doc = r" is handed back."]
+    #[inline]
+    fn try_from(resource: crate::Resource) -> Result<Self, crate::Resource> {
+        match resource {
+            crate::Resource::R4(crate::r4::generated::resources::Resource::Binary(resource)) => {
+                Ok(resource)
+            }
+            resource @ crate::Resource::R4(_) => Err(resource),
+        }
+    }
+}
 #[derive(
     Clone,
     Reflect,

@@ -13,7 +13,11 @@
 //! codes as [`terminology::IssueType`], which name no version: a resource of
 //! any release, and the issue codes of every release. A shared data type is
 //! under [`types`], and what it reads of a resource every release defines,
-//! such as a `SearchParameter`, is a view under [`views`].
+//! such as a `SearchParameter`, is a view under [`views`]. A resource every
+//! release defines alike (Haste Health's own, and `Binary`) is one struct, a
+//! [`VersionAgnosticResource`]: [`Resource::as_version_agnostic`] reads one
+//! out of a resource of any release, and [`FHIRRelease::resource`] puts one
+//! in.
 
 mod bundle;
 pub mod conversion;
@@ -22,6 +26,7 @@ mod parameters;
 pub mod r4;
 mod release;
 pub mod shared;
+mod version_agnostic_resource;
 pub mod views;
 
 pub use bundle::{Bundle, BundleEntry, BundleEntryResponse, BundleLink, BundleSignature};
@@ -36,6 +41,7 @@ pub use shared::generated::terminology;
 /// such as `Coding`, `Reference` and `Meta`. A release's own data types are
 /// under its module (`r4::generated::types`).
 pub use shared::generated::types;
+pub use version_agnostic_resource::VersionAgnosticResource;
 #[cfg(feature = "sqlx")]
 pub mod sqlx;
 #[cfg(any(test, feature = "testing"))]

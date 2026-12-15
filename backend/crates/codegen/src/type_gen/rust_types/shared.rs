@@ -87,6 +87,8 @@ struct ReleaseValues {
 pub struct Shared {
     /// The releases compared, oldest first.
     pub releases: Vec<String>,
+    /// The releases with a model, oldest first.
+    models: Vec<String>,
     /// The shared data types, in the oldest release's order: the id of each
     /// definition, to the names of the Rust types generated from it.
     pub(super) types: IndexMap<String, Vec<String>>,
@@ -346,6 +348,11 @@ impl Shared {
                 .iter()
                 .map(|release| release.name.to_string())
                 .collect(),
+            models: releases
+                .iter()
+                .filter(|release| release.generated)
+                .map(|release| release.name.to_string())
+                .collect(),
             types,
             value_sets,
             per_release,
@@ -501,6 +508,20 @@ impl Shared {
             .is_some_and(|resource| resource == id)
     }
 
+    /// The resources whose own struct is shared, in the oldest release's
+    /// order: the version-agnostic resources.
+    pub(super) fn resources(&self) -> impl Iterator<Item = &str> {
+        self.types_from_resources
+            .keys()
+            .map(String::as_str)
+            .filter(|name| self.has_resource(name))
+    }
+
+    /// Whether a model is generated for `release`.
+    pub(super) fn has_model(&self, release: &str) -> bool {
+        self.models.iter().any(|model| model == release)
+    }
+
     /// Checks that every definition `required` is shared: a resource's own
     /// struct, or a data type. They are the definitions that belong to no
     /// release, such as Haste Health's own.
@@ -619,12 +640,7 @@ impl Shared {
                 .collect(),
             per_release: &self.per_release,
             value_sets_per_release: &self.value_sets_per_release,
-            resources: self
-                .types_from_resources
-                .keys()
-                .map(String::as_str)
-                .filter(|name| self.has_resource(name))
-                .collect(),
+            resources: self.resources().collect(),
             resources_per_release: per_release(true),
             types_in_resources: self
                 .types_from_resources

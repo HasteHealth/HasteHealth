@@ -2,15 +2,15 @@ use crate::fhir_client::{
     ClientState, ServerCTX,
     middleware::{Backend, Middleware, Next, Output},
     utilities::request_to_resource_type,
+    version_agnostic_resource,
 };
 use haste_fhir_client::request::{
     DeleteRequest, FHIRRequest, FHIRUpdateInstanceRequest, HistoryRequest, SearchRequest,
     UpdateRequest,
 };
-use haste_fhir_model::r4::generated::resources as r4;
-use haste_fhir_model::{AnyResourceType, Resource, terminology::IssueType};
+use haste_fhir_model::{AnyResourceType, terminology::IssueType};
 use haste_fhir_model::{
-    r4::generated::resources::Project,
+    shared::generated::resources::Project,
     terminology::{BoundCode, SupportedFhirVersion},
 };
 use haste_fhir_operation_error::OperationOutcomeError;
@@ -74,7 +74,7 @@ impl<B: Backend> Middleware<B> for ProjectSync {
         Box::pin(async move {
             match &request {
                 FHIRRequest::Create(create_request) => {
-                    let Resource::R4(r4::Resource::Project(project)) = &create_request.resource
+                    let Some(project) = create_request.resource.as_version_agnostic::<Project>()
                     else {
                         return Err(invalid_project());
                     };
@@ -104,18 +104,21 @@ impl<B: Backend> Middleware<B> for ProjectSync {
                         FHIRRequest::Update(UpdateRequest::Instance(FHIRUpdateInstanceRequest {
                             resource_type: AnyResourceType::Project,
                             id: id.clone(),
-                            resource: Resource::R4(r4::Resource::Project(Project {
-                                id: Some(id),
-                                name,
-                                fhirVersion: fhir_version_code(&project_model.fhir_version),
-                                ..Default::default()
-                            })),
+                            resource: version_agnostic_resource(
+                                ctx.fhir_version.release(),
+                                Project {
+                                    id: Some(id),
+                                    name,
+                                    fhirVersion: fhir_version_code(&project_model.fhir_version),
+                                    ..Default::default()
+                                },
+                            )?,
                         }));
                     next.run(state, ctx, update).await
                 }
 
                 FHIRRequest::Update(UpdateRequest::Instance(update_request)) => {
-                    let Resource::R4(r4::Resource::Project(project)) = &update_request.resource
+                    let Some(project) = update_request.resource.as_version_agnostic::<Project>()
                     else {
                         return Err(invalid_project());
                     };

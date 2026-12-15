@@ -19,9 +19,8 @@ use axum::{
 };
 use axum_extra::extract::Cached;
 use haste_fhir_client::FHIRClient;
-use haste_fhir_model::r4::generated::resources as r4;
-use haste_fhir_model::r4::generated::resources::ClientApplication;
-use haste_fhir_model::{AnyResourceType, Resource};
+use haste_fhir_model::AnyResourceType;
+use haste_fhir_model::shared::generated::resources::ClientApplication;
 
 use haste_fhir_search::SearchEngine;
 use haste_fhir_terminology::FHIRTerminology;
@@ -88,7 +87,9 @@ pub async fn find_client_app<
             .await
             .map_err(not_retrieved)?;
 
-        if let Some(Resource::R4(r4::Resource::ClientApplication(client_app))) = client_app {
+        if let Some(client_app) =
+            client_app.and_then(|resource| ClientApplication::try_from(resource).ok())
+        {
             Ok(client_app)
         } else {
             Err(OIDCError::new(
