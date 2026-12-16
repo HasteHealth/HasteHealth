@@ -1290,7 +1290,7 @@ export namespace HasteHealthSmartLaunch {
   } as fhirTypes.OperationDefinition);
 }
 export namespace HasteHealthTenantCustomization {
-  export type Input = { name?: fhirTypes.string; logo?: fhirTypes.Attachment };
+  export type Input = { name?: fhirTypes.string; logo?: fhirTypes.Binary };
   export type Output = Record<string, never>;
   export type IOp = IOperation<Input, Output>;
   export const Op: IOp = new Operation<Input, Output>({
@@ -1325,15 +1325,16 @@ export namespace HasteHealthTenantCustomization {
         use: "in",
         min: 0,
         max: "1",
-        documentation: "Logo for the tenant. Omit to clear the tenant's logo.",
-        type: "Attachment",
+        documentation:
+          "Logo for the tenant, a square PNG as a Binary. Omit to clear the tenant's logo.",
+        type: "Binary",
       },
     ],
   } as fhirTypes.OperationDefinition);
 }
 export namespace HasteHealthTenantBranding {
   export type Input = Record<string, never>;
-  export type Output = { name?: fhirTypes.string; logo?: fhirTypes.Attachment };
+  export type Output = { name?: fhirTypes.string; logo?: fhirTypes.Binary };
   export type IOp = IOperation<Input, Output>;
   export const Op: IOp = new Operation<Input, Output>({
     resourceType: "OperationDefinition",
@@ -1364,8 +1365,9 @@ export namespace HasteHealthTenantBranding {
         use: "out",
         min: 0,
         max: "1",
-        documentation: "Logo for the tenant, if one has been set.",
-        type: "Attachment",
+        documentation:
+          "Logo for the tenant as a PNG Binary, if one has been set.",
+        type: "Binary",
       },
     ],
   } as fhirTypes.OperationDefinition);
