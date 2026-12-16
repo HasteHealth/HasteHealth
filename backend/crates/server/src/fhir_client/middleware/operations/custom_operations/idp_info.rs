@@ -4,7 +4,7 @@ use crate::{
     route_path::api_v1_oidc_path,
 };
 use haste_fhir_client::request::{FHIRInvokeInstanceRequest, InvocationRequest};
-use haste_fhir_generated_ops::generated::HasteHealthIdpRegistrationInfo;
+use haste_fhir_generated_ops::shared::HasteHealthIdpRegistrationInfo;
 use haste_fhir_model::r4::generated::types::FHIRString;
 use haste_fhir_model::{AnyResourceType, terminology::IssueType};
 use haste_fhir_operation_error::OperationOutcomeError;

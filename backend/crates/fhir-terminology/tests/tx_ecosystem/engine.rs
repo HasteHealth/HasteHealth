@@ -7,12 +7,12 @@
 //! [`Answer::Unreadable`], once an operation asks for it.
 
 use haste_fhir_client::canonical_resolver::CanonicalResolver;
-use haste_fhir_generated_ops::generated::{ValueSetExpand, ValueSetValidateCode};
+use haste_fhir_generated_ops::r4::{ValueSetExpand, ValueSetValidateCode};
 use haste_fhir_model::r4::generated::resources as r4;
-use haste_fhir_model::r4::generated::resources::{Parameters, ValueSet};
 use haste_fhir_model::types::{FHIRBoolean, FHIRString, FHIRUri};
-use haste_fhir_model::{AnyResourceType, FHIRRelease, Resource};
+use haste_fhir_model::{AnyResourceType, FHIRRelease, Parameters, Resource};
 use haste_fhir_operation_error::OperationOutcomeError;
+use haste_fhir_ops::OperationOutput;
 use haste_fhir_terminology::{FHIRTerminology, ValueSetSource, client::FHIRCanonicalTerminology};
 use serde_json::{Value, json};
 use std::{
@@ -192,7 +192,8 @@ fn read(request: &Value) -> Result<(Parameters, Vec<Supplied>), String> {
             parameter.get("name").and_then(Value::as_str) == Some("tx-resource")
         });
     let parameters = json!({"resourceType": "Parameters", "parameter": parameters});
-    serde_json::from_value::<Parameters>(parameters)
+    FHIRRelease::R4
+        .parse_value_as::<Parameters>(parameters)
         .map(|parameters| {
             let supplied = resources
                 .into_iter()
@@ -211,11 +212,8 @@ thread_local! {
 }
 
 /// The value set an operation's `valueSet` and `url` parameters name.
-fn value_set(given: Option<ValueSet>, url: Option<FHIRUri>) -> Option<ValueSetSource> {
-    ValueSetSource::of(
-        given.map(|value_set| r4::Resource::ValueSet(value_set).into()),
-        url.and_then(|url| url.value),
-    )
+fn value_set(given: Option<Resource>, url: Option<FHIRUri>) -> Option<ValueSetSource> {
+    ValueSetSource::of(given, url.and_then(|url| url.value))
 }
 
 /// Answers `call` as the server would, without HTTP.
@@ -235,7 +233,7 @@ pub fn invoke(call: &Call<'_>) -> Answer {
         unreadable: unreadable.clone(),
     };
     let terminology = FHIRCanonicalTerminology::new();
-    let result: Result<r4::Resource, OperationOutcomeError> = RUNTIME.with(|runtime| {
+    let result: Result<Resource, OperationOutcomeError> = RUNTIME.with(|runtime| {
         runtime.block_on(async {
             // The parameters are read as the server's operations read them,
             // and answered as they answer.
@@ -244,13 +242,13 @@ pub fn invoke(call: &Call<'_>) -> Answer {
                 let expanded = terminology
                     .expand(resolver, value_set(input.valueSet, input.url))
                     .await?;
-                Ok(expanded.into_r4().expect("an R4 ValueSet"))
+                Ok(expanded)
             } else {
                 let input = ValueSetValidateCode::Input::try_from(parameters)?;
                 let validation = terminology
                     .validate(resolver, value_set(input.valueSet, input.url), input.code)
                     .await?;
-                Ok(r4::Resource::from(ValueSetValidateCode::Output {
+                OperationOutput::from(ValueSetValidateCode::Output {
                     result: FHIRBoolean {
                         value: Some(validation.result),
                         ..Default::default()
@@ -260,7 +258,8 @@ pub fn invoke(call: &Call<'_>) -> Answer {
                         value: Some(validation.message),
                         ..Default::default()
                     }),
-                }))
+                })
+                .into_resource(FHIRRelease::R4)
             }
         })
     });
@@ -275,10 +274,10 @@ pub fn invoke(call: &Call<'_>) -> Answer {
         Ok(resource) => (200, resource),
         Err(error) => (
             error.http_status(),
-            r4::Resource::OperationOutcome(r4::OperationOutcome {
+            Resource::from(r4::Resource::OperationOutcome(r4::OperationOutcome {
                 issue: error.outcome().issue.clone(),
                 ..Default::default()
-            }),
+            })),
         ),
     };
     let body = serde_json::to_value(&resource).expect("a resource serializes");

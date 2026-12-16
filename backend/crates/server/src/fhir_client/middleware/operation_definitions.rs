@@ -21,44 +21,53 @@ use haste_fhir_client::request::{
     SearchRequest, SearchResponse, UpdateRequest,
 };
 use haste_fhir_client::url::{Parameter, ParsedParameter, ParsedParameters};
-use haste_fhir_model::r4::generated::resources as r4;
-use haste_fhir_model::{AnyResourceType, Resource, terminology::IssueType};
+use haste_fhir_model::{AnyResourceType, FHIRRelease, Resource, terminology::IssueType};
 use haste_fhir_model::{
-    BundleEntry,
-    r4::generated::resources::{BundleEntrySearch, OperationDefinition},
-    terminology::SearchEntryMode,
-    views::OperationDefinitionView,
+    BundleEntry, shared::generated::resources::BundleEntrySearch, terminology::SearchEntryMode,
 };
 use haste_fhir_operation_error::OperationOutcomeError;
-use haste_fhir_ops::overlaps;
+use haste_fhir_ops::{Definition, overlaps};
 use haste_fhir_search::{
     DEFAULT_COUNT, MAX_COUNT, SearchEngine, SearchReturn, memory::search::MemorySearch,
 };
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
-/// The OperationDefinitions of the server's built-in operations.
-pub type Builtins = Arc<[&'static OperationDefinition]>;
+/// The OperationDefinitions of the server's built-in operations, each read
+/// as the release that asks.
+pub type Builtins = Arc<[&'static Definition]>;
 
 pub struct OperationDefinitions {
     builtins: Builtins,
-    search: MemorySearch,
+    /// The built-ins of each release, searched in memory, built when one is
+    /// first searched.
+    searches: [OnceLock<MemorySearch>; FHIRRelease::ALL.len()],
 }
 
 impl OperationDefinitions {
     pub fn new(builtins: Builtins) -> Self {
-        let search =
-            MemorySearch::new(builtins.iter().map(|builtin| {
-                Resource::R4(r4::Resource::OperationDefinition((*builtin).clone()))
-            }));
-        OperationDefinitions { builtins, search }
+        OperationDefinitions {
+            builtins,
+            searches: [const { OnceLock::new() }; FHIRRelease::ALL.len()],
+        }
+    }
+
+    fn search(&self, release: FHIRRelease) -> &MemorySearch {
+        self.searches[release as usize].get_or_init(|| {
+            MemorySearch::new(
+                self.builtins
+                    .iter()
+                    .filter_map(|builtin| builtin.resource(release).cloned()),
+            )
+        })
     }
 }
 
-fn by_id(builtins: &Builtins, id: &str) -> Option<&'static OperationDefinition> {
+/// The built-in of `release` with `id`, as a resource of that release.
+fn by_id(builtins: &Builtins, release: FHIRRelease, id: &str) -> Option<&'static Resource> {
     builtins
         .iter()
-        .copied()
-        .find(|builtin| builtin.id.as_deref() == Some(id))
+        .filter_map(|builtin| builtin.resource(release))
+        .find(|builtin| builtin.id().as_deref() == Some(id))
 }
 
 fn conflict(message: String) -> OperationOutcomeError {
@@ -66,8 +75,12 @@ fn conflict(message: String) -> OperationOutcomeError {
 }
 
 /// Refuses a write to a built-in's id.
-fn check_id(builtins: &Builtins, id: &str) -> Result<(), OperationOutcomeError> {
-    match by_id(builtins, id) {
+fn check_id(
+    builtins: &Builtins,
+    release: FHIRRelease,
+    id: &str,
+) -> Result<(), OperationOutcomeError> {
+    match by_id(builtins, release, id) {
         Some(_) => Err(conflict(format!(
             "OperationDefinition '{id}' is built in and cannot be changed or deleted."
         ))),
@@ -76,21 +89,23 @@ fn check_id(builtins: &Builtins, id: &str) -> Result<(), OperationOutcomeError> 
 }
 
 /// Refuses an OperationDefinition, of any release, that overlaps a built-in
-/// or shares its url.
+/// of that release or shares its url.
 fn check_definition(builtins: &Builtins, resource: &Resource) -> Result<(), OperationOutcomeError> {
     let Some(definition) = resource.as_operation_definition() else {
         return Ok(());
     };
+    let release = resource.release();
 
     if let Some(builtin) = builtins
         .iter()
-        .find(|builtin| overlaps(**builtin, definition))
+        .filter_map(|builtin| builtin.view(release))
+        .find(|builtin| overlaps(*builtin, definition))
     {
         return Err(conflict(format!(
             "The built-in operation '{}' already handles code '{}' at a level and on a \
              resource type this definition allows. Use a different code, or narrow the \
              definition's levels or resource types.",
-            builtin.id.as_deref().unwrap_or_default(),
+            builtin.id().unwrap_or_default(),
             definition.code().unwrap_or_default(),
         )));
     }
@@ -98,7 +113,8 @@ fn check_definition(builtins: &Builtins, resource: &Resource) -> Result<(), Oper
     if let Some(url) = definition.url()
         && builtins
             .iter()
-            .any(|builtin| OperationDefinitionView::url(*builtin) == Some(url))
+            .filter_map(|builtin| builtin.view(release))
+            .any(|builtin| builtin.url() == Some(url))
     {
         return Err(conflict(format!(
             "The url '{url}' belongs to a built-in operation. Use a different url."
@@ -158,30 +174,29 @@ impl<B: Backend> Middleware<B> for OperationDefinitions {
         next: Next<'a, B>,
     ) -> Output<'a> {
         Box::pin(async move {
+            let release = ctx.fhir_version.release();
             match &request {
                 FHIRRequest::Create(create) => check_definition(&self.builtins, &create.resource)?,
                 FHIRRequest::Update(UpdateRequest::Instance(update)) => {
-                    check_id(&self.builtins, &update.id)?;
+                    check_id(&self.builtins, release, &update.id)?;
                     check_definition(&self.builtins, &update.resource)?;
                 }
                 FHIRRequest::Update(UpdateRequest::Conditional(update)) => {
                     check_definition(&self.builtins, &update.resource)?;
                 }
                 FHIRRequest::Delete(DeleteRequest::Instance(delete)) => {
-                    check_id(&self.builtins, &delete.id)?;
+                    check_id(&self.builtins, release, &delete.id)?;
                 }
                 FHIRRequest::Read(read) => {
-                    if let Some(builtin) = by_id(&self.builtins, &read.id) {
+                    if let Some(builtin) = by_id(&self.builtins, release, &read.id) {
                         return Ok(FHIRResponse::Read(FHIRReadResponse {
-                            resource: Some(Resource::R4(r4::Resource::OperationDefinition(
-                                builtin.clone(),
-                            ))),
+                            resource: Some(builtin.clone()),
                         }));
                     }
                 }
                 FHIRRequest::Search(search @ SearchRequest::Type(type_request)) => {
                     let found = match self
-                        .search
+                        .search(release)
                         .search(&ctx.fhir_version, &ctx.tenant, &ctx.project, search, None)
                         .await
                     {
@@ -207,20 +222,14 @@ impl<B: Backend> Middleware<B> for OperationDefinitions {
                     let builtin_entries = found
                         .entries
                         .iter()
-                        .filter_map(|entry| by_id(&self.builtins, entry.id.as_ref()))
+                        .filter_map(|entry| by_id(&self.builtins, release, entry.id.as_ref()))
                         .map(|builtin| {
                             Ok(BundleEntry {
                                 search: Some(BundleEntrySearch {
                                     mode: Some(SearchEntryMode::match_()),
                                     ..Default::default()
                                 }),
-                                ..to_bundle_entry(
-                                    &fhir_api_root,
-                                    Resource::R4(r4::Resource::OperationDefinition(
-                                        builtin.clone(),
-                                    )),
-                                    None,
-                                )?
+                                ..to_bundle_entry(&fhir_api_root, builtin.clone(), None)?
                             })
                         })
                         .collect::<Result<Vec<_>, OperationOutcomeError>>()?;

@@ -30,7 +30,7 @@ mod version_agnostic_resource;
 pub mod views;
 
 pub use bundle::{Bundle, BundleEntry, BundleEntryResponse, BundleLink, BundleSignature};
-pub use parameters::{Parameters, ParametersParameter};
+pub use parameters::{ParameterValue, Parameters, ParametersParameter};
 pub use release::Resource;
 pub use shared::generated::FHIRRelease;
 pub use shared::generated::resources::{AnyResourceType, ResourceTypeError};

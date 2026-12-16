@@ -22,13 +22,12 @@ use haste_access_control::{
     v3::{self, Decision},
 };
 use haste_fhir_client::request::{FHIRCreateRequest, FHIRRequest, InvocationRequest};
-use haste_fhir_generated_ops::generated::HasteHealthEvaluatePolicy;
+use haste_fhir_generated_ops::shared::HasteHealthEvaluatePolicy;
 use haste_repository::{fhir::FHIRRepository, utilities::set_resource_id};
 use std::sync::Arc;
 
-use haste_fhir_model::{AnyResourceType, FHIRRelease, Resource, terminology::IssueType};
+use haste_fhir_model::{AnyResourceType, Bundle, FHIRRelease, Resource, terminology::IssueType};
 use haste_fhir_model::{
-    r4::generated::resources::{Bundle, OperationOutcome},
     shared::generated::resources::{
         AccessPolicyV2, AccessPolicyV3, AccessPolicyV3RuleObligation, BundleEntryRequest,
         Membership, OperationOutcomeIssue,
@@ -195,15 +194,6 @@ fn issue(
         diagnostics: diagnostics.map(|diagnostics| Box::new(string(diagnostics))),
         expression: expression.map(|expression| vec![string(expression)]),
         ..Default::default()
-    }
-}
-
-fn outcome(issue: Vec<OperationOutcomeIssue>) -> HasteHealthEvaluatePolicy::Output {
-    HasteHealthEvaluatePolicy::Output {
-        return_: OperationOutcome {
-            issue,
-            ..Default::default()
-        },
     }
 }
 
@@ -520,11 +510,10 @@ fn placeholder(release: FHIRRelease, request: &BundleEntryRequest) -> Option<Res
 /// update that gives no resource gets a [`placeholder`].
 async fn requests_of<B: Backend>(
     context: &ServerOperationContext<B>,
-    bundle: Bundle,
+    bundle: Resource,
 ) -> Result<Vec<FHIRRequest>, OperationOutcomeError> {
-    // The operation's parameters are R4's until operations are generated for
-    // each release.
-    let entries = haste_fhir_model::Bundle::from(bundle)
+    let entries = Bundle::try_from(bundle)
+        .map_err(|_| invalid("EvaluatePolicy operation requires the requests as a Bundle"))?
         .entry
         .unwrap_or_default();
     if entries.is_empty() {
@@ -646,7 +635,8 @@ async fn run<B: Backend>(
                     "Only an AccessPolicyV3 can be evaluated as a draft",
                 ));
             }
-            let Some(mut policy) = draft else {
+            let Some(mut policy) = draft.and_then(|draft| AccessPolicyV3::try_from(draft).ok())
+            else {
                 return Err(invalid(
                     "Invoked on the type, EvaluatePolicy requires the draft as 'policy'",
                 ));
@@ -672,7 +662,9 @@ async fn run<B: Backend>(
         }
     };
 
-    Ok(outcome(issues))
+    Ok(HasteHealthEvaluatePolicy::Output {
+        return_: context.outcome(issues)?,
+    })
 }
 
 pub fn evaluate_policy_op<B: Backend>() -> OperationExecutor<

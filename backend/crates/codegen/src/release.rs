@@ -88,6 +88,10 @@ pub struct SharedTypes {
     /// edit cannot tie one of them to a release unnoticed.
     #[serde(default)]
     pub must_be_shared: Vec<PathBuf>,
+    /// Operations that belong to no release, such as Haste Health's own:
+    /// generated once, with the data types every release shares, read from
+    /// `shared-types.json`. Run `types` first.
+    pub operations: Option<Operations>,
 }
 
 /// One FHIR release. A generator with no section is not run for the release.
@@ -246,6 +250,17 @@ impl Manifest {
                         *input = directory.join(&*input);
                     }
                 }
+                if let Some(operations) = shared.operations.as_mut() {
+                    for path in operations
+                        .inputs
+                        .iter_mut()
+                        .chain(std::iter::once(&mut operations.output))
+                    {
+                        if path.is_relative() {
+                            *path = directory.join(&*path);
+                        }
+                    }
+                }
 
                 Ok::<_, String>(shared)
             })
@@ -280,7 +295,21 @@ impl Manifest {
 
         let outputs = match generator {
             Generator::Types { level } => self.generate_types(selected, level)?,
-            Generator::Operations | Generator::SearchParamCardinality => selected
+            Generator::Operations => {
+                let mut outputs = selected
+                    .map(|release| {
+                        release
+                            .generate(generator)
+                            .map_err(|e| format!("release '{}': {e}", release.name))
+                    })
+                    .collect::<Result<Vec<_>, _>>()?
+                    .concat();
+                if only.is_none() {
+                    outputs.extend(self.generate_shared_operations()?);
+                }
+                outputs
+            }
+            Generator::SearchParamCardinality => selected
                 .map(|release| {
                     release
                         .generate(generator)
@@ -295,6 +324,51 @@ impl Manifest {
         }
 
         Ok(outputs)
+    }
+
+    /// The operations that belong to no release, when the `shared` table lists
+    /// any. A parameter of a data type every release shares is of that type,
+    /// one of a release's own type is of the open type, and a resource is the
+    /// any-release `Resource`.
+    fn generate_shared_operations(&self) -> Result<Vec<Output>, String> {
+        let Some((shared, operations)) = self
+            .shared
+            .as_ref()
+            .and_then(|shared| Some((shared, shared.operations.as_ref()?)))
+        else {
+            return Ok(vec![]);
+        };
+
+        let manifest_path = shared.output.join("shared-types.json");
+        let manifest: serde_json::Value = serde_json::from_str(
+            &std::fs::read_to_string(&manifest_path)
+                .map_err(|e| format!("{}: {e}", manifest_path.display()))?,
+        )
+        .map_err(|e| format!("{}: {e}", manifest_path.display()))?;
+        let shared_types = manifest["types"]
+            .as_array()
+            .ok_or_else(|| format!("{}: no `types` list", manifest_path.display()))?
+            .iter()
+            .filter_map(|name| name.as_str().map(str::to_string))
+            .collect::<std::collections::BTreeSet<_>>();
+
+        // Every release defines the resources these operations name: Haste
+        // Health's own, and the core types the oldest release has.
+        let oldest = shared
+            .releases
+            .first()
+            .and_then(|name| self.releases.iter().find(|release| &release.name == name))
+            .ok_or("shared: the oldest release is not in the manifest")?;
+
+        let generated = operation_definitions::generate_operation_definitions(
+            &operation_definitions::Target::Shared {
+                shared_types: &shared_types,
+            },
+            &Definitions::load(&operations.inputs)?,
+            &oldest.resource_types()?,
+        )?;
+
+        Ok(vec![Output::rust(operations.output.clone(), &generated)?])
     }
 
     /// The model of each of `selected`, and the shared module when one of
@@ -579,7 +653,7 @@ impl Release {
 
     fn generate_operations(&self, operations: &Operations) -> Result<Vec<Output>, String> {
         let generated = operation_definitions::generate_operation_definitions(
-            &self.name,
+            &operation_definitions::Target::Release(&self.name),
             &Definitions::load(&operations.inputs)?,
             &self.resource_types()?,
         )?;

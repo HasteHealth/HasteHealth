@@ -1,4 +1,12 @@
-use haste_fhir_model::AnyResourceType;
+//! `FromParameters` and `ToParameters`: an operation's input or output struct
+//! read from, and written as, the parameters of `Parameters` of any release.
+//!
+//! A field is a nested part (`#[parameter_nested]`), a resource (the
+//! any-release `Resource`; `#[parameter_resource = "ValueSet"]` names the type
+//! it must be), or a value of a type that implements
+//! `haste_fhir_model::ParameterValue`. The expansion names no release: what is
+//! a release's own is the value type's.
+
 use proc_macro2::{Ident, TokenStream};
 use quote::{ToTokens, format_ident, quote};
 use syn::{
@@ -96,11 +104,13 @@ fn is_optional(field: &Field) -> bool {
     }
 }
 
-fn is_resource_type(field: &Field) -> bool {
-    let field_type = field_inner_type(field).ident;
+/// The resource type a `Resource` field must hold, if it names one.
+fn declared_resource_type(field: &Field) -> Option<Ident> {
+    get_attribute_value(&field.attrs, "parameter_resource").map(|name| format_ident!("{}", name))
+}
 
-    // An operation's parameter may be a resource of any release.
-    AnyResourceType::parse_any_release(&field_type.to_string()).is_ok()
+fn is_resource(field: &Field) -> bool {
+    field_inner_type(field).ident == format_ident!("Resource")
 }
 
 fn build_return_value(fields: &Fields) -> proc_macro2::TokenStream {
@@ -116,7 +126,7 @@ fn build_return_value(fields: &Fields) -> proc_macro2::TokenStream {
         } else {
             quote!{
                 #field: #field.ok_or_else(||
-                    OperationOutcomeError::error(
+                    haste_fhir_operation_error::OperationOutcomeError::error(
                         haste_fhir_model::terminology::IssueType::invalid(), format!("Field '{}' is required.", stringify!(#field_name))))?
              }
         }
@@ -130,7 +140,10 @@ fn build_return_value(fields: &Fields) -> proc_macro2::TokenStream {
     }
 }
 
-#[proc_macro_derive(ToParameters, attributes(parameter_rename, parameter_nested))]
+#[proc_macro_derive(
+    ToParameters,
+    attributes(parameter_rename, parameter_nested, parameter_resource)
+)]
 pub fn haste_to_parameters(input: proc_macro::TokenStream) -> proc_macro::TokenStream {
     let input = parse_macro_input!(input as DeriveInput);
 
@@ -157,7 +170,7 @@ fn derive_to_parameters(struct_name: &Ident, data: &DataStruct) -> TokenStream {
     };
 
     quote! {
-        impl From<#struct_name> for Vec<ParametersParameter> {
+        impl From<#struct_name> for Vec<haste_fhir_model::ParametersParameter> {
             fn from(#var_name: #struct_name) -> Self {
                 let mut #parameters_name = vec![];
                 #(#to_parameters)*
@@ -201,84 +214,33 @@ fn generate_parameter_code(field: &Field) -> syn::Result<proc_macro2::TokenStrea
     Ok(tokens)
 }
 
-fn fhir_string() -> TokenStream {
-    quote! {
-        haste_fhir_model::shared::generated::types::FHIRString
-    }
-}
-
 fn generate_parameter_push(field: &Field, value: &Ident) -> proc_macro2::TokenStream {
-    let value_type = field_inner_type(field);
     let parameter_name = get_parameter_name(field);
 
-    let fhir_string = fhir_string();
-
-    if is_nested_parameter(&field.attrs) {
-        quote! {
-            parameters.push(ParametersParameter {
-                name: Box::new(#fhir_string {
-                    value: Some(#parameter_name.to_string()),
-                    ..Default::default()
-                }),
-                part: Some(#value.into()),
-                ..Default::default()
-            });
-        }
-    } else if value_type.ident == format_ident!("Resource") {
-        quote! {
-            parameters.push(ParametersParameter {
-                name: Box::new(#fhir_string {
-                    value: Some(#parameter_name.to_string()),
-                    ..Default::default()
-                }),
-                resource: Some(Box::new(#value)),
-                ..Default::default()
-            });
-        }
-    } else if value_type.ident == format_ident!("ParametersParameterValueTypeChoice") {
-        quote! {
-            parameters.push(ParametersParameter {
-                name: Box::new(#fhir_string {
-                    value: Some(#parameter_name.to_string()),
-                    ..Default::default()
-                }),
-                value: Some(#value),
-                ..Default::default()
-            });
-        }
-    } else if is_resource_type(field) {
-        quote! {
-            parameters.push(ParametersParameter {
-                name: Box::new(#fhir_string {
-                    value: Some(#parameter_name.to_string()),
-                    ..Default::default()
-                }),
-                resource: Some(Box::new(Resource::#value_type(#value))),
-                ..Default::default()
-            });
-        }
+    let content = if is_nested_parameter(&field.attrs) {
+        quote! { part: Some(#value.into()), }
+    } else if is_resource(field) {
+        quote! { resource: Some(Box::new(#value)), }
     } else {
-        let primitive = value_type.ident.to_string().replacen("FHIR", "", 1);
-        let parameter_value_type = format_ident!("{}", primitive);
+        quote! { value: Some(haste_fhir_model::ParameterValue::into_value(#value)), }
+    };
 
-        quote! {
-            parameters.push(ParametersParameter {
-                name: Box::new(#fhir_string {
-                    value: Some(#parameter_name.to_string()),
-                    ..Default::default()
-                }),
-                value: Some(
-                    haste_fhir_model::r4::generated::resources::ParametersParameterValueTypeChoice::#parameter_value_type(
-                        Box::new(#value)
-                    )
-                ),
+    quote! {
+        parameters.push(haste_fhir_model::ParametersParameter {
+            name: Box::new(haste_fhir_model::types::FHIRString {
+                value: Some(#parameter_name.to_string()),
                 ..Default::default()
-            });
-        }
+            }),
+            #content
+            ..Default::default()
+        });
     }
 }
 
-#[proc_macro_derive(FromParameters, attributes(parameter_rename, parameter_nested))]
+#[proc_macro_derive(
+    FromParameters,
+    attributes(parameter_rename, parameter_nested, parameter_resource)
+)]
 pub fn haste_from_parameters(input: proc_macro::TokenStream) -> proc_macro::TokenStream {
     let input = parse_macro_input!(input as DeriveInput);
 
@@ -320,10 +282,12 @@ fn derive_from_parameters(struct_name: &Ident, data: &DataStruct) -> proc_macro2
     let return_value = build_return_value(&data.fields);
 
     quote! {
-        impl TryFrom<Vec<ParametersParameter>> for #struct_name {
-            type Error = OperationOutcomeError;
+        impl TryFrom<Vec<haste_fhir_model::ParametersParameter>> for #struct_name {
+            type Error = haste_fhir_operation_error::OperationOutcomeError;
 
-            fn try_from(#parameters_name: Vec<ParametersParameter>) -> Result<Self, Self::Error> {
+            fn try_from(
+                #parameters_name: Vec<haste_fhir_model::ParametersParameter>,
+            ) -> Result<Self, Self::Error> {
                 #(#declare_fields)*
 
                 for #current_parameter in #parameters_name {
@@ -331,14 +295,14 @@ fn derive_from_parameters(struct_name: &Ident, data: &DataStruct) -> proc_macro2
                         #(#set_fields),*
 
                         Some(k) => {
-                            return Err(OperationOutcomeError::error(
+                            return Err(haste_fhir_operation_error::OperationOutcomeError::error(
                                 haste_fhir_model::terminology::IssueType::invalid(),
                                 format!("Parameter '{}' is not allowed.", k),
                             ));
                         }
 
                         None => {
-                            return Err(OperationOutcomeError::error(
+                            return Err(haste_fhir_operation_error::OperationOutcomeError::error(
                                 haste_fhir_model::terminology::IssueType::invalid(),
                                 "Parameter must have a name on it".to_string(),
                             ));
@@ -375,7 +339,8 @@ fn generate_parameter_match_arm(field: &Field) -> syn::Result<proc_macro2::Token
 
     let setter = if is_vector {
         quote! {
-            let tmp_value: Result<_, OperationOutcomeError> = #value_from_param;
+            let tmp_value: Result<_, haste_fhir_operation_error::OperationOutcomeError> =
+                #value_from_param;
 
             if let Some(tmp_value) = tmp_value? {
                 if let Some(tmp_array) = #field_name.as_mut() {
@@ -388,13 +353,14 @@ fn generate_parameter_match_arm(field: &Field) -> syn::Result<proc_macro2::Token
     } else {
         quote! {
             if #field_name.is_some() {
-                return Err(OperationOutcomeError::error(
+                return Err(haste_fhir_operation_error::OperationOutcomeError::error(
                     haste_fhir_model::terminology::IssueType::invalid(),
                     format!("Parameter '{}' is not allowed to be repeated.", #expected_parameter_name)
                 ));
             }
 
-            let tmp_value: Result<_, OperationOutcomeError> = #value_from_param;
+            let tmp_value: Result<_, haste_fhir_operation_error::OperationOutcomeError> =
+                #value_from_param;
             #field_name = tmp_value?;
         }
     };
@@ -410,6 +376,15 @@ fn generate_value_extraction(field: &Field) -> proc_macro2::TokenStream {
     let value_type = field_inner_type(field);
     let expected_parameter_name = get_parameter_name(field);
     let current_parameter = format_ident!("param");
+    let wrong_type = quote! {
+        Err(haste_fhir_operation_error::OperationOutcomeError::error(
+            haste_fhir_model::terminology::IssueType::invalid(),
+            format!(
+                "Parameter '{}' does not contain correct value type.",
+                #expected_parameter_name
+            )
+        ))
+    };
 
     if is_nested_parameter(&field.attrs) {
         quote! {
@@ -418,47 +393,31 @@ fn generate_value_extraction(field: &Field) -> proc_macro2::TokenStream {
             )
             .map(Some)
         }
-    } else if value_type.ident == format_ident!("Resource") {
-        quote! {
-            Ok(#current_parameter.resource.map(|r| *r))
-        }
-    } else if value_type.ident == format_ident!("ParametersParameterValueTypeChoice") {
-        quote! {
-            Ok(#current_parameter.value)
-        }
-    } else if is_resource_type(field) {
-        quote! {
-            if let Some(Resource::#value_type(resource)) =
-                #current_parameter.resource.map(|r| *r)
-            {
-                Ok(Some(resource))
-            } else {
-                Err(OperationOutcomeError::error(
-                    haste_fhir_model::terminology::IssueType::invalid(),
-                    format!(
-                        "Parameter '{}' does not contain correct value type.",
-                        #expected_parameter_name
-                    )
-                ))
-            }
+    } else if is_resource(field) {
+        match declared_resource_type(field) {
+            None => quote! {
+                Ok(#current_parameter.resource.map(|r| *r))
+            },
+            Some(resource_type) => quote! {
+                match #current_parameter.resource {
+                    Some(resource)
+                        if resource.resource_type()
+                            == haste_fhir_model::AnyResourceType::#resource_type =>
+                    {
+                        Ok(Some(*resource))
+                    }
+                    _ => #wrong_type,
+                }
+            },
         }
     } else {
-        let primitive = value_type.ident.to_string().replacen("FHIR", "", 1);
-        let parameter_value_type = format_ident!("{}", primitive);
-
         quote! {
-            if let Some(
-                haste_fhir_model::r4::generated::resources::ParametersParameterValueTypeChoice::#parameter_value_type(value)
-            ) = #current_parameter.value {
-                Ok(Some(*value))
-            } else {
-                Err(OperationOutcomeError::error(
-                    haste_fhir_model::terminology::IssueType::invalid(),
-                    format!(
-                        "Parameter '{}' does not contain correct value type.",
-                        #expected_parameter_name
-                    )
-                ))
+            match #current_parameter
+                .value
+                .and_then(<#value_type as haste_fhir_model::ParameterValue>::from_value)
+            {
+                Some(value) => Ok(Some(value)),
+                None => #wrong_type,
             }
         }
     }

@@ -4,7 +4,7 @@ use crate::fhir_client::{
     resolver::ServerCTXResolver,
 };
 use haste_fhir_client::request::InvocationRequest;
-use haste_fhir_generated_ops::generated::ValueSetValidateCode;
+use haste_fhir_generated_ops::r4::ValueSetValidateCode;
 use haste_fhir_model::types::{FHIRBoolean, FHIRString};
 use haste_fhir_ops::OperationExecutor;
 use haste_fhir_terminology::FHIRTerminology;

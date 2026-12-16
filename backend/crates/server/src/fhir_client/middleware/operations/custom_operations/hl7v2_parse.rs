@@ -1,6 +1,9 @@
-use crate::fhir_client::middleware::{Backend, operations::ServerOperationContext};
+use crate::fhir_client::{
+    middleware::{Backend, operations::ServerOperationContext},
+    version_agnostic_to_resource,
+};
 use haste_fhir_client::request::InvocationRequest;
-use haste_fhir_generated_ops::generated::Hl7v2Parse;
+use haste_fhir_generated_ops::shared::Hl7v2Parse;
 use haste_fhir_model::terminology::IssueType;
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_ops::OperationExecutor;
@@ -11,7 +14,7 @@ pub fn hl7v2_parse_op<B: Backend>()
     OperationExecutor::new(
         &Hl7v2Parse::OPERATION_DEFINITION,
         Box::new(
-            |_context: ServerOperationContext<B>,
+            |context: ServerOperationContext<B>,
              _tenant: TenantId,
              _project: ProjectId,
              _request: &InvocationRequest,
@@ -22,7 +25,12 @@ pub fn hl7v2_parse_op<B: Backend>()
                             hl7v2_message.as_str(),
                         )?;
 
-                        Ok(Hl7v2Parse::Output { hl7v2: message.0 })
+                        Ok(Hl7v2Parse::Output {
+                            hl7v2: version_agnostic_to_resource(
+                                context.ctx.fhir_version.release(),
+                                message.0,
+                            )?,
+                        })
                     } else {
                         Err(OperationOutcomeError::error(
                             IssueType::invalid(),

@@ -2512,7 +2512,6 @@ dependencies = [
 name = "haste-fhir-ops-derive"
 version = "0.131.20"
 dependencies = [
- "haste-fhir-model",
  "proc-macro2",
  "quote",
  "syn 3.0.10",
@@ -2620,6 +2619,7 @@ dependencies = [
  "haste-fhir-generated-ops",
  "haste-fhir-model",
  "haste-fhir-operation-error",
+ "haste-fhir-ops",
  "haste-jwt",
  "regex",
  "serde_json",

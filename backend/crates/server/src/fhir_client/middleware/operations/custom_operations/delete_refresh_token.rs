@@ -1,12 +1,10 @@
 use crate::fhir_client::middleware::{Backend, operations::ServerOperationContext};
 use haste_fhir_client::request::InvocationRequest;
-use haste_fhir_generated_ops::generated::HasteHealthDeleteRefreshToken;
+use haste_fhir_generated_ops::shared::HasteHealthDeleteRefreshToken;
 use haste_fhir_model::{
-    r4::generated::{
-        resources::{OperationOutcome, OperationOutcomeIssue},
-        types::FHIRString,
-    },
+    shared::generated::resources::OperationOutcomeIssue,
     terminology::{IssueSeverity, IssueType},
+    types::FHIRString,
 };
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_ops::OperationExecutor;
@@ -77,22 +75,19 @@ pub fn delete_refresh_token_op<B: Backend>() -> OperationExecutor<
                     .await?;
 
                     Ok(HasteHealthDeleteRefreshToken::Output {
-                        return_: OperationOutcome {
-                            issue: vec![OperationOutcomeIssue {
-                                severity: IssueSeverity::information(),
-                                code: IssueType::informational(),
-                                diagnostics: Some(Box::new(FHIRString {
-                                    value: Some(format!(
-                                        "Deleted refresh token for client '{}'",
-                                        client_id
-                                    )),
-                                    ..Default::default()
-                                })),
-
+                        return_: context.outcome(vec![OperationOutcomeIssue {
+                            severity: IssueSeverity::information(),
+                            code: IssueType::informational(),
+                            diagnostics: Some(Box::new(FHIRString {
+                                value: Some(format!(
+                                    "Deleted refresh token for client '{}'",
+                                    client_id
+                                )),
                                 ..Default::default()
-                            }],
+                            })),
+
                             ..Default::default()
-                        },
+                        }])?,
                     })
                 })
             },
