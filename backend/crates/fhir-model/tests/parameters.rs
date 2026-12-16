@@ -97,9 +97,8 @@ fn parameters_convert_to_and_from_their_releases() {
     let parameters = Parameters::from(r4);
     assert_eq!(serde_json::to_value(&parameters).unwrap(), json);
 
-    // What an operation's generated input reads.
-    let copied = parameters.parameter_to_r4().unwrap();
-    assert_eq!(serde_json::to_value(&copied).unwrap(), json["parameter"]);
+    let as_r4 = r4::Parameters::of_any_release(parameters.clone()).unwrap();
+    assert_eq!(serde_json::to_value(&as_r4).unwrap(), json);
 
     let resource = FHIRRelease::R4.parameters(parameters.clone()).unwrap();
     assert!(matches!(
