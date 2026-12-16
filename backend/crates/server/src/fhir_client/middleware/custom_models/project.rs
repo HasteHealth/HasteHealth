@@ -2,7 +2,7 @@ use crate::fhir_client::{
     ClientState, ServerCTX,
     middleware::{Backend, Middleware, Next, Output},
     utilities::request_to_resource_type,
-    version_agnostic_resource,
+    version_agnostic_to_resource,
 };
 use haste_fhir_client::request::{
     DeleteRequest, FHIRRequest, FHIRUpdateInstanceRequest, HistoryRequest, SearchRequest,
@@ -104,7 +104,7 @@ impl<B: Backend> Middleware<B> for ProjectSync {
                         FHIRRequest::Update(UpdateRequest::Instance(FHIRUpdateInstanceRequest {
                             resource_type: AnyResourceType::Project,
                             id: id.clone(),
-                            resource: version_agnostic_resource(
+                            resource: version_agnostic_to_resource(
                                 ctx.fhir_version.release(),
                                 Project {
                                     id: Some(id),
