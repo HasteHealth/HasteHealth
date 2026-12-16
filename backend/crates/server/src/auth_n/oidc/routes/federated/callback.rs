@@ -34,7 +34,7 @@ use crate::{
         session::{self, user::SessionAuthorizationState},
     },
     extract::path_tenant::{ProjectIdentifier, TenantIdentifier},
-    fhir_client::{ServerCTX, version_agnostic_resource},
+    fhir_client::{ServerCTX, version_agnostic_to_resource},
     project_version::project_fhir_version,
     services::ServerState,
 };
@@ -405,7 +405,7 @@ async fn create_user_if_not_exists<
                     )),
                     AnyResourceType::User,
                     user_id.clone(),
-                    version_agnostic_resource(
+                    version_agnostic_to_resource(
                         SupportedFHIRVersions::SYSTEM_PROJECT.release(),
                         User {
                             id: Some(user_id.clone()),
@@ -452,7 +452,7 @@ async fn create_user_if_not_exists<
                     )),
                     AnyResourceType::Membership,
                     user_id.clone(),
-                    version_agnostic_resource(
+                    version_agnostic_to_resource(
                         target_version.release(),
                         Membership {
                             id: Some(user_id.clone()),
@@ -488,7 +488,7 @@ async fn create_user_if_not_exists<
                             transaction.rate_limit.clone(),
                         )),
                         AnyResourceType::AccessPolicyV2Assignment,
-                        version_agnostic_resource(
+                        version_agnostic_to_resource(
                             target_version.release(),
                             AccessPolicyV2Assignment {
                                 accessPolicy: Box::new(policy),

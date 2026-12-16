@@ -1,6 +1,6 @@
 use crate::fhir_client::{
     middleware::{Backend, operations::ServerOperationContext},
-    version_agnostic_resource,
+    version_agnostic_to_resource,
 };
 use haste_fhir_client::request::InvocationRequest;
 use haste_fhir_generated_ops::shared::ProjectInformation;
@@ -43,7 +43,7 @@ pub fn project_information_op<B: Backend>() -> OperationExecutor<
                         output.and_then(|resource| Project::try_from(resource).ok())
                     {
                         Ok(ProjectInformation::Output {
-                            project: version_agnostic_resource(
+                            project: version_agnostic_to_resource(
                                 context.ctx.fhir_version.release(),
                                 project,
                             )?,
