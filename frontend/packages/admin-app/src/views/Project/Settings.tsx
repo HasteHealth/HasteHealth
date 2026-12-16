@@ -23,7 +23,7 @@ import {
   useHasteHealth,
 } from "@haste-health/components";
 import {
-  Attachment,
+  Binary,
   OperationOutcome,
   base64Binary,
   code,
@@ -213,7 +213,7 @@ function TenantBranding({ isOwner }: Readonly<{ isOwner: boolean }>) {
   const client = useAtomValue(getClient);
 
   const [tenantName, setTenantName] = useState("");
-  const [logo, setLogo] = useState<Attachment>();
+  const [logo, setLogo] = useState<Binary>();
   const [logoCleared, setLogoCleared] = useState(false);
   const [loadingBranding, setLoadingBranding] = useState(true);
   const [logoFile, setLogoFile] = useState<File>();
@@ -309,11 +309,16 @@ function TenantBranding({ isOwner }: Readonly<{ isOwner: boolean }>) {
 
         if (logoFile) {
           input.logo = {
+            resourceType: "Binary",
             contentType: "image/png" as code,
             data: (await readFileAsBase64(logoFile)) as base64Binary,
           };
         } else if (!logoCleared && logo?.contentType && logo?.data) {
-          input.logo = { contentType: logo.contentType, data: logo.data };
+          input.logo = {
+            resourceType: "Binary",
+            contentType: logo.contentType,
+            data: logo.data,
+          };
         }
 
         return input;

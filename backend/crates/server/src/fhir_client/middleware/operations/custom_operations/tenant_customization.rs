@@ -1,12 +1,16 @@
-use crate::fhir_client::middleware::{Backend, operations::ServerOperationContext};
+use crate::fhir_client::{
+    middleware::{Backend, operations::ServerOperationContext},
+    version_agnostic_to_resource,
+};
 use base64::{
     Engine as _,
     engine::general_purpose::{self, STANDARD},
 };
 use haste_fhir_client::request::InvocationRequest;
 use haste_fhir_generated_ops::shared::{HasteHealthTenantBranding, HasteHealthTenantCustomization};
+use haste_fhir_model::shared::generated::resources::Binary;
 use haste_fhir_model::terminology::IssueType;
-use haste_fhir_model::types::FHIRString;
+use haste_fhir_model::types::{FHIRBase64Binary, FHIRCode, FHIRString};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_ops::OperationExecutor;
 use haste_jwt::{ProjectId, TenantId, UserRole};
@@ -35,7 +39,7 @@ fn process_png_logo(decoded: &[u8]) -> Result<Vec<u8>, OperationOutcomeError> {
 
     let decoded_image = reader.decode().map_err(|_| {
         invalid(format!(
-            "Logo attachment must be a valid PNG image of at most {MAX_LOGO_DIMENSION}x{MAX_LOGO_DIMENSION} pixels."
+            "Logo must be a valid PNG image of at most {MAX_LOGO_DIMENSION}x{MAX_LOGO_DIMENSION} pixels."
         ))
     })?;
 
@@ -105,25 +109,29 @@ pub fn tenant_customization_op<B: Backend>() -> OperationExecutor<
 
                     match input.logo {
                         Some(logo) => {
-                            let logo = logo
-                                .as_attachment()
-                                .ok_or_else(|| invalid("Logo must be an Attachment."))?;
-                            let encoded = logo.data().ok_or_else(|| {
-                                invalid("Logo attachment must include base64-encoded data.")
-                            })?;
+                            // The input is read as a Binary, so only that is here.
+                            let logo = Binary::try_from(logo)
+                                .map_err(|_| invalid("Logo must be a Binary."))?;
+                            let encoded = logo
+                                .data
+                                .as_ref()
+                                .and_then(|data| data.value.as_deref())
+                                .ok_or_else(|| invalid("Logo must include base64-encoded data."))?;
 
-                            logo.content_type()
+                            logo.contentType
+                                .value
+                                .as_deref()
                                 .filter(|c| c.eq_ignore_ascii_case("image/png"))
                                 .ok_or_else(|| {
                                     invalid(
-                                        "Logo attachment must be a PNG image (content type \
+                                        "Logo must be a PNG image (content type \
                                          image/png).",
                                     )
                                 })?;
 
-                            let decoded = STANDARD.decode(encoded.as_bytes()).map_err(|_| {
-                                invalid("Logo attachment data is not valid base64.")
-                            })?;
+                            let decoded = STANDARD
+                                .decode(encoded.as_bytes())
+                                .map_err(|_| invalid("Logo data is not valid base64."))?;
 
                             current.logo_data = Some(process_png_logo(&decoded)?);
                             current.logo_content_type = Some("image/png".to_string());
@@ -180,27 +188,25 @@ pub fn tenant_branding_op<B: Backend>() -> OperationExecutor<
                         ..Default::default()
                     });
 
-                    let release = context.ctx.fhir_version.release();
                     let logo = current
                         .logo_content_type
                         .map(|content_type| {
-                            release
-                                .attachment(
-                                    content_type,
-                                    current
-                                        .logo_data
-                                        .as_ref()
-                                        .map(|d| general_purpose::STANDARD.encode(d)),
-                                )
-                                .ok_or_else(|| {
-                                    OperationOutcomeError::error(
-                                        IssueType::not_supported(),
-                                        format!(
-                                            "The server has no model of FHIR {}.",
-                                            release.name()
-                                        ),
-                                    )
-                                })
+                            version_agnostic_to_resource(
+                                context.ctx.fhir_version.release(),
+                                Binary {
+                                    contentType: Box::new(FHIRCode {
+                                        value: Some(content_type),
+                                        ..Default::default()
+                                    }),
+                                    data: current.logo_data.as_ref().map(|data| {
+                                        Box::new(FHIRBase64Binary {
+                                            value: Some(general_purpose::STANDARD.encode(data)),
+                                            ..Default::default()
+                                        })
+                                    }),
+                                    ..Default::default()
+                                },
+                            )
                         })
                         .transpose()?;
 
