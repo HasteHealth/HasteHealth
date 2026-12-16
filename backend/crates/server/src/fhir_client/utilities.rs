@@ -15,7 +15,7 @@ use haste_fhir_operation_error::OperationOutcomeError;
 /// # Errors
 ///
 /// Not supported if the server has no model of `release`.
-pub fn version_agnostic_resource<T: VersionAgnosticResource>(
+pub fn version_agnostic_to_resource<T: VersionAgnosticResource>(
     release: FHIRRelease,
     resource: T,
 ) -> Result<Resource, OperationOutcomeError> {
