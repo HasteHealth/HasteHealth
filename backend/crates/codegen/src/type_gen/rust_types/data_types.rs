@@ -18,6 +18,8 @@ use indexmap::IndexMap;
 use proc_macro2::{Ident, TokenStream};
 use quote::{format_ident, quote};
 
+mod parameters;
+
 /// One generated type: a struct, or the enum of a choice element.
 pub(super) struct GeneratedType {
     pub(super) code: TokenStream,
@@ -68,11 +70,19 @@ impl<'a> Context<'a> {
     }
 
     /// The FHIR types a choice element's keys are read for. For the value of
-    /// the shared `Extension` that is every type of every generated release.
+    /// the shared `Extension`, and of the any-release `Parameters`' parameter,
+    /// that is every type of every generated release.
     fn choice_types(self, element: &'a ElementDefinition) -> Vec<&'a str> {
-        match self.extension_values(element) {
-            Some(shared) => shared.extension_value_types().collect(),
-            None => extract::field_types(element),
+        match self.target {
+            GenerationTarget::SharedAcrossReleases(shared)
+                if matches!(
+                    element.path.as_deref(),
+                    Some(EXTENSION_VALUE | parameters::PARAMETER_VALUE)
+                ) =>
+            {
+                shared.extension_value_types().collect()
+            }
+            _ => extract::field_types(element),
         }
     }
 
@@ -1345,6 +1355,7 @@ pub fn generate(
 
     type_code.extend(generated.types);
     type_code.extend(release_extension_values(definitions, level, ctx));
+    type_code.extend(parameters::values(definitions, level, ctx));
 
     if let GenerationTarget::SharedAcrossReleases(shared) = target {
         let mut resources = shared_resources(shared);
@@ -1357,6 +1368,7 @@ pub fn generate(
     }
 
     resource_code.extend(generated.resources);
+    resource_code.extend(parameters::conversions(definitions, level, ctx)?);
 
     // A release that shares types reads its `Resource` as itself: a shared
     // resource has no release of its own.
