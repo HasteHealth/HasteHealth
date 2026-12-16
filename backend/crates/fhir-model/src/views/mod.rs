@@ -11,7 +11,6 @@
 //! is kept, as a profile is compiled, it is a trait the release's resource
 //! implements, read in place.
 
-mod attachment;
 mod capability_statement;
 mod code_system;
 mod compartment_definition;
@@ -22,7 +21,6 @@ mod structure_definition;
 mod value_set;
 mod view_definition;
 
-pub use attachment::AttachmentView;
 pub use capability_statement::{CapabilityResourceView, CapabilityStatementView};
 pub use code_system::{CodeSystemConceptView, CodeSystemView};
 pub use compartment_definition::CompartmentDefinitionView;

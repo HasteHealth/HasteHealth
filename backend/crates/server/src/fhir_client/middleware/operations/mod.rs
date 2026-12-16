@@ -149,7 +149,7 @@ async fn find_custom_operation<B: Backend>(
 
 /// The `OperationDefinition` an invocation names, of the project's release: a
 /// built-in's, or the project's own.
-pub enum Definition {
+enum Definition {
     Builtin(&'static dyn OperationDefinitionView),
     Project(Box<dyn OperationDefinitionView>),
 }
@@ -170,7 +170,7 @@ impl Deref for Definition {
 pub async fn operation_definition<B: Backend>(
     ctx: &Arc<ServerCTX<B>>,
     request: &InvocationRequest,
-) -> Result<Definition, OperationOutcomeError> {
+) -> Result<impl Deref<Target = dyn OperationDefinitionView>, OperationOutcomeError> {
     let release = ctx.fhir_version.release();
     if let Some(builtin) = ctx
         .client
