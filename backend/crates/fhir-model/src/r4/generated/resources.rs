@@ -44990,6 +44990,322 @@ impl ViewDefinition {
         })
     }
 }
+impl From<ParametersParameterValueTypeChoice>
+    for crate::shared::generated::types::ExtensionValueTypeChoice
+{
+    #[inline]
+    fn from(value: ParametersParameterValueTypeChoice) -> Self {
+        match value {
+            ParametersParameterValueTypeChoice::Base64Binary(value) => Self::Base64Binary(value),
+            ParametersParameterValueTypeChoice::Boolean(value) => Self::Boolean(value),
+            ParametersParameterValueTypeChoice::Canonical(value) => Self::Canonical(value),
+            ParametersParameterValueTypeChoice::Code(value) => Self::Code(value),
+            ParametersParameterValueTypeChoice::Date(value) => Self::Date(value),
+            ParametersParameterValueTypeChoice::DateTime(value) => Self::DateTime(value),
+            ParametersParameterValueTypeChoice::Decimal(value) => Self::Decimal(value),
+            ParametersParameterValueTypeChoice::Id(value) => Self::Id(value),
+            ParametersParameterValueTypeChoice::Instant(value) => Self::Instant(value),
+            ParametersParameterValueTypeChoice::Integer(value) => Self::Integer(value),
+            ParametersParameterValueTypeChoice::Markdown(value) => Self::Markdown(value),
+            ParametersParameterValueTypeChoice::Oid(value) => Self::Oid(value),
+            ParametersParameterValueTypeChoice::PositiveInt(value) => Self::PositiveInt(value),
+            ParametersParameterValueTypeChoice::String(value) => Self::String(value),
+            ParametersParameterValueTypeChoice::Time(value) => Self::Time(value),
+            ParametersParameterValueTypeChoice::UnsignedInt(value) => Self::UnsignedInt(value),
+            ParametersParameterValueTypeChoice::Uri(value) => Self::Uri(value),
+            ParametersParameterValueTypeChoice::Url(value) => Self::Url(value),
+            ParametersParameterValueTypeChoice::Uuid(value) => Self::Uuid(value),
+            ParametersParameterValueTypeChoice::Address(value) => Self::Address(value),
+            ParametersParameterValueTypeChoice::Age(value) => Self::Age(value),
+            ParametersParameterValueTypeChoice::Annotation(value) => {
+                Self::R4(ExtensionValue::Annotation(value))
+            }
+            ParametersParameterValueTypeChoice::Attachment(value) => {
+                Self::R4(ExtensionValue::Attachment(value))
+            }
+            ParametersParameterValueTypeChoice::CodeableConcept(value) => {
+                Self::CodeableConcept(value)
+            }
+            ParametersParameterValueTypeChoice::Coding(value) => Self::Coding(value),
+            ParametersParameterValueTypeChoice::ContactPoint(value) => Self::ContactPoint(value),
+            ParametersParameterValueTypeChoice::Count(value) => Self::Count(value),
+            ParametersParameterValueTypeChoice::Distance(value) => Self::Distance(value),
+            ParametersParameterValueTypeChoice::Duration(value) => Self::Duration(value),
+            ParametersParameterValueTypeChoice::HumanName(value) => Self::HumanName(value),
+            ParametersParameterValueTypeChoice::Identifier(value) => Self::Identifier(value),
+            ParametersParameterValueTypeChoice::Money(value) => Self::Money(value),
+            ParametersParameterValueTypeChoice::Period(value) => Self::Period(value),
+            ParametersParameterValueTypeChoice::Quantity(value) => Self::Quantity(value),
+            ParametersParameterValueTypeChoice::Range(value) => Self::Range(value),
+            ParametersParameterValueTypeChoice::Ratio(value) => Self::Ratio(value),
+            ParametersParameterValueTypeChoice::Reference(value) => Self::Reference(value),
+            ParametersParameterValueTypeChoice::SampledData(value) => {
+                Self::R4(ExtensionValue::SampledData(value))
+            }
+            ParametersParameterValueTypeChoice::Signature(value) => {
+                Self::R4(ExtensionValue::Signature(value))
+            }
+            ParametersParameterValueTypeChoice::Timing(value) => Self::Timing(value),
+            ParametersParameterValueTypeChoice::ContactDetail(value) => Self::ContactDetail(value),
+            ParametersParameterValueTypeChoice::Contributor(value) => Self::Contributor(value),
+            ParametersParameterValueTypeChoice::DataRequirement(value) => {
+                Self::R4(ExtensionValue::DataRequirement(value))
+            }
+            ParametersParameterValueTypeChoice::Expression(value) => {
+                Self::R4(ExtensionValue::Expression(value))
+            }
+            ParametersParameterValueTypeChoice::ParameterDefinition(value) => {
+                Self::R4(ExtensionValue::ParameterDefinition(value))
+            }
+            ParametersParameterValueTypeChoice::RelatedArtifact(value) => {
+                Self::R4(ExtensionValue::RelatedArtifact(value))
+            }
+            ParametersParameterValueTypeChoice::TriggerDefinition(value) => {
+                Self::R4(ExtensionValue::TriggerDefinition(value))
+            }
+            ParametersParameterValueTypeChoice::UsageContext(value) => Self::UsageContext(value),
+            ParametersParameterValueTypeChoice::Dosage(value) => {
+                Self::R4(ExtensionValue::Dosage(value))
+            }
+            ParametersParameterValueTypeChoice::Meta(value) => Self::Meta(value),
+        }
+    }
+}
+impl ParametersParameterValueTypeChoice {
+    #[doc = r" `value` as this release's, or `None` if it is of another"]
+    #[doc = r" release or of a type a parameter of this release cannot be."]
+    #[must_use]
+    pub fn of_any_release(
+        value: crate::shared::generated::types::ExtensionValueTypeChoice,
+    ) -> Option<Self> {
+        match value {
+            crate::shared::generated::types::ExtensionValueTypeChoice::Base64Binary(value) => {
+                Some(Self::Base64Binary(value))
+            }
+            crate::shared::generated::types::ExtensionValueTypeChoice::Boolean(value) => {
+                Some(Self::Boolean(value))
+            }
+            crate::shared::generated::types::ExtensionValueTypeChoice::Canonical(value) => {
+                Some(Self::Canonical(value))
+            }
+            crate::shared::generated::types::ExtensionValueTypeChoice::Code(value) => {
+                Some(Self::Code(value))
+            }
+            crate::shared::generated::types::ExtensionValueTypeChoice::Date(value) => {
+                Some(Self::Date(value))
+            }
+            crate::shared::generated::types::ExtensionValueTypeChoice::DateTime(value) => {
+                Some(Self::DateTime(value))
+            }
+            crate::shared::generated::types::ExtensionValueTypeChoice::Decimal(value) => {
+                Some(Self::Decimal(value))
+            }
+            crate::shared::generated::types::ExtensionValueTypeChoice::Id(value) => {
+                Some(Self::Id(value))
+            }
+            crate::shared::generated::types::ExtensionValueTypeChoice::Instant(value) => {
+                Some(Self::Instant(value))
+            }
+            crate::shared::generated::types::ExtensionValueTypeChoice::Integer(value) => {
+                Some(Self::Integer(value))
+            }
+            crate::shared::generated::types::ExtensionValueTypeChoice::Markdown(value) => {
+                Some(Self::Markdown(value))
+            }
+            crate::shared::generated::types::ExtensionValueTypeChoice::Oid(value) => {
+                Some(Self::Oid(value))
+            }
+            crate::shared::generated::types::ExtensionValueTypeChoice::PositiveInt(value) => {
+                Some(Self::PositiveInt(value))
+            }
+            crate::shared::generated::types::ExtensionValueTypeChoice::String(value) => {
+                Some(Self::String(value))
+            }
+            crate::shared::generated::types::ExtensionValueTypeChoice::Time(value) => {
+                Some(Self::Time(value))
+            }
+            crate::shared::generated::types::ExtensionValueTypeChoice::UnsignedInt(value) => {
+                Some(Self::UnsignedInt(value))
+            }
+            crate::shared::generated::types::ExtensionValueTypeChoice::Uri(value) => {
+                Some(Self::Uri(value))
+            }
+            crate::shared::generated::types::ExtensionValueTypeChoice::Url(value) => {
+                Some(Self::Url(value))
+            }
+            crate::shared::generated::types::ExtensionValueTypeChoice::Uuid(value) => {
+                Some(Self::Uuid(value))
+            }
+            crate::shared::generated::types::ExtensionValueTypeChoice::Address(value) => {
+                Some(Self::Address(value))
+            }
+            crate::shared::generated::types::ExtensionValueTypeChoice::Age(value) => {
+                Some(Self::Age(value))
+            }
+            crate::shared::generated::types::ExtensionValueTypeChoice::CodeableConcept(value) => {
+                Some(Self::CodeableConcept(value))
+            }
+            crate::shared::generated::types::ExtensionValueTypeChoice::Coding(value) => {
+                Some(Self::Coding(value))
+            }
+            crate::shared::generated::types::ExtensionValueTypeChoice::ContactPoint(value) => {
+                Some(Self::ContactPoint(value))
+            }
+            crate::shared::generated::types::ExtensionValueTypeChoice::Count(value) => {
+                Some(Self::Count(value))
+            }
+            crate::shared::generated::types::ExtensionValueTypeChoice::Distance(value) => {
+                Some(Self::Distance(value))
+            }
+            crate::shared::generated::types::ExtensionValueTypeChoice::Duration(value) => {
+                Some(Self::Duration(value))
+            }
+            crate::shared::generated::types::ExtensionValueTypeChoice::HumanName(value) => {
+                Some(Self::HumanName(value))
+            }
+            crate::shared::generated::types::ExtensionValueTypeChoice::Identifier(value) => {
+                Some(Self::Identifier(value))
+            }
+            crate::shared::generated::types::ExtensionValueTypeChoice::Money(value) => {
+                Some(Self::Money(value))
+            }
+            crate::shared::generated::types::ExtensionValueTypeChoice::Period(value) => {
+                Some(Self::Period(value))
+            }
+            crate::shared::generated::types::ExtensionValueTypeChoice::Quantity(value) => {
+                Some(Self::Quantity(value))
+            }
+            crate::shared::generated::types::ExtensionValueTypeChoice::Range(value) => {
+                Some(Self::Range(value))
+            }
+            crate::shared::generated::types::ExtensionValueTypeChoice::Ratio(value) => {
+                Some(Self::Ratio(value))
+            }
+            crate::shared::generated::types::ExtensionValueTypeChoice::Reference(value) => {
+                Some(Self::Reference(value))
+            }
+            crate::shared::generated::types::ExtensionValueTypeChoice::Timing(value) => {
+                Some(Self::Timing(value))
+            }
+            crate::shared::generated::types::ExtensionValueTypeChoice::ContactDetail(value) => {
+                Some(Self::ContactDetail(value))
+            }
+            crate::shared::generated::types::ExtensionValueTypeChoice::Contributor(value) => {
+                Some(Self::Contributor(value))
+            }
+            crate::shared::generated::types::ExtensionValueTypeChoice::UsageContext(value) => {
+                Some(Self::UsageContext(value))
+            }
+            crate::shared::generated::types::ExtensionValueTypeChoice::Meta(value) => {
+                Some(Self::Meta(value))
+            }
+            crate::shared::generated::types::ExtensionValueTypeChoice::R4(value) => match value {
+                ExtensionValue::Annotation(value) => Some(Self::Annotation(value)),
+                ExtensionValue::Attachment(value) => Some(Self::Attachment(value)),
+                ExtensionValue::SampledData(value) => Some(Self::SampledData(value)),
+                ExtensionValue::Signature(value) => Some(Self::Signature(value)),
+                ExtensionValue::DataRequirement(value) => Some(Self::DataRequirement(value)),
+                ExtensionValue::Expression(value) => Some(Self::Expression(value)),
+                ExtensionValue::ParameterDefinition(value) => {
+                    Some(Self::ParameterDefinition(value))
+                }
+                ExtensionValue::RelatedArtifact(value) => Some(Self::RelatedArtifact(value)),
+                ExtensionValue::TriggerDefinition(value) => Some(Self::TriggerDefinition(value)),
+                ExtensionValue::Dosage(value) => Some(Self::Dosage(value)),
+            },
+        }
+    }
+}
+impl From<Parameters> for crate::shared::generated::types::Parameters {
+    #[doc = " r4's `Parameters`, its values and resources moved, not copied."]
+    fn from(parameters: Parameters) -> Self {
+        crate::shared::generated::types::Parameters {
+            id: parameters.id,
+            meta: parameters.meta,
+            implicitRules: parameters.implicitRules,
+            language: parameters.language,
+            parameter: parameters
+                .parameter
+                .map(|parameters| parameters.into_iter().map(Into::into).collect()),
+        }
+    }
+}
+impl From<ParametersParameter> for crate::shared::generated::types::ParametersParameter {
+    #[doc = " r4's parameter, its values and resources moved, not copied."]
+    fn from(parameter: ParametersParameter) -> Self {
+        crate::shared::generated::types::ParametersParameter {
+            id: parameter.id,
+            extension: parameter.extension,
+            modifierExtension: parameter.modifierExtension,
+            name: parameter.name,
+            value: parameter.value.map(Into::into),
+            resource: parameter
+                .resource
+                .map(|resource| Box::new(crate::Resource::R4(*resource))),
+            part: parameter
+                .part
+                .map(|parameters| parameters.into_iter().map(Into::into).collect()),
+        }
+    }
+}
+impl Parameters {
+    #[doc = r" `parameters` as this release's, their values and resources"]
+    #[doc = r" moved, not copied. `None` if a value or resource they hold is"]
+    #[doc = r" of another release."]
+    #[must_use]
+    pub fn of_any_release(parameters: crate::shared::generated::types::Parameters) -> Option<Self> {
+        Some(Parameters {
+            id: parameters.id,
+            meta: parameters.meta,
+            implicitRules: parameters.implicitRules,
+            language: parameters.language,
+            parameter: match parameters.parameter {
+                Some(parameters) => Some(
+                    parameters
+                        .into_iter()
+                        .map(ParametersParameter::of_any_release)
+                        .collect::<Option<Vec<_>>>()?,
+                ),
+                None => None,
+            },
+        })
+    }
+}
+impl ParametersParameter {
+    #[doc = r" `parameter` as this release's, its values and resources moved,"]
+    #[doc = r" not copied. `None` if a value or resource it holds is of"]
+    #[doc = r" another release."]
+    #[must_use]
+    pub fn of_any_release(
+        parameter: crate::shared::generated::types::ParametersParameter,
+    ) -> Option<Self> {
+        Some(ParametersParameter {
+            id: parameter.id,
+            extension: parameter.extension,
+            modifierExtension: parameter.modifierExtension,
+            name: parameter.name,
+            value: match parameter.value {
+                Some(value) => Some(ParametersParameterValueTypeChoice::of_any_release(value)?),
+                None => None,
+            },
+            resource: parameter.resource.map(|resource| {
+                Box::new({
+                    let crate::Resource::R4(resource) = *resource;
+                    resource
+                })
+            }),
+            part: match parameter.part {
+                Some(parameters) => Some(
+                    parameters
+                        .into_iter()
+                        .map(ParametersParameter::of_any_release)
+                        .collect::<Option<Vec<_>>>()?,
+                ),
+                None => None,
+            },
+        })
+    }
+}
 #[derive(Clone, Reflect, Debug, haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize)]
 #[fhir_serialize_type = "enum-variant"]
 pub enum Resource {
