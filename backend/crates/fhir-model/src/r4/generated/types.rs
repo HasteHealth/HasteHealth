@@ -2129,3 +2129,193 @@ impl Default for ExtensionValue {
         ExtensionValue::Annotation(Box::default())
     }
 }
+impl crate::ParameterValue for Annotation {
+    #[inline]
+    fn from_value(
+        value: crate::shared::generated::types::ExtensionValueTypeChoice,
+    ) -> Option<Self> {
+        match value {
+            crate::shared::generated::types::ExtensionValueTypeChoice::R4(
+                ExtensionValue::Annotation(value),
+            ) => Some(*value),
+            _ => None,
+        }
+    }
+    #[inline]
+    fn into_value(self) -> crate::shared::generated::types::ExtensionValueTypeChoice {
+        crate::shared::generated::types::ExtensionValueTypeChoice::R4(ExtensionValue::Annotation(
+            Box::new(self),
+        ))
+    }
+}
+impl crate::ParameterValue for Attachment {
+    #[inline]
+    fn from_value(
+        value: crate::shared::generated::types::ExtensionValueTypeChoice,
+    ) -> Option<Self> {
+        match value {
+            crate::shared::generated::types::ExtensionValueTypeChoice::R4(
+                ExtensionValue::Attachment(value),
+            ) => Some(*value),
+            _ => None,
+        }
+    }
+    #[inline]
+    fn into_value(self) -> crate::shared::generated::types::ExtensionValueTypeChoice {
+        crate::shared::generated::types::ExtensionValueTypeChoice::R4(ExtensionValue::Attachment(
+            Box::new(self),
+        ))
+    }
+}
+impl crate::ParameterValue for SampledData {
+    #[inline]
+    fn from_value(
+        value: crate::shared::generated::types::ExtensionValueTypeChoice,
+    ) -> Option<Self> {
+        match value {
+            crate::shared::generated::types::ExtensionValueTypeChoice::R4(
+                ExtensionValue::SampledData(value),
+            ) => Some(*value),
+            _ => None,
+        }
+    }
+    #[inline]
+    fn into_value(self) -> crate::shared::generated::types::ExtensionValueTypeChoice {
+        crate::shared::generated::types::ExtensionValueTypeChoice::R4(ExtensionValue::SampledData(
+            Box::new(self),
+        ))
+    }
+}
+impl crate::ParameterValue for Signature {
+    #[inline]
+    fn from_value(
+        value: crate::shared::generated::types::ExtensionValueTypeChoice,
+    ) -> Option<Self> {
+        match value {
+            crate::shared::generated::types::ExtensionValueTypeChoice::R4(
+                ExtensionValue::Signature(value),
+            ) => Some(*value),
+            _ => None,
+        }
+    }
+    #[inline]
+    fn into_value(self) -> crate::shared::generated::types::ExtensionValueTypeChoice {
+        crate::shared::generated::types::ExtensionValueTypeChoice::R4(ExtensionValue::Signature(
+            Box::new(self),
+        ))
+    }
+}
+impl crate::ParameterValue for DataRequirement {
+    #[inline]
+    fn from_value(
+        value: crate::shared::generated::types::ExtensionValueTypeChoice,
+    ) -> Option<Self> {
+        match value {
+            crate::shared::generated::types::ExtensionValueTypeChoice::R4(
+                ExtensionValue::DataRequirement(value),
+            ) => Some(*value),
+            _ => None,
+        }
+    }
+    #[inline]
+    fn into_value(self) -> crate::shared::generated::types::ExtensionValueTypeChoice {
+        crate::shared::generated::types::ExtensionValueTypeChoice::R4(
+            ExtensionValue::DataRequirement(Box::new(self)),
+        )
+    }
+}
+impl crate::ParameterValue for Expression {
+    #[inline]
+    fn from_value(
+        value: crate::shared::generated::types::ExtensionValueTypeChoice,
+    ) -> Option<Self> {
+        match value {
+            crate::shared::generated::types::ExtensionValueTypeChoice::R4(
+                ExtensionValue::Expression(value),
+            ) => Some(*value),
+            _ => None,
+        }
+    }
+    #[inline]
+    fn into_value(self) -> crate::shared::generated::types::ExtensionValueTypeChoice {
+        crate::shared::generated::types::ExtensionValueTypeChoice::R4(ExtensionValue::Expression(
+            Box::new(self),
+        ))
+    }
+}
+impl crate::ParameterValue for ParameterDefinition {
+    #[inline]
+    fn from_value(
+        value: crate::shared::generated::types::ExtensionValueTypeChoice,
+    ) -> Option<Self> {
+        match value {
+            crate::shared::generated::types::ExtensionValueTypeChoice::R4(
+                ExtensionValue::ParameterDefinition(value),
+            ) => Some(*value),
+            _ => None,
+        }
+    }
+    #[inline]
+    fn into_value(self) -> crate::shared::generated::types::ExtensionValueTypeChoice {
+        crate::shared::generated::types::ExtensionValueTypeChoice::R4(
+            ExtensionValue::ParameterDefinition(Box::new(self)),
+        )
+    }
+}
+impl crate::ParameterValue for RelatedArtifact {
+    #[inline]
+    fn from_value(
+        value: crate::shared::generated::types::ExtensionValueTypeChoice,
+    ) -> Option<Self> {
+        match value {
+            crate::shared::generated::types::ExtensionValueTypeChoice::R4(
+                ExtensionValue::RelatedArtifact(value),
+            ) => Some(*value),
+            _ => None,
+        }
+    }
+    #[inline]
+    fn into_value(self) -> crate::shared::generated::types::ExtensionValueTypeChoice {
+        crate::shared::generated::types::ExtensionValueTypeChoice::R4(
+            ExtensionValue::RelatedArtifact(Box::new(self)),
+        )
+    }
+}
+impl crate::ParameterValue for TriggerDefinition {
+    #[inline]
+    fn from_value(
+        value: crate::shared::generated::types::ExtensionValueTypeChoice,
+    ) -> Option<Self> {
+        match value {
+            crate::shared::generated::types::ExtensionValueTypeChoice::R4(
+                ExtensionValue::TriggerDefinition(value),
+            ) => Some(*value),
+            _ => None,
+        }
+    }
+    #[inline]
+    fn into_value(self) -> crate::shared::generated::types::ExtensionValueTypeChoice {
+        crate::shared::generated::types::ExtensionValueTypeChoice::R4(
+            ExtensionValue::TriggerDefinition(Box::new(self)),
+        )
+    }
+}
+impl crate::ParameterValue for Dosage {
+    #[inline]
+    fn from_value(
+        value: crate::shared::generated::types::ExtensionValueTypeChoice,
+    ) -> Option<Self> {
+        match value {
+            crate::shared::generated::types::ExtensionValueTypeChoice::R4(
+                ExtensionValue::Dosage(value),
+            ) => Some(*value),
+            _ => None,
+        }
+    }
+    #[inline]
+    fn into_value(self) -> crate::shared::generated::types::ExtensionValueTypeChoice {
+        crate::shared::generated::types::ExtensionValueTypeChoice::R4(ExtensionValue::Dosage(
+            Box::new(self),
+        ))
+    }
+}
