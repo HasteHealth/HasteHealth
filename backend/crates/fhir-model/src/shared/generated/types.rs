@@ -1869,3 +1869,1122 @@ pub struct UsageContext {
     #[doc = "is defined by the code."]
     pub value: UsageContextValueTypeChoice,
 }
+impl crate::ParameterValue for FHIRBase64Binary {
+    #[inline]
+    fn from_value(
+        value: crate::shared::generated::types::ExtensionValueTypeChoice,
+    ) -> Option<Self> {
+        match value {
+            crate::shared::generated::types::ExtensionValueTypeChoice::Base64Binary(value) => {
+                Some(*value)
+            }
+            _ => None,
+        }
+    }
+    #[inline]
+    fn into_value(self) -> crate::shared::generated::types::ExtensionValueTypeChoice {
+        crate::shared::generated::types::ExtensionValueTypeChoice::Base64Binary(Box::new(self))
+    }
+}
+impl crate::ParameterValue for FHIRBoolean {
+    #[inline]
+    fn from_value(
+        value: crate::shared::generated::types::ExtensionValueTypeChoice,
+    ) -> Option<Self> {
+        match value {
+            crate::shared::generated::types::ExtensionValueTypeChoice::Boolean(value) => {
+                Some(*value)
+            }
+            _ => None,
+        }
+    }
+    #[inline]
+    fn into_value(self) -> crate::shared::generated::types::ExtensionValueTypeChoice {
+        crate::shared::generated::types::ExtensionValueTypeChoice::Boolean(Box::new(self))
+    }
+}
+impl crate::ParameterValue for FHIRCanonical {
+    #[inline]
+    fn from_value(
+        value: crate::shared::generated::types::ExtensionValueTypeChoice,
+    ) -> Option<Self> {
+        match value {
+            crate::shared::generated::types::ExtensionValueTypeChoice::Canonical(value) => {
+                Some(*value)
+            }
+            _ => None,
+        }
+    }
+    #[inline]
+    fn into_value(self) -> crate::shared::generated::types::ExtensionValueTypeChoice {
+        crate::shared::generated::types::ExtensionValueTypeChoice::Canonical(Box::new(self))
+    }
+}
+impl crate::ParameterValue for FHIRCode {
+    #[inline]
+    fn from_value(
+        value: crate::shared::generated::types::ExtensionValueTypeChoice,
+    ) -> Option<Self> {
+        match value {
+            crate::shared::generated::types::ExtensionValueTypeChoice::Code(value) => Some(*value),
+            _ => None,
+        }
+    }
+    #[inline]
+    fn into_value(self) -> crate::shared::generated::types::ExtensionValueTypeChoice {
+        crate::shared::generated::types::ExtensionValueTypeChoice::Code(Box::new(self))
+    }
+}
+impl crate::ParameterValue for FHIRDate {
+    #[inline]
+    fn from_value(
+        value: crate::shared::generated::types::ExtensionValueTypeChoice,
+    ) -> Option<Self> {
+        match value {
+            crate::shared::generated::types::ExtensionValueTypeChoice::Date(value) => Some(*value),
+            _ => None,
+        }
+    }
+    #[inline]
+    fn into_value(self) -> crate::shared::generated::types::ExtensionValueTypeChoice {
+        crate::shared::generated::types::ExtensionValueTypeChoice::Date(Box::new(self))
+    }
+}
+impl crate::ParameterValue for FHIRDateTime {
+    #[inline]
+    fn from_value(
+        value: crate::shared::generated::types::ExtensionValueTypeChoice,
+    ) -> Option<Self> {
+        match value {
+            crate::shared::generated::types::ExtensionValueTypeChoice::DateTime(value) => {
+                Some(*value)
+            }
+            _ => None,
+        }
+    }
+    #[inline]
+    fn into_value(self) -> crate::shared::generated::types::ExtensionValueTypeChoice {
+        crate::shared::generated::types::ExtensionValueTypeChoice::DateTime(Box::new(self))
+    }
+}
+impl crate::ParameterValue for FHIRDecimal {
+    #[inline]
+    fn from_value(
+        value: crate::shared::generated::types::ExtensionValueTypeChoice,
+    ) -> Option<Self> {
+        match value {
+            crate::shared::generated::types::ExtensionValueTypeChoice::Decimal(value) => {
+                Some(*value)
+            }
+            _ => None,
+        }
+    }
+    #[inline]
+    fn into_value(self) -> crate::shared::generated::types::ExtensionValueTypeChoice {
+        crate::shared::generated::types::ExtensionValueTypeChoice::Decimal(Box::new(self))
+    }
+}
+impl crate::ParameterValue for FHIRId {
+    #[inline]
+    fn from_value(
+        value: crate::shared::generated::types::ExtensionValueTypeChoice,
+    ) -> Option<Self> {
+        match value {
+            crate::shared::generated::types::ExtensionValueTypeChoice::Id(value) => Some(*value),
+            _ => None,
+        }
+    }
+    #[inline]
+    fn into_value(self) -> crate::shared::generated::types::ExtensionValueTypeChoice {
+        crate::shared::generated::types::ExtensionValueTypeChoice::Id(Box::new(self))
+    }
+}
+impl crate::ParameterValue for FHIRInstant {
+    #[inline]
+    fn from_value(
+        value: crate::shared::generated::types::ExtensionValueTypeChoice,
+    ) -> Option<Self> {
+        match value {
+            crate::shared::generated::types::ExtensionValueTypeChoice::Instant(value) => {
+                Some(*value)
+            }
+            _ => None,
+        }
+    }
+    #[inline]
+    fn into_value(self) -> crate::shared::generated::types::ExtensionValueTypeChoice {
+        crate::shared::generated::types::ExtensionValueTypeChoice::Instant(Box::new(self))
+    }
+}
+impl crate::ParameterValue for FHIRInteger {
+    #[inline]
+    fn from_value(
+        value: crate::shared::generated::types::ExtensionValueTypeChoice,
+    ) -> Option<Self> {
+        match value {
+            crate::shared::generated::types::ExtensionValueTypeChoice::Integer(value) => {
+                Some(*value)
+            }
+            _ => None,
+        }
+    }
+    #[inline]
+    fn into_value(self) -> crate::shared::generated::types::ExtensionValueTypeChoice {
+        crate::shared::generated::types::ExtensionValueTypeChoice::Integer(Box::new(self))
+    }
+}
+impl crate::ParameterValue for FHIRMarkdown {
+    #[inline]
+    fn from_value(
+        value: crate::shared::generated::types::ExtensionValueTypeChoice,
+    ) -> Option<Self> {
+        match value {
+            crate::shared::generated::types::ExtensionValueTypeChoice::Markdown(value) => {
+                Some(*value)
+            }
+            _ => None,
+        }
+    }
+    #[inline]
+    fn into_value(self) -> crate::shared::generated::types::ExtensionValueTypeChoice {
+        crate::shared::generated::types::ExtensionValueTypeChoice::Markdown(Box::new(self))
+    }
+}
+impl crate::ParameterValue for FHIROid {
+    #[inline]
+    fn from_value(
+        value: crate::shared::generated::types::ExtensionValueTypeChoice,
+    ) -> Option<Self> {
+        match value {
+            crate::shared::generated::types::ExtensionValueTypeChoice::Oid(value) => Some(*value),
+            _ => None,
+        }
+    }
+    #[inline]
+    fn into_value(self) -> crate::shared::generated::types::ExtensionValueTypeChoice {
+        crate::shared::generated::types::ExtensionValueTypeChoice::Oid(Box::new(self))
+    }
+}
+impl crate::ParameterValue for FHIRPositiveInt {
+    #[inline]
+    fn from_value(
+        value: crate::shared::generated::types::ExtensionValueTypeChoice,
+    ) -> Option<Self> {
+        match value {
+            crate::shared::generated::types::ExtensionValueTypeChoice::PositiveInt(value) => {
+                Some(*value)
+            }
+            _ => None,
+        }
+    }
+    #[inline]
+    fn into_value(self) -> crate::shared::generated::types::ExtensionValueTypeChoice {
+        crate::shared::generated::types::ExtensionValueTypeChoice::PositiveInt(Box::new(self))
+    }
+}
+impl crate::ParameterValue for FHIRString {
+    #[inline]
+    fn from_value(
+        value: crate::shared::generated::types::ExtensionValueTypeChoice,
+    ) -> Option<Self> {
+        match value {
+            crate::shared::generated::types::ExtensionValueTypeChoice::String(value) => {
+                Some(*value)
+            }
+            _ => None,
+        }
+    }
+    #[inline]
+    fn into_value(self) -> crate::shared::generated::types::ExtensionValueTypeChoice {
+        crate::shared::generated::types::ExtensionValueTypeChoice::String(Box::new(self))
+    }
+}
+impl crate::ParameterValue for FHIRTime {
+    #[inline]
+    fn from_value(
+        value: crate::shared::generated::types::ExtensionValueTypeChoice,
+    ) -> Option<Self> {
+        match value {
+            crate::shared::generated::types::ExtensionValueTypeChoice::Time(value) => Some(*value),
+            _ => None,
+        }
+    }
+    #[inline]
+    fn into_value(self) -> crate::shared::generated::types::ExtensionValueTypeChoice {
+        crate::shared::generated::types::ExtensionValueTypeChoice::Time(Box::new(self))
+    }
+}
+impl crate::ParameterValue for FHIRUnsignedInt {
+    #[inline]
+    fn from_value(
+        value: crate::shared::generated::types::ExtensionValueTypeChoice,
+    ) -> Option<Self> {
+        match value {
+            crate::shared::generated::types::ExtensionValueTypeChoice::UnsignedInt(value) => {
+                Some(*value)
+            }
+            _ => None,
+        }
+    }
+    #[inline]
+    fn into_value(self) -> crate::shared::generated::types::ExtensionValueTypeChoice {
+        crate::shared::generated::types::ExtensionValueTypeChoice::UnsignedInt(Box::new(self))
+    }
+}
+impl crate::ParameterValue for FHIRUri {
+    #[inline]
+    fn from_value(
+        value: crate::shared::generated::types::ExtensionValueTypeChoice,
+    ) -> Option<Self> {
+        match value {
+            crate::shared::generated::types::ExtensionValueTypeChoice::Uri(value) => Some(*value),
+            _ => None,
+        }
+    }
+    #[inline]
+    fn into_value(self) -> crate::shared::generated::types::ExtensionValueTypeChoice {
+        crate::shared::generated::types::ExtensionValueTypeChoice::Uri(Box::new(self))
+    }
+}
+impl crate::ParameterValue for FHIRUrl {
+    #[inline]
+    fn from_value(
+        value: crate::shared::generated::types::ExtensionValueTypeChoice,
+    ) -> Option<Self> {
+        match value {
+            crate::shared::generated::types::ExtensionValueTypeChoice::Url(value) => Some(*value),
+            _ => None,
+        }
+    }
+    #[inline]
+    fn into_value(self) -> crate::shared::generated::types::ExtensionValueTypeChoice {
+        crate::shared::generated::types::ExtensionValueTypeChoice::Url(Box::new(self))
+    }
+}
+impl crate::ParameterValue for FHIRUuid {
+    #[inline]
+    fn from_value(
+        value: crate::shared::generated::types::ExtensionValueTypeChoice,
+    ) -> Option<Self> {
+        match value {
+            crate::shared::generated::types::ExtensionValueTypeChoice::Uuid(value) => Some(*value),
+            _ => None,
+        }
+    }
+    #[inline]
+    fn into_value(self) -> crate::shared::generated::types::ExtensionValueTypeChoice {
+        crate::shared::generated::types::ExtensionValueTypeChoice::Uuid(Box::new(self))
+    }
+}
+impl crate::ParameterValue for Address {
+    #[inline]
+    fn from_value(
+        value: crate::shared::generated::types::ExtensionValueTypeChoice,
+    ) -> Option<Self> {
+        match value {
+            crate::shared::generated::types::ExtensionValueTypeChoice::Address(value) => {
+                Some(*value)
+            }
+            _ => None,
+        }
+    }
+    #[inline]
+    fn into_value(self) -> crate::shared::generated::types::ExtensionValueTypeChoice {
+        crate::shared::generated::types::ExtensionValueTypeChoice::Address(Box::new(self))
+    }
+}
+impl crate::ParameterValue for Age {
+    #[inline]
+    fn from_value(
+        value: crate::shared::generated::types::ExtensionValueTypeChoice,
+    ) -> Option<Self> {
+        match value {
+            crate::shared::generated::types::ExtensionValueTypeChoice::Age(value) => Some(*value),
+            _ => None,
+        }
+    }
+    #[inline]
+    fn into_value(self) -> crate::shared::generated::types::ExtensionValueTypeChoice {
+        crate::shared::generated::types::ExtensionValueTypeChoice::Age(Box::new(self))
+    }
+}
+impl crate::ParameterValue for CodeableConcept {
+    #[inline]
+    fn from_value(
+        value: crate::shared::generated::types::ExtensionValueTypeChoice,
+    ) -> Option<Self> {
+        match value {
+            crate::shared::generated::types::ExtensionValueTypeChoice::CodeableConcept(value) => {
+                Some(*value)
+            }
+            _ => None,
+        }
+    }
+    #[inline]
+    fn into_value(self) -> crate::shared::generated::types::ExtensionValueTypeChoice {
+        crate::shared::generated::types::ExtensionValueTypeChoice::CodeableConcept(Box::new(self))
+    }
+}
+impl crate::ParameterValue for Coding {
+    #[inline]
+    fn from_value(
+        value: crate::shared::generated::types::ExtensionValueTypeChoice,
+    ) -> Option<Self> {
+        match value {
+            crate::shared::generated::types::ExtensionValueTypeChoice::Coding(value) => {
+                Some(*value)
+            }
+            _ => None,
+        }
+    }
+    #[inline]
+    fn into_value(self) -> crate::shared::generated::types::ExtensionValueTypeChoice {
+        crate::shared::generated::types::ExtensionValueTypeChoice::Coding(Box::new(self))
+    }
+}
+impl crate::ParameterValue for ContactPoint {
+    #[inline]
+    fn from_value(
+        value: crate::shared::generated::types::ExtensionValueTypeChoice,
+    ) -> Option<Self> {
+        match value {
+            crate::shared::generated::types::ExtensionValueTypeChoice::ContactPoint(value) => {
+                Some(*value)
+            }
+            _ => None,
+        }
+    }
+    #[inline]
+    fn into_value(self) -> crate::shared::generated::types::ExtensionValueTypeChoice {
+        crate::shared::generated::types::ExtensionValueTypeChoice::ContactPoint(Box::new(self))
+    }
+}
+impl crate::ParameterValue for Count {
+    #[inline]
+    fn from_value(
+        value: crate::shared::generated::types::ExtensionValueTypeChoice,
+    ) -> Option<Self> {
+        match value {
+            crate::shared::generated::types::ExtensionValueTypeChoice::Count(value) => Some(*value),
+            _ => None,
+        }
+    }
+    #[inline]
+    fn into_value(self) -> crate::shared::generated::types::ExtensionValueTypeChoice {
+        crate::shared::generated::types::ExtensionValueTypeChoice::Count(Box::new(self))
+    }
+}
+impl crate::ParameterValue for Distance {
+    #[inline]
+    fn from_value(
+        value: crate::shared::generated::types::ExtensionValueTypeChoice,
+    ) -> Option<Self> {
+        match value {
+            crate::shared::generated::types::ExtensionValueTypeChoice::Distance(value) => {
+                Some(*value)
+            }
+            _ => None,
+        }
+    }
+    #[inline]
+    fn into_value(self) -> crate::shared::generated::types::ExtensionValueTypeChoice {
+        crate::shared::generated::types::ExtensionValueTypeChoice::Distance(Box::new(self))
+    }
+}
+impl crate::ParameterValue for Duration {
+    #[inline]
+    fn from_value(
+        value: crate::shared::generated::types::ExtensionValueTypeChoice,
+    ) -> Option<Self> {
+        match value {
+            crate::shared::generated::types::ExtensionValueTypeChoice::Duration(value) => {
+                Some(*value)
+            }
+            _ => None,
+        }
+    }
+    #[inline]
+    fn into_value(self) -> crate::shared::generated::types::ExtensionValueTypeChoice {
+        crate::shared::generated::types::ExtensionValueTypeChoice::Duration(Box::new(self))
+    }
+}
+impl crate::ParameterValue for HumanName {
+    #[inline]
+    fn from_value(
+        value: crate::shared::generated::types::ExtensionValueTypeChoice,
+    ) -> Option<Self> {
+        match value {
+            crate::shared::generated::types::ExtensionValueTypeChoice::HumanName(value) => {
+                Some(*value)
+            }
+            _ => None,
+        }
+    }
+    #[inline]
+    fn into_value(self) -> crate::shared::generated::types::ExtensionValueTypeChoice {
+        crate::shared::generated::types::ExtensionValueTypeChoice::HumanName(Box::new(self))
+    }
+}
+impl crate::ParameterValue for Identifier {
+    #[inline]
+    fn from_value(
+        value: crate::shared::generated::types::ExtensionValueTypeChoice,
+    ) -> Option<Self> {
+        match value {
+            crate::shared::generated::types::ExtensionValueTypeChoice::Identifier(value) => {
+                Some(*value)
+            }
+            _ => None,
+        }
+    }
+    #[inline]
+    fn into_value(self) -> crate::shared::generated::types::ExtensionValueTypeChoice {
+        crate::shared::generated::types::ExtensionValueTypeChoice::Identifier(Box::new(self))
+    }
+}
+impl crate::ParameterValue for Money {
+    #[inline]
+    fn from_value(
+        value: crate::shared::generated::types::ExtensionValueTypeChoice,
+    ) -> Option<Self> {
+        match value {
+            crate::shared::generated::types::ExtensionValueTypeChoice::Money(value) => Some(*value),
+            _ => None,
+        }
+    }
+    #[inline]
+    fn into_value(self) -> crate::shared::generated::types::ExtensionValueTypeChoice {
+        crate::shared::generated::types::ExtensionValueTypeChoice::Money(Box::new(self))
+    }
+}
+impl crate::ParameterValue for Period {
+    #[inline]
+    fn from_value(
+        value: crate::shared::generated::types::ExtensionValueTypeChoice,
+    ) -> Option<Self> {
+        match value {
+            crate::shared::generated::types::ExtensionValueTypeChoice::Period(value) => {
+                Some(*value)
+            }
+            _ => None,
+        }
+    }
+    #[inline]
+    fn into_value(self) -> crate::shared::generated::types::ExtensionValueTypeChoice {
+        crate::shared::generated::types::ExtensionValueTypeChoice::Period(Box::new(self))
+    }
+}
+impl crate::ParameterValue for Quantity {
+    #[inline]
+    fn from_value(
+        value: crate::shared::generated::types::ExtensionValueTypeChoice,
+    ) -> Option<Self> {
+        match value {
+            crate::shared::generated::types::ExtensionValueTypeChoice::Quantity(value) => {
+                Some(*value)
+            }
+            _ => None,
+        }
+    }
+    #[inline]
+    fn into_value(self) -> crate::shared::generated::types::ExtensionValueTypeChoice {
+        crate::shared::generated::types::ExtensionValueTypeChoice::Quantity(Box::new(self))
+    }
+}
+impl crate::ParameterValue for Range {
+    #[inline]
+    fn from_value(
+        value: crate::shared::generated::types::ExtensionValueTypeChoice,
+    ) -> Option<Self> {
+        match value {
+            crate::shared::generated::types::ExtensionValueTypeChoice::Range(value) => Some(*value),
+            _ => None,
+        }
+    }
+    #[inline]
+    fn into_value(self) -> crate::shared::generated::types::ExtensionValueTypeChoice {
+        crate::shared::generated::types::ExtensionValueTypeChoice::Range(Box::new(self))
+    }
+}
+impl crate::ParameterValue for Ratio {
+    #[inline]
+    fn from_value(
+        value: crate::shared::generated::types::ExtensionValueTypeChoice,
+    ) -> Option<Self> {
+        match value {
+            crate::shared::generated::types::ExtensionValueTypeChoice::Ratio(value) => Some(*value),
+            _ => None,
+        }
+    }
+    #[inline]
+    fn into_value(self) -> crate::shared::generated::types::ExtensionValueTypeChoice {
+        crate::shared::generated::types::ExtensionValueTypeChoice::Ratio(Box::new(self))
+    }
+}
+impl crate::ParameterValue for Reference {
+    #[inline]
+    fn from_value(
+        value: crate::shared::generated::types::ExtensionValueTypeChoice,
+    ) -> Option<Self> {
+        match value {
+            crate::shared::generated::types::ExtensionValueTypeChoice::Reference(value) => {
+                Some(*value)
+            }
+            _ => None,
+        }
+    }
+    #[inline]
+    fn into_value(self) -> crate::shared::generated::types::ExtensionValueTypeChoice {
+        crate::shared::generated::types::ExtensionValueTypeChoice::Reference(Box::new(self))
+    }
+}
+impl crate::ParameterValue for Timing {
+    #[inline]
+    fn from_value(
+        value: crate::shared::generated::types::ExtensionValueTypeChoice,
+    ) -> Option<Self> {
+        match value {
+            crate::shared::generated::types::ExtensionValueTypeChoice::Timing(value) => {
+                Some(*value)
+            }
+            _ => None,
+        }
+    }
+    #[inline]
+    fn into_value(self) -> crate::shared::generated::types::ExtensionValueTypeChoice {
+        crate::shared::generated::types::ExtensionValueTypeChoice::Timing(Box::new(self))
+    }
+}
+impl crate::ParameterValue for ContactDetail {
+    #[inline]
+    fn from_value(
+        value: crate::shared::generated::types::ExtensionValueTypeChoice,
+    ) -> Option<Self> {
+        match value {
+            crate::shared::generated::types::ExtensionValueTypeChoice::ContactDetail(value) => {
+                Some(*value)
+            }
+            _ => None,
+        }
+    }
+    #[inline]
+    fn into_value(self) -> crate::shared::generated::types::ExtensionValueTypeChoice {
+        crate::shared::generated::types::ExtensionValueTypeChoice::ContactDetail(Box::new(self))
+    }
+}
+impl crate::ParameterValue for Contributor {
+    #[inline]
+    fn from_value(
+        value: crate::shared::generated::types::ExtensionValueTypeChoice,
+    ) -> Option<Self> {
+        match value {
+            crate::shared::generated::types::ExtensionValueTypeChoice::Contributor(value) => {
+                Some(*value)
+            }
+            _ => None,
+        }
+    }
+    #[inline]
+    fn into_value(self) -> crate::shared::generated::types::ExtensionValueTypeChoice {
+        crate::shared::generated::types::ExtensionValueTypeChoice::Contributor(Box::new(self))
+    }
+}
+impl crate::ParameterValue for UsageContext {
+    #[inline]
+    fn from_value(
+        value: crate::shared::generated::types::ExtensionValueTypeChoice,
+    ) -> Option<Self> {
+        match value {
+            crate::shared::generated::types::ExtensionValueTypeChoice::UsageContext(value) => {
+                Some(*value)
+            }
+            _ => None,
+        }
+    }
+    #[inline]
+    fn into_value(self) -> crate::shared::generated::types::ExtensionValueTypeChoice {
+        crate::shared::generated::types::ExtensionValueTypeChoice::UsageContext(Box::new(self))
+    }
+}
+impl crate::ParameterValue for Meta {
+    #[inline]
+    fn from_value(
+        value: crate::shared::generated::types::ExtensionValueTypeChoice,
+    ) -> Option<Self> {
+        match value {
+            crate::shared::generated::types::ExtensionValueTypeChoice::Meta(value) => Some(*value),
+            _ => None,
+        }
+    }
+    #[inline]
+    fn into_value(self) -> crate::shared::generated::types::ExtensionValueTypeChoice {
+        crate::shared::generated::types::ExtensionValueTypeChoice::Meta(Box::new(self))
+    }
+}
+impl crate::shared::generated::FHIRRelease {
+    #[doc = r" The value `json` holds, read as this release's type named"]
+    #[doc = r" `type_name` (`dateTime`, `HumanName`, `Dosage`), as a value of"]
+    #[doc = r" the open type. `None` if `type_name` is not a type `value[x]`"]
+    #[doc = r" allows in this release that the model has."]
+    #[doc = r""]
+    #[doc = r" # Errors"]
+    #[doc = r""]
+    #[doc = r" Why `json` is not a value of the type."]
+    #[allow(clippy::too_many_lines)]
+    #[must_use]
+    pub fn parse_value(
+        self,
+        type_name: &str,
+        json: &str,
+    ) -> Option<Result<ExtensionValueTypeChoice, serde_json::Error>> {
+        let _release = self.enter();
+        match type_name {
+            "base64Binary" => Some(
+                serde_json::from_str::<FHIRBase64Binary>(json)
+                    .map(|value| ExtensionValueTypeChoice::Base64Binary(Box::new(value))),
+            ),
+            "boolean" => Some(
+                serde_json::from_str::<FHIRBoolean>(json)
+                    .map(|value| ExtensionValueTypeChoice::Boolean(Box::new(value))),
+            ),
+            "canonical" => Some(
+                serde_json::from_str::<FHIRCanonical>(json)
+                    .map(|value| ExtensionValueTypeChoice::Canonical(Box::new(value))),
+            ),
+            "code" => Some(
+                serde_json::from_str::<FHIRCode>(json)
+                    .map(|value| ExtensionValueTypeChoice::Code(Box::new(value))),
+            ),
+            "date" => Some(
+                serde_json::from_str::<FHIRDate>(json)
+                    .map(|value| ExtensionValueTypeChoice::Date(Box::new(value))),
+            ),
+            "dateTime" => Some(
+                serde_json::from_str::<FHIRDateTime>(json)
+                    .map(|value| ExtensionValueTypeChoice::DateTime(Box::new(value))),
+            ),
+            "decimal" => Some(
+                serde_json::from_str::<FHIRDecimal>(json)
+                    .map(|value| ExtensionValueTypeChoice::Decimal(Box::new(value))),
+            ),
+            "id" => Some(
+                serde_json::from_str::<FHIRId>(json)
+                    .map(|value| ExtensionValueTypeChoice::Id(Box::new(value))),
+            ),
+            "instant" => Some(
+                serde_json::from_str::<FHIRInstant>(json)
+                    .map(|value| ExtensionValueTypeChoice::Instant(Box::new(value))),
+            ),
+            "integer" => Some(
+                serde_json::from_str::<FHIRInteger>(json)
+                    .map(|value| ExtensionValueTypeChoice::Integer(Box::new(value))),
+            ),
+            "markdown" => Some(
+                serde_json::from_str::<FHIRMarkdown>(json)
+                    .map(|value| ExtensionValueTypeChoice::Markdown(Box::new(value))),
+            ),
+            "oid" => Some(
+                serde_json::from_str::<FHIROid>(json)
+                    .map(|value| ExtensionValueTypeChoice::Oid(Box::new(value))),
+            ),
+            "positiveInt" => Some(
+                serde_json::from_str::<FHIRPositiveInt>(json)
+                    .map(|value| ExtensionValueTypeChoice::PositiveInt(Box::new(value))),
+            ),
+            "string" => Some(
+                serde_json::from_str::<FHIRString>(json)
+                    .map(|value| ExtensionValueTypeChoice::String(Box::new(value))),
+            ),
+            "time" => Some(
+                serde_json::from_str::<FHIRTime>(json)
+                    .map(|value| ExtensionValueTypeChoice::Time(Box::new(value))),
+            ),
+            "unsignedInt" => Some(
+                serde_json::from_str::<FHIRUnsignedInt>(json)
+                    .map(|value| ExtensionValueTypeChoice::UnsignedInt(Box::new(value))),
+            ),
+            "uri" => Some(
+                serde_json::from_str::<FHIRUri>(json)
+                    .map(|value| ExtensionValueTypeChoice::Uri(Box::new(value))),
+            ),
+            "url" => Some(
+                serde_json::from_str::<FHIRUrl>(json)
+                    .map(|value| ExtensionValueTypeChoice::Url(Box::new(value))),
+            ),
+            "uuid" => Some(
+                serde_json::from_str::<FHIRUuid>(json)
+                    .map(|value| ExtensionValueTypeChoice::Uuid(Box::new(value))),
+            ),
+            "Address" => Some(
+                serde_json::from_str::<Address>(json)
+                    .map(|value| ExtensionValueTypeChoice::Address(Box::new(value))),
+            ),
+            "Age" => Some(
+                serde_json::from_str::<Age>(json)
+                    .map(|value| ExtensionValueTypeChoice::Age(Box::new(value))),
+            ),
+            "CodeableConcept" => Some(
+                serde_json::from_str::<CodeableConcept>(json)
+                    .map(|value| ExtensionValueTypeChoice::CodeableConcept(Box::new(value))),
+            ),
+            "Coding" => Some(
+                serde_json::from_str::<Coding>(json)
+                    .map(|value| ExtensionValueTypeChoice::Coding(Box::new(value))),
+            ),
+            "ContactPoint" => Some(
+                serde_json::from_str::<ContactPoint>(json)
+                    .map(|value| ExtensionValueTypeChoice::ContactPoint(Box::new(value))),
+            ),
+            "Count" => Some(
+                serde_json::from_str::<Count>(json)
+                    .map(|value| ExtensionValueTypeChoice::Count(Box::new(value))),
+            ),
+            "Distance" => Some(
+                serde_json::from_str::<Distance>(json)
+                    .map(|value| ExtensionValueTypeChoice::Distance(Box::new(value))),
+            ),
+            "Duration" => Some(
+                serde_json::from_str::<Duration>(json)
+                    .map(|value| ExtensionValueTypeChoice::Duration(Box::new(value))),
+            ),
+            "HumanName" => Some(
+                serde_json::from_str::<HumanName>(json)
+                    .map(|value| ExtensionValueTypeChoice::HumanName(Box::new(value))),
+            ),
+            "Identifier" => Some(
+                serde_json::from_str::<Identifier>(json)
+                    .map(|value| ExtensionValueTypeChoice::Identifier(Box::new(value))),
+            ),
+            "Money" => Some(
+                serde_json::from_str::<Money>(json)
+                    .map(|value| ExtensionValueTypeChoice::Money(Box::new(value))),
+            ),
+            "Period" => Some(
+                serde_json::from_str::<Period>(json)
+                    .map(|value| ExtensionValueTypeChoice::Period(Box::new(value))),
+            ),
+            "Quantity" => Some(
+                serde_json::from_str::<Quantity>(json)
+                    .map(|value| ExtensionValueTypeChoice::Quantity(Box::new(value))),
+            ),
+            "Range" => Some(
+                serde_json::from_str::<Range>(json)
+                    .map(|value| ExtensionValueTypeChoice::Range(Box::new(value))),
+            ),
+            "Ratio" => Some(
+                serde_json::from_str::<Ratio>(json)
+                    .map(|value| ExtensionValueTypeChoice::Ratio(Box::new(value))),
+            ),
+            "Reference" => Some(
+                serde_json::from_str::<Reference>(json)
+                    .map(|value| ExtensionValueTypeChoice::Reference(Box::new(value))),
+            ),
+            "Timing" => Some(
+                serde_json::from_str::<Timing>(json)
+                    .map(|value| ExtensionValueTypeChoice::Timing(Box::new(value))),
+            ),
+            "ContactDetail" => Some(
+                serde_json::from_str::<ContactDetail>(json)
+                    .map(|value| ExtensionValueTypeChoice::ContactDetail(Box::new(value))),
+            ),
+            "Contributor" => Some(
+                serde_json::from_str::<Contributor>(json)
+                    .map(|value| ExtensionValueTypeChoice::Contributor(Box::new(value))),
+            ),
+            "UsageContext" => Some(
+                serde_json::from_str::<UsageContext>(json)
+                    .map(|value| ExtensionValueTypeChoice::UsageContext(Box::new(value))),
+            ),
+            "Meta" => Some(
+                serde_json::from_str::<Meta>(json)
+                    .map(|value| ExtensionValueTypeChoice::Meta(Box::new(value))),
+            ),
+            _ => match self {
+                crate::shared::generated::FHIRRelease::R4 => {
+                    crate::r4::generated::types::ExtensionValue::parse(type_name, json)
+                        .map(|value| value.map(ExtensionValueTypeChoice::R4))
+                }
+                crate::shared::generated::FHIRRelease::R5 => None,
+            },
+        }
+    }
+}
+impl ExtensionValueTypeChoice {
+    #[doc = r" Copies this value into `slot`, a value of its type reached by"]
+    #[doc = r" reflection. Whether `slot` is of its type."]
+    #[allow(clippy::too_many_lines)]
+    pub fn assign_to(&self, slot: &mut dyn std::any::Any) -> bool {
+        match self {
+            ExtensionValueTypeChoice::Base64Binary(value) => slot
+                .downcast_mut::<FHIRBase64Binary>()
+                .map(|slot| slot.clone_from(value))
+                .is_some(),
+            ExtensionValueTypeChoice::Boolean(value) => slot
+                .downcast_mut::<FHIRBoolean>()
+                .map(|slot| slot.clone_from(value))
+                .is_some(),
+            ExtensionValueTypeChoice::Canonical(value) => slot
+                .downcast_mut::<FHIRCanonical>()
+                .map(|slot| slot.clone_from(value))
+                .is_some(),
+            ExtensionValueTypeChoice::Code(value) => slot
+                .downcast_mut::<FHIRCode>()
+                .map(|slot| slot.clone_from(value))
+                .is_some(),
+            ExtensionValueTypeChoice::Date(value) => slot
+                .downcast_mut::<FHIRDate>()
+                .map(|slot| slot.clone_from(value))
+                .is_some(),
+            ExtensionValueTypeChoice::DateTime(value) => slot
+                .downcast_mut::<FHIRDateTime>()
+                .map(|slot| slot.clone_from(value))
+                .is_some(),
+            ExtensionValueTypeChoice::Decimal(value) => slot
+                .downcast_mut::<FHIRDecimal>()
+                .map(|slot| slot.clone_from(value))
+                .is_some(),
+            ExtensionValueTypeChoice::Id(value) => slot
+                .downcast_mut::<FHIRId>()
+                .map(|slot| slot.clone_from(value))
+                .is_some(),
+            ExtensionValueTypeChoice::Instant(value) => slot
+                .downcast_mut::<FHIRInstant>()
+                .map(|slot| slot.clone_from(value))
+                .is_some(),
+            ExtensionValueTypeChoice::Integer(value) => slot
+                .downcast_mut::<FHIRInteger>()
+                .map(|slot| slot.clone_from(value))
+                .is_some(),
+            ExtensionValueTypeChoice::Markdown(value) => slot
+                .downcast_mut::<FHIRMarkdown>()
+                .map(|slot| slot.clone_from(value))
+                .is_some(),
+            ExtensionValueTypeChoice::Oid(value) => slot
+                .downcast_mut::<FHIROid>()
+                .map(|slot| slot.clone_from(value))
+                .is_some(),
+            ExtensionValueTypeChoice::PositiveInt(value) => slot
+                .downcast_mut::<FHIRPositiveInt>()
+                .map(|slot| slot.clone_from(value))
+                .is_some(),
+            ExtensionValueTypeChoice::String(value) => slot
+                .downcast_mut::<FHIRString>()
+                .map(|slot| slot.clone_from(value))
+                .is_some(),
+            ExtensionValueTypeChoice::Time(value) => slot
+                .downcast_mut::<FHIRTime>()
+                .map(|slot| slot.clone_from(value))
+                .is_some(),
+            ExtensionValueTypeChoice::UnsignedInt(value) => slot
+                .downcast_mut::<FHIRUnsignedInt>()
+                .map(|slot| slot.clone_from(value))
+                .is_some(),
+            ExtensionValueTypeChoice::Uri(value) => slot
+                .downcast_mut::<FHIRUri>()
+                .map(|slot| slot.clone_from(value))
+                .is_some(),
+            ExtensionValueTypeChoice::Url(value) => slot
+                .downcast_mut::<FHIRUrl>()
+                .map(|slot| slot.clone_from(value))
+                .is_some(),
+            ExtensionValueTypeChoice::Uuid(value) => slot
+                .downcast_mut::<FHIRUuid>()
+                .map(|slot| slot.clone_from(value))
+                .is_some(),
+            ExtensionValueTypeChoice::Address(value) => slot
+                .downcast_mut::<Address>()
+                .map(|slot| slot.clone_from(value))
+                .is_some(),
+            ExtensionValueTypeChoice::Age(value) => slot
+                .downcast_mut::<Age>()
+                .map(|slot| slot.clone_from(value))
+                .is_some(),
+            ExtensionValueTypeChoice::CodeableConcept(value) => slot
+                .downcast_mut::<CodeableConcept>()
+                .map(|slot| slot.clone_from(value))
+                .is_some(),
+            ExtensionValueTypeChoice::Coding(value) => slot
+                .downcast_mut::<Coding>()
+                .map(|slot| slot.clone_from(value))
+                .is_some(),
+            ExtensionValueTypeChoice::ContactPoint(value) => slot
+                .downcast_mut::<ContactPoint>()
+                .map(|slot| slot.clone_from(value))
+                .is_some(),
+            ExtensionValueTypeChoice::Count(value) => slot
+                .downcast_mut::<Count>()
+                .map(|slot| slot.clone_from(value))
+                .is_some(),
+            ExtensionValueTypeChoice::Distance(value) => slot
+                .downcast_mut::<Distance>()
+                .map(|slot| slot.clone_from(value))
+                .is_some(),
+            ExtensionValueTypeChoice::Duration(value) => slot
+                .downcast_mut::<Duration>()
+                .map(|slot| slot.clone_from(value))
+                .is_some(),
+            ExtensionValueTypeChoice::HumanName(value) => slot
+                .downcast_mut::<HumanName>()
+                .map(|slot| slot.clone_from(value))
+                .is_some(),
+            ExtensionValueTypeChoice::Identifier(value) => slot
+                .downcast_mut::<Identifier>()
+                .map(|slot| slot.clone_from(value))
+                .is_some(),
+            ExtensionValueTypeChoice::Money(value) => slot
+                .downcast_mut::<Money>()
+                .map(|slot| slot.clone_from(value))
+                .is_some(),
+            ExtensionValueTypeChoice::Period(value) => slot
+                .downcast_mut::<Period>()
+                .map(|slot| slot.clone_from(value))
+                .is_some(),
+            ExtensionValueTypeChoice::Quantity(value) => slot
+                .downcast_mut::<Quantity>()
+                .map(|slot| slot.clone_from(value))
+                .is_some(),
+            ExtensionValueTypeChoice::Range(value) => slot
+                .downcast_mut::<Range>()
+                .map(|slot| slot.clone_from(value))
+                .is_some(),
+            ExtensionValueTypeChoice::Ratio(value) => slot
+                .downcast_mut::<Ratio>()
+                .map(|slot| slot.clone_from(value))
+                .is_some(),
+            ExtensionValueTypeChoice::Reference(value) => slot
+                .downcast_mut::<Reference>()
+                .map(|slot| slot.clone_from(value))
+                .is_some(),
+            ExtensionValueTypeChoice::Timing(value) => slot
+                .downcast_mut::<Timing>()
+                .map(|slot| slot.clone_from(value))
+                .is_some(),
+            ExtensionValueTypeChoice::ContactDetail(value) => slot
+                .downcast_mut::<ContactDetail>()
+                .map(|slot| slot.clone_from(value))
+                .is_some(),
+            ExtensionValueTypeChoice::Contributor(value) => slot
+                .downcast_mut::<Contributor>()
+                .map(|slot| slot.clone_from(value))
+                .is_some(),
+            ExtensionValueTypeChoice::UsageContext(value) => slot
+                .downcast_mut::<UsageContext>()
+                .map(|slot| slot.clone_from(value))
+                .is_some(),
+            ExtensionValueTypeChoice::Meta(value) => slot
+                .downcast_mut::<Meta>()
+                .map(|slot| slot.clone_from(value))
+                .is_some(),
+            ExtensionValueTypeChoice::R4(value) => value.assign_to(slot),
+        }
+    }
+}
+#[doc = r" `Parameters` of any release: what an operation is invoked with and"]
+#[doc = r" answers. It has no release of its own: it is read as the release of"]
+#[doc = r" whatever reads it."]
+#[derive(
+    Clone,
+    Reflect,
+    Debug,
+    Default,
+    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
+    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
+)]
+#[fhir_type = "Parameters"]
+#[fhir_serialize_type = "resource"]
+pub struct Parameters {
+    #[doc = "The logical id of the resource, as used in the URL for the resource. Once assigned, this value never"]
+    #[doc = "changes."]
+    pub id: Option<String>,
+    #[doc = "The metadata about the resource. This is content that is maintained by the infrastructure. Changes"]
+    #[doc = "to the content might not always be associated with version changes to the resource."]
+    pub meta: Option<Box<Meta>>,
+    #[primitive]
+    #[doc = "A reference to a set of rules that were followed when the resource was constructed, and which must"]
+    #[doc = "be understood when processing the content. Often, this is a reference to an implementation guide"]
+    #[doc = "that defines the special rules along with other profiles etc."]
+    pub implicitRules: Option<Box<FHIRUri>>,
+    #[primitive]
+    #[doc = "The base language in which the resource is written."]
+    pub language: Option<Box<FHIRCode>>,
+    #[doc = "A parameter passed to or received from the operation."]
+    pub parameter: Option<Vec<ParametersParameter>>,
+}
+#[doc = r" A parameter of [`Parameters`]: a value of the open type, a resource"]
+#[doc = r" of any release, or parts."]
+#[derive(
+    Clone,
+    Reflect,
+    Debug,
+    Default,
+    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
+    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
+)]
+#[fhir_type = "BackboneElement"]
+#[fhir_serialize_type = "complex"]
+pub struct ParametersParameter {
+    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
+    #[doc = "that does not contain spaces."]
+    pub id: Option<String>,
+    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
+    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
+    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
+    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
+    pub extension: Option<Vec<Extension>>,
+    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
+    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
+    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
+    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
+    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
+    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
+    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
+    #[doc = ""]
+    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
+    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
+    pub modifierExtension: Option<Vec<Extension>>,
+    #[primitive]
+    #[doc = "The name of the parameter (reference to the operation definition)."]
+    pub name: Box<FHIRString>,
+    # [type_choice_variants (complex = ["valueAddress" , "valueAge" , "valueCodeableConcept" , "valueCoding" , "valueContactPoint" , "valueCount" , "valueDistance" , "valueDuration" , "valueHumanName" , "valueIdentifier" , "valueMoney" , "valuePeriod" , "valueQuantity" , "valueRange" , "valueRatio" , "valueReference" , "valueTiming" , "valueContactDetail" , "valueContributor" , "valueUsageContext" , "valueMeta" , "valueAnnotation" , "valueAttachment" , "valueSampledData" , "valueSignature" , "valueDataRequirement" , "valueExpression" , "valueParameterDefinition" , "valueRelatedArtifact" , "valueTriggerDefinition" , "valueDosage"] , primitive = ["valueBase64Binary" , "valueBoolean" , "valueCanonical" , "valueCode" , "valueDate" , "valueDateTime" , "valueDecimal" , "valueId" , "valueInstant" , "valueInteger" , "valueMarkdown" , "valueOid" , "valuePositiveInt" , "valueString" , "valueTime" , "valueUnsignedInt" , "valueUri" , "valueUrl" , "valueUuid"])]
+    #[doc = "If the parameter is a data type."]
+    pub value: Option<ExtensionValueTypeChoice>,
+    #[doc = "If the parameter is a whole resource."]
+    pub resource: Option<Box<crate::Resource>>,
+    #[doc = "A named part of a multi-part parameter."]
+    pub part: Option<Vec<ParametersParameter>>,
+}
+impl TryFrom<crate::Resource> for Parameters {
+    type Error = crate::Resource;
+    #[doc = r" A release's `Parameters` resource as `Parameters` of any"]
+    #[doc = r" release, its values and resources moved, not copied. Any other"]
+    #[doc = r" resource is handed back."]
+    fn try_from(resource: crate::Resource) -> Result<Self, crate::Resource> {
+        match resource {
+            crate::Resource::R4(crate::r4::generated::resources::Resource::Parameters(
+                parameters,
+            )) => Ok(Parameters::from(parameters)),
+            resource @ crate::Resource::R4(_) => Err(resource),
+        }
+    }
+}
+impl crate::shared::generated::FHIRRelease {
+    #[doc = r" `parameters` as this release's `Parameters` resource, their"]
+    #[doc = r" values and resources moved, not copied. `None` if the release"]
+    #[doc = r" has no model, or a value or resource `parameters` hold is of"]
+    #[doc = r" another release."]
+    #[must_use]
+    pub fn parameters(self, parameters: Parameters) -> Option<crate::Resource> {
+        match self {
+            crate::shared::generated::FHIRRelease::R4 => {
+                crate::r4::generated::resources::Parameters::of_any_release(parameters).map(
+                    |parameters| {
+                        crate::Resource::R4(crate::r4::generated::resources::Resource::Parameters(
+                            parameters,
+                        ))
+                    },
+                )
+            }
+            crate::shared::generated::FHIRRelease::R5 => None,
+        }
+    }
+}
