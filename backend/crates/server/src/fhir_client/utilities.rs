@@ -23,7 +23,7 @@ pub fn no_model(release: FHIRRelease) -> OperationOutcomeError {
 /// # Errors
 ///
 /// Not supported if the server has no model of `release`.
-pub fn version_agnostic_resource<T: VersionAgnosticResource>(
+pub fn version_agnostic_to_resource<T: VersionAgnosticResource>(
     release: FHIRRelease,
     resource: T,
 ) -> Result<Resource, OperationOutcomeError> {
