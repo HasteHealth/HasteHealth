@@ -1,6 +1,6 @@
 use crate::fhir_client::{
     middleware::{Backend, operations::ServerOperationContext},
-    version_agnostic_resource,
+    version_agnostic_to_resource,
 };
 use haste_fhir_client::request::InvocationRequest;
 use haste_fhir_generated_ops::shared::Hl7v2Parse;
@@ -26,7 +26,7 @@ pub fn hl7v2_parse_op<B: Backend>()
                         )?;
 
                         Ok(Hl7v2Parse::Output {
-                            hl7v2: version_agnostic_resource(
+                            hl7v2: version_agnostic_to_resource(
                                 context.ctx.fhir_version.release(),
                                 message.0,
                             )?,

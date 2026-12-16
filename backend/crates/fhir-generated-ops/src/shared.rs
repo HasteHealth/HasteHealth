@@ -683,22 +683,23 @@ pub mod HasteHealthSmartLaunch {
 #[doc = "Set display customization for the current tenant, such as its display name and logo."]
 pub mod HasteHealthTenantCustomization {
     use haste_fhir_model::Parameters;
-    use haste_fhir_model::types::ExtensionValueTypeChoice;
+    use haste_fhir_model::Resource;
     use haste_fhir_model::types::FHIRString;
     use haste_fhir_ops::{
         Definition, OperationOutput,
         derive::{FromParameters, ToParameters},
     };
     pub const CODE: &str = "tenant-customization";
-    const OPERATION_DEFINITION_JSON: &str = r#"{"resourceType":"OperationDefinition","id":"haste-health-tenant-customization","url":"https://haste.health/OperationDefinition/tenant-customization","version":"4.0.1","name":"Tenant Customization","status":"draft","kind":"operation","date":"2026-08-21T09:29:23+11:00","publisher":"HasteHealth","description":"Set display customization for the current tenant, such as its display name and logo.","code":"tenant-customization","system":true,"type":false,"instance":false,"affectsState":true,"parameter":[{"name":"name","use":"in","min":0,"max":"1","documentation":"Display name for the tenant. Omit to clear the tenant's display name.","type":"string"},{"name":"logo","use":"in","min":0,"max":"1","documentation":"Logo for the tenant. Omit to clear the tenant's logo.","type":"Attachment"}]}"#;
+    const OPERATION_DEFINITION_JSON: &str = r#"{"resourceType":"OperationDefinition","id":"haste-health-tenant-customization","url":"https://haste.health/OperationDefinition/tenant-customization","version":"4.0.1","name":"Tenant Customization","status":"draft","kind":"operation","date":"2026-08-21T09:29:23+11:00","publisher":"HasteHealth","description":"Set display customization for the current tenant, such as its display name and logo.","code":"tenant-customization","system":true,"type":false,"instance":false,"affectsState":true,"parameter":[{"name":"name","use":"in","min":0,"max":"1","documentation":"Display name for the tenant. Omit to clear the tenant's display name.","type":"string"},{"name":"logo","use":"in","min":0,"max":"1","documentation":"Logo for the tenant, a square PNG as a Binary. Omit to clear the tenant's logo.","type":"Binary"}]}"#;
     #[doc = "The `OperationDefinition` this module was generated from, which every release defines alike."]
     pub static OPERATION_DEFINITION: Definition = Definition::new(OPERATION_DEFINITION_JSON, None);
     #[derive(Debug, FromParameters, ToParameters)]
     pub struct Input {
         #[doc = "Display name for the tenant. Omit to clear the tenant's display name."]
         pub name: Option<FHIRString>,
-        #[doc = "Logo for the tenant. Omit to clear the tenant's logo."]
-        pub logo: Option<ExtensionValueTypeChoice>,
+        #[doc = "Logo for the tenant, a square PNG as a Binary. Omit to clear the tenant's logo."]
+        #[parameter_resource = "Binary"]
+        pub logo: Option<Resource>,
     }
     impl From<Input> for Parameters {
         fn from(value: Input) -> Self {
@@ -722,14 +723,14 @@ pub mod HasteHealthTenantCustomization {
 #[doc = "Get the current tenant's display name and logo, if set."]
 pub mod HasteHealthTenantBranding {
     use haste_fhir_model::Parameters;
-    use haste_fhir_model::types::ExtensionValueTypeChoice;
+    use haste_fhir_model::Resource;
     use haste_fhir_model::types::FHIRString;
     use haste_fhir_ops::{
         Definition, OperationOutput,
         derive::{FromParameters, ToParameters},
     };
     pub const CODE: &str = "tenant-branding";
-    const OPERATION_DEFINITION_JSON: &str = r#"{"resourceType":"OperationDefinition","id":"haste-health-tenant-branding","url":"https://haste.health/OperationDefinition/tenant-branding","version":"4.0.1","name":"Tenant Branding","status":"draft","kind":"operation","date":"2026-08-22T00:00:00+00:00","publisher":"HasteHealth","description":"Get the current tenant's display name and logo, if set.","code":"tenant-branding","system":true,"type":false,"instance":false,"parameter":[{"name":"name","use":"out","min":0,"max":"1","documentation":"Display name for the tenant, if one has been set.","type":"string"},{"name":"logo","use":"out","min":0,"max":"1","documentation":"Logo for the tenant, if one has been set.","type":"Attachment"}]}"#;
+    const OPERATION_DEFINITION_JSON: &str = r#"{"resourceType":"OperationDefinition","id":"haste-health-tenant-branding","url":"https://haste.health/OperationDefinition/tenant-branding","version":"4.0.1","name":"Tenant Branding","status":"draft","kind":"operation","date":"2026-08-22T00:00:00+00:00","publisher":"HasteHealth","description":"Get the current tenant's display name and logo, if set.","code":"tenant-branding","system":true,"type":false,"instance":false,"parameter":[{"name":"name","use":"out","min":0,"max":"1","documentation":"Display name for the tenant, if one has been set.","type":"string"},{"name":"logo","use":"out","min":0,"max":"1","documentation":"Logo for the tenant as a PNG Binary, if one has been set.","type":"Binary"}]}"#;
     #[doc = "The `OperationDefinition` this module was generated from, which every release defines alike."]
     pub static OPERATION_DEFINITION: Definition = Definition::new(OPERATION_DEFINITION_JSON, None);
     #[derive(Debug, FromParameters, ToParameters)]
@@ -746,8 +747,9 @@ pub mod HasteHealthTenantBranding {
     pub struct Output {
         #[doc = "Display name for the tenant, if one has been set."]
         pub name: Option<FHIRString>,
-        #[doc = "Logo for the tenant, if one has been set."]
-        pub logo: Option<ExtensionValueTypeChoice>,
+        #[doc = "Logo for the tenant as a PNG Binary, if one has been set."]
+        #[parameter_resource = "Binary"]
+        pub logo: Option<Resource>,
     }
     impl From<Output> for OperationOutput {
         fn from(value: Output) -> Self {
