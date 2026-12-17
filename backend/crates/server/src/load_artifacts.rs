@@ -6,14 +6,13 @@ use haste_fhir_client::{
     FHIRClient,
     request::{FHIRSearchTypeRequest, SearchRequest},
 };
-use haste_fhir_model::r4::generated::resources as r4;
-use haste_fhir_model::{AnyResourceType, Resource, terminology::IssueType};
+use haste_fhir_model::{AnyResourceType, FHIRRelease, Resource, terminology::IssueType};
 use haste_fhir_model::{
     Bundle, BundleEntry,
-    r4::generated::resources::{OperationDefinition, SearchParameter, StructureDefinition},
     shared::generated::resources::BundleEntryRequest,
-    terminology::{BundleType, HttpVerb},
+    terminology::{BoundCode, BundleType, HttpVerb, StructureDefinitionKind, TypeDerivationRule},
     types::{Coding, FHIRCode, FHIRUri, Meta},
+    views::StructureDefinitionView,
 };
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_search::{MAX_COUNT, SearchEngine, SearchOptions};
@@ -293,68 +292,32 @@ pub async fn search_all<Repo: Repository, Search: SearchEngine>(
         .await
 }
 
-/// The system project's concrete base StructureDefinitions of `kinds`.
-pub async fn get_all_sds<Repo: Repository, Search: SearchEngine>(
-    kinds: &[&str],
-    repo: &Repo,
-    search_engine: &Search,
-) -> Result<Vec<StructureDefinition>, OperationOutcomeError> {
-    let sds = search_all(
-        repo,
-        search_engine,
-        &TenantId::System,
-        &ProjectId::System,
-        &SupportedFHIRVersions::SYSTEM_PROJECT,
-        AnyResourceType::StructureDefinition,
-        &[
-            ("kind", kinds),
-            ("abstract", &["false"]),
-            ("derivation", &["specialization"]),
-        ],
-    )
-    .await?;
-
-    Ok(sds
-        .into_iter()
-        .filter_map(|r| match r {
-            Resource::R4(r4::Resource::StructureDefinition(sd)) => Some(sd),
-            _ => None,
+/// The concrete base StructureDefinitions of `kinds` every project of
+/// `release` has: the server's own definitions of the release, by type.
+pub fn get_all_sds(
+    release: FHIRRelease,
+    kinds: &[BoundCode<StructureDefinitionKind>],
+) -> Vec<&'static dyn StructureDefinitionView> {
+    let mut sds: Vec<&'static dyn StructureDefinitionView> = haste_artifacts::resources(release)
+        .iter()
+        .filter_map(Resource::as_structure_definition)
+        .filter(|sd| {
+            kinds.contains(sd.kind())
+                && sd.is_abstract() == Some(false)
+                && sd.derivation() == Some(&TypeDerivationRule::specialization())
         })
-        .collect())
+        .collect();
+    sds.sort_by_key(|sd| sd.type_());
+    sds
 }
 
-/// The system project's SearchParameters.
-pub async fn get_all_sps<Repo: Repository, Search: SearchEngine>(
-    repo: &Repo,
-    search_engine: &Search,
-) -> Result<Vec<SearchParameter>, OperationOutcomeError> {
-    let sps = search_all(
-        repo,
-        search_engine,
-        &TenantId::System,
-        &ProjectId::System,
-        &SupportedFHIRVersions::SYSTEM_PROJECT,
-        AnyResourceType::SearchParameter,
-        &[],
-    )
-    .await?;
-
-    Ok(sps
-        .into_iter()
-        .filter_map(|r| match r {
-            Resource::R4(r4::Resource::SearchParameter(sp)) => Some(sp),
-            _ => None,
-        })
-        .collect())
-}
-
-/// Every `OperationDefinition` installed for the user.
-/// Includes the embeded operations we create
+/// Every `OperationDefinition` the project has, of its release: the
+/// server's built-in operations and the project's own.
 pub async fn get_all_operation_definitions<
     Client: FHIRClient<Arc<ServerCTX<Client>>, OperationOutcomeError> + 'static,
 >(
     ctx: Arc<ServerCTX<Client>>,
-) -> Result<Vec<OperationDefinition>, OperationOutcomeError> {
+) -> Result<Vec<Resource>, OperationOutcomeError> {
     let operations = ctx
         .client
         .search_type(
@@ -366,11 +329,8 @@ pub async fn get_all_operation_definitions<
         .entry
         .unwrap_or_default()
         .into_iter()
-        .filter_map(|e| e.resource)
-        .filter_map(|r| match r.into_r4() {
-            Ok(r4::Resource::OperationDefinition(operation)) => Some(operation),
-            _ => None,
-        })
+        .filter_map(|e| e.resource.map(|resource| *resource))
+        .filter(|resource| resource.as_operation_definition().is_some())
         .collect();
 
     Ok(operations)

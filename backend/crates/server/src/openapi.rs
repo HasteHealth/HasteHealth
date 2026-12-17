@@ -1,9 +1,5 @@
 use crate::error::ServerError;
-use crate::{
-    SERVER_VERSION,
-    load_artifacts::{get_all_sds, get_all_sps},
-    services::ServerState,
-};
+use crate::{SERVER_VERSION, load_artifacts::get_all_sds, services::ServerState};
 use axum::{
     extract::{Path, State},
     http::HeaderMap,
@@ -12,13 +8,13 @@ use axum::{
 };
 use haste_fhir_model::{
     terminology::{IssueType, StructureDefinitionKind},
-    views::{SearchParameterView, StructureDefinitionView},
+    views::StructureDefinitionView,
 };
 use haste_fhir_operation_error::OperationOutcomeError;
-use haste_fhir_search::SearchEngine;
+use haste_fhir_search::{SearchEngine, memory::system_parameters_by_code};
 use haste_fhir_terminology::FHIRTerminology;
 use haste_openapi_schema_generator::OpenAPI;
-use haste_repository::Repository;
+use haste_repository::{Repository, types::SupportedFHIRVersions};
 use reqwest::header::CONTENT_TYPE;
 use serde::Deserialize;
 use std::{
@@ -106,21 +102,16 @@ async fn ensure_schemas_generated<
     }
 
     // Generate everything
-    let sps: Vec<SearchParameterView> = get_all_sps(state.repo.as_ref(), state.search.as_ref())
-        .await?
-        .into_iter()
-        .map(SearchParameterView::from)
-        .collect();
+    // The system project's release, until each release has a document.
+    let release = SupportedFHIRVersions::SYSTEM_PROJECT.release();
+    let sps = system_parameters_by_code(release);
     let sds = get_all_sds(
-        &["resource", "complex-type"],
-        state.repo.as_ref(),
-        state.search.as_ref(),
-    )
-    .await?;
-    let sds: Vec<&dyn StructureDefinitionView> = sds
-        .iter()
-        .map(|sd| sd as &dyn StructureDefinitionView)
-        .collect();
+        release,
+        &[
+            StructureDefinitionKind::resource(),
+            StructureDefinitionKind::complex_type(),
+        ],
+    );
 
     let api_url = &state.config.api_uri;
     let supported_names = get_supported_resource_names(&sds);
@@ -133,7 +124,7 @@ async fn ensure_schemas_generated<
         SERVER_VERSION,
         &schema_base_url,
         &sds,
-        &sps,
+        sps,
         &supported_names,
     )?;
 
