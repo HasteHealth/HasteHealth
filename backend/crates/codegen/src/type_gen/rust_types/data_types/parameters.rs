@@ -3,9 +3,8 @@
 //! list of value types or of releases is kept by hand.
 //!
 //! The shared module gets, for each shared value type, `ParameterValue` and
-//! its arms in `FHIRRelease::parse_value` and
-//! `ExtensionValueTypeChoice::assign_to`; the any-release `Parameters` and
-//! `ParametersParameter`; and what picks a release. A release's module gets
+//! its arm in `ExtensionValueTypeChoice::assign_to`; the any-release
+//! `Parameters` and `ParametersParameter`; and what picks a release. A release's module gets
 //! the same for each value type it defines its own way, and the conversions
 //! between its `Parameters` and the any-release one.
 
@@ -204,93 +203,41 @@ pub(super) fn values(
     }
 }
 
-/// The Rust type of `fhir_type`, and how a value of it is held in a variant.
-fn held(element: &ElementDefinition, fhir_type: &str, ctx: Context) -> (TokenStream, TokenStream) {
-    let rust_type = fhir_type_to_rust_type(element, fhir_type, ctx.inlined_terminology);
-    let held = if rust_type.boxed {
-        quote! { Box::new(value) }
-    } else {
-        quote! { value }
-    };
-    (rust_type.tokens, held)
+/// The arm of an `assign_to` for a value of `fhir_type` held in `variant`:
+/// it is copied into a slot of its Rust type.
+fn assign_arm(
+    element: &ElementDefinition,
+    fhir_type: &str,
+    variant: &TokenStream,
+    ctx: Context,
+) -> TokenStream {
+    let type_ = fhir_type_to_rust_type(element, fhir_type, ctx.inlined_terminology).tokens;
+    quote! {
+        #variant(value) => slot
+            .downcast_mut::<#type_>()
+            .map(|slot| slot.clone_from(value))
+            .is_some()
+    }
 }
 
-/// `FHIRRelease::parse_value`, which reads a value of the open type by its
-/// FHIR type's name, and `ExtensionValueTypeChoice::assign_to`, which copies
-/// one into a value reached by reflection: the shared types' arms, then each
-/// release's own, in its module.
+/// `ExtensionValueTypeChoice::assign_to`, which copies a value of the open
+/// type into a value of its type reached by reflection: the shared types'
+/// arms here, each release's own in its module.
 fn shared_open_values(shared: &Shared, element: &ElementDefinition, ctx: Context) -> TokenStream {
-    let module = shared_module();
-    let (parse, assign): (Vec<_>, Vec<_>) = shared
-        .shared_extension_values()
-        .map(|fhir_type| {
-            let variant = rust_resource_ident(fhir_type);
-            let (type_, held) = held(element, fhir_type, ctx);
-            (
-                quote! {
-                    #fhir_type => Some(serde_json::from_str::<#type_>(json).map(|value| {
-                        ExtensionValueTypeChoice::#variant(#held)
-                    }))
-                },
-                quote! {
-                    ExtensionValueTypeChoice::#variant(value) => slot
-                        .downcast_mut::<#type_>()
-                        .map(|slot| slot.clone_from(value))
-                        .is_some()
-                },
-            )
-        })
-        .unzip();
-    let owners: Vec<_> = shared.generated_extension_values().collect();
-    let variants: Vec<_> = owners
-        .iter()
-        .map(|release| format_ident!("{}", shared::release_variant(release)))
-        .collect();
-    let modules: Vec<_> = owners
-        .iter()
-        .map(|release| format_ident!("{release}"))
-        .collect();
-    let without: Vec<_> = shared
-        .releases
-        .iter()
-        .filter(|release| !owners.contains(&release.as_str()))
-        .map(|release| format_ident!("{}", shared::release_variant(release)))
-        .collect();
-    let without =
-        (!without.is_empty()).then(|| quote! { #(#module::FHIRRelease::#without)|* => None, });
+    let assign = shared.shared_extension_values().map(|fhir_type| {
+        let variant = rust_resource_ident(fhir_type);
+        assign_arm(
+            element,
+            fhir_type,
+            &quote! { ExtensionValueTypeChoice::#variant },
+            ctx,
+        )
+    });
+    let variants = shared
+        .generated_extension_values()
+        .map(|release| format_ident!("{}", shared::release_variant(release)));
 
     quote! {
-        impl #module::FHIRRelease {
-            /// The value `json` holds, read as this release's type named
-            /// `type_name` (`dateTime`, `HumanName`, `Dosage`), as a value of
-            /// the open type. `None` if `type_name` is not a type `value[x]`
-            /// allows in this release that the model has.
-            ///
-            /// # Errors
-            ///
-            /// Why `json` is not a value of the type.
-            // Generated: an arm for each type a value can be.
-            #[allow(clippy::too_many_lines)]
-            #[must_use]
-            pub fn parse_value(
-                self,
-                type_name: &str,
-                json: &str,
-            ) -> Option<Result<ExtensionValueTypeChoice, serde_json::Error>> {
-                let _release = self.enter();
-                match type_name {
-                    #(#parse,)*
-                    _ => match self {
-                        #(#module::FHIRRelease::#variants => {
-                            crate::#modules::generated::types::ExtensionValue::parse(type_name, json)
-                                .map(|value| value.map(ExtensionValueTypeChoice::#variants))
-                        })*
-                        #without
-                    },
-                }
-            }
-        }
-
         impl ExtensionValueTypeChoice {
             /// Copies this value into `slot`, a value of its type reached by
             /// reflection. Whether `slot` is of its type.
@@ -306,50 +253,22 @@ fn shared_open_values(shared: &Shared, element: &ElementDefinition, ctx: Context
     }
 }
 
-/// A release's `ExtensionValue::parse` and `assign_to`: the arms of
-/// `FHIRRelease::parse_value` and `ExtensionValueTypeChoice::assign_to` for the
-/// value types it defines its own way.
+/// A release's `ExtensionValue::assign_to`: the arms of
+/// `ExtensionValueTypeChoice::assign_to` for the value types it defines its
+/// own way.
 fn release_open_values(own: &[&str], element: &ElementDefinition, ctx: Context) -> TokenStream {
-    let (parse, assign): (Vec<_>, Vec<_>) = own
-        .iter()
-        .map(|fhir_type| {
-            let variant = rust_resource_ident(fhir_type);
-            let (type_, held) = held(element, fhir_type, ctx);
-            (
-                quote! {
-                    #fhir_type => Some(serde_json::from_str::<#type_>(json).map(|value| {
-                        ExtensionValue::#variant(#held)
-                    }))
-                },
-                quote! {
-                    ExtensionValue::#variant(value) => slot
-                        .downcast_mut::<#type_>()
-                        .map(|slot| slot.clone_from(value))
-                        .is_some()
-                },
-            )
-        })
-        .unzip();
+    let assign = own.iter().map(|fhir_type| {
+        let variant = rust_resource_ident(fhir_type);
+        assign_arm(
+            element,
+            fhir_type,
+            &quote! { ExtensionValue::#variant },
+            ctx,
+        )
+    });
 
     quote! {
         impl ExtensionValue {
-            /// The value `json` holds, read as this release's own type named
-            /// `type_name`. `None` if the release defines no type of its own
-            /// by that name. The caller enters the release.
-            ///
-            /// # Errors
-            ///
-            /// Why `json` is not a value of the type.
-            // Generated: an arm for each type of the release's own.
-            #[allow(clippy::too_many_lines)]
-            #[must_use]
-            pub fn parse(type_name: &str, json: &str) -> Option<Result<Self, serde_json::Error>> {
-                match type_name {
-                    #(#parse,)*
-                    _ => None,
-                }
-            }
-
             /// Copies this value into `slot`, a value of its type reached by
             /// reflection. Whether `slot` is of its type.
             // Generated: an arm for each type of the release's own.
