@@ -301,7 +301,7 @@ fn delete_resource_operation(parameters: Vec<serde_json::Value>) -> OpenAPIOpera
 
 fn resource_search_parameters_schema(
     resource_name: &str,
-    search_parameters: &[SearchParameterView],
+    search_parameters: &[&SearchParameterView],
 ) -> Vec<serde_json::Value> {
     search_parameters
         .iter()
@@ -368,7 +368,7 @@ pub fn open_api_schema_generator<S: std::hash::BuildHasher>(
     api_version: &str,
     schema_base_url: &str,
     sds: &[&dyn StructureDefinitionView],
-    search_parameters: &[SearchParameterView],
+    search_parameters: &[&SearchParameterView],
     supported_resource_names: &HashSet<String, S>,
 ) -> Result<OpenAPI, OperationOutcomeError> {
     let mut openapi_schema = create_openapi_schema(server_root, api_version);
@@ -431,7 +431,7 @@ fn create_openapi_schema(server_root: &str, api_version: &str) -> OpenAPI {
 fn add_resource_schemas<S: std::hash::BuildHasher>(
     openapi_schema: &mut OpenAPI,
     sds: &[&dyn StructureDefinitionView],
-    search_parameters: &[SearchParameterView],
+    search_parameters: &[&SearchParameterView],
     supported_resource_names: &HashSet<String, S>,
     schema_base_url: &str,
 ) -> Result<(), OperationOutcomeError> {
@@ -468,7 +468,7 @@ fn add_resource_schemas<S: std::hash::BuildHasher>(
 fn add_resource_schema(
     openapi_schema: &mut OpenAPI,
     resource_name: &str,
-    search_parameters: &[SearchParameterView],
+    search_parameters: &[&SearchParameterView],
     schema_base_url: &str,
 ) {
     // Use external $ref for the resource schema — individual schemas are served

@@ -357,20 +357,23 @@ impl Audit {
             ),
         }
     }
+}
 
-    /// The AuditEvent of `release` recording this audit and how the request
-    /// ended, or `None` for a release the server has no AuditEvent of yet.
-    fn into_resource(self, release: FHIRRelease, outcome: &Outcome) -> Option<Resource> {
-        match release {
-            FHIRRelease::R4 => Some(r4::audit_event(self, outcome)),
-            FHIRRelease::R5 => None,
-        }
+/// Builds the AuditEvent of a release from an audit and how its request ended.
+type Build = fn(Audit, Outcome) -> Resource;
+
+/// How the AuditEvent of `release` is built, or `None` for a release the
+/// server has no AuditEvent of yet, which records none.
+fn builder(release: FHIRRelease) -> Option<Build> {
+    match release {
+        FHIRRelease::R4 => Some(r4::audit_event),
+        FHIRRelease::R5 => None,
     }
 }
 
 /// Records an AuditEvent for every request when the audit repository is
-/// configured. The event is written in the background once the response is
-/// known, so a slow audit store never slows the caller.
+/// configured. Once the response is known the event is built and written in
+/// the background, so neither slows the caller.
 #[derive(Debug)]
 pub struct Auditing;
 
@@ -388,7 +391,12 @@ impl<B: Backend> Middleware<B> for Auditing {
         };
 
         Box::pin(async move {
-            let audit = Audit::of(&ctx, &request);
+            // A release with no AuditEvent describes nothing.
+            let Some((build, audit)) = builder(ctx.fhir_version.release())
+                .and_then(|build| Some((build, Audit::of(&ctx, &request)?)))
+            else {
+                return next.run(state, ctx, request).await;
+            };
 
             let tenant = ctx.tenant.clone();
             let project = ctx.project.clone();
@@ -396,25 +404,22 @@ impl<B: Backend> Middleware<B> for Auditing {
             let fhir_version = ctx.fhir_version.clone();
 
             let result = next.run(state, ctx, request).await;
+            let outcome = Outcome::of(&result);
 
-            if let Some(event) = audit.and_then(|audit| {
-                audit.into_resource(fhir_version.release(), &Outcome::of(&result))
-            }) {
-                tokio::spawn(async move {
-                    if let Err(error) = FHIRRepository::create(
-                        audit_repo.as_ref(),
-                        &tenant,
-                        &project,
-                        &user,
-                        &fhir_version,
-                        event,
-                    )
-                    .await
-                    {
-                        tracing::warn!("Failed to persist audit event: {error:?}");
-                    }
-                });
-            }
+            tokio::spawn(async move {
+                if let Err(error) = FHIRRepository::create(
+                    audit_repo.as_ref(),
+                    &tenant,
+                    &project,
+                    &user,
+                    &fhir_version,
+                    build(audit, outcome),
+                )
+                .await
+                {
+                    tracing::warn!("Failed to persist audit event: {error:?}");
+                }
+            });
 
             result
         })
