@@ -13,6 +13,7 @@
 
 mod capability_statement;
 mod code_system;
+mod compartment_definition;
 mod operation_definition;
 mod search_parameter;
 mod structure_definition;
@@ -20,6 +21,7 @@ mod value_set;
 
 pub use capability_statement::{CapabilityResourceView, CapabilityStatementView};
 pub use code_system::{CodeSystemConceptView, CodeSystemView};
+pub use compartment_definition::CompartmentDefinitionView;
 pub use operation_definition::{OperationDefinitionView, OperationParameterView};
 pub use search_parameter::SearchParameterView;
 pub use structure_definition::{

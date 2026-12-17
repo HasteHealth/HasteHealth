@@ -2,7 +2,7 @@
 //! compartment, in one searchset Bundle.
 //!
 //! The resource types and the search parameter that ties each one to the
-//! patient both come from the R4 Patient `CompartmentDefinition`, the same
+//! patient both come from the release's Patient `CompartmentDefinition`, the same
 //! artifact `/Patient/{id}/{Type}` already reads. Nothing here hard-codes a
 //! list of clinical types, so a compartment change is picked up without a code
 //! change.
@@ -15,30 +15,19 @@ use crate::fhir_client::{
     ServerCTX,
     middleware::{Backend, auth_z::rows, operations::ServerOperationContext},
 };
-use haste_artifacts::ARTIFACT_RESOURCES;
+use haste_artifacts::Compartment;
 use haste_fhir_client::{
     FHIRClient,
     request::InvocationRequest,
     url::{Parameter, ParsedParameter, ParsedParameters},
 };
 use haste_fhir_generated_ops::r4::PatientEverything;
-use haste_fhir_model::r4::generated::resources as r4;
-use haste_fhir_model::{AnyResourceType, FHIRRelease, Resource, terminology::IssueType};
-use haste_fhir_model::{
-    Bundle, BundleEntry,
-    r4::generated::{
-        resources::{CompartmentDefinition, CompartmentDefinitionResource},
-        types::FHIRUnsignedInt,
-    },
-    terminology::{BundleType, CompartmentType},
-};
+use haste_fhir_model::{AnyResourceType, Resource, terminology::IssueType};
+use haste_fhir_model::{Bundle, BundleEntry, terminology::BundleType, types::FHIRUnsignedInt};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_ops::OperationExecutor;
 use haste_jwt::{ProjectId, TenantId};
-use std::{
-    collections::HashSet,
-    sync::{Arc, LazyLock},
-};
+use std::{collections::HashSet, sync::Arc};
 
 /// Entries returned when the caller gives no `_count`. A chart pull is a read
 /// of a whole record, so the default is generous, but it is still a cap: a
@@ -53,14 +42,6 @@ const ABSOLUTE_MAX_ENTRIES: usize = 10_000;
 /// Page size for each per-type search. Independent of the entry cap: it only
 /// controls how many rows one round trip fetches.
 const SEARCH_PAGE_SIZE: usize = 500;
-
-/// The R4 Patient compartment, resolved once.
-static PATIENT_COMPARTMENT: LazyLock<Option<&CompartmentDefinition>> = LazyLock::new(|| {
-    ARTIFACT_RESOURCES.iter().find_map(|r| match r {
-        r4::Resource::CompartmentDefinition(c) if c.code == CompartmentType::patient() => Some(c),
-        _ => None,
-    })
-});
 
 pub fn patient_everything<B: Backend>()
 -> OperationExecutor<ServerOperationContext<B>, PatientEverything::Input, PatientEverything::Output>
@@ -120,14 +101,16 @@ async fn everything<Client: FHIRClient<Arc<ServerCTX<Client>>, OperationOutcomeE
     patient_id: String,
     input: &PatientEverything::Input,
 ) -> Result<Bundle, OperationOutcomeError> {
-    let compartment = PATIENT_COMPARTMENT.ok_or_else(|| {
-        OperationOutcomeError::fatal(
+    let compartment =
+        haste_artifacts::compartment(ctx.fhir_version.release(), AnyResourceType::Patient)
+            .ok_or_else(|| {
+                OperationOutcomeError::fatal(
             IssueType::not_supported(),
             "The Patient CompartmentDefinition is not loaded, so $everything cannot resolve \
              which resource types belong to a patient's compartment."
                 .to_string(),
         )
-    })?;
+            })?;
 
     let max_entries = max_entries(input)?;
     let requested_types = requested_types(input);
@@ -166,10 +149,7 @@ async fn everything<Client: FHIRClient<Arc<ServerCTX<Client>>, OperationOutcomeE
     // is incomplete rather than silently looking whole.
     let mut truncated = false;
 
-    let release = ctx.fhir_version.release();
-    for (resource_type, parameter_name) in
-        compartment_searches(release, compartment, &requested_types)
-    {
+    for (resource_type, parameter_name) in compartment_searches(compartment, &requested_types) {
         if entries.len() >= max_entries {
             truncated = true;
             break;
@@ -306,41 +286,22 @@ fn requested_types(input: &PatientEverything::Input) -> Option<HashSet<String>> 
 /// the searches are OR-ed by union, since a single search cannot express
 /// `subject OR performer`.
 fn compartment_searches(
-    release: FHIRRelease,
-    compartment: &CompartmentDefinition,
+    compartment: &Compartment,
     requested_types: &Option<HashSet<String>>,
 ) -> Vec<(AnyResourceType, String)> {
     compartment
-        .resource
-        .as_deref()
-        .unwrap_or_default()
+        .members
         .iter()
-        .filter_map(|resource: &CompartmentDefinitionResource| {
-            let code: &str = resource.code.as_str()?;
-            // Read directly, and it has no parameter pointing at itself.
-            if code == AnyResourceType::Patient.as_ref() {
-                return None;
-            }
-            if requested_types
+        // Patient is read directly, and has no parameter pointing at itself.
+        .filter(|(member, _)| *member != AnyResourceType::Patient)
+        .filter(|(member, _)| {
+            requested_types
                 .as_ref()
-                .is_some_and(|types| !types.contains(code))
-            {
-                return None;
-            }
-            let resource_type = AnyResourceType::parse(release, code).ok()?;
-
-            // No param means the type is named in the compartment but has no
-            // link to it, so nothing can be searched for.
-            let params = resource.param.as_deref()?;
-            Some(
-                params
-                    .iter()
-                    .filter_map(|p| p.value.clone())
-                    .map(move |param| (resource_type, param))
-                    .collect::<Vec<_>>(),
-            )
+                .is_none_or(|types| types.contains(member.as_ref()))
         })
-        .flatten()
+        // No param means the type is named in the compartment but has no
+        // link to it, so nothing can be searched for.
+        .flat_map(|(member, params)| params.iter().map(|param| (*member, param.clone())))
         .collect()
 }
 

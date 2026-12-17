@@ -31,7 +31,7 @@ pub mod views;
 
 pub use bundle::{Bundle, BundleEntry, BundleEntryResponse, BundleLink, BundleSignature};
 pub use parameters::{ParameterValue, Parameters, ParametersParameter};
-pub use release::Resource;
+pub use release::{PerRelease, Resource};
 pub use shared::generated::FHIRRelease;
 pub use shared::generated::resources::{AnyResourceType, ResourceTypeError};
 /// `BoundCode`, `ValueSetDef` and the value sets every release shares. A

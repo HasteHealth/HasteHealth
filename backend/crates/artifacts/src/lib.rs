@@ -1,49 +1,68 @@
-use haste_fhir_model::r4::generated::resources as r4;
-use haste_fhir_model::{FHIRRelease, views::SearchParameterView};
-use rust_embed::{Embed, EmbeddedFile};
-use std::{collections::HashMap, sync::LazyLock};
+//! The FHIR definitions the server is built with, for each release: the
+//! profiles, value sets, code systems, search parameters and the rest that
+//! every project of the release has.
 
-fn flatten_if_bundle(resource: r4::Resource) -> Vec<r4::Resource> {
-    match resource {
-        r4::Resource::Bundle(bundle) => bundle
+use haste_fhir_model::{
+    AnyResourceType, Bundle, FHIRRelease, PerRelease, Resource, views::SearchParameterView,
+};
+use rust_embed::{Embed, EmbeddedFile};
+use std::collections::HashMap;
+
+/// `resource`, or the resources it holds if it is a Bundle.
+fn flatten_if_bundle(resource: Resource) -> Vec<Resource> {
+    match Bundle::try_from(resource) {
+        Ok(bundle) => bundle
             .entry
             .unwrap_or_default()
             .into_iter()
-            .filter_map(|e| e.resource.map(|r| *r))
+            .filter_map(|entry| entry.resource.map(|resource| *resource))
             .collect(),
-        _ => vec![resource],
+        Err(resource) => vec![resource],
     }
 }
 
-fn load_resources() -> Vec<r4::Resource> {
+/// The embedded files of `release`'s definitions: Haste Health's own, then
+/// the release's.
+fn files(release: FHIRRelease) -> Vec<(Option<EmbeddedFile>, String)> {
+    match release {
+        FHIRRelease::R4 => EmbededHasteResourceAssets::iter()
+            .map(|path| {
+                (
+                    EmbededHasteResourceAssets::get(path.as_ref()),
+                    path.to_string(),
+                )
+            })
+            .chain(
+                EmbededResourceAssets::iter()
+                    .map(|path| (EmbededResourceAssets::get(path.as_ref()), path.to_string())),
+            )
+            .collect(),
+        FHIRRelease::R5 => Vec::new(),
+    }
+}
+
+fn load_resources(release: FHIRRelease) -> Vec<Resource> {
     let mut resources = HashMap::new();
 
-    let files = EmbededHasteResourceAssets::iter()
-        .map(|path| (EmbededHasteResourceAssets::get(path.as_ref()), path))
-        .chain(
-            EmbededResourceAssets::iter()
-                .map(|path| (EmbededResourceAssets::get(path.as_ref()), path)),
-        );
-
-    for (data, path) in files {
+    for (data, path) in files(release) {
         let data = data.unwrap();
-        let resource = serde_json::from_str::<r4::Resource>(str::from_utf8(&data.data).unwrap())
+        let resource = release
+            .parse_any_type(&data.data)
             .expect("Failed to parse artifact parameters JSON");
 
         for r in flatten_if_bundle(resource) {
-            let resource_type = r.resource_type();
+            let resource_type: AnyResourceType = r.resource_type();
             let id = r.id().clone().unwrap_or_else(|| {
-                panic!("Resource in '{}' does not have an ID", path.as_ref());
+                panic!("Resource in '{path}' does not have an ID");
             });
 
             let key = (resource_type, id);
 
             if resources.contains_key(&key) {
                 println!(
-                    "Duplicate resource ID '{}' '{}' found in '{}'",
+                    "Duplicate resource ID '{}' '{}' found in '{path}'",
                     key.0.as_ref(),
                     key.1,
-                    path.as_ref()
                 );
             }
 
@@ -52,6 +71,92 @@ fn load_resources() -> Vec<r4::Resource> {
     }
 
     resources.into_values().collect()
+}
+
+static RESOURCES: PerRelease<Vec<Resource>> = PerRelease::new();
+
+/// The definitions every project of `release` has, read once: Haste Health's
+/// own and the release's. A release without a model has none yet.
+///
+/// # Panics
+///
+/// Panics if an embedded file is not a resource of the release, or a resource
+/// has no id.
+#[must_use]
+pub fn resources(release: FHIRRelease) -> &'static [Resource] {
+    RESOURCES.get_or_init(release, || load_resources(release))
+}
+
+/// A compartment of a release, from HL7's `CompartmentDefinition`: the type
+/// whose compartment it is, and each type the definition lists with the codes
+/// of the search parameters that place a resource of that type in it.
+pub struct Compartment {
+    pub resource_type: AnyResourceType,
+    /// In the definition's order. A type listed with no parameter is in none
+    /// of the compartment's resources.
+    pub members: Vec<(AnyResourceType, Vec<String>)>,
+    /// Each member's index in `members`.
+    by_type: HashMap<AnyResourceType, usize>,
+}
+
+impl Compartment {
+    /// The codes of the search parameters that place a resource of `member`
+    /// in this compartment. `None` if the definition does not list the type.
+    #[inline]
+    #[must_use]
+    pub fn parameters(&self, member: AnyResourceType) -> Option<&[String]> {
+        self.by_type
+            .get(&member)
+            .map(|&index| self.members[index].1.as_slice())
+    }
+}
+
+static COMPARTMENTS: PerRelease<Vec<Compartment>> = PerRelease::new();
+
+/// The compartments of `release`, read once from its `CompartmentDefinition`s.
+#[must_use]
+pub fn compartments(release: FHIRRelease) -> &'static [Compartment] {
+    COMPARTMENTS.get_or_init(release, || {
+        resources(release)
+            .iter()
+            .filter_map(Resource::as_compartment_definition)
+            .filter_map(|definition| {
+                let members: Vec<(AnyResourceType, Vec<String>)> = definition
+                    .members()
+                    .into_iter()
+                    .filter_map(|(member, parameters)| {
+                        Some((
+                            AnyResourceType::parse(release, member).ok()?,
+                            parameters.into_iter().map(str::to_string).collect(),
+                        ))
+                    })
+                    .collect();
+                let by_type = members
+                    .iter()
+                    .enumerate()
+                    .map(|(index, (member, _))| (*member, index))
+                    .collect();
+
+                Some(Compartment {
+                    resource_type: AnyResourceType::parse(release, definition.code()?).ok()?,
+                    members,
+                    by_type,
+                })
+            })
+            .collect()
+    })
+}
+
+/// The compartment of `resource_type` (`Patient`, `Encounter`, ...) in
+/// `release`.
+#[must_use]
+pub fn compartment(
+    release: FHIRRelease,
+    resource_type: AnyResourceType,
+) -> Option<&'static Compartment> {
+    compartments(release)
+        .iter()
+        .find(|compartment| compartment.resource_type == resource_type)
 }
 
 /// Haste Health's own definitions, which belong to no FHIR release.
@@ -77,8 +182,6 @@ struct EmbededHasteResourceAssets;
 #[exclude = "**/typedoc.json"]
 #[exclude = "**/.index.json"]
 struct EmbededResourceAssets;
-
-pub static ARTIFACT_RESOURCES: LazyLock<Vec<r4::Resource>> = LazyLock::new(load_resources);
 
 #[derive(Embed)]
 #[folder = "../../../artifacts/haste"]

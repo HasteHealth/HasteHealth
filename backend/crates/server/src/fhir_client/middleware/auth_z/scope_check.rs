@@ -143,6 +143,7 @@ pub(super) fn granting_scopes<'a>(
 /// at patient level with no patient in context, or refuse one of the
 /// search's parameters ([`check_search_parameters`]).
 pub(crate) fn search_filters(
+    release: FHIRRelease,
     claims: &UserTokenClaims,
     search: &FHIRSearchTypeRequest,
 ) -> Result<Vec<AnyOf>, OperationOutcomeError> {
@@ -165,7 +166,7 @@ pub(crate) fn search_filters(
                     "A patient-level scope grants nothing without a patient in context",
                 ));
             };
-            patient_scope::search_filter(patient_id, Some(resource_type))
+            patient_scope::search_filter(release, patient_id, Some(resource_type))
         }
         Some(SmartResourceScopeUser::User | SmartResourceScopeUser::System) => None,
     };
@@ -492,7 +493,7 @@ impl<B: Backend> Middleware<B> for SmartScopeAccess {
                 let ctx = match compartment {
                     None => ctx,
                     Some(patient_id) => {
-                        patient_scope::check_request(&request)?;
+                        patient_scope::check_request(ctx.fhir_version.release(), &request)?;
                         Arc::new(ctx.with_compartment(patient_id.to_string()))
                     }
                 };

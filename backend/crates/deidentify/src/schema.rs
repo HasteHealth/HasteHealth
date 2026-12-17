@@ -103,12 +103,11 @@ pub(crate) fn is_system_type(code: &str) -> bool {
 }
 
 impl Schema {
-    /// Reads the resources and datatypes among `definitions`. Profiles are
-    /// skipped: they constrain a type and add no element to it.
+    /// Reads the resources and datatypes among `definitions`, of any
+    /// release. Profiles are skipped: they constrain a type and add no
+    /// element to it.
     #[must_use]
-    pub fn new<'a, Definition: StructureDefinitionView + 'a>(
-        definitions: impl IntoIterator<Item = &'a Definition>,
-    ) -> Self {
+    pub fn new<'a>(definitions: impl IntoIterator<Item = &'a dyn StructureDefinitionView>) -> Self {
         definitions
             .into_iter()
             .fold(Self::default(), |mut schema, definition| {

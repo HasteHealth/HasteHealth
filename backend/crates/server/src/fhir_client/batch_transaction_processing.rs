@@ -518,7 +518,8 @@ async fn conditional_reference_match<B: Backend>(
     references: Vec<ReferenceHandle>,
 ) -> Result<(Vec<ReferenceHandle>, String), OperationOutcomeError> {
     let search = conditional_reference_search(ctx.fhir_version.release(), &search_uri)?;
-    let filters = scope_check::search_filters(&ctx.user.claims, &search)?;
+    let filters =
+        scope_check::search_filters(ctx.fhir_version.release(), &ctx.user.claims, &search)?;
     let search = SearchRequest::Type(search);
     // Held to the member's policies as their own search is, rows included, so a
     // reference cannot resolve to a resource they could not find.
