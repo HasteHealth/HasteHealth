@@ -160,6 +160,15 @@ impl From<r4::Resource> for Resource {
 }
 
 impl FHIRRelease {
+    /// The FHIR version the release is: `4.0.1` for R4.
+    #[must_use]
+    pub const fn version(self) -> &'static str {
+        match self {
+            FHIRRelease::R4 => "4.0.1",
+            FHIRRelease::R5 => "5.0.0",
+        }
+    }
+
     /// Reads `json` as this release's resource of `resource_type`.
     ///
     /// The type comes from outside the JSON: the URL of a create or an

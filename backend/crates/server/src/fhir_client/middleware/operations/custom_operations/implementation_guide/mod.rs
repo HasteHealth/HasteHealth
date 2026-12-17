@@ -17,7 +17,7 @@ use crate::{
     config::PackagesConfig,
     fhir_client::{
         middleware::{Backend, operations::ServerOperationContext},
-        resolver,
+        no_model, resolver,
     },
 };
 use base64::{Engine as _, engine::general_purpose::STANDARD};
@@ -26,23 +26,12 @@ use haste_fhir_generated_ops::shared::{
     HasteHealthImplementationguideInstall as Install,
     HasteHealthImplementationguideUninstall as Uninstall,
 };
-use haste_fhir_model::r4::generated::resources as r4;
 use haste_fhir_model::{AnyResourceType, FHIRRelease, Resource, terminology::IssueType};
 use haste_fhir_model::{
     Bundle, BundleEntry,
-    r4::generated::{
-        resources::{
-            BundleEntryRequest, ImplementationGuide, ImplementationGuideDefinition,
-            ImplementationGuideDefinitionResource,
-            ImplementationGuideDefinitionResourceExampleTypeChoice, ImplementationGuideDependsOn,
-            OperationOutcomeIssue,
-        },
-        types::{
-            Coding, FHIRBoolean, FHIRCanonical, FHIRCode, FHIRId, FHIRInteger, FHIRMarkdown,
-            FHIRString, FHIRUri, Meta, Reference,
-        },
-    },
-    terminology::{BoundCode, BundleType, FHIRVersion, HttpVerb, IssueSeverity, PublicationStatus},
+    shared::generated::resources::{BundleEntryRequest, OperationOutcomeIssue},
+    terminology::{BoundCode, BundleType, FHIRVersion, HttpVerb, IssueSeverity},
+    types::{Coding, FHIRCode, FHIRInteger, FHIRString, FHIRUri, Meta},
 };
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_ops::OperationExecutor;
@@ -57,6 +46,8 @@ use std::{
     sync::OnceLock,
 };
 use tokio::sync::{Semaphore, SemaphorePermit};
+
+mod r4;
 
 /// The `meta.tag` system marking a resource as installed from a package.
 pub const PACKAGE_TAG_SYSTEM: &str = "https://haste.health/fhir/CodeSystem/fhir-package";
@@ -97,8 +88,8 @@ const EXAMPLE_SKIP_TYPES: [AnyResourceType; 14] = [
 const MAX_ISSUES: usize = 200;
 
 /// The FHIR core packages (`hl7.fhir.r4.core`, `hl7.fhir.r5.core`, ...) and
-/// their companions: the server has R4's built in, and the others are for
-/// other FHIR versions.
+/// their companions: the server has the project's release built in, and the
+/// others are for other releases.
 fn is_core_package(name: &str) -> bool {
     name.starts_with("hl7.fhir.r")
         && [".core", ".examples", ".expansions", ".elements"]
@@ -106,14 +97,19 @@ fn is_core_package(name: &str) -> bool {
             .any(|suffix| name.ends_with(suffix))
 }
 
-/// Whether a package is for FHIR R4, the version this server serves. A
-/// package that does not say is given the benefit of the doubt.
-fn is_for_r4(manifest: &Manifest) -> bool {
+/// Whether a package is for `release`, the project's: it names the release
+/// (`r4`) or a version of it (`4.0.1`). A package that does not say is given
+/// the benefit of the doubt.
+fn is_for(release: FHIRRelease, manifest: &Manifest) -> bool {
+    // Any patch of the release will do: `4.0.1` is read as `4.0`.
+    let minor = release
+        .version()
+        .rsplit_once('.')
+        .map_or(release.version(), |(minor, _)| minor);
     manifest.fhir_versions.is_empty()
-        || manifest
-            .fhir_versions
-            .iter()
-            .any(|version| version.starts_with("4.0") || version.eq_ignore_ascii_case("r4"))
+        || manifest.fhir_versions.iter().any(|version| {
+            version.starts_with(minor) || version.eq_ignore_ascii_case(release.name())
+        })
 }
 
 /// The id of the `ImplementationGuide` recording package `name`: the name,
@@ -216,9 +212,9 @@ fn tag(resource: &mut Resource, manifest: &Manifest) -> Result<(), OperationOutc
     Ok(())
 }
 
-fn entry(method: BoundCode<HttpVerb>, key: &Key, resource: Option<r4::Resource>) -> BundleEntry {
+fn entry(method: BoundCode<HttpVerb>, key: &Key, resource: Option<Resource>) -> BundleEntry {
     BundleEntry {
-        resource: resource.map(|resource| Box::new(resource.into())),
+        resource: resource.map(Box::new),
         request: Some(BundleEntryRequest {
             method,
             url: Box::new(format!("{}/{}", key.0.as_ref(), key.1).into()),
@@ -233,12 +229,12 @@ type Key = (AnyResourceType, String);
 
 /// The resources a package record lists in `definition.resource`, each of a
 /// resource type of `release`.
-fn record_resources(release: FHIRRelease, record: &ImplementationGuide) -> Vec<Key> {
+fn record_resources(release: FHIRRelease, record: &Resource) -> Vec<Key> {
     record
-        .definition
-        .iter()
-        .flat_map(|definition| &definition.resource)
-        .filter_map(|resource| resource.reference.reference.as_ref()?.value.as_deref())
+        .as_implementation_guide()
+        .map(|guide| guide.resource_references())
+        .unwrap_or_default()
+        .into_iter()
         .filter_map(|reference| {
             let (resource_type, id) = reference.split_once('/')?;
             Some((
@@ -255,7 +251,7 @@ async fn installed_record<B: Backend>(
     tenant: &TenantId,
     project: &ProjectId,
     name: &str,
-) -> Result<Option<ImplementationGuide>, OperationOutcomeError> {
+) -> Result<Option<Resource>, OperationOutcomeError> {
     let record = context
         .state
         .repo
@@ -266,15 +262,12 @@ async fn installed_record<B: Backend>(
             &ResourceId::new(record_id(name)),
         )
         .await?;
-    Ok(match record {
-        Some(Resource::R4(r4::Resource::ImplementationGuide(record)))
-            if record.packageId.value.as_deref() == Some(name)
-                && package_tag(record.meta.as_deref()) == Some(name) =>
-        {
-            Some(record)
-        }
-        _ => None,
-    })
+    Ok(record.filter(|record| {
+        record
+            .as_implementation_guide()
+            .is_some_and(|guide| guide.package_id() == Some(name))
+            && installed_by(record) == Some(name)
+    }))
 }
 
 /// The current version of each of `keys` in the project, by key.
@@ -350,7 +343,7 @@ struct Selected {
     /// dependency. Only these have their examples installed.
     requested: bool,
     /// The project's record of the version installed before, if any.
-    previous: Option<ImplementationGuide>,
+    previous: Option<Resource>,
 }
 
 /// Where a package to consider comes from.
@@ -654,11 +647,7 @@ async fn resolve_dependency<B: Backend>(
         return Ok(None);
     }
     if let Some(record) = installed_record(context, tenant, project, name).await? {
-        let installed = record
-            .version
-            .as_ref()
-            .and_then(|version| version.value.clone())
-            .unwrap_or_default();
+        let installed = version_of(&record).unwrap_or_default();
         report.skip(
             name,
             &installed,
@@ -694,6 +683,7 @@ async fn select<B: Backend>(
     report: &mut Report,
 ) -> Result<Vec<Selected>, OperationOutcomeError> {
     let config = &context.state.config.packages;
+    let release = context.ctx.fhir_version.release();
 
     // Uploads come first, so a dependency on one finds it already chosen.
     let mut queue = VecDeque::new();
@@ -747,10 +737,12 @@ async fn select<B: Backend>(
             }
         };
 
-        if !is_for_r4(&package.manifest) {
+        if !is_for(release, &package.manifest) {
             let reason = format!(
-                "It is for FHIR {}; this server serves FHIR R4 (4.0.1).",
-                package.manifest.fhir_versions.join(", ")
+                "It is for FHIR {}; this project is FHIR {} ({}).",
+                package.manifest.fhir_versions.join(", "),
+                release.name().to_uppercase(),
+                release.version()
             );
             if requested {
                 return Err(OperationOutcomeError::error(
@@ -803,7 +795,7 @@ fn package_writes(
     tier: &SubscriptionTier,
     claimed: &mut HashMap<Key, String>,
     report: &mut Report,
-) -> (Vec<Write>, Option<ImplementationGuide>) {
+) -> (Vec<Write>, Option<Resource>) {
     let manifest = &selected.package.manifest;
     let label = format!("{}@{}", manifest.name, manifest.version);
     // The files are taken, so each one's bytes are freed once it is parsed
@@ -828,8 +820,8 @@ fn package_writes(
             continue;
         };
         let resource_type = resource.resource_type();
-        if let Resource::R4(r4::Resource::ImplementationGuide(guide)) = resource {
-            own_guide.get_or_insert(guide);
+        if resource_type == AnyResourceType::ImplementationGuide {
+            own_guide.get_or_insert(resource);
             continue;
         }
         if haste_subscription::resource_limit_for(tier, &resource_type) == ResourceLimit::Count(0) {
@@ -863,9 +855,10 @@ fn package_writes(
         let mut versions = retargeted.into_iter().collect::<Vec<_>>();
         versions.sort();
         report.warn(format!(
-            "{label}: StructureDefinitions that name FHIR {} were installed as FHIR 4.0.1, \
+            "{label}: StructureDefinitions that name FHIR {} were installed as FHIR {}, \
              the version the package is for.",
-            versions.join(", ")
+            versions.join(", "),
+            release.version()
         ));
     }
     for (resource_type, count) in withheld {
@@ -892,9 +885,9 @@ struct FileHead {
 /// of a type examples may have. Anything else is skipped without reading it
 /// in full, and a file that cannot be read is reported.
 ///
-/// A StructureDefinition naming a FHIR version R4 does not have is read as
-/// 4.0.1, the version of the package it is in (`retargeted` collects the
-/// versions named). `hl7.fhir.uv.extensions.r4@1.0.0`, which US Core 6
+/// A StructureDefinition naming a FHIR version `release` does not have is
+/// read as the release's (4.0.1 for R4), the version of the package it is in
+/// (`retargeted` collects the versions named). `hl7.fhir.uv.extensions.r4@1.0.0`, which US Core 6
 /// depends on, labels every extension 5.0.0.
 fn parse_file(
     release: FHIRRelease,
@@ -942,7 +935,7 @@ fn parse_file(
         None => release.parse_any_type(&file.content),
         Some(_) => {
             serde_json::from_slice::<serde_json::Value>(&file.content).and_then(|mut value| {
-                value["fhirVersion"] = serde_json::Value::String("4.0.1".to_string());
+                value["fhirVersion"] = serde_json::Value::String(release.version().to_string());
                 release.parse_any_type_value(value)
             })
         }
@@ -980,130 +973,27 @@ fn may_replace(existing: &Resource, write: &Write, name: &str) -> Result<(), Str
     }
 }
 
-/// The ImplementationGuide recording an installed package: the package's own
-/// ImplementationGuide when it ships one, otherwise one made from its
-/// package.json, listing the resources installed.
+/// The ImplementationGuide of `release` recording an installed package: the
+/// package's own ImplementationGuide when it ships one, otherwise one made
+/// from its package.json, listing the resources installed.
 fn package_record(
+    release: FHIRRelease,
     manifest: &Manifest,
-    own_guide: Option<ImplementationGuide>,
+    own_guide: Option<Resource>,
     written: &[(Key, bool)],
     canonicals: &HashMap<String, String>,
-) -> ImplementationGuide {
-    let mut record = own_guide.unwrap_or_else(|| ImplementationGuide {
-        url: Box::new(FHIRUri {
-            value: Some(match &manifest.canonical {
-                Some(canonical) => format!(
-                    "{}/ImplementationGuide/{}",
-                    canonical.trim_end_matches('/'),
-                    manifest.name
-                ),
-                None => format!("urn:fhir-package:{}", manifest.name),
-            }),
-            ..Default::default()
-        }),
-        name: fhir_string(
-            manifest
-                .name
-                .chars()
-                .map(|c| if c.is_ascii_alphanumeric() { c } else { '_' })
-                .collect::<String>(),
-        ),
-        status: PublicationStatus::active(),
-        dependsOn: Some(
-            manifest
-                .dependencies
-                .iter()
-                .filter_map(|(name, version)| {
-                    Some(ImplementationGuideDependsOn {
-                        uri: Box::new(FHIRCanonical {
-                            value: Some(canonicals.get(name)?.clone()),
-                            ..Default::default()
-                        }),
-                        packageId: Some(Box::new(FHIRId {
-                            value: Some(name.clone()),
-                            ..Default::default()
-                        })),
-                        version: Some(fhir_string(version.clone())),
-                        ..Default::default()
-                    })
-                })
-                .collect::<Vec<_>>(),
-        )
-        .filter(|depends_on| !depends_on.is_empty()),
-        ..Default::default()
-    });
-
-    record.id = Some(record_id(&manifest.name));
-    record.meta = Some(Box::new(Meta {
-        tag: Some(vec![package_coding(manifest)]),
-        ..Default::default()
-    }));
-    record.text = None;
-    record.manifest = None;
-    record.packageId = Box::new(FHIRId {
-        value: Some(manifest.name.clone()),
-        ..Default::default()
-    });
-    record.version = Some(fhir_string(manifest.version.clone()));
-    if record.title.is_none() {
-        record.title = manifest.title.clone().map(fhir_string);
+) -> Result<Resource, OperationOutcomeError> {
+    match release {
+        FHIRRelease::R4 => Ok(r4::package_record(manifest, own_guide, written, canonicals)),
+        FHIRRelease::R5 => Err(no_model(release)),
     }
-    if record.description.is_none() {
-        record.description = manifest.description.clone().map(|description| {
-            Box::new(FHIRMarkdown {
-                value: Some(description),
-                ..Default::default()
-            })
-        });
-    }
-    if record.fhirVersion.is_empty() {
-        record.fhirVersion = manifest
-            .fhir_versions
-            .iter()
-            .filter_map(|version| BoundCode::new(version))
-            .collect();
-    }
-    if record.fhirVersion.is_empty() {
-        record.fhirVersion = BoundCode::new("4.0.1").into_iter().collect();
-    }
-    record.definition = if written.is_empty() {
-        None
-    } else {
-        Some(ImplementationGuideDefinition {
-            resource: written
-                .iter()
-                .map(
-                    |((resource_type, id), example)| ImplementationGuideDefinitionResource {
-                        reference: Box::new(Reference {
-                            reference: Some(fhir_string(format!(
-                                "{}/{id}",
-                                resource_type.as_ref()
-                            ))),
-                            ..Default::default()
-                        }),
-                        example: Some(
-                            ImplementationGuideDefinitionResourceExampleTypeChoice::Boolean(
-                                Box::new(FHIRBoolean {
-                                    value: Some(*example),
-                                    ..Default::default()
-                                }),
-                            ),
-                        ),
-                        ..Default::default()
-                    },
-                )
-                .collect(),
-            ..Default::default()
-        })
-    };
-    record
 }
 
-fn version_of(record: &ImplementationGuide) -> Option<String> {
+fn version_of(record: &Resource) -> Option<String> {
     record
-        .version
-        .as_ref()
-        .and_then(|version| version.value.clone())
+        .as_implementation_guide()?
+        .version()
+        .map(str::to_string)
 }
 
 /// Writes the examples as a batch, after the conformance resources they
@@ -1131,16 +1021,15 @@ async fn write_examples<B: Backend>(
         )
         .await?;
     for ((owner, label, key), entry) in owners.iter().zip(response.entry.unwrap_or_default()) {
-        let Some(r4::Resource::OperationOutcome(outcome)) = entry
+        let Some(issues) = entry
             .response
             .as_ref()
             .and_then(|response| response.outcome.as_deref())
-            .and_then(Resource::as_r4)
+            .and_then(Resource::outcome_issues)
         else {
             continue;
         };
-        let diagnostics = outcome
-            .issue
+        let diagnostics = issues
             .iter()
             .filter_map(|issue| issue.diagnostics.as_ref()?.value.clone())
             .collect::<Vec<_>>()
@@ -1165,7 +1054,7 @@ async fn write_examples<B: Backend>(
 /// this one does not (`written`), limited to what the package still owns.
 fn removals(
     release: FHIRRelease,
-    previous: &ImplementationGuide,
+    previous: &Resource,
     written: &[(Key, bool)],
     existing: &HashMap<Key, Resource>,
     name: &str,
@@ -1312,16 +1201,7 @@ async fn install<B: Backend>(
                 continue;
             }
             tag(&mut write.resource, manifest)?;
-            // The transaction that installs is an R4 bundle.
-            let Ok(resource) = write.resource.into_r4() else {
-                report.warn(format!(
-                    "{label}: {}/{} was not installed, as it is not an R4 resource.",
-                    write.key.0.as_ref(),
-                    write.key.1
-                ));
-                continue;
-            };
-            let put = entry(HttpVerb::put(), &write.key, Some(resource));
+            let put = entry(HttpVerb::put(), &write.key, Some(write.resource));
             if write.example {
                 example_entries.push(put);
                 example_owners.push((installed.len(), label.clone(), write.key.clone()));
@@ -1341,16 +1221,12 @@ async fn install<B: Backend>(
             ));
         }
 
-        let record = package_record(manifest, own_guide, &written, &canonicals);
+        let record = package_record(release, manifest, own_guide, &written, &canonicals)?;
         let record_key = (
             AnyResourceType::ImplementationGuide,
             record_id(&manifest.name),
         );
-        entries.push(entry(
-            HttpVerb::put(),
-            &record_key,
-            Some(r4::Resource::ImplementationGuide(record)),
-        ));
+        entries.push(entry(HttpVerb::put(), &record_key, Some(record)));
 
         installed.push(Install::OutputPackage {
             name: *fhir_string(manifest.name.clone()),
@@ -1533,4 +1409,60 @@ pub fn implementation_guide_uninstall_op<B: Backend>()
             },
         ),
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn manifest(fhir_versions: &[&str]) -> Manifest {
+        Manifest {
+            name: "example.package".to_string(),
+            version: "1.0.0".to_string(),
+            fhir_versions: fhir_versions.iter().map(|v| (*v).to_string()).collect(),
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn a_package_is_for_the_release_it_names() {
+        let r4 = FHIRRelease::R4;
+        assert!(is_for(r4, &manifest(&[])));
+        assert!(is_for(r4, &manifest(&["4.0.1"])));
+        assert!(is_for(r4, &manifest(&["4.0"])));
+        assert!(is_for(r4, &manifest(&["R4"])));
+        assert!(is_for(r4, &manifest(&["5.0.0", "4.0.1"])));
+        assert!(!is_for(r4, &manifest(&["5.0.0"])));
+        assert!(!is_for(r4, &manifest(&["4.3.0"])));
+        assert!(is_for(FHIRRelease::R5, &manifest(&["5.0.0"])));
+    }
+
+    #[test]
+    fn a_record_lists_what_it_installed() {
+        let written = vec![
+            (
+                (AnyResourceType::StructureDefinition, "a".to_string()),
+                false,
+            ),
+            ((AnyResourceType::Patient, "b".to_string()), true),
+        ];
+        let release = FHIRRelease::R4;
+        let record = package_record(
+            release,
+            &manifest(&["4.0.1"]),
+            None,
+            &written,
+            &HashMap::new(),
+        )
+        .unwrap();
+
+        assert_eq!(record.id().as_deref(), Some("example.package"));
+        assert_eq!(installed_by(&record), Some("example.package"));
+        assert_eq!(version_of(&record).as_deref(), Some("1.0.0"));
+        assert_eq!(
+            record_resources(release, &record),
+            written.into_iter().map(|(key, _)| key).collect::<Vec<_>>()
+        );
+        assert!(package_record(release, &manifest(&[]), None, &[], &HashMap::new()).is_ok());
+    }
 }

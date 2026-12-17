@@ -1,6 +1,7 @@
 use crate::fhir_client::{
     ClientState, ServerCTX,
     middleware::{Backend, Handler, Output, operation_definitions},
+    no_model,
 };
 use haste_fhir_client::request::{
     FHIRInvokeInstanceResponse, FHIRInvokeSystemResponse, FHIRInvokeTypeResponse, FHIRRequest,
@@ -37,12 +38,7 @@ impl<B: Backend> ServerOperationContext<B> {
         issue: Vec<OperationOutcomeIssue>,
     ) -> Result<Resource, OperationOutcomeError> {
         let release = self.ctx.fhir_version.release();
-        release.outcome(issue).ok_or_else(|| {
-            OperationOutcomeError::error(
-                IssueType::not_supported(),
-                format!("The server has no model of FHIR {}.", release.name()),
-            )
-        })
+        release.outcome(issue).ok_or_else(|| no_model(release))
     }
 }
 

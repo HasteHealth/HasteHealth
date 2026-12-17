@@ -9,6 +9,14 @@ use haste_fhir_model::{
 };
 use haste_fhir_operation_error::OperationOutcomeError;
 
+/// The error for what needs a model of `release`, which the server lacks.
+pub fn no_model(release: FHIRRelease) -> OperationOutcomeError {
+    OperationOutcomeError::error(
+        IssueType::not_supported(),
+        format!("The server has no model of FHIR {}.", release.name()),
+    )
+}
+
 /// `resource`, which every release defines alike, as a resource of
 /// `release`.
 ///
@@ -19,12 +27,7 @@ pub fn version_agnostic_to_resource<T: VersionAgnosticResource>(
     release: FHIRRelease,
     resource: T,
 ) -> Result<Resource, OperationOutcomeError> {
-    release.resource(resource).ok_or_else(|| {
-        OperationOutcomeError::error(
-            IssueType::not_supported(),
-            format!("The server has no model of FHIR {}.", release.name()),
-        )
-    })
+    release.resource(resource).ok_or_else(|| no_model(release))
 }
 
 /// Converts a FHIRRequest to its corresponding AnyResourceType if applicable.
