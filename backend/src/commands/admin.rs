@@ -4,8 +4,6 @@ use figment::{
     providers::{Env, Format, Toml},
 };
 use haste_fhir_client::FHIRClient;
-use haste_fhir_model::Resource;
-use haste_fhir_model::r4::generated::resources as r4;
 use haste_fhir_model::terminology::IssueType;
 use haste_fhir_model::{
     Bundle, BundleEntry,
@@ -20,6 +18,7 @@ use haste_fhir_model::{
         ClientapplicationResponseTypes, HttpVerb, UserRole,
     },
 };
+use haste_fhir_model::{FHIRRelease, Resource, VersionAgnosticResource};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_search::{SearchEngine, config::SearchConfig, pg_search::create_pg_search_pool};
 use haste_jwt::{ProjectId, SupportedFHIRVersions, TenantId, claims::SubscriptionTier};
@@ -259,6 +258,20 @@ async fn migrate_artifacts(config: Arc<ServerConfig>) -> Result<(), OperationOut
 }
 
 /// Runs the `admin` command group.
+
+/// `resource`, which every release defines alike, as a resource of
+/// `release`.
+fn of_release<T: VersionAgnosticResource>(
+    release: FHIRRelease,
+    resource: T,
+) -> Result<Box<Resource>, OperationOutcomeError> {
+    release.resource(resource).map(Box::new).ok_or_else(|| {
+        OperationOutcomeError::error(
+            IssueType::not_supported(),
+            format!("The server has no model of FHIR {}.", release.name()),
+        )
+    })
+}
 pub(crate) async fn run(command: &AdminCommands) -> Result<(), OperationOutcomeError> {
     let config: Arc<ServerConfig> = Arc::new(
         Figment::new()
@@ -490,6 +503,7 @@ pub(crate) async fn run(command: &AdminCommands) -> Result<(), OperationOutcomeE
                 let project = ProjectId::new(project.clone())?;
                 let fhir_version =
                     project_fhir_version(services.repo.as_ref(), &tenant, &project).await?;
+                let release = fhir_version.release();
                 let ctx = Arc::new(ServerCTX::system(
                     tenant,
                     project,
@@ -517,7 +531,8 @@ pub(crate) async fn run(command: &AdminCommands) -> Result<(), OperationOutcomeE
                             }),
                             ..Default::default()
                         }),
-                        resource: Some(Box::new(Resource::from(r4::Resource::AccessPolicyV2(
+                        resource: Some(of_release(
+                            release,
                             AccessPolicyV2 {
                                 name: Box::new(FHIRString {
                                     value: Some("ADMIN".to_string()),
@@ -526,7 +541,7 @@ pub(crate) async fn run(command: &AdminCommands) -> Result<(), OperationOutcomeE
                                 engine: AccessPolicyv2Engine::full_access(),
                                 ..Default::default()
                             },
-                        )))),
+                        )?),
                         ..Default::default()
                     });
                     entries.push(BundleEntry {
@@ -538,8 +553,9 @@ pub(crate) async fn run(command: &AdminCommands) -> Result<(), OperationOutcomeE
                             }),
                             ..Default::default()
                         }),
-                        resource: Some(Box::new(Resource::from(
-                            r4::Resource::AccessPolicyV2Assignment(AccessPolicyV2Assignment {
+                        resource: Some(of_release(
+                            release,
+                            AccessPolicyV2Assignment {
                                 accessPolicy: Box::new(Reference {
                                     reference: Some(Box::new(FHIRString {
                                         value: Some("access-policy".to_string()),
@@ -555,8 +571,8 @@ pub(crate) async fn run(command: &AdminCommands) -> Result<(), OperationOutcomeE
                                     ..Default::default()
                                 }),
                                 ..Default::default()
-                            }),
-                        ))),
+                            },
+                        )?),
                         ..Default::default()
                     });
                 }
@@ -574,9 +590,7 @@ pub(crate) async fn run(command: &AdminCommands) -> Result<(), OperationOutcomeE
                         }),
                         ..Default::default()
                     }),
-                    resource: Some(Box::new(Resource::from(r4::Resource::ClientApplication(
-                        client_app,
-                    )))),
+                    resource: Some(of_release(release, client_app)?),
                     ..Default::default()
                 });
 

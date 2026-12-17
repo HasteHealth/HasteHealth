@@ -1,11 +1,12 @@
 use crate::error::ServerError;
+use crate::openapi::schema_base_url;
 use crate::{
     fhir_client::ServerCTX,
     mcp::{
         error::{MCPError, MCPErrorDetail, issue_line},
         operations::{
             OPERATION_TOOL_PREFIX, RestTool, discover_operations, invoke_operation,
-            schema_base_url, search_tool_parameters,
+            search_tool_parameters,
         },
         request::CallToolRequest,
         schemas::types::{CallToolResult, ContentBlock, TextContent},
@@ -479,7 +480,12 @@ async fn call_tool<Client: FHIRClient<Arc<ServerCTX<Client>>, OperationOutcomeEr
             // Validate it's a real resource type before fetching.
             parse_resource_type(&ctx, &args.resource_type, &request.id).await?;
 
-            let url = format!("{}/{}", schema_base_url(api_uri), args.resource_type);
+            // The schema of the type of the project's release.
+            let url = format!(
+                "{}/{}",
+                schema_base_url(api_uri, &ctx.fhir_version),
+                args.resource_type
+            );
 
             let response = reqwest::get(&url).await.map_err(|e| MCPError {
                 id: request.id.clone(),

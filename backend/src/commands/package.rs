@@ -9,7 +9,6 @@ use haste_fhir_generated_ops::shared::{
     HasteHealthImplementationguideInstall as Install,
     HasteHealthImplementationguideUninstall as Uninstall,
 };
-use haste_fhir_model::r4::generated::resources as r4;
 use haste_fhir_model::types::{FHIRBase64Binary, FHIRBoolean, FHIRString};
 use haste_fhir_model::{AnyResourceType, Parameters, Resource, terminology::IssueType};
 use haste_fhir_operation_error::OperationOutcomeError;
@@ -221,18 +220,16 @@ pub(crate) async fn run(
                 )
                 .await?;
             for entry in bundle.entry.unwrap_or_default() {
-                if let Some(r4::Resource::ImplementationGuide(guide)) =
-                    entry.resource.as_deref().and_then(Resource::as_r4)
+                if let Some(guide) = entry
+                    .resource
+                    .as_deref()
+                    .and_then(Resource::as_implementation_guide)
                 {
-                    let title = guide
-                        .title
-                        .as_deref()
-                        .and_then(|title| title.value.as_deref())
-                        .unwrap_or_default();
                     println!(
-                        "{}@{}  {title}",
-                        guide.packageId.value.as_deref().unwrap_or_default(),
-                        value(guide.version.as_deref()),
+                        "{}@{}  {}",
+                        guide.package_id().unwrap_or_default(),
+                        guide.version().unwrap_or_default(),
+                        guide.title().unwrap_or_default(),
                     );
                 }
             }

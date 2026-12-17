@@ -13,7 +13,6 @@ use haste_fhir_model::{
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_search::{SearchEngine, memory::system_parameters_by_code};
 use haste_fhir_terminology::FHIRTerminology;
-use haste_openapi_schema_generator::OpenAPI;
 use haste_repository::{Repository, types::SupportedFHIRVersions};
 use reqwest::header::CONTENT_TYPE;
 use serde::Deserialize;
@@ -23,15 +22,19 @@ use std::{
 };
 use tokio::sync::Mutex;
 
-/// Cached OpenAPI document. Generated once on first request.
-static OPENAPI_DOCUMENT: LazyLock<Mutex<Option<OpenAPI>>> = LazyLock::new(|| Mutex::new(None));
+/// A release's OpenAPI document and the JSON schema of each of its types,
+/// generated once on the first request for them.
+struct Generated {
+    /// The OpenAPI document, as JSON.
+    document: String,
+    /// Each resource and complex type's JSON schema, by type name.
+    schemas: HashMap<String, String>,
+}
 
-/// Cached individual type schemas. Maps resource/complex type name -> JSON
-/// schema string. Complex types (and primitives-adjacent references like
-/// "Element") are referenced via external `$ref`s back into this same
-/// endpoint rather than embedded, so each entry only needs its own shape.
-static RESOURCE_SCHEMAS: LazyLock<Mutex<Option<HashMap<String, String>>>> =
-    LazyLock::new(|| Mutex::new(None));
+/// What was generated, by the URL its schemas are served at
+/// (`{api}/schemas/fhir/{version}`).
+static GENERATED: LazyLock<Mutex<HashMap<String, Arc<Generated>>>> =
+    LazyLock::new(|| Mutex::new(HashMap::new()));
 
 /// Extract the set of supported resource type names from the loaded StructureDefinitions.
 /// In the current architecture, every loaded resource SD is considered "supported".
@@ -83,27 +86,24 @@ fn build_resource_schemas(
     Ok(schemas)
 }
 
-/// Ensures both the OpenAPI document and individual resource schemas are generated and cached.
-/// Returns the lock guards for both caches.
-async fn ensure_schemas_generated<
-    Repo: Repository + Send + Sync + 'static,
-    Search: SearchEngine + Send + Sync + 'static,
-    Terminology: FHIRTerminology + Send + Sync + 'static,
->(
-    state: &Arc<ServerState<Repo, Search, Terminology>>,
-) -> Result<(), OperationOutcomeError> {
-    // Check if already generated (quick path)
-    {
-        let doc_guard = OPENAPI_DOCUMENT.lock().await;
-        let schema_guard = RESOURCE_SCHEMAS.lock().await;
-        if doc_guard.is_some() && schema_guard.is_some() {
-            return Ok(());
-        }
+/// The base URL of the schemas of `version`.
+pub fn schema_base_url(api_uri: &str, version: &SupportedFHIRVersions) -> String {
+    format!("{api_uri}/schemas/fhir/{version}")
+}
+
+/// The OpenAPI document and type schemas of `version`, served at
+/// `schema_base_url`.
+async fn generated(
+    api_uri: &str,
+    version: &SupportedFHIRVersions,
+) -> Result<Arc<Generated>, OperationOutcomeError> {
+    let schema_base_url = schema_base_url(api_uri, version);
+    let mut generated = GENERATED.lock().await;
+    if let Some(found) = generated.get(&schema_base_url) {
+        return Ok(found.clone());
     }
 
-    // Generate everything
-    // The system project's release, until each release has a document.
-    let release = SupportedFHIRVersions::SYSTEM_PROJECT.release();
+    let release = version.release();
     let sps = system_parameters_by_code(release);
     let sds = get_all_sds(
         release,
@@ -112,67 +112,45 @@ async fn ensure_schemas_generated<
             StructureDefinitionKind::complex_type(),
         ],
     );
-
-    let api_url = &state.config.api_uri;
     let supported_names = get_supported_resource_names(&sds);
 
-    // The schema_base_url points to the endpoint that serves individual resource schemas
-    let schema_base_url = format!("{}/schemas/fhir", api_url);
-
-    let openapi_document = haste_openapi_schema_generator::open_api_schema_generator(
-        api_url,
+    let document = haste_openapi_schema_generator::open_api_schema_generator(
+        api_uri,
         SERVER_VERSION,
         &schema_base_url,
         &sds,
         sps,
         &supported_names,
     )?;
-
-    let resource_schemas = build_resource_schemas(&sds, &supported_names, &schema_base_url)?;
-
-    // Store both caches under their locks
-    {
-        let mut doc_lock = OPENAPI_DOCUMENT.lock().await;
-        *doc_lock = Some(openapi_document);
-    }
-
-    {
-        let mut schema_lock = RESOURCE_SCHEMAS.lock().await;
-        *schema_lock = Some(resource_schemas);
-    }
-
-    Ok(())
+    let made = Arc::new(Generated {
+        document: serde_json::to_string(&document).map_err(ServerError::from)?,
+        schemas: build_resource_schemas(&sds, &supported_names, &schema_base_url)?,
+    });
+    generated.insert(schema_base_url, made.clone());
+    Ok(made)
 }
 
-/// Handler for `GET /openapi.json`
+fn json_headers() -> HeaderMap {
+    let mut headers = HeaderMap::new();
+    headers.insert(CONTENT_TYPE, "application/json".parse().unwrap());
+    headers
+}
+
+/// Handler for `GET /openapi/{version}.json`.
 ///
-/// Returns the OpenAPI document with external `$ref`s for resource schemas.
-/// The document is generated once and cached for the lifetime of the process.
+/// Returns the OpenAPI document of the version, with external `$ref`s to
+/// its resource schemas. The document is generated once and cached for the
+/// lifetime of the process.
 pub async fn openapi_document_handler<
     Repo: Repository + Send + Sync + 'static,
     Search: SearchEngine + Send + Sync + 'static,
     Terminology: FHIRTerminology + Send + Sync + 'static,
 >(
+    version: &'static SupportedFHIRVersions,
     State(state): State<Arc<ServerState<Repo, Search, Terminology>>>,
 ) -> Result<Response, OperationOutcomeError> {
-    ensure_schemas_generated(&state).await?;
-
-    let mut headers = HeaderMap::new();
-    headers.insert(CONTENT_TYPE, "application/json".parse().unwrap());
-
-    let guard = OPENAPI_DOCUMENT.lock().await;
-    if let Some(doc) = &*guard {
-        Ok((
-            headers,
-            serde_json::to_string(doc).map_err(ServerError::from)?,
-        )
-            .into_response())
-    } else {
-        Err(OperationOutcomeError::error(
-            IssueType::exception(),
-            "OpenAPI document not available".to_string(),
-        ))
-    }
+    let generated = generated(&state.config.api_uri, version).await?;
+    Ok((json_headers(), generated.document.clone()).into_response())
 }
 
 #[derive(Deserialize)]
@@ -180,40 +158,45 @@ pub struct SchemaPath {
     resource_type: String,
 }
 
-/// Handler for `GET /schemas/fhir/{resource_type}`
+/// Handler for `GET /schemas/fhir/{version}/{resource_type}`.
 ///
-/// Returns the JSON Schema for a specific FHIR resource type or complex type
-/// (datatype). References to other complex types are external `$ref`s back
-/// into this same endpoint rather than inlined - this is the endpoint both
-/// the main OpenAPI document's `components.schemas` entries and every
+/// Returns the JSON Schema for a FHIR resource type or complex type
+/// (datatype) of the version. References to other complex types are
+/// external `$ref`s back into the same route rather than inlined - the
+/// route both the OpenAPI document's `components.schemas` entries and every
 /// schema's own internal `$ref`s point to.
 pub async fn resource_schema_handler<
     Repo: Repository + Send + Sync + 'static,
     Search: SearchEngine + Send + Sync + 'static,
     Terminology: FHIRTerminology + Send + Sync + 'static,
 >(
+    version: &'static SupportedFHIRVersions,
     Path(path): Path<SchemaPath>,
     State(state): State<Arc<ServerState<Repo, Search, Terminology>>>,
 ) -> Result<Response, OperationOutcomeError> {
-    ensure_schemas_generated(&state).await?;
+    let generated = generated(&state.config.api_uri, version).await?;
+    match generated.schemas.get(&path.resource_type) {
+        Some(schema) => Ok((json_headers(), schema.clone()).into_response()),
+        None => Err(OperationOutcomeError::error(
+            IssueType::not_found(),
+            format!("Schema not found for resource type: {}", path.resource_type),
+        )),
+    }
+}
 
-    let mut headers = HeaderMap::new();
-    headers.insert(CONTENT_TYPE, "application/json".parse().unwrap());
+#[cfg(test)]
+mod tests {
+    use super::*;
 
-    let guard = RESOURCE_SCHEMAS.lock().await;
-    if let Some(schemas) = &*guard {
-        if let Some(schema_json) = schemas.get(&path.resource_type) {
-            Ok((headers, schema_json.clone()).into_response())
-        } else {
-            Err(OperationOutcomeError::error(
-                IssueType::not_found(),
-                format!("Schema not found for resource type: {}", path.resource_type),
-            ))
-        }
-    } else {
-        Err(OperationOutcomeError::error(
-            IssueType::exception(),
-            "Resource schemas not available".to_string(),
-        ))
+    #[tokio::test]
+    async fn a_version_has_its_own_document_and_schemas() {
+        let version = &SupportedFHIRVersions::ALL[0];
+        let base = format!("http://api/schemas/fhir/{version}/");
+        let generated = generated("http://api", version).await.unwrap();
+        assert!(
+            generated.schemas["Patient"].contains(&format!("{base}HumanName")),
+            "a schema refers to the version's own types"
+        );
+        assert!(generated.document.contains(&format!("{base}Patient")));
     }
 }
