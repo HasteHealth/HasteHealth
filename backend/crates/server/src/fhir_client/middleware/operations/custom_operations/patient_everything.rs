@@ -15,15 +15,13 @@ use crate::fhir_client::{
     ServerCTX,
     middleware::{Backend, auth_z::rows, operations::ServerOperationContext},
 };
+use haste_artifacts::Compartment;
 use haste_fhir_client::{
     FHIRClient,
     request::InvocationRequest,
     url::{Parameter, ParsedParameter, ParsedParameters},
 };
-use haste_fhir_model::{
-    AnyResourceType, FHIRRelease, PerRelease, Resource, terminology::IssueType,
-    views::CompartmentDefinitionView,
-};
+use haste_fhir_model::{AnyResourceType, Resource, terminology::IssueType};
 use haste_fhir_model::{
     Bundle, BundleEntry,
     terminology::BundleType,
@@ -55,20 +53,6 @@ const ABSOLUTE_MAX_ENTRIES: usize = 10_000;
 /// Page size for each per-type search. Independent of the entry cap: it only
 /// controls how many rows one round trip fetches.
 const SEARCH_PAGE_SIZE: usize = 500;
-
-static PATIENT_COMPARTMENT: PerRelease<Option<&'static dyn CompartmentDefinitionView>> =
-    PerRelease::new();
-
-/// The Patient compartment of `release`, from HL7's `CompartmentDefinition`,
-/// resolved once.
-fn patient_compartment(release: FHIRRelease) -> Option<&'static dyn CompartmentDefinitionView> {
-    *PATIENT_COMPARTMENT.get_or_init(release, || {
-        haste_artifacts::resources(release)
-            .iter()
-            .filter_map(Resource::as_compartment_definition)
-            .find(|compartment| compartment.code() == Some(AnyResourceType::Patient.as_ref()))
-    })
-}
 
 /// The searchset Bundle answering `$everything` on the instance `request`
 /// names, as a resource of the project's release.
@@ -114,14 +98,16 @@ async fn everything<Client: FHIRClient<Arc<ServerCTX<Client>>, OperationOutcomeE
     patient_id: String,
     input: &Everything,
 ) -> Result<Bundle, OperationOutcomeError> {
-    let compartment = patient_compartment(ctx.fhir_version.release()).ok_or_else(|| {
-        OperationOutcomeError::fatal(
+    let compartment =
+        haste_artifacts::compartment(ctx.fhir_version.release(), AnyResourceType::Patient)
+            .ok_or_else(|| {
+                OperationOutcomeError::fatal(
             IssueType::not_supported(),
             "The Patient CompartmentDefinition is not loaded, so $everything cannot resolve \
              which resource types belong to a patient's compartment."
                 .to_string(),
         )
-    })?;
+            })?;
 
     let max_entries = max_entries(input)?;
     let requested_types = requested_types(input);
@@ -160,10 +146,7 @@ async fn everything<Client: FHIRClient<Arc<ServerCTX<Client>>, OperationOutcomeE
     // is incomplete rather than silently looking whole.
     let mut truncated = false;
 
-    let release = ctx.fhir_version.release();
-    for (resource_type, parameter_name) in
-        compartment_searches(release, compartment, &requested_types)
-    {
+    for (resource_type, parameter_name) in compartment_searches(compartment, &requested_types) {
         if entries.len() >= max_entries {
             truncated = true;
             break;
@@ -300,36 +283,22 @@ fn requested_types(input: &Everything) -> Option<HashSet<String>> {
 /// the searches are OR-ed by union, since a single search cannot express
 /// `subject OR performer`.
 fn compartment_searches(
-    release: FHIRRelease,
-    compartment: &dyn CompartmentDefinitionView,
+    compartment: &Compartment,
     requested_types: &Option<HashSet<String>>,
 ) -> Vec<(AnyResourceType, String)> {
     compartment
-        .members()
-        .into_iter()
-        .filter_map(|(code, params)| {
-            // Read directly, and it has no parameter pointing at itself.
-            if code == AnyResourceType::Patient.as_ref() {
-                return None;
-            }
-            if requested_types
+        .members
+        .iter()
+        // Patient is read directly, and has no parameter pointing at itself.
+        .filter(|(member, _)| *member != AnyResourceType::Patient)
+        .filter(|(member, _)| {
+            requested_types
                 .as_ref()
-                .is_some_and(|types| !types.contains(code))
-            {
-                return None;
-            }
-            let resource_type = AnyResourceType::parse(release, code).ok()?;
-
-            // No param means the type is named in the compartment but has no
-            // link to it, so nothing can be searched for.
-            Some(
-                params
-                    .into_iter()
-                    .map(move |param| (resource_type, param.to_string()))
-                    .collect::<Vec<_>>(),
-            )
+                .is_none_or(|types| types.contains(member.as_ref()))
         })
-        .flatten()
+        // No param means the type is named in the compartment but has no
+        // link to it, so nothing can be searched for.
+        .flat_map(|(member, params)| params.iter().map(|param| (*member, param.clone())))
         .collect()
 }
 
