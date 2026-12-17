@@ -2,6 +2,8 @@ use haste_reflect::MetaValue;
 
 use crate::Resource;
 use crate::r4::generated::{resources as r4, types as r4_types};
+#[cfg(feature = "r5")]
+use crate::r5::generated::{resources as r5, types as r5_types};
 use crate::shared::generated::terminology::{
     BindingStrength, BoundCode, DiscriminatorType, StructureDefinitionKind, TypeDerivationRule,
 };
@@ -56,6 +58,8 @@ pub trait ElementDefinitionView: Send + Sync {
 #[derive(Clone, Debug)]
 pub enum FixedValue {
     R4(r4_types::ElementDefinitionFixedTypeChoice),
+    #[cfg(feature = "r5")]
+    R5(r5_types::ElementDefinitionFixedTypeChoice),
 }
 
 impl FixedValue {
@@ -65,6 +69,8 @@ impl FixedValue {
     pub fn value(&self) -> &dyn MetaValue {
         match self {
             FixedValue::R4(value) => value,
+            #[cfg(feature = "r5")]
+            FixedValue::R5(value) => value,
         }
     }
 }
@@ -74,6 +80,8 @@ impl FixedValue {
 #[derive(Clone, Debug)]
 pub enum PatternValue {
     R4(r4_types::ElementDefinitionPatternTypeChoice),
+    #[cfg(feature = "r5")]
+    R5(r5_types::ElementDefinitionPatternTypeChoice),
 }
 
 impl PatternValue {
@@ -83,6 +91,8 @@ impl PatternValue {
     pub fn value(&self) -> &dyn MetaValue {
         match self {
             PatternValue::R4(value) => value,
+            #[cfg(feature = "r5")]
+            PatternValue::R5(value) => value,
         }
     }
 }
@@ -120,126 +130,140 @@ impl Resource {
     pub fn as_structure_definition(&self) -> Option<&dyn StructureDefinitionView> {
         match self {
             Resource::R4(r4::Resource::StructureDefinition(definition)) => Some(definition),
+            #[cfg(feature = "r5")]
+            Resource::R5(r5::Resource::StructureDefinition(definition)) => Some(definition),
             Resource::R4(_) => None,
+            #[cfg(feature = "r5")]
+            Resource::R5(_) => None,
         }
     }
 }
 
-impl StructureDefinitionView for r4::StructureDefinition {
-    fn id(&self) -> Option<&str> {
-        self.id.as_deref()
-    }
+/// The views of a release's `StructureDefinition` and `ElementDefinition`,
+/// written once: each release names their elements alike.
+macro_rules! structure_definition_views {
+    ($release:ident, $resources:ident, $types:ident) => {
+        impl StructureDefinitionView for $resources::StructureDefinition {
+            fn id(&self) -> Option<&str> {
+                self.id.as_deref()
+            }
 
-    fn url(&self) -> Option<&str> {
-        self.url.value.as_deref()
-    }
+            fn url(&self) -> Option<&str> {
+                self.url.value.as_deref()
+            }
 
-    fn name(&self) -> Option<&str> {
-        self.name.value.as_deref()
-    }
+            fn name(&self) -> Option<&str> {
+                self.name.value.as_deref()
+            }
 
-    fn type_(&self) -> Option<&str> {
-        self.type_.value.as_deref()
-    }
+            fn type_(&self) -> Option<&str> {
+                self.type_.value.as_deref()
+            }
 
-    fn kind(&self) -> &BoundCode<StructureDefinitionKind> {
-        &self.kind
-    }
+            fn kind(&self) -> &BoundCode<StructureDefinitionKind> {
+                &self.kind
+            }
 
-    fn is_abstract(&self) -> Option<bool> {
-        self.abstract_.value
-    }
+            fn is_abstract(&self) -> Option<bool> {
+                self.abstract_.value
+            }
 
-    fn derivation(&self) -> Option<&BoundCode<TypeDerivationRule>> {
-        self.derivation.as_ref()
-    }
+            fn derivation(&self) -> Option<&BoundCode<TypeDerivationRule>> {
+                self.derivation.as_ref()
+            }
 
-    fn base_definition(&self) -> Option<&str> {
-        self.baseDefinition.as_ref()?.value.as_deref()
-    }
+            fn base_definition(&self) -> Option<&str> {
+                self.baseDefinition.as_ref()?.value.as_deref()
+            }
 
-    fn snapshot(&self) -> Option<Vec<&dyn ElementDefinitionView>> {
-        self.snapshot.as_ref().map(|snapshot| {
-            snapshot
-                .element
-                .iter()
-                .map(|element| element as &dyn ElementDefinitionView)
-                .collect()
-        })
-    }
-}
-
-impl ElementDefinitionView for r4_types::ElementDefinition {
-    fn id(&self) -> Option<&str> {
-        self.id.as_deref()
-    }
-
-    fn path(&self) -> Option<&str> {
-        self.path.value.as_deref()
-    }
-
-    fn slice_name(&self) -> Option<&str> {
-        self.sliceName.as_ref()?.value.as_deref()
-    }
-
-    fn min(&self) -> Option<u64> {
-        self.min.as_ref()?.value
-    }
-
-    fn max(&self) -> Option<&str> {
-        self.max.as_ref()?.value.as_deref()
-    }
-
-    fn content_reference(&self) -> Option<&str> {
-        self.contentReference.as_ref()?.value.as_deref()
-    }
-
-    fn types(&self) -> Option<Vec<ElementTypeView<'_>>> {
-        self.type_.as_ref().map(|types| {
-            types
-                .iter()
-                .map(|type_| ElementTypeView {
-                    code: type_.code.value.as_deref(),
-                    profiles: type_
-                        .profile
+            fn snapshot(&self) -> Option<Vec<&dyn ElementDefinitionView>> {
+                self.snapshot.as_ref().map(|snapshot| {
+                    snapshot
+                        .element
                         .iter()
-                        .flatten()
-                        .filter_map(|canonical| canonical.value.as_deref())
-                        .collect(),
+                        .map(|element| element as &dyn ElementDefinitionView)
+                        .collect()
                 })
-                .collect()
-        })
-    }
+            }
+        }
 
-    fn fixed(&self) -> Option<FixedValue> {
-        self.fixed.clone().map(FixedValue::R4)
-    }
+        impl ElementDefinitionView for $types::ElementDefinition {
+            fn id(&self) -> Option<&str> {
+                self.id.as_deref()
+            }
 
-    fn pattern(&self) -> Option<PatternValue> {
-        self.pattern.clone().map(PatternValue::R4)
-    }
+            fn path(&self) -> Option<&str> {
+                self.path.value.as_deref()
+            }
 
-    fn binding(&self) -> Option<ElementBindingView<'_>> {
-        self.binding.as_ref().map(|binding| ElementBindingView {
-            strength: &binding.strength,
-            value_set: binding
-                .valueSet
-                .as_ref()
-                .and_then(|value_set| value_set.value.as_deref()),
-        })
-    }
+            fn slice_name(&self) -> Option<&str> {
+                self.sliceName.as_ref()?.value.as_deref()
+            }
 
-    fn slicing(&self) -> Option<ElementSlicingView<'_>> {
-        self.slicing.as_ref().map(|slicing| ElementSlicingView {
-            discriminators: slicing.discriminator.as_ref().map(|discriminators| {
-                discriminators
-                    .iter()
-                    .map(|discriminator| DiscriminatorView {
-                        type_: &discriminator.type_,
-                        path: discriminator.path.value.as_deref(),
-                    })
-                    .collect()
-            }),
-        })
-    }
+            fn min(&self) -> Option<u64> {
+                self.min.as_ref()?.value
+            }
+
+            fn max(&self) -> Option<&str> {
+                self.max.as_ref()?.value.as_deref()
+            }
+
+            fn content_reference(&self) -> Option<&str> {
+                self.contentReference.as_ref()?.value.as_deref()
+            }
+
+            fn types(&self) -> Option<Vec<ElementTypeView<'_>>> {
+                self.type_.as_ref().map(|types| {
+                    types
+                        .iter()
+                        .map(|type_| ElementTypeView {
+                            code: type_.code.value.as_deref(),
+                            profiles: type_
+                                .profile
+                                .iter()
+                                .flatten()
+                                .filter_map(|canonical| canonical.value.as_deref())
+                                .collect(),
+                        })
+                        .collect()
+                })
+            }
+
+            fn fixed(&self) -> Option<FixedValue> {
+                self.fixed.clone().map(FixedValue::$release)
+            }
+
+            fn pattern(&self) -> Option<PatternValue> {
+                self.pattern.clone().map(PatternValue::$release)
+            }
+
+            fn binding(&self) -> Option<ElementBindingView<'_>> {
+                self.binding.as_ref().map(|binding| ElementBindingView {
+                    strength: &binding.strength,
+                    value_set: binding
+                        .valueSet
+                        .as_ref()
+                        .and_then(|value_set| value_set.value.as_deref()),
+                })
+            }
+
+            fn slicing(&self) -> Option<ElementSlicingView<'_>> {
+                self.slicing.as_ref().map(|slicing| ElementSlicingView {
+                    discriminators: slicing.discriminator.as_ref().map(|discriminators| {
+                        discriminators
+                            .iter()
+                            .map(|discriminator| DiscriminatorView {
+                                type_: &discriminator.type_,
+                                path: discriminator.path.value.as_deref(),
+                            })
+                            .collect()
+                    }),
+                })
+            }
+        }
+    };
 }
+
+structure_definition_views!(R4, r4, r4_types);
+#[cfg(feature = "r5")]
+structure_definition_views!(R5, r5, r5_types);

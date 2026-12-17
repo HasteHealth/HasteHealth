@@ -3,6 +3,8 @@
 
 use crate::Resource;
 use crate::r4::generated::resources as r4;
+#[cfg(feature = "r5")]
+use crate::r5::generated::resources as r5;
 use crate::shared::generated::resources::CapabilityStatementRestResourceSearchParam;
 
 /// A resource type a `CapabilityStatement` serves.
@@ -26,21 +28,37 @@ impl Resource {
     pub fn as_capability_statement(&self) -> Option<&dyn CapabilityStatementView> {
         match self {
             Resource::R4(r4::Resource::CapabilityStatement(statement)) => Some(statement),
+            #[cfg(feature = "r5")]
+            Resource::R5(r5::Resource::CapabilityStatement(statement)) => Some(statement),
             Resource::R4(_) => None,
+            #[cfg(feature = "r5")]
+            Resource::R5(_) => None,
         }
     }
 }
 
-impl CapabilityStatementView for r4::CapabilityStatement {
-    fn resources(&self) -> Vec<CapabilityResourceView<'_>> {
-        self.rest
-            .iter()
-            .flatten()
-            .flat_map(|rest| rest.resource.iter().flatten())
-            .map(|resource| CapabilityResourceView {
-                type_: resource.type_.as_str(),
-                search_params: resource.searchParam.as_deref(),
-            })
-            .collect()
-    }
+/// The views of a release's `CapabilityStatement`, written once: each release names the elements
+/// alike.
+macro_rules! capability_statement_views {
+    ($R:ident, $r:ident) => {
+        const _: () = {
+            impl CapabilityStatementView for $r::CapabilityStatement {
+                fn resources(&self) -> Vec<CapabilityResourceView<'_>> {
+                    self.rest
+                        .iter()
+                        .flatten()
+                        .flat_map(|rest| rest.resource.iter().flatten())
+                        .map(|resource| CapabilityResourceView {
+                            type_: resource.type_.as_str(),
+                            search_params: resource.searchParam.as_deref(),
+                        })
+                        .collect()
+                }
+            }
+        };
+    };
 }
+
+capability_statement_views!(R4, r4);
+#[cfg(feature = "r5")]
+capability_statement_views!(R5, r5);

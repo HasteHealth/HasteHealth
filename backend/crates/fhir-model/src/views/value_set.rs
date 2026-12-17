@@ -1,5 +1,7 @@
 use crate::Resource;
 use crate::r4::generated::resources as r4;
+#[cfg(feature = "r5")]
+use crate::r5::generated::resources as r5;
 use crate::shared::generated::types::{
     Coding, Extension, FHIRCode, FHIRDateTime, FHIRString, FHIRUri,
 };
@@ -79,80 +81,105 @@ impl Resource {
     pub fn as_value_set(&self) -> Option<&dyn ValueSetView> {
         match self {
             Resource::R4(r4::Resource::ValueSet(value_set)) => Some(value_set),
+            #[cfg(feature = "r5")]
+            Resource::R5(r5::Resource::ValueSet(value_set)) => Some(value_set),
             Resource::R4(_) => None,
+            #[cfg(feature = "r5")]
+            Resource::R5(_) => None,
         }
     }
 }
 
-fn rule(rule: &r4::ValueSetComposeInclude) -> ComposeRuleView<'_> {
-    ComposeRuleView {
-        system: rule.system.as_deref(),
-        value_sets: rule
-            .valueSet
-            .iter()
-            .flatten()
-            .filter_map(|url| url.value.as_deref())
-            .collect(),
-        has_filter: rule.filter.is_some(),
-        concepts: rule.concept.as_ref().map(|concepts| {
-            concepts
-                .iter()
-                .map(|concept| ComposeConceptView {
-                    code: &concept.code,
-                    display: concept.display.as_deref(),
-                })
-                .collect()
-        }),
-    }
+/// The views of a release's `ValueSet`, written once: each release names the elements
+/// alike.
+macro_rules! value_set_views {
+    ($R:ident, $r:ident) => {
+        const _: () = {
+            fn rule(rule: &$r::ValueSetComposeInclude) -> ComposeRuleView<'_> {
+                ComposeRuleView {
+                    system: rule.system.as_deref(),
+                    value_sets: rule
+                        .valueSet
+                        .iter()
+                        .flatten()
+                        .filter_map(|url| url.value.as_deref())
+                        .collect(),
+                    has_filter: rule.filter.is_some(),
+                    concepts: rule.concept.as_ref().map(|concepts| {
+                        concepts
+                            .iter()
+                            .map(|concept| ComposeConceptView {
+                                code: &concept.code,
+                                display: concept.display.as_deref(),
+                            })
+                            .collect()
+                    }),
+                }
+            }
+
+            /// An expansion's concept as the release holds it. The concept is moved, not
+            /// copied.
+            // R5's designation has `additionalUse`, which an expansion leaves
+            // out; R4's has nothing more to fill.
+            #[allow(clippy::needless_update)]
+            fn release_contains(concept: ExpansionConcept) -> $r::ValueSetExpansionContains {
+                $r::ValueSetExpansionContains {
+                    system: concept.system,
+                    version: concept.version,
+                    code: concept.code,
+                    display: concept.display,
+                    designation: concept.designation.map(|designations| {
+                        designations
+                            .into_iter()
+                            .map(|designation| $r::ValueSetComposeIncludeConceptDesignation {
+                                id: designation.id,
+                                extension: designation.extension,
+                                modifierExtension: designation.modifier_extension,
+                                language: designation.language,
+                                use_: designation.use_,
+                                value: designation.value,
+                                ..Default::default()
+                            })
+                            .collect()
+                    }),
+                    contains: concept
+                        .contains
+                        .map(|contains| contains.into_iter().map(release_contains).collect()),
+                    ..Default::default()
+                }
+            }
+
+            impl ValueSetView for $r::ValueSet {
+                fn url(&self) -> Option<&str> {
+                    self.url.as_ref()?.value.as_deref()
+                }
+
+                fn compose(&self) -> Option<ComposeView<'_>> {
+                    self.compose.as_ref().map(|compose| ComposeView {
+                        include: compose.include.iter().map(rule).collect(),
+                        exclude: compose.exclude.iter().flatten().map(rule).collect(),
+                    })
+                }
+
+                fn expanded(
+                    &self,
+                    contains: Vec<ExpansionConcept>,
+                    timestamp: FHIRDateTime,
+                ) -> Resource {
+                    let mut value_set = self.clone();
+                    value_set.expansion = Some($r::ValueSetExpansion {
+                        contains: Some(contains.into_iter().map(release_contains).collect()),
+                        timestamp: Box::new(timestamp),
+                        ..Default::default()
+                    });
+
+                    Resource::$R($r::Resource::ValueSet(value_set))
+                }
+            }
+        };
+    };
 }
 
-/// An expansion's concept as R4 holds it. The concept is moved, not copied.
-fn r4_contains(concept: ExpansionConcept) -> r4::ValueSetExpansionContains {
-    r4::ValueSetExpansionContains {
-        system: concept.system,
-        version: concept.version,
-        code: concept.code,
-        display: concept.display,
-        designation: concept.designation.map(|designations| {
-            designations
-                .into_iter()
-                .map(|designation| r4::ValueSetComposeIncludeConceptDesignation {
-                    id: designation.id,
-                    extension: designation.extension,
-                    modifierExtension: designation.modifier_extension,
-                    language: designation.language,
-                    use_: designation.use_,
-                    value: designation.value,
-                })
-                .collect()
-        }),
-        contains: concept
-            .contains
-            .map(|contains| contains.into_iter().map(r4_contains).collect()),
-        ..Default::default()
-    }
-}
-
-impl ValueSetView for r4::ValueSet {
-    fn url(&self) -> Option<&str> {
-        self.url.as_ref()?.value.as_deref()
-    }
-
-    fn compose(&self) -> Option<ComposeView<'_>> {
-        self.compose.as_ref().map(|compose| ComposeView {
-            include: compose.include.iter().map(rule).collect(),
-            exclude: compose.exclude.iter().flatten().map(rule).collect(),
-        })
-    }
-
-    fn expanded(&self, contains: Vec<ExpansionConcept>, timestamp: FHIRDateTime) -> Resource {
-        let mut value_set = self.clone();
-        value_set.expansion = Some(r4::ValueSetExpansion {
-            contains: Some(contains.into_iter().map(r4_contains).collect()),
-            timestamp: Box::new(timestamp),
-            ..Default::default()
-        });
-
-        Resource::R4(r4::Resource::ValueSet(value_set))
-    }
-}
+value_set_views!(R4, r4);
+#[cfg(feature = "r5")]
+value_set_views!(R5, r5);

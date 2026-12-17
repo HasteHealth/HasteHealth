@@ -217,11 +217,18 @@ mod tests {
         // Haste Health's own are among them.
         assert!(r4.get(Some(&AnyResourceType::Membership), "user").is_some());
 
-        assert!(
+        // R5 has its own when the model is built with it (`r5` feature).
+        assert_eq!(
             system_parameters(FHIRRelease::R5)
                 .all_parameters()
-                .is_empty()
+                .is_empty(),
+            !r5_is_built()
         );
+    }
+
+    /// Whether the model is built with R5's (its `r5` feature).
+    fn r5_is_built() -> bool {
+        FHIRRelease::R5.empty(AnyResourceType::Patient).is_some()
     }
 
     /// The resolver answers with the parameters of the release it is asked
@@ -244,7 +251,7 @@ mod tests {
                 .unwrap()
         };
         assert!(by_name(FHIRRelease::R4).await.is_some());
-        assert!(by_name(FHIRRelease::R5).await.is_none());
+        assert_eq!(by_name(FHIRRelease::R5).await.is_some(), r5_is_built());
 
         let of_type = SystemParameters
             .by_resource_type(FHIRRelease::R4, &tenant, &project, &patient)
@@ -256,12 +263,13 @@ mod tests {
                 .of_resource_type(&patient)
                 .len()
         );
-        assert!(
+        assert_eq!(
             SystemParameters
                 .all(FHIRRelease::R5, &tenant, &project)
                 .await
                 .unwrap()
-                .is_empty()
+                .is_empty(),
+            !r5_is_built()
         );
     }
 }

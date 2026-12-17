@@ -35,7 +35,10 @@ use serde::Serialize;
 
 use super::data_types::{self, GeneratedType};
 use super::terminology::{self, BoundValueSet};
-use crate::definitions::{Definitions, ElementDefinition, ResourceTypes, StructureDefinition};
+use crate::definitions::{
+    Definitions, ElementDefinition, ResourceTypes, StructureDefinition,
+    without_unheld_abstract_types,
+};
 use crate::utilities::conversion::Dependency;
 
 /// The module of the model the shared types are generated into.
@@ -188,7 +191,7 @@ impl<'a> Release<'a> {
             definitions,
             generated,
         } = candidate;
-        let structure_definitions: Vec<StructureDefinition> = definitions.of_type()?;
+        let structure_definitions = without_unheld_abstract_types(definitions.of_type()?);
         let resource_types = ResourceTypes::new(&structure_definitions);
 
         let bound = terminology::bound_value_sets(definitions.of_type()?, definitions.of_type()?)?;
@@ -520,6 +523,31 @@ impl Shared {
     /// Whether a model is generated for `release`.
     pub(super) fn has_model(&self, release: &str) -> bool {
         self.models.iter().any(|model| model == release)
+    }
+
+    /// The attribute on code that names `release`'s model. Every release but
+    /// the oldest is a cargo feature of the model, named for it (`r5`), so its
+    /// model is compiled only when asked for. Nothing for the oldest, which is
+    /// always compiled.
+    pub(super) fn feature_gate(&self, release: &str) -> TokenStream {
+        if self.is_oldest(release) {
+            quote! {}
+        } else {
+            quote! { #[cfg(feature = #release)] }
+        }
+    }
+
+    /// The attribute on the arm that stands in for `release` while its model
+    /// is not compiled, as [`Shared::feature_gate`] decides. `None` for the
+    /// oldest.
+    pub(super) fn feature_gate_off(&self, release: &str) -> Option<TokenStream> {
+        (!self.is_oldest(release)).then(|| quote! { #[cfg(not(feature = #release))] })
+    }
+
+    fn is_oldest(&self, release: &str) -> bool {
+        self.releases
+            .first()
+            .is_some_and(|oldest| oldest == release)
     }
 
     /// Checks that every definition `required` is shared: a resource's own

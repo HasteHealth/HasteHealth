@@ -45075,6 +45075,7 @@ impl ParametersParameterValueTypeChoice {
     #[doc = r" `value` as this release's, or `None` if it is of another"]
     #[doc = r" release or of a type a parameter of this release cannot be."]
     #[must_use]
+    #[allow(clippy::match_same_arms)]
     pub fn of_any_release(
         value: crate::shared::generated::types::ExtensionValueTypeChoice,
     ) -> Option<Self> {
@@ -45213,6 +45214,8 @@ impl ParametersParameterValueTypeChoice {
                 ExtensionValue::TriggerDefinition(value) => Some(Self::TriggerDefinition(value)),
                 ExtensionValue::Dosage(value) => Some(Self::Dosage(value)),
             },
+            #[cfg(feature = "r5")]
+            crate::shared::generated::types::ExtensionValueTypeChoice::R5(_) => None,
         }
     }
 }
@@ -45253,6 +45256,7 @@ impl Parameters {
     #[doc = r" moved, not copied. `None` if a value or resource they hold is"]
     #[doc = r" of another release."]
     #[must_use]
+    #[allow(clippy::manual_map)]
     pub fn of_any_release(parameters: crate::shared::generated::types::Parameters) -> Option<Self> {
         Some(Parameters {
             id: parameters.id,
@@ -45276,6 +45280,7 @@ impl ParametersParameter {
     #[doc = r" not copied. `None` if a value or resource it holds is of"]
     #[doc = r" another release."]
     #[must_use]
+    #[allow(clippy::manual_map)]
     pub fn of_any_release(
         parameter: crate::shared::generated::types::ParametersParameter,
     ) -> Option<Self> {
@@ -45288,12 +45293,14 @@ impl ParametersParameter {
                 Some(value) => Some(ParametersParameterValueTypeChoice::of_any_release(value)?),
                 None => None,
             },
-            resource: parameter.resource.map(|resource| {
-                Box::new({
-                    let crate::Resource::R4(resource) = *resource;
-                    resource
-                })
-            }),
+            resource: match parameter.resource {
+                Some(resource) => Some(Box::new(match *resource {
+                    crate::Resource::R4(resource) => resource,
+                    #[cfg(feature = "r5")]
+                    crate::Resource::R5(_) => return None,
+                })),
+                None => None,
+            },
             part: match parameter.part {
                 Some(parameters) => Some(
                     parameters

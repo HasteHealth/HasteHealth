@@ -83,8 +83,11 @@ What is built once from a release's definitions, such as its compartments, is ke
 
 | Feature   | What it enables                                                                                   |
 | --------- | ------------------------------------------------------------------------------------------------- |
+| `r5`      | The `r5` module, R5's own model, and R5 in `Resource` and every release dispatch: R5's resources are read and written as R5 |
 | `sqlx`    | The `sqlx` module: PostgreSQL `jsonb` encode and decode for the model types                       |
 | `testing` | The `strategies` module, so other crates can use the primitive generators in dev-dependencies     |
+
+R4's model is always compiled. Without `r5`, `FHIRRelease::R5` still exists, but reads nothing: no type is defined in it. With `r5`, an `Extension` holds R5's own values in `ExtensionValueTypeChoice::R5`, which costs every extension value 8 bytes (24 instead of 16).
 
 ## Links
 

@@ -5,7 +5,8 @@
 //! primitives ([`datetime`]), downcasts of reflected values ([`conversion`])
 //! and, behind features, the Postgres encodings (`sqlx`) and the proptest
 //! strategies (`strategies`). [`r4`] holds the rest of the generated R4 model,
-//! and re-exports the shared types.
+//! and re-exports the shared types. `r5` holds R5's, compiled with the `r5`
+//! feature: a release after the oldest is built only when asked for.
 //!
 //! Code that serves every version reads a resource through its [`FHIRRelease`]:
 //! [`FHIRRelease::parse`] reads JSON as the release's resource of an
@@ -24,6 +25,8 @@ pub mod conversion;
 pub mod datetime;
 mod parameters;
 pub mod r4;
+#[cfg(feature = "r5")]
+pub mod r5;
 mod release;
 pub mod shared;
 mod version_agnostic_resource;

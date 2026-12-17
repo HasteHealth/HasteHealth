@@ -11,6 +11,26 @@
 //! is kept, as a profile is compiled, it is a trait the release's resource
 //! implements, read in place.
 
+/// A list one release requires (`1..*`) and another may leave out (`0..*`),
+/// read as a slice either way, so a view written once reads both.
+pub(crate) trait Items<T> {
+    fn items(&self) -> &[T];
+}
+
+impl<T> Items<T> for Vec<T> {
+    #[inline]
+    fn items(&self) -> &[T] {
+        self
+    }
+}
+
+impl<T> Items<T> for Option<Vec<T>> {
+    #[inline]
+    fn items(&self) -> &[T] {
+        self.as_deref().unwrap_or_default()
+    }
+}
+
 mod capability_statement;
 mod code_system;
 mod compartment_definition;

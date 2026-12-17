@@ -3,6 +3,8 @@
 
 use crate::Resource;
 use crate::r4::generated::resources as r4;
+#[cfg(feature = "r5")]
+use crate::r5::generated::resources as r5;
 use crate::shared::generated::{
     resources::{ViewDefinitionConstant, ViewDefinitionSelect, ViewDefinitionWhere},
     types::Reference,
@@ -41,7 +43,11 @@ impl Resource {
     pub fn as_view_definition(&self) -> Option<&dyn ViewDefinitionView> {
         match self {
             Resource::R4(r4::Resource::ViewDefinition(definition)) => Some(definition),
+            #[cfg(feature = "r5")]
+            Resource::R5(r5::Resource::ViewDefinition(definition)) => Some(definition),
             Resource::R4(_) => None,
+            #[cfg(feature = "r5")]
+            Resource::R5(_) => None,
         }
     }
 
@@ -50,35 +56,51 @@ impl Resource {
     pub fn as_group(&self) -> Option<&dyn GroupView> {
         match self {
             Resource::R4(r4::Resource::Group(group)) => Some(group),
+            #[cfg(feature = "r5")]
+            Resource::R5(r5::Resource::Group(group)) => Some(group),
             Resource::R4(_) => None,
+            #[cfg(feature = "r5")]
+            Resource::R5(_) => None,
         }
     }
 }
 
-impl ViewDefinitionView for r4::ViewDefinition {
-    fn resource(&self) -> Option<&str> {
-        self.resource.as_str()
-    }
+/// The views of a release's `ViewDefinition` and `Group`, written once: each release names the elements
+/// alike.
+macro_rules! view_definition_views {
+    ($R:ident, $r:ident) => {
+        const _: () = {
+            impl ViewDefinitionView for $r::ViewDefinition {
+                fn resource(&self) -> Option<&str> {
+                    self.resource.as_str()
+                }
 
-    fn select(&self) -> &[ViewDefinitionSelect] {
-        &self.select
-    }
+                fn select(&self) -> &[ViewDefinitionSelect] {
+                    &self.select
+                }
 
-    fn where_(&self) -> &[ViewDefinitionWhere] {
-        self.where_.as_deref().unwrap_or_default()
-    }
+                fn where_(&self) -> &[ViewDefinitionWhere] {
+                    self.where_.as_deref().unwrap_or_default()
+                }
 
-    fn constant(&self) -> &[ViewDefinitionConstant] {
-        self.constant.as_deref().unwrap_or_default()
-    }
+                fn constant(&self) -> &[ViewDefinitionConstant] {
+                    self.constant.as_deref().unwrap_or_default()
+                }
+            }
+
+            impl GroupView for $r::Group {
+                fn member_entities(&self) -> Vec<&Reference> {
+                    self.member
+                        .iter()
+                        .flatten()
+                        .map(|member| member.entity.as_ref())
+                        .collect()
+                }
+            }
+        };
+    };
 }
 
-impl GroupView for r4::Group {
-    fn member_entities(&self) -> Vec<&Reference> {
-        self.member
-            .iter()
-            .flatten()
-            .map(|member| member.entity.as_ref())
-            .collect()
-    }
-}
+view_definition_views!(R4, r4);
+#[cfg(feature = "r5")]
+view_definition_views!(R5, r5);
