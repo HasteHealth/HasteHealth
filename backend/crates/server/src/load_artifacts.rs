@@ -6,15 +6,13 @@ use haste_fhir_client::{
     FHIRClient,
     request::{FHIRSearchTypeRequest, SearchRequest},
 };
-use haste_fhir_model::{
-    AnyResourceType, FHIRRelease, PerRelease, Resource, terminology::IssueType,
-};
+use haste_fhir_model::{AnyResourceType, FHIRRelease, Resource, terminology::IssueType};
 use haste_fhir_model::{
     Bundle, BundleEntry,
     shared::generated::resources::BundleEntryRequest,
     terminology::{BoundCode, BundleType, HttpVerb, StructureDefinitionKind, TypeDerivationRule},
     types::{Coding, FHIRCode, FHIRUri, Meta},
-    views::{SearchParameterView, StructureDefinitionView},
+    views::StructureDefinitionView,
 };
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_search::{MAX_COUNT, SearchEngine, SearchOptions};
@@ -311,22 +309,6 @@ pub fn get_all_sds(
         .collect();
     sds.sort_by_key(|sd| sd.type_());
     sds
-}
-
-static SEARCH_PARAMETERS: PerRelease<Vec<SearchParameterView>> = PerRelease::new();
-
-/// The search parameters every project of `release` has: the server's own
-/// definitions of the release, by code. Read once.
-pub fn get_all_sps(release: FHIRRelease) -> &'static [SearchParameterView] {
-    SEARCH_PARAMETERS.get_or_init(release, || {
-        let mut sps: Vec<SearchParameterView> = haste_artifacts::resources(release)
-            .iter()
-            .filter(|resource| resource.resource_type() == AnyResourceType::SearchParameter)
-            .flat_map(|resource| SearchParameterView::all_in(resource.clone()))
-            .collect();
-        sps.sort_by(|a, b| (&a.code.value, &a.url.value).cmp(&(&b.code.value, &b.url.value)));
-        sps
-    })
 }
 
 /// Every `OperationDefinition` the project has, of its release: the
