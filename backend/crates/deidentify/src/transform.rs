@@ -373,11 +373,31 @@ pub(crate) fn replacement(
         "Narrative" => serde_json::from_str::<Narrative>(&json)
             .map(assign)
             .map_err(not_a),
-        _ => match release.parse_value(type_name, &json) {
-            Some(Ok(replacement)) => Ok(Box::new(move |slot| replacement.assign_to(slot))),
-            Some(Err(error)) => Err(not_a(error)),
-            None => Err(format!("substitute cannot replace a {type_name}")),
-        },
+        // Any other type is read as an extension's value: its key
+        // (`valueDate`, `valueAttachment`) names the type, and an extension
+        // read as `release` reads every type a value can be, the release's
+        // own included. A type a value cannot be is an unknown key.
+        _ => {
+            let fragment = serde_json::from_str::<serde_json::Value>(&json).map_err(not_a)?;
+            let mut key = String::with_capacity("value".len() + type_name.len());
+            key.push_str("value");
+            let mut chars = type_name.chars();
+            key.extend(chars.next().map(|first| first.to_ascii_uppercase()));
+            key.push_str(chars.as_str());
+
+            let mut extension = serde_json::Map::with_capacity(2);
+            extension.insert("url".to_string(), "substitute".into());
+            extension.insert(key, fragment);
+            let replacement = release
+                .parse_value_as::<Extension>(serde_json::Value::Object(extension))
+                .map_err(|error| {
+                    format!("substitute cannot write '{value}' as a {type_name}: {error}")
+                })?
+                .value
+                .ok_or_else(|| format!("substitute cannot replace a {type_name}"))?;
+
+            Ok(Box::new(move |slot| replacement.assign_to(slot)))
+        }
     }
 }
 
