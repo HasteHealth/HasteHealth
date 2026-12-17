@@ -19,68 +19,15 @@ use std::{
     sync::{Arc, LazyLock},
 };
 
-/// A compartment of a release, from its `CompartmentDefinition`: the type
-/// whose compartment it is, and each type it lists with the codes of the
-/// search parameters that place a resource of that type in it.
-struct Compartment {
-    resource_type: AnyResourceType,
-    members: Vec<(String, Vec<String>)>,
-}
-
-static COMPARTMENTS: PerRelease<Vec<Compartment>> = PerRelease::new();
-
-/// The compartments the server is built with for `release`, from HL7's
-/// `CompartmentDefinition`s.
-fn compartments(release: FHIRRelease) -> &'static [Compartment] {
-    COMPARTMENTS.get_or_init(release, || {
-        haste_artifacts::resources(release)
-            .iter()
-            .filter_map(Resource::as_compartment_definition)
-            .filter_map(|definition| {
-                Some(Compartment {
-                    resource_type: AnyResourceType::parse(release, definition.code()?).ok()?,
-                    members: definition
-                        .members()
-                        .into_iter()
-                        .map(|(member, parameters)| {
-                            (
-                                member.to_string(),
-                                parameters.into_iter().map(str::to_string).collect(),
-                            )
-                        })
-                        .collect(),
-                })
-            })
-            .collect()
-    })
-}
-
 static FP_ENGINE: LazyLock<FPEngine> = LazyLock::new(FPEngine::new);
 
-static PATIENT_COMPARTMENT_PARAMETERS: PerRelease<HashMap<String, Vec<String>>> = PerRelease::new();
-
-/// Each Patient compartment member type of `release` with the codes of the
-/// search parameters that place a resource of that type in a patient's
-/// compartment.
-fn patient_parameters(release: FHIRRelease) -> &'static HashMap<String, Vec<String>> {
-    PATIENT_COMPARTMENT_PARAMETERS.get_or_init(release, || {
-        compartments(release)
-            .iter()
-            .find(|compartment| compartment.resource_type == AnyResourceType::Patient)
-            .into_iter()
-            .flat_map(|compartment| &compartment.members)
-            .filter(|(_, parameters)| !parameters.is_empty())
-            .cloned()
-            .collect()
-    })
-}
-
-static PATIENT_COMPARTMENT_EXPRESSIONS: PerRelease<HashMap<String, Vec<String>>> =
+static PATIENT_COMPARTMENT_EXPRESSIONS: PerRelease<HashMap<AnyResourceType, Vec<String>>> =
     PerRelease::new();
 
-/// The same membership as FHIRPath: the expression of each parameter above,
-/// so a resource can be placed without the index.
-fn patient_expressions(release: FHIRRelease) -> &'static HashMap<String, Vec<String>> {
+/// The Patient compartment's membership as FHIRPath: for each member type of
+/// `release`, the expression of each parameter that places it there, so a
+/// resource can be placed without the index.
+fn patient_expressions(release: FHIRRelease) -> &'static HashMap<AnyResourceType, Vec<String>> {
     PATIENT_COMPARTMENT_EXPRESSIONS.get_or_init(release, || {
         let parameters = system_parameters(release).all_parameters();
         let expressions: HashMap<(&str, &str), &str> = parameters
@@ -99,15 +46,17 @@ fn patient_expressions(release: FHIRRelease) -> &'static HashMap<String, Vec<Str
             })
             .collect();
 
-        patient_parameters(release)
-            .iter()
+        haste_artifacts::compartment(release, AnyResourceType::Patient)
+            .into_iter()
+            .flat_map(|compartment| &compartment.members)
+            .filter(|(_, codes)| !codes.is_empty())
             .map(|(resource_type, codes)| {
                 let found = codes
                     .iter()
-                    .filter_map(|code| expressions.get(&(resource_type.as_str(), code.as_str())))
+                    .filter_map(|code| expressions.get(&(resource_type.as_ref(), code.as_str())))
                     .map(ToString::to_string)
                     .collect();
-                (resource_type.clone(), found)
+                (*resource_type, found)
             })
             .collect()
     })
@@ -120,9 +69,9 @@ pub fn patient_compartment_parameters(
     release: FHIRRelease,
     resource_type: &AnyResourceType,
 ) -> Option<&'static [String]> {
-    patient_parameters(release)
-        .get(resource_type.as_ref())
-        .map(Vec::as_slice)
+    haste_artifacts::compartment(release, AnyResourceType::Patient)?
+        .parameters(*resource_type)
+        .filter(|parameters| !parameters.is_empty())
 }
 
 /// Whether `resource`, of `release`, is in `patient_id`'s compartment: the Patient itself, or
@@ -138,7 +87,7 @@ pub async fn in_patient_compartment(
         return true;
     }
 
-    let Some(expressions) = patient_expressions(release).get(resource_type.as_ref()) else {
+    let Some(expressions) = patient_expressions(release).get(&resource_type) else {
         return false;
     };
     for expression in expressions {
@@ -172,10 +121,10 @@ pub async fn process_compartment_request<
     ctx: Arc<ServerCTX<Client>>,
     compartment_request: &CompartmentRequest,
 ) -> Result<FHIRResponse, OperationOutcomeError> {
-    let Some(compartment) = compartments(ctx.fhir_version.release())
-        .iter()
-        .find(|compartment| compartment.resource_type == compartment_request.resource_type)
-    else {
+    let Some(compartment) = haste_artifacts::compartment(
+        ctx.fhir_version.release(),
+        compartment_request.resource_type,
+    ) else {
         return Err(OperationOutcomeError::error(
             IssueType::not_found(),
             format!(
@@ -187,10 +136,8 @@ pub async fn process_compartment_request<
 
     match compartment_request.request.as_ref() {
         FHIRRequest::Search(SearchRequest::Type(type_search_request)) => {
-            let Some((_, compartment_parameters)) = compartment
-                .members
-                .iter()
-                .find(|(member, _)| member.as_str() == type_search_request.resource_type.as_ref())
+            let Some(compartment_parameters) =
+                compartment.parameters(type_search_request.resource_type)
             else {
                 return Err(OperationOutcomeError::error(
                     IssueType::not_found(),
