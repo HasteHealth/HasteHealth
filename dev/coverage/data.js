@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797531685643,
+  "lastUpdate": 1797532289099,
   "repoUrl": "https://github.com/HasteHealth/HasteHealth",
   "entries": {
     "Coverage": [
@@ -3930,6 +3930,36 @@ window.BENCHMARK_DATA = {
             "value": 52.7,
             "unit": "%",
             "extra": "43718 of 83022 lines"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "ralph@haste.health",
+            "name": "RP",
+            "username": "confused-moniker"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "23b171f35aec2bd9c5044341d7fd9b2542135e8e",
+          "message": "R4 module check and moving to shared structs (#1725)",
+          "timestamp": "2026-12-17T12:20:56-06:00",
+          "tree_id": "203047969f8ebe47651b831b05be4dfeaf2754b1",
+          "url": "https://github.com/HasteHealth/HasteHealth/commit/23b171f35aec2bd9c5044341d7fd9b2542135e8e"
+        },
+        "date": 1797532287003,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "Unit test line coverage",
+            "value": 52.6,
+            "unit": "%",
+            "extra": "43698 of 83016 lines"
           }
         ]
       }
