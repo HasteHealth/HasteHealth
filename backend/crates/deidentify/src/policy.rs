@@ -2,7 +2,7 @@
 //! merged over a parent policy, and what each action may be given.
 
 use haste_fhir_model::{
-    r4::generated::resources::{
+    shared::generated::resources::{
         DeidentificationPolicy, DeidentificationPolicyRule, DeidentificationPolicyRuleParam,
     },
     terminology::Deidentificationpolicyaction as ActionCode,

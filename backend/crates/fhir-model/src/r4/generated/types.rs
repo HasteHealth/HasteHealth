@@ -2319,3 +2319,52 @@ impl crate::ParameterValue for Dosage {
         ))
     }
 }
+impl ExtensionValue {
+    #[doc = r" Copies this value into `slot`, a value of its type reached by"]
+    #[doc = r" reflection. Whether `slot` is of its type."]
+    #[allow(clippy::too_many_lines)]
+    pub fn assign_to(&self, slot: &mut dyn std::any::Any) -> bool {
+        match self {
+            ExtensionValue::Annotation(value) => slot
+                .downcast_mut::<Annotation>()
+                .map(|slot| slot.clone_from(value))
+                .is_some(),
+            ExtensionValue::Attachment(value) => slot
+                .downcast_mut::<Attachment>()
+                .map(|slot| slot.clone_from(value))
+                .is_some(),
+            ExtensionValue::SampledData(value) => slot
+                .downcast_mut::<SampledData>()
+                .map(|slot| slot.clone_from(value))
+                .is_some(),
+            ExtensionValue::Signature(value) => slot
+                .downcast_mut::<Signature>()
+                .map(|slot| slot.clone_from(value))
+                .is_some(),
+            ExtensionValue::DataRequirement(value) => slot
+                .downcast_mut::<DataRequirement>()
+                .map(|slot| slot.clone_from(value))
+                .is_some(),
+            ExtensionValue::Expression(value) => slot
+                .downcast_mut::<Expression>()
+                .map(|slot| slot.clone_from(value))
+                .is_some(),
+            ExtensionValue::ParameterDefinition(value) => slot
+                .downcast_mut::<ParameterDefinition>()
+                .map(|slot| slot.clone_from(value))
+                .is_some(),
+            ExtensionValue::RelatedArtifact(value) => slot
+                .downcast_mut::<RelatedArtifact>()
+                .map(|slot| slot.clone_from(value))
+                .is_some(),
+            ExtensionValue::TriggerDefinition(value) => slot
+                .downcast_mut::<TriggerDefinition>()
+                .map(|slot| slot.clone_from(value))
+                .is_some(),
+            ExtensionValue::Dosage(value) => slot
+                .downcast_mut::<Dosage>()
+                .map(|slot| slot.clone_from(value))
+                .is_some(),
+        }
+    }
+}

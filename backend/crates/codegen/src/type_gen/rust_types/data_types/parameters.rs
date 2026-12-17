@@ -1,12 +1,12 @@
-//! `Parameters` of any release, generated from the definitions, so no list of
-//! value types or of releases is kept by hand.
+//! The values of the open type, `Extension.value[x]`'s, and `Parameters` of
+//! any release, whose values are of it: generated from the definitions, so no
+//! list of value types or of releases is kept by hand.
 //!
-//! A parameter's value is of the open type, `Extension.value[x]`'s. The shared
-//! module gets [`crate::ParameterValue`] for each shared value type, the
-//! any-release `Parameters` and `ParametersParameter`, and what picks a
-//! release. A release's module gets `ParameterValue` for each value type it
-//! defines its own way, and the conversions between its `Parameters` and the
-//! any-release one.
+//! The shared module gets, for each shared value type, `ParameterValue` and
+//! its arm in `ExtensionValueTypeChoice::assign_to`; the any-release
+//! `Parameters` and `ParametersParameter`; and what picks a release. A release's module gets
+//! the same for each value type it defines its own way, and the conversions
+//! between its `Parameters` and the any-release one.
 
 use std::collections::BTreeSet;
 
@@ -167,10 +167,12 @@ pub(super) fn values(
                 });
                 quote! { #(#impls)* }
             });
+            let open_values = extension_value(definitions, level, shared)
+                .map(|element| shared_open_values(shared, element, ctx));
             let parameters =
                 definition(definitions, level, PARAMETERS).map(|sd| any_release(sd, shared, ctx));
 
-            quote! { #values #parameters }
+            quote! { #values #open_values #parameters }
         }
         GenerationTarget::OwnToRelease(shared) => {
             let own = shared.release_extension_values(ctx.release);
@@ -193,10 +195,90 @@ pub(super) fn values(
                     ctx,
                 )
             });
+            let open_values = release_open_values(&own, element, ctx);
 
-            quote! { #(#impls)* }
+            quote! { #(#impls)* #open_values }
         }
         GenerationTarget::WholeModel => quote! {},
+    }
+}
+
+/// The arm of an `assign_to` for a value of `fhir_type` held in `variant`:
+/// it is copied into a slot of its Rust type.
+fn assign_arm(
+    element: &ElementDefinition,
+    fhir_type: &str,
+    variant: &TokenStream,
+    ctx: Context,
+) -> TokenStream {
+    let type_ = fhir_type_to_rust_type(element, fhir_type, ctx.inlined_terminology).tokens;
+    quote! {
+        #variant(value) => slot
+            .downcast_mut::<#type_>()
+            .map(|slot| slot.clone_from(value))
+            .is_some()
+    }
+}
+
+/// `ExtensionValueTypeChoice::assign_to`, which copies a value of the open
+/// type into a value of its type reached by reflection: the shared types'
+/// arms here, each release's own in its module.
+fn shared_open_values(shared: &Shared, element: &ElementDefinition, ctx: Context) -> TokenStream {
+    let assign = shared.shared_extension_values().map(|fhir_type| {
+        let variant = rust_resource_ident(fhir_type);
+        assign_arm(
+            element,
+            fhir_type,
+            &quote! { ExtensionValueTypeChoice::#variant },
+            ctx,
+        )
+    });
+    let variants = shared
+        .generated_extension_values()
+        .map(|release| format_ident!("{}", shared::release_variant(release)));
+
+    quote! {
+        impl ExtensionValueTypeChoice {
+            /// Copies this value into `slot`, a value of its type reached by
+            /// reflection. Whether `slot` is of its type.
+            // Generated: an arm for each type a value can be.
+            #[allow(clippy::too_many_lines)]
+            pub fn assign_to(&self, slot: &mut dyn std::any::Any) -> bool {
+                match self {
+                    #(#assign,)*
+                    #(ExtensionValueTypeChoice::#variants(value) => value.assign_to(slot),)*
+                }
+            }
+        }
+    }
+}
+
+/// A release's `ExtensionValue::assign_to`: the arms of
+/// `ExtensionValueTypeChoice::assign_to` for the value types it defines its
+/// own way.
+fn release_open_values(own: &[&str], element: &ElementDefinition, ctx: Context) -> TokenStream {
+    let assign = own.iter().map(|fhir_type| {
+        let variant = rust_resource_ident(fhir_type);
+        assign_arm(
+            element,
+            fhir_type,
+            &quote! { ExtensionValue::#variant },
+            ctx,
+        )
+    });
+
+    quote! {
+        impl ExtensionValue {
+            /// Copies this value into `slot`, a value of its type reached by
+            /// reflection. Whether `slot` is of its type.
+            // Generated: an arm for each type of the release's own.
+            #[allow(clippy::too_many_lines)]
+            pub fn assign_to(&self, slot: &mut dyn std::any::Any) -> bool {
+                match self {
+                    #(#assign,)*
+                }
+            }
+        }
     }
 }
 

@@ -12,7 +12,7 @@ use crate::{
     transform::{Assign, replacement},
 };
 use haste_fhir_model::{
-    r4::generated::resources::DeidentificationPolicy,
+    FHIRRelease, shared::generated::resources::DeidentificationPolicy,
     terminology::Deidentificationpolicydefault as DefaultCode,
 };
 use haste_reflect::MetaValue;
@@ -205,7 +205,12 @@ struct Rules {
 
 /// Fits an action to the types its target can take: a replacement has to be
 /// of the one type it replaces, and a reduction has to apply to at least one.
-fn fit(action: Action, types: &[Arc<str>], at: &str) -> Result<Act, PolicyError> {
+fn fit(
+    release: FHIRRelease,
+    action: Action,
+    types: &[Arc<str>],
+    at: &str,
+) -> Result<Act, PolicyError> {
     Ok(match action {
         Action::Keep => Act::Keep,
         Action::Redact => Act::Redact,
@@ -217,7 +222,9 @@ fn fit(action: Action, types: &[Arc<str>], at: &str) -> Result<Act, PolicyError>
                     "substitute needs a target of one type: name the type of a choice element, as in valueString",
                 ));
             };
-            Act::Substitute(replacement(type_name, &value).map_err(|error| invalid(at, error))?)
+            Act::Substitute(
+                replacement(release, type_name, &value).map_err(|error| invalid(at, error))?,
+            )
         }
         Action::Generalize(generalize) => {
             if let Some(reduce) = generalize
@@ -272,7 +279,7 @@ fn rules(
                         "the url of an extension is what tells extensions apart and stays as it is: target the extension by its url",
                     ));
                 }
-                actions.push(fit(action, &resolved.types(), &at)?);
+                actions.push(fit(schema.release(), action, &resolved.types(), &at)?);
                 let root = rules.paths.entry(resolved.root.clone()).or_default();
                 resolved
                     .steps
@@ -291,11 +298,21 @@ fn rules(
                     return Err(invalid(&at, format!("unknown datatype '{kind}'")));
                 }
                 let kind = Arc::<str>::from(kind.as_str());
-                actions.push(fit(action, std::slice::from_ref(&kind), &at)?);
+                actions.push(fit(
+                    schema.release(),
+                    action,
+                    std::slice::from_ref(&kind),
+                    &at,
+                )?);
                 rules.types.insert(kind, id);
             }
             TargetKey::Extension(url) => {
-                actions.push(fit(action, &[Arc::from("Extension")], &at)?);
+                actions.push(fit(
+                    schema.release(),
+                    action,
+                    &[Arc::from("Extension")],
+                    &at,
+                )?);
                 rules.extensions.insert(url.clone(), id);
             }
         }

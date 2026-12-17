@@ -36,6 +36,7 @@ static SCHEMAS: PerRelease<Schema> = PerRelease::new();
 fn schema(release: FHIRRelease) -> &'static Schema {
     SCHEMAS.get_or_init(release, || {
         Schema::new(
+            release,
             haste_artifacts::resources(release)
                 .iter()
                 .filter_map(Resource::as_structure_definition),

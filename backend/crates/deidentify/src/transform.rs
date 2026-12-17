@@ -4,16 +4,13 @@
 
 use crate::policy::Reduce;
 use chrono::{Datelike, NaiveDate};
-use haste_fhir_model::r4::{
+use haste_fhir_model::{
+    FHIRRelease,
     datetime::{Date, DateTime},
-    generated::types::{
-        Address, Age, Annotation, Attachment, CodeableConcept, Coding, ContactDetail, ContactPoint,
-        Contributor, Count, DataRequirement, Distance, Dosage, Duration, Expression, Extension,
-        ExtensionValueTypeChoice, FHIRBoolean, FHIRCanonical, FHIRCode, FHIRDate, FHIRDateTime,
-        FHIRDecimal, FHIRId, FHIRInstant, FHIRInteger, FHIRMarkdown, FHIROid, FHIRPositiveInt,
-        FHIRString, FHIRTime, FHIRUnsignedInt, FHIRUri, FHIRUrl, FHIRUuid, HumanName, Identifier,
-        Meta, Money, Narrative, ParameterDefinition, Period, Quantity, Range, Ratio, Reference,
-        RelatedArtifact, SampledData, Signature, Timing, TriggerDefinition, UsageContext,
+    types::{
+        Age, Extension, ExtensionValueTypeChoice, FHIRBoolean, FHIRCanonical, FHIRCode, FHIRDate,
+        FHIRDateTime, FHIRDecimal, FHIRId, FHIRInteger, FHIRMarkdown, FHIROid, FHIRPositiveInt,
+        FHIRString, FHIRUnsignedInt, FHIRUri, FHIRUrl, FHIRUuid, Narrative, Quantity,
     },
 };
 use haste_fhirpath::FPEngine;
@@ -339,33 +336,25 @@ pub(crate) fn holds(when: &str, value: &dyn MetaValue) -> Option<bool> {
 /// `false` for a value of another type.
 pub(crate) type Assign = Box<dyn Fn(&mut dyn Any) -> bool + Send + Sync>;
 
-/// Makes the replacement `substitute` gives an element of `type_name`: the
-/// literal for a primitive, and for a complex datatype the JSON fragment that
-/// spells it.
-pub(crate) fn replacement(type_name: &str, value: &str) -> Result<Assign, String> {
-    macro_rules! assign {
-        ($json:expr, $($name:literal => $datatype:ty),* $(,)?) => {
-            match type_name {
-                $($name => serde_json::from_str::<$datatype>($json)
-                    .map(|replacement| -> Assign {
-                        Box::new(move |slot| {
-                            slot.downcast_mut::<$datatype>()
-                                .map(|slot| slot.clone_from(&replacement))
-                                .is_some()
-                        })
-                    })
-                    .map_err(|error| format!("'{value}' is not a {type_name}: {error}")),)*
-                _ => Err(format!("substitute cannot replace a {type_name}")),
-            }
-        };
-    }
-    if type_name == "http://hl7.org/fhirpath/System.String" {
-        let replacement = value.to_string();
-        return Ok(Box::new(move |slot| {
-            slot.downcast_mut::<String>()
+/// Makes the replacement `substitute` gives an element of `type_name`, of
+/// `release`: the literal for a primitive, and for a complex datatype the
+/// JSON fragment that spells it.
+pub(crate) fn replacement(
+    release: FHIRRelease,
+    type_name: &str,
+    value: &str,
+) -> Result<Assign, String> {
+    fn assign<T: Clone + Send + Sync + 'static>(replacement: T) -> Assign {
+        Box::new(move |slot| {
+            slot.downcast_mut::<T>()
                 .map(|slot| slot.clone_from(&replacement))
                 .is_some()
-        }));
+        })
+    }
+    let not_a = |error: serde_json::Error| format!("'{value}' is not a {type_name}: {error}");
+
+    if type_name == "http://hl7.org/fhirpath/System.String" {
+        return Ok(assign(value.to_string()));
     }
     // A number or boolean is written as it is; every other primitive is a
     // JSON string, and a complex datatype is the fragment given.
@@ -376,65 +365,47 @@ pub(crate) fn replacement(type_name: &str, value: &str) -> Result<Assign, String
         }
         _ => Cow::Borrowed(value),
     };
-    assign!(
-        &json,
-        "boolean" => FHIRBoolean,
-        "canonical" => FHIRCanonical,
-        "code" => FHIRCode,
-        "date" => FHIRDate,
-        "dateTime" => FHIRDateTime,
-        "decimal" => FHIRDecimal,
-        "id" => FHIRId,
-        "instant" => FHIRInstant,
-        "integer" => FHIRInteger,
-        "markdown" => FHIRMarkdown,
-        "oid" => FHIROid,
-        "positiveInt" => FHIRPositiveInt,
-        "string" => FHIRString,
-        "time" => FHIRTime,
-        "unsignedInt" => FHIRUnsignedInt,
-        "uri" => FHIRUri,
-        "url" => FHIRUrl,
-        "uuid" => FHIRUuid,
-        "Address" => Address,
-        "Age" => Age,
-        "Annotation" => Annotation,
-        "Attachment" => Attachment,
-        "CodeableConcept" => CodeableConcept,
-        "Coding" => Coding,
-        "ContactDetail" => ContactDetail,
-        "ContactPoint" => ContactPoint,
-        "Contributor" => Contributor,
-        "Count" => Count,
-        "DataRequirement" => DataRequirement,
-        "Distance" => Distance,
-        "Dosage" => Dosage,
-        "Duration" => Duration,
-        "Expression" => Expression,
-        "Extension" => Extension,
-        "HumanName" => HumanName,
-        "Identifier" => Identifier,
-        "Meta" => Meta,
-        "Money" => Money,
-        "Narrative" => Narrative,
-        "ParameterDefinition" => ParameterDefinition,
-        "Period" => Period,
-        "Quantity" => Quantity,
-        "Range" => Range,
-        "Ratio" => Ratio,
-        "Reference" => Reference,
-        "RelatedArtifact" => RelatedArtifact,
-        "SampledData" => SampledData,
-        "Signature" => Signature,
-        "Timing" => Timing,
-        "TriggerDefinition" => TriggerDefinition,
-        "UsageContext" => UsageContext,
-    )
+    match type_name {
+        // Datatypes an extension's value cannot be.
+        "Extension" => serde_json::from_str::<Extension>(&json)
+            .map(assign)
+            .map_err(not_a),
+        "Narrative" => serde_json::from_str::<Narrative>(&json)
+            .map(assign)
+            .map_err(not_a),
+        // Any other type is read as an extension's value: its key
+        // (`valueDate`, `valueAttachment`) names the type, and an extension
+        // read as `release` reads every type a value can be, the release's
+        // own included. A type a value cannot be is an unknown key.
+        _ => {
+            let fragment = serde_json::from_str::<serde_json::Value>(&json).map_err(not_a)?;
+            let mut key = String::with_capacity("value".len() + type_name.len());
+            key.push_str("value");
+            let mut chars = type_name.chars();
+            key.extend(chars.next().map(|first| first.to_ascii_uppercase()));
+            key.push_str(chars.as_str());
+
+            let mut extension = serde_json::Map::with_capacity(2);
+            extension.insert("url".to_string(), "substitute".into());
+            extension.insert(key, fragment);
+            let replacement = release
+                .parse_value_as::<Extension>(serde_json::Value::Object(extension))
+                .map_err(|error| {
+                    format!("substitute cannot write '{value}' as a {type_name}: {error}")
+                })?
+                .value
+                .ok_or_else(|| format!("substitute cannot replace a {type_name}"))?;
+
+            Ok(Box::new(move |slot| replacement.assign_to(slot)))
+        }
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use haste_fhir_model::r4::generated::types::Attachment;
+    use haste_fhir_model::types::HumanName;
 
     fn today() -> NaiveDate {
         NaiveDate::from_ymd_opt(2026, 6, 15).unwrap()
@@ -552,25 +523,55 @@ mod tests {
     #[test]
     fn replacements_are_typed() {
         let mut birth = date("1984-03-17");
-        assert!(replacement("date", "1900").unwrap()(&mut birth));
+        assert!(replacement(FHIRRelease::R4, "date", "1900").unwrap()(
+            &mut birth
+        ));
         assert_eq!(birth.value, Some(Date::Year(1900)));
 
         let mut name = HumanName::default();
-        assert!(replacement("HumanName", r#"{"family":"Anonymous"}"#).unwrap()(&mut name));
+        assert!(replacement(
+            FHIRRelease::R4,
+            "HumanName",
+            r#"{"family":"Anonymous"}"#
+        )
+        .unwrap()(&mut name));
         assert_eq!(
             name.family.and_then(|f| f.value).as_deref(),
             Some("Anonymous")
         );
 
         let mut count = FHIRInteger::default();
-        assert!(replacement("integer", "7").unwrap()(&mut count));
+        assert!(replacement(FHIRRelease::R4, "integer", "7").unwrap()(
+            &mut count
+        ));
         assert_eq!(count.value, Some(7));
 
         // A replacement made for one type leaves a value of another alone.
-        assert!(!replacement("string", "x").unwrap()(&mut birth));
-        assert!(replacement("date", "not a date").is_err());
-        assert!(replacement("HumanName", "Anonymous").is_err());
-        assert!(replacement("BackboneElement", "{}").is_err());
+        assert!(!replacement(FHIRRelease::R4, "string", "x").unwrap()(
+            &mut birth
+        ));
+        assert!(replacement(FHIRRelease::R4, "date", "not a date").is_err());
+        assert!(replacement(FHIRRelease::R4, "HumanName", "Anonymous").is_err());
+        assert!(replacement(FHIRRelease::R4, "BackboneElement", "{}").is_err());
+    }
+
+    #[test]
+    fn a_type_of_the_release_is_replaced_as_it_reads_it() {
+        let mut attachment = Attachment::default();
+        let replace = replacement(
+            FHIRRelease::R4,
+            "Attachment",
+            r#"{"contentType":"text/plain","title":"Withheld"}"#,
+        )
+        .unwrap();
+        assert!(replace(&mut attachment));
+        assert_eq!(
+            attachment.title.and_then(|title| title.value).as_deref(),
+            Some("Withheld")
+        );
+        assert!(!replace(&mut HumanName::default()));
+        // A release with no model has none of its own types.
+        assert!(replacement(FHIRRelease::R5, "Attachment", "{}").is_err());
     }
 
     #[test]

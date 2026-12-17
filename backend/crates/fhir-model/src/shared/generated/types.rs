@@ -2521,6 +2521,176 @@ impl crate::ParameterValue for Meta {
         crate::shared::generated::types::ExtensionValueTypeChoice::Meta(Box::new(self))
     }
 }
+impl ExtensionValueTypeChoice {
+    #[doc = r" Copies this value into `slot`, a value of its type reached by"]
+    #[doc = r" reflection. Whether `slot` is of its type."]
+    #[allow(clippy::too_many_lines)]
+    pub fn assign_to(&self, slot: &mut dyn std::any::Any) -> bool {
+        match self {
+            ExtensionValueTypeChoice::Base64Binary(value) => slot
+                .downcast_mut::<FHIRBase64Binary>()
+                .map(|slot| slot.clone_from(value))
+                .is_some(),
+            ExtensionValueTypeChoice::Boolean(value) => slot
+                .downcast_mut::<FHIRBoolean>()
+                .map(|slot| slot.clone_from(value))
+                .is_some(),
+            ExtensionValueTypeChoice::Canonical(value) => slot
+                .downcast_mut::<FHIRCanonical>()
+                .map(|slot| slot.clone_from(value))
+                .is_some(),
+            ExtensionValueTypeChoice::Code(value) => slot
+                .downcast_mut::<FHIRCode>()
+                .map(|slot| slot.clone_from(value))
+                .is_some(),
+            ExtensionValueTypeChoice::Date(value) => slot
+                .downcast_mut::<FHIRDate>()
+                .map(|slot| slot.clone_from(value))
+                .is_some(),
+            ExtensionValueTypeChoice::DateTime(value) => slot
+                .downcast_mut::<FHIRDateTime>()
+                .map(|slot| slot.clone_from(value))
+                .is_some(),
+            ExtensionValueTypeChoice::Decimal(value) => slot
+                .downcast_mut::<FHIRDecimal>()
+                .map(|slot| slot.clone_from(value))
+                .is_some(),
+            ExtensionValueTypeChoice::Id(value) => slot
+                .downcast_mut::<FHIRId>()
+                .map(|slot| slot.clone_from(value))
+                .is_some(),
+            ExtensionValueTypeChoice::Instant(value) => slot
+                .downcast_mut::<FHIRInstant>()
+                .map(|slot| slot.clone_from(value))
+                .is_some(),
+            ExtensionValueTypeChoice::Integer(value) => slot
+                .downcast_mut::<FHIRInteger>()
+                .map(|slot| slot.clone_from(value))
+                .is_some(),
+            ExtensionValueTypeChoice::Markdown(value) => slot
+                .downcast_mut::<FHIRMarkdown>()
+                .map(|slot| slot.clone_from(value))
+                .is_some(),
+            ExtensionValueTypeChoice::Oid(value) => slot
+                .downcast_mut::<FHIROid>()
+                .map(|slot| slot.clone_from(value))
+                .is_some(),
+            ExtensionValueTypeChoice::PositiveInt(value) => slot
+                .downcast_mut::<FHIRPositiveInt>()
+                .map(|slot| slot.clone_from(value))
+                .is_some(),
+            ExtensionValueTypeChoice::String(value) => slot
+                .downcast_mut::<FHIRString>()
+                .map(|slot| slot.clone_from(value))
+                .is_some(),
+            ExtensionValueTypeChoice::Time(value) => slot
+                .downcast_mut::<FHIRTime>()
+                .map(|slot| slot.clone_from(value))
+                .is_some(),
+            ExtensionValueTypeChoice::UnsignedInt(value) => slot
+                .downcast_mut::<FHIRUnsignedInt>()
+                .map(|slot| slot.clone_from(value))
+                .is_some(),
+            ExtensionValueTypeChoice::Uri(value) => slot
+                .downcast_mut::<FHIRUri>()
+                .map(|slot| slot.clone_from(value))
+                .is_some(),
+            ExtensionValueTypeChoice::Url(value) => slot
+                .downcast_mut::<FHIRUrl>()
+                .map(|slot| slot.clone_from(value))
+                .is_some(),
+            ExtensionValueTypeChoice::Uuid(value) => slot
+                .downcast_mut::<FHIRUuid>()
+                .map(|slot| slot.clone_from(value))
+                .is_some(),
+            ExtensionValueTypeChoice::Address(value) => slot
+                .downcast_mut::<Address>()
+                .map(|slot| slot.clone_from(value))
+                .is_some(),
+            ExtensionValueTypeChoice::Age(value) => slot
+                .downcast_mut::<Age>()
+                .map(|slot| slot.clone_from(value))
+                .is_some(),
+            ExtensionValueTypeChoice::CodeableConcept(value) => slot
+                .downcast_mut::<CodeableConcept>()
+                .map(|slot| slot.clone_from(value))
+                .is_some(),
+            ExtensionValueTypeChoice::Coding(value) => slot
+                .downcast_mut::<Coding>()
+                .map(|slot| slot.clone_from(value))
+                .is_some(),
+            ExtensionValueTypeChoice::ContactPoint(value) => slot
+                .downcast_mut::<ContactPoint>()
+                .map(|slot| slot.clone_from(value))
+                .is_some(),
+            ExtensionValueTypeChoice::Count(value) => slot
+                .downcast_mut::<Count>()
+                .map(|slot| slot.clone_from(value))
+                .is_some(),
+            ExtensionValueTypeChoice::Distance(value) => slot
+                .downcast_mut::<Distance>()
+                .map(|slot| slot.clone_from(value))
+                .is_some(),
+            ExtensionValueTypeChoice::Duration(value) => slot
+                .downcast_mut::<Duration>()
+                .map(|slot| slot.clone_from(value))
+                .is_some(),
+            ExtensionValueTypeChoice::HumanName(value) => slot
+                .downcast_mut::<HumanName>()
+                .map(|slot| slot.clone_from(value))
+                .is_some(),
+            ExtensionValueTypeChoice::Identifier(value) => slot
+                .downcast_mut::<Identifier>()
+                .map(|slot| slot.clone_from(value))
+                .is_some(),
+            ExtensionValueTypeChoice::Money(value) => slot
+                .downcast_mut::<Money>()
+                .map(|slot| slot.clone_from(value))
+                .is_some(),
+            ExtensionValueTypeChoice::Period(value) => slot
+                .downcast_mut::<Period>()
+                .map(|slot| slot.clone_from(value))
+                .is_some(),
+            ExtensionValueTypeChoice::Quantity(value) => slot
+                .downcast_mut::<Quantity>()
+                .map(|slot| slot.clone_from(value))
+                .is_some(),
+            ExtensionValueTypeChoice::Range(value) => slot
+                .downcast_mut::<Range>()
+                .map(|slot| slot.clone_from(value))
+                .is_some(),
+            ExtensionValueTypeChoice::Ratio(value) => slot
+                .downcast_mut::<Ratio>()
+                .map(|slot| slot.clone_from(value))
+                .is_some(),
+            ExtensionValueTypeChoice::Reference(value) => slot
+                .downcast_mut::<Reference>()
+                .map(|slot| slot.clone_from(value))
+                .is_some(),
+            ExtensionValueTypeChoice::Timing(value) => slot
+                .downcast_mut::<Timing>()
+                .map(|slot| slot.clone_from(value))
+                .is_some(),
+            ExtensionValueTypeChoice::ContactDetail(value) => slot
+                .downcast_mut::<ContactDetail>()
+                .map(|slot| slot.clone_from(value))
+                .is_some(),
+            ExtensionValueTypeChoice::Contributor(value) => slot
+                .downcast_mut::<Contributor>()
+                .map(|slot| slot.clone_from(value))
+                .is_some(),
+            ExtensionValueTypeChoice::UsageContext(value) => slot
+                .downcast_mut::<UsageContext>()
+                .map(|slot| slot.clone_from(value))
+                .is_some(),
+            ExtensionValueTypeChoice::Meta(value) => slot
+                .downcast_mut::<Meta>()
+                .map(|slot| slot.clone_from(value))
+                .is_some(),
+            ExtensionValueTypeChoice::R4(value) => value.assign_to(slot),
+        }
+    }
+}
 #[doc = r" `Parameters` of any release: what an operation is invoked with and"]
 #[doc = r" answers. It has no release of its own: it is read as the release of"]
 #[doc = r" whatever reads it."]
