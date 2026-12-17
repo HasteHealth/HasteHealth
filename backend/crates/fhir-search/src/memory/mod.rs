@@ -1,13 +1,10 @@
 pub mod search;
 
 use crate::{ParameterLevel, ResolvedParameter, SearchParameterResolve};
-use haste_fhir_model::{AnyResourceType, FHIRRelease, views::SearchParameterView};
+use haste_fhir_model::{AnyResourceType, FHIRRelease, PerRelease, views::SearchParameterView};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_jwt::{ProjectId, TenantId};
-use std::{
-    collections::HashMap,
-    sync::{Arc, LazyLock},
-};
+use std::{collections::HashMap, sync::Arc};
 
 #[derive(Default, Clone)]
 pub struct SearchParametersIndex {
@@ -133,30 +130,18 @@ impl SearchParameterResolve for SystemParameters {
 
 /// The parameters of every release, each built the first time it is asked
 /// for: building one reads every `SearchParameter` the release embeds.
-static SYSTEM_PARAMETERS: [LazyLock<Arc<SearchParametersIndex>>; FHIRRelease::ALL.len()] = {
-    const fn of(release: FHIRRelease) -> LazyLock<Arc<SearchParametersIndex>> {
-        // A `LazyLock` takes a function, not a closure that holds the
-        // release: one function per release.
-        match release {
-            FHIRRelease::R4 => LazyLock::new(|| load(FHIRRelease::R4)),
-            FHIRRelease::R5 => LazyLock::new(|| load(FHIRRelease::R5)),
-        }
-    }
-    fn load(release: FHIRRelease) -> Arc<SearchParametersIndex> {
-        Arc::new(create_index_map(
-            &ParameterLevel::System,
-            haste_artifacts::search_parameters(release),
-        ))
-    }
-
-    [of(FHIRRelease::R4), of(FHIRRelease::R5)]
-};
+static SYSTEM_PARAMETERS: PerRelease<Arc<SearchParametersIndex>> = PerRelease::new();
 
 /// The parameters every project of `release` has: HL7's for the release and
 /// Haste Health's own.
 #[must_use]
 pub fn system_parameters(release: FHIRRelease) -> &'static Arc<SearchParametersIndex> {
-    &SYSTEM_PARAMETERS[release as usize]
+    SYSTEM_PARAMETERS.get_or_init(release, || {
+        Arc::new(create_index_map(
+            &ParameterLevel::System,
+            haste_artifacts::search_parameters(release),
+        ))
+    })
 }
 
 /// Creates an index of search parameters for the specified parameter level.
