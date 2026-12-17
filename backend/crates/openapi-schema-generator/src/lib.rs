@@ -345,7 +345,7 @@ fn resource_search_parameters_schema(
 /// * `server_root` - The root URL of the FHIR server.
 /// * `api_version` - The version of the API represented by the generated document.
 /// * `schema_base_url` - The base URL from which individual FHIR schemas are served
-///   (e.g. `/schemas/fhir`).
+///   (e.g. `/schemas/fhir/r4`).
 /// * `sds` - All available `StructureDefinition`s, including resource and complex-type
 ///   definitions.
 /// * `search_parameters` - All available `SearchParameter`s used to generate resource
