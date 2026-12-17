@@ -8,7 +8,7 @@ use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_search::{config::SearchConfig, pg_search::create_pg_search_pool};
 use haste_migrations::search::pending_migration;
 use haste_server::config::ServerConfig;
-use haste_testscript_runner::generate::generate_testscripts;
+use haste_testscript_runner::r4::generate::generate_testscripts;
 use std::path::Path;
 
 /// Generators that need the server: the search index migration and TestScripts.

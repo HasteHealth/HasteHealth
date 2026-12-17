@@ -1,6 +1,8 @@
+//! R4's TestScripts: read from files, run, and reported as a transaction
+//! Bundle of R4's TestReports.
+
+use super::{TestScriptCommands, TestScriptContext};
 use crate::cli::state::CliState;
-use clap::Subcommand;
-use haste_fhir_client::http::{HeaderMap, HttpRequestHeaders, WithRequestHeaders};
 use haste_fhir_model::r4::generated::resources as r4;
 use haste_fhir_model::terminology::IssueType;
 use haste_fhir_model::{
@@ -11,60 +13,10 @@ use haste_fhir_model::{
     terminology::{BundleType, HttpVerb, ReportResultCodes},
 };
 use haste_fhir_operation_error::OperationOutcomeError;
-use haste_testscript_runner::TestRunnerOptions;
+use haste_testscript_runner::r4::TestRunnerOptions;
 use std::{path::Path, sync::Arc};
 use tokio::{sync::Mutex, task::JoinSet};
 use tracing::{error, info, warn};
-
-/// Per-operation client context for a TestScript run.
-///
-/// Carries the headers declared by an operation's `requestHeader` entries so they
-/// reach the outgoing HTTP request. Commands that never set headers use `()` instead.
-#[derive(Debug, Default, Clone)]
-pub(crate) struct TestScriptContext {
-    headers: Option<HeaderMap>,
-}
-
-impl HttpRequestHeaders for TestScriptContext {
-    fn request_headers(&self) -> Option<&HeaderMap> {
-        self.headers.as_ref()
-    }
-}
-
-impl WithRequestHeaders for TestScriptContext {
-    fn with_request_headers(mut self, headers: HeaderMap) -> Self {
-        self.headers = Some(headers);
-        self
-    }
-}
-
-/// Run FHIR TestScript resources against the active profile's server.
-#[derive(Subcommand, Debug)]
-pub(crate) enum TestScriptCommands {
-    /// Run every TestScript resource found under the given input path(s), in parallel,
-    /// and write a transaction Bundle of the resulting TestReports.
-    Run {
-        /// File or directory to search for TestScript resources (JSON). Repeatable.
-        #[arg(short, long)]
-        input: Vec<String>,
-        /// Write the resulting TestReport bundle to this file instead of stdout.
-        #[arg(short, long)]
-        output: Option<String>,
-        /// Delay between operations within a TestScript, in milliseconds.
-        #[arg(short, long)]
-        wait_between_operations_ms: Option<u64>,
-        /// Before a search, an operation or a conditional delete/update, wait up
-        /// to this many milliseconds for the TestScript's latest writes to be
-        /// indexed. Search indexing is asynchronous; this waits only as long as
-        /// it takes.
-        #[arg(long)]
-        index_wait_ms: Option<u64>,
-        /// A TestScript id whose failure is known and shouldn't fail the run.
-        /// Its TestReport is still recorded as `fail`. Repeatable.
-        #[arg(long = "allow-failure", value_name = "TESTSCRIPT_ID")]
-        allowed_failures: Vec<String>,
-    },
-}
 
 /// The TestScripts in a file (a TestScript or a Bundle of them). A file that
 /// can't be read or parsed is an error, so a broken script fails the run
@@ -123,7 +75,7 @@ fn mark_expected_failure(test_report: &mut TestReport) {
 }
 
 /// Runs the `testscript` command group.
-pub(crate) async fn run(
+pub(super) async fn run(
     state: Arc<Mutex<CliState>>,
     command: &TestScriptCommands,
 ) -> Result<(), OperationOutcomeError> {
@@ -202,7 +154,7 @@ pub(crate) async fn run(
                         let fhir_client = fhir_client.clone();
 
                         test_runs.spawn(async move {
-                            let result = haste_testscript_runner::run(
+                            let result = haste_testscript_runner::r4::run(
                                 fhir_client.as_ref(),
                                 TestScriptContext::default(),
                                 testscript,
