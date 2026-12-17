@@ -18,6 +18,7 @@ mod operation_definition;
 mod search_parameter;
 mod structure_definition;
 mod value_set;
+mod view_definition;
 
 pub use capability_statement::{CapabilityResourceView, CapabilityStatementView};
 pub use code_system::{CodeSystemConceptView, CodeSystemView};
@@ -32,3 +33,4 @@ pub use value_set::{
     ComposeConceptView, ComposeRuleView, ComposeView, ConceptDesignation, ExpansionConcept,
     ValueSetView,
 };
+pub use view_definition::{GroupView, ViewDefinitionView};
