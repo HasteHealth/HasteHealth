@@ -1,10 +1,9 @@
-use std::{
-    str::FromStr,
-    sync::{Arc, LazyLock},
-};
+use std::{str::FromStr, sync::Arc};
 
 use haste_fhir_client::request::SearchRequest;
-use haste_fhir_model::{AnyResourceType, FHIRRelease, Resource, terminology::IssueType};
+use haste_fhir_model::{
+    AnyResourceType, FHIRRelease, PerRelease, Resource, terminology::IssueType,
+};
 use haste_fhir_operation_error::{OperationOutcomeError, derive::OperationOutcomeError};
 use haste_fhirpath::FPEngine;
 use haste_jwt::{ProjectId, TenantId};
@@ -65,31 +64,19 @@ pub struct PgSearchEngine<SearchParameterResolver: SearchParameterResolve + 'sta
 
 /// The schema of every release, each built the first time it is asked for:
 /// building one walks every `SearchParameter` the release embeds.
-static SCHEMA_REGISTRIES: [LazyLock<Arc<SchemaRegistry>>; FHIRRelease::ALL.len()] = {
-    const fn of(release: FHIRRelease) -> LazyLock<Arc<SchemaRegistry>> {
-        // A `LazyLock` takes a function, not a closure that holds the
-        // release: one function per release.
-        match release {
-            FHIRRelease::R4 => LazyLock::new(|| build(FHIRRelease::R4)),
-            FHIRRelease::R5 => LazyLock::new(|| build(FHIRRelease::R5)),
-        }
-    }
-    fn build(release: FHIRRelease) -> Arc<SchemaRegistry> {
-        Arc::new(generate_schemas(
-            release,
-            &system_parameters(release).all_parameters(),
-        ))
-    }
-
-    [of(FHIRRelease::R4), of(FHIRRelease::R5)]
-};
+static SCHEMA_REGISTRIES: PerRelease<Arc<SchemaRegistry>> = PerRelease::new();
 
 /// The tables that hold `release`'s search index. Built from the same system
 /// parameters the migration uses, so the two agree. A project is searched and
 /// indexed in the tables of its own release, and a type name is read as one
 /// of that release's.
 pub(crate) fn schema_registry(release: FHIRRelease) -> &'static Arc<SchemaRegistry> {
-    &SCHEMA_REGISTRIES[release as usize]
+    SCHEMA_REGISTRIES.get_or_init(release, || {
+        Arc::new(generate_schemas(
+            release,
+            &system_parameters(release).all_parameters(),
+        ))
+    })
 }
 
 impl<Resolver: SearchParameterResolve + 'static> PgSearchEngine<Resolver> {
