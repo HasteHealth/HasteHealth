@@ -36,6 +36,8 @@ static HASH_TAG_SYSTEM: &str = "https://haste.health/fhir/CodeSystem/hash";
 
 /// Tags `resource`, of any release, with the hash of what it was loaded from.
 fn add_hash_tag(resource: &mut Resource, sha_hash: String) {
+    // The `meta` field itself, an `Option<Box<Meta>>`, whether or not it holds
+    // a value: reflection hands back `&mut self.meta`.
     let Some(meta) = resource.get_field_mut("meta") else {
         return;
     };
@@ -56,6 +58,8 @@ fn add_hash_tag(resource: &mut Resource, sha_hash: String) {
         ..Default::default()
     };
 
+    // An absent `meta`, then an absent `tag` list, is created empty; the hash
+    // is added to whatever tags there are.
     meta.get_or_insert_default()
         .tag
         .get_or_insert_default()
