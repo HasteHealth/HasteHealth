@@ -17,17 +17,15 @@ use elasticsearch::{
 };
 use haste_fhir_client::request::SearchRequest;
 use haste_fhir_model::terminology::{BoundCode, SearchParamType};
-use haste_fhir_model::{AnyResourceType, FHIRRelease, Resource, terminology::IssueType};
+use haste_fhir_model::{
+    AnyResourceType, FHIRRelease, PerRelease, Resource, terminology::IssueType,
+};
 use haste_fhir_operation_error::{OperationOutcomeError, derive::OperationOutcomeError};
 use haste_fhirpath::FPEngine;
 use haste_jwt::{ProjectId, ResourceId, TenantId, VersionId};
 use haste_repository::types::{FHIRMethod, SupportedFHIRVersions};
 use serde::Deserialize;
-use std::{
-    collections::HashMap,
-    path::Path,
-    sync::{Arc, OnceLock},
-};
+use std::{collections::HashMap, path::Path, sync::Arc};
 
 mod migration;
 mod search;
@@ -753,10 +751,9 @@ async fn resource_to_elastic_index(
 /// fields. `v2` is the layout's generation; the first was `r4_search_index`.
 #[must_use]
 pub fn index_name(release: FHIRRelease) -> &'static str {
-    static NAMES: [OnceLock<String>; FHIRRelease::ALL.len()] =
-        [const { OnceLock::new() }; FHIRRelease::ALL.len()];
+    static NAMES: PerRelease<String> = PerRelease::new();
 
-    NAMES[release as usize].get_or_init(|| format!("{}_search_index_v2", release.name()))
+    NAMES.get_or_init(release, || format!("{}_search_index_v2", release.name()))
 }
 
 #[derive(serde::Deserialize, Debug)]
