@@ -1,11 +1,8 @@
-use std::{
-    pin::Pin,
-    sync::{Arc, OnceLock},
-};
+use std::{pin::Pin, sync::Arc};
 
 use haste_fhir_client::request::InvocationRequest;
 use haste_fhir_model::{
-    AnyResourceType, FHIRRelease, Parameters, ParametersParameter, Resource,
+    AnyResourceType, FHIRRelease, Parameters, ParametersParameter, PerRelease, Resource,
     terminology::IssueType, views::OperationDefinitionView,
 };
 use haste_fhir_operation_error::OperationOutcomeError;
@@ -14,14 +11,12 @@ use haste_jwt::{ProjectId, TenantId};
 #[cfg(feature = "derive")]
 pub mod derive;
 
-const RELEASES: usize = FHIRRelease::ALL.len();
-
 /// The `OperationDefinition` a generated operation module carries, read as
 /// the release that asks for it, once.
 pub struct Definition {
     json: &'static str,
     release: Option<FHIRRelease>,
-    read: [OnceLock<Option<Resource>>; RELEASES],
+    read: PerRelease<Option<Resource>>,
 }
 
 impl Definition {
@@ -32,7 +27,7 @@ impl Definition {
         Definition {
             json,
             release,
-            read: [const { OnceLock::new() }; RELEASES],
+            read: PerRelease::new(),
         }
     }
 
@@ -43,8 +38,8 @@ impl Definition {
         if self.release.is_some_and(|own| own != release) {
             return None;
         }
-        self.read[release as usize]
-            .get_or_init(|| {
+        self.read
+            .get_or_init(release, || {
                 release
                     .parse(AnyResourceType::OperationDefinition, self.json.as_bytes())
                     .ok()

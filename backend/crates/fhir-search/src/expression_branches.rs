@@ -7,10 +7,10 @@
 
 use std::{
     collections::HashMap,
-    sync::{Arc, LazyLock, PoisonError, RwLock},
+    sync::{Arc, PoisonError, RwLock},
 };
 
-use haste_fhir_model::{AnyResourceType, FHIRRelease};
+use haste_fhir_model::{AnyResourceType, FHIRRelease, PerRelease};
 
 /// What [`for_resource_type`] answered for a system parameter's expression, by
 /// resource type and then by expression, for each release.
@@ -20,8 +20,7 @@ use haste_fhir_model::{AnyResourceType, FHIRRelease};
 /// and must not be put here.
 type Pruned = HashMap<String, HashMap<String, Option<Arc<str>>>>;
 
-static SYSTEM: [LazyLock<RwLock<Pruned>>; FHIRRelease::ALL.len()] =
-    [const { LazyLock::new(RwLock::default) }; FHIRRelease::ALL.len()];
+static SYSTEM: PerRelease<RwLock<Pruned>> = PerRelease::new();
 
 /// [`for_resource_type`] for a system parameter's expression. The expression
 /// is split the first time it is asked about for a resource type, and answered
@@ -31,7 +30,7 @@ pub(crate) fn for_system_parameter(
     expression: &str,
     resource_type: &str,
 ) -> Option<Arc<str>> {
-    let system = &SYSTEM[release as usize];
+    let system = SYSTEM.get_or_init(release, RwLock::default);
     let cached = system
         .read()
         .unwrap_or_else(PoisonError::into_inner)
