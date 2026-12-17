@@ -29,8 +29,8 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::hash::Hash;
 
 use indexmap::IndexMap;
-use proc_macro2::{Delimiter, Group, TokenStream, TokenTree};
-use quote::quote;
+use proc_macro2::{Delimiter, Group, Ident, TokenStream, TokenTree};
+use quote::{format_ident, quote};
 use serde::Serialize;
 
 use super::data_types::{self, GeneratedType};
@@ -57,6 +57,24 @@ const EXTENSION_VALUE: &str = "Extension.value[x]";
 /// The name of a release in the shared module's `FHIRRelease`: `R4` for `r4`.
 pub(super) fn release_variant(release: &str) -> String {
     release.to_uppercase()
+}
+
+/// How generated code names one release. What is written for each release
+/// with a model is made from one of these per release, not from lists that
+/// must line up.
+pub(super) struct ReleaseNames {
+    /// Its variant of `FHIRRelease` and of `Resource`: `R5`.
+    pub(super) variant: Ident,
+    /// Its module of the model: `r5`.
+    pub(super) module: Ident,
+    /// The attribute on code that names its model. Every release but the
+    /// oldest is a cargo feature of the model named for it, so its model is
+    /// compiled only when asked for: `#[cfg(feature = "r5")]`. Nothing for the
+    /// oldest, which is always compiled.
+    pub(super) gate: TokenStream,
+    /// The attribute on the arm that stands in for it while its model is not
+    /// compiled: `#[cfg(not(feature = "r5"))]`. `None` for the oldest.
+    pub(super) gate_off: Option<TokenStream>,
 }
 
 /// A release whose data types are compared with the others'.
@@ -525,29 +543,42 @@ impl Shared {
         self.models.iter().any(|model| model == release)
     }
 
-    /// The attribute on code that names `release`'s model. Every release but
-    /// the oldest is a cargo feature of the model, named for it (`r5`), so its
-    /// model is compiled only when asked for. Nothing for the oldest, which is
-    /// always compiled.
-    pub(super) fn feature_gate(&self, release: &str) -> TokenStream {
-        if self.is_oldest(release) {
-            quote! {}
-        } else {
-            quote! { #[cfg(feature = #release)] }
+    /// How generated code names `release`.
+    pub(super) fn names(&self, release: &str) -> ReleaseNames {
+        let oldest = self
+            .releases
+            .first()
+            .is_some_and(|oldest| oldest == release);
+
+        ReleaseNames {
+            variant: format_ident!("{}", release_variant(release)),
+            module: format_ident!("{release}"),
+            gate: if oldest {
+                quote! {}
+            } else {
+                quote! { #[cfg(feature = #release)] }
+            },
+            gate_off: (!oldest).then(|| quote! { #[cfg(not(feature = #release))] }),
         }
     }
 
-    /// The attribute on the arm that stands in for `release` while its model
-    /// is not compiled, as [`Shared::feature_gate`] decides. `None` for the
-    /// oldest.
-    pub(super) fn feature_gate_off(&self, release: &str) -> Option<TokenStream> {
-        (!self.is_oldest(release)).then(|| quote! { #[cfg(not(feature = #release))] })
+    /// How generated code names each release with a model, oldest first: one
+    /// record per release, from which each list of per-release arms is made.
+    pub(super) fn modeled(&self) -> Vec<ReleaseNames> {
+        self.releases
+            .iter()
+            .filter(|release| self.has_model(release))
+            .map(|release| self.names(release))
+            .collect()
     }
 
-    fn is_oldest(&self, release: &str) -> bool {
+    /// The `FHIRRelease` variant of each release without a model.
+    pub(super) fn unmodeled(&self) -> Vec<Ident> {
         self.releases
-            .first()
-            .is_some_and(|oldest| oldest == release)
+            .iter()
+            .filter(|release| !self.has_model(release))
+            .map(|release| format_ident!("{}", release_variant(release)))
+            .collect()
     }
 
     /// Checks that every definition `required` is shared: a resource's own
