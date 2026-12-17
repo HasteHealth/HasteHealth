@@ -15,10 +15,9 @@
 //! `cargo codegen types` generates the rest from the definitions:
 //! [`Parameters`] and [`ParametersParameter`], `ParameterValue` for each type
 //! a value can be, each release's conversions to and from them,
-//! [`FHIRRelease::parameters`](crate::FHIRRelease::parameters), and reading
-//! a value by its type's name and copying it into one reached by reflection
-//! ([`FHIRRelease::parse_value`](crate::FHIRRelease::parse_value),
-//! [`ExtensionValueTypeChoice::assign_to`]).
+//! [`FHIRRelease::parameters`](crate::FHIRRelease::parameters), and copying a
+//! value into one of its type reached by reflection
+//! ([`ExtensionValueTypeChoice::assign_to`]).
 
 use crate::shared::generated::types::ExtensionValueTypeChoice;
 
