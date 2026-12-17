@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797477137693,
+  "lastUpdate": 1797479433829,
   "repoUrl": "https://github.com/HasteHealth/HasteHealth",
   "entries": {
     "Coverage": [
@@ -3690,6 +3690,36 @@ window.BENCHMARK_DATA = {
             "value": 51.5,
             "unit": "%",
             "extra": "42653 of 82826 lines"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "ralph@haste.health",
+            "name": "RP",
+            "username": "confused-moniker"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "46c65041d5867b19e804ebe9ec3ddaeb2c11a113",
+          "message": "Auditing build by releaes (#1717)",
+          "timestamp": "2026-12-16T21:35:39-06:00",
+          "tree_id": "e287337ce58ed421af55b93109a323eee8ec0c27",
+          "url": "https://github.com/HasteHealth/HasteHealth/commit/46c65041d5867b19e804ebe9ec3ddaeb2c11a113"
+        },
+        "date": 1797479432704,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "Unit test line coverage",
+            "value": 51.6,
+            "unit": "%",
+            "extra": "42786 of 82843 lines"
           }
         ]
       }
