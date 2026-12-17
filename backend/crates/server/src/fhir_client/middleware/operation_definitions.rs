@@ -21,7 +21,9 @@ use haste_fhir_client::request::{
     SearchRequest, SearchResponse, UpdateRequest,
 };
 use haste_fhir_client::url::{Parameter, ParsedParameter, ParsedParameters};
-use haste_fhir_model::{AnyResourceType, FHIRRelease, Resource, terminology::IssueType};
+use haste_fhir_model::{
+    AnyResourceType, FHIRRelease, PerRelease, Resource, terminology::IssueType,
+};
 use haste_fhir_model::{
     BundleEntry, shared::generated::resources::BundleEntrySearch, terminology::SearchEntryMode,
 };
@@ -30,7 +32,7 @@ use haste_fhir_ops::{Definition, overlaps};
 use haste_fhir_search::{
     DEFAULT_COUNT, MAX_COUNT, SearchEngine, SearchReturn, memory::search::MemorySearch,
 };
-use std::sync::{Arc, OnceLock};
+use std::sync::Arc;
 
 /// The OperationDefinitions of the server's built-in operations, each read
 /// as the release that asks.
@@ -40,19 +42,19 @@ pub struct OperationDefinitions {
     builtins: Builtins,
     /// The built-ins of each release, searched in memory, built when one is
     /// first searched.
-    searches: [OnceLock<MemorySearch>; FHIRRelease::ALL.len()],
+    searches: PerRelease<MemorySearch>,
 }
 
 impl OperationDefinitions {
     pub fn new(builtins: Builtins) -> Self {
         OperationDefinitions {
             builtins,
-            searches: [const { OnceLock::new() }; FHIRRelease::ALL.len()],
+            searches: PerRelease::new(),
         }
     }
 
     fn search(&self, release: FHIRRelease) -> &MemorySearch {
-        self.searches[release as usize].get_or_init(|| {
+        self.searches.get_or_init(release, || {
             MemorySearch::new(
                 self.builtins
                     .iter()
