@@ -1,9 +1,5 @@
 use crate::error::ServerError;
-use crate::{
-    SERVER_VERSION,
-    load_artifacts::{get_all_sds, get_all_sps},
-    services::ServerState,
-};
+use crate::{SERVER_VERSION, load_artifacts::get_all_sds, services::ServerState};
 use axum::{
     extract::{Path, State},
     http::HeaderMap,
@@ -15,7 +11,7 @@ use haste_fhir_model::{
     views::StructureDefinitionView,
 };
 use haste_fhir_operation_error::OperationOutcomeError;
-use haste_fhir_search::SearchEngine;
+use haste_fhir_search::{SearchEngine, memory::system_parameters_by_code};
 use haste_fhir_terminology::FHIRTerminology;
 use haste_repository::{Repository, types::SupportedFHIRVersions};
 use reqwest::header::CONTENT_TYPE;
@@ -115,7 +111,7 @@ async fn generated(
     let release = version
         .unwrap_or(&SupportedFHIRVersions::SYSTEM_PROJECT)
         .release();
-    let sps = get_all_sps(release);
+    let sps = system_parameters_by_code(release);
     let sds = get_all_sds(
         release,
         &[
