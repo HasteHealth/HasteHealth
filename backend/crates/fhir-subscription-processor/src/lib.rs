@@ -1,7 +1,6 @@
 use std::sync::Arc;
 
 use haste_fhir_client::url::{ParsedParameter, ParsedParameters};
-use haste_fhir_model::r4::generated::resources::Subscription;
 use haste_fhir_model::{AnyResourceType, FHIRRelease, Resource, terminology::IssueType};
 use haste_fhir_operation_error::{OperationOutcomeError, derive::OperationOutcomeError};
 use haste_fhir_search::{
@@ -75,15 +74,16 @@ impl MemorySubscriptionFilter {
     /// * `tenant_id` - The tenant owning the subscription.
     /// * `project_id` - The project owning the subscription.
     /// * `resolver` - Resolver used to look up search parameters.
-    /// * `value` - The subscription from which to construct the filter.
+    /// * `criteria` - The subscription's criteria, a search such as
+    ///   `Patient?name=Smith`: R4's `Subscription.criteria`.
     pub async fn new<Resolver: SearchParameterResolve>(
         release: FHIRRelease,
         tenant_id: &TenantId,
         project_id: &ProjectId,
         resolver: Arc<Resolver>,
-        value: Subscription,
+        criteria: Option<&str>,
     ) -> Result<Self, OperationOutcomeError> {
-        if let Some(criteria) = value.criteria.value {
+        if let Some(criteria) = criteria {
             let criteria_pieces = criteria.split('?').collect::<Vec<_>>();
             let [path, parameters] = criteria_pieces.as_slice() else {
                 return Err(OperationOutcomeError::error(
@@ -316,13 +316,7 @@ mod tests {
 
     #[tokio::test]
     async fn quick_test_derive() {
-        let subscription = Subscription {
-            criteria: Box::new(FHIRString {
-                value: Some("Patient?name=Smith".to_string()),
-                ..Default::default()
-            }),
-            ..Default::default()
-        };
+        let criteria = Some("Patient?name=Smith");
 
         let resolver = Arc::new(SystemParameters);
 
@@ -331,7 +325,7 @@ mod tests {
             &TenantId::System,
             &ProjectId::System,
             resolver,
-            subscription,
+            criteria,
         )
         .await
         .unwrap();
@@ -353,13 +347,7 @@ mod tests {
 
     #[tokio::test]
     async fn modifier_check() {
-        let subscription = Subscription {
-            criteria: Box::new(FHIRString {
-                value: Some("Observation?category:missing=true".to_string()),
-                ..Default::default()
-            }),
-            ..Default::default()
-        };
+        let criteria = Some("Observation?category:missing=true");
 
         let resolver = Arc::new(SystemParameters);
         let sub_filter = MemorySubscriptionFilter::new(
@@ -367,7 +355,7 @@ mod tests {
             &TenantId::System,
             &ProjectId::System,
             resolver,
-            subscription,
+            criteria,
         )
         .await
         .unwrap();
@@ -396,13 +384,7 @@ mod tests {
             &TenantId::System,
             &ProjectId::System,
             resolver.clone(),
-            Subscription {
-                criteria: Box::new(FHIRString {
-                    value: Some("Patient?name=Smith".to_string()),
-                    ..Default::default()
-                }),
-                ..Default::default()
-            },
+            Some("Patient?name=Smith"),
         )
         .await
         .unwrap();
@@ -424,13 +406,7 @@ mod tests {
             &TenantId::System,
             &ProjectId::System,
             resolver.clone(),
-            Subscription {
-                criteria: Box::new(FHIRString {
-                    value: Some("Patient?name=Sm".to_string()),
-                    ..Default::default()
-                }),
-                ..Default::default()
-            },
+            Some("Patient?name=Sm"),
         )
         .await
         .unwrap();
@@ -442,13 +418,7 @@ mod tests {
             &TenantId::System,
             &ProjectId::System,
             resolver.clone(),
-            Subscription {
-                criteria: Box::new(FHIRString {
-                    value: Some("Patient?name=sm".to_string()),
-                    ..Default::default()
-                }),
-                ..Default::default()
-            },
+            Some("Patient?name=sm"),
         )
         .await
         .unwrap();

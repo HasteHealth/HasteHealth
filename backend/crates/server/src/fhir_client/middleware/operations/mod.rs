@@ -58,7 +58,7 @@ impl<B: Backend> Operations<B> {
     pub fn new(deno_pool: Arc<DenoPool>) -> Self {
         let builtins: Vec<BuiltinOperation<B>> = vec![
             Box::new(custom_operations::view_definition_run()),
-            Box::new(custom_operations::valueset_expand_op()),
+            Box::new(custom_operations::r4::valueset_expand_op()),
             Box::new(custom_operations::project_information_op()),
             Box::new(custom_operations::active_refresh_tokens_op()),
             Box::new(custom_operations::approved_scopes_op()),
@@ -67,12 +67,12 @@ impl<B: Backend> Operations<B> {
             Box::new(custom_operations::endpoint_metadata_op()),
             Box::new(custom_operations::idp_registration_info_op()),
             Box::new(custom_operations::evaluate_policy_op()),
-            Box::new(custom_operations::valueset_validate_code_op()),
+            Box::new(custom_operations::r4::valueset_validate_code_op()),
             Box::new(custom_operations::hl7v2_parse_op()),
             Box::new(custom_operations::indexing_errors_op()),
             Box::new(custom_operations::tenant_customization_op()),
             Box::new(custom_operations::tenant_branding_op()),
-            Box::new(custom_operations::patient_everything()),
+            Box::new(custom_operations::r4::patient_everything()),
             Box::new(custom_operations::smart_launch_op()),
             Box::new(custom_operations::implementation_guide_install_op()),
             Box::new(custom_operations::implementation_guide_uninstall_op()),

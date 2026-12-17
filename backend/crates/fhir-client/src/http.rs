@@ -16,8 +16,8 @@ use crate::{
 };
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use derivative::Derivative;
+use haste_fhir_model::Parameters;
 use haste_fhir_model::{AnyResourceType, Bundle, FHIRRelease, Resource, terminology::IssueType};
-use haste_fhir_model::{Parameters, r4::generated::resources::OperationOutcome};
 use haste_fhir_operation_error::{OperationOutcomeError, derive::OperationOutcomeError};
 use haste_jwt::VersionId;
 pub use http::{HeaderMap, HeaderName, HeaderValue, Method, StatusCode, header};
@@ -693,21 +693,25 @@ fn http_response_to_fhir_response<'a>(
 
         let response_request = FHIRResponseRequest::response_request(fhir_request);
         let status = response.status();
-        let body = read_response(response).await?;
+        let body = read_response(release, response).await?;
 
         build_response(release, &response_request, status, &body)
     })
 }
 
+/// An error for a failed response: the issues of the `OperationOutcome`
+/// of `release` it answered with, if it did.
 fn check_for_errors(
+    release: FHIRRelease,
     status: reqwest::StatusCode,
     body: Option<&[u8]>,
 ) -> Result<(), OperationOutcomeError> {
     if !status.is_success() {
         if let Some(body) = body
-            && let Ok(operation_outcome) = serde_json::from_slice::<OperationOutcome>(body)
+            && let Ok(outcome) = release.parse(AnyResourceType::OperationOutcome, body)
+            && let Some(issues) = outcome.outcome_issues()
         {
-            return Err(OperationOutcomeError::new(None, operation_outcome.issue));
+            return Err(OperationOutcomeError::new(None, issues.to_vec()));
         }
 
         return Err(OperationOutcomeError::error(
@@ -718,7 +722,10 @@ fn check_for_errors(
     Ok(())
 }
 
-async fn read_response(response: reqwest::Response) -> Result<bytes::Bytes, OperationOutcomeError> {
+async fn read_response(
+    release: FHIRRelease,
+    response: reqwest::Response,
+) -> Result<bytes::Bytes, OperationOutcomeError> {
     let status = response.status();
 
     let body = response
@@ -726,7 +733,7 @@ async fn read_response(response: reqwest::Response) -> Result<bytes::Bytes, Oper
         .await
         .map_err(FHIRHTTPError::ReqwestError)?;
 
-    check_for_errors(status, Some(&body))?;
+    check_for_errors(release, status, Some(&body))?;
 
     Ok(body)
 }

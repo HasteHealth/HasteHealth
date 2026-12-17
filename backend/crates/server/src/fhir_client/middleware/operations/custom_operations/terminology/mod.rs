@@ -6,16 +6,12 @@ use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_terminology::ValueSetSource;
 use std::sync::Arc;
 
-pub use validate_code::*;
-pub use valueset_expand::*;
-
-mod validate_code;
-mod valueset_expand;
-
 /// The id of the ValueSet an instance-level invocation (`ValueSet/{id}/$op`)
 /// targets. Type and system level invocations name the ValueSet in their
 /// parameters instead.
-fn instance_id(request: &InvocationRequest) -> Option<String> {
+pub(in crate::fhir_client::middleware::operations::custom_operations) fn instance_id(
+    request: &InvocationRequest,
+) -> Option<String> {
     match request {
         InvocationRequest::Instance(instance) => Some(instance.id.clone()),
         InvocationRequest::Type(_) | InvocationRequest::System(_) => None,
@@ -44,7 +40,9 @@ async fn read_value_set<B: Backend>(
 
 /// The value set an invocation is about: the instance it is invoked on, else
 /// the one its `valueSet` parameter gives, else the one its `url` names.
-async fn value_set_of<B: Backend>(
+pub(in crate::fhir_client::middleware::operations::custom_operations) async fn value_set_of<
+    B: Backend,
+>(
     ctx: Arc<ServerCTX<B>>,
     request: Option<String>,
     given: Option<Resource>,

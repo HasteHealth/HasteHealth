@@ -21,13 +21,24 @@ use haste_fhir_client::{
     request::InvocationRequest,
     url::{Parameter, ParsedParameter, ParsedParameters},
 };
-use haste_fhir_generated_ops::r4::PatientEverything;
 use haste_fhir_model::{AnyResourceType, Resource, terminology::IssueType};
-use haste_fhir_model::{Bundle, BundleEntry, terminology::BundleType, types::FHIRUnsignedInt};
+use haste_fhir_model::{
+    Bundle, BundleEntry,
+    terminology::BundleType,
+    types::{FHIRCode, FHIRDate, FHIRInstant, FHIRInteger, FHIRUnsignedInt},
+};
 use haste_fhir_operation_error::OperationOutcomeError;
-use haste_fhir_ops::OperationExecutor;
-use haste_jwt::{ProjectId, TenantId};
 use std::{collections::HashSet, sync::Arc};
+
+/// What a `$everything` invocation asks for. Each release's operation has
+/// these parameters, of types every release shares.
+pub(super) struct Everything {
+    pub start: Option<FHIRDate>,
+    pub end: Option<FHIRDate>,
+    pub since: Option<FHIRInstant>,
+    pub type_: Option<Vec<FHIRCode>>,
+    pub count: Option<FHIRInteger>,
+}
 
 /// Entries returned when the caller gives no `_count`. A chart pull is a read
 /// of a whole record, so the default is generous, but it is still a cap: a
@@ -43,46 +54,32 @@ const ABSOLUTE_MAX_ENTRIES: usize = 10_000;
 /// controls how many rows one round trip fetches.
 const SEARCH_PAGE_SIZE: usize = 500;
 
-pub fn patient_everything<B: Backend>()
--> OperationExecutor<ServerOperationContext<B>, PatientEverything::Input, PatientEverything::Output>
-{
-    OperationExecutor::new(
-        &PatientEverything::OPERATION_DEFINITION,
-        Box::new(
-            |context: ServerOperationContext<B>,
-             _tenant: TenantId,
-             _project: ProjectId,
-             request: &InvocationRequest,
-             input: PatientEverything::Input| {
-                // Resolved before the future so it does not borrow `request`.
-                let patient_id = instance_id(request);
-                Box::pin(async move {
-                    let patient_id = patient_id?;
-                    let client = context.ctx.client.clone();
-                    let bundle =
-                        everything(client.as_ref(), context.ctx.clone(), patient_id, &input)
-                            .await?;
+/// The searchset Bundle answering `$everything` on the instance `request`
+/// names, as a resource of the project's release.
+pub(super) async fn answer<B: Backend>(
+    context: ServerOperationContext<B>,
+    patient_id: Result<String, OperationOutcomeError>,
+    input: Everything,
+) -> Result<Resource, OperationOutcomeError> {
+    let patient_id = patient_id?;
+    let client = context.ctx.client.clone();
+    let bundle = everything(client.as_ref(), context.ctx.clone(), patient_id, &input).await?;
 
-                    let release = context.ctx.fhir_version.release();
-                    let return_ = release.bundle(bundle).ok_or_else(|| {
-                        OperationOutcomeError::error(
-                            IssueType::not_supported(),
-                            format!(
-                                "$everything cannot answer with a Bundle of FHIR {}.",
-                                release.name()
-                            ),
-                        )
-                    })?;
-                    Ok(PatientEverything::Output { return_ })
-                })
-            },
-        ),
-    )
+    let release = context.ctx.fhir_version.release();
+    release.bundle(bundle).ok_or_else(|| {
+        OperationOutcomeError::error(
+            IssueType::not_supported(),
+            format!(
+                "$everything cannot answer with a Bundle of FHIR {}.",
+                release.name()
+            ),
+        )
+    })
 }
 
 /// `$everything` is instance-level: without an id there is no compartment to
 /// gather.
-fn instance_id(request: &InvocationRequest) -> Result<String, OperationOutcomeError> {
+pub(super) fn instance_id(request: &InvocationRequest) -> Result<String, OperationOutcomeError> {
     match request {
         InvocationRequest::Instance(instance) => Ok(instance.id.clone()),
         InvocationRequest::Type(_) | InvocationRequest::System(_) => {
@@ -99,7 +96,7 @@ async fn everything<Client: FHIRClient<Arc<ServerCTX<Client>>, OperationOutcomeE
     fhir_client: &Client,
     ctx: Arc<ServerCTX<Client>>,
     patient_id: String,
-    input: &PatientEverything::Input,
+    input: &Everything,
 ) -> Result<Bundle, OperationOutcomeError> {
     let compartment =
         haste_artifacts::compartment(ctx.fhir_version.release(), AnyResourceType::Patient)
@@ -236,7 +233,7 @@ fn resource_key(resource: &Resource) -> Option<(String, String)> {
 }
 
 /// `_count` bounded by [`ABSOLUTE_MAX_ENTRIES`].
-fn max_entries(input: &PatientEverything::Input) -> Result<usize, OperationOutcomeError> {
+fn max_entries(input: &Everything) -> Result<usize, OperationOutcomeError> {
     let Some(count) = input.count.as_ref().and_then(|c| c.value) else {
         return Ok(DEFAULT_MAX_ENTRIES);
     };
@@ -260,7 +257,7 @@ fn max_entries(input: &PatientEverything::Input) -> Result<usize, OperationOutco
 
 /// The `_type` filter, lowercased-insensitively by exact code match, or `None`
 /// for every type in the compartment.
-fn requested_types(input: &PatientEverything::Input) -> Option<HashSet<String>> {
+fn requested_types(input: &Everything) -> Option<HashSet<String>> {
     let types: HashSet<String> = input
         .type_
         .as_ref()?
@@ -310,7 +307,7 @@ fn compartment_searches(
 fn search_parameters(
     parameter_name: &str,
     reference: &str,
-    input: &PatientEverything::Input,
+    input: &Everything,
 ) -> Vec<ParsedParameter> {
     let plain = |name: &str, value: String| {
         ParsedParameter::from(Parameter {
