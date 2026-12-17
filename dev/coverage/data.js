@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797530011579,
+  "lastUpdate": 1797531685643,
   "repoUrl": "https://github.com/HasteHealth/HasteHealth",
   "entries": {
     "Coverage": [
@@ -3900,6 +3900,36 @@ window.BENCHMARK_DATA = {
             "value": 52.7,
             "unit": "%",
             "extra": "43728 of 83022 lines"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "ralph@haste.health",
+            "name": "RP",
+            "username": "confused-moniker"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "ab077ea9faf59221126e7f99f6c17c3545941efd",
+          "message": "R4 Operations wired into R4 mod (#1724)",
+          "timestamp": "2026-12-17T12:06:14-06:00",
+          "tree_id": "a6b67cb263f1efedca02bd77d75304e17c6f9579",
+          "url": "https://github.com/HasteHealth/HasteHealth/commit/ab077ea9faf59221126e7f99f6c17c3545941efd"
+        },
+        "date": 1797531684332,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "Unit test line coverage",
+            "value": 52.7,
+            "unit": "%",
+            "extra": "43718 of 83022 lines"
           }
         ]
       }
