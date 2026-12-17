@@ -492,7 +492,7 @@ async fn call_tool<Client: FHIRClient<Arc<ServerCTX<Client>>, OperationOutcomeEr
             // The schema of the type of the project's release.
             let url = format!(
                 "{}/{}",
-                schema_base_url(api_uri, Some(&ctx.fhir_version)),
+                schema_base_url(api_uri, &ctx.fhir_version),
                 args.resource_type
             );
 

@@ -31,9 +31,8 @@ struct Generated {
     schemas: HashMap<String, String>,
 }
 
-/// What was generated, by the URL its schemas are served at: a version's,
-/// `{api}/schemas/fhir/r4`, or the unversioned `{api}/schemas/fhir`, which
-/// is the system project's version.
+/// What was generated, by the URL its schemas are served at
+/// (`{api}/schemas/fhir/{version}`).
 static GENERATED: LazyLock<Mutex<HashMap<String, Arc<Generated>>>> =
     LazyLock::new(|| Mutex::new(HashMap::new()));
 
@@ -87,20 +86,16 @@ fn build_resource_schemas(
     Ok(schemas)
 }
 
-/// The base URL of the schemas of `version`, or of the unversioned route.
-pub fn schema_base_url(api_uri: &str, version: Option<&SupportedFHIRVersions>) -> String {
-    match version {
-        Some(version) => format!("{api_uri}/schemas/fhir/{version}"),
-        None => format!("{api_uri}/schemas/fhir"),
-    }
+/// The base URL of the schemas of `version`.
+pub fn schema_base_url(api_uri: &str, version: &SupportedFHIRVersions) -> String {
+    format!("{api_uri}/schemas/fhir/{version}")
 }
 
 /// The OpenAPI document and type schemas of `version`, served at
-/// `schema_base_url`. The unversioned routes (`version` of `None`) are the
-/// system project's version.
+/// `schema_base_url`.
 async fn generated(
     api_uri: &str,
-    version: Option<&SupportedFHIRVersions>,
+    version: &SupportedFHIRVersions,
 ) -> Result<Arc<Generated>, OperationOutcomeError> {
     let schema_base_url = schema_base_url(api_uri, version);
     let mut generated = GENERATED.lock().await;
@@ -108,9 +103,7 @@ async fn generated(
         return Ok(found.clone());
     }
 
-    let release = version
-        .unwrap_or(&SupportedFHIRVersions::SYSTEM_PROJECT)
-        .release();
+    let release = version.release();
     let sps = system_parameters_by_code(release);
     let sds = get_all_sds(
         release,
@@ -143,8 +136,7 @@ fn json_headers() -> HeaderMap {
     headers
 }
 
-/// Handler for `GET /openapi/{version}.json`, and `GET /openapi.json` for
-/// the system project's version.
+/// Handler for `GET /openapi/{version}.json`.
 ///
 /// Returns the OpenAPI document of the version, with external `$ref`s to
 /// its resource schemas. The document is generated once and cached for the
@@ -154,7 +146,7 @@ pub async fn openapi_document_handler<
     Search: SearchEngine + Send + Sync + 'static,
     Terminology: FHIRTerminology + Send + Sync + 'static,
 >(
-    version: Option<&'static SupportedFHIRVersions>,
+    version: &'static SupportedFHIRVersions,
     State(state): State<Arc<ServerState<Repo, Search, Terminology>>>,
 ) -> Result<Response, OperationOutcomeError> {
     let generated = generated(&state.config.api_uri, version).await?;
@@ -166,8 +158,7 @@ pub struct SchemaPath {
     resource_type: String,
 }
 
-/// Handler for `GET /schemas/fhir/{version}/{resource_type}`, and
-/// `GET /schemas/fhir/{resource_type}` for the system project's version.
+/// Handler for `GET /schemas/fhir/{version}/{resource_type}`.
 ///
 /// Returns the JSON Schema for a FHIR resource type or complex type
 /// (datatype) of the version. References to other complex types are
@@ -179,7 +170,7 @@ pub async fn resource_schema_handler<
     Search: SearchEngine + Send + Sync + 'static,
     Terminology: FHIRTerminology + Send + Sync + 'static,
 >(
-    version: Option<&'static SupportedFHIRVersions>,
+    version: &'static SupportedFHIRVersions,
     Path(path): Path<SchemaPath>,
     State(state): State<Arc<ServerState<Repo, Search, Terminology>>>,
 ) -> Result<Response, OperationOutcomeError> {
@@ -201,13 +192,11 @@ mod tests {
     async fn a_version_has_its_own_document_and_schemas() {
         let version = &SupportedFHIRVersions::ALL[0];
         let base = format!("http://api/schemas/fhir/{version}/");
-        let versioned = generated("http://api", Some(version)).await.unwrap();
-        assert!(versioned.schemas["Patient"].contains(&base));
-        assert!(versioned.document.contains(&format!("{base}Patient")));
-
-        // The unversioned routes keep their own URLs.
-        let unversioned = generated("http://api", None).await.unwrap();
-        assert!(!unversioned.schemas["Patient"].contains(&base));
-        assert!(unversioned.schemas["Patient"].contains("http://api/schemas/fhir/HumanName"));
+        let generated = generated("http://api", version).await.unwrap();
+        assert!(
+            generated.schemas["Patient"].contains(&format!("{base}HumanName")),
+            "a schema refers to the version's own types"
+        );
+        assert!(generated.document.contains(&format!("{base}Patient")));
     }
 }
