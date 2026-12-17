@@ -87,6 +87,78 @@ pub fn resources(release: FHIRRelease) -> &'static [Resource] {
     RESOURCES.get_or_init(release, || load_resources(release))
 }
 
+/// A compartment of a release, from HL7's `CompartmentDefinition`: the type
+/// whose compartment it is, and each type the definition lists with the codes
+/// of the search parameters that place a resource of that type in it.
+pub struct Compartment {
+    pub resource_type: AnyResourceType,
+    /// In the definition's order. A type listed with no parameter is in none
+    /// of the compartment's resources.
+    pub members: Vec<(AnyResourceType, Vec<String>)>,
+    /// Each member's index in `members`.
+    by_type: HashMap<AnyResourceType, usize>,
+}
+
+impl Compartment {
+    /// The codes of the search parameters that place a resource of `member`
+    /// in this compartment. `None` if the definition does not list the type.
+    #[inline]
+    #[must_use]
+    pub fn parameters(&self, member: AnyResourceType) -> Option<&[String]> {
+        self.by_type
+            .get(&member)
+            .map(|&index| self.members[index].1.as_slice())
+    }
+}
+
+static COMPARTMENTS: PerRelease<Vec<Compartment>> = PerRelease::new();
+
+/// The compartments of `release`, read once from its `CompartmentDefinition`s.
+#[must_use]
+pub fn compartments(release: FHIRRelease) -> &'static [Compartment] {
+    COMPARTMENTS.get_or_init(release, || {
+        resources(release)
+            .iter()
+            .filter_map(Resource::as_compartment_definition)
+            .filter_map(|definition| {
+                let members: Vec<(AnyResourceType, Vec<String>)> = definition
+                    .members()
+                    .into_iter()
+                    .filter_map(|(member, parameters)| {
+                        Some((
+                            AnyResourceType::parse(release, member).ok()?,
+                            parameters.into_iter().map(str::to_string).collect(),
+                        ))
+                    })
+                    .collect();
+                let by_type = members
+                    .iter()
+                    .enumerate()
+                    .map(|(index, (member, _))| (*member, index))
+                    .collect();
+
+                Some(Compartment {
+                    resource_type: AnyResourceType::parse(release, definition.code()?).ok()?,
+                    members,
+                    by_type,
+                })
+            })
+            .collect()
+    })
+}
+
+/// The compartment of `resource_type` (`Patient`, `Encounter`, ...) in
+/// `release`.
+#[must_use]
+pub fn compartment(
+    release: FHIRRelease,
+    resource_type: AnyResourceType,
+) -> Option<&'static Compartment> {
+    compartments(release)
+        .iter()
+        .find(|compartment| compartment.resource_type == resource_type)
+}
+
 /// Haste Health's own definitions, which belong to no FHIR release.
 #[derive(Embed)]
 #[folder = "../../../artifacts/haste"]
