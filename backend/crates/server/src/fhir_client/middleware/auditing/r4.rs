@@ -41,7 +41,7 @@ fn reference(reference: String) -> Box<Reference> {
 }
 
 /// The AuditEvent recording `audit`, which ended as `outcome`.
-pub(super) fn audit_event(audit: Audit, outcome: &Outcome) -> Resource {
+pub(super) fn audit_event(audit: Audit, outcome: Outcome) -> Resource {
     let resource_reference = match (&audit.resource_type, &audit.resource_id) {
         (Some(resource_type), Some(id)) => Some(format!("{resource_type}/{id}")),
         (Some(resource_type), None) => Some(resource_type.clone()),
@@ -54,8 +54,8 @@ pub(super) fn audit_event(audit: Audit, outcome: &Outcome) -> Resource {
         .map(|(name, value)| detail(name, value))
         .chain([
             detail("success", outcome.success.to_string()),
-            detail("response_type", outcome.response_type.clone()),
-            detail("failure_response_type", outcome.failure_type.clone()),
+            detail("response_type", outcome.response_type),
+            detail("failure_response_type", outcome.failure_type),
         ])
         .collect();
 
@@ -77,7 +77,7 @@ pub(super) fn audit_event(audit: Audit, outcome: &Outcome) -> Resource {
         } else {
             AuditEventOutcome::v8()
         }),
-        outcomeDesc: Some(Box::new(FHIRString::from(outcome.description.clone()))),
+        outcomeDesc: Some(Box::new(FHIRString::from(outcome.description))),
         agent: vec![AuditEventAgent {
             who: Some(reference(audit.agent)),
             altId: Some(Box::new(FHIRString::from(audit.agent_id))),
@@ -87,8 +87,11 @@ pub(super) fn audit_event(audit: Audit, outcome: &Outcome) -> Resource {
         source: AuditEventSource {
             site: Some(Box::new(FHIRString::from(audit.site))),
             observer: Box::new(Reference {
+                reference: Some(Box::new(FHIRString::from(
+                    "Device/haste-server".to_string(),
+                ))),
                 display: Some(Box::new(FHIRString::from("haste-server".to_string()))),
-                ..*reference("Device/haste-server".to_string())
+                ..Default::default()
             }),
             ..Default::default()
         },
@@ -125,7 +128,7 @@ mod tests {
         }
     }
 
-    fn event(outcome: &Outcome) -> AuditEvent {
+    fn event(outcome: Outcome) -> AuditEvent {
         match audit_event(audit(), outcome) {
             Resource::R4(r4::Resource::AuditEvent(event)) => event,
             other => panic!("not an AuditEvent: {other:?}"),
@@ -134,7 +137,7 @@ mod tests {
 
     #[test]
     fn the_request_and_its_outcome_are_recorded() {
-        let failed = event(&Outcome {
+        let failed = event(Outcome {
             success: false,
             response_type: "failure".to_string(),
             failure_type: "forbidden".to_string(),
@@ -172,7 +175,7 @@ mod tests {
             ]
         );
 
-        let succeeded = event(&Outcome {
+        let succeeded = event(Outcome {
             success: true,
             response_type: "read".to_string(),
             failure_type: "none".to_string(),

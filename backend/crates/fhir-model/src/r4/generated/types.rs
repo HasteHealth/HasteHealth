@@ -2320,60 +2320,6 @@ impl crate::ParameterValue for Dosage {
     }
 }
 impl ExtensionValue {
-    #[doc = r" The value `json` holds, read as this release's own type named"]
-    #[doc = r" `type_name`. `None` if the release defines no type of its own"]
-    #[doc = r" by that name. The caller enters the release."]
-    #[doc = r""]
-    #[doc = r" # Errors"]
-    #[doc = r""]
-    #[doc = r" Why `json` is not a value of the type."]
-    #[allow(clippy::too_many_lines)]
-    #[must_use]
-    pub fn parse(type_name: &str, json: &str) -> Option<Result<Self, serde_json::Error>> {
-        match type_name {
-            "Annotation" => Some(
-                serde_json::from_str::<Annotation>(json)
-                    .map(|value| ExtensionValue::Annotation(Box::new(value))),
-            ),
-            "Attachment" => Some(
-                serde_json::from_str::<Attachment>(json)
-                    .map(|value| ExtensionValue::Attachment(Box::new(value))),
-            ),
-            "SampledData" => Some(
-                serde_json::from_str::<SampledData>(json)
-                    .map(|value| ExtensionValue::SampledData(Box::new(value))),
-            ),
-            "Signature" => Some(
-                serde_json::from_str::<Signature>(json)
-                    .map(|value| ExtensionValue::Signature(Box::new(value))),
-            ),
-            "DataRequirement" => Some(
-                serde_json::from_str::<DataRequirement>(json)
-                    .map(|value| ExtensionValue::DataRequirement(Box::new(value))),
-            ),
-            "Expression" => Some(
-                serde_json::from_str::<Expression>(json)
-                    .map(|value| ExtensionValue::Expression(Box::new(value))),
-            ),
-            "ParameterDefinition" => Some(
-                serde_json::from_str::<ParameterDefinition>(json)
-                    .map(|value| ExtensionValue::ParameterDefinition(Box::new(value))),
-            ),
-            "RelatedArtifact" => Some(
-                serde_json::from_str::<RelatedArtifact>(json)
-                    .map(|value| ExtensionValue::RelatedArtifact(Box::new(value))),
-            ),
-            "TriggerDefinition" => Some(
-                serde_json::from_str::<TriggerDefinition>(json)
-                    .map(|value| ExtensionValue::TriggerDefinition(Box::new(value))),
-            ),
-            "Dosage" => Some(
-                serde_json::from_str::<Dosage>(json)
-                    .map(|value| ExtensionValue::Dosage(Box::new(value))),
-            ),
-            _ => None,
-        }
-    }
     #[doc = r" Copies this value into `slot`, a value of its type reached by"]
     #[doc = r" reflection. Whether `slot` is of its type."]
     #[allow(clippy::too_many_lines)]

@@ -114,7 +114,7 @@ fn is_for(release: FHIRRelease, manifest: &Manifest) -> bool {
 
 /// The id of the `ImplementationGuide` recording package `name`: the name,
 /// limited to the characters and length an id allows.
-pub(super) fn record_id(name: &str) -> String {
+fn record_id(name: &str) -> String {
     name.chars()
         .map(|c| {
             if c.is_ascii_alphanumeric() || matches!(c, '-' | '.') {
@@ -127,14 +127,14 @@ pub(super) fn record_id(name: &str) -> String {
         .collect()
 }
 
-pub(super) fn fhir_string(value: impl Into<String>) -> Box<FHIRString> {
+fn fhir_string(value: impl Into<String>) -> Box<FHIRString> {
     Box::new(FHIRString {
         value: Some(value.into()),
         ..Default::default()
     })
 }
 
-pub(super) fn package_coding(manifest: &Manifest) -> Coding {
+fn package_coding(manifest: &Manifest) -> Coding {
     Coding {
         system: Some(Box::new(FHIRUri {
             value: Some(PACKAGE_TAG_SYSTEM.to_string()),
