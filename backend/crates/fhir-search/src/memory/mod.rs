@@ -144,6 +144,26 @@ pub fn system_parameters(release: FHIRRelease) -> &'static Arc<SearchParametersI
     })
 }
 
+static SYSTEM_PARAMETERS_BY_CODE: PerRelease<Vec<&'static SearchParameterView>> = PerRelease::new();
+
+/// The parameters every project of `release` has, ordered by code and then
+/// url: what a capability statement or an API description lists. They are
+/// the ones searches use, read from [`system_parameters`], sorted once.
+#[must_use]
+pub fn system_parameters_by_code(release: FHIRRelease) -> &'static [&'static SearchParameterView] {
+    SYSTEM_PARAMETERS_BY_CODE.get_or_init(release, || {
+        let index: &'static SearchParametersIndex = system_parameters(release);
+        let mut parameters: Vec<&'static SearchParameterView> = index
+            .by_url
+            .values()
+            .map(|parameter| &*parameter.search_parameter)
+            .collect();
+        parameters
+            .sort_by(|a, b| (&a.code.value, &a.url.value).cmp(&(&b.code.value, &b.url.value)));
+        parameters
+    })
+}
+
 /// Creates an index of search parameters for the specified parameter level.
 ///
 /// # Panics

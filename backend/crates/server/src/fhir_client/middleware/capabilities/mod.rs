@@ -8,7 +8,7 @@ use crate::{
         middleware::{Backend, Handler, Output},
         utilities::no_model,
     },
-    load_artifacts::{get_all_operation_definitions, get_all_sds, get_all_sps, search_all},
+    load_artifacts::{get_all_operation_definitions, get_all_sds, search_all},
 };
 use haste_fhir_client::{
     FHIRClient,
@@ -20,7 +20,7 @@ use haste_fhir_model::{
     views::{OperationDefinitionView, SearchParameterView},
 };
 use haste_fhir_operation_error::OperationOutcomeError;
-use haste_fhir_search::SearchEngine;
+use haste_fhir_search::{SearchEngine, memory::system_parameters_by_code};
 use haste_jwt::{ProjectId, TenantId};
 use haste_repository::Repository;
 use moka::future::Cache;
@@ -142,7 +142,7 @@ async fn generate_capabilities<
     }
 
     // A project's copy of a system parameter is listed once.
-    let system_sps = get_all_sps(release);
+    let system_sps = system_parameters_by_code(release);
     let known: HashSet<&str> = system_sps
         .iter()
         .filter_map(|sp| sp.url.value.as_deref())
@@ -157,7 +157,11 @@ async fn generate_capabilities<
                 .is_some_and(|url| known.contains(url))
         })
         .collect::<Vec<_>>();
-    let sps = system_sps.iter().chain(&project_sps).collect::<Vec<_>>();
+    let sps = system_sps
+        .iter()
+        .copied()
+        .chain(&project_sps)
+        .collect::<Vec<_>>();
 
     let resources = get_all_sds(release, &[StructureDefinitionKind::resource()])
         .into_iter()
@@ -262,7 +266,7 @@ mod tests {
         assert!(!types.contains(&"DomainResource"));
         assert!(types.is_sorted());
 
-        assert!(get_all_sps(release).iter().any(|sp| {
+        assert!(system_parameters_by_code(release).iter().any(|sp| {
             sp.code.value.as_deref() == Some("birthdate") && sp.base.contains(&"Patient")
         }));
     }
@@ -274,8 +278,9 @@ mod tests {
                 type_: "Patient",
                 profile: Some("http://hl7.org/fhir/StructureDefinition/Patient"),
                 supported_profiles: None,
-                search_parameters: get_all_sps(FHIRRelease::R4)
+                search_parameters: system_parameters_by_code(FHIRRelease::R4)
                     .iter()
+                    .copied()
                     .filter(|sp| sp.code.value.as_deref() == Some("birthdate"))
                     .take(1)
                     .collect(),
