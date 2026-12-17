@@ -21,8 +21,8 @@ use haste_fhir_client::{
 use haste_fhir_model::{AnyResourceType, FHIRRelease, Resource, terminology::IssueType};
 use haste_fhir_model::{
     Bundle, BundleEntry, BundleEntryResponse,
-    r4::generated::types::{FHIRString, FHIRUri, Reference},
     terminology::BundleType,
+    types::{FHIRString, FHIRUri, Reference},
 };
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_search::{SearchEngine, SearchOptions};
@@ -717,8 +717,9 @@ pub async fn process_transaction_bundle<Client: Backend>(
 mod tests {
     use super::*;
     use haste_fhir_model::r4::generated::resources as r4;
-    use haste_fhir_model::r4::generated::{
-        resources::{Patient, PatientContact},
+    use haste_fhir_model::{
+        r4::generated::resources::Patient,
+        shared::generated::resources::PatientContact,
         types::{Extension, ExtensionValueTypeChoice, FHIRString},
     };
 

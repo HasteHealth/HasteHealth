@@ -1,4 +1,4 @@
-use haste_fhir_model::r4::generated::types::{
+use haste_fhir_model::types::{
     FHIRBoolean, FHIRDecimal, FHIRInteger, FHIRPositiveInt, FHIRUnsignedInt,
 };
 use haste_reflect::MetaValue;
@@ -27,19 +27,19 @@ fn downcast_string(value: &dyn MetaValue) -> Option<String> {
 
         "date" => value
             .as_any()
-            .downcast_ref::<haste_fhir_model::r4::generated::types::FHIRDate>()
+            .downcast_ref::<haste_fhir_model::types::FHIRDate>()
             .and_then(|dt| dt.value.as_ref())
             .map(std::string::ToString::to_string),
 
         "dateTime" => value
             .as_any()
-            .downcast_ref::<haste_fhir_model::r4::generated::types::FHIRDateTime>()
+            .downcast_ref::<haste_fhir_model::types::FHIRDateTime>()
             .and_then(|dt| dt.value.as_ref())
             .map(std::string::ToString::to_string),
 
         "instant" => value
             .as_any()
-            .downcast_ref::<haste_fhir_model::r4::generated::types::FHIRInstant>()
+            .downcast_ref::<haste_fhir_model::types::FHIRInstant>()
             .and_then(|dt| dt.value.as_ref())
             .map(std::string::ToString::to_string),
 

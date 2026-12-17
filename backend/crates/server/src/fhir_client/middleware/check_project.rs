@@ -139,7 +139,7 @@ mod tests {
     use haste_fhir_client::request::{FHIRCreateRequest, FHIRReadRequest, FHIRVersionReadRequest};
     use haste_fhir_model::Resource;
     use haste_fhir_model::r4::generated::resources as r4;
-    use haste_fhir_model::r4::generated::resources::User;
+    use haste_fhir_model::shared::generated::resources::User;
     use haste_jwt::VersionId;
 
     fn tenant_auth() -> MoveReadsToProject {

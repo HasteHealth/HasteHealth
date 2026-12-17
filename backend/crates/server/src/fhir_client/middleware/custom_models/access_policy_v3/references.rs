@@ -5,14 +5,12 @@
 
 use haste_fhir_model::{FHIRRelease, terminology::IssueType};
 use haste_fhir_model::{
-    r4::generated::{
-        resources::{
-            AccessPolicyV3, AccessPolicyV3Attribute, AccessPolicyV3AttributeOperation,
-            AccessPolicyV3Manifest, AccessPolicyV3ManifestAttribute, AccessPolicyV3Rule,
-        },
-        types::{FHIRId, FHIRString},
+    shared::generated::resources::{
+        AccessPolicyV3, AccessPolicyV3Attribute, AccessPolicyV3AttributeOperation,
+        AccessPolicyV3Manifest, AccessPolicyV3ManifestAttribute, AccessPolicyV3Rule,
     },
     terminology::Accesspolicyv3attributescope,
+    types::{FHIRId, FHIRString},
 };
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhirpath::{ExternalConstant, external_constants, fhir_environment_variable};
@@ -581,16 +579,14 @@ fn manifest_entry(rule: &str, attributes: &[Attribute<'_>]) -> AccessPolicyV3Man
 mod tests {
     use super::*;
     use haste_fhir_model::{
-        r4::generated::{
-            resources::{
-                AccessPolicyV3Attribute, AccessPolicyV3AttributeOperation, AccessPolicyV3RuleData,
-            },
-            types::FHIRCode,
+        shared::generated::resources::{
+            AccessPolicyV3Attribute, AccessPolicyV3AttributeOperation, AccessPolicyV3RuleData,
         },
         terminology::{
             AccessPolicyAttributeOperationTypes, Accesspolicyv3combining, Accesspolicyv3rulekind,
             Accesspolicyv3ruletype,
         },
+        types::FHIRCode,
     };
 
     fn string(value: &str) -> Box<FHIRString> {
@@ -813,7 +809,7 @@ mod tests {
         attributes: Vec<AccessPolicyV3Attribute>,
         condition: &str,
     ) -> AccessPolicyV3 {
-        use haste_fhir_model::r4::generated::resources::{
+        use haste_fhir_model::shared::generated::resources::{
             AccessPolicyV3RuleCondition, AccessPolicyV3RuleTarget,
         };
         AccessPolicyV3 {

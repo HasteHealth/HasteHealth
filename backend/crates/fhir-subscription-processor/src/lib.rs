@@ -304,8 +304,8 @@ impl traits::SubscriptionFilter for MemorySubscriptionFilter {
 #[cfg(test)]
 mod tests {
     use haste_fhir_model::r4::generated::resources as r4;
-    use haste_fhir_model::r4::generated::{
-        resources::Patient,
+    use haste_fhir_model::{
+        r4::generated::resources::Patient,
         types::{FHIRString, HumanName},
     };
     use haste_fhir_search::memory::SystemParameters;

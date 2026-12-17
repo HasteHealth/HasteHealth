@@ -3,7 +3,7 @@ use crate::request::{
     SearchResponse,
 };
 use axum::response::IntoResponse;
-use haste_fhir_model::r4::generated::types::{FHIRId, FHIRInstant};
+use haste_fhir_model::types::{FHIRId, FHIRInstant};
 use haste_fhir_model::{Resource, terminology::IssueType};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_reflect::MetaValue;

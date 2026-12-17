@@ -36,6 +36,10 @@ jobs:
       - name: Check R4's ResourceType stays in the model
         run: bash .github/scripts/r4_resource_type.sh
 
+      # What only R4 has is in a module named r4, reached by the release.
+      - name: Check R4's own code stays in r4 modules
+        run: bash .github/scripts/r4_modules.sh
+
       - name: Run rustfmt
         working-directory: ./backend
         run: cargo fmt --all -- --check --verbose

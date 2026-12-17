@@ -1,6 +1,6 @@
 use crate::mcp::schemas::types::RequestId;
 use axum::{http::StatusCode, response::IntoResponse};
-use haste_fhir_model::r4::generated::resources::OperationOutcomeIssue;
+use haste_fhir_model::shared::generated::resources::OperationOutcomeIssue;
 use haste_fhir_operation_error::{OperationOutcomeError, Outcome};
 
 /// JSON-RPC 2.0 error codes (<https://www.jsonrpc.org/specification#error_object>).

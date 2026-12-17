@@ -7,16 +7,14 @@ use haste_fhir_client::FHIRClient;
 use haste_fhir_model::terminology::IssueType;
 use haste_fhir_model::{
     Bundle, BundleEntry,
-    r4::generated::{
-        resources::{
-            AccessPolicyV2, AccessPolicyV2Assignment, BundleEntryRequest, ClientApplication,
-        },
-        types::{FHIRString, FHIRUri, Reference},
+    shared::generated::resources::{
+        AccessPolicyV2, AccessPolicyV2Assignment, BundleEntryRequest, ClientApplication,
     },
     terminology::{
         AccessPolicyv2Engine, BundleType, ClientapplicationGrantType,
         ClientapplicationResponseTypes, HttpVerb, UserRole,
     },
+    types::{FHIRString, FHIRUri, Reference},
 };
 use haste_fhir_model::{FHIRRelease, Resource, VersionAgnosticResource};
 use haste_fhir_operation_error::OperationOutcomeError;
@@ -310,14 +308,12 @@ pub(crate) async fn run(command: &AdminCommands) -> Result<(), OperationOutcomeE
                             .clone()
                             .unwrap_or(UserSubscriptionChoice::Free),
                     ),
-                    haste_fhir_model::r4::generated::resources::User {
+                    haste_fhir_model::shared::generated::resources::User {
                         role: UserRole::owner(),
-                        email: Some(Box::new(
-                            haste_fhir_model::r4::generated::types::FHIRString {
-                                value: Some(owner_email.clone()),
-                                ..Default::default()
-                            },
-                        )),
+                        email: Some(Box::new(haste_fhir_model::types::FHIRString {
+                            value: Some(owner_email.clone()),
+                            ..Default::default()
+                        })),
                         ..Default::default()
                     },
                     Some(owner_password),
@@ -353,14 +349,12 @@ pub(crate) async fn run(command: &AdminCommands) -> Result<(), OperationOutcomeE
                 create_user(
                     &services,
                     &tenant,
-                    haste_fhir_model::r4::generated::resources::User {
+                    haste_fhir_model::shared::generated::resources::User {
                         role: UserRole::admin(),
-                        email: Some(Box::new(
-                            haste_fhir_model::r4::generated::types::FHIRString {
-                                value: Some(email.clone()),
-                                ..Default::default()
-                            },
-                        )),
+                        email: Some(Box::new(haste_fhir_model::types::FHIRString {
+                            value: Some(email.clone()),
+                            ..Default::default()
+                        })),
                         ..Default::default()
                     },
                     Some(password),

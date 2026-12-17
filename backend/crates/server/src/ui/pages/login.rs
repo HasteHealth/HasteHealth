@@ -5,14 +5,14 @@ use crate::{
         styles::{BUTTON, BUTTON_SECONDARY, CARD, CARD_BODY, HEADING, INPUT, LABEL, LINK},
     },
 };
-use haste_fhir_model::r4::generated::resources::{ClientApplication, IdentityProvider};
+use haste_fhir_model::shared::generated::resources::{ClientApplication, IdentityProvider};
 use haste_jwt::ProjectId;
 use maud::{Markup, html};
 use std::borrow::Cow;
 
 pub fn login_form_html(
     context: &TenantContext,
-    project: &haste_fhir_model::r4::generated::resources::Project,
+    project: &haste_fhir_model::shared::generated::resources::Project,
     csrf_token: &str,
     identity_providers: Option<&Vec<IdentityProvider>>,
     client_app: &ClientApplication,

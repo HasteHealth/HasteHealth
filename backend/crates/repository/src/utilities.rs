@@ -1,10 +1,10 @@
 use std::sync::LazyLock;
 
-use haste_fhir_model::r4::{
-    datetime::Instant,
-    generated::types::{Extension, ExtensionValueTypeChoice, FHIRId, Meta},
-};
 use haste_fhir_model::{Resource, terminology::IssueType};
+use haste_fhir_model::{
+    datetime::Instant,
+    types::{Extension, ExtensionValueTypeChoice, FHIRId, Meta},
+};
 use haste_fhir_operation_error::{OperationOutcomeError, derive::OperationOutcomeError};
 use haste_jwt::{AuthorId, AuthorKind, hostname_id_problem};
 use haste_reflect::MetaValue;

@@ -409,10 +409,12 @@ mod tests {
     use haste_fhir_model::r4::generated::resources as r4;
     use haste_fhir_model::{
         r4::generated::resources::{
-            CodeSystem, CodeSystemConcept, CodeSystemConceptDesignation, CodeSystemConceptProperty,
-            CodeSystemConceptPropertyValueTypeChoice, ValueSet, ValueSetCompose,
+            CodeSystem, CodeSystemConcept, CodeSystemConceptDesignation, ValueSet, ValueSetCompose,
             ValueSetComposeInclude, ValueSetComposeIncludeConcept, ValueSetExpansion,
             ValueSetExpansionContains,
+        },
+        shared::generated::resources::{
+            CodeSystemConceptProperty, CodeSystemConceptPropertyValueTypeChoice,
         },
         terminology::BoundCode,
         types::FHIRCanonical,

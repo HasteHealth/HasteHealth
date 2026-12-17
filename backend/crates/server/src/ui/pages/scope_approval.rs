@@ -8,7 +8,7 @@ use crate::{
         styles::{BUTTON, BUTTON_SECONDARY, CARD, CARD_BODY, TEXT},
     },
 };
-use haste_fhir_model::r4::generated::resources::ClientApplication;
+use haste_fhir_model::shared::generated::resources::ClientApplication;
 use haste_jwt::{ProjectId, TenantId};
 use maud::{Markup, html};
 use std::borrow::Cow;
@@ -21,7 +21,7 @@ const CHECKBOX: &str =
 /// [`is_fixed_scope`] names stay checked.
 pub fn scope_approval_html(
     tenant: &TenantId,
-    project: &haste_fhir_model::r4::generated::resources::Project,
+    project: &haste_fhir_model::shared::generated::resources::Project,
     client_application: &ClientApplication,
     authorization_info: &ScopeForm,
     branding: Option<&TenantName>,

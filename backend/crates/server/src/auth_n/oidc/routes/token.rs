@@ -1445,12 +1445,10 @@ mod tests {
     #[test]
     fn a_grant_needs_its_approved_scopes_to_be_the_clients_still() {
         let client = |scope: &str| ClientApplication {
-            scope: Some(Box::new(
-                haste_fhir_model::r4::generated::types::FHIRString {
-                    value: Some(scope.to_string()),
-                    ..Default::default()
-                },
-            )),
+            scope: Some(Box::new(haste_fhir_model::types::FHIRString {
+                value: Some(scope.to_string()),
+                ..Default::default()
+            })),
             ..Default::default()
         };
         let approved = Scopes::try_from("openid offline_access user/*.*").unwrap();

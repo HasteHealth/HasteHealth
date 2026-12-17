@@ -1,9 +1,9 @@
 use crate::fhir_client::middleware::{Backend, operations::ServerOperationContext};
 use haste_fhir_client::request::InvocationRequest;
 use haste_fhir_generated_ops::shared::HasteHealthListScopes;
-use haste_fhir_model::r4::{
+use haste_fhir_model::{
     datetime::parse_datetime,
-    generated::types::{FHIRDateTime, FHIRId, FHIRString},
+    types::{FHIRDateTime, FHIRId, FHIRString},
 };
 use haste_fhir_ops::OperationExecutor;
 use haste_jwt::{ProjectId, TenantId};

@@ -3,15 +3,13 @@
 use super::{Audit, Outcome};
 use haste_fhir_model::{
     Resource,
-    r4::{
-        datetime::Instant,
-        generated::{
-            resources::{
-                self as r4, AuditEvent, AuditEventAgent, AuditEventEntity, AuditEventEntityDetail,
-                AuditEventEntityDetailValueTypeChoice, AuditEventSource,
-            },
-            terminology::AuditEventOutcome,
+    datetime::Instant,
+    r4::generated::{
+        resources::{
+            self as r4, AuditEvent, AuditEventAgent, AuditEventEntity, AuditEventEntityDetail,
+            AuditEventEntityDetailValueTypeChoice, AuditEventSource,
         },
+        terminology::AuditEventOutcome,
     },
     types::{Coding, FHIRBoolean, FHIRInstant, FHIRString, FHIRUri, Reference},
 };

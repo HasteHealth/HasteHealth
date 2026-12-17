@@ -1,4 +1,4 @@
-use haste_fhir_model::r4::sqlx::FHIRJson;
+use haste_fhir_model::sqlx::FHIRJson;
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_jwt::{ProjectId, ResourceId, TenantId};
 use sqlx::{PgConnection, Row, postgres::PgRow};

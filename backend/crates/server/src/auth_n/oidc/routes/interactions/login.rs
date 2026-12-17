@@ -22,9 +22,8 @@ use axum::{
 use axum_extra::{extract::Cached, routing::TypedPath};
 use haste_fhir_client::FHIRClient;
 use haste_fhir_model::{
-    Bundle, BundleEntry,
-    r4::generated::{resources::BundleEntryRequest, types::FHIRUri},
-    terminology::HttpVerb,
+    Bundle, BundleEntry, shared::generated::resources::BundleEntryRequest, terminology::HttpVerb,
+    types::FHIRUri,
 };
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_search::SearchEngine;

@@ -690,7 +690,7 @@ pub fn evaluate_policy_op<B: Backend>() -> OperationExecutor<
 #[cfg(test)]
 mod tests {
     use super::*;
-    use haste_fhir_model::{r4::generated::types::FHIRUri, terminology::BoundCode};
+    use haste_fhir_model::{terminology::BoundCode, types::FHIRUri};
     use haste_reflect::MetaValue;
 
     fn request(method: BoundCode<HttpVerb>, url: &str) -> BundleEntryRequest {
