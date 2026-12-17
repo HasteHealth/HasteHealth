@@ -12,6 +12,12 @@ use crate::shared::generated::{
 /// constant elements are the same in every release; what differs is the
 /// resource type it names, and what it may contain.
 ///
+/// `ViewDefinition` is not a shared resource, so each release has its own
+/// struct: SQL on FHIR's definition, kept as published, has `contained` (the
+/// release's resources) and `resource` (a required binding to the release's
+/// resource types). Dropping both would make it shared and this trait
+/// unneeded, at the cost of conformance.
+///
 /// Each release's `ViewDefinition` is one, and
 /// [`Resource::as_view_definition`] answers with it.
 pub trait ViewDefinitionView: Send + Sync {
