@@ -105,6 +105,12 @@ haste-health api search-type Observation "_include=Observation:subject&_include:
 haste-health api search-type Patient "_elements=name,birthDate"
 ```
 
+## StructureDefinition, ValueSet, CodeSystem and SearchParameter
+
+A search of these types finds the project's own and the definitions its FHIR release ships (HL7's and Haste Health's), which the server holds in memory. The project's matches come first, so a project's copy of a canonical URL is found before the release's; with `_sort` the two are merged in order, and the release's compare strings by their bytes.
+
+Such a search supports less than one of other types. The `:above`, `:below` and `:text` modifiers, chained parameters, `_include` and `_revinclude` refuse the whole search (`not-supported`) rather than search only the project's definitions, and a sorted search reaches at most 10,000 matches deep.
+
 ## Error Handling
 
 If there are any issues with the request (e.g., invalid search parameters), the server will respond with an appropriate error status code and include an `OperationOutcome` resource in the response body.

@@ -70,7 +70,6 @@ jobs:
         run: |
           ./target/debug/haste-health admin migrate search
           ./target/debug/haste-health admin migrate repo
-          ./target/debug/haste-health admin migrate artifacts
         working-directory: ./backend
 
       - name: Start server and worker
@@ -86,10 +85,9 @@ jobs:
           ./target/debug/haste-health profile create testing --auth-mode client-credentials --fhir-url http://localhost:3000/w/my-health/system/api/v1/fhir/r4 --discovery-uri http://localhost:3000/.well-known/openid-configuration/w/my-health/system --client-id testing --client-secret testing
         working-directory: ./backend
 
-      # The artifacts load in the background and terminology and profile
-      # validation find them through search, so let indexing catch up before
-      # the first authenticated call.
-      - name: Wait for artifacts to be indexed
+      # A token lists the client's access policies found through search, so
+      # index before the first authenticated call.
+      - name: Wait for indexing
         run: bash .github/scripts/wait_for_indexing.sh 600
 
       - name: Wait for server

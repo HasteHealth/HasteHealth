@@ -56,7 +56,7 @@ use middleware::{
     operations::Operations,
     patch_as_update::PatchAsUpdate,
     rate_limit::RateLimit,
-    set_artifact_tenant::SetArtifactTenant,
+    release_definitions::ReleaseDefinitions,
     storage::Storage,
     tenant_tier_limits::TenantTierLimits,
     transaction::Transaction,
@@ -389,8 +389,9 @@ impl Lane {
         }
     }
 
-    /// Whether this lane serves `request`. Artifacts are read from the system
-    /// tenant beside the project's, which only these interactions do.
+    /// Whether this lane serves `request`. Artifacts are read from the
+    /// release's definitions beside the project's, which only these
+    /// interactions do.
     fn allows(self, request: &FHIRRequest) -> bool {
         match self {
             Lane::Artifact => matches!(
@@ -549,7 +550,6 @@ pub struct ServerClientConfig<
     pub audit_repo: Option<Arc<Repo>>,
     pub search: Arc<Search>,
     pub terminology: Arc<Terminology>,
-    pub mutate_artifacts: bool,
     pub config: Arc<ServerConfig>,
     pub deno_pool: Arc<DenoPool>,
     /// Document storage for large `Binary.data`; `None` when it is off.
@@ -578,18 +578,12 @@ impl<
             audit_repo: None,
             search,
             terminology,
-            mutate_artifacts: false,
             config,
             deno_pool,
             binary_storage: None,
             policy_cache,
             compiled_policies,
         }
-    }
-
-    pub fn with_mutate_artifacts(mut self, mutate_artifacts: bool) -> Self {
-        self.mutate_artifacts = mutate_artifacts;
-        self
     }
 
     pub fn with_audit_repo(mut self, audit_repo: Option<Arc<Repo>>) -> Self {
@@ -625,7 +619,7 @@ impl<
             artifact: Pipeline::new(
                 vec![
                     Box::new(CanonicalCacheInvalidation),
-                    Box::new(SetArtifactTenant),
+                    Box::new(ReleaseDefinitions),
                 ],
                 Storage,
             ),

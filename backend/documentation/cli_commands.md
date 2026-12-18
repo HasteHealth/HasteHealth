@@ -80,8 +80,6 @@ This document contains the help content for the `haste-health` command-line prog
 * [`haste-health admin client`↴](#haste-health-admin-client)
 * [`haste-health admin client create`↴](#haste-health-admin-client-create)
 * [`haste-health admin migrate`↴](#haste-health-admin-migrate)
-* [`haste-health admin migrate artifacts`↴](#haste-health-admin-migrate-artifacts)
-* [`haste-health admin migrate reset-artifacts`↴](#haste-health-admin-migrate-reset-artifacts)
 * [`haste-health admin migrate repo`↴](#haste-health-admin-migrate-repo)
 * [`haste-health admin migrate search`↴](#haste-health-admin-migrate-search)
 * [`haste-health admin migrate all`↴](#haste-health-admin-migrate-all)
@@ -769,7 +767,7 @@ Server-side administrative operations (tenants, users, clients, migrations)
 * `tenant` — Manage tenants
 * `user` — Manage users
 * `client` — Manage OIDC ClientApplication resources
-* `migrate` — Run database/search/artifact migrations
+* `migrate` — Run repository and search migrations
 * `document-storage` — Maintain the document storage that holds large Binary content
 
 
@@ -886,33 +884,15 @@ Create a ClientApplication and, for client-credentials clients, an AccessPolicyV
 
 ## `haste-health admin migrate`
 
-Run database/search/artifact migrations
+Run repository and search migrations
 
 **Usage:** `haste-health admin migrate <COMMAND>`
 
 ###### **Subcommands:**
 
-* `artifacts` — Load the built-in FHIR artifacts (StructureDefinitions, ValueSets, etc)
-* `reset-artifacts` — Reload the built-in FHIR artifacts from scratch, discarding local edits to them
 * `repo` — Run pending repository (Postgres) migrations, including the document storage table
 * `search` — Run pending search index (Postgres or Elasticsearch) migrations
-* `all` — Run all of the above: repo, then search, then artifacts
-
-
-
-## `haste-health admin migrate artifacts`
-
-Load the built-in FHIR artifacts (StructureDefinitions, ValueSets, etc)
-
-**Usage:** `haste-health admin migrate artifacts`
-
-
-
-## `haste-health admin migrate reset-artifacts`
-
-Reload the built-in FHIR artifacts from scratch, discarding local edits to them
-
-**Usage:** `haste-health admin migrate reset-artifacts`
+* `all` — Run all of the above: search, then repo
 
 
 
@@ -934,7 +914,7 @@ Run pending search index (Postgres or Elasticsearch) migrations
 
 ## `haste-health admin migrate all`
 
-Run all of the above: repo, then search, then artifacts
+Run all of the above: search, then repo
 
 **Usage:** `haste-health admin migrate all`
 

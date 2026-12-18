@@ -10,8 +10,8 @@ use haste_jwt::{ProjectId, TenantId};
 use sqlx::{AssertSqlSafe, Pool, Postgres, Row, postgres::PgRow};
 
 use crate::{
-    AnyOf, MAX_COUNT, ParameterLevel, ResolvedParameter, Rows, SearchEntry, SearchOptions,
-    SearchParameterResolve, SearchReturn,
+    AnyOf, MAX_COUNT, MAX_SORT_KEYS, ParameterLevel, ResolvedParameter, Rows, SearchEntry,
+    SearchOptions, SearchParameterResolve, SearchReturn,
     pg_search::{
         keys,
         schema::{
@@ -64,10 +64,6 @@ struct QueryState {
     total: Option<CountLimit>,
     sort: Vec<SortEntry>,
 }
-
-/// How many parameters one search sorts by. Each is a term of the `ORDER BY`,
-/// and one on a repeating parameter is a lookup for every matching row.
-const MAX_SORT_KEYS: usize = 4;
 
 struct SortEntry {
     /// The parameter, as `_sort` names it without its direction.

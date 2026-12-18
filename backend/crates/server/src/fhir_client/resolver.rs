@@ -149,8 +149,8 @@ impl<Client: FHIRClient<Arc<ServerCTX<Client>>, OperationOutcomeError>> Canonica
         let url = parts.next().unwrap_or_default();
         let requested_version = parts.next().filter(|version| !version.is_empty());
 
-        // The project's own resources come before the system's in the search
-        // (see `SetArtifactTenant`), so a project's copy of a canonical takes
+        // The project's own resources come before the release's in the search
+        // (see `ReleaseDefinitions`), so a project's copy of a canonical takes
         // precedence over the built-in one, as a read by id does.
         let candidates = self
             .0

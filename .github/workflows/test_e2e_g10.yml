@@ -76,10 +76,6 @@ jobs:
           ./target/debug/haste-health worker > worker.log 2>&1 &
         working-directory: ./backend
 
-      - name: Migrate artifacts
-        run: ./target/debug/haste-health admin migrate artifacts
-        working-directory: ./backend
-
       # `testing` is the admin client that runs the setups.
       - name: Set up tenant and admin client
         run: |

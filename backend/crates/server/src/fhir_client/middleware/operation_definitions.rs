@@ -12,7 +12,11 @@
 use crate::{
     fhir_client::{
         ClientState, ServerCTX,
-        middleware::{Backend, Middleware, Next, Output, storage::to_bundle_entry},
+        middleware::{
+            Backend, Middleware, Next, Output,
+            release_definitions::{requested_page, with_page},
+            storage::to_bundle_entry,
+        },
     },
     route_path::api_fhir_root_url,
 };
@@ -20,7 +24,7 @@ use haste_fhir_client::request::{
     DeleteRequest, FHIRReadResponse, FHIRRequest, FHIRResponse, FHIRSearchTypeRequest,
     SearchRequest, SearchResponse, UpdateRequest,
 };
-use haste_fhir_client::url::{Parameter, ParsedParameter, ParsedParameters};
+use haste_fhir_client::url::ParsedParameters;
 use haste_fhir_model::{
     AnyResourceType, FHIRRelease, PerRelease, Resource, terminology::IssueType,
 };
@@ -29,9 +33,7 @@ use haste_fhir_model::{
 };
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_ops::{Definition, overlaps};
-use haste_fhir_search::{
-    DEFAULT_COUNT, MAX_COUNT, SearchEngine, SearchReturn, memory::search::MemorySearch,
-};
+use haste_fhir_search::{SearchEngine, SearchReturn, memory::search::MemorySearch};
 use std::sync::Arc;
 
 /// The OperationDefinitions of the server's built-in operations, each read
@@ -55,10 +57,10 @@ impl OperationDefinitions {
 
     fn search(&self, release: FHIRRelease) -> &MemorySearch {
         self.searches.get_or_init(release, || {
-            MemorySearch::new(
+            MemorySearch::shipped(
                 self.builtins
                     .iter()
-                    .filter_map(|builtin| builtin.resource(release).cloned()),
+                    .filter_map(|builtin| builtin.resource(release)),
             )
         })
     }
@@ -127,8 +129,7 @@ fn check_definition(builtins: &Builtins, resource: &Resource) -> Result<(), Oper
 }
 
 /// Whether `error` only says the memory backend can't run the search (a
-/// chain, `_sort`, a composite), which the project search then runs or
-/// reports.
+/// chain, a composite), which the project search then runs or reports.
 fn not_supported(error: &OperationOutcomeError) -> bool {
     error
         .outcome()
@@ -140,30 +141,11 @@ fn not_supported(error: &OperationOutcomeError) -> bool {
 /// The parameters for the project's share of the page: the client's, with
 /// `_offset` and `_count` reduced by the built-in matches before and on it.
 fn rest(parameters: &ParsedParameters, builtins: u64, shown: u64) -> ParsedParameters {
-    let number = |name: &str| match parameters.get(name) {
-        Some(ParsedParameter::Result(parameter)) => parameter
-            .value
-            .first()
-            .and_then(|value| value.parse::<u64>().ok()),
-        _ => None,
-    };
-    let offset = number("_offset").unwrap_or(0);
-    let count = number("_count").map_or(DEFAULT_COUNT, |count| count.min(MAX_COUNT));
-
-    let result = |name: &str, value: u64| {
-        ParsedParameter::Result(Parameter::from((name.to_string(), vec![value.to_string()])))
-    };
-    ParsedParameters::new(
-        parameters
-            .parameters()
-            .iter()
-            .filter(|parameter| !matches!(parameter.name(), "_offset" | "_count"))
-            .cloned()
-            .chain([
-                result("_offset", offset.saturating_sub(builtins)),
-                result("_count", count.saturating_sub(shown)),
-            ])
-            .collect(),
+    let (offset, count) = requested_page(parameters);
+    with_page(
+        parameters,
+        offset.saturating_sub(builtins),
+        count.saturating_sub(shown),
     )
 }
 
