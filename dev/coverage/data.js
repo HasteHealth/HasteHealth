@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797565489407,
+  "lastUpdate": 1797617740937,
   "repoUrl": "https://github.com/HasteHealth/HasteHealth",
   "entries": {
     "Coverage": [
@@ -4020,6 +4020,36 @@ window.BENCHMARK_DATA = {
             "value": 52.7,
             "unit": "%",
             "extra": "43971 of 83394 lines"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "41898282+github-actions[bot]@users.noreply.github.com",
+            "name": "github-actions[bot]",
+            "username": "github-actions[bot]"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "b4067143f3e71ee3f931276ff623d64559540864",
+          "message": "Fix docker audit findings (#1729)\n\nCo-authored-by: github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>",
+          "timestamp": "2026-12-18T12:04:46-06:00",
+          "tree_id": "69924ef750523d77e6fd493849d3efe35d4551fd",
+          "url": "https://github.com/HasteHealth/HasteHealth/commit/b4067143f3e71ee3f931276ff623d64559540864"
+        },
+        "date": 1797617739165,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "Unit test line coverage",
+            "value": 52.7,
+            "unit": "%",
+            "extra": "43961 of 83394 lines"
           }
         ]
       }
