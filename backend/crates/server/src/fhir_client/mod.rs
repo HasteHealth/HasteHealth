@@ -705,6 +705,9 @@ impl<
 
     /// Runs `request` through the pipeline.
     fn run(&self, ctx: Arc<ServerCTX<Self>>, request: FHIRRequest) -> Output<'_> {
+        if let Err(error) = self.state.config.fhir.check_served(&ctx.fhir_version) {
+            return Box::pin(async move { Err(error) });
+        }
         if let Err(error) = check_release(ctx.fhir_version.release(), &request)
             .and_then(|()| check_body_type(&request))
         {

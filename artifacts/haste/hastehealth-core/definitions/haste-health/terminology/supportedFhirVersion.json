@@ -24,6 +24,11 @@
                         "code": "r4",
                         "display": "R4",
                         "definition": "The FHIR version 4.0.1."
+                    },
+                    {
+                        "code": "r5",
+                        "display": "R5",
+                        "definition": "The FHIR version 5.0.0."
                     }
                 ]
             }

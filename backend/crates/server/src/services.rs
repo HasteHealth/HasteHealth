@@ -215,6 +215,7 @@ async fn build_services(
     Arc<ServerState<PGConnection, SearchEngineBackend, FHIRCanonicalTerminology>>,
     OperationOutcomeError,
 > {
+    config.fhir.check_versions()?;
     let pool = Arc::new(PGConnection::pool(get_pool(config.as_ref()).await.clone()));
     let binary_storage = document_storage::connect(config.as_ref()).await?;
 

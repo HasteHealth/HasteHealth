@@ -40,6 +40,7 @@ Any field not set by either source falls back to the default documented below.
 | `fhir.delete_limit` | `HASTE_FHIR.delete_limit` | `100` — max resources removed by a single type/system-level delete. |
 | `fhir.max_conditional_references` | `HASTE_FHIR.max_conditional_references` | `100` — most distinct conditional references one transaction may resolve; a bundle above it is refused with `422` (`too-costly`). |
 | `fhir.conditional_reference_concurrency` | `HASTE_FHIR.conditional_reference_concurrency` | `12` — how many of a transaction's conditional-reference searches run at once. Keep below `search.max_connections`. |
+| `fhir.versions` | `HASTE_FHIR.versions` | `["r4"]` — the FHIR versions projects are created and served as; `["r4", "r5"]` serves R5 as well. A project of a version not listed is refused (`not-supported`). It must list `r4`, the version of every `system` project, and only versions the build has a model of: R5 needs a build with the `r5` feature (`cargo build --features r5`). Otherwise the server does not start. |
 
 #### `[repo]` — resource storage backend
 
