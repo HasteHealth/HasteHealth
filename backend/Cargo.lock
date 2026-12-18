@@ -2970,7 +2970,6 @@ dependencies = [
  "haste-fhir-model",
  "haste-fhir-operation-error",
  "haste-fhirpath",
- "haste-pointer",
  "haste-reflect",
  "json-patch",
  "regex",
