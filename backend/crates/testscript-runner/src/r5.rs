@@ -3,9 +3,16 @@
 
 use haste_fhir_model::{r5::generated::resources as r5, types::FHIRCanonical};
 
+// `testScript` is required and `TestScript.url` is not: a script without one
+// is named by id.
 crate::script::conversions!(r5, R5, |report: &crate::TestReport| Box::new(
     FHIRCanonical {
-        value: report.script_url.clone(),
+        value: Some(
+            report
+                .script_url
+                .clone()
+                .unwrap_or_else(|| report.script_by_id())
+        ),
         ..Default::default()
     }
 ));
@@ -84,5 +91,25 @@ mod tests {
                 "test": [{ "action": [{ "assert": { "result": "pass" } }] }]
             })
         );
+    }
+
+    /// R5's `TestScript.url` is optional and `TestReport.testScript` is not:
+    /// a script without a `url` is named by id, as R4's report names it.
+    #[test]
+    fn a_report_names_a_script_without_url_by_id() {
+        let report = TestReport {
+            id: Some("t".to_string()),
+            extension: Vec::new(),
+            result: ReportResultCodes::pass(),
+            release: FHIRRelease::R5,
+            script_id: Some("t".to_string()),
+            script_url: None,
+            setup: None,
+            test: None,
+            teardown: None,
+        };
+
+        let resource = serde_json::to_value(report.into_resource().unwrap()).unwrap();
+        assert_eq!(resource["testScript"], json!("TestScript/t"));
     }
 }

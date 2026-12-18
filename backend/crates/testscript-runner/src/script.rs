@@ -133,6 +133,15 @@ impl TryFrom<Resource> for TestScript {
 }
 
 impl TestReport {
+    /// The script as `TestScript/<id>`: how R4's report names it, and R5's
+    /// when the script has no `url`.
+    pub(crate) fn script_by_id(&self) -> String {
+        format!(
+            "TestScript/{}",
+            self.script_id.as_deref().unwrap_or_default()
+        )
+    }
+
     /// The report as its script's release's `TestReport`. `None` if the
     /// release has no model.
     #[must_use]

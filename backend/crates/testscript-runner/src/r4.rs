@@ -11,10 +11,7 @@ pub mod generate;
 
 crate::script::conversions!(r4, R4, |report: &crate::TestReport| Box::new(Reference {
     reference: Some(Box::new(FHIRString {
-        value: Some(format!(
-            "TestScript/{}",
-            report.script_id.as_deref().unwrap_or_default()
-        )),
+        value: Some(report.script_by_id()),
         ..Default::default()
     })),
     ..Default::default()
