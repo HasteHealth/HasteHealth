@@ -634,7 +634,11 @@ Create a profile and make it active. Prompts for anything not passed as an optio
 
 ###### **Options:**
 
-* `-r`, `--r4-url <R4_URL>` — Base URL of the FHIR R4 server
+* `-r`, `--fhir-url <FHIR_URL>` — Base URL of the FHIR server
+* `--fhir-version <FHIR_VERSION>` — FHIR version the server speaks at that URL. Defaults to r4
+
+  Possible values: `r4`, `r5`
+
 * `--auth-mode <AUTH_MODE>` — How the CLI authenticates for this profile
 
   Possible values:

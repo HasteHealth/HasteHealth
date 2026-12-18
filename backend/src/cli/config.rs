@@ -8,7 +8,7 @@
 use haste_fhir_model::FHIRRelease;
 use haste_fhir_model::terminology::IssueType;
 use haste_fhir_operation_error::OperationOutcomeError;
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize, Serializer, de::Error};
 use std::path::PathBuf;
 
 /// Scope a client-credentials profile requests when it doesn't store one.
@@ -41,18 +41,63 @@ impl CliConfiguration {
     }
 }
 
-/// The release a profile's endpoint serves: a profile holds the URL of its
-/// project's FHIR R4 API, `r4_url`. What the CLI reads and writes through a
-/// profile is of this release.
-pub(crate) const PROFILE_RELEASE: FHIRRelease = FHIRRelease::R4;
+/// The release of a profile that names none. Profiles written before they
+/// named one were all of R4 servers.
+pub(crate) const DEFAULT_FHIR_VERSION: FHIRRelease = FHIRRelease::R4;
 
 /// A named connection to a FHIR server plus how the CLI should authenticate to it.
 #[derive(Serialize, Deserialize, Debug, Clone)]
 pub(crate) struct Profile {
     pub(crate) name: String,
-    pub(crate) r4_url: String,
+    /// The FHIR API's base URL. Files written before it was named for no
+    /// version call it `r4_url`.
+    #[serde(alias = "r4_url")]
+    pub(crate) fhir_url: String,
+    /// The release the server speaks at `fhir_url`. What the CLI reads and
+    /// writes through the profile is of it.
+    #[serde(default = "default_fhir_version", with = "release_name")]
+    pub(crate) fhir_version: FHIRRelease,
     pub(crate) oidc_discovery_uri: String,
     pub(crate) auth: ProfileAuth,
+}
+
+fn default_fhir_version() -> FHIRRelease {
+    DEFAULT_FHIR_VERSION
+}
+
+/// The release named `name`, as [`FHIRRelease::name`] gives it (`r4`).
+pub(crate) fn release_named(name: &str) -> Option<FHIRRelease> {
+    FHIRRelease::ALL
+        .iter()
+        .copied()
+        .find(|release| release.name() == name)
+}
+
+/// A release in the config file, by its name (`r4`).
+mod release_name {
+    use super::{Deserialize, Deserializer, Error, FHIRRelease, Serializer, release_named};
+
+    // serde's `with` hands the field over by reference.
+    #[allow(clippy::trivially_copy_pass_by_ref)]
+    pub(super) fn serialize<S: Serializer>(
+        release: &FHIRRelease,
+        serializer: S,
+    ) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(release.name())
+    }
+
+    pub(super) fn deserialize<'de, D: Deserializer<'de>>(
+        deserializer: D,
+    ) -> Result<FHIRRelease, D::Error> {
+        let name = String::deserialize(deserializer)?;
+        release_named(&name).ok_or_else(|| {
+            let names: Vec<&str> = FHIRRelease::ALL.iter().map(|r| r.name()).collect();
+            D::Error::custom(format!(
+                "unknown FHIR version '{name}', expected one of {}",
+                names.join(", ")
+            ))
+        })
+    }
 }
 
 /// How the CLI authenticates for a given profile. Any secret values (client secret,
@@ -128,4 +173,63 @@ pub(crate) fn write_config(
             ),
         )
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A profile as files written before profiles named their version hold it.
+    const UNVERSIONED: &str = r#"
+active_profile = "local"
+
+[[profiles]]
+name = "local"
+r4_url = "http://localhost:3000/fhir/r4"
+oidc_discovery_uri = ""
+
+[profiles.auth.Public]
+"#;
+
+    fn with_version(version: &str) -> String {
+        UNVERSIONED.replace(
+            "r4_url = ",
+            &format!("fhir_version = \"{version}\"\nfhir_url = "),
+        )
+    }
+
+    #[test]
+    fn a_profile_without_a_version_is_r4_and_keeps_its_url() {
+        let config: CliConfiguration = toml::from_str(UNVERSIONED).unwrap();
+        assert_eq!(config.profiles[0].fhir_url, "http://localhost:3000/fhir/r4");
+        assert_eq!(config.profiles[0].fhir_version, FHIRRelease::R4);
+
+        // Written back, both are under their own keys.
+        let written = toml::to_string(&config).unwrap();
+        assert!(
+            written.contains("fhir_url = \"http://localhost:3000/fhir/r4\"\nfhir_version = \"r4\""),
+            "{written}"
+        );
+        assert!(!written.contains("r4_url"), "{written}");
+    }
+
+    #[test]
+    fn a_profile_keeps_the_version_it_names() {
+        for release in FHIRRelease::ALL {
+            let config: CliConfiguration = toml::from_str(&with_version(release.name())).unwrap();
+            assert_eq!(config.profiles[0].fhir_version, *release);
+
+            let written: CliConfiguration =
+                toml::from_str(&toml::to_string(&config).unwrap()).unwrap();
+            assert_eq!(written.profiles[0].fhir_version, *release);
+        }
+    }
+
+    #[test]
+    fn an_unknown_version_is_named() {
+        let error = toml::from_str::<CliConfiguration>(&with_version("r9"))
+            .unwrap_err()
+            .to_string();
+        assert!(error.contains("unknown FHIR version 'r9'"), "{error}");
+    }
 }
