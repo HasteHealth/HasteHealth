@@ -1,4 +1,6 @@
-//! Runs R4's `TestScript`s and reports with R4's `TestReport`s.
+//! Runs a [`TestScript`] of any release and reports what it found as a
+//! [`TestReport`]. The script's release reads its fixtures, its resource types
+//! and the server's responses.
 
 use base64::{Engine as _, engine::general_purpose::STANDARD as BASE64};
 use haste_fhir_client::{
@@ -15,35 +17,21 @@ use haste_fhir_client::{
         FHIRInvokeSystemRequest, FHIRInvokeTypeRequest, FHIRPatchRequest, FHIRReadRequest,
         FHIRRequest, FHIRResponse, FHIRSearchTypeRequest, FHIRTransactionRequest,
         FHIRTransactionResponse, FHIRUpdateInstanceRequest, FHIRVersionReadRequest, HistoryRequest,
-        HistoryResponse, InvocationRequest, InvokeResponse, Operation, SearchRequest,
-        SearchResponse, UpdateRequest,
+        HistoryResponse, InvocationRequest, InvokeResponse, SearchRequest, SearchResponse,
+        UpdateRequest,
     },
     url::ParsedParameters,
 };
-use haste_fhir_model::r4::generated::resources as r4;
-use haste_fhir_model::{AnyResourceType, Resource, terminology::IssueType};
 use haste_fhir_model::{
-    r4::generated::{
-        resources::{
-            TestReport, TestReportSetup, TestReportSetupAction, TestReportSetupActionAssert,
-            TestReportTest, TestReportTestAction, TestScript, TestScriptSetup,
-            TestScriptSetupAction, TestScriptSetupActionAssert, TestScriptSetupActionOperation,
-            TestScriptTeardown, TestScriptTeardownAction, TestScriptTest, TestScriptTestAction,
-        },
-        terminology::TestscriptOperationCodes,
-    },
-    shared::generated::resources::{
-        TestReportSetupActionOperation, TestReportTeardown, TestReportTeardownAction,
-        TestScriptFixture, TestScriptVariable,
-    },
+    AnyResourceType, Bundle, FHIRRelease, Parameters, Resource,
+    shared::generated::resources::{Binary, TestScriptVariable},
     terminology::{
-        AssertDirectionCodes, AssertOperatorCodes, BoundCode, BundleType, ReportActionResultCodes,
-        ReportResultCodes, ReportStatusCodes,
+        AssertDirectionCodes, AssertOperatorCodes, BoundCode, BundleType, IssueType,
+        ReportActionResultCodes, ReportResultCodes,
     },
-    types::{ExtensionValueTypeChoice, FHIRId, FHIRMarkdown, FHIRString, Reference},
+    types::{ExtensionValueTypeChoice, FHIRId},
 };
 use haste_fhir_operation_error::OperationOutcomeError;
-use haste_pointer::{Key, TypedPointer};
 use haste_reflect::MetaValue;
 use regex::Regex;
 use std::{
@@ -55,8 +43,7 @@ use std::{
 use tokio::sync::Mutex;
 
 use crate::conversion::{self, ConvertedValue};
-
-pub mod generate;
+use crate::script::{Action, ActionResult, Assert, Operation, Outcome, TestReport, TestScript};
 
 #[derive(Debug)]
 pub enum TestScriptError {
@@ -73,7 +60,7 @@ enum Response {
     OperationError(Arc<OperationOutcomeError>),
     /// The response to a request that is not a FHIR interaction (an operation
     /// with a `url` and no `type`): its body, when that is a FHIR resource.
-    Http(Option<Box<r4::Resource>>),
+    Http(Option<Box<Resource>>),
 }
 
 /// A response as fixtures, variables and assertions see it: the FHIR
@@ -87,13 +74,15 @@ struct RecordedResponse {
 
 #[derive(Debug)]
 enum Fixtures {
-    Resource(r4::Resource),
+    Resource(Resource),
     Request(FHIRRequest),
     Response(RecordedResponse),
 }
 
 // Internal structure to hold current test result and testing fixtures.
 struct TestState {
+    /// The release the `TestScript` is of.
+    release: FHIRRelease,
     fp_engine: haste_fhirpath::FPEngine,
     fixtures: HashMap<String, Fixtures>,
     latest_request: Option<FHIRRequest>,
@@ -119,8 +108,9 @@ struct IndexedWrite {
 }
 
 impl TestState {
-    fn new() -> Self {
+    fn new(release: FHIRRelease) -> Self {
         TestState {
+            release,
             fp_engine: haste_fhirpath::FPEngine::new(),
             fixtures: HashMap::new(),
             latest_request: None,
@@ -241,15 +231,12 @@ fn request_to_meta_value(request: &FHIRRequest) -> Option<&dyn MetaValue> {
 
 fn associate_request_response_variables(
     state: &mut TestState,
-    operation: &TestScriptSetupActionOperation,
+    operation: &Operation,
     request: Option<FHIRRequest>,
     response: RecordedResponse,
 ) {
     if let Some(request) = request.as_ref()
-        && let Some(request_var) = operation
-            .requestId
-            .as_ref()
-            .and_then(|id| id.value.as_ref())
+        && let Some(request_var) = operation.request_id.as_ref()
     {
         // Associate request variable in state
         state
@@ -257,11 +244,7 @@ fn associate_request_response_variables(
             .insert(request_var.clone(), Fixtures::Request(request.clone()));
     }
 
-    if let Some(response_var) = operation
-        .responseId
-        .as_ref()
-        .and_then(|id| id.value.as_ref())
-    {
+    if let Some(response_var) = operation.response_id.as_ref() {
         // Associate response variable in state
         state
             .fixtures
@@ -272,31 +255,28 @@ fn associate_request_response_variables(
     state.latest_response = Some(response);
 }
 
-/// Derive the resource type from operation or from the metavalue if not present on operation.
+/// The resource type the operation names, else the type of `target`, as a
+/// type of `release`.
 fn derive_resource_type(
-    operation: &TestScriptSetupActionOperation,
+    release: FHIRRelease,
+    operation: &Operation,
     target: Option<&dyn MetaValue>,
     path: &str,
 ) -> Result<AnyResourceType, TestScriptError> {
-    if let Some(operation_resource_type) = operation.resource.as_ref() {
-        let string_type = operation_resource_type.as_str();
-        AnyResourceType::parse_any_release(string_type.unwrap_or_default()).map_err(|_| {
-            TestScriptError::ExecutionError(format!(
-                "Unsupported resource type '{operation_resource_type:?}' for operation at '{path}'."
-            ))
-        })
-    } else if let Some(target) = target {
-        AnyResourceType::parse_any_release(target.fhir_type()).map_err(|_| {
-            TestScriptError::ExecutionError(format!(
-                "Unsupported resource type '{}' for operation at '{path}'.",
-                target.fhir_type()
-            ))
-        })
-    } else {
-        Err(TestScriptError::ExecutionError(format!(
-            "Failed to derive resource type for operation at '{path}'.",
-        )))
-    }
+    let name = match (operation.resource.as_deref(), target) {
+        (Some(name), _) => name,
+        (None, Some(target)) => target.fhir_type(),
+        (None, None) => {
+            return Err(TestScriptError::ExecutionError(format!(
+                "Failed to derive resource type for operation at '{path}'.",
+            )));
+        }
+    };
+    AnyResourceType::parse(release, name).map_err(|_| {
+        TestScriptError::ExecutionError(format!(
+            "Unsupported resource type '{name}' for operation at '{path}'."
+        ))
+    })
 }
 
 static EXPRESSION_REGEX: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\$\{([^}]*)\}").unwrap());
@@ -379,19 +359,10 @@ async fn get_variable(
 
 async fn evaluate_variable(
     state: &TestState,
-    pointer: TypedPointer<TestScript, TestScript>,
+    script: &TestScript,
     value: &str,
 ) -> Result<String, TestScriptError> {
     let mut result = value.to_string();
-    let variable_pointer =
-        pointer.descend::<Vec<TestScriptVariable>>(&Key::Field("variable".to_string()));
-    let default_variables = vec![];
-
-    let variables = if let Some(pointer) = variable_pointer.as_ref() {
-        pointer.value().unwrap_or(&default_variables)
-    } else {
-        &default_variables
-    };
 
     for reg_match in EXPRESSION_REGEX.captures_iter(value) {
         let full_match = reg_match.get(0).map_or("", |m| m.as_str());
@@ -401,7 +372,7 @@ async fn evaluate_variable(
             )));
         };
 
-        let variable = get_variable(state, variables, variable_id).await?;
+        let variable = get_variable(state, &script.variable, variable_id).await?;
         result = result.replace(full_match, variable.to_string().as_str());
     }
 
@@ -416,139 +387,90 @@ enum OperationRequest {
 
 async fn testscript_operation_to_request(
     state: &TestState,
-    pointer: &TypedPointer<TestScript, TestScriptSetupActionOperation>,
+    script: &TestScript,
+    operation: &Operation,
+    path: &str,
 ) -> Result<OperationRequest, TestScriptError> {
-    let operation = get_operation(pointer)?;
-
     // An operation with a `url` and no `type` is a plain HTTP request to that
     // (variable-evaluated) URL by its `method`: how a `TestScript` reaches what
     // is not a FHIR interaction, such as an asynchronous request's status URL.
-    if get_operation_type(operation).is_none()
-        && let Some(url) = operation.url.as_ref().and_then(|url| url.value.as_deref())
+    if operation.type_.is_none()
+        && let Some(url) = operation.url.as_deref()
     {
         // The method codes are the HTTP methods in lower case.
-        let method = operation
-            .method
-            .as_ref()
-            .and_then(BoundCode::as_str)
-            .unwrap_or("get");
+        let method = operation.method.as_deref().unwrap_or("get");
         let method = Method::from_bytes(method.to_ascii_uppercase().as_bytes()).map_err(|_| {
             TestScriptError::ExecutionError(format!(
-                "Unsupported method '{method}' for operation at '{}'.",
-                pointer.path()
+                "Unsupported method '{method}' for operation at '{path}'."
             ))
         })?;
 
         return Ok(OperationRequest::Http {
             method,
-            url: evaluate_variable(state, pointer.root(), url).await?,
+            url: evaluate_variable(state, script, url).await?,
         });
     }
 
-    testscript_operation_to_fhir_request(state, pointer)
+    testscript_operation_to_fhir_request(state, script, operation, path)
         .await
         .map(|request| OperationRequest::Interaction(Box::new(request)))
 }
 
 async fn testscript_operation_to_fhir_request(
     state: &TestState,
-    pointer: &TypedPointer<TestScript, TestScriptSetupActionOperation>,
+    script: &TestScript,
+    operation: &Operation,
+    path: &str,
 ) -> Result<FHIRRequest, TestScriptError> {
-    let operation = get_operation(pointer)?;
-    let op = get_operation_type(operation);
-
-    match op {
-        Some(op) if Some(op) == TestscriptOperationCodes::read().as_str() => {
-            read_request(state, pointer, operation)
+    // The codes of every release: the type is a Coding, and R5 dropped some of
+    // R4's (`updateCreate`, `deleteCondSingle`, `conforms`).
+    match operation.type_.as_deref() {
+        Some("read") => read_request(state, operation, path),
+        Some("vread") => version_read_request(state, operation, path),
+        Some("search") => search_request(state, script, operation, path).await,
+        Some("history") => history_request(state, script, operation, path).await,
+        Some("transaction") => transaction_request(state, operation, path),
+        Some("batch") => batch_request(state, operation, path),
+        Some("create") => create_request(state, operation, path),
+        Some("update") => update_request(state, operation, path),
+        Some("updateCreate") => conditional_update_request(state, script, operation, path).await,
+        Some("patch") => patch_request(state, operation, path),
+        Some("delete") => delete_request(state, operation, path),
+        Some("deleteCondMultiple" | "deleteCondSingle") => {
+            conditional_delete_request(state, operation, path)
         }
-
-        Some(op) if Some(op) == TestscriptOperationCodes::vread().as_str() => {
-            version_read_request(state, pointer, operation)
-        }
-
-        Some(op) if Some(op) == TestscriptOperationCodes::search().as_str() => {
-            search_request(state, pointer, operation).await
-        }
-
-        Some(op) if Some(op) == TestscriptOperationCodes::history().as_str() => {
-            history_request(state, pointer, operation).await
-        }
-
-        Some(op) if Some(op) == TestscriptOperationCodes::transaction().as_str() => {
-            transaction_request(state, pointer, operation)
-        }
-
-        Some(op) if Some(op) == TestscriptOperationCodes::batch().as_str() => {
-            batch_request(state, pointer, operation)
-        }
-
-        Some(op) if Some(op) == TestscriptOperationCodes::create().as_str() => {
-            create_request(state, pointer, operation)
-        }
-
-        Some(op) if Some(op) == TestscriptOperationCodes::update().as_str() => {
-            update_request(state, pointer, operation)
-        }
-
-        Some(op) if Some(op) == TestscriptOperationCodes::update_create().as_str() => {
-            conditional_update_request(state, pointer, operation).await
-        }
-
-        Some(op) if Some(op) == TestscriptOperationCodes::patch().as_str() => {
-            patch_request(state, pointer, operation)
-        }
-
-        Some(op) if Some(op) == TestscriptOperationCodes::delete().as_str() => {
-            delete_request(state, pointer, operation)
-        }
-
-        Some(op)
-            if Some(op) == TestscriptOperationCodes::delete_cond_multiple().as_str()
-                || Some(op) == TestscriptOperationCodes::delete_cond_single().as_str() =>
-        {
-            conditional_delete_request(state, pointer, operation)
-        }
-
-        Some(op)
-            if Some(op) == TestscriptOperationCodes::capabilities().as_str()
-                || Some(op) == TestscriptOperationCodes::conforms().as_str() =>
-        {
-            Ok(FHIRRequest::Capabilities)
-        }
-
-        Some("invoke") => invoke_request(state, pointer, operation),
-
-        _ => Err(TestScriptError::ExecutionError(format!(
-            "Unsupported TestScript operation type: {op:?} at '{}'.",
-            pointer.path(),
+        Some("capabilities" | "conforms") => Ok(FHIRRequest::Capabilities),
+        Some("invoke") => invoke_request(state, operation, path),
+        op => Err(TestScriptError::ExecutionError(format!(
+            "Unsupported TestScript operation type: {op:?} at '{path}'."
         ))),
     }
 }
 
 fn read_request(
     state: &TestState,
-    pointer: &TypedPointer<TestScript, TestScriptSetupActionOperation>,
-    operation: &TestScriptSetupActionOperation,
+    operation: &Operation,
+    path: &str,
 ) -> Result<FHIRRequest, TestScriptError> {
-    let target_id = require_target_id(operation, pointer.path(), "Read")?;
+    let target_id = require_target_id(operation, path, "Read")?;
     let target = state.resolve_fixture(target_id)?;
 
     Ok(FHIRRequest::Read(FHIRReadRequest {
-        resource_type: derive_resource_type(operation, Some(target), pointer.path())?,
+        resource_type: derive_resource_type(state.release, operation, Some(target), path)?,
         id: fixture_string_field(target, target_id, "id")?,
     }))
 }
 
 fn version_read_request(
     state: &TestState,
-    pointer: &TypedPointer<TestScript, TestScriptSetupActionOperation>,
-    operation: &TestScriptSetupActionOperation,
+    operation: &Operation,
+    path: &str,
 ) -> Result<FHIRRequest, TestScriptError> {
-    let target_id = require_target_id(operation, pointer.path(), "Version Read")?;
+    let target_id = require_target_id(operation, path, "Version Read")?;
     let target = state.resolve_fixture(target_id)?;
 
     Ok(FHIRRequest::VersionRead(FHIRVersionReadRequest {
-        resource_type: derive_resource_type(operation, Some(target), pointer.path())?,
+        resource_type: derive_resource_type(state.release, operation, Some(target), path)?,
         id: fixture_string_field(target, target_id, "id")?,
         version_id: fixture_version_id(target, target_id)?.into(),
     }))
@@ -556,19 +478,14 @@ fn version_read_request(
 
 async fn search_request(
     state: &TestState,
-    pointer: &TypedPointer<TestScript, TestScriptSetupActionOperation>,
-    operation: &TestScriptSetupActionOperation,
+    script: &TestScript,
+    operation: &Operation,
+    path: &str,
 ) -> Result<FHIRRequest, TestScriptError> {
-    let query = operation
-        .params
-        .as_ref()
-        .and_then(|p| p.value.as_deref())
-        .unwrap_or_default();
+    let query = operation.params.as_deref().unwrap_or_default();
+    let parameters = parsed_parameters(state, script, query, path, "Search").await?;
 
-    let parameters =
-        parsed_parameters(state, pointer.root(), query, pointer.path(), "Search").await?;
-
-    if let Ok(resource_type) = derive_resource_type(operation, None, pointer.path()) {
+    if let Ok(resource_type) = derive_resource_type(state.release, operation, None, path) {
         Ok(FHIRRequest::Search(
             haste_fhir_client::request::SearchRequest::Type(
                 haste_fhir_client::request::FHIRSearchTypeRequest {
@@ -588,32 +505,19 @@ async fn search_request(
 
 async fn history_request(
     state: &TestState,
-    pointer: &TypedPointer<TestScript, TestScriptSetupActionOperation>,
-    operation: &TestScriptSetupActionOperation,
+    script: &TestScript,
+    operation: &Operation,
+    path: &str,
 ) -> Result<FHIRRequest, TestScriptError> {
-    let parameters = parsed_parameters(
-        state,
-        pointer.root(),
-        operation
-            .params
-            .as_ref()
-            .and_then(|p| p.value.as_deref())
-            .unwrap_or_default(),
-        pointer.path(),
-        "History",
-    )
-    .await?;
+    let query = operation.params.as_deref().unwrap_or_default();
+    let parameters = parsed_parameters(state, script, query, path, "History").await?;
 
-    if let Some(target_id) = operation
-        .targetId
-        .as_ref()
-        .and_then(|id| id.value.as_deref())
-    {
+    if let Some(target_id) = operation.target_id.as_deref() {
         let target = state.resolve_fixture(target_id)?;
 
         Ok(FHIRRequest::History(HistoryRequest::Instance(
             FHIRHistoryInstanceRequest {
-                resource_type: derive_resource_type(operation, Some(target), pointer.path())?,
+                resource_type: derive_resource_type(state.release, operation, Some(target), path)?,
                 id: fixture_string_field(target, target_id, "id")?,
                 parameters,
             },
@@ -621,7 +525,7 @@ async fn history_request(
     } else if operation.resource.is_some() {
         Ok(FHIRRequest::History(HistoryRequest::Type(
             FHIRHistoryTypeRequest {
-                resource_type: derive_resource_type(operation, None, pointer.path())?,
+                resource_type: derive_resource_type(state.release, operation, None, path)?,
                 parameters,
             },
         )))
@@ -632,88 +536,83 @@ async fn history_request(
     }
 }
 
+/// The Bundle of `type_` the operation's source fixture is.
+fn source_bundle(
+    state: &TestState,
+    operation: &Operation,
+    path: &str,
+    type_: &BoundCode<BundleType>,
+    name: &str,
+) -> Result<Bundle, TestScriptError> {
+    let source_id = require_source_id(operation, path, name)?;
+    let source = state.resolve_fixture(source_id)?;
+    let type_name = type_.as_str().unwrap_or_default();
+    let Ok(bundle) = Bundle::try_from(fixture_resource(source, source_id)?.clone()) else {
+        return Err(TestScriptError::ExecutionError(format!(
+            "Fixture '{source_id}' is not a {type_name} Bundle resource."
+        )));
+    };
+    if &bundle.type_ != type_ {
+        return Err(TestScriptError::ExecutionError(format!(
+            "Fixture must be a {type_name} bundle for {type_name} operations for sourceId '{source_id}'."
+        )));
+    }
+
+    Ok(bundle)
+}
+
 fn transaction_request(
     state: &TestState,
-    pointer: &TypedPointer<TestScript, TestScriptSetupActionOperation>,
-    operation: &TestScriptSetupActionOperation,
+    operation: &Operation,
+    path: &str,
 ) -> Result<FHIRRequest, TestScriptError> {
-    let source_id = require_source_id(operation, pointer.path(), "Transaction")?;
-    let source = state.resolve_fixture(source_id)?;
-    let resource = fixture_resource(source, source_id)?;
-
-    match resource {
-        r4::Resource::Bundle(bundle) => {
-            if bundle.type_ != BundleType::transaction() {
-                return Err(TestScriptError::ExecutionError(format!(
-                    "Fixture must be a transaction bundle for transaction operations for sourceId '{source_id}'."
-                )));
-            }
-
-            Ok(FHIRRequest::Transaction(FHIRTransactionRequest {
-                resource: bundle.into(),
-            }))
-        }
-        _ => Err(TestScriptError::ExecutionError(format!(
-            "Fixture '{source_id}' is not a transaction Bundle resource."
-        ))),
-    }
+    Ok(FHIRRequest::Transaction(FHIRTransactionRequest {
+        resource: source_bundle(
+            state,
+            operation,
+            path,
+            &BundleType::transaction(),
+            "Transaction",
+        )?,
+    }))
 }
 
 fn batch_request(
     state: &TestState,
-    pointer: &TypedPointer<TestScript, TestScriptSetupActionOperation>,
-    operation: &TestScriptSetupActionOperation,
+    operation: &Operation,
+    path: &str,
 ) -> Result<FHIRRequest, TestScriptError> {
-    let source_id = require_source_id(operation, pointer.path(), "Batch")?;
-    let source = state.resolve_fixture(source_id)?;
-    let resource = fixture_resource(source, source_id)?;
-
-    match resource {
-        r4::Resource::Bundle(bundle) => {
-            if bundle.type_ != BundleType::batch() {
-                return Err(TestScriptError::ExecutionError(format!(
-                    "Fixture must be a batch bundle for batch operations for sourceId '{source_id}'."
-                )));
-            }
-
-            Ok(FHIRRequest::Batch(FHIRBatchRequest {
-                resource: bundle.into(),
-            }))
-        }
-        _ => Err(TestScriptError::ExecutionError(format!(
-            "Fixture '{source_id}' is not a batch Bundle resource."
-        ))),
-    }
+    Ok(FHIRRequest::Batch(FHIRBatchRequest {
+        resource: source_bundle(state, operation, path, &BundleType::batch(), "Batch")?,
+    }))
 }
 
 fn create_request(
     state: &TestState,
-    pointer: &TypedPointer<TestScript, TestScriptSetupActionOperation>,
-    operation: &TestScriptSetupActionOperation,
+    operation: &Operation,
+    path: &str,
 ) -> Result<FHIRRequest, TestScriptError> {
-    let source_id = require_source_id(operation, pointer.path(), "Create")?;
+    let source_id = require_source_id(operation, path, "Create")?;
     let source = state.resolve_fixture(source_id)?;
-    let resource = fixture_resource(source, source_id)?;
 
     Ok(FHIRRequest::Create(FHIRCreateRequest {
-        resource_type: derive_resource_type(operation, Some(source), pointer.path())?,
-        resource: Resource::R4(resource),
+        resource_type: derive_resource_type(state.release, operation, Some(source), path)?,
+        resource: fixture_resource(source, source_id)?.clone(),
     }))
 }
 
 fn update_request(
     state: &TestState,
-    pointer: &TypedPointer<TestScript, TestScriptSetupActionOperation>,
-    operation: &TestScriptSetupActionOperation,
+    operation: &Operation,
+    path: &str,
 ) -> Result<FHIRRequest, TestScriptError> {
-    let source_id = require_source_id(operation, pointer.path(), "Update")?;
+    let source_id = require_source_id(operation, path, "Update")?;
     let source = state.resolve_fixture(source_id)?;
-    let mut resource = fixture_resource(source, source_id)?;
+    let mut resource = fixture_resource(source, source_id)?.clone();
 
-    let target_id = require_target_id(operation, pointer.path(), "Update")?;
+    let target_id = require_target_id(operation, path, "Update")?;
     let target = state.resolve_fixture(target_id)?;
-    let target_resource = fixture_resource(target, target_id)?;
-    let id = fixture_string_field(&target_resource, target_id, "id")?;
+    let id = fixture_string_field(fixture_resource(target, target_id)?, target_id, "id")?;
 
     // A contained fixture's id is local to the TestScript. The update
     // addresses the target, and the server refuses a body naming another id.
@@ -726,84 +625,64 @@ fn update_request(
 
     Ok(FHIRRequest::Update(UpdateRequest::Instance(
         FHIRUpdateInstanceRequest {
-            resource_type: derive_resource_type(operation, Some(target), pointer.path())?,
+            resource_type: derive_resource_type(state.release, operation, Some(target), path)?,
             id,
-            resource: Resource::R4(resource),
+            resource,
         },
     )))
 }
 
 async fn conditional_update_request(
     state: &TestState,
-    pointer: &TypedPointer<TestScript, TestScriptSetupActionOperation>,
-    operation: &TestScriptSetupActionOperation,
+    script: &TestScript,
+    operation: &Operation,
+    path: &str,
 ) -> Result<FHIRRequest, TestScriptError> {
-    let source_id = require_source_id(operation, pointer.path(), "UpdateCreate")?;
+    let source_id = require_source_id(operation, path, "UpdateCreate")?;
     let source = state.resolve_fixture(source_id)?;
-    let resource = fixture_resource(source, source_id)?;
-
-    let parameters = parsed_parameters(
-        state,
-        pointer.root(),
-        operation
-            .params
-            .as_ref()
-            .and_then(|p| p.value.as_deref())
-            .unwrap_or_default(),
-        pointer.path(),
-        "UpdateCreate",
-    )
-    .await?;
+    let query = operation.params.as_deref().unwrap_or_default();
 
     Ok(FHIRRequest::Update(UpdateRequest::Conditional(
         FHIRConditionalUpdateRequest {
-            resource_type: derive_resource_type(operation, Some(source), pointer.path())?,
-            parameters,
-            resource: Resource::R4(resource),
+            resource_type: derive_resource_type(state.release, operation, Some(source), path)?,
+            parameters: parsed_parameters(state, script, query, path, "UpdateCreate").await?,
+            resource: fixture_resource(source, source_id)?.clone(),
         },
     )))
 }
 
 fn delete_request(
     state: &TestState,
-    pointer: &TypedPointer<TestScript, TestScriptSetupActionOperation>,
-    operation: &TestScriptSetupActionOperation,
+    operation: &Operation,
+    path: &str,
 ) -> Result<FHIRRequest, TestScriptError> {
-    let target_id = require_target_id(operation, pointer.path(), "Delete")?;
+    let target_id = require_target_id(operation, path, "Delete")?;
     let target = state.resolve_fixture(target_id)?;
 
     Ok(FHIRRequest::Delete(DeleteRequest::Instance(
         FHIRDeleteInstanceRequest {
-            resource_type: derive_resource_type(operation, Some(target), pointer.path())?,
+            resource_type: derive_resource_type(state.release, operation, Some(target), path)?,
             id: fixture_string_field(target, target_id, "id")?,
         },
     )))
 }
 
 fn conditional_delete_request(
-    _state: &TestState,
-    pointer: &TypedPointer<TestScript, TestScriptSetupActionOperation>,
-    operation: &TestScriptSetupActionOperation,
+    state: &TestState,
+    operation: &Operation,
+    path: &str,
 ) -> Result<FHIRRequest, TestScriptError> {
-    let parameters = ParsedParameters::try_from(
-        operation
-            .params
-            .as_ref()
-            .and_then(|p| p.value.as_deref())
-            .unwrap_or_default(),
-    )
-    .map_err(|e| {
-        TestScriptError::ExecutionError(format!(
-            "Failed to parse parameters for conditional delete operation at '{}': {}",
-            pointer.path(),
-            e
-        ))
-    })?;
+    let parameters = ParsedParameters::try_from(operation.params.as_deref().unwrap_or_default())
+        .map_err(|e| {
+            TestScriptError::ExecutionError(format!(
+                "Failed to parse parameters for conditional delete operation at '{path}': {e}"
+            ))
+        })?;
 
     if operation.resource.is_some() {
         Ok(FHIRRequest::Delete(DeleteRequest::Type(
             FHIRDeleteTypeRequest {
-                resource_type: derive_resource_type(operation, None, pointer.path())?,
+                resource_type: derive_resource_type(state.release, operation, None, path)?,
                 parameters,
             },
         )))
@@ -820,15 +699,15 @@ fn conditional_delete_request(
 /// bodies, since there's no dedicated FHIR resource type for a JSON Patch document.
 fn patch_request(
     state: &TestState,
-    pointer: &TypedPointer<TestScript, TestScriptSetupActionOperation>,
-    operation: &TestScriptSetupActionOperation,
+    operation: &Operation,
+    path: &str,
 ) -> Result<FHIRRequest, TestScriptError> {
-    let target_id = require_target_id(operation, pointer.path(), "Patch")?;
+    let target_id = require_target_id(operation, path, "Patch")?;
     let target = state.resolve_fixture(target_id)?;
 
-    let source_id = require_source_id(operation, pointer.path(), "Patch")?;
+    let source_id = require_source_id(operation, path, "Patch")?;
     let source = state.resolve_fixture(source_id)?;
-    let r4::Resource::Binary(binary) = fixture_resource(source, source_id)? else {
+    let Some(binary) = fixture_resource(source, source_id)?.as_version_agnostic::<Binary>() else {
         return Err(TestScriptError::ExecutionError(format!(
             "Patch source fixture '{source_id}' must be a Binary resource containing the JSON Patch document."
         )));
@@ -857,63 +736,53 @@ fn patch_request(
         ))
     })?;
 
-    let patch: json_patch::Patch = serde_json::from_slice(&decoded).map_err(|e| {
+    let document: json_patch::Patch = serde_json::from_slice(&decoded).map_err(|e| {
         TestScriptError::ExecutionError(format!(
             "Failed to parse JSON Patch document for fixture '{source_id}': {e}"
         ))
     })?;
 
     Ok(FHIRRequest::Patch(FHIRPatchRequest {
-        resource_type: derive_resource_type(operation, Some(target), pointer.path())?,
+        resource_type: derive_resource_type(state.release, operation, Some(target), path)?,
         id: fixture_string_field(target, target_id, "id")?,
-        patch,
+        patch: document,
     }))
 }
 
 fn invoke_request(
     state: &TestState,
-    pointer: &TypedPointer<TestScript, TestScriptSetupActionOperation>,
-    operation: &TestScriptSetupActionOperation,
+    operation: &Operation,
+    path: &str,
 ) -> Result<FHIRRequest, TestScriptError> {
-    let op_code = operation
-        .url
-        .as_ref()
-        .and_then(|u| u.value.as_deref())
-        .ok_or_else(|| {
-            TestScriptError::ExecutionError(format!(
-                "Invoke operation requires url at '{}' which is used for the operation code.",
-                pointer.path()
-            ))
-        })?;
+    let op_code = operation.url.as_deref().ok_or_else(|| {
+        TestScriptError::ExecutionError(format!(
+            "Invoke operation requires url at '{path}' which is used for the operation code."
+        ))
+    })?;
 
-    let fhir_operation = Operation::new(op_code);
+    let fhir_operation = haste_fhir_client::request::Operation::new(op_code);
 
-    let source_id = require_source_id(operation, pointer.path(), "Invoke")?;
+    let source_id = require_source_id(operation, path, "Invoke")?;
     let source = state.resolve_fixture(source_id)?;
 
-    let r4::Resource::Parameters(parameters) = fixture_resource(source, source_id)? else {
+    let Ok(parameters) = Parameters::try_from(fixture_resource(source, source_id)?.clone()) else {
         return Err(TestScriptError::ExecutionError(format!(
             "Source fixture '{source_id}' is not a Parameters resource."
         )));
     };
-    let parameters = haste_fhir_model::Parameters::from(parameters);
 
-    if let Some(target_id) = operation
-        .targetId
-        .as_ref()
-        .and_then(|id| id.value.as_deref())
-    {
+    if let Some(target_id) = operation.target_id.as_deref() {
         let target = state.resolve_fixture(target_id)?;
 
         Ok(FHIRRequest::Invocation(InvocationRequest::Instance(
             FHIRInvokeInstanceRequest {
                 operation: fhir_operation,
-                resource_type: derive_resource_type(operation, Some(target), pointer.path())?,
+                resource_type: derive_resource_type(state.release, operation, Some(target), path)?,
                 id: fixture_string_field(target, target_id, "id")?,
                 parameters,
             },
         )))
-    } else if let Ok(resource_type) = derive_resource_type(operation, None, pointer.path()) {
+    } else if let Ok(resource_type) = derive_resource_type(state.release, operation, None, path) {
         Ok(FHIRRequest::Invocation(InvocationRequest::Type(
             FHIRInvokeTypeRequest {
                 operation: fhir_operation,
@@ -931,55 +800,28 @@ fn invoke_request(
     }
 }
 
-fn get_operation(
-    pointer: &TypedPointer<TestScript, TestScriptSetupActionOperation>,
-) -> Result<&TestScriptSetupActionOperation, TestScriptError> {
-    pointer.value().ok_or_else(|| {
+fn require_target_id<'a>(
+    operation: &'a Operation,
+    path: &str,
+    operation_name: &str,
+) -> Result<&'a str, TestScriptError> {
+    operation.target_id.as_deref().ok_or_else(|| {
         TestScriptError::ExecutionError(format!(
-            "Failed to retrieve TestScript operation at '{}'.",
-            pointer.path()
+            "{operation_name} operation requires targetId at '{path}'."
         ))
     })
 }
 
-fn get_operation_type(operation: &TestScriptSetupActionOperation) -> Option<&str> {
-    operation
-        .type_
-        .as_ref()
-        .and_then(|t| t.code.as_ref())
-        .and_then(|c| c.value.as_deref())
-}
-
-fn require_target_id<'a>(
-    operation: &'a TestScriptSetupActionOperation,
-    path: &str,
-    operation_name: &str,
-) -> Result<&'a str, TestScriptError> {
-    operation
-        .targetId
-        .as_ref()
-        .and_then(|id| id.value.as_deref())
-        .ok_or_else(|| {
-            TestScriptError::ExecutionError(format!(
-                "{operation_name} operation requires targetId at '{path}'."
-            ))
-        })
-}
-
 fn require_source_id<'a>(
-    operation: &'a TestScriptSetupActionOperation,
+    operation: &'a Operation,
     path: &str,
     operation_name: &str,
 ) -> Result<&'a str, TestScriptError> {
-    operation
-        .sourceId
-        .as_ref()
-        .and_then(|id| id.value.as_deref())
-        .ok_or_else(|| {
-            TestScriptError::ExecutionError(format!(
-                "{operation_name} operation requires sourceId at '{path}'."
-            ))
-        })
+    operation.source_id.as_deref().ok_or_else(|| {
+        TestScriptError::ExecutionError(format!(
+            "{operation_name} operation requires sourceId at '{path}'."
+        ))
+    })
 }
 
 fn fixture_string_field(
@@ -1026,17 +868,13 @@ fn fixture_version_id(
         })
 }
 
-/// The R4 resource `fixture` holds. A fixture of the `TestScript`'s own is R4's
-/// resource; a request or response fixture holds the any-release one.
-fn fixture_resource(
-    fixture: &dyn MetaValue,
+/// The resource `fixture` holds.
+fn fixture_resource<'a>(
+    fixture: &'a dyn MetaValue,
     fixture_name: &str,
-) -> Result<r4::Resource, TestScriptError> {
-    let fixture = fixture as &dyn Any;
-    fixture
-        .downcast_ref::<r4::Resource>()
-        .or_else(|| fixture.downcast_ref::<Resource>().and_then(Resource::as_r4))
-        .cloned()
+) -> Result<&'a Resource, TestScriptError> {
+    (fixture as &dyn Any)
+        .downcast_ref::<Resource>()
         .ok_or_else(|| {
             TestScriptError::ExecutionError(format!("Fixture '{fixture_name}' is not a Resource."))
         })
@@ -1044,12 +882,12 @@ fn fixture_resource(
 
 async fn parsed_parameters(
     state: &TestState,
-    root: TypedPointer<TestScript, TestScript>,
+    script: &TestScript,
     raw: &str,
     path: &str,
     operation: &str,
 ) -> Result<ParsedParameters, TestScriptError> {
-    let evaluated = evaluate_variable(state, root, raw).await?;
+    let evaluated = evaluate_variable(state, script, raw).await?;
 
     ParsedParameters::try_from(evaluated.as_str()).map_err(|e| {
         TestScriptError::ExecutionError(format!(
@@ -1064,37 +902,31 @@ async fn parsed_parameters(
 /// the same way it parameterizes a URL or a search query.
 async fn testscript_request_headers(
     state: &TestState,
-    pointer: &TypedPointer<TestScript, TestScriptSetupActionOperation>,
-    operation: &TestScriptSetupActionOperation,
+    script: &TestScript,
+    operation: &Operation,
+    path: &str,
 ) -> Result<Option<HeaderMap>, TestScriptError> {
-    let Some(request_headers) = operation.requestHeader.as_ref() else {
-        return Ok(None);
-    };
+    let mut headers = HeaderMap::with_capacity(operation.request_header.len());
 
-    let mut headers = HeaderMap::with_capacity(request_headers.len());
-
-    for request_header in request_headers {
+    for request_header in &operation.request_header {
         let field = request_header.field.value.as_deref().ok_or_else(|| {
             TestScriptError::ExecutionError(format!(
-                "Missing requestHeader field for operation at '{}'.",
-                pointer.path()
+                "Missing requestHeader field for operation at '{path}'."
             ))
         })?;
 
         let raw_value = request_header.value.value.as_deref().unwrap_or_default();
-        let value = evaluate_variable(state, pointer.root(), raw_value).await?;
+        let value = evaluate_variable(state, script, raw_value).await?;
 
         let name = HeaderName::try_from(field).map_err(|e| {
             TestScriptError::ExecutionError(format!(
-                "Invalid requestHeader field '{field}' for operation at '{}': {e}",
-                pointer.path()
+                "Invalid requestHeader field '{field}' for operation at '{path}': {e}"
             ))
         })?;
 
         let value = HeaderValue::from_str(&value).map_err(|e| {
             TestScriptError::ExecutionError(format!(
-                "Invalid requestHeader value for '{field}' for operation at '{}': {e}",
-                pointer.path()
+                "Invalid requestHeader value for '{field}' for operation at '{path}': {e}"
             ))
         })?;
 
@@ -1228,14 +1060,11 @@ const POLL_TIMEOUT: Duration = Duration::from_secs(60);
 const POLL_INTERVAL: Duration = Duration::from_secs(1);
 
 /// The status the operation's poll extension repeats it on, if it has one.
-fn poll_while(
-    operation: &TestScriptSetupActionOperation,
-    path: &str,
-) -> Result<Option<StatusCode>, TestScriptError> {
+fn poll_while(operation: &Operation, path: &str) -> Result<Option<StatusCode>, TestScriptError> {
     let Some(extension) = operation
         .extension
-        .as_ref()
-        .and_then(|extensions| extensions.iter().find(|e| e.url == POLL_EXTENSION_URL))
+        .iter()
+        .find(|e| e.url == POLL_EXTENSION_URL)
     else {
         return Ok(None);
     };
@@ -1280,6 +1109,7 @@ fn retry_after(recorded: &RecordedResponse) -> Option<Duration> {
 async fn send_operation<CTX: Clone + WithRequestHeaders, Client: FHIRHttpExchange<CTX>>(
     client: &Client,
     ctx: CTX,
+    release: FHIRRelease,
     request: &OperationRequest,
 ) -> RecordedResponse {
     match request {
@@ -1299,11 +1129,7 @@ async fn send_operation<CTX: Clone + WithRequestHeaders, Client: FHIRHttpExchang
             Ok((metadata, body)) => RecordedResponse {
                 // A body that is not a FHIR resource (a Bulk Data manifest,
                 // say) is left to the HTTP-level assertions.
-                response: Response::Http(
-                    serde_json::from_slice::<r4::Resource>(&body)
-                        .ok()
-                        .map(Box::new),
-                ),
+                response: Response::Http(release.parse_any_type(&body).ok().map(Box::new)),
                 http: Some(metadata),
             },
             Err(error) => RecordedResponse {
@@ -1320,16 +1146,17 @@ async fn send_operation<CTX: Clone + WithRequestHeaders, Client: FHIRHttpExchang
 async fn send_polling<CTX: Clone + WithRequestHeaders, Client: FHIRHttpExchange<CTX>>(
     client: &Client,
     ctx: CTX,
+    release: FHIRRelease,
     request: &OperationRequest,
     poll_while: Option<StatusCode>,
 ) -> RecordedResponse {
     let Some(poll_while) = poll_while else {
-        return send_operation(client, ctx, request).await;
+        return send_operation(client, ctx, release, request).await;
     };
     let deadline = tokio::time::Instant::now() + POLL_TIMEOUT;
 
     loop {
-        let recorded = send_operation(client, ctx.clone(), request).await;
+        let recorded = send_operation(client, ctx.clone(), release, request).await;
         let remaining = deadline.saturating_duration_since(tokio::time::Instant::now());
         if recorded.http.as_ref().map(|http| http.status) != Some(poll_while) || remaining.is_zero()
         {
@@ -1348,18 +1175,13 @@ async fn run_operation<CTX: Clone + WithRequestHeaders, Client: FHIRHttpExchange
     client: &Client,
     ctx: CTX,
     state: Arc<Mutex<TestState>>,
-    pointer: TypedPointer<TestScript, TestScriptSetupActionOperation>,
-    options: Arc<TestRunnerOptions>,
-) -> Result<TestResult<TestReportSetupActionOperation>, TestScriptError> {
-    let operation = pointer.value().ok_or_else(|| {
-        TestScriptError::ExecutionError(format!(
-            "Failed to retrieve TestScript operation at '{}'.",
-            pointer.path()
-        ))
-    })?;
-
+    script: &TestScript,
+    operation: &Operation,
+    path: &str,
+    options: &TestRunnerOptions,
+) -> Result<TestResult<Outcome>, TestScriptError> {
     let mut state_guard = state.lock().await;
-    let request = testscript_operation_to_request(&state_guard, &pointer).await?;
+    let request = testscript_operation_to_request(&state_guard, script, operation, path).await?;
 
     if let Some(timeout) = options.index_wait_timeout
         && let OperationRequest::Interaction(fhir_request) = &request
@@ -1377,13 +1199,13 @@ async fn run_operation<CTX: Clone + WithRequestHeaders, Client: FHIRHttpExchange
         }
     }
 
-    let ctx = match testscript_request_headers(&state_guard, &pointer, operation).await? {
+    let ctx = match testscript_request_headers(&state_guard, script, operation, path).await? {
         Some(headers) => ctx.with_request_headers(headers),
         None => ctx,
     };
 
-    let poll_while = poll_while(operation, pointer.path())?;
-    let recorded = send_polling(client, ctx, &request, poll_while).await;
+    let poll_while = poll_while(operation, path)?;
+    let recorded = send_polling(client, ctx, state_guard.release, &request, poll_while).await;
 
     if let Some(wait_duration) = options.wait_between_operations {
         tokio::time::sleep(wait_duration).await;
@@ -1417,30 +1239,22 @@ async fn run_operation<CTX: Clone + WithRequestHeaders, Client: FHIRHttpExchange
     drop(state_guard);
 
     let value = match failure {
-        None => TestReportSetupActionOperation {
+        None => Outcome {
             result: ReportActionResultCodes::pass(),
-            ..Default::default()
+            message: None,
         },
         Some(failure) => {
             tracing::warn!(
-                path = pointer.path(),
-                operation.label = operation
-                    .label
-                    .as_ref()
-                    .and_then(|l| l.value.as_deref())
-                    .unwrap_or("<no-label>"),
-                operation.operation_type = get_operation_type(operation).unwrap_or("<unknown>"),
+                path,
+                operation.label = operation.label.as_deref().unwrap_or("<no-label>"),
+                operation.operation_type = operation.type_.as_deref().unwrap_or("<unknown>"),
                 error = %failure,
                 "TestScript operation failed"
             );
 
-            TestReportSetupActionOperation {
+            Outcome {
                 result: ReportActionResultCodes::warning(),
-                message: Some(Box::new(FHIRMarkdown {
-                    value: Some(format!("Operation failed: {failure}")),
-                    ..Default::default()
-                })),
-                ..Default::default()
+                message: Some(format!("Operation failed: {failure}")),
             }
         }
     };
@@ -1453,9 +1267,9 @@ async fn run_operation<CTX: Clone + WithRequestHeaders, Client: FHIRHttpExchange
 
 fn get_source<'a>(
     state: &'a TestState,
-    assertion: &TestScriptSetupActionAssert,
+    assertion: &Assert,
 ) -> Result<Option<&'a dyn MetaValue>, TestScriptError> {
-    if let Some(source_id) = assertion.sourceId.as_ref().and_then(|id| id.value.as_ref()) {
+    if let Some(source_id) = assertion.source_id.as_deref() {
         let source = state.resolve_fixture(source_id)?;
         Ok(Some(source))
     } else {
@@ -1546,20 +1360,12 @@ fn evaluate_operator(
 
 async fn derive_comparison_to(
     state: &TestState,
-    assertion: &TestScriptSetupActionAssert,
+    assertion: &Assert,
 ) -> Result<Vec<ConvertedValue>, TestScriptError> {
-    if let Some(comparision_fixture_id) = assertion
-        .compareToSourceId
-        .as_ref()
-        .and_then(|c| c.value.as_ref())
-    {
+    if let Some(comparision_fixture_id) = assertion.compare_to_source_id.as_deref() {
         let comparison_fixture = state.resolve_fixture(comparision_fixture_id)?;
 
-        let Some(comparison_expression) = assertion
-            .compareToSourceExpression
-            .as_ref()
-            .and_then(|exp| exp.value.as_ref())
-        else {
+        let Some(comparison_expression) = assertion.compare_to_source_expression.as_deref() else {
             return Err(TestScriptError::ExecutionError(
                 "compareToSourceExpression is required when compareToSourceId is provided."
                     .to_string(),
@@ -1580,8 +1386,8 @@ async fn derive_comparison_to(
             .iter()
             .map(conversion::convert_meta_value)
             .collect::<Vec<_>>())
-    } else if let Some(value) = assertion.value.as_ref().and_then(|v| v.value.as_ref())
-        && let Some(converted_value) = conversion::convert_string_value(value.as_ref())
+    } else if let Some(value) = assertion.value.as_deref()
+        && let Some(converted_value) = conversion::convert_string_value(value)
     {
         Ok(vec![converted_value])
     } else {
@@ -1593,17 +1399,11 @@ async fn derive_comparison_to(
 
 /// Assertions carry a `label`/`description` intended by the FHIR spec for
 /// exactly this purpose: identifying an assertion in test engine output.
-fn assert_label(assertion: &TestScriptSetupActionAssert) -> &str {
+fn assert_label(assertion: &Assert) -> &str {
     assertion
         .label
-        .as_ref()
-        .and_then(|l| l.value.as_deref())
-        .or_else(|| {
-            assertion
-                .description
-                .as_ref()
-                .and_then(|d| d.value.as_deref())
-        })
+        .as_deref()
+        .or(assertion.description.as_deref())
         .unwrap_or("<no-label>")
 }
 
@@ -1611,15 +1411,9 @@ fn assert_label(assertion: &TestScriptSetupActionAssert) -> &str {
 /// So set that within state here depending on assertion success/failure.
 async fn run_assertion(
     state: Arc<Mutex<TestState>>,
-    pointer: TypedPointer<TestScript, TestScriptSetupActionAssert>,
-) -> Result<TestResult<TestReportSetupActionAssert>, TestScriptError> {
-    let assertion = pointer.value().ok_or_else(|| {
-        TestScriptError::ExecutionError(format!(
-            "Failed to retrieve TestScript assertion at '{}'.",
-            pointer.path()
-        ))
-    })?;
-
+    assertion: &Assert,
+    path: &str,
+) -> Result<TestResult<Outcome>, TestScriptError> {
     let mut state_guard = state.lock().await;
 
     let default = AssertOperatorCodes::equals();
@@ -1627,87 +1421,100 @@ async fn run_assertion(
 
     // Keep all uses of `source` inside this scope so the immutable borrow
     // of `state_guard` ends before we mutate `state_guard`.
-    let failure_message = if let Some(message) =
-        evaluate_http_assertion(&state_guard, assertion, pointer.path(), operator)?
-    {
-        Some(message)
-    } else if assertion.resource.is_some() || assertion.expression.is_some() {
-        let Some(source) = get_source(&state_guard, assertion)? else {
-            return Err(TestScriptError::ExecutionError(format!(
-                "Failed to resolve source for assertion at '{}'.",
-                pointer.path()
-            )));
-        };
-
-        if let Some(message) =
-            evaluate_resource_assertion(assertion, pointer.path(), source, operator)
-        {
+    let failure_message =
+        if let Some(message) = evaluate_http_assertion(&state_guard, assertion, path, operator)? {
             Some(message)
-        } else if let Some(expression) =
-            assertion.expression.as_ref().and_then(|e| e.value.as_ref())
-        {
-            evaluate_expression_assertion(
-                &state_guard,
-                assertion,
-                pointer.path(),
-                source,
-                operator,
-                expression,
-            )
-            .await?
+        } else if assertion.resource.is_some() || assertion.expression.is_some() {
+            let Some(source) = get_source(&state_guard, assertion)? else {
+                return Err(TestScriptError::ExecutionError(format!(
+                    "Failed to resolve source for assertion at '{path}'."
+                )));
+            };
+
+            if let Some(message) = evaluate_resource_assertion(assertion, path, source, operator) {
+                Some(message)
+            } else if let Some(expression) = assertion.expression.as_deref() {
+                evaluate_expression_assertion(
+                    &state_guard,
+                    assertion,
+                    path,
+                    source,
+                    operator,
+                    expression,
+                )
+                .await?
+            } else {
+                None
+            }
         } else {
             None
-        }
-    } else {
-        None
-    };
+        };
 
     let (result, message) = match failure_message {
         Some(message) => {
-            tracing::error!(
-                assert.label = assert_label(assertion),
-                path = pointer.path(),
-                "{message}"
-            );
+            tracing::error!(assert.label = assert_label(assertion), path, "{message}");
 
             state_guard.result = ReportResultCodes::fail();
 
-            (
-                ReportActionResultCodes::fail(),
-                Some(Box::new(FHIRMarkdown {
-                    value: Some(message),
-                    ..Default::default()
-                })),
-            )
+            (ReportActionResultCodes::fail(), Some(message))
         }
         None => (ReportActionResultCodes::pass(), None),
     };
 
     Ok(TestResult {
         state: state.clone(),
-        value: TestReportSetupActionAssert {
-            result,
-            message,
-            ..Default::default()
-        },
+        value: Outcome { result, message },
     })
 }
 
-/// The status code an assertion's `response` code stands for.
+/// The status code an assertion's `response` code stands for, in any
+/// release: R5 renamed R4's `bad` and `unprocessable`, and added the rest.
 fn response_code_status(code: &str) -> Option<u16> {
     Some(match code {
+        "continue" => 100,
+        "switchingProtocols" => 101,
         "okay" => 200,
         "created" => 201,
+        "accepted" => 202,
+        "nonAuthoritativeInformation" => 203,
         "noContent" => 204,
+        "resetContent" => 205,
+        "partialContent" => 206,
+        "multipleChoices" => 300,
+        "movedPermanently" => 301,
+        "found" => 302,
+        "seeOther" => 303,
         "notModified" => 304,
-        "bad" => 400,
+        "useProxy" => 305,
+        "temporaryRedirect" => 307,
+        "permanentRedirect" => 308,
+        "bad" | "badRequest" => 400,
+        "unauthorized" => 401,
+        "paymentRequired" => 402,
         "forbidden" => 403,
         "notFound" => 404,
         "methodNotAllowed" => 405,
+        "notAcceptable" => 406,
+        "proxyAuthenticationRequired" => 407,
+        "requestTimeout" => 408,
         "conflict" => 409,
         "gone" => 410,
+        "lengthRequired" => 411,
         "preconditionFailed" => 412,
-        "unprocessable" => 422,
+        "contentTooLarge" => 413,
+        "uriTooLong" => 414,
+        "unsupportedMediaType" => 415,
+        "rangeNotSatisfiable" => 416,
+        "expectationFailed" => 417,
+        "misdirectedRequest" => 421,
+        "unprocessable" | "unprocessableContent" => 422,
+        "upgradeRequired" => 426,
+        "internalServerError" => 500,
+        "notImplemented" => 501,
+        "badGateway" => 502,
+        "serviceUnavailable" => 503,
+        "gatewayTimeout" => 504,
+        "httpVersionNotSupported" => 505,
         _ => return None,
     })
 }
@@ -1743,23 +1550,14 @@ fn compare_http_value(operator: &str, actual: Option<&str>, expected: &str) -> O
 /// check (invariants tst-5 and tst-6). Returns the failure.
 fn evaluate_http_assertion(
     state: &TestState,
-    assertion: &TestScriptSetupActionAssert,
+    assertion: &Assert,
     path: &str,
     operator: &BoundCode<AssertOperatorCodes>,
 ) -> Result<Option<String>, TestScriptError> {
-    let response_code = assertion
-        .responseCode
-        .as_ref()
-        .and_then(|code| code.value.as_deref());
-    let response = assertion.response.as_ref().and_then(BoundCode::as_str);
-    let header_field = assertion
-        .headerField
-        .as_ref()
-        .and_then(|field| field.value.as_deref());
-    let content_type = assertion
-        .contentType
-        .as_ref()
-        .and_then(|content_type| content_type.value.as_deref());
+    let response_code = assertion.response_code.as_deref();
+    let response = assertion.response.as_deref();
+    let header_field = assertion.header_field.as_deref();
+    let content_type = assertion.content_type.as_deref();
 
     if response_code.is_none()
         && response.is_none()
@@ -1781,11 +1579,7 @@ fn evaluate_http_assertion(
         ));
     }
 
-    let source_id = assertion
-        .sourceId
-        .as_ref()
-        .and_then(|id| id.value.as_deref());
-    let recorded = state.resolve_response(source_id)?;
+    let recorded = state.resolve_response(assertion.source_id.as_deref())?;
     let Some(http) = recorded.http.as_ref() else {
         return Ok(Some(format!(
             "Assertion '{label}' at '{path}' failed: no HTTP response arrived."
@@ -1805,11 +1599,7 @@ fn evaluate_http_assertion(
             expected.to_string(),
         )
     } else if let Some(field) = header_field {
-        let expected = assertion
-            .value
-            .as_ref()
-            .and_then(|value| value.value.as_deref())
-            .unwrap_or_default();
+        let expected = assertion.value.as_deref().unwrap_or_default();
         (
             format!("header '{field}'"),
             header_value(recorded, field),
@@ -1854,12 +1644,12 @@ fn evaluate_http_assertion(
 }
 
 fn evaluate_resource_assertion(
-    assertion: &TestScriptSetupActionAssert,
+    assertion: &Assert,
     path: &str,
     source: &dyn MetaValue,
     operator: &BoundCode<AssertOperatorCodes>,
 ) -> Option<String> {
-    let resource_string = assertion.resource.as_ref()?.as_str()?;
+    let resource_string = assertion.resource.as_deref()?;
 
     let operation_evaluation_result = evaluate_operator(
         operator,
@@ -1885,7 +1675,7 @@ fn evaluate_resource_assertion(
 
 async fn evaluate_expression_assertion(
     state_guard: &TestState,
-    assertion: &TestScriptSetupActionAssert,
+    assertion: &Assert,
     path: &str,
     source: &dyn MetaValue,
     operator: &BoundCode<AssertOperatorCodes>,
@@ -1937,125 +1727,33 @@ async fn run_action<CTX: Clone + WithRequestHeaders, Client: FHIRHttpExchange<CT
     client: &Client,
     ctx: CTX,
     state: Arc<Mutex<TestState>>,
-    pointer: TypedPointer<TestScript, TestScriptTestAction>,
-    options: Arc<TestRunnerOptions>,
-) -> Result<TestResult<TestReportSetupAction>, TestScriptError> {
-    tracing::info!("Running TestScript action at path: {}", pointer.path());
-    let action = pointer.value().ok_or_else(|| {
-        TestScriptError::ExecutionError(format!(
-            "Failed to retrieve TestScript action at '{}'.",
-            pointer.path()
-        ))
-    })?;
+    script: &TestScript,
+    action: &Action,
+    path: &str,
+    options: &TestRunnerOptions,
+) -> Result<TestResult<ActionResult>, TestScriptError> {
+    tracing::info!("Running TestScript action at path: {path}");
 
     // Should be either an operation or an assert.
     // Both should not exist at the same time.
-    if action.operation.is_some() {
-        let Some(operation_pointer) =
-            pointer.descend::<TestScriptSetupActionOperation>(&Key::Field("operation".to_string()))
-        else {
-            return Err(TestScriptError::ExecutionError(format!(
-                "Failed to retrieve TestScript operation at '{}'.",
-                pointer.path()
-            )));
-        };
-
-        let result = run_operation(client, ctx, state, operation_pointer, options).await?;
+    if let Some(operation) = &action.operation {
+        let path = format!("{path}/operation");
+        let result = run_operation(client, ctx, state, script, operation, &path, options).await?;
 
         Ok(TestResult {
             state: result.state,
-            value: TestReportSetupAction {
-                operation: Some(result.value),
-                ..Default::default()
-            },
+            value: ActionResult::Operation(result.value),
         })
-    } else if action.assert.is_some() {
-        let Some(assertion_pointer) =
-            pointer.descend::<TestScriptSetupActionAssert>(&Key::Field("assert".to_string()))
-        else {
-            return Err(TestScriptError::ExecutionError(format!(
-                "Failed to retrieve TestScript assertion at '{}'.",
-                pointer.path()
-            )));
-        };
-
-        let assertion = run_assertion(state, assertion_pointer).await?;
+    } else if let Some(assertion) = &action.assert {
+        let assertion = run_assertion(state, assertion, &format!("{path}/assert")).await?;
 
         Ok(TestResult {
             state: assertion.state,
-            value: TestReportSetupAction {
-                assert: Some(assertion.value),
-                ..Default::default()
-            },
+            value: ActionResult::Assert(assertion.value),
         })
     } else {
         Err(TestScriptError::ExecutionError(format!(
-            "TestScript action must have either an operation or an assert at '{}'.",
-            pointer.path()
-        )))
-    }
-}
-
-async fn run_setup_action<CTX: Clone + WithRequestHeaders, Client: FHIRHttpExchange<CTX>>(
-    client: &Client,
-    ctx: CTX,
-    state: Arc<Mutex<TestState>>,
-    pointer: TypedPointer<TestScript, TestScriptSetupAction>,
-    options: Arc<TestRunnerOptions>,
-) -> Result<TestResult<TestReportSetupAction>, TestScriptError> {
-    let action = pointer.value().ok_or_else(|| {
-        TestScriptError::ExecutionError(format!(
-            "Failed to retrieve TestScript action at '{}'.",
-            pointer.path()
-        ))
-    })?;
-
-    tracing::info!("Running TestScript action at path: {}", pointer.path());
-
-    // Should be either an operation or an assert.
-    // Both should not exist at the same time.
-    if action.operation.is_some() {
-        let Some(operation_pointer) =
-            pointer.descend::<TestScriptSetupActionOperation>(&Key::Field("operation".to_string()))
-        else {
-            return Err(TestScriptError::ExecutionError(format!(
-                "Failed to retrieve TestScript operation at '{}'.",
-                pointer.path()
-            )));
-        };
-
-        let result = run_operation(client, ctx, state, operation_pointer, options).await?;
-
-        Ok(TestResult {
-            state: result.state,
-            value: TestReportSetupAction {
-                operation: Some(result.value),
-                ..Default::default()
-            },
-        })
-    } else if action.assert.is_some() {
-        let Some(assertion_pointer) =
-            pointer.descend::<TestScriptSetupActionAssert>(&Key::Field("assert".to_string()))
-        else {
-            return Err(TestScriptError::ExecutionError(format!(
-                "Failed to retrieve TestScript assertion at '{}'.",
-                pointer.path()
-            )));
-        };
-
-        let assertion = run_assertion(state, assertion_pointer).await?;
-
-        Ok(TestResult {
-            state: assertion.state,
-            value: TestReportSetupAction {
-                assert: Some(assertion.value),
-                ..Default::default()
-            },
-        })
-    } else {
-        Err(TestScriptError::ExecutionError(format!(
-            "TestScript action must have either an operation or an assert at '{}'.",
-            pointer.path()
+            "TestScript action must have either an operation or an assert at '{path}'."
         )))
     }
 }
@@ -2064,43 +1762,23 @@ async fn setup_fixtures<CTX: Clone + WithRequestHeaders, Client: FHIRHttpExchang
     client: &Client,
     ctx: CTX,
     state: Arc<Mutex<TestState>>,
-    pointer: TypedPointer<TestScript, TestScript>,
-    _options: Arc<TestRunnerOptions>,
+    script: &TestScript,
 ) -> Result<Arc<Mutex<TestState>>, OperationOutcomeError> {
     let mut state_lock = state.lock().await;
 
-    let Some(fixtures_pointer) =
-        pointer.descend::<Vec<TestScriptFixture>>(&Key::Field("fixture".to_string()))
-    else {
-        return Ok(state.clone());
-    };
-
-    let Some(fixtures) = fixtures_pointer.value() else {
-        return Ok(state.clone());
-    };
-
-    for fixture in fixtures {
+    for fixture in &script.fixture {
         if let Some(reference_string) = fixture
             .resource
             .as_ref()
             .and_then(|r| r.reference.as_ref())
             .and_then(|refe| refe.value.as_ref())
         {
-            let resolved_resource = if reference_string.starts_with('#')
-                && let Some(contained) =
-                    pointer.descend::<Vec<r4::Resource>>(&Key::Field("contained".to_string()))
-                && let Some(contained) = contained.value()
-            {
-                let local_id = &reference_string[1..];
-                let Some(resource) = contained.iter().find(|res| {
-                    if let Some(id) = res.get_field("id")
-                        && let Some(id) = id.as_any().downcast_ref::<String>()
-                    {
-                        id.as_str() == local_id
-                    } else {
-                        false
-                    }
-                }) else {
+            let resolved_resource = if let Some(local_id) = reference_string.strip_prefix('#') {
+                let Some(resource) = script
+                    .contained
+                    .iter()
+                    .find(|resource| resource.id().as_deref() == Some(local_id))
+                else {
                     return Err(OperationOutcomeError::error(
                         IssueType::not_found(),
                         format!("Contained resource with id '{local_id}' not found."),
@@ -2123,7 +1801,7 @@ async fn setup_fixtures<CTX: Clone + WithRequestHeaders, Client: FHIRHttpExchang
                 let Some(remote_resource) = client
                     .read(
                         ctx.clone(),
-                        AnyResourceType::parse_any_release(resource_type).map_err(|_| {
+                        AnyResourceType::parse(script.release, resource_type).map_err(|_| {
                             OperationOutcomeError::error(
                                 IssueType::invalid(),
                                 format!(
@@ -2141,13 +1819,7 @@ async fn setup_fixtures<CTX: Clone + WithRequestHeaders, Client: FHIRHttpExchang
                     ));
                 };
 
-                // Fixtures are R4 resources, as the TestScript that holds them is.
-                remote_resource.into_r4().map_err(|_| {
-                    OperationOutcomeError::error(
-                        IssueType::not_supported(),
-                        format!("Resource '{resource_type}/{id}' is not an R4 resource."),
-                    )
-                })?
+                remote_resource
             };
 
             state_lock.fixtures.insert(
@@ -2166,46 +1838,28 @@ async fn run_setup<CTX: Clone + WithRequestHeaders, Client: FHIRHttpExchange<CTX
     client: &Client,
     ctx: CTX,
     state: Arc<Mutex<TestState>>,
-    pointer: TypedPointer<TestScript, TestScriptSetup>,
-    options: Arc<TestRunnerOptions>,
-) -> Result<TestResult<TestReportSetup>, TestScriptError> {
+    script: &TestScript,
+    actions: &[Action],
+    options: &TestRunnerOptions,
+) -> Result<TestResult<Vec<ActionResult>>, TestScriptError> {
     let mut cur_state = state;
+    let mut setup_results = Vec::with_capacity(actions.len());
 
-    let mut setup_results = TestReportSetup {
-        action: vec![],
-        ..Default::default()
-    };
-
-    let Some(setup) = pointer.value() else {
-        return Ok(TestResult {
-            state: cur_state,
-            value: setup_results,
-        });
-    };
-
-    for action in setup.action.iter().enumerate() {
-        let action_pointer = pointer
-            .descend::<Vec<TestScriptSetupAction>>(&Key::Field("action".to_string()))
-            .and_then(|p| p.descend::<TestScriptSetupAction>(&Key::Index(action.0)));
-
-        let action_pointer = action_pointer.ok_or_else(|| {
-            TestScriptError::ExecutionError(format!(
-                "Failed to retrieve TestScript action at index {}.",
-                action.0
-            ))
-        })?;
-
-        let result = run_setup_action(
+    for (index, action) in actions.iter().enumerate() {
+        let path = format!("/setup/action/{index}");
+        let result = run_action(
             client,
             ctx.clone(),
             cur_state,
-            action_pointer,
-            options.clone(),
+            script,
+            action,
+            &path,
+            options,
         )
         .await?;
         cur_state = result.state;
 
-        setup_results.action.push(result.value);
+        setup_results.push(result.value);
     }
 
     Ok(TestResult {
@@ -2218,58 +1872,28 @@ async fn run_teardown<CTX: Clone + WithRequestHeaders, Client: FHIRHttpExchange<
     client: &Client,
     ctx: CTX,
     state: Arc<Mutex<TestState>>,
-    pointer: TypedPointer<TestScript, TestScriptTeardown>,
-    options: Arc<TestRunnerOptions>,
-) -> Result<TestResult<TestReportTeardown>, TestScriptError> {
+    script: &TestScript,
+    operations: &[Operation],
+    options: &TestRunnerOptions,
+) -> Result<TestResult<Vec<Outcome>>, TestScriptError> {
     let mut cur_state = state;
+    let mut teardown_results = Vec::with_capacity(operations.len());
 
-    let mut teardown_results = TestReportTeardown {
-        action: vec![],
-        ..Default::default()
-    };
-
-    let Some(actions) = pointer.value() else {
-        return Ok(TestResult {
-            state: cur_state,
-            value: teardown_results,
-        });
-    };
-
-    for action in actions.action.iter().enumerate() {
-        let action_pointer = pointer
-            .descend::<Vec<TestScriptTeardownAction>>(&Key::Field("action".to_string()))
-            .and_then(|p| p.descend::<TestScriptTeardownAction>(&Key::Index(action.0)));
-
-        let action_pointer = action_pointer.ok_or_else(|| {
-            TestScriptError::ExecutionError(format!(
-                "Failed to retrieve TestScript teardown action at index {}.",
-                action.0
-            ))
-        })?;
-
-        let operation_pointer = action_pointer
-            .descend::<TestScriptSetupActionOperation>(&Key::Field("operation".to_string()))
-            .ok_or_else(|| {
-                TestScriptError::ExecutionError(format!(
-                    "Failed to retrieve TestScript teardown operation at index {}.",
-                    action.0
-                ))
-            })?;
-
+    for (index, operation) in operations.iter().enumerate() {
+        let path = format!("/teardown/action/{index}/operation");
         let result = run_operation(
             client,
             ctx.clone(),
             cur_state,
-            operation_pointer,
-            options.clone(),
+            script,
+            operation,
+            &path,
+            options,
         )
         .await?;
         cur_state = result.state;
 
-        teardown_results.action.push(TestReportTeardownAction {
-            operation: result.value,
-            ..Default::default()
-        });
+        teardown_results.push(result.value);
     }
 
     Ok(TestResult {
@@ -2282,39 +1906,25 @@ async fn run_test<CTX: Clone + WithRequestHeaders, Client: FHIRHttpExchange<CTX>
     client: &Client,
     ctx: CTX,
     state: Arc<Mutex<TestState>>,
-    pointer: TypedPointer<TestScript, TestScriptTest>,
-    options: Arc<TestRunnerOptions>,
-) -> Result<TestResult<TestReportTest>, TestScriptError> {
+    script: &TestScript,
+    actions: &[Action],
+    path: &str,
+    options: &TestRunnerOptions,
+) -> Result<TestResult<Vec<ActionResult>>, TestScriptError> {
     let mut cur_state = state;
-    let mut test_report_test = TestReportTest {
-        action: vec![],
-        ..Default::default()
-    };
+    let mut test_report_test = Vec::with_capacity(actions.len());
 
-    let test = pointer.value().ok_or_else(|| {
-        TestScriptError::ExecutionError(format!(
-            "Failed to retrieve TestScript test at '{}'.",
-            pointer.path()
-        ))
-    })?;
-
-    for action in test.action.iter().enumerate() {
-        let Some(action_pointer) = pointer
-            .descend::<Vec<TestScriptTestAction>>(&Key::Field("action".to_string()))
-            .and_then(|p| p.descend(&Key::Index(action.0)))
-        else {
-            return Err(TestScriptError::ExecutionError(format!(
-                "Failed to retrieve TestScript test action at index {}.",
-                action.0
-            )));
-        };
+    for (index, action) in actions.iter().enumerate() {
+        let action_path = format!("{path}/action/{index}");
         let state = cur_state.clone();
         let result = run_action(
             client,
             ctx.clone(),
             cur_state,
-            action_pointer.clone(),
-            options.clone(),
+            script,
+            action,
+            &action_path,
+            options,
         )
         .await;
         let result = match result {
@@ -2325,21 +1935,14 @@ async fn run_test<CTX: Clone + WithRequestHeaders, Client: FHIRHttpExchange<CTX>
             // and the test's remaining actions are skipped.
             Err(TestScriptError::ExecutionError(message)) => {
                 tracing::error!(
-                    path = action_pointer.path(),
+                    path = action_path,
                     "TestScript action could not run: {message}"
                 );
                 state.lock().await.result = ReportResultCodes::fail();
-                test_report_test.action.push(TestReportTestAction {
-                    operation: Some(TestReportSetupActionOperation {
-                        result: ReportActionResultCodes::error(),
-                        message: Some(Box::new(FHIRMarkdown {
-                            value: Some(message),
-                            ..Default::default()
-                        })),
-                        ..Default::default()
-                    }),
-                    ..Default::default()
-                });
+                test_report_test.push(ActionResult::Operation(Outcome {
+                    result: ReportActionResultCodes::error(),
+                    message: Some(message),
+                }));
                 return Ok(TestResult {
                     state,
                     value: test_report_test,
@@ -2348,11 +1951,7 @@ async fn run_test<CTX: Clone + WithRequestHeaders, Client: FHIRHttpExchange<CTX>
             Err(e) => return Err(e),
         };
         cur_state = result.state;
-        test_report_test.action.push(TestReportTestAction {
-            operation: result.value.operation,
-            assert: result.value.assert,
-            ..Default::default()
-        });
+        test_report_test.push(result.value);
     }
 
     Ok(TestResult {
@@ -2365,32 +1964,23 @@ async fn run_tests<CTX: Clone + WithRequestHeaders, Client: FHIRHttpExchange<CTX
     client: &Client,
     ctx: CTX,
     state: Arc<Mutex<TestState>>,
-    pointer: TypedPointer<TestScript, Vec<TestScriptTest>>,
-    options: Arc<TestRunnerOptions>,
-) -> Result<TestResult<Vec<TestReportTest>>, TestScriptError> {
-    let mut test_results = vec![];
+    script: &TestScript,
+    tests: &[Vec<Action>],
+    options: &TestRunnerOptions,
+) -> Result<TestResult<Vec<Vec<ActionResult>>>, TestScriptError> {
+    let mut test_results = Vec::with_capacity(tests.len());
     let mut cur_state = state;
 
-    let Some(tests) = pointer.value() else {
-        return Ok(TestResult {
-            state: cur_state,
-            value: test_results,
-        });
-    };
-
-    for test in tests.iter().enumerate() {
-        let Some(test_pointer) = pointer.descend(&Key::Index(test.0)) else {
-            return Err(TestScriptError::ExecutionError(format!(
-                "Failed to retrieve TestScript test at index {}.",
-                test.0
-            )));
-        };
+    for (index, actions) in tests.iter().enumerate() {
+        let path = format!("/test/{index}");
         let test_result = run_test(
             client,
             ctx.clone(),
             cur_state,
-            test_pointer,
-            options.clone(),
+            script,
+            actions,
+            &path,
+            options,
         )
         .await?;
         cur_state = test_result.state;
@@ -2413,7 +2003,7 @@ pub struct TestRunnerOptions {
     pub index_wait_timeout: Option<Duration>,
 }
 
-/// Runs a FHIR `TestScript` using the provided client and execution context.
+/// Runs a [`TestScript`] using the provided client and execution context.
 ///
 /// This executes the `TestScript` lifecycle:
 /// - fixture setup
@@ -2433,60 +2023,43 @@ pub struct TestRunnerOptions {
     name = "testscript_run",
     skip_all,
     fields(
-        testscript.id = test_script.id.as_deref().unwrap_or("<no-id>"),
-        testscript.name = test_script.name.value.as_deref().unwrap_or("<unnamed>"),
-        testscript.url = test_script.url.value.as_deref().unwrap_or("<no-url>"),
+        testscript.id = script.id.as_deref().unwrap_or("<no-id>"),
+        testscript.name = script.name.as_deref().unwrap_or("<unnamed>"),
+        testscript.url = script.url.as_deref().unwrap_or("<no-url>"),
     )
 )]
 pub async fn run<CTX: Clone + WithRequestHeaders, Client: FHIRHttpExchange<CTX>>(
     client: &Client,
     ctx: CTX,
-    test_script: Arc<TestScript>,
+    script: Arc<TestScript>,
     options: Arc<TestRunnerOptions>,
 ) -> Result<TestReport, TestScriptError> {
     tracing::info!("Starting TestScript run");
 
-    let mut test_report = TestReport {
-        status: ReportStatusCodes::completed(),
-        testScript: Box::new(Reference {
-            reference: Some(Box::new(FHIRString {
-                value: Some(format!(
-                    "Testscript/{}",
-                    test_script.id.clone().unwrap_or_default()
-                )),
-                ..Default::default()
-            })),
-            ..Default::default()
-        }),
-        ..Default::default()
-    };
-
-    let mut state = Arc::new(Mutex::new(TestState::new()));
-    let pointer = TypedPointer::<TestScript, TestScript>::new(test_script);
-
-    state = setup_fixtures(client, ctx.clone(), state, pointer.clone(), options.clone())
+    let mut state = Arc::new(Mutex::new(TestState::new(script.release)));
+    state = setup_fixtures(client, ctx.clone(), state, &script)
         .await
         .map_err(TestScriptError::OperationError)?;
 
     let mut running_state = Ok(());
+    let (mut setup, mut test, mut teardown) = (None, None, None);
 
     // Run setup actions
-    if let Some(setup_pointer) =
-        pointer.descend::<TestScriptSetup>(&Key::Field("setup".to_string()))
-    {
+    if let Some(actions) = &script.setup {
         tracing::info!("Running TestScript setup...");
         let setup_result = run_setup(
             client,
             ctx.clone(),
             state.clone(),
-            setup_pointer,
-            options.clone(),
+            &script,
+            actions,
+            &options,
         )
         .await;
         match setup_result {
             Ok(res) => {
                 state = res.state;
-                test_report.setup = Some(res.value);
+                setup = Some(res.value);
             }
             Err(e) => {
                 tracing::error!(phase = "setup", error = ?e, "TestScript run failed during setup");
@@ -2497,23 +2070,16 @@ pub async fn run<CTX: Clone + WithRequestHeaders, Client: FHIRHttpExchange<CTX>>
 
     // Run Test actions
     if running_state.is_ok()
-        && let Some(test_pointer) =
-            pointer.descend::<Vec<TestScriptTest>>(&Key::Field("test".to_string()))
+        && let Some(tests) = &script.test
     {
         tracing::info!("Running TestScript tests...");
-        let test_result = run_tests(
-            client,
-            ctx.clone(),
-            state.clone(),
-            test_pointer,
-            options.clone(),
-        )
-        .await;
+        let test_result =
+            run_tests(client, ctx.clone(), state.clone(), &script, tests, &options).await;
 
         match test_result {
             Ok(res) => {
                 state = res.state;
-                test_report.test = Some(res.value);
+                test = Some(res.value);
             }
 
             Err(e) => {
@@ -2523,71 +2089,77 @@ pub async fn run<CTX: Clone + WithRequestHeaders, Client: FHIRHttpExchange<CTX>>
         }
     }
 
-    if let Some(teardown_pointer) =
-        pointer.descend::<TestScriptTeardown>(&Key::Field("teardown".to_string()))
-    {
+    if let Some(operations) = &script.teardown {
         tracing::info!("Running TestScript teardown...");
 
         let result = run_teardown(
             client,
             ctx.clone(),
             state.clone(),
-            teardown_pointer,
-            options.clone(),
+            &script,
+            operations,
+            &options,
         )
         .await?;
 
-        // state = result.state;
-        test_report.teardown = Some(result.value);
+        teardown = Some(result.value);
     }
 
     running_state?;
 
-    let state_guard = state.lock().await;
     // Only set result to fail so if still pending can assume pass.
     // Flip to fail in assertion tests if any fail.
-    match &state_guard.result {
-        state if state == &ReportResultCodes::pending() => {
-            test_report.result = ReportResultCodes::pass();
-        }
-        status => test_report.result = status.clone(),
-    }
+    let result = match &state.lock().await.result {
+        result if result == &ReportResultCodes::pending() => ReportResultCodes::pass(),
+        result => result.clone(),
+    };
 
-    if test_report.result == ReportResultCodes::fail() {
-        tracing::error!(result = ?test_report.result, "TestScript run finished with failures");
+    if result == ReportResultCodes::fail() {
+        tracing::error!(result = ?result, "TestScript run finished with failures");
     } else {
-        tracing::info!(result = ?test_report.result, "TestScript run finished");
+        tracing::info!(result = ?result, "TestScript run finished");
     }
 
-    Ok(test_report)
+    Ok(TestReport {
+        id: None,
+        extension: Vec::new(),
+        result,
+        release: script.release,
+        script_id: script.id.clone(),
+        script_url: script.url.clone(),
+        setup,
+        test,
+        teardown,
+    })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use haste_fhir_client::request::{FHIRCreateResponse, FHIRDeleteInstanceResponse};
-    use haste_fhir_model::{Bundle, BundleEntry, terminology::BundleType};
+    use haste_fhir_model::{BundleEntry, terminology::BundleType};
 
-    fn patient(id: &str, version_id: &str) -> r4::Resource {
-        serde_json::from_value(serde_json::json!({
-            "resourceType": "Patient",
-            "id": id,
-            "meta": { "versionId": version_id }
-        }))
-        .expect("valid Patient")
+    fn patient(id: &str, version_id: &str) -> Resource {
+        FHIRRelease::R4
+            .parse_any_type_value(serde_json::json!({
+                "resourceType": "Patient",
+                "id": id,
+                "meta": { "versionId": version_id }
+            }))
+            .expect("valid Patient")
     }
 
-    /// A response fixture holds the any-release resource and a fixture of
-    /// the `TestScript`'s own holds R4's: both are read as the R4 resource.
+    /// A fixture of a response and one of the `TestScript`'s own are read
+    /// alike.
     #[test]
     fn a_fixture_resource_is_read_from_a_response_and_from_the_testscript() {
-        let mut state = TestState::new();
+        let mut state = TestState::new(FHIRRelease::R4);
         state.fixtures.insert(
             "create-response".to_string(),
             Fixtures::Response(RecordedResponse {
                 response: Response::Interaction(Box::new(FHIRResponse::Create(
                     FHIRCreateResponse {
-                        resource: Resource::R4(patient("p1", "v1")),
+                        resource: patient("p1", "v1"),
                     },
                 ))),
                 http: None,
@@ -2600,10 +2172,7 @@ mod tests {
         for (fixture_id, id) in [("create-response", "p1"), ("own", "p2")] {
             let fixture = state.resolve_fixture(fixture_id).unwrap();
             let resource = fixture_resource(fixture, fixture_id).unwrap();
-            assert!(
-                matches!(&resource, r4::Resource::Patient(patient) if patient.id.as_deref() == Some(id)),
-                "{fixture_id}"
-            );
+            assert_eq!(resource.id().as_deref(), Some(id), "{fixture_id}");
         }
     }
 
@@ -2642,7 +2211,7 @@ mod tests {
     #[test]
     fn writes_record_the_version_search_must_return() {
         let created = FHIRResponse::Create(FHIRCreateResponse {
-            resource: Resource::R4(patient("p1", "v1")),
+            resource: patient("p1", "v1"),
         });
         let write = indexed_write(&created).expect("a create is a write");
         assert_eq!(write.resource_type, AnyResourceType::Patient);
@@ -2652,7 +2221,7 @@ mod tests {
         // A delete must be gone from search, whatever version it was.
         let deleted = FHIRResponse::Delete(DeleteResponse::Instance(Box::new(
             FHIRDeleteInstanceResponse {
-                resource: Resource::R4(patient("p1", "v2")),
+                resource: patient("p1", "v2"),
             },
         )));
         assert_eq!(
@@ -2665,8 +2234,8 @@ mod tests {
 
     #[test]
     fn a_bundle_records_its_last_written_entry() {
-        let entry = |resource: Option<r4::Resource>| BundleEntry {
-            resource: resource.map(|resource| Box::new(resource.into())),
+        let entry = |resource: Option<Resource>| BundleEntry {
+            resource: resource.map(Box::new),
             ..Default::default()
         };
         let response = FHIRResponse::Batch(FHIRBatchResponse {
@@ -2707,6 +2276,37 @@ mod tests {
         assert!(
             reads_search_index(&transaction),
             "a transaction resolves conditional references by search"
+        );
+    }
+
+    #[test]
+    fn response_codes_of_every_release_are_statuses() {
+        for (r4, r5, status) in [
+            ("bad", "badRequest", 400),
+            ("unprocessable", "unprocessableContent", 422),
+            ("okay", "okay", 200),
+        ] {
+            assert_eq!(response_code_status(r4), Some(status));
+            assert_eq!(response_code_status(r5), Some(status));
+        }
+        assert_eq!(response_code_status("unknown"), None);
+    }
+
+    #[test]
+    fn a_resource_type_is_the_releases() {
+        let operation = |resource: &str| Operation {
+            resource: Some(resource.to_string()),
+            ..Default::default()
+        };
+
+        assert_eq!(
+            derive_resource_type(FHIRRelease::R4, &operation("Patient"), None, "p").unwrap(),
+            AnyResourceType::Patient
+        );
+        // R5's alone.
+        assert!(
+            derive_resource_type(FHIRRelease::R4, &operation("ActorDefinition"), None, "p")
+                .is_err()
         );
     }
 }
