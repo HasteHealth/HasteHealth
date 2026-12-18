@@ -1055,7 +1055,7 @@ mod tests {
         for query in [
             "url=x&_id=y&_lastUpdated=gt2020&_count=5&_offset=2&_total=accurate",
             "_sort=-date,name",
-            // Refused later, by the in-memory search, as the release's.
+            // A modifier keeps a parameter the release's.
             "url:below=x",
         ] {
             assert!(by_release(query), "{query} is by the release's");
@@ -1067,6 +1067,63 @@ mod tests {
             "_list=x",
         ] {
             assert!(!by_release(query), "{query} is not by the release's");
+        }
+    }
+
+    /// The cases of the `uri_above_below` TestScript, which runs on Postgres
+    /// and Elasticsearch, and a URN, which has no hierarchy.
+    #[tokio::test]
+    async fn a_uri_is_matched_above_and_below_as_postgres_matches_it() {
+        use haste_fhir_client::request::FHIRSearchTypeRequest;
+        let value_set = |id: &str, url: &str| {
+            FHIRRelease::R4
+                .parse_any_type(
+                    serde_json::json!({ "resourceType": "ValueSet", "id": id, "url": url, "status": "active" })
+                        .to_string()
+                        .as_bytes(),
+                )
+                .expect("a ValueSet")
+        };
+        let search = MemorySearch::new([
+            value_set("a", "http://acme.org/fhir/ValueSet/123"),
+            value_set("b", "http://acme.org/fhir/other_set"),
+            value_set("c", "urn:oid:1.2.3"),
+        ]);
+        for (query, expected) in [
+            ("url:below=http://acme.org/fhir/", &["a", "b"][..]),
+            ("url:below=http://acme.org/fhir/ValueSet/", &["a"]),
+            ("url:below=http://acme.org/fhir/ValueSet/1_3", &[]),
+            ("url:below=http://acme.org/fhir/%25", &[]),
+            ("url:below=HTTP://acme.org/fhir/", &[]),
+            ("url:below=urn:oid:1.2", &["c"]),
+            (
+                "url:above=http://acme.org/fhir/ValueSet/123/_history/5",
+                &["a"],
+            ),
+            ("url:above=http://acme.org/fhir/ValueSet/1234", &[]),
+            ("url:above=http://acme.org/fhir/other_set", &["b"]),
+            ("url:above=urn:oid:1.2.3.4", &[]),
+            (
+                "url:above=urn:oid:1.2.3,http://acme.org/fhir/other_set/x",
+                &["b", "c"],
+            ),
+        ] {
+            let request = SearchRequest::Type(FHIRSearchTypeRequest {
+                resource_type: AnyResourceType::ValueSet,
+                parameters: ParsedParameters::try_from(query).expect("parses"),
+            });
+            let found = search
+                .matches(&SupportedFHIRVersions::R4, &request, None)
+                .await
+                .unwrap();
+            let mut ids = found
+                .entries
+                .iter()
+                .filter_map(|found| found.resource.get_field("id"))
+                .filter_map(|id| id.as_any().downcast_ref::<String>().cloned())
+                .collect::<Vec<_>>();
+            ids.sort();
+            assert_eq!(ids, expected, "{query}");
         }
     }
 

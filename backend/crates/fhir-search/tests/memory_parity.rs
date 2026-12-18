@@ -128,6 +128,38 @@ const SEARCHES: &[(AnyResourceType, &str)] = &[
     (AnyResourceType::SearchParameter, "code=name"),
     (AnyResourceType::SearchParameter, "type=token&base=Patient"),
     (AnyResourceType::SearchParameter, "target=Patient"),
+    (
+        AnyResourceType::StructureDefinition,
+        "url:below=http://hl7.org/fhir/StructureDefinition/",
+    ),
+    (
+        AnyResourceType::StructureDefinition,
+        "url:below=http://hl7.org/fhir/StructureDefinition/P",
+    ),
+    (
+        AnyResourceType::StructureDefinition,
+        "url:above=http://hl7.org/fhir/StructureDefinition/Patient/_history/1",
+    ),
+    (
+        AnyResourceType::ValueSet,
+        "url:below=http://hl7.org/fhir/ValueSet/administrative",
+    ),
+    (
+        AnyResourceType::ValueSet,
+        "reference:below=http://hl7.org/fhir/",
+    ),
+    (
+        AnyResourceType::CodeSystem,
+        "url:below=http://hl7.org/fhir/",
+    ),
+    (
+        AnyResourceType::SearchParameter,
+        "url:below=http://hl7.org/fhir/SearchParameter/Patient-",
+    ),
+    (
+        AnyResourceType::SearchParameter,
+        "url:above=http://hl7.org/fhir/SearchParameter/Patient-name/x,http://hl7.org/fhir/SearchParameter/Resource-id",
+    ),
 ];
 
 /// Sorted searches. Those that sort by a string are checked for order only

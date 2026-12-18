@@ -4,7 +4,7 @@
     "title": "Artifact interactions",
     "status": "active",
     "url": "https://haste.health/fhir/TestScript/artifact-interactions",
-    "description": "A project's own ValueSet has history and versions; the release's definitions have none. A ValueSet search the release's definitions can't answer is refused with not-supported rather than answered from the project's alone.",
+    "description": "A project's own ValueSet has history and versions; the release's definitions have none. url:below and url:above find the release's ValueSets. A ValueSet search the release's definitions can't answer is refused with not-supported rather than answered from the project's alone.",
     "resourceType": "TestScript",
     "contained": [
         {
@@ -146,9 +146,9 @@
             ]
         },
         {
-            "id": "refused-searches",
-            "name": "Searches the release's definitions can't answer",
-            "description": "url:above, url:below and _revinclude on ValueSet each return a not-supported OperationOutcome.",
+            "id": "release-uri-modifiers",
+            "name": "url:below and url:above on the release's ValueSets",
+            "description": "The release's administrative-gender ValueSet is found by a prefix of its URL and by a URL under it.",
             "action": [
                 {
                     "operation": {
@@ -158,23 +158,23 @@
                         },
                         "encodeRequestUrl": false,
                         "resource": "ValueSet",
-                        "params": "url:below=http://acme.org/fhir/&_tag=artifact-interactions-test"
+                        "params": "url:below=http://hl7.org/fhir/ValueSet/administrative-gend"
                     }
                 },
                 {
                     "assert": {
-                        "label": "url:below refused",
+                        "label": "url:below served",
                         "direction": "response",
-                        "resource": "OperationOutcome",
+                        "resource": "Bundle",
                         "warningOnly": false
                     }
                 },
                 {
                     "assert": {
-                        "label": "url:below not supported",
-                        "expression": "OperationOutcome.issue[0].code",
+                        "label": "url:below finds the release's ValueSet",
+                        "expression": "Bundle.entry.resource.where(id = 'administrative-gender').count()",
                         "operator": "equals",
-                        "value": "not-supported",
+                        "value": "1",
                         "warningOnly": false
                     }
                 },
@@ -186,26 +186,33 @@
                         },
                         "encodeRequestUrl": false,
                         "resource": "ValueSet",
-                        "params": "url:above=http://acme.org/fhir/ValueSet/1&_tag=artifact-interactions-test"
+                        "params": "url:above=http://hl7.org/fhir/ValueSet/administrative-gender/_history/1"
                     }
                 },
                 {
                     "assert": {
-                        "label": "url:above refused",
+                        "label": "url:above served",
                         "direction": "response",
-                        "resource": "OperationOutcome",
+                        "resource": "Bundle",
                         "warningOnly": false
                     }
                 },
                 {
                     "assert": {
-                        "label": "url:above not supported",
-                        "expression": "OperationOutcome.issue[0].code",
+                        "label": "url:above finds the release's ValueSet",
+                        "expression": "Bundle.entry.resource.where(id = 'administrative-gender').count()",
                         "operator": "equals",
-                        "value": "not-supported",
+                        "value": "1",
                         "warningOnly": false
                     }
-                },
+                }
+            ]
+        },
+        {
+            "id": "refused-searches",
+            "name": "A search the release's definitions can't answer",
+            "description": "_revinclude on ValueSet returns a not-supported OperationOutcome.",
+            "action": [
                 {
                     "operation": {
                         "type": {

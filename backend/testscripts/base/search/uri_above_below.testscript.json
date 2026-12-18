@@ -4,12 +4,12 @@
     "title": "Uri :above and :below",
     "name": "Uri above and below modifier tests",
     "status": "active",
-    "description": "url:below is a prefix match and url:above matches stored ancestors; LIKE wildcards in the value are literal. Questionnaire, because a ValueSet's search refuses both modifiers (artifact-interactions).",
+    "description": "url:below is a prefix match and url:above matches stored ancestors; LIKE wildcards in the value are literal.",
     "resourceType": "TestScript",
     "contained": [
         {
-            "id": "questionnaire-a",
-            "resourceType": "Questionnaire",
+            "id": "vs-a",
+            "resourceType": "ValueSet",
             "meta": {
                 "tag": [
                     {
@@ -17,12 +17,12 @@
                     }
                 ]
             },
-            "url": "http://acme.org/fhir/Questionnaire/123",
+            "url": "http://acme.org/fhir/ValueSet/123",
             "status": "active"
         },
         {
-            "id": "questionnaire-b",
-            "resourceType": "Questionnaire",
+            "id": "vs-b",
+            "resourceType": "ValueSet",
             "meta": {
                 "tag": [
                     {
@@ -36,17 +36,17 @@
     ],
     "fixture": [
         {
-            "id": "fixture-questionnaire-a",
+            "id": "fixture-vs-a",
             "resource": {
-                "reference": "#questionnaire-a"
+                "reference": "#vs-a"
             },
             "autocreate": false,
             "autodelete": false
         },
         {
-            "id": "fixture-questionnaire-b",
+            "id": "fixture-vs-b",
             "resource": {
-                "reference": "#questionnaire-b"
+                "reference": "#vs-b"
             },
             "autocreate": false,
             "autodelete": false
@@ -63,9 +63,9 @@
                             "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
                             "code": "create"
                         },
-                        "resource": "Questionnaire",
-                        "sourceId": "fixture-questionnaire-a",
-                        "responseId": "create-fixture-questionnaire-a",
+                        "resource": "ValueSet",
+                        "sourceId": "fixture-vs-a",
+                        "responseId": "create-fixture-vs-a",
                         "encodeRequestUrl": false
                     }
                 },
@@ -75,9 +75,9 @@
                             "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
                             "code": "create"
                         },
-                        "resource": "Questionnaire",
-                        "sourceId": "fixture-questionnaire-b",
-                        "responseId": "create-fixture-questionnaire-b",
+                        "resource": "ValueSet",
+                        "sourceId": "fixture-vs-b",
+                        "responseId": "create-fixture-vs-b",
                         "encodeRequestUrl": false
                     }
                 },
@@ -87,7 +87,7 @@
                             "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
                             "code": "search"
                         },
-                        "resource": "Questionnaire",
+                        "resource": "ValueSet",
                         "params": "url:below=http://acme.org/fhir/&_tag=uri-modifier-test",
                         "encodeRequestUrl": false
                     }
@@ -106,8 +106,8 @@
                             "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
                             "code": "search"
                         },
-                        "resource": "Questionnaire",
-                        "params": "url:below=http://acme.org/fhir/Questionnaire/&_tag=uri-modifier-test",
+                        "resource": "ValueSet",
+                        "params": "url:below=http://acme.org/fhir/ValueSet/&_tag=uri-modifier-test",
                         "encodeRequestUrl": false
                     }
                 },
@@ -125,8 +125,8 @@
                             "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
                             "code": "search"
                         },
-                        "resource": "Questionnaire",
-                        "params": "url:below=http://acme.org/fhir/Questionnaire/1_3&_tag=uri-modifier-test",
+                        "resource": "ValueSet",
+                        "params": "url:below=http://acme.org/fhir/ValueSet/1_3&_tag=uri-modifier-test",
                         "encodeRequestUrl": false
                     }
                 },
@@ -144,7 +144,7 @@
                             "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
                             "code": "search"
                         },
-                        "resource": "Questionnaire",
+                        "resource": "ValueSet",
                         "params": "url:below=http://acme.org/fhir/%25&_tag=uri-modifier-test",
                         "encodeRequestUrl": false
                     }
@@ -163,8 +163,8 @@
                             "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
                             "code": "search"
                         },
-                        "resource": "Questionnaire",
-                        "params": "url:above=http://acme.org/fhir/Questionnaire/123/_history/5&_tag=uri-modifier-test",
+                        "resource": "ValueSet",
+                        "params": "url:above=http://acme.org/fhir/ValueSet/123/_history/5&_tag=uri-modifier-test",
                         "encodeRequestUrl": false
                     }
                 },
@@ -182,8 +182,8 @@
                             "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
                             "code": "search"
                         },
-                        "resource": "Questionnaire",
-                        "params": "url:above=http://acme.org/fhir/Questionnaire/1234&_tag=uri-modifier-test",
+                        "resource": "ValueSet",
+                        "params": "url:above=http://acme.org/fhir/ValueSet/1234&_tag=uri-modifier-test",
                         "encodeRequestUrl": false
                     }
                 },
@@ -201,7 +201,7 @@
                             "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
                             "code": "search"
                         },
-                        "resource": "Questionnaire",
+                        "resource": "ValueSet",
                         "params": "url:above=http://acme.org/fhir/other_set&_tag=uri-modifier-test",
                         "encodeRequestUrl": false
                     }

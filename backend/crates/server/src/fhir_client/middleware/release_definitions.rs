@@ -7,7 +7,7 @@
 //! definitions have no versions.
 //!
 //! A search of these types supports less than one of other types: what the
-//! in-memory search refuses (`:above`, `:below`, `:text`, a chain), and
+//! in-memory search refuses (`:text`, a chain), and
 //! `_include` and `_revinclude`, refuse the whole search rather than return
 //! only the project's half. A search by a parameter the release doesn't
 //! define (a project's own, `_list`) finds only the project's: the release's
