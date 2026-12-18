@@ -9,7 +9,7 @@ license = "Apache-2.0"
 [features]
 # Builds R5's model and definitions in (`cargo run --features r5 server start`).
 # R4's are always built.
-r5 = ["haste-server/r5", "haste-fhir-model/r5"]
+r5 = ["haste-server/r5", "haste-fhir-model/r5", "haste-testscript-runner/r5"]
 
 [profile.release]
 lto = "thin"
