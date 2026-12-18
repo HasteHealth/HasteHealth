@@ -192,6 +192,9 @@ async fn search<'a, B: Backend>(
     }
 
     let release = ctx.fhir_version.release();
+    // A filter or sort key only the project defines (its own SearchParameter,
+    // `_list`), even beside the release's, searches the project alone: the
+    // release's definitions aren't indexed by it, so none could match.
     if !by_release_parameters(release, &search.resource_type, &search.parameters) {
         return next
             .run(state, ctx, FHIRRequest::Search(SearchRequest::Type(search)))
