@@ -93,7 +93,8 @@ fn a_bundle_is_read_only_as_a_release() {
     let error = serde_json::from_slice::<Bundle>(&json).unwrap_err();
     assert!(error.to_string().contains("none is being read"), "{error}");
 
-    // A release without a model reads none.
+    // A release without a model reads none: R5, built without its feature.
+    #[cfg(not(feature = "r5"))]
     assert!(FHIRRelease::R5.parse_as::<Bundle>(&json).is_err());
 
     // A Bundle that holds no resource and no signature needs no release.

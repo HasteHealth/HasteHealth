@@ -29,13 +29,16 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::hash::Hash;
 
 use indexmap::IndexMap;
-use proc_macro2::{Delimiter, Group, TokenStream, TokenTree};
-use quote::quote;
+use proc_macro2::{Delimiter, Group, Ident, TokenStream, TokenTree};
+use quote::{format_ident, quote};
 use serde::Serialize;
 
 use super::data_types::{self, GeneratedType};
 use super::terminology::{self, BoundValueSet};
-use crate::definitions::{Definitions, ElementDefinition, ResourceTypes, StructureDefinition};
+use crate::definitions::{
+    Definitions, ElementDefinition, ResourceTypes, StructureDefinition,
+    without_unheld_abstract_types,
+};
 use crate::utilities::conversion::Dependency;
 
 /// The module of the model the shared types are generated into.
@@ -54,6 +57,24 @@ const EXTENSION_VALUE: &str = "Extension.value[x]";
 /// The name of a release in the shared module's `FHIRRelease`: `R4` for `r4`.
 pub(super) fn release_variant(release: &str) -> String {
     release.to_uppercase()
+}
+
+/// How generated code names one release. What is written for each release
+/// with a model is made from one of these per release, not from lists that
+/// must line up.
+pub(super) struct ReleaseNames {
+    /// Its variant of `FHIRRelease` and of `Resource`: `R5`.
+    pub(super) variant: Ident,
+    /// Its module of the model: `r5`.
+    pub(super) module: Ident,
+    /// The attribute on code that names its model. Every release but the
+    /// oldest is a cargo feature of the model named for it, so its model is
+    /// compiled only when asked for: `#[cfg(feature = "r5")]`. Nothing for the
+    /// oldest, which is always compiled.
+    pub(super) gate: TokenStream,
+    /// The attribute on the arm that stands in for it while its model is not
+    /// compiled: `#[cfg(not(feature = "r5"))]`. `None` for the oldest.
+    pub(super) gate_off: Option<TokenStream>,
 }
 
 /// A release whose data types are compared with the others'.
@@ -188,7 +209,7 @@ impl<'a> Release<'a> {
             definitions,
             generated,
         } = candidate;
-        let structure_definitions: Vec<StructureDefinition> = definitions.of_type()?;
+        let structure_definitions = without_unheld_abstract_types(definitions.of_type()?);
         let resource_types = ResourceTypes::new(&structure_definitions);
 
         let bound = terminology::bound_value_sets(definitions.of_type()?, definitions.of_type()?)?;
@@ -520,6 +541,44 @@ impl Shared {
     /// Whether a model is generated for `release`.
     pub(super) fn has_model(&self, release: &str) -> bool {
         self.models.iter().any(|model| model == release)
+    }
+
+    /// How generated code names `release`.
+    pub(super) fn names(&self, release: &str) -> ReleaseNames {
+        let oldest = self
+            .releases
+            .first()
+            .is_some_and(|oldest| oldest == release);
+
+        ReleaseNames {
+            variant: format_ident!("{}", release_variant(release)),
+            module: format_ident!("{release}"),
+            gate: if oldest {
+                quote! {}
+            } else {
+                quote! { #[cfg(feature = #release)] }
+            },
+            gate_off: (!oldest).then(|| quote! { #[cfg(not(feature = #release))] }),
+        }
+    }
+
+    /// How generated code names each release with a model, oldest first: one
+    /// record per release, from which each list of per-release arms is made.
+    pub(super) fn modeled(&self) -> Vec<ReleaseNames> {
+        self.releases
+            .iter()
+            .filter(|release| self.has_model(release))
+            .map(|release| self.names(release))
+            .collect()
+    }
+
+    /// The `FHIRRelease` variant of each release without a model.
+    pub(super) fn unmodeled(&self) -> Vec<Ident> {
+        self.releases
+            .iter()
+            .filter(|release| !self.has_model(release))
+            .map(|release| format_ident!("{}", release_variant(release)))
+            .collect()
     }
 
     /// Checks that every definition `required` is shared: a resource's own

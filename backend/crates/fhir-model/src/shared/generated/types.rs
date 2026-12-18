@@ -1279,6 +1279,9 @@ pub enum ExtensionValueTypeChoice {
     Meta(Box<Meta>),
     #[fhir_release(crate::shared::generated::FHIRRelease::R4)]
     R4(crate::r4::generated::types::ExtensionValue),
+    #[cfg(feature = "r5")]
+    #[fhir_release(crate::shared::generated::FHIRRelease::R5)]
+    R5(crate::r5::generated::types::ExtensionValue),
 }
 impl Default for ExtensionValueTypeChoice {
     fn default() -> Self {
@@ -1307,7 +1310,7 @@ pub struct Extension {
     pub extension: Option<Vec<Extension>>,
     #[doc = "Source of the definition for the extension code - a logical name or a URL."]
     pub url: String,
-    # [type_choice_variants (complex = ["valueAddress" , "valueAge" , "valueCodeableConcept" , "valueCoding" , "valueContactPoint" , "valueCount" , "valueDistance" , "valueDuration" , "valueHumanName" , "valueIdentifier" , "valueMoney" , "valuePeriod" , "valueQuantity" , "valueRange" , "valueRatio" , "valueReference" , "valueTiming" , "valueContactDetail" , "valueContributor" , "valueUsageContext" , "valueMeta" , "valueAnnotation" , "valueAttachment" , "valueSampledData" , "valueSignature" , "valueDataRequirement" , "valueExpression" , "valueParameterDefinition" , "valueRelatedArtifact" , "valueTriggerDefinition" , "valueDosage"] , primitive = ["valueBase64Binary" , "valueBoolean" , "valueCanonical" , "valueCode" , "valueDate" , "valueDateTime" , "valueDecimal" , "valueId" , "valueInstant" , "valueInteger" , "valueMarkdown" , "valueOid" , "valuePositiveInt" , "valueString" , "valueTime" , "valueUnsignedInt" , "valueUri" , "valueUrl" , "valueUuid"])]
+    # [type_choice_variants (complex = ["valueAddress" , "valueAge" , "valueCodeableConcept" , "valueCoding" , "valueContactPoint" , "valueCount" , "valueDistance" , "valueDuration" , "valueHumanName" , "valueIdentifier" , "valueMoney" , "valuePeriod" , "valueQuantity" , "valueRange" , "valueRatio" , "valueReference" , "valueTiming" , "valueContactDetail" , "valueContributor" , "valueUsageContext" , "valueMeta" , "valueAnnotation" , "valueAttachment" , "valueSampledData" , "valueSignature" , "valueDataRequirement" , "valueExpression" , "valueParameterDefinition" , "valueRelatedArtifact" , "valueTriggerDefinition" , "valueDosage" , "valueCodeableReference" , "valueRatioRange" , "valueAvailability" , "valueExtendedContactDetail"] , primitive = ["valueBase64Binary" , "valueBoolean" , "valueCanonical" , "valueCode" , "valueDate" , "valueDateTime" , "valueDecimal" , "valueId" , "valueInstant" , "valueInteger" , "valueMarkdown" , "valueOid" , "valuePositiveInt" , "valueString" , "valueTime" , "valueUnsignedInt" , "valueUri" , "valueUrl" , "valueUuid" , "valueInteger64"])]
     #[doc = "Value of extension - must be one of a constrained set of the data types (see"]
     #[doc = "[`Extensibility`](extensibility.html) for a list)."]
     pub value: Option<ExtensionValueTypeChoice>,
@@ -2688,6 +2691,8 @@ impl ExtensionValueTypeChoice {
                 .map(|slot| slot.clone_from(value))
                 .is_some(),
             ExtensionValueTypeChoice::R4(value) => value.assign_to(slot),
+            #[cfg(feature = "r5")]
+            ExtensionValueTypeChoice::R5(value) => value.assign_to(slot),
         }
     }
 }
@@ -2757,7 +2762,7 @@ pub struct ParametersParameter {
     #[primitive]
     #[doc = "The name of the parameter (reference to the operation definition)."]
     pub name: Box<FHIRString>,
-    # [type_choice_variants (complex = ["valueAddress" , "valueAge" , "valueCodeableConcept" , "valueCoding" , "valueContactPoint" , "valueCount" , "valueDistance" , "valueDuration" , "valueHumanName" , "valueIdentifier" , "valueMoney" , "valuePeriod" , "valueQuantity" , "valueRange" , "valueRatio" , "valueReference" , "valueTiming" , "valueContactDetail" , "valueContributor" , "valueUsageContext" , "valueMeta" , "valueAnnotation" , "valueAttachment" , "valueSampledData" , "valueSignature" , "valueDataRequirement" , "valueExpression" , "valueParameterDefinition" , "valueRelatedArtifact" , "valueTriggerDefinition" , "valueDosage"] , primitive = ["valueBase64Binary" , "valueBoolean" , "valueCanonical" , "valueCode" , "valueDate" , "valueDateTime" , "valueDecimal" , "valueId" , "valueInstant" , "valueInteger" , "valueMarkdown" , "valueOid" , "valuePositiveInt" , "valueString" , "valueTime" , "valueUnsignedInt" , "valueUri" , "valueUrl" , "valueUuid"])]
+    # [type_choice_variants (complex = ["valueAddress" , "valueAge" , "valueCodeableConcept" , "valueCoding" , "valueContactPoint" , "valueCount" , "valueDistance" , "valueDuration" , "valueHumanName" , "valueIdentifier" , "valueMoney" , "valuePeriod" , "valueQuantity" , "valueRange" , "valueRatio" , "valueReference" , "valueTiming" , "valueContactDetail" , "valueContributor" , "valueUsageContext" , "valueMeta" , "valueAnnotation" , "valueAttachment" , "valueSampledData" , "valueSignature" , "valueDataRequirement" , "valueExpression" , "valueParameterDefinition" , "valueRelatedArtifact" , "valueTriggerDefinition" , "valueDosage" , "valueCodeableReference" , "valueRatioRange" , "valueAvailability" , "valueExtendedContactDetail"] , primitive = ["valueBase64Binary" , "valueBoolean" , "valueCanonical" , "valueCode" , "valueDate" , "valueDateTime" , "valueDecimal" , "valueId" , "valueInstant" , "valueInteger" , "valueMarkdown" , "valueOid" , "valuePositiveInt" , "valueString" , "valueTime" , "valueUnsignedInt" , "valueUri" , "valueUrl" , "valueUuid" , "valueInteger64"])]
     #[doc = "If the parameter is a data type."]
     pub value: Option<ExtensionValueTypeChoice>,
     #[doc = "If the parameter is a whole resource."]
@@ -2775,7 +2780,13 @@ impl TryFrom<crate::Resource> for Parameters {
             crate::Resource::R4(crate::r4::generated::resources::Resource::Parameters(
                 parameters,
             )) => Ok(Parameters::from(parameters)),
+            #[cfg(feature = "r5")]
+            crate::Resource::R5(crate::r5::generated::resources::Resource::Parameters(
+                parameters,
+            )) => Ok(Parameters::from(parameters)),
             resource @ crate::Resource::R4(_) => Err(resource),
+            #[cfg(feature = "r5")]
+            resource @ crate::Resource::R5(_) => Err(resource),
         }
     }
 }
@@ -2796,6 +2807,17 @@ impl crate::shared::generated::FHIRRelease {
                     },
                 )
             }
+            #[cfg(feature = "r5")]
+            crate::shared::generated::FHIRRelease::R5 => {
+                crate::r5::generated::resources::Parameters::of_any_release(parameters).map(
+                    |parameters| {
+                        crate::Resource::R5(crate::r5::generated::resources::Resource::Parameters(
+                            parameters,
+                        ))
+                    },
+                )
+            }
+            #[cfg(not(feature = "r5"))]
             crate::shared::generated::FHIRRelease::R5 => None,
         }
     }

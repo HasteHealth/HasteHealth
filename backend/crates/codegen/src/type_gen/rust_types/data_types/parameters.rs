@@ -16,7 +16,7 @@ use quote::{format_ident, quote};
 use super::{
     Context, EXTENSION_VALUE, GenerationTarget, field_ident, get_struct_key_value,
     rust_resource_ident,
-    shared::{self, Shared},
+    shared::{ReleaseNames, Shared},
     shared_module,
 };
 use crate::definitions::{ElementDefinition, StructureDefinition};
@@ -183,7 +183,7 @@ pub(super) fn values(
             }) else {
                 return quote! {};
             };
-            let release = format_ident!("{}", shared::release_variant(ctx.release));
+            let release = shared.names(ctx.release).variant;
             let impls = own.iter().map(|fhir_type| {
                 let variant = rust_resource_ident(fhir_type);
                 let open = &open;
@@ -233,9 +233,10 @@ fn shared_open_values(shared: &Shared, element: &ElementDefinition, ctx: Context
             ctx,
         )
     });
-    let variants = shared
-        .generated_extension_values()
-        .map(|release| format_ident!("{}", shared::release_variant(release)));
+    let release_arms = shared.generated_extension_values().map(|release| {
+        let ReleaseNames { variant, gate, .. } = shared.names(release);
+        quote! { #gate ExtensionValueTypeChoice::#variant(value) => value.assign_to(slot), }
+    });
 
     quote! {
         impl ExtensionValueTypeChoice {
@@ -246,7 +247,7 @@ fn shared_open_values(shared: &Shared, element: &ElementDefinition, ctx: Context
             pub fn assign_to(&self, slot: &mut dyn std::any::Any) -> bool {
                 match self {
                     #(#assign,)*
-                    #(ExtensionValueTypeChoice::#variants(value) => value.assign_to(slot),)*
+                    #(#release_arms)*
                 }
             }
         }
@@ -350,32 +351,54 @@ fn any_release(sd: &StructureDefinition, shared: &Shared, ctx: Context) -> Token
 /// `FHIRRelease::parameters`: an arm for each release with a model.
 fn release_choice(shared: &Shared) -> TokenStream {
     let module = shared_module();
-    let (models, unmodeled): (Vec<_>, Vec<_>) = shared
-        .releases
+    // An arm for each release with a model, each compiled only with its model.
+    let releases = shared.modeled();
+    let held: TokenStream = releases
         .iter()
-        .partition(|release| shared.has_model(release));
-    let variants: Vec<_> = models
-        .iter()
-        .map(|release| format_ident!("{}", shared::release_variant(release)))
+        .map(|ReleaseNames { variant: release, module: release_module, gate, .. }| quote! {
+            #gate crate::Resource::#release(
+                crate::#release_module::generated::resources::Resource::Parameters(parameters),
+            ) => Ok(Parameters::from(parameters)),
+        })
         .collect();
-    let modules: Vec<_> = models
-        .iter()
-        .map(|release| format_ident!("{release}"))
-        .collect();
-    let unmodeled = (!unmodeled.is_empty()).then(|| {
-        let variants = unmodeled
-            .iter()
-            .map(|release| format_ident!("{}", shared::release_variant(release)));
-        quote! { #(#module::FHIRRelease::#variants)|* => None, }
-    });
     // Every release's resource, named: a wildcard would match a release
     // `Resource` gains without the generator knowing it.
-    let any_release = quote! { #(crate::Resource::#variants(_))|* };
-    let any_release = if variants.len() == 1 {
-        any_release
-    } else {
-        quote! { (#any_release) }
-    };
+    let other: TokenStream = releases
+        .iter()
+        .map(
+            |ReleaseNames {
+                 variant: release,
+                 gate,
+                 ..
+             }| {
+                quote! {
+                    #gate resource @ crate::Resource::#release(_) => Err(resource),
+                }
+            },
+        )
+        .collect();
+    let to_release: TokenStream = releases
+        .iter()
+        .map(|ReleaseNames { variant: release, module: release_module, gate, .. }| quote! {
+            #gate #module::FHIRRelease::#release => {
+                crate::#release_module::generated::resources::Parameters::of_any_release(parameters)
+                    .map(|parameters| crate::Resource::#release(
+                        crate::#release_module::generated::resources::Resource::Parameters(parameters),
+                    ))
+            }
+        })
+        .collect();
+    // The arms that stand in for a release while its model is not compiled.
+    let not_compiled: TokenStream = releases
+        .iter()
+        .filter_map(|release| {
+            let (variant, gate_off) = (&release.variant, release.gate_off.as_ref()?);
+            Some(quote! { #gate_off #module::FHIRRelease::#variant => None, })
+        })
+        .collect();
+    let unmodeled = shared.unmodeled();
+    let unmodeled =
+        (!unmodeled.is_empty()).then(|| quote! { #(#module::FHIRRelease::#unmodeled)|* => None, });
 
     quote! {
         impl TryFrom<crate::Resource> for Parameters {
@@ -386,10 +409,8 @@ fn release_choice(shared: &Shared) -> TokenStream {
             /// resource is handed back.
             fn try_from(resource: crate::Resource) -> Result<Self, crate::Resource> {
                 match resource {
-                    #(crate::Resource::#variants(
-                        crate::#modules::generated::resources::Resource::Parameters(parameters),
-                    ) => Ok(Parameters::from(parameters)),)*
-                    resource @ #any_release => Err(resource),
+                    #held
+                    #other
                 }
             }
         }
@@ -402,12 +423,8 @@ fn release_choice(shared: &Shared) -> TokenStream {
             #[must_use]
             pub fn parameters(self, parameters: Parameters) -> Option<crate::Resource> {
                 match self {
-                    #(#module::FHIRRelease::#variants => {
-                        crate::#modules::generated::resources::Parameters::of_any_release(parameters)
-                            .map(|parameters| crate::Resource::#variants(
-                                crate::#modules::generated::resources::Resource::Parameters(parameters),
-                            ))
-                    })*
+                    #to_release
+                    #not_compiled
                     #unmodeled
                 }
             }
@@ -423,8 +440,8 @@ struct Names {
     release: Ident,
     /// The release's choice of a parameter's value.
     choice: Ident,
-    /// The variants of the other releases with a model.
-    others: Vec<Ident>,
+    /// How the other releases with a model are named.
+    others: Vec<ReleaseNames>,
 }
 
 /// What a release's `resources.rs` adds: its `Parameters`, its parameters and
@@ -453,13 +470,13 @@ pub(super) fn conversions(
     let module = shared_module();
     let names = Names {
         any: quote! { #module::types },
-        release: format_ident!("{}", shared::release_variant(ctx.release)),
+        release: shared.names(ctx.release).variant,
         choice: format_ident!("{}", generate::type_choice_name(sd, value)),
         others: shared
             .releases
             .iter()
             .filter(|other| *other != ctx.release && shared.has_model(other))
-            .map(|other| format_ident!("{}", shared::release_variant(other)))
+            .map(|other| shared.names(other))
             .collect(),
     };
     let values = value_conversions(&names, shared, ctx.release, &extract::field_types(value))?;
@@ -527,8 +544,12 @@ fn value_conversions(
         .generated_extension_values()
         .filter(|generated| *generated != release_name)
         .map(|other| {
-            let other = format_ident!("{}", shared::release_variant(other));
-            quote! { #any::ExtensionValueTypeChoice::#other(_) => None }
+            let ReleaseNames {
+                variant: other,
+                gate,
+                ..
+            } = shared.names(other);
+            quote! { #gate #any::ExtensionValueTypeChoice::#other(_) => None }
         });
     let from_open = shared_arms.chain(own_arm).chain(other_arms);
 
@@ -546,6 +567,10 @@ fn value_conversions(
             /// `value` as this release's, or `None` if it is of another
             /// release or of a type a parameter of this release cannot be.
             #[must_use]
+            // A type the release lacks and another release's value both
+            // answer `None`. They are not one arm: another release's is
+            // compiled only with its model.
+            #[allow(clippy::match_same_arms)]
             pub fn of_any_release(value: #any::ExtensionValueTypeChoice) -> Option<Self> {
                 match value {
                     #(#from_open),*
@@ -588,10 +613,17 @@ fn resource_of_any(names: &Names, value: &TokenStream, optional: bool) -> TokenS
             resource
         }}
     } else {
+        let others = others.iter().map(
+            |ReleaseNames {
+                 variant: other,
+                 gate,
+                 ..
+             }| quote! { #gate crate::Resource::#other(_) => return None, },
+        );
         quote! {
             match *resource {
                 crate::Resource::#release(resource) => resource,
-                #(crate::Resource::#others(_))|* => return None,
+                #(#others)*
             }
         }
     };
@@ -686,6 +718,10 @@ fn struct_conversions(names: &Names, sd: &StructureDefinition, release_name: &st
             /// moved, not copied. `None` if a value or resource they hold is
             /// of another release.
             #[must_use]
+            // A resource of another release returns `None` from here; that
+            // arm is compiled only with its release's model, and without it
+            // the match is a map.
+            #[allow(clippy::manual_map)]
             pub fn of_any_release(parameters: #any::Parameters) -> Option<Self> {
                 Some(Parameters {
                     #(#whole_of_any),*
@@ -698,6 +734,8 @@ fn struct_conversions(names: &Names, sd: &StructureDefinition, release_name: &st
             /// not copied. `None` if a value or resource it holds is of
             /// another release.
             #[must_use]
+            // As in `Parameters::of_any_release`.
+            #[allow(clippy::manual_map)]
             pub fn of_any_release(parameter: #any::ParametersParameter) -> Option<Self> {
                 Some(ParametersParameter {
                     #(#part_of_any),*

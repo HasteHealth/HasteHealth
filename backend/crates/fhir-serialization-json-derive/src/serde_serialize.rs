@@ -5,8 +5,8 @@ use syn::{Data, DeriveInput};
 use crate::{
     DeserializeComplexType,
     utilities::{
-        TypeInformation, get_attribute_value, is_attribute_present, is_optional_field,
-        is_type_string, process_field, type_as_turbofish_tokens,
+        TypeInformation, get_attribute_value, is_attribute_present, is_number_written_as_string,
+        is_optional_field, is_type_string, process_field, type_as_turbofish_tokens,
     },
 };
 
@@ -43,10 +43,43 @@ fn extension_derive() -> proc_macro2::TokenStream {
     }
 }
 
+/// How a primitive's value is written: the items to declare first, then the
+/// value of `self` and of an `item` of a list, to serialize. A number written
+/// as a string (R5's `integer64`) goes through a shim that writes it as JSON
+/// text; every other value is written as it is.
+fn value_writer(
+    attrs: &[syn::Attribute],
+) -> (
+    proc_macro2::TokenStream,
+    proc_macro2::TokenStream,
+    proc_macro2::TokenStream,
+) {
+    if !is_number_written_as_string(attrs) {
+        return (quote! {}, quote! { &self.value }, quote! { &item.value });
+    }
+    (
+        quote! {
+            struct NumberAsString<'a, T>(&'a Option<T>);
+
+            impl<T: std::fmt::Display> serde::Serialize for NumberAsString<'_, T> {
+                fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+                    match self.0 {
+                        Some(value) => serializer.collect_str(value),
+                        None => serializer.serialize_none(),
+                    }
+                }
+            }
+        },
+        quote! { &NumberAsString(&self.value) },
+        quote! { NumberAsString(&item.value) },
+    )
+}
+
 pub fn fhir_primitive_serialization(input: DeriveInput) -> TokenStream {
     let name = input.ident;
 
     let extension_derive = extension_derive();
+    let (value_shim, self_value, item_value) = value_writer(&input.attrs);
 
     match input.data {
         Data::Struct(data) => {
@@ -81,14 +114,16 @@ pub fn fhir_primitive_serialization(input: DeriveInput) -> TokenStream {
                         where
                             S: serde::Serializer,
                         {
-                        self.value.serialize(serializer)
+                        #value_shim
+                        serde::Serialize::serialize(#self_value, serializer)
                     }
                 }
 
                 impl #name {
                     pub fn serialize_as_field<M: serde::ser::SerializeMap>(&self, field_name: &str, serializer: &mut M) -> Result<(), M::Error> {
+                        #value_shim
                         if !self.value.#function_to_check_empty {
-                            serializer.serialize_entry(field_name, &self.value)?;
+                            serializer.serialize_entry(field_name, #self_value)?;
                         }
 
                         if self.extension.is_some() || self.id.is_some() {
@@ -125,7 +160,8 @@ pub fn fhir_primitive_serialization(input: DeriveInput) -> TokenStream {
 
                         impl serde::Serialize for Values<'_> {
                             fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-                                serializer.collect_seq(self.0.iter().map(|item| &item.value))
+                                #value_shim
+                                serializer.collect_seq(self.0.iter().map(|item| #item_value))
                             }
                         }
 

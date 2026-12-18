@@ -6,7 +6,7 @@ use crate::utilities::{RUST_KEYWORDS, generate::capitalize};
 use proc_macro2::TokenStream;
 use quote::{format_ident, quote};
 use regex::Regex;
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 #[derive(Clone, Debug, Hash, Ord, PartialOrd, Eq, PartialEq)]
 pub(super) struct Code {
@@ -57,6 +57,13 @@ fn camelcase_with_split(identifier: &str, split: char, join: Option<&str>) -> St
 }
 
 fn identifier_encode_special_characters(identifier: &str) -> String {
+    // `-` separates words in a code, so a code of it alone (R5's optical
+    // activity, beside `+`) is named for the sign.
+    let identifier = if identifier == "-" {
+        "Minus"
+    } else {
+        identifier
+    };
     let safe_string = camelcase_with_split(identifier, ':', Some("_"));
     let safe_string = camelcase_with_split(&safe_string, '/', Some("_"));
 
@@ -72,6 +79,8 @@ fn identifier_encode_special_characters(identifier: &str) -> String {
         .replace('%', "Percent")
         .replace('!', "Not")
         .replace(';', "Semicolon")
+        // R5's MIME types (`application/fhir+json`).
+        .replace('+', "Plus")
         .split('.')
         .map(capitalize)
         .collect::<String>();
@@ -101,6 +110,33 @@ fn format_const_code_name(identifier: &str) -> String {
     let safe_string = identifier_encode_special_characters(identifier);
     let safe_string = camelcase_to_snake_case(&safe_string);
     camelcase_with_split(&safe_string, '-', Some("_"))
+}
+
+/// The name of each code's constructor, in the order of `codes`. Two codes can
+/// make one name, as R5's `PHF` and `PhF` do: the later is told apart by its
+/// place in `CODES`.
+fn code_names<'a>(codes: impl Iterator<Item = &'a str>) -> Vec<String> {
+    // In event of concurrent `_` characters, replace with a single `_`.
+    let repeated_underscores = Regex::new(r"_+").unwrap();
+    let mut taken = HashSet::new();
+
+    codes
+        .enumerate()
+        .map(|(i, code)| {
+            let mut name = repeated_underscores
+                .replace_all(&format_const_code_name(code).to_lowercase(), "_")
+                .to_string();
+
+            if RUST_KEYWORDS.contains(name.as_str()) {
+                name.push('_');
+            }
+            if !taken.insert(name.clone()) {
+                name = format!("{name}_{i}");
+                taken.insert(name.clone());
+            }
+            name
+        })
+        .collect()
 }
 
 /// The codes of a bound code type, sorted and each once, or `None` when the
@@ -152,17 +188,10 @@ fn generate_const_variants(
 
     let type_name_snake_case = camelcase_to_snake_case(&terminology_enum_name_str).to_lowercase();
 
-    // In event of concurrent `_` characters, replace with a single `_`.
-    let repeated_underscores = Regex::new(r"_+").unwrap();
+    let names = code_names(codes.iter().map(|c| c.code.as_str()));
 
-    let code_fn_variants = codes.iter().enumerate().map(|(i, c)| {
-        let mut variant_name_str = repeated_underscores
-            .replace_all(&format_const_code_name(&c.code).to_lowercase(), "_")
-            .to_string();
-
-        if RUST_KEYWORDS.contains(variant_name_str.as_str()) {
-            variant_name_str.push('_');
-        }
+    let code_fn_variants = codes.iter().zip(&names).enumerate().map(|(i, (c, name))| {
+        let variant_name_str = name.as_str();
 
         // A code named like its ValueSet (`MeasurePopulation::measure_population`)
         // keeps its name, like every other code.
@@ -925,6 +954,16 @@ pub(super) fn generate(
 mod tests {
     use super::*;
     use crate::definitions::{ValueSetCompose, ValueSetConcept};
+
+    /// R5's codes that are signs, or differ only in case, still make names a
+    /// constructor can have, each its own.
+    #[test]
+    fn every_code_gets_a_name_of_its_own() {
+        assert_eq!(
+            code_names(["PHF", "PhF", "+", "-", "application/fhir+json"].into_iter()),
+            ["phf", "phf_1", "plus", "minus", "application_fhir_plusjson"]
+        );
+    }
 
     const VALUE_SET: &str = "http://example.org/ValueSet/a";
     const CODE_SYSTEM: &str = "http://example.org/CodeSystem/a";

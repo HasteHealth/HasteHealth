@@ -3,6 +3,8 @@
 
 use crate::Resource;
 use crate::r4::generated::resources as r4;
+#[cfg(feature = "r5")]
+use crate::r5::generated::resources as r5;
 
 /// What is read of a `CompartmentDefinition`, of any release.
 ///
@@ -25,31 +27,47 @@ impl Resource {
     pub fn as_compartment_definition(&self) -> Option<&dyn CompartmentDefinitionView> {
         match self {
             Resource::R4(r4::Resource::CompartmentDefinition(definition)) => Some(definition),
+            #[cfg(feature = "r5")]
+            Resource::R5(r5::Resource::CompartmentDefinition(definition)) => Some(definition),
             Resource::R4(_) => None,
+            #[cfg(feature = "r5")]
+            Resource::R5(_) => None,
         }
     }
 }
 
-impl CompartmentDefinitionView for r4::CompartmentDefinition {
-    fn code(&self) -> Option<&str> {
-        self.code.as_str()
-    }
+/// The views of a release's `CompartmentDefinition`, written once: each release names the elements
+/// alike.
+macro_rules! compartment_definition_views {
+    ($R:ident, $r:ident) => {
+        const _: () = {
+            impl CompartmentDefinitionView for $r::CompartmentDefinition {
+                fn code(&self) -> Option<&str> {
+                    self.code.as_str()
+                }
 
-    fn members(&self) -> Vec<(&str, Vec<&str>)> {
-        self.resource
-            .iter()
-            .flatten()
-            .filter_map(|member| {
-                Some((
-                    member.code.as_str()?,
-                    member
-                        .param
+                fn members(&self) -> Vec<(&str, Vec<&str>)> {
+                    self.resource
                         .iter()
                         .flatten()
-                        .filter_map(|parameter| parameter.value.as_deref())
-                        .collect(),
-                ))
-            })
-            .collect()
-    }
+                        .filter_map(|member| {
+                            Some((
+                                member.code.as_str()?,
+                                member
+                                    .param
+                                    .iter()
+                                    .flatten()
+                                    .filter_map(|parameter| parameter.value.as_deref())
+                                    .collect(),
+                            ))
+                        })
+                        .collect()
+                }
+            }
+        };
+    };
 }
+
+compartment_definition_views!(R4, r4);
+#[cfg(feature = "r5")]
+compartment_definition_views!(R5, r5);

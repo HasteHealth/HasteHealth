@@ -3,6 +3,8 @@
 
 use crate::Resource;
 use crate::r4::generated::resources as r4;
+#[cfg(feature = "r5")]
+use crate::r5::generated::resources as r5;
 use crate::shared::generated::{
     terminology::{BoundCode, OperationParameterUse},
     types::Extension,
@@ -61,7 +63,11 @@ impl Resource {
     pub fn as_operation_definition(&self) -> Option<&dyn OperationDefinitionView> {
         match self {
             Resource::R4(r4::Resource::OperationDefinition(definition)) => Some(definition),
+            #[cfg(feature = "r5")]
+            Resource::R5(r5::Resource::OperationDefinition(definition)) => Some(definition),
             Resource::R4(_) => None,
+            #[cfg(feature = "r5")]
+            Resource::R5(_) => None,
         }
     }
 
@@ -75,116 +81,132 @@ impl Resource {
     pub fn into_operation_definition(self) -> Result<Box<dyn OperationDefinitionView>, Resource> {
         match self {
             Resource::R4(r4::Resource::OperationDefinition(definition)) => Ok(Box::new(definition)),
+            #[cfg(feature = "r5")]
+            Resource::R5(r5::Resource::OperationDefinition(definition)) => Ok(Box::new(definition)),
             resource @ Resource::R4(_) => Err(resource),
+            #[cfg(feature = "r5")]
+            resource @ Resource::R5(_) => Err(resource),
         }
     }
 }
 
-impl OperationDefinitionView for r4::OperationDefinition {
-    fn id(&self) -> Option<&str> {
-        self.id.as_deref()
-    }
+/// The views of a release's `OperationDefinition`, written once: each release names the elements
+/// alike.
+macro_rules! operation_definition_views {
+    ($R:ident, $r:ident) => {
+        const _: () = {
+            impl OperationDefinitionView for $r::OperationDefinition {
+                fn id(&self) -> Option<&str> {
+                    self.id.as_deref()
+                }
 
-    fn url(&self) -> Option<&str> {
-        self.url.as_ref().and_then(|url| url.value.as_deref())
-    }
+                fn url(&self) -> Option<&str> {
+                    self.url.as_ref().and_then(|url| url.value.as_deref())
+                }
 
-    fn name(&self) -> Option<&str> {
-        self.name.value.as_deref()
-    }
+                fn name(&self) -> Option<&str> {
+                    self.name.value.as_deref()
+                }
 
-    fn title(&self) -> Option<&str> {
-        self.title.as_ref().and_then(|title| title.value.as_deref())
-    }
+                fn title(&self) -> Option<&str> {
+                    self.title.as_ref().and_then(|title| title.value.as_deref())
+                }
 
-    fn code(&self) -> Option<&str> {
-        self.code.value.as_deref()
-    }
+                fn code(&self) -> Option<&str> {
+                    self.code.value.as_deref()
+                }
 
-    fn description(&self) -> Option<&str> {
-        self.description
-            .as_ref()
-            .and_then(|description| description.value.as_deref())
-    }
+                fn description(&self) -> Option<&str> {
+                    self.description
+                        .as_ref()
+                        .and_then(|description| description.value.as_deref())
+                }
 
-    fn system(&self) -> bool {
-        self.system.value.unwrap_or(false)
-    }
+                fn system(&self) -> bool {
+                    self.system.value.unwrap_or(false)
+                }
 
-    fn type_(&self) -> bool {
-        self.type_.value.unwrap_or(false)
-    }
+                fn type_(&self) -> bool {
+                    self.type_.value.unwrap_or(false)
+                }
 
-    fn instance(&self) -> bool {
-        self.instance.value.unwrap_or(false)
-    }
+                fn instance(&self) -> bool {
+                    self.instance.value.unwrap_or(false)
+                }
 
-    fn affects_state(&self) -> Option<bool> {
-        self.affectsState.as_ref().and_then(|affects| affects.value)
-    }
+                fn affects_state(&self) -> Option<bool> {
+                    self.affectsState.as_ref().and_then(|affects| affects.value)
+                }
 
-    fn resource_types(&self) -> Vec<&str> {
-        self.resource
-            .iter()
-            .flatten()
-            .filter_map(BoundCode::as_str)
-            .collect()
-    }
+                fn resource_types(&self) -> Vec<&str> {
+                    self.resource
+                        .iter()
+                        .flatten()
+                        .filter_map(BoundCode::as_str)
+                        .collect()
+                }
 
-    fn is_defined_on(&self, resource_type: &str) -> bool {
-        match self.resource.as_deref() {
-            None | Some([]) => true,
-            Some(types) => types
-                .iter()
-                .any(|listed| listed.as_str() == Some(resource_type)),
-        }
-    }
+                fn is_defined_on(&self, resource_type: &str) -> bool {
+                    match self.resource.as_deref() {
+                        None | Some([]) => true,
+                        Some(types) => types
+                            .iter()
+                            .any(|listed| listed.as_str() == Some(resource_type)),
+                    }
+                }
 
-    fn extension(&self) -> &[Extension] {
-        self.extension.as_deref().unwrap_or_default()
-    }
+                fn extension(&self) -> &[Extension] {
+                    self.extension.as_deref().unwrap_or_default()
+                }
 
-    fn parameters(&self) -> Vec<&dyn OperationParameterView> {
-        self.parameter
-            .iter()
-            .flatten()
-            .map(|parameter| parameter as &dyn OperationParameterView)
-            .collect()
-    }
+                fn parameters(&self) -> Vec<&dyn OperationParameterView> {
+                    self.parameter
+                        .iter()
+                        .flatten()
+                        .map(|parameter| parameter as &dyn OperationParameterView)
+                        .collect()
+                }
+            }
+
+            impl OperationParameterView for $r::OperationDefinitionParameter {
+                fn name(&self) -> Option<&str> {
+                    self.name.value.as_deref()
+                }
+
+                fn use_(&self) -> &BoundCode<OperationParameterUse> {
+                    &self.use_
+                }
+
+                fn min(&self) -> Option<i64> {
+                    self.min.value
+                }
+
+                fn max(&self) -> Option<&str> {
+                    self.max.value.as_deref()
+                }
+
+                fn documentation(&self) -> Option<&str> {
+                    self.documentation
+                        .as_ref()
+                        .and_then(|documentation| documentation.value.as_deref())
+                }
+
+                fn type_(&self) -> Option<&str> {
+                    self.type_.as_ref().and_then(BoundCode::as_str)
+                }
+
+                fn part(&self) -> Vec<&dyn OperationParameterView> {
+                    self.part
+                        .iter()
+                        .flatten()
+                        .map(|part| part as &dyn OperationParameterView)
+                        .collect()
+                }
+            }
+        };
+    };
 }
 
-impl OperationParameterView for r4::OperationDefinitionParameter {
-    fn name(&self) -> Option<&str> {
-        self.name.value.as_deref()
-    }
-
-    fn use_(&self) -> &BoundCode<OperationParameterUse> {
-        &self.use_
-    }
-
-    fn min(&self) -> Option<i64> {
-        self.min.value
-    }
-
-    fn max(&self) -> Option<&str> {
-        self.max.value.as_deref()
-    }
-
-    fn documentation(&self) -> Option<&str> {
-        self.documentation
-            .as_ref()
-            .and_then(|documentation| documentation.value.as_deref())
-    }
-
-    fn type_(&self) -> Option<&str> {
-        self.type_.as_ref().and_then(BoundCode::as_str)
-    }
-
-    fn part(&self) -> Vec<&dyn OperationParameterView> {
-        self.part
-            .iter()
-            .flatten()
-            .map(|part| part as &dyn OperationParameterView)
-            .collect()
-    }
-}
+operation_definition_views!(R4, r4);
+#[cfg(feature = "r5")]
+operation_definition_views!(R5, r5);

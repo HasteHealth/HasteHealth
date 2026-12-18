@@ -1,6 +1,8 @@
 use super::ConceptDesignation;
 use crate::Resource;
 use crate::r4::generated::resources as r4;
+#[cfg(feature = "r5")]
+use crate::r5::generated::resources as r5;
 use crate::shared::generated::{
     terminology::{BoundCode, CodesystemContentMode},
     types::{FHIRCode, FHIRString},
@@ -36,62 +38,80 @@ impl Resource {
     pub fn as_code_system(&self) -> Option<&dyn CodeSystemView> {
         match self {
             Resource::R4(r4::Resource::CodeSystem(code_system)) => Some(code_system),
+            #[cfg(feature = "r5")]
+            Resource::R5(r5::Resource::CodeSystem(code_system)) => Some(code_system),
             Resource::R4(_) => None,
+            #[cfg(feature = "r5")]
+            Resource::R5(_) => None,
         }
     }
 }
 
-fn r4_concepts(concepts: &[r4::CodeSystemConcept]) -> Vec<&dyn CodeSystemConceptView> {
-    concepts
-        .iter()
-        .map(|concept| concept as &dyn CodeSystemConceptView)
-        .collect()
+/// The views of a release's `CodeSystem`, written once: each release names the elements
+/// alike.
+macro_rules! code_system_views {
+    ($R:ident, $r:ident) => {
+        const _: () = {
+            fn release_concepts(
+                concepts: &[$r::CodeSystemConcept],
+            ) -> Vec<&dyn CodeSystemConceptView> {
+                concepts
+                    .iter()
+                    .map(|concept| concept as &dyn CodeSystemConceptView)
+                    .collect()
+            }
+
+            impl CodeSystemView for $r::CodeSystem {
+                fn url(&self) -> Option<&str> {
+                    self.url.as_ref()?.value.as_deref()
+                }
+
+                fn version(&self) -> Option<&str> {
+                    self.version.as_ref()?.value.as_deref()
+                }
+
+                fn content(&self) -> &BoundCode<CodesystemContentMode> {
+                    &self.content
+                }
+
+                fn concepts(&self) -> Vec<&dyn CodeSystemConceptView> {
+                    release_concepts(self.concept.as_deref().unwrap_or_default())
+                }
+            }
+
+            impl CodeSystemConceptView for $r::CodeSystemConcept {
+                fn code(&self) -> &FHIRCode {
+                    &self.code
+                }
+
+                fn display(&self) -> Option<&FHIRString> {
+                    self.display.as_deref()
+                }
+
+                fn designations(&self) -> Option<Vec<ConceptDesignation>> {
+                    self.designation.as_ref().map(|designations| {
+                        designations
+                            .iter()
+                            .map(|designation| ConceptDesignation {
+                                id: designation.id.clone(),
+                                extension: designation.extension.clone(),
+                                modifier_extension: designation.modifierExtension.clone(),
+                                language: designation.language.clone(),
+                                use_: designation.use_.clone(),
+                                value: designation.value.clone(),
+                            })
+                            .collect()
+                    })
+                }
+
+                fn concepts(&self) -> Option<Vec<&dyn CodeSystemConceptView>> {
+                    self.concept.as_deref().map(release_concepts)
+                }
+            }
+        };
+    };
 }
 
-impl CodeSystemView for r4::CodeSystem {
-    fn url(&self) -> Option<&str> {
-        self.url.as_ref()?.value.as_deref()
-    }
-
-    fn version(&self) -> Option<&str> {
-        self.version.as_ref()?.value.as_deref()
-    }
-
-    fn content(&self) -> &BoundCode<CodesystemContentMode> {
-        &self.content
-    }
-
-    fn concepts(&self) -> Vec<&dyn CodeSystemConceptView> {
-        r4_concepts(self.concept.as_deref().unwrap_or_default())
-    }
-}
-
-impl CodeSystemConceptView for r4::CodeSystemConcept {
-    fn code(&self) -> &FHIRCode {
-        &self.code
-    }
-
-    fn display(&self) -> Option<&FHIRString> {
-        self.display.as_deref()
-    }
-
-    fn designations(&self) -> Option<Vec<ConceptDesignation>> {
-        self.designation.as_ref().map(|designations| {
-            designations
-                .iter()
-                .map(|designation| ConceptDesignation {
-                    id: designation.id.clone(),
-                    extension: designation.extension.clone(),
-                    modifier_extension: designation.modifierExtension.clone(),
-                    language: designation.language.clone(),
-                    use_: designation.use_.clone(),
-                    value: designation.value.clone(),
-                })
-                .collect()
-        })
-    }
-
-    fn concepts(&self) -> Option<Vec<&dyn CodeSystemConceptView>> {
-        self.concept.as_deref().map(r4_concepts)
-    }
-}
+code_system_views!(R4, r4);
+#[cfg(feature = "r5")]
+code_system_views!(R5, r5);

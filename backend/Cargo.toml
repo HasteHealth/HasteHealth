@@ -6,6 +6,11 @@ description = "Haste Health binary."
 publish = false
 license = "Apache-2.0"
 
+[features]
+# Builds R5's model and definitions in (`cargo run --features r5 server start`).
+# R4's are always built.
+r5 = ["haste-server/r5", "haste-fhir-model/r5"]
+
 [profile.release]
 lto = "thin"
 codegen-units = 16
@@ -105,8 +110,8 @@ inputs = [
 ]
 output = "crates/fhir-model/src/r4/generated"
 
-# No `output`: R5's model is not generated yet. Its definitions decide which
-# data types and value sets are shared.
+# R5's model, compiled only with the `r5` feature of haste-fhir-model. Its
+# definitions also decide which data types and value sets are shared.
 [workspace.metadata.codegen.release.r5.types]
 inputs = [
     # Haste Health's own resources and value sets are the same in every
@@ -114,13 +119,12 @@ inputs = [
     "../artifacts/haste/hastehealth-core/definitions/haste-health/structure_definition",
     "../artifacts/haste/hastehealth-core/definitions/haste-health/terminology",
     "../artifacts/r5/hl7-core/definitions/hl7/profiles-types.min.json",
-    # R5's resources are read for their names: `ResourceType` has every
-    # release's.
     "../artifacts/r5/hl7-core/definitions/hl7/profiles-resources.min.json",
     "../artifacts/r5/hl7-core/definitions/hl7/valuesets.min.json",
     "../artifacts/haste/hastehealth-core/definitions/sql-on-fhir/definitions/ViewDefinition.json",
     "../artifacts/haste/hastehealth-core/definitions/sql-on-fhir/terminology",
 ]
+output = "crates/fhir-model/src/r5/generated"
 
 # Operations that belong to no release, generated once: a project of any
 # release invokes them.

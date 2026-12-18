@@ -37,6 +37,22 @@ fn files(release: FHIRRelease) -> Vec<(Option<EmbeddedFile>, String)> {
                     .map(|path| (EmbededResourceAssets::get(path.as_ref()), path.to_string())),
             )
             .collect(),
+        #[cfg(feature = "r5")]
+        FHIRRelease::R5 => EmbededHasteResourceAssets::iter()
+            .map(|path| {
+                (
+                    EmbededHasteResourceAssets::get(path.as_ref()),
+                    path.to_string(),
+                )
+            })
+            .chain(EmbededR5ResourceAssets::iter().map(|path| {
+                (
+                    EmbededR5ResourceAssets::get(path.as_ref()),
+                    path.to_string(),
+                )
+            }))
+            .collect(),
+        #[cfg(not(feature = "r5"))]
         FHIRRelease::R5 => Vec::new(),
     }
 }
@@ -173,6 +189,7 @@ pub fn compartment(
 #[exclude = "**/.index.json"]
 struct EmbededHasteResourceAssets;
 
+/// R4's definitions: HL7's, and the R5 subscription backport's.
 #[derive(Embed)]
 #[folder = "../../../artifacts/r4"]
 #[include = "hl7-core/definitions/hl7/*.min.json"]
@@ -183,37 +200,47 @@ struct EmbededHasteResourceAssets;
 #[exclude = "**/.index.json"]
 struct EmbededResourceAssets;
 
+/// R5's definitions: HL7's. Embedded only with the `r5` feature.
+#[cfg(feature = "r5")]
 #[derive(Embed)]
-#[folder = "../../../artifacts/haste"]
-#[include = "hastehealth-core/definitions/haste-health/search_parameter/*.json"]
+#[folder = "../../../artifacts/r5"]
+#[include = "hl7-core/definitions/hl7/*.min.json"]
 #[exclude = "*/node_modules/**"]
-struct EmbededHasteSearchParameterAssets;
+struct EmbededR5ResourceAssets;
 
-#[derive(Embed)]
-#[folder = "../../../artifacts/r4"]
-#[include = "hl7-core/definitions/hl7/search-parameters.min.json"]
-#[exclude = "*/node_modules/**"]
-struct EmbededSearchParameterAssets;
+/// Haste Health's search parameters, among its own definitions.
+const HASTE_SEARCH_PARAMETERS: &str = "hastehealth-core/definitions/haste-health/search_parameter/";
+
+/// HL7's search parameters, among a release's definitions.
+const HL7_SEARCH_PARAMETERS: &str = "hl7-core/definitions/hl7/search-parameters.min.json";
 
 /// The search parameters every project of `release` has, whatever its tenant:
 /// Haste Health's own first, then HL7's, the order they had in one folder.
+/// They are read out of the definitions [`resources`] holds, from the same
+/// embedded files; the subscription backport's are not searched.
 ///
 /// Reads the embedded definitions each time it is called, so its caller keeps
-/// what it returns. A release without a model has none yet.
+/// what it returns. A release without a model has none.
 ///
 /// # Panics
 ///
 /// Panics if an embedded file is not a resource of the release.
 #[must_use]
 pub fn search_parameters(release: FHIRRelease) -> Vec<SearchParameterView> {
+    let haste = || {
+        EmbededHasteResourceAssets::iter()
+            .filter(|path| path.starts_with(HASTE_SEARCH_PARAMETERS))
+            .map(|path| EmbededHasteResourceAssets::get(path.as_ref()))
+    };
     let files: Vec<Option<EmbeddedFile>> = match release {
-        FHIRRelease::R4 => EmbededHasteSearchParameterAssets::iter()
-            .map(|path| EmbededHasteSearchParameterAssets::get(path.as_ref()))
-            .chain(
-                EmbededSearchParameterAssets::iter()
-                    .map(|path| EmbededSearchParameterAssets::get(path.as_ref())),
-            )
+        FHIRRelease::R4 => haste()
+            .chain([EmbededResourceAssets::get(HL7_SEARCH_PARAMETERS)])
             .collect(),
+        #[cfg(feature = "r5")]
+        FHIRRelease::R5 => haste()
+            .chain([EmbededR5ResourceAssets::get(HL7_SEARCH_PARAMETERS)])
+            .collect(),
+        #[cfg(not(feature = "r5"))]
         FHIRRelease::R5 => Vec::new(),
     };
 

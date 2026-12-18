@@ -92,7 +92,9 @@ fn an_empty_resource_is_of_its_type_for_every_type_the_release_defines() {
     }
 }
 
-/// R5 has no model yet: nothing is read as it, not even a type it defines.
+/// Built without the `r5` feature, R5 has no model: nothing is read as it,
+/// not even a type it defines.
+#[cfg(not(feature = "r5"))]
 #[test]
 fn a_release_without_a_model_reads_nothing() {
     assert!(FHIRRelease::R5.empty(AnyResourceType::Patient).is_none());
@@ -140,6 +142,7 @@ fn json_that_is_not_one_resource_of_the_release_is_refused() {
             "{json}"
         );
     }
+    #[cfg(not(feature = "r5"))]
     assert!(FHIRRelease::R5.parse_any_type(PATIENT.as_bytes()).is_err());
 }
 

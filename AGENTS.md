@@ -110,6 +110,12 @@ in an issue, a comment, a pull request or a file in the repository.
   `haste_fhir_model::terminology`; `r4::generated::terminology` holds only R4's own value sets.
   shared-types.json in that directory lists what is shared, and why every other one is not shared:
   review its diff after `cargo codegen types`.
+  R5's model (backend/crates/fhir-model/src/r5/generated) is compiled only with the `r5` feature
+  (`haste-fhir-model/r5`; the binary's `r5` feature turns on it and R5's definitions:
+  `cargo run --features r5 server start`). Every release after the oldest is a feature named for
+  it, and the generator puts `#[cfg(feature = "<release>")]` on all it writes that names one, so
+  an R4-only build compiles no R5 code. Hand-written code in the model does the same. CI checks
+  and lints the workspace with the feature too.
 - backend testscripts - from backend/ `bash scripts/testscript_build.sh`
 - PG search migration - from backend/ `bash scripts/search_migration_build.sh`, then rebuild.
   The PG search schema is checked in as sqlx migrations under crates/migrations/sql/search.
@@ -154,9 +160,13 @@ in an issue, a comment, a pull request or a file in the repository.
   the access policies and the rest, with their search parameters, operations and terminology). They
   are the same in every FHIR version, so they are under no version's directory. A Haste Health
   resource may only use data types every version shares, and holds no other resource: `cargo codegen
-  types` fails on one that does (`must_be_shared` in backend/Cargo.toml).
+  types` fails on one that does (`must_be_shared` in backend/Cargo.toml). The definitions are read
+  as every release's resources (R4's and R5's StructureDefinition, SearchParameter, ...), so they use
+  no element only one release has, such as R4's `ElementDefinition.constraint.xpath` or
+  `SearchParameter.xpathUsage`: haste-artifacts' tests, run with the `r5` feature in CI, read them as R5.
 - Upstream (HL7) files are never edited. A package with patches/manifest.toml (e.g.
-  artifacts/r4/hl7-core/patches) builds its .min.json outputs - which the server,
+  artifacts/r4/hl7-core/patches, artifacts/r5/hl7-core/patches; each adds Haste Health's resource
+  types to the release's value sets of types) builds its .min.json outputs - which the server,
   codegen and frontend load - from the upstream .json plus JSON Patch files and
   Rust rules (backend/crates/artifact-patcher). From backend/:
   build `cargo run artifacts build <manifest>`, list every change `cargo run artifacts diff <manifest>`.

@@ -10,6 +10,12 @@ pub fn get_field_name(field: &Field) -> String {
         .unwrap_or_else(|| field.ident.as_ref().unwrap().to_string())
 }
 
+/// Whether a primitive's number is written in JSON as a string: R5's
+/// `integer64`, which a JSON number could not carry exactly.
+pub fn is_number_written_as_string(attrs: &[Attribute]) -> bool {
+    get_attribute_value(attrs, "fhir_type").as_deref() == Some("integer64")
+}
+
 pub fn get_attribute_value(attrs: &[Attribute], attribute: &str) -> Option<String> {
     attrs.iter().find_map(|attr| match &attr.meta {
         Meta::NameValue(name_value) => {
@@ -373,6 +379,10 @@ pub struct FieldInformation {
     pub is_vector: bool,
     pub is_optional: bool,
     pub cardinality: Option<CardinalityAttribute>,
+    /// The releases the element is of, from the field's `#[fhir_release(...)]`
+    /// attributes: read while another is parsed, its key is unknown. Empty
+    /// for an element of every release.
+    pub releases: Vec<Expr>,
 }
 
 // Get the various metadata extracted from the field.
@@ -389,6 +399,15 @@ pub fn process_field(field: &Field) -> FieldInformation {
         is_vector: is_vector(field),
         is_optional: is_optional_field(field),
         cardinality: get_cardinality_attributes(&field.attrs),
+        releases: field
+            .attrs
+            .iter()
+            .filter(|attr| attr.path().is_ident("fhir_release"))
+            .map(|attr| {
+                attr.parse_args::<Expr>()
+                    .expect("fhir_release takes one expression: #[fhir_release(FHIRRelease::R5)]")
+            })
+            .collect(),
 
         type_info: if is_primitive {
             TypeInformation::Primitive
