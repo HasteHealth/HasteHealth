@@ -675,6 +675,30 @@ pub async fn satisfies(
     Ok(false)
 }
 
+/// Whether `parameters` filter and sort `resource_type` only by parameters
+/// `release` defines for it. Its resources are indexed by no other (a
+/// project's own, `_list`), so a search by one finds none of them.
+#[must_use]
+pub fn by_release_parameters(
+    release: FHIRRelease,
+    resource_type: &AnyResourceType,
+    parameters: &ParsedParameters,
+) -> bool {
+    let index = system_parameters(release);
+    let defined = |name: &str| index.get(Some(resource_type), name).is_some();
+    parameters
+        .parameters()
+        .iter()
+        .all(|parameter| match parameter {
+            ParsedParameter::Resource(parameter) => defined(&parameter.name),
+            ParsedParameter::Result(parameter) if parameter.name == "_sort" => parameter
+                .value
+                .iter()
+                .all(|key| defined(key.strip_prefix('-').unwrap_or(key))),
+            ParsedParameter::Result(_) => true,
+        })
+}
+
 /// Whether `resource`'s values for the criterion's parameter satisfy the
 /// searched values.
 async fn criterion_holds(
@@ -1016,6 +1040,33 @@ mod tests {
                 )
                 .await;
             assert!(error.is_err(), "{query} is refused");
+        }
+    }
+
+    #[test]
+    fn a_search_by_a_parameter_the_release_lacks_is_told_apart() {
+        let by_release = |query: &str| {
+            by_release_parameters(
+                FHIRRelease::R4,
+                &AnyResourceType::ValueSet,
+                &ParsedParameters::try_from(query).unwrap(),
+            )
+        };
+        for query in [
+            "url=x&_id=y&_lastUpdated=gt2020&_count=5&_offset=2&_total=accurate",
+            "_sort=-date,name",
+            // Refused later, by the in-memory search, as the release's.
+            "url:below=x",
+        ] {
+            assert!(by_release(query), "{query} is by the release's");
+        }
+        for query in [
+            "my-param=x",
+            "url=x&_sort=-my-param",
+            "_sort=date,my-param",
+            "_list=x",
+        ] {
+            assert!(!by_release(query), "{query} is not by the release's");
         }
     }
 

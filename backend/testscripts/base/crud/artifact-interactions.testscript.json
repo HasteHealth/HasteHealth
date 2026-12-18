@@ -1,0 +1,256 @@
+{
+    "id": "artifact-interactions",
+    "name": "Artifact interactions",
+    "title": "Artifact interactions",
+    "status": "active",
+    "url": "https://haste.health/fhir/TestScript/artifact-interactions",
+    "description": "A project's own ValueSet has history and versions; the release's definitions have none. A ValueSet search the release's definitions can't answer is refused with not-supported rather than answered from the project's alone.",
+    "resourceType": "TestScript",
+    "contained": [
+        {
+            "id": "artifact-interactions-valueset",
+            "resourceType": "ValueSet",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "artifact-interactions-test"
+                    }
+                ]
+            },
+            "status": "draft",
+            "name": "ArtifactInteractions"
+        }
+    ],
+    "fixture": [
+        {
+            "id": "fixture-valueset",
+            "resource": {
+                "reference": "#artifact-interactions-valueset"
+            },
+            "autocreate": false,
+            "autodelete": false
+        }
+    ],
+    "setup": {
+        "action": [
+            {
+                "operation": {
+                    "type": {
+                        "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                        "code": "create"
+                    },
+                    "encodeRequestUrl": false,
+                    "resource": "ValueSet",
+                    "sourceId": "fixture-valueset",
+                    "responseId": "valueset-response"
+                }
+            },
+            {
+                "assert": {
+                    "label": "valueset created",
+                    "direction": "response",
+                    "resource": "ValueSet",
+                    "warningOnly": false
+                }
+            }
+        ]
+    },
+    "test": [
+        {
+            "id": "history-and-vread",
+            "name": "History and vread of a project's ValueSet",
+            "description": "Instance history, type history and vread of a ValueSet the project created are served.",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "history"
+                        },
+                        "encodeRequestUrl": false,
+                        "resource": "ValueSet",
+                        "targetId": "valueset-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "label": "instance history served",
+                        "direction": "response",
+                        "resource": "Bundle",
+                        "warningOnly": false
+                    }
+                },
+                {
+                    "assert": {
+                        "label": "instance history has the one version",
+                        "expression": "Bundle.entry.count()",
+                        "operator": "equals",
+                        "value": "1",
+                        "warningOnly": false
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "history"
+                        },
+                        "encodeRequestUrl": false,
+                        "resource": "ValueSet"
+                    }
+                },
+                {
+                    "assert": {
+                        "label": "type history served",
+                        "direction": "response",
+                        "resource": "Bundle",
+                        "warningOnly": false
+                    }
+                },
+                {
+                    "assert": {
+                        "label": "type history is a history",
+                        "expression": "Bundle.type",
+                        "operator": "equals",
+                        "value": "history",
+                        "warningOnly": false
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "vread"
+                        },
+                        "encodeRequestUrl": false,
+                        "targetId": "valueset-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "label": "vread served",
+                        "direction": "response",
+                        "resource": "ValueSet",
+                        "warningOnly": false
+                    }
+                },
+                {
+                    "assert": {
+                        "label": "vread reads the version created",
+                        "expression": "ValueSet.name",
+                        "operator": "equals",
+                        "value": "ArtifactInteractions",
+                        "warningOnly": false
+                    }
+                }
+            ]
+        },
+        {
+            "id": "refused-searches",
+            "name": "Searches the release's definitions can't answer",
+            "description": "url:above, url:below and _revinclude on ValueSet each return a not-supported OperationOutcome.",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "search"
+                        },
+                        "encodeRequestUrl": false,
+                        "resource": "ValueSet",
+                        "params": "url:below=http://acme.org/fhir/&_tag=artifact-interactions-test"
+                    }
+                },
+                {
+                    "assert": {
+                        "label": "url:below refused",
+                        "direction": "response",
+                        "resource": "OperationOutcome",
+                        "warningOnly": false
+                    }
+                },
+                {
+                    "assert": {
+                        "label": "url:below not supported",
+                        "expression": "OperationOutcome.issue[0].code",
+                        "operator": "equals",
+                        "value": "not-supported",
+                        "warningOnly": false
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "search"
+                        },
+                        "encodeRequestUrl": false,
+                        "resource": "ValueSet",
+                        "params": "url:above=http://acme.org/fhir/ValueSet/1&_tag=artifact-interactions-test"
+                    }
+                },
+                {
+                    "assert": {
+                        "label": "url:above refused",
+                        "direction": "response",
+                        "resource": "OperationOutcome",
+                        "warningOnly": false
+                    }
+                },
+                {
+                    "assert": {
+                        "label": "url:above not supported",
+                        "expression": "OperationOutcome.issue[0].code",
+                        "operator": "equals",
+                        "value": "not-supported",
+                        "warningOnly": false
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "search"
+                        },
+                        "encodeRequestUrl": false,
+                        "resource": "ValueSet",
+                        "params": "_revinclude=Provenance:target&_tag=artifact-interactions-test"
+                    }
+                },
+                {
+                    "assert": {
+                        "label": "_revinclude refused",
+                        "direction": "response",
+                        "resource": "OperationOutcome",
+                        "warningOnly": false
+                    }
+                },
+                {
+                    "assert": {
+                        "label": "_revinclude not supported",
+                        "expression": "OperationOutcome.issue[0].code",
+                        "operator": "equals",
+                        "value": "not-supported",
+                        "warningOnly": false
+                    }
+                }
+            ]
+        }
+    ],
+    "teardown": {
+        "action": [
+            {
+                "operation": {
+                    "type": {
+                        "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                        "code": "deleteCondMultiple"
+                    },
+                    "encodeRequestUrl": false,
+                    "resource": "ValueSet",
+                    "params": "_tag=artifact-interactions-test",
+                    "description": "Delete ValueSet resources created in test."
+                }
+            }
+        ]
+    }
+}

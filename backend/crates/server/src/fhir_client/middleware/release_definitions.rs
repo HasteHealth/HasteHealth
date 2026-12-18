@@ -3,12 +3,15 @@
 //! beside the project's. A read finds the project's first, then the
 //! release's. A search lists the project's matches, then the release's, so a
 //! project's copy of a canonical comes first; with `_sort` the two are merged
-//! in order. Writes stay in the project.
+//! in order. Writes, vread and history are the project's: a release's
+//! definitions have no versions.
 //!
 //! A search of these types supports less than one of other types: what the
 //! in-memory search refuses (`:above`, `:below`, `:text`, a chain), and
 //! `_include` and `_revinclude`, refuse the whole search rather than return
-//! only the project's half.
+//! only the project's half. A search by a parameter the release doesn't
+//! define (a project's own, `_list`) finds only the project's: the release's
+//! definitions aren't indexed by it.
 use crate::{
     fhir_client::{
         ClientState, Lane, ServerCTX,
@@ -22,7 +25,7 @@ use crate::{
 use haste_fhir_client::{
     request::{
         FHIRReadResponse, FHIRRequest, FHIRResponse, FHIRSearchTypeRequest, FHIRSearchTypeResponse,
-        SearchRequest, SearchResponse,
+        HistoryRequest, SearchRequest, SearchResponse,
     },
     url::{Parameter, ParsedParameter, ParsedParameters},
 };
@@ -34,7 +37,7 @@ use haste_fhir_model::{
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_search::{
     DEFAULT_COUNT, MAX_COUNT,
-    memory::search::{Matches, MemorySearch, Sort, SortValues},
+    memory::search::{Matches, MemorySearch, Sort, SortValues, by_release_parameters},
 };
 use std::sync::Arc;
 use url::Url;
@@ -189,6 +192,11 @@ async fn search<'a, B: Backend>(
     }
 
     let release = ctx.fhir_version.release();
+    if !by_release_parameters(release, &search.resource_type, &search.parameters) {
+        return next
+            .run(state, ctx, FHIRRequest::Search(SearchRequest::Type(search)))
+            .await;
+    }
     let fhir_api_root = api_fhir_root_url(&state.config.api_uri, &ctx.tenant, &ctx.project)?;
     let bundle = match Sort::new(release, Some(&search.resource_type), &search.parameters)? {
         None => unsorted(state, &ctx, search, next, &fhir_api_root).await?,
@@ -345,10 +353,15 @@ impl<B: Backend> Middleware<B> for ReleaseDefinitions {
                 // Writes stay in the project, so they never change the
                 // release's. A patch reads the resource from the project, so
                 // a release's definition isn't found rather than patched.
+                // Only the project's have versions.
                 request @ (FHIRRequest::Delete(_)
                 | FHIRRequest::Update(_)
                 | FHIRRequest::Patch(_)
-                | FHIRRequest::Create(_)) => next.run(state, ctx, request).await,
+                | FHIRRequest::Create(_)
+                | FHIRRequest::VersionRead(_)
+                | FHIRRequest::History(
+                    HistoryRequest::Instance(_) | HistoryRequest::Type(_),
+                )) => next.run(state, ctx, request).await,
                 FHIRRequest::Read(read) => {
                     let (resource_type, id) = (read.resource_type, read.id.clone());
                     let response = next
@@ -366,9 +379,7 @@ impl<B: Backend> Middleware<B> for ReleaseDefinitions {
                 }
                 _ => Err(OperationOutcomeError::fatal(
                     IssueType::exception(),
-                    "Only a create, read, update, patch, delete or type search reaches a \
-                     release's definitions."
-                        .to_string(),
+                    "A system-level request never reaches a release's definitions.".to_string(),
                 )),
             }
         })

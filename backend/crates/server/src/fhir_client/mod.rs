@@ -81,11 +81,6 @@ pub use middleware::{
 #[derive(OperationOutcomeError, Debug)]
 pub enum StorageError {
     #[error(
-        code = "not-supported",
-        diagnostic = "Storage not supported for fhir method."
-    )]
-    NotSupported,
-    #[error(
         code = "exception",
         diagnostic = "The request returned a response of another kind."
     )]
@@ -388,24 +383,6 @@ impl Lane {
             _ => Lane::Clinical,
         }
     }
-
-    /// Whether this lane serves `request`. Artifacts are read from the
-    /// release's definitions beside the project's, which only these
-    /// interactions do.
-    fn allows(self, request: &FHIRRequest) -> bool {
-        match self {
-            Lane::Artifact => matches!(
-                request,
-                FHIRRequest::Create(_)
-                    | FHIRRequest::Read(_)
-                    | FHIRRequest::Update(_)
-                    | FHIRRequest::Patch(_)
-                    | FHIRRequest::Delete(_)
-                    | FHIRRequest::Search(SearchRequest::Type(_))
-            ),
-            _ => true,
-        }
-    }
 }
 
 /// Rejects a create or update whose body is another type than the request
@@ -445,8 +422,8 @@ fn check_release(release: FHIRRelease, request: &FHIRRequest) -> Result<(), Stor
     }
 }
 
-/// The lane for `request`, or `NotSupported` when its lane does not serve
-/// the interaction. Every variant is matched: a new one fails to compile here.
+/// The lane for `request`. Every variant is matched: a new one fails to
+/// compile here.
 fn route(request: &FHIRRequest) -> Result<Lane, StorageError> {
     match request {
         FHIRRequest::Capabilities => Ok(Lane::Capabilities),
@@ -467,16 +444,9 @@ fn route(request: &FHIRRequest) -> Result<Lane, StorageError> {
         | FHIRRequest::Patch(_)
         | FHIRRequest::Delete(DeleteRequest::Instance(_) | DeleteRequest::Type(_))
         | FHIRRequest::History(HistoryRequest::Instance(_) | HistoryRequest::Type(_))
-        | FHIRRequest::Search(SearchRequest::Type(_)) => {
-            let resource_type =
-                request_to_resource_type(request).ok_or(StorageError::InvalidType)?;
-            let lane = Lane::of(resource_type);
-            if lane.allows(request) {
-                Ok(lane)
-            } else {
-                Err(StorageError::NotSupported)
-            }
-        }
+        | FHIRRequest::Search(SearchRequest::Type(_)) => request_to_resource_type(request)
+            .map(Lane::of)
+            .ok_or(StorageError::InvalidType),
     }
 }
 
@@ -1088,6 +1058,32 @@ mod tests {
             resource_type,
             id: "1".to_string(),
         })
+    }
+
+    /// The admin app reads any resource's history and versions, a project's
+    /// ValueSets and profiles too.
+    #[test]
+    fn every_request_of_a_definition_type_reaches_its_lane() {
+        let resource_type = AnyResourceType::ValueSet;
+        for request in [
+            read(resource_type),
+            FHIRRequest::VersionRead(FHIRVersionReadRequest {
+                resource_type,
+                id: "1".to_string(),
+                version_id: VersionId::new("1".to_string()),
+            }),
+            FHIRRequest::History(HistoryRequest::Instance(FHIRHistoryInstanceRequest {
+                resource_type,
+                id: "1".to_string(),
+                parameters: ParsedParameters::new(vec![]),
+            })),
+            FHIRRequest::History(HistoryRequest::Type(FHIRHistoryTypeRequest {
+                resource_type,
+                parameters: ParsedParameters::new(vec![]),
+            })),
+        ] {
+            assert_eq!(route(&request).ok(), Some(Lane::Artifact), "{request:?}");
+        }
     }
 
     /// A request is not always read from a URL (a bundle entry, an operation,
