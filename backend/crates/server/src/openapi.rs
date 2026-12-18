@@ -1,5 +1,5 @@
 use crate::error::ServerError;
-use crate::{SERVER_VERSION, load_artifacts::get_all_sds, services::ServerState};
+use crate::{SERVER_VERSION, definitions::get_all_sds, services::ServerState};
 use axum::{
     extract::{Path, State},
     http::HeaderMap,

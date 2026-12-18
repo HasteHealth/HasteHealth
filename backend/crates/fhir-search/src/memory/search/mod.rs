@@ -1,24 +1,27 @@
 //! A search backend over resources held in memory: the ones the server ships
 //! rather than stores, which no index holds. Parameters get the semantics the
-//! Postgres and Elasticsearch backends give them; what only a query can do
-//! (follow a chain, `_sort`) is refused as not supported.
+//! Postgres and Elasticsearch backends give them, `_sort` included; following
+//! a chain, which needs the referenced resource, is refused as not supported.
 //!
-//! A search is a pipeline of pure functions over a snapshot of the resources:
-//! the parameters become criteria and a page, each resource is tested against
-//! the criteria, and the page is cut from the matches. Only evaluating a
-//! parameter's `FHIRPath` expression is async, so the pass over the resources
-//! goes through the small async combinators at the end of this file. They
-//! take an `async fn` and its context rather than a closure: a closure held
-//! across an await can't be proven `Send` (rust-lang/rust#102211).
+//! A parameter's values on each resource of a type are worked out the first
+//! time a search needs them and kept with the resources, so a search after
+//! that tests each resource's values without evaluating anything. Evaluating
+//! is async, and is done in plain loops: a closure held across an await can't
+//! be proven `Send` (rust-lang/rust#102211).
 
 mod predicate;
+mod sort;
 
-use std::sync::{Arc, PoisonError, RwLock};
+use std::{
+    collections::{BTreeMap, HashMap},
+    ops::{Deref, Range},
+    sync::{Arc, Mutex, PoisonError, RwLock},
+};
 
 use crate::{
     AnyOf, IndexOutcome, IndexResource, MAX_COUNT, ResolvedParameter, SearchEngine, SearchEntry,
     SearchOptions, SearchReturn,
-    indexing_conversion::to_insertable_index,
+    indexing_conversion::{InsertableIndex, to_insertable_index},
     memory::system_parameters,
     query::{QueryBuildError, max_count, parse_u64, type_filter, value::Values},
 };
@@ -33,6 +36,8 @@ use haste_jwt::{ProjectId, ResourceId, TenantId, VersionId};
 use haste_reflect::MetaValue;
 use haste_repository::types::{FHIRMethod, SupportedFHIRVersions};
 use predicate::Predicate;
+pub use sort::{Sort, SortValues};
+use sort::{SortKey, sort_value};
 
 #[derive(OperationOutcomeError, Debug)]
 enum MemorySearchError {
@@ -43,24 +48,129 @@ enum MemorySearchError {
     FHIRPath(#[from] haste_fhirpath::FHIRPathError),
 }
 
+/// A resource the server ships, borrowed for the program's life, or one
+/// indexed while it runs.
+#[derive(Clone)]
+enum Held {
+    Shipped(&'static Resource),
+    Indexed(Arc<Resource>),
+}
+
+impl Deref for Held {
+    type Target = Resource;
+
+    fn deref(&self) -> &Resource {
+        match self {
+            Held::Shipped(resource) => resource,
+            Held::Indexed(resource) => resource,
+        }
+    }
+}
+
 /// A resource and what a search returns for it.
 #[derive(Clone)]
 struct Stored {
     id: ResourceId,
     version_id: VersionId,
     resource_type: AnyResourceType,
-    resource: Resource,
+    resource: Held,
 }
 
-/// One resource parameter: the expression that finds a resource's values,
-/// and what they must satisfy. The definition is borrowed from the R4
-/// parameter index, which lives for the program; the values from the request.
+/// A parameter's values on each resource of one type, in their order.
+type Column = Arc<[InsertableIndex]>;
+
+/// The resources, ordered by type then id, and the parameter values worked
+/// out on them so far.
+struct Snapshot {
+    stored: Vec<Stored>,
+    /// Each type's span of `stored`.
+    spans: BTreeMap<AnyResourceType, Range<usize>>,
+    /// By the parameter's address and the type.
+    columns: Mutex<HashMap<(usize, AnyResourceType), Column>>,
+}
+
+impl Snapshot {
+    fn new(mut stored: Vec<Stored>) -> Self {
+        stored.sort_unstable_by(|left, right| {
+            left.resource_type
+                .cmp(&right.resource_type)
+                .then_with(|| left.id.as_ref().cmp(right.id.as_ref()))
+        });
+        let spans = stored
+            .chunk_by(|left, right| left.resource_type == right.resource_type)
+            .scan(0, |start, run| {
+                let span = *start..*start + run.len();
+                *start = span.end;
+                Some((run[0].resource_type, span))
+            })
+            .collect();
+        Snapshot {
+            stored,
+            spans,
+            columns: Mutex::default(),
+        }
+    }
+
+    fn position(&self, resource_type: AnyResourceType, id: &str) -> Option<usize> {
+        let span = self.spans.get(&resource_type)?;
+        self.stored[span.clone()]
+            .binary_search_by(|stored| stored.id.as_ref().cmp(id))
+            .ok()
+            .map(|at| span.start + at)
+    }
+
+    /// `definition`'s values on each resource of `resource_type`, at `span`.
+    async fn column(
+        &self,
+        release: FHIRRelease,
+        definition: &'static ResolvedParameter,
+        resource_type: AnyResourceType,
+        span: Range<usize>,
+    ) -> Result<Column, OperationOutcomeError> {
+        let key = (std::ptr::from_ref(definition).addr(), resource_type);
+        if let Some(column) = self.cached(&key) {
+            return Ok(column);
+        }
+
+        let expression = expression(definition)?;
+        let mut values = Vec::with_capacity(span.len());
+        for stored in &self.stored[span] {
+            let resource: &Resource = &stored.resource;
+            let found = FPEngine::new()
+                .evaluate(expression, vec![resource])
+                .await
+                .map_err(MemorySearchError::from)?;
+            values.push(to_insertable_index(
+                release,
+                definition,
+                &found.iter().collect::<Vec<_>>(),
+            )?);
+        }
+
+        // Two searches may work the same column out at once; the first kept wins.
+        Ok(self
+            .columns
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .entry(key)
+            .or_insert_with(|| values.into())
+            .clone())
+    }
+
+    fn cached(&self, key: &(usize, AnyResourceType)) -> Option<Column> {
+        self.columns
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .get(key)
+            .cloned()
+    }
+}
+
+/// One resource parameter: its definition, from the release's parameter
+/// index, which lives for the program, and what its values must satisfy.
 struct Criterion<'a> {
     definition: &'static ResolvedParameter,
-    expression: &'static str,
     predicate: Predicate<'a>,
-    /// The release of the resources it is evaluated on.
-    release: FHIRRelease,
 }
 
 /// What a resource must satisfy: every criterion, and, for each filter the
@@ -80,32 +190,142 @@ struct TypeRows<'a> {
     deny: Vec<Vec<Criterion<'a>>>,
 }
 
+/// A criterion with its parameter's values on the resources of one type.
+struct Bound<'c, 'a> {
+    predicate: &'c Predicate<'a>,
+    column: Column,
+}
+
+/// [`Criteria`] on the resources of one type.
+struct BoundCriteria<'c, 'a> {
+    all: Vec<Bound<'c, 'a>>,
+    filters: Vec<Vec<Vec<Bound<'c, 'a>>>>,
+    permit: Option<Vec<Vec<Bound<'c, 'a>>>>,
+    deny: Vec<Vec<Bound<'c, 'a>>>,
+}
+
+impl BoundCriteria<'_, '_> {
+    /// Whether the type's resource at `at` satisfies the criteria.
+    fn hold(&self, at: usize) -> bool {
+        every(&self.all, at)
+            && self.filters.iter().all(|branches| any(branches, at))
+            && self.permit.as_ref().is_none_or(|permit| any(permit, at))
+            && !any(&self.deny, at)
+    }
+}
+
+fn every(bound: &[Bound<'_, '_>], at: usize) -> bool {
+    bound
+        .iter()
+        .all(|bound| bound.predicate.holds(&bound.column[at]))
+}
+
+fn any(branches: &[Vec<Bound<'_, '_>>], at: usize) -> bool {
+    branches.iter().any(|branch| every(branch, at))
+}
+
 /// The page the result parameters select. The total is always known in
 /// memory, so `_total` only has its value checked.
 struct Page {
     count: u64,
     offset: u64,
+    sort: Vec<SortKey>,
+}
+
+/// A search's matches: how many, and the page asked for, each as its position
+/// and what it sorts by.
+struct Found {
+    total: usize,
+    page: Vec<(usize, SortValues)>,
+}
+
+/// A page of matches, with the resources.
+pub struct Matches {
+    /// How many resources match.
+    pub total: u64,
+    pub entries: Vec<Match>,
+}
+
+/// A resource that matched, and what it sorts by in the search's `_sort`.
+pub struct Match {
+    pub resource: Resource,
+    pub sorted_by: SortValues,
 }
 
 /// Resources held at the system level: the same in every tenant and project.
 pub struct MemorySearch {
-    resources: RwLock<Arc<Vec<Stored>>>,
+    snapshot: RwLock<Arc<Snapshot>>,
 }
 
 impl MemorySearch {
-    /// A backend over `resources`, searched by the R4 search parameters. Each
-    /// is stored as version `1`; one without an id is left out, since no
-    /// search could return it.
+    /// A backend over `resources`. Each is stored as version `1`; one without
+    /// an id is left out, since no search could return it.
     #[must_use]
     pub fn new(resources: impl IntoIterator<Item = Resource>) -> Self {
+        Self::holding(
+            resources
+                .into_iter()
+                .map(|resource| Held::Indexed(Arc::new(resource))),
+        )
+    }
+
+    /// A backend over resources the server ships, borrowed rather than copied.
+    #[must_use]
+    pub fn shipped(resources: impl IntoIterator<Item = &'static Resource>) -> Self {
+        Self::holding(resources.into_iter().map(Held::Shipped))
+    }
+
+    fn holding(resources: impl Iterator<Item = Held>) -> Self {
         let stored = resources
-            .into_iter()
             .filter_map(|resource| stored(resource, VersionId::new("1".to_string())))
             .collect();
-
         MemorySearch {
-            resources: RwLock::new(Arc::new(stored)),
+            snapshot: RwLock::new(Arc::new(Snapshot::new(stored))),
         }
+    }
+
+    /// A snapshot, so the lock isn't held while expressions evaluate.
+    fn snapshot(&self) -> Arc<Snapshot> {
+        self.snapshot
+            .read()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
+    }
+
+    /// The resource of `resource_type` with `id`.
+    #[must_use]
+    pub fn read(&self, resource_type: AnyResourceType, id: &str) -> Option<Resource> {
+        let snapshot = self.snapshot();
+        snapshot
+            .position(resource_type, id)
+            .map(|at| (*snapshot.stored[at].resource).clone())
+    }
+
+    /// The page of matches [`search`](SearchEngine::search) finds, with the
+    /// resources and what each sorts by.
+    ///
+    /// # Errors
+    ///
+    /// As [`search`](SearchEngine::search).
+    pub async fn matches(
+        &self,
+        fhir_version: &SupportedFHIRVersions,
+        request: &SearchRequest,
+        options: Option<SearchOptions>,
+    ) -> Result<Matches, OperationOutcomeError> {
+        let snapshot = self.snapshot();
+        let found = find(&snapshot, fhir_version.release(), request, options).await?;
+        Ok(Matches {
+            total: found.total as u64,
+            entries: found
+                .page
+                .into_iter()
+                .map(|(at, sorted_by)| Match {
+                    resource: (*snapshot.stored[at].resource).clone(),
+                    sorted_by,
+                })
+                .collect(),
+        })
     }
 }
 
@@ -118,25 +338,21 @@ impl SearchEngine for MemorySearch {
         search_request: &SearchRequest,
         options: Option<SearchOptions>,
     ) -> Result<SearchReturn, OperationOutcomeError> {
-        // A snapshot, so the lock isn't held while expressions evaluate.
-        let resources = self
-            .resources
-            .read()
-            .unwrap_or_else(PoisonError::into_inner)
-            .clone();
-        search(
-            &resources,
-            fhir_version.release(),
-            project,
-            search_request,
-            options,
-        )
-        .await
+        let snapshot = self.snapshot();
+        let found = find(&snapshot, fhir_version.release(), search_request, options).await?;
+        Ok(SearchReturn {
+            total: Some(i64::try_from(found.total).unwrap_or(i64::MAX)),
+            entries: found
+                .page
+                .into_iter()
+                .map(|(at, _)| entry(&snapshot.stored[at], project))
+                .collect(),
+        })
     }
 
-    /// A filter is checked against the R4 search parameters, as a search
-    /// here evaluates it: a chain, or a parameter without an expression, is
-    /// refused.
+    /// A filter is checked against the release's search parameters, as a
+    /// search here evaluates it: a chain, or a parameter without an
+    /// expression, is refused.
     fn check_filter(
         &self,
         fhir_version: &SupportedFHIRVersions,
@@ -158,11 +374,11 @@ impl SearchEngine for MemorySearch {
         let succeeded = resources.len();
         {
             let mut current = self
-                .resources
+                .snapshot
                 .write()
                 .unwrap_or_else(PoisonError::into_inner);
-            let next = indexed(&current, resources);
-            *current = Arc::new(next);
+            let next = indexed(&current.stored, resources);
+            *current = Arc::new(Snapshot::new(next));
         }
 
         std::future::ready(Ok(IndexOutcome {
@@ -182,7 +398,7 @@ impl SearchEngine for MemorySearch {
 
 /// `resource` stored at `version_id`; `None` for one without an id, which no
 /// search could return.
-fn stored(resource: Resource, version_id: VersionId) -> Option<Stored> {
+fn stored(resource: Held, version_id: VersionId) -> Option<Stored> {
     let id = resource
         .get_field("id")?
         .as_any()
@@ -211,22 +427,21 @@ fn indexed(existing: &[Stored], batch: Vec<IndexResource>) -> Vec<Stored> {
                     id: resource.id,
                     version_id: resource.version_id,
                     resource_type: resource.resource_type,
-                    resource: resource.resource,
+                    resource: Held::Indexed(Arc::new(resource.resource)),
                 });
             }
             stored
         })
 }
 
-/// The page of `resources` the request selects, with the total. The entries
-/// are stamped with `project`: the resources are the same in every project.
-async fn search(
-    resources: &[Stored],
+/// The matches of `request` in `snapshot`, in its `_sort` order, and the
+/// page of them it asks for.
+async fn find(
+    snapshot: &Snapshot,
     release: FHIRRelease,
-    project: &ProjectId,
     request: &SearchRequest,
     options: Option<SearchOptions>,
-) -> Result<SearchReturn, OperationOutcomeError> {
+) -> Result<Found, OperationOutcomeError> {
     let (resource_type, parameters) = request_parts(request);
     let count = max_count(options.as_ref())?;
 
@@ -265,29 +480,128 @@ async fn search(
         .parameters()
         .iter()
         .filter_map(result_parameter)
-        .try_fold(Page { count, offset: 0 }, paged)?;
+        .try_fold(
+            Page {
+                count,
+                offset: 0,
+                sort: Vec::new(),
+            },
+            |page, parameter| paged(release, resource_type, page, parameter),
+        )?;
 
     let types = type_filter(release, request)?;
-    let candidates = resources
+    let spans = snapshot
+        .spans
         .iter()
-        .filter(|stored| resource_type.is_none_or(|rt| *rt == stored.resource_type))
-        .filter(|stored| {
-            types
-                .as_ref()
-                .is_none_or(|types| types.contains(&stored.resource_type))
-        })
+        .filter(|(of_type, _)| resource_type.is_none_or(|searched| searched == *of_type))
+        .filter(|(of_type, _)| types.as_ref().is_none_or(|types| types.contains(of_type)))
+        .map(|(of_type, span)| (*of_type, span.clone()))
         .collect::<Vec<_>>();
-    let hits = retained(candidates, &criteria, matched).await?;
 
-    Ok(SearchReturn {
-        total: Some(i64::try_from(hits.len()).unwrap_or(i64::MAX)),
-        entries: hits
+    let mut matched = Vec::new();
+    for (of_type, span) in spans {
+        let bound = bind(snapshot, release, of_type, &span, &criteria).await?;
+        let mut sorted_by = Vec::with_capacity(page.sort.len());
+        for key in &page.sort {
+            sorted_by.push(
+                snapshot
+                    .column(release, key.definition, of_type, span.clone())
+                    .await?,
+            );
+        }
+        matched.extend(
+            (0..span.len())
+                .filter(|at| bound.hold(*at))
+                .map(|at| (span.start + at, values_at(&page.sort, &sorted_by, at))),
+        );
+    }
+    if !page.sort.is_empty() {
+        matched.sort_by(|left, right| sort::compare(&page.sort, &left.1, &right.1));
+    }
+
+    Ok(Found {
+        total: matched.len(),
+        page: matched
             .into_iter()
             .skip(to_usize(page.offset))
             .take(to_usize(page.count))
-            .map(|stored| entry(stored, project))
             .collect(),
     })
+}
+
+/// What the resource at `at` sorts by.
+fn values_at(keys: &[SortKey], columns: &[Column], at: usize) -> SortValues {
+    SortValues(
+        keys.iter()
+            .zip(columns)
+            .map(|(key, column)| sort_value(&column[at], key.descending))
+            .collect(),
+    )
+}
+
+/// `criteria` on the resources of `resource_type`, at `span`.
+async fn bind<'c, 'a>(
+    snapshot: &Snapshot,
+    release: FHIRRelease,
+    resource_type: AnyResourceType,
+    span: &Range<usize>,
+    criteria: &'c Criteria<'a>,
+) -> Result<BoundCriteria<'c, 'a>, OperationOutcomeError> {
+    let mut filters = Vec::with_capacity(criteria.filters.len());
+    for branches in &criteria.filters {
+        filters.push(bind_branches(snapshot, release, resource_type, span, branches).await?);
+    }
+    let rows = criteria
+        .rows
+        .iter()
+        .find(|rows| rows.resource_type == resource_type);
+    let permit = match rows.and_then(|rows| rows.permit.as_ref()) {
+        Some(permit) => Some(bind_branches(snapshot, release, resource_type, span, permit).await?),
+        None => None,
+    };
+    let deny = match rows {
+        Some(rows) => bind_branches(snapshot, release, resource_type, span, &rows.deny).await?,
+        None => Vec::new(),
+    };
+    Ok(BoundCriteria {
+        all: bind_all(snapshot, release, resource_type, span, &criteria.all).await?,
+        filters,
+        permit,
+        deny,
+    })
+}
+
+async fn bind_branches<'c, 'a>(
+    snapshot: &Snapshot,
+    release: FHIRRelease,
+    resource_type: AnyResourceType,
+    span: &Range<usize>,
+    branches: &'c [Vec<Criterion<'a>>],
+) -> Result<Vec<Vec<Bound<'c, 'a>>>, OperationOutcomeError> {
+    let mut bound = Vec::with_capacity(branches.len());
+    for branch in branches {
+        bound.push(bind_all(snapshot, release, resource_type, span, branch).await?);
+    }
+    Ok(bound)
+}
+
+async fn bind_all<'c, 'a>(
+    snapshot: &Snapshot,
+    release: FHIRRelease,
+    resource_type: AnyResourceType,
+    span: &Range<usize>,
+    criteria: &'c [Criterion<'a>],
+) -> Result<Vec<Bound<'c, 'a>>, OperationOutcomeError> {
+    let mut bound = Vec::with_capacity(criteria.len());
+    for criterion in criteria {
+        bound.push(Bound {
+            predicate: &criterion.predicate,
+            column: snapshot
+                .column(release, criterion.definition, resource_type, span.clone())
+                .await?,
+        });
+    }
+    Ok(bound)
 }
 
 fn request_parts(request: &SearchRequest) -> (Option<&AnyResourceType>, &ParsedParameters) {
@@ -331,23 +645,92 @@ fn branches<'a>(
 }
 
 /// Whether `resource`, of `release`, satisfies `filter`: every parameter of one
-/// of its branches, by the R4 search parameters of the resource's type, evaluated
-/// as this backend searches. For checking one resource already in hand (a
-/// read) against a filter the searches run with.
+/// of its branches, by the release's search parameters of the resource's
+/// type, evaluated as this backend searches. For checking one resource already
+/// in hand (a read) against a filter the searches run with.
 ///
 /// # Errors
 ///
-/// A parameter the R4 index does not define for the type, or one only a
-/// query can evaluate (a chain), is an error rather than a miss, so a caller
-/// can fail closed on it.
+/// A parameter the release does not define for the type, or one only a query
+/// can evaluate (a chain), is an error rather than a miss, so a caller can
+/// fail closed on it.
 pub async fn satisfies(
     release: FHIRRelease,
     resource: &Resource,
     filter: &AnyOf,
 ) -> Result<bool, OperationOutcomeError> {
     let resource_type = resource.resource_type();
-    let branches = branches(release, Some(&resource_type), filter)?;
-    satisfies_any(&branches, resource).await
+    for branch in branches(release, Some(&resource_type), filter)? {
+        let mut holds = true;
+        for criterion in &branch {
+            if !criterion_holds(release, criterion, resource).await? {
+                holds = false;
+                break;
+            }
+        }
+        if holds {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
+/// Whether `parameters` filter and sort `resource_type` only by parameters
+/// `release` defines for it. Its resources are indexed by no other (a
+/// project's own, `_list`), so a search by one finds none of them.
+#[must_use]
+pub fn by_release_parameters(
+    release: FHIRRelease,
+    resource_type: &AnyResourceType,
+    parameters: &ParsedParameters,
+) -> bool {
+    let index = system_parameters(release);
+    let defined = |name: &str| index.get(Some(resource_type), name).is_some();
+    parameters
+        .parameters()
+        .iter()
+        .all(|parameter| match parameter {
+            ParsedParameter::Resource(parameter) => defined(&parameter.name),
+            ParsedParameter::Result(parameter) if parameter.name == "_sort" => parameter
+                .value
+                .iter()
+                .all(|key| defined(key.strip_prefix('-').unwrap_or(key))),
+            ParsedParameter::Result(_) => true,
+        })
+}
+
+/// Whether `resource`'s values for the criterion's parameter satisfy the
+/// searched values.
+async fn criterion_holds(
+    release: FHIRRelease,
+    criterion: &Criterion<'_>,
+    resource: &Resource,
+) -> Result<bool, OperationOutcomeError> {
+    let found = FPEngine::new()
+        .evaluate(expression(criterion.definition)?, vec![resource])
+        .await
+        .map_err(MemorySearchError::from)?;
+    let index = to_insertable_index(
+        release,
+        criterion.definition,
+        &found.iter().collect::<Vec<_>>(),
+    )?;
+    Ok(criterion.predicate.holds(&index))
+}
+
+/// The expression that finds a parameter's values. A parameter without one
+/// has nothing to evaluate.
+fn expression(definition: &'static ResolvedParameter) -> Result<&'static str, QueryBuildError> {
+    let search_parameter = &definition.search_parameter;
+    search_parameter
+        .expression
+        .as_ref()
+        .and_then(|expression| expression.value.as_deref())
+        .ok_or_else(|| {
+            QueryBuildError::UnsupportedParameter(
+                search_parameter.code.value.clone().unwrap_or_default(),
+            )
+        })
 }
 
 /// The criterion for one resource parameter on `resource_type`.
@@ -365,23 +748,25 @@ fn criterion<'a>(
     let definition = system_parameters(release)
         .get(resource_type, &parameter.name)
         .ok_or_else(|| QueryBuildError::MissingParameter(parameter.name.clone()))?;
-    let search_parameter = &definition.search_parameter;
-    let expression = search_parameter
-        .expression
-        .as_ref()
-        .and_then(|expression| expression.value.as_deref())
-        .ok_or_else(|| QueryBuildError::UnsupportedParameter(parameter.name.clone()))?;
+    expression(definition)?;
 
     Ok(Criterion {
         definition,
-        expression,
-        predicate: Predicate::new(Values::parse(release, parameter, &search_parameter.type_)?)?,
-        release,
+        predicate: Predicate::new(Values::parse(
+            release,
+            parameter,
+            &definition.search_parameter.type_,
+        )?)?,
     })
 }
 
 /// `page` with one result parameter applied.
-fn paged(page: Page, parameter: &Parameter) -> Result<Page, OperationOutcomeError> {
+fn paged(
+    release: FHIRRelease,
+    resource_type: Option<&AnyResourceType>,
+    page: Page,
+    parameter: &Parameter,
+) -> Result<Page, OperationOutcomeError> {
     Ok(match parameter.name.as_str() {
         "_count" => Page {
             count: parse_u64(parameter)?.min(MAX_COUNT),
@@ -395,70 +780,15 @@ fn paged(page: Page, parameter: &Parameter) -> Result<Page, OperationOutcomeErro
             [value] if matches!(value.as_str(), "none" | "estimate" | "accurate") => page,
             _ => return Err(QueryBuildError::InvalidParameterValue(parameter.name.clone()).into()),
         },
+        "_sort" => Page {
+            sort: sort::sorted_by(release, resource_type, page.sort, parameter)?,
+            ..page
+        },
         // Handled in middleware, as for the other backends.
         "_summary" | "_elements" | "_include" | "_type" | "_format" | "_pretty" => page,
-        // `_sort` and the rest need what only a query has.
+        // The rest need what only a query has.
         _ => return Err(QueryBuildError::UnsupportedParameter(parameter.name.clone()).into()),
     })
-}
-
-/// Whether `stored` satisfies the criteria.
-async fn matched(stored: &Stored, criteria: &Criteria<'_>) -> Result<bool, OperationOutcomeError> {
-    let resource = &stored.resource;
-    if !every(&criteria.all, resource, matches).await? {
-        return Ok(false);
-    }
-    for any_of in &criteria.filters {
-        if !satisfies_any(any_of, resource).await? {
-            return Ok(false);
-        }
-    }
-    if let Some(rows) = criteria
-        .rows
-        .iter()
-        .find(|rows| rows.resource_type == stored.resource_type)
-    {
-        if let Some(permit) = &rows.permit
-            && !satisfies_any(permit, resource).await?
-        {
-            return Ok(false);
-        }
-        if satisfies_any(&rows.deny, resource).await? {
-            return Ok(false);
-        }
-    }
-    Ok(true)
-}
-
-/// Whether `resource` satisfies every criterion of one of `branches`.
-async fn satisfies_any(
-    branches: &[Vec<Criterion<'_>>],
-    resource: &Resource,
-) -> Result<bool, OperationOutcomeError> {
-    for branch in branches {
-        if every(branch, resource, matches).await? {
-            return Ok(true);
-        }
-    }
-    Ok(false)
-}
-
-/// Whether `resource`'s values for the criterion's parameter satisfy the
-/// searched values.
-async fn matches(
-    criterion: &Criterion<'_>,
-    resource: &Resource,
-) -> Result<bool, OperationOutcomeError> {
-    let found = FPEngine::new()
-        .evaluate(criterion.expression, vec![resource])
-        .await
-        .map_err(MemorySearchError::from)?;
-    let index = to_insertable_index(
-        criterion.release,
-        criterion.definition,
-        &found.iter().collect::<Vec<_>>(),
-    )?;
-    Ok(criterion.predicate.holds(&index))
 }
 
 /// What a search returns for `stored`, in `project`.
@@ -474,35 +804,6 @@ fn entry(stored: &Stored, project: &ProjectId) -> SearchEntry {
 /// A page bound as a position in the matches; saturates on a 32-bit target.
 fn to_usize(bound: u64) -> usize {
     usize::try_from(bound).unwrap_or(usize::MAX)
-}
-
-/// Whether `test` holds for every item, stopping at the first it fails.
-async fn every<T, C: Copy, E>(
-    items: impl IntoIterator<Item = T>,
-    context: C,
-    test: impl AsyncFn(T, C) -> Result<bool, E>,
-) -> Result<bool, E> {
-    for item in items {
-        if !test(item, context).await? {
-            return Ok(false);
-        }
-    }
-    Ok(true)
-}
-
-/// The items `keep` holds for, in order.
-async fn retained<T: Copy, C: Copy, E>(
-    items: impl IntoIterator<Item = T>,
-    context: C,
-    keep: impl AsyncFn(T, C) -> Result<bool, E>,
-) -> Result<Vec<T>, E> {
-    let mut accepted = Vec::new();
-    for item in items {
-        if keep(item, context).await? {
-            accepted.push(item);
-        }
-    }
-    Ok(accepted)
 }
 
 #[cfg(test)]
@@ -632,5 +933,270 @@ mod tests {
             parameters: ParsedParameters::new(vec![]),
         });
         assert_eq!(found(across).await, ["A", "obs-a"]);
+    }
+
+    /// Patients `a` to `e`: born on the dates given, with the family names
+    /// given; an empty one has none.
+    fn patients() -> MemorySearch {
+        let patient = |id: &str, born: &str, family: &str| {
+            let mut json = serde_json::json!({ "resourceType": "Patient", "id": id });
+            if !born.is_empty() {
+                json["birthDate"] = born.into();
+            }
+            if !family.is_empty() {
+                json["name"] = serde_json::json!([{ "family": family }]);
+            }
+            FHIRRelease::R4
+                .parse_any_type(json.to_string().as_bytes())
+                .expect("a Patient")
+        };
+        MemorySearch::new([
+            patient("a", "1990-05-01", "Smith"),
+            patient("b", "", "Jones"),
+            patient("c", "1980-01-01", "Smith"),
+            patient("d", "2000-12-31", ""),
+            patient("e", "1980-01-01", "Adams"),
+        ])
+    }
+
+    fn patient_search(query: &str) -> SearchRequest {
+        use haste_fhir_client::request::FHIRSearchTypeRequest;
+        SearchRequest::Type(FHIRSearchTypeRequest {
+            resource_type: AnyResourceType::Patient,
+            parameters: ParsedParameters::try_from(query).expect("parses"),
+        })
+    }
+
+    async fn ids(search: &MemorySearch, query: &str) -> Vec<String> {
+        search
+            .search(
+                &SupportedFHIRVersions::R4,
+                &TenantId::System,
+                &ProjectId::System,
+                &patient_search(query),
+                None,
+            )
+            .await
+            .unwrap()
+            .entries
+            .iter()
+            .map(|entry| entry.id.as_ref().to_string())
+            .collect()
+    }
+
+    #[tokio::test]
+    async fn a_sort_orders_by_the_lowest_value_with_the_missing_last() {
+        let search = patients();
+        // Ties keep the order by id.
+        assert_eq!(
+            ids(&search, "_sort=birthdate").await,
+            ["c", "e", "a", "d", "b"]
+        );
+        assert_eq!(
+            ids(&search, "_sort=-birthdate").await,
+            ["d", "a", "c", "e", "b"]
+        );
+        assert_eq!(
+            ids(&search, "_sort=family").await,
+            ["e", "b", "a", "c", "d"]
+        );
+        // The second key orders what the first leaves tied.
+        assert_eq!(
+            ids(&search, "_sort=birthdate,-family").await,
+            ["c", "e", "a", "d", "b"]
+        );
+        assert_eq!(
+            ids(&search, "_sort=birthdate,family").await,
+            ["e", "c", "a", "d", "b"]
+        );
+        // A parameter named again sorts once.
+        assert_eq!(
+            ids(&search, "_sort=-birthdate,birthdate").await,
+            ["d", "a", "c", "e", "b"]
+        );
+        // The page is cut from the sorted matches.
+        assert_eq!(
+            ids(&search, "_sort=birthdate&_offset=1&_count=2").await,
+            ["e", "a"]
+        );
+    }
+
+    #[tokio::test]
+    async fn a_sort_is_refused_as_postgres_refuses_it() {
+        let search = patients();
+        for query in [
+            // A reference doesn't sort.
+            "_sort=organization",
+            "_sort=nope",
+            "_sort=birthdate,family,given,gender,_id",
+        ] {
+            let error = search
+                .search(
+                    &SupportedFHIRVersions::R4,
+                    &TenantId::System,
+                    &ProjectId::System,
+                    &patient_search(query),
+                    None,
+                )
+                .await;
+            assert!(error.is_err(), "{query} is refused");
+        }
+    }
+
+    #[test]
+    fn a_search_by_a_parameter_the_release_lacks_is_told_apart() {
+        let by_release = |query: &str| {
+            by_release_parameters(
+                FHIRRelease::R4,
+                &AnyResourceType::ValueSet,
+                &ParsedParameters::try_from(query).unwrap(),
+            )
+        };
+        for query in [
+            "url=x&_id=y&_lastUpdated=gt2020&_count=5&_offset=2&_total=accurate",
+            "_sort=-date,name",
+            // A modifier keeps a parameter the release's.
+            "url:below=x",
+        ] {
+            assert!(by_release(query), "{query} is by the release's");
+        }
+        for query in [
+            "my-param=x",
+            "url=x&_sort=-my-param",
+            "_sort=date,my-param",
+            "_list=x",
+        ] {
+            assert!(!by_release(query), "{query} is not by the release's");
+        }
+    }
+
+    /// The cases of the `uri_above_below` TestScript, which runs on Postgres
+    /// and Elasticsearch, and a URN, which has no hierarchy.
+    #[tokio::test]
+    async fn a_uri_is_matched_above_and_below_as_postgres_matches_it() {
+        use haste_fhir_client::request::FHIRSearchTypeRequest;
+        let value_set = |id: &str, url: &str| {
+            FHIRRelease::R4
+                .parse_any_type(
+                    serde_json::json!({ "resourceType": "ValueSet", "id": id, "url": url, "status": "active" })
+                        .to_string()
+                        .as_bytes(),
+                )
+                .expect("a ValueSet")
+        };
+        let search = MemorySearch::new([
+            value_set("a", "http://acme.org/fhir/ValueSet/123"),
+            value_set("b", "http://acme.org/fhir/other_set"),
+            value_set("c", "urn:oid:1.2.3"),
+        ]);
+        for (query, expected) in [
+            ("url:below=http://acme.org/fhir/", &["a", "b"][..]),
+            ("url:below=http://acme.org/fhir/ValueSet/", &["a"]),
+            ("url:below=http://acme.org/fhir/ValueSet/1_3", &[]),
+            ("url:below=http://acme.org/fhir/%25", &[]),
+            ("url:below=HTTP://acme.org/fhir/", &[]),
+            ("url:below=urn:oid:1.2", &["c"]),
+            (
+                "url:above=http://acme.org/fhir/ValueSet/123/_history/5",
+                &["a"],
+            ),
+            ("url:above=http://acme.org/fhir/ValueSet/1234", &[]),
+            ("url:above=http://acme.org/fhir/other_set", &["b"]),
+            ("url:above=urn:oid:1.2.3.4", &[]),
+            (
+                "url:above=urn:oid:1.2.3,http://acme.org/fhir/other_set/x",
+                &["b", "c"],
+            ),
+        ] {
+            let request = SearchRequest::Type(FHIRSearchTypeRequest {
+                resource_type: AnyResourceType::ValueSet,
+                parameters: ParsedParameters::try_from(query).expect("parses"),
+            });
+            let found = search
+                .matches(&SupportedFHIRVersions::R4, &request, None)
+                .await
+                .unwrap();
+            let mut ids = found
+                .entries
+                .iter()
+                .filter_map(|found| found.resource.get_field("id"))
+                .filter_map(|id| id.as_any().downcast_ref::<String>().cloned())
+                .collect::<Vec<_>>();
+            ids.sort();
+            assert_eq!(ids, expected, "{query}");
+        }
+    }
+
+    #[tokio::test]
+    async fn matches_carry_what_they_sort_by() {
+        let search = patients();
+        let request = patient_search("_sort=-birthdate,family");
+        let found = search
+            .matches(&SupportedFHIRVersions::R4, &request, None)
+            .await
+            .unwrap();
+        assert_eq!(found.total, 5);
+
+        let SearchRequest::Type(type_request) = &request else {
+            unreachable!()
+        };
+        let sort = Sort::new(
+            FHIRRelease::R4,
+            Some(&AnyResourceType::Patient),
+            &type_request.parameters,
+        )
+        .unwrap()
+        .expect("a sort");
+        for found in &found.entries {
+            assert_eq!(
+                found.sorted_by,
+                sort.values(FHIRRelease::R4, &found.resource).await.unwrap(),
+                "the values a search sorted by are the resource's"
+            );
+        }
+        assert!(
+            found
+                .entries
+                .windows(2)
+                .all(|pair| sort.compare(&pair[0].sorted_by, &pair[1].sorted_by).is_le()),
+            "in order"
+        );
+    }
+
+    #[test]
+    fn a_resource_is_read_by_type_and_id() {
+        let search = patients();
+        assert_eq!(
+            search
+                .read(AnyResourceType::Patient, "c")
+                .and_then(|patient| patient.id().clone()),
+            Some("c".to_string())
+        );
+        assert!(search.read(AnyResourceType::Patient, "z").is_none());
+        assert!(search.read(AnyResourceType::Observation, "c").is_none());
+    }
+
+    #[tokio::test]
+    async fn a_search_after_an_index_sees_the_change() {
+        let search = patients();
+        assert_eq!(ids(&search, "family=smith").await, ["a", "c"]);
+        let deleted = search.snapshot().stored[0].clone();
+        search
+            .index(
+                SupportedFHIRVersions::R4,
+                vec![IndexResource {
+                    id: deleted.id,
+                    version_id: deleted.version_id,
+                    tenant: TenantId::System,
+                    project: ProjectId::System,
+                    fhir_method: FHIRMethod::Delete,
+                    resource_type: deleted.resource_type,
+                    resource: (*deleted.resource).clone(),
+                    sequence: 0,
+                }],
+            )
+            .await
+            .unwrap();
+        assert_eq!(ids(&search, "family=smith").await, ["c"]);
     }
 }

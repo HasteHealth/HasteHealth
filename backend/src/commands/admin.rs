@@ -33,7 +33,6 @@ use haste_server::{
     config::ServerConfig,
     document_storage,
     fhir_client::ServerCTX,
-    load_artifacts::{self, reset_artifacts},
     project_version::project_fhir_version,
     services,
     tenants::{create_tenant, create_user},
@@ -122,7 +121,7 @@ pub(crate) enum AdminCommands {
         command: ClientCommands,
     },
 
-    /// Run database/search/artifact migrations.
+    /// Run repository and search migrations.
     Migrate {
         #[command(subcommand)]
         command: MigrationCommands,
@@ -152,18 +151,21 @@ pub(crate) enum DocumentStorageCommands {
     },
 }
 
-/// Run database/search/artifact migrations.
+/// Run repository and search migrations.
 #[derive(Subcommand, Debug)]
 pub(crate) enum MigrationCommands {
-    /// Load the built-in FHIR artifacts (StructureDefinitions, ValueSets, etc).
+    /// Does nothing: a FHIR release's definitions are served from memory.
+    /// Kept so scripts that run it still work.
+    #[command(hide = true)]
     Artifacts {},
-    /// Reload the built-in FHIR artifacts from scratch, discarding local edits to them.
+    /// Does nothing, as `artifacts`.
+    #[command(hide = true)]
     ResetArtifacts {},
     /// Run pending repository (Postgres) migrations, including the document storage table.
     Repo {},
     /// Run pending search index (Postgres or Elasticsearch) migrations.
     Search {},
-    /// Run all of the above: repo, then search, then artifacts.
+    /// Run all of the above: search, then repo.
     All,
 }
 
@@ -246,13 +248,12 @@ async fn migrate_search(config: Arc<ServerConfig>) -> Result<(), OperationOutcom
     }
 }
 
-async fn migrate_artifacts(config: Arc<ServerConfig>) -> Result<(), OperationOutcomeError> {
-    let mut config = (*config).clone();
-    config.allow_artifact_mutations = true;
-
-    load_artifacts::load_artifacts(Arc::new(config)).await?;
-
-    Ok(())
+/// What the artifact migrations, which load nothing now, print.
+fn artifacts_are_in_memory() {
+    println!(
+        "Nothing to load: a FHIR release's definitions are served from memory. \
+         This command does nothing and can be removed."
+    );
 }
 
 /// Runs the `admin` command group.
@@ -281,15 +282,15 @@ pub(crate) async fn run(command: &AdminCommands) -> Result<(), OperationOutcomeE
 
     match &command {
         AdminCommands::Migrate { command } => match command {
-            MigrationCommands::Artifacts {} => migrate_artifacts(config).await,
-            MigrationCommands::ResetArtifacts {} => reset_artifacts(config).await,
+            MigrationCommands::Artifacts {} | MigrationCommands::ResetArtifacts {} => {
+                artifacts_are_in_memory();
+                Ok(())
+            }
             MigrationCommands::Repo {} => migrate_repo(config).await,
             MigrationCommands::Search {} => migrate_search(config).await,
             MigrationCommands::All => {
                 migrate_search(config.clone()).await?;
-                migrate_repo(config.clone()).await?;
-                migrate_artifacts(config).await?;
-                Ok(())
+                migrate_repo(config).await
             }
         },
         AdminCommands::Tenant { command } => match command {

@@ -18,9 +18,9 @@ pub(in crate::fhir_client::middleware::operations::custom_operations) fn instanc
     }
 }
 
-/// Read the instance's ValueSet. A read falls back to the system tenant, so
-/// shared artifacts such as `administrative-gender` resolve here as they do
-/// in a search.
+/// Read the instance's ValueSet. A read falls back to the release's
+/// definitions, so ones such as `administrative-gender` resolve here as they
+/// do in a search.
 async fn read_value_set<B: Backend>(
     ctx: Arc<ServerCTX<B>>,
     id: String,

@@ -75,10 +75,6 @@ jobs:
           ./target/debug/haste-health worker > worker.log 2>&1 &
         working-directory: ./backend
 
-      - name: Migrate artifacts
-        run: ./target/debug/haste-health admin migrate artifacts
-        working-directory: ./backend
-
       - name: Set up tenant and admin client
         run: |
           ./target/debug/haste-health admin tenant create --id=my-health '--owner-email=myuser@health.org' --owner-password=testing_password --subscription-tier=unlimited

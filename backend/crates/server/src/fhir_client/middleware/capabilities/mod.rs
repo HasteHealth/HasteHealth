@@ -3,12 +3,12 @@
 //! release, and built into the CapabilityStatement of the project's release.
 
 use crate::{
+    definitions::{get_all_operation_definitions, get_all_sds, search_all},
     fhir_client::{
         ClientState, ServerCTX,
         middleware::{Backend, Handler, Output},
         utilities::no_model,
     },
-    load_artifacts::{get_all_operation_definitions, get_all_sds, search_all},
 };
 use haste_fhir_client::{
     FHIRClient,

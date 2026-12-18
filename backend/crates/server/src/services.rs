@@ -259,7 +259,6 @@ async fn build_services(
                 config.deidentify.policy_cache_lifetime(),
             )),
         )
-        .with_mutate_artifacts(config.allow_artifact_mutations)
         .with_audit_repo(if config.monitoring.audit_enabled {
             Some(pool.clone())
         } else {

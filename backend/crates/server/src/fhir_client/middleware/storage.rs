@@ -308,7 +308,7 @@ fn new_resource_id(id: &str) -> Result<(), OperationOutcomeError> {
 /// scopes on the type are all granular gets the filter that keeps it to the
 /// resources they reach; one whose access policies constrain the type, the
 /// rows they let it see.
-fn search_options<B: Backend>(
+pub(crate) fn search_options<B: Backend>(
     ctx: &ServerCTX<B>,
     request: &SearchRequest,
     count_limit: Option<u64>,
