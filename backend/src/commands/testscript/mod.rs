@@ -1,9 +1,10 @@
 //! `haste-health testscript`: runs TestScripts against the active profile's
 //! server.
 
-use crate::cli::state::CliState;
+use crate::cli::{client::profile_release, state::CliState};
 use clap::Subcommand;
 use haste_fhir_client::http::{HeaderMap, HttpRequestHeaders, WithRequestHeaders};
+use haste_fhir_model::{FHIRRelease, terminology::IssueType};
 use haste_fhir_operation_error::OperationOutcomeError;
 use std::sync::Arc;
 use tokio::sync::Mutex;
@@ -60,11 +61,22 @@ pub(crate) enum TestScriptCommands {
     },
 }
 
-/// Runs the `testscript` command group. A TestScript is R4's: the runner
-/// runs R4's, against a profile, whose endpoint serves R4.
+/// Runs the `testscript` command group. The runner reads R4's
+/// `TestScript` resources only, so it runs against a profile of an R4 server.
 pub(crate) async fn run(
     state: Arc<Mutex<CliState>>,
     command: &TestScriptCommands,
 ) -> Result<(), OperationOutcomeError> {
+    let release = profile_release(&state).await?;
+    if release != FHIRRelease::R4 {
+        return Err(OperationOutcomeError::error(
+            IssueType::not_supported(),
+            format!(
+                "TestScripts run against an R4 server only, and the active profile's server speaks {}.",
+                release.name()
+            ),
+        ));
+    }
+
     r4::run(state, command).await
 }

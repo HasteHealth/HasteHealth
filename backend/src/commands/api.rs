@@ -1,11 +1,16 @@
 use crate::{
-    cli::{config::PROFILE_RELEASE, state::CliState},
+    cli::{
+        client::{fhir_client, profile_release},
+        state::CliState,
+    },
     utilities,
 };
 use clap::Subcommand;
 use clap_complete::engine::{ArgValueCandidates, CompletionCandidate};
 use haste_fhir_client::{FHIRClient, url::ParsedParameters};
-use haste_fhir_model::{AnyResourceType, Bundle, Parameters, Resource, terminology::IssueType};
+use haste_fhir_model::{
+    AnyResourceType, Bundle, FHIRRelease, Parameters, Resource, terminology::IssueType,
+};
 use haste_fhir_operation_error::OperationOutcomeError;
 use std::sync::Arc;
 use tokio::sync::Mutex;
@@ -211,18 +216,17 @@ fn resource_type_names() -> Vec<CompletionCandidate> {
 
 /// `Type` read, as the profile's release, from `--data`, `--file` or stdin.
 async fn derive_resource_data_arg_file_arg_or_stdin<Type: serde::de::DeserializeOwned>(
+    release: FHIRRelease,
     data_arg: &Option<String>,
     file_path: &Option<String>,
 ) -> Result<Type, OperationOutcomeError> {
     if let Some(data) = data_arg {
-        PROFILE_RELEASE
-            .parse_as::<Type>(data.as_bytes())
-            .map_err(|e| {
-                OperationOutcomeError::error(
-                    IssueType::exception(),
-                    format!("Failed to parse transaction data: {}", e),
-                )
-            })
+        release.parse_as::<Type>(data.as_bytes()).map_err(|e| {
+            OperationOutcomeError::error(
+                IssueType::exception(),
+                format!("Failed to parse transaction data: {e}"),
+            )
+        })
     } else if let Some(file_path) = file_path {
         let file_content = tokio::fs::read_to_string(file_path).await.map_err(|e| {
             OperationOutcomeError::error(
@@ -231,12 +235,12 @@ async fn derive_resource_data_arg_file_arg_or_stdin<Type: serde::de::Deserialize
             )
         })?;
 
-        PROFILE_RELEASE
+        release
             .parse_as::<Type>(file_content.as_bytes())
             .map_err(|e| {
                 OperationOutcomeError::error(
                     IssueType::exception(),
-                    format!("Failed to parse file: {}", e),
+                    format!("Failed to parse file: {e}"),
                 )
             })
     } else {
@@ -244,14 +248,12 @@ async fn derive_resource_data_arg_file_arg_or_stdin<Type: serde::de::Deserialize
         let mut buffer = String::new();
         utilities::read_stdin(&mut buffer)?;
 
-        PROFILE_RELEASE
-            .parse_as::<Type>(buffer.as_bytes())
-            .map_err(|e| {
-                OperationOutcomeError::error(
-                    IssueType::exception(),
-                    format!("Failed to parse transaction from stdin: {}", e),
-                )
-            })
+        release.parse_as::<Type>(buffer.as_bytes()).map_err(|e| {
+            OperationOutcomeError::error(
+                IssueType::exception(),
+                format!("Failed to parse transaction from stdin: {e}"),
+            )
+        })
     }
 }
 
@@ -260,7 +262,8 @@ pub(crate) async fn run(
     state: Arc<Mutex<CliState>>,
     command: &ApiCommands,
 ) -> Result<(), OperationOutcomeError> {
-    let fhir_client = crate::cli::client::fhir_client(state).await?;
+    let release = profile_release(&state).await?;
+    let fhir_client = fhir_client(state).await?;
 
     match command {
         ApiCommands::Create {
@@ -270,7 +273,8 @@ pub(crate) async fn run(
         } => {
             let resource_type = *resource_type;
 
-            let resource: Resource = derive_resource_data_arg_file_arg_or_stdin(data, file).await?;
+            let resource: Resource =
+                derive_resource_data_arg_file_arg_or_stdin(release, data, file).await?;
 
             let result = fhir_client.create((), resource_type, resource).await?;
 
@@ -348,7 +352,8 @@ pub(crate) async fn run(
         } => {
             let resource_type = *resource_type;
 
-            let resource: Resource = derive_resource_data_arg_file_arg_or_stdin(data, file).await?;
+            let resource: Resource =
+                derive_resource_data_arg_file_arg_or_stdin(release, data, file).await?;
 
             let result = fhir_client
                 .update((), resource_type, id.clone(), resource)
@@ -366,7 +371,8 @@ pub(crate) async fn run(
             output,
             parallel,
         } => {
-            let bundle: Bundle = derive_resource_data_arg_file_arg_or_stdin(data, file).await?;
+            let bundle: Bundle =
+                derive_resource_data_arg_file_arg_or_stdin(release, data, file).await?;
 
             let parallel = parallel.unwrap_or(1);
 
@@ -413,7 +419,8 @@ pub(crate) async fn run(
             Ok(())
         }
         ApiCommands::Batch { data, file, output } => {
-            let bundle: Bundle = derive_resource_data_arg_file_arg_or_stdin(data, file).await?;
+            let bundle: Bundle =
+                derive_resource_data_arg_file_arg_or_stdin(release, data, file).await?;
 
             let result = fhir_client.batch((), bundle).await?;
 
@@ -527,7 +534,7 @@ pub(crate) async fn run(
             data,
         } => {
             let parameters: Parameters =
-                derive_resource_data_arg_file_arg_or_stdin(data, file).await?;
+                derive_resource_data_arg_file_arg_or_stdin(release, data, file).await?;
 
             let result = fhir_client
                 .invoke_system((), operation_name.clone(), parameters)
@@ -549,7 +556,7 @@ pub(crate) async fn run(
             let resource_type = *resource_type;
 
             let parameters: Parameters =
-                derive_resource_data_arg_file_arg_or_stdin(data, file).await?;
+                derive_resource_data_arg_file_arg_or_stdin(release, data, file).await?;
 
             let result = fhir_client
                 .invoke_type((), resource_type, operation_name.clone(), parameters)
@@ -572,7 +579,7 @@ pub(crate) async fn run(
             let resource_type = *resource_type;
 
             let parameters: Parameters =
-                derive_resource_data_arg_file_arg_or_stdin(data, file).await?;
+                derive_resource_data_arg_file_arg_or_stdin(release, data, file).await?;
 
             let result = fhir_client
                 .invoke_instance(
