@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797617740937,
+  "lastUpdate": 1797622487778,
   "repoUrl": "https://github.com/HasteHealth/HasteHealth",
   "entries": {
     "Coverage": [
@@ -4050,6 +4050,36 @@ window.BENCHMARK_DATA = {
             "value": 52.7,
             "unit": "%",
             "extra": "43961 of 83394 lines"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "ralph@haste.health",
+            "name": "RP",
+            "username": "confused-moniker"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "031bac7d6d1f2dedebc9415dc0d1b5e9bee0beb1",
+          "message": "System definitions served from memory (#1730)",
+          "timestamp": "2026-12-18T13:23:20-06:00",
+          "tree_id": "977320b36da94981cdb0852976161cb8818c766f",
+          "url": "https://github.com/HasteHealth/HasteHealth/commit/031bac7d6d1f2dedebc9415dc0d1b5e9bee0beb1"
+        },
+        "date": 1797622486193,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "Unit test line coverage",
+            "value": 54.5,
+            "unit": "%",
+            "extra": "45840 of 84133 lines"
           }
         ]
       }
