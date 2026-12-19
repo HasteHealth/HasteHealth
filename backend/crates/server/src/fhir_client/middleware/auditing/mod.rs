@@ -15,6 +15,7 @@ use haste_fhir_client::{
 use haste_fhir_model::{
     FHIRRelease, Resource,
     terminology::{AuditEventAction, BoundCode},
+    types::{Coding, FHIRString, FHIRUri, Reference},
 };
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_repository::fhir::FHIRRepository;
@@ -22,6 +23,8 @@ use std::sync::Arc;
 use tracing::instrument;
 
 mod r4;
+#[cfg(feature = "r5")]
+mod r5;
 
 /// A request, as its AuditEvent records it in every release.
 struct Audit {
@@ -40,6 +43,32 @@ struct Audit {
     site: String,
     /// When the request arrived.
     recorded: chrono::DateTime<chrono::Utc>,
+}
+
+/// The kind of every event: DICOM's "Application Activity".
+const ACTIVITY: (&str, &str, &str) = (
+    "http://dicom.nema.org/resources/ontology/DCM",
+    "110100",
+    "Application Activity",
+);
+
+/// The source's observer: this server.
+const OBSERVER: (&str, &str) = ("Device/haste-server", "haste-server");
+
+fn coding(system: &str, code: Option<String>, display: &str) -> Coding {
+    Coding {
+        system: Some(Box::new(FHIRUri::from(system.to_string()))),
+        code: code.map(|code| Box::new(code.into())),
+        display: Some(Box::new(FHIRString::from(display.to_string()))),
+        ..Default::default()
+    }
+}
+
+fn reference(reference: String) -> Box<Reference> {
+    Box::new(Reference {
+        reference: Some(Box::new(FHIRString::from(reference))),
+        ..Default::default()
+    })
 }
 
 /// How the request ended.
@@ -362,11 +391,14 @@ impl Audit {
 /// Builds the AuditEvent of a release from an audit and how its request ended.
 type Build = fn(Audit, Outcome) -> Resource;
 
-/// How the AuditEvent of `release` is built, or `None` for a release the
-/// server has no AuditEvent of yet, which records none.
+/// How the AuditEvent of `release` is built, or `None` for a release this
+/// build has no model of, which records none.
 fn builder(release: FHIRRelease) -> Option<Build> {
     match release {
         FHIRRelease::R4 => Some(r4::audit_event),
+        #[cfg(feature = "r5")]
+        FHIRRelease::R5 => Some(r5::audit_event),
+        #[cfg(not(feature = "r5"))]
         FHIRRelease::R5 => None,
     }
 }
