@@ -132,7 +132,9 @@ in an issue, a comment, a pull request or a file in the repository.
   exported by each release, so they are the same types in all of them; generating fails on one that
   is not. A release's data types are all its own (its `Extension` holds that release's values);
   the shared module declares the ones every release has alike a second time for the shared resources.
-- frontend operations - from frontend/ `pnpm --filter @haste-health/generated-ops run generate`
+- frontend operations - from frontend/ `pnpm --filter @haste-health/generated-ops run generate`.
+  It writes every release's operations (frontend/packages/generated-ops/src/r4, r5), each typed
+  with its release's types.
 - artifact package .index.json (all of them) - from frontend/ `pnpm generate-indexes`.
   Every artifact package exposes a `generate-index` script and this runs them all.
   The pnpm workspace root is frontend/, so artifact scripts always run from there

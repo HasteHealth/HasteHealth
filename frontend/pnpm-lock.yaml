@@ -781,6 +781,9 @@ importers:
       '@haste-health/hl7.fhir.r4.core':
         specifier: workspace:^
         version: link:../../../artifacts/r4/hl7-core
+      '@haste-health/hl7.fhir.r5.core':
+        specifier: workspace:^
+        version: link:../../../artifacts/r5/hl7-core
       '@jest/globals':
         specifier: ^30.5.2
         version: 30.5.2
@@ -1018,6 +1021,9 @@ importers:
       '@haste-health/fhir-validation':
         specifier: workspace:^
         version: link:../fhir-validation
+      '@haste-health/meta-value':
+        specifier: workspace:^
+        version: link:../meta-value
       '@haste-health/operation-outcomes':
         specifier: workspace:^
         version: link:../operation-outcomes
