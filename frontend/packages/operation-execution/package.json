@@ -19,6 +19,7 @@
     "@haste-health/fhir-pointer": "workspace:^",
     "@haste-health/fhir-types": "workspace:^",
     "@haste-health/fhir-validation": "workspace:^",
+    "@haste-health/meta-value": "workspace:^",
     "@haste-health/operation-outcomes": "workspace:^"
   },
   "devDependencies": {

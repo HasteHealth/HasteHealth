@@ -1,5 +1,17 @@
-import { resourceTypes } from "@haste-health/fhir-types/r4/sets";
-import { FHIR_VERSION, Resource } from "@haste-health/fhir-types/versions";
+import * as r4 from "@haste-health/fhir-types/r4/sets";
+import * as r5 from "@haste-health/fhir-types/r5/sets";
+import {
+  FHIR_VERSION,
+  R4,
+  R5,
+  Resource,
+  releaseName,
+} from "@haste-health/fhir-types/versions";
+
+const RESOURCE_TYPES = {
+  [R4]: r4.resourceTypes,
+  [R5]: r5.resourceTypes,
+} satisfies Record<FHIR_VERSION, Set<string>>;
 
 /** An OperationDefinition's parameter, of any FHIR version. */
 type Parameter = NonNullable<
@@ -41,12 +53,15 @@ function getName(op: Resource<FHIR_VERSION, "OperationDefinition">): string {
   );
 }
 
-function generateOutput(parameters: Parameter[]): string {
+function generateOutput(
+  fhirVersion: FHIR_VERSION,
+  parameters: Parameter[]
+): string {
   if (
     parameters.length === 1 &&
     parameters[0].name === "return" &&
     (parameters[0].type === "Any" ||
-      resourceTypes.has(parameters[0].type || ""))
+      RESOURCE_TYPES[fhirVersion].has(parameters[0].type || ""))
   ) {
     return `fhirTypes.${
       parameters[0].type === "Any" ? "Resource" : parameters[0].type
@@ -56,6 +71,7 @@ function generateOutput(parameters: Parameter[]): string {
 }
 
 export function generateOp(
+  fhirVersion: FHIR_VERSION,
   op: Resource<FHIR_VERSION, "OperationDefinition">
 ): string {
   const namespace = getName(op);
@@ -73,13 +89,14 @@ export function generateOp(
   )}`;
 
   const outputType = `export type ${outputName} = ${generateOutput(
+    fhirVersion,
     outputParameters
   )}`;
 
   const operationType = `export type ${interfaceName} = IOperation<${inputName}, ${outputName}>`;
   const operationInstance = `export const ${operationName}: ${interfaceName} = new Operation<${inputName}, ${outputName}>(${JSON.stringify(
-    op
-  )} as fhirTypes.OperationDefinition)`;
+    fhirVersion
+  )}, ${JSON.stringify(op)} as fhirTypes.OperationDefinition)`;
 
   return `export namespace ${namespace} {
   ${[inputType, outputType, operationType, operationInstance].join("\n")}}`;
@@ -89,11 +106,12 @@ export default async function operationGeneration<Version extends FHIR_VERSION>(
   fhirVersion: Version,
   operations: Readonly<Array<Resource<Version, "OperationDefinition">>>
 ): Promise<string> {
-  if (fhirVersion !== "4.0") throw new Error("Only support 4.0");
   const code = [
-    `import type * as fhirTypes from "@haste-health/fhir-types/r4/types";`,
+    `import type * as fhirTypes from "@haste-health/fhir-types/${releaseName(
+      fhirVersion
+    )}/types";`,
     `import { Operation, IOperation } from "@haste-health/operation-execution";`,
-    ...operations.map((op) => generateOp(op)),
+    ...operations.map((op) => generateOp(fhirVersion, op)),
   ].join("\n");
 
   return code;
