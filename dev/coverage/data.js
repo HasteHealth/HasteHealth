@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797636638548,
+  "lastUpdate": 1797640386485,
   "repoUrl": "https://github.com/HasteHealth/HasteHealth",
   "entries": {
     "Coverage": [
@@ -4140,6 +4140,36 @@ window.BENCHMARK_DATA = {
             "value": 54.9,
             "unit": "%",
             "extra": "46184 of 84055 lines"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "ralph@haste.health",
+            "name": "RP",
+            "username": "confused-moniker"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "9ac430532b3e63ced6fb353c805d0f3640136aff",
+          "message": "[Performance] server: Free-tier write counts the project with _count=0 (#1732)",
+          "timestamp": "2026-12-18T18:22:25-06:00",
+          "tree_id": "2bf46e262060ed7455b0dae1069394d463019e86",
+          "url": "https://github.com/HasteHealth/HasteHealth/commit/9ac430532b3e63ced6fb353c805d0f3640136aff"
+        },
+        "date": 1797640384789,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "Unit test line coverage",
+            "value": 55,
+            "unit": "%",
+            "extra": "46210 of 84071 lines"
           }
         ]
       }
