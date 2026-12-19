@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797640386485,
+  "lastUpdate": 1797647229967,
   "repoUrl": "https://github.com/HasteHealth/HasteHealth",
   "entries": {
     "Coverage": [
@@ -4170,6 +4170,36 @@ window.BENCHMARK_DATA = {
             "value": 55,
             "unit": "%",
             "extra": "46210 of 84071 lines"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "ralph@haste.health",
+            "name": "RP",
+            "username": "confused-moniker"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "f5d4f3353164f617992254204a1c0ace1a093860",
+          "message": "R5 Migration tables and configurations (#1733)",
+          "timestamp": "2026-12-18T20:13:31-06:00",
+          "tree_id": "6b4ed4b966301941c74e8381caf0617f696cd3a0",
+          "url": "https://github.com/HasteHealth/HasteHealth/commit/f5d4f3353164f617992254204a1c0ace1a093860"
+        },
+        "date": 1797647228704,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "Unit test line coverage",
+            "value": 55,
+            "unit": "%",
+            "extra": "46365 of 84231 lines"
           }
         ]
       }
