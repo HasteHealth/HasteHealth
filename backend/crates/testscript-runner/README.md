@@ -94,6 +94,5 @@ Runs every TestScript under the input paths in parallel against the active profi
 - [Rust SDK overview](https://haste.health/docs/api/sdks/rust)
 - [Conformance overview](https://haste.health/docs/reference/conformance/overview) and [test coverage](https://haste.health/docs/reference/conformance/test-coverage), the pages built from these reports
 - [CLI reference](https://github.com/HasteHealth/HasteHealth/blob/main/backend/documentation/cli_commands.md#haste-health-testscript) and the [FHIR TestScript specification](https://hl7.org/fhir/R4/testscript.html)
-- TypeScript equivalent: [@haste-health/testscript-runner](https://www.npmjs.com/package/@haste-health/testscript-runner)
 
 Part of [Haste Health](https://haste.health), licensed under [Apache-2.0](https://github.com/HasteHealth/HasteHealth/blob/main/LICENSE).

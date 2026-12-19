@@ -9,9 +9,7 @@
   "description": "Haste Health FHIR Types for TypeScript.",
   "type": "module",
   "scripts": {
-    "generate-r4": "pnpm node ../cli/lib/hastehealth.js generate types-artifacts --version=4.0 --output=./src/generated/r4 && pnpm build",
-    "generate-r4b": "pnpm node ../cli/lib/hastehealth.js generate types-artifacts --version=4.3 --output=./src/generated/r4b && pnpm build",
-    "generate": "pnpm generate-r4 && pnpm generate-r4b",
+    "generate": "pnpm node ../cli/lib/hastehealth.js generate types-artifacts --output=./src/generated && pnpm build",
     "build": "tsc",
     "prepublishOnly": "pnpm build"
   },
@@ -23,13 +21,15 @@
     "./versions": "./lib/versions.js",
     "./lib/generated/r4/types": "./lib/generated/r4/types.js",
     "./lib/generated/r4/sets": "./lib/generated/r4/sets.js",
-    "./lib/generated/r4b/types": "./lib/generated/r4b/types.js",
-    "./lib/generated/r4b/sets": "./lib/generated/r4b/sets.js",
+    "./lib/generated/r5/types": "./lib/generated/r5/types.js",
+    "./lib/generated/r5/sets": "./lib/generated/r5/sets.js",
+    "./lib/generated/shared/types": "./lib/generated/shared/types.js",
     "./lib/versions": "./lib/versions.js",
     "./r4/sets": "./lib/generated/r4/sets.js",
     "./r4/types": "./lib/generated/r4/types.js",
-    "./r4b/sets": "./lib/generated/r4b/sets.js",
-    "./r4b/types": "./lib/generated/r4b/types.js"
+    "./r5/sets": "./lib/generated/r5/sets.js",
+    "./r5/types": "./lib/generated/r5/types.js",
+    "./shared/types": "./lib/generated/shared/types.js"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",

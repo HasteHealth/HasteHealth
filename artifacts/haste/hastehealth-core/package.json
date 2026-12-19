@@ -11,7 +11,8 @@
   "title": "HasteHealth Core resources",
   "description": "HasteHealth package that contains core haste-health R4 resources.",
   "fhirVersions": [
-    "4.0.1"
+    "4.0.1",
+    "5.0.0"
   ],
   "author": "HasteHealth",
   "maintainers": [

@@ -1,12 +1,12 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { Loc, get, toJSONPointer } from "@haste-health/fhir-pointer";
 import {
-  ElementDefinition,
   OperationOutcomeIssue,
   uri,
 } from "@haste-health/fhir-types/r4/types";
 import * as fp from "@haste-health/fhirpath";
 import { issueError } from "@haste-health/operation-outcomes";
+import { ElementDefinition } from "../../types.js";
 
 export function conformsToValue(
   expectedValue: unknown,

@@ -2,8 +2,6 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 
-import { Bundle } from "@haste-health/fhir-types/r4/types";
-import * as r4b from "@haste-health/fhir-types/r4b/types";
 import {
   FHIR_VERSION,
   Resource,
@@ -12,7 +10,8 @@ import {
 
 import { IndexFile, PackageJSON } from "./types.js";
 
-function isBundle(r: unknown): r is Bundle | r4b.Bundle {
+/** A Bundle of any release, as far as its entries' resources. */
+function isBundle(r: unknown): r is { entry?: Array<{ resource?: unknown }> } {
   return (r as Record<string, unknown>)?.resourceType === "Bundle";
 }
 
@@ -80,7 +79,6 @@ export default function loadArtifacts<
   onlyPackages,
   currentDirectory,
 }: {
-  // Only support R4 and R4B for now.
   fhirVersion: Version;
   resourceType: T;
   silence?: boolean;

@@ -2,8 +2,6 @@
 
 Evaluates [x-fhir-query](https://build.fhir.org/fhir-xquery.html) templates: FHIR search URLs with embedded `{{ FHIRPath }}` expressions. Each expression is evaluated with [`@haste-health/fhirpath`](https://www.npmjs.com/package/@haste-health/fhirpath) and its results replace the placeholder as a comma separated list, leaving a query string that is ready to send to a FHIR server.
 
-[`@haste-health/testscript-runner`](https://www.npmjs.com/package/@haste-health/testscript-runner) uses it to build TestScript requests whose URLs depend on fixtures created earlier in the run.
-
 ## Install
 
 ```bash

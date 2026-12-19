@@ -125,7 +125,13 @@ in an issue, a comment, a pull request or a file in the repository.
   fails after migrating if the database still lacks any of it. A change to an existing column
   or index is written by hand (drop it, then create it). Never edit a migration that has
   already run.
-- frontend types - from frontend/ `pnpm --filter @haste-health/fhir-types run generate`
+- frontend types - from frontend/ `pnpm --filter @haste-health/fhir-types run generate`.
+  It writes every release's types (frontend/packages/fhir-types/src/generated/r4, r5; R4B's
+  artifacts are kept and nothing is generated from them) and
+  `shared`: what every release declares alike. Haste Health's resources are declared there once and
+  exported by each release, so they are the same types in all of them; generating fails on one that
+  is not. A release's data types are all its own (its `Extension` holds that release's values);
+  the shared module declares the ones every release has alike a second time for the shared resources.
 - frontend operations - from frontend/ `pnpm --filter @haste-health/generated-ops run generate`
 - artifact package .index.json (all of them) - from frontend/ `pnpm generate-indexes`.
   Every artifact package exposes a `generate-index` script and this runs them all.

@@ -1,8 +1,8 @@
 # @haste-health/fhirpath
 
-A [FHIRPath](https://hl7.org/fhirpath/) evaluator for TypeScript and JavaScript. Expressions are parsed once and cached, then evaluated against any JavaScript value. When the value is a FHIR resource, evaluation is type-aware through [`@haste-health/meta-value`](https://www.npmjs.com/package/@haste-health/meta-value): choice types resolve (`Patient.deceased` reads `deceasedBoolean`), primitive extensions are reachable (`name.given.extension`), and `is`, `as` and `ofType` know the element types of FHIR R4 and R4B.
+A [FHIRPath](https://hl7.org/fhirpath/) evaluator for TypeScript and JavaScript. Expressions are parsed once and cached, then evaluated against any JavaScript value. When the value is a FHIR resource, evaluation is type-aware through [`@haste-health/meta-value`](https://www.npmjs.com/package/@haste-health/meta-value): choice types resolve (`Patient.deceased` reads `deceasedBoolean`), primitive extensions are reachable (`name.given.extension`), and `is`, `as` and `ofType` know the element types of FHIR R4 and R5.
 
-It powers the search, validation and TestScript tooling in Haste Health's TypeScript packages: [`@haste-health/fhir-validation`](https://www.npmjs.com/package/@haste-health/fhir-validation), [`@haste-health/testscript-runner`](https://www.npmjs.com/package/@haste-health/testscript-runner), [`@haste-health/x-fhir-query`](https://www.npmjs.com/package/@haste-health/x-fhir-query), the admin app and the React components. The Haste Health server uses the Rust engine, [haste-fhirpath](https://crates.io/crates/haste-fhirpath).
+It powers the search and validation tooling in Haste Health's TypeScript packages: [`@haste-health/fhir-validation`](https://www.npmjs.com/package/@haste-health/fhir-validation), [`@haste-health/x-fhir-query`](https://www.npmjs.com/package/@haste-health/x-fhir-query), the admin app and the React components. The Haste Health server uses the Rust engine, [haste-fhirpath](https://crates.io/crates/haste-fhirpath).
 
 ## Install
 
