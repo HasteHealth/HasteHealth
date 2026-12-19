@@ -1,0 +1,1325 @@
+{
+    "id": "cross-release-r4-devicedefinition",
+    "url": "https://haste.health/fhir/TestScript/cross-release-r4-devicedefinition",
+    "title": "R4 refuses R5's DeviceDefinition elements",
+    "name": "R4 refuses R5's DeviceDefinition elements",
+    "status": "active",
+    "description": "Every element only R5's DeviceDefinition has is refused by a R4 project: each is added by a JSON Patch to a DeviceDefinition the project accepted, and the patch is refused.",
+    "resourceType": "TestScript",
+    "contained": [
+        {
+            "id": "devicedefinition-accepted-1",
+            "resourceType": "DeviceDefinition",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "cross-release-r4-devicedefinition-test"
+                    }
+                ]
+            }
+        },
+        {
+            "id": "patch-1",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2NoYXJnZUl0ZW0iLCAidmFsdWUiOiBbeyJjaGFyZ2VJdGVtQ29kZSI6IHsiY29uY2VwdCI6IHsidGV4dCI6ICJleGFtcGxlIn19LCAiY291bnQiOiB7InZhbHVlIjogMX19XX1d"
+        },
+        {
+            "id": "patch-2",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2NsYXNzaWZpY2F0aW9uIiwgInZhbHVlIjogW3sidHlwZSI6IHsidGV4dCI6ICJleGFtcGxlIn19XX1d"
+        },
+        {
+            "id": "patch-3",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2NvbmZvcm1zVG8iLCAidmFsdWUiOiBbeyJzcGVjaWZpY2F0aW9uIjogeyJ0ZXh0IjogImV4YW1wbGUifX1dfV0="
+        },
+        {
+            "id": "patch-4",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2NvcnJlY3RpdmVBY3Rpb24iLCAidmFsdWUiOiB7InJlY2FsbCI6IHRydWUsICJwZXJpb2QiOiB7InN0YXJ0IjogIjIwMjAtMDEtMDEifX19XQ=="
+        },
+        {
+            "id": "patch-5",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2Rlc2NyaXB0aW9uIiwgInZhbHVlIjogImV4YW1wbGUifV0="
+        },
+        {
+            "id": "patch-6",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2d1aWRlbGluZSIsICJ2YWx1ZSI6IHsiaWQiOiAiZXhhbXBsZSJ9fV0="
+        },
+        {
+            "id": "patch-7",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2hhc1BhcnQiLCAidmFsdWUiOiBbeyJyZWZlcmVuY2UiOiB7ImRpc3BsYXkiOiAiZXhhbXBsZSJ9fV19XQ=="
+        },
+        {
+            "id": "patch-8",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2xpbmsiLCAidmFsdWUiOiBbeyJyZWxhdGlvbiI6IHsiY29kZSI6ICJleGFtcGxlIn0sICJyZWxhdGVkRGV2aWNlIjogeyJjb25jZXB0IjogeyJ0ZXh0IjogImV4YW1wbGUifX19XX1d"
+        },
+        {
+            "id": "patch-9",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL21hbnVmYWN0dXJlciIsICJ2YWx1ZSI6IHsiZGlzcGxheSI6ICJleGFtcGxlIn19XQ=="
+        },
+        {
+            "id": "patch-10",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL3BhY2thZ2luZyIsICJ2YWx1ZSI6IFt7ImlkIjogImV4YW1wbGUifV19XQ=="
+        },
+        {
+            "id": "patch-11",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL3BhcnROdW1iZXIiLCAidmFsdWUiOiAiZXhhbXBsZSJ9XQ=="
+        },
+        {
+            "id": "patch-12",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL3Byb2R1Y3Rpb25JZGVudGlmaWVySW5VREkiLCAidmFsdWUiOiBbImV4YW1wbGUiXX1d"
+        },
+        {
+            "id": "patch-13",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL3Byb3BlcnR5IiwgInZhbHVlIjogW3sidHlwZSI6IHsidGV4dCI6ICJleGFtcGxlIn0sICJ2YWx1ZUF0dGFjaG1lbnQiOiB7ImNvbnRlbnRUeXBlIjogInRleHQvcGxhaW4iLCAiZGF0YSI6ICJXQT09In19XX1d"
+        },
+        {
+            "id": "patch-14",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL3Byb3BlcnR5IiwgInZhbHVlIjogW3sidHlwZSI6IHsidGV4dCI6ICJleGFtcGxlIn0sICJ2YWx1ZUJvb2xlYW4iOiB0cnVlfV19XQ=="
+        },
+        {
+            "id": "patch-15",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL3Byb3BlcnR5IiwgInZhbHVlIjogW3sidHlwZSI6IHsidGV4dCI6ICJleGFtcGxlIn0sICJ2YWx1ZUNvZGVhYmxlQ29uY2VwdCI6IHsidGV4dCI6ICJleGFtcGxlIn19XX1d"
+        },
+        {
+            "id": "patch-16",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL3Byb3BlcnR5IiwgInZhbHVlIjogW3sidHlwZSI6IHsidGV4dCI6ICJleGFtcGxlIn0sICJ2YWx1ZUludGVnZXIiOiAxfV19XQ=="
+        },
+        {
+            "id": "patch-17",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL3Byb3BlcnR5IiwgInZhbHVlIjogW3sidHlwZSI6IHsidGV4dCI6ICJleGFtcGxlIn0sICJ2YWx1ZVJhbmdlIjogeyJsb3ciOiB7InZhbHVlIjogMX19fV19XQ=="
+        },
+        {
+            "id": "patch-18",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL3Byb3BlcnR5IiwgInZhbHVlIjogW3sidHlwZSI6IHsidGV4dCI6ICJleGFtcGxlIn0sICJ2YWx1ZVN0cmluZyI6ICJleGFtcGxlIn1dfV0="
+        },
+        {
+            "id": "patch-19",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL3JlZ3VsYXRvcnlJZGVudGlmaWVyIiwgInZhbHVlIjogW3sidHlwZSI6ICJleGFtcGxlIiwgImRldmljZUlkZW50aWZpZXIiOiAiZXhhbXBsZSIsICJpc3N1ZXIiOiAiaHR0cDovL2V4YW1wbGUub3JnL2ZoaXIvZXhhbXBsZSIsICJqdXJpc2RpY3Rpb24iOiAiaHR0cDovL2V4YW1wbGUub3JnL2ZoaXIvZXhhbXBsZSJ9XX1d"
+        },
+        {
+            "id": "patch-20",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL3VkaURldmljZUlkZW50aWZpZXIiLCAidmFsdWUiOiBbeyJkZXZpY2VJZGVudGlmaWVyIjogImV4YW1wbGUiLCAiaXNzdWVyIjogImh0dHA6Ly9leGFtcGxlLm9yZy9maGlyL2V4YW1wbGUiLCAianVyaXNkaWN0aW9uIjogImh0dHA6Ly9leGFtcGxlLm9yZy9maGlyL2V4YW1wbGUiLCAibWFya2V0RGlzdHJpYnV0aW9uIjogW3sibWFya2V0UGVyaW9kIjogeyJzdGFydCI6ICIyMDIwLTAxLTAxIn0sICJzdWJKdXJpc2RpY3Rpb24iOiAiaHR0cDovL2V4YW1wbGUub3JnL2ZoaXIvZXhhbXBsZSJ9XX1dfV0="
+        }
+    ],
+    "fixture": [
+        {
+            "id": "fixture-devicedefinition-accepted-1",
+            "resource": {
+                "reference": "#devicedefinition-accepted-1"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-1",
+            "resource": {
+                "reference": "#patch-1"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-2",
+            "resource": {
+                "reference": "#patch-2"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-3",
+            "resource": {
+                "reference": "#patch-3"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-4",
+            "resource": {
+                "reference": "#patch-4"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-5",
+            "resource": {
+                "reference": "#patch-5"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-6",
+            "resource": {
+                "reference": "#patch-6"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-7",
+            "resource": {
+                "reference": "#patch-7"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-8",
+            "resource": {
+                "reference": "#patch-8"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-9",
+            "resource": {
+                "reference": "#patch-9"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-10",
+            "resource": {
+                "reference": "#patch-10"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-11",
+            "resource": {
+                "reference": "#patch-11"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-12",
+            "resource": {
+                "reference": "#patch-12"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-13",
+            "resource": {
+                "reference": "#patch-13"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-14",
+            "resource": {
+                "reference": "#patch-14"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-15",
+            "resource": {
+                "reference": "#patch-15"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-16",
+            "resource": {
+                "reference": "#patch-16"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-17",
+            "resource": {
+                "reference": "#patch-17"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-18",
+            "resource": {
+                "reference": "#patch-18"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-19",
+            "resource": {
+                "reference": "#patch-19"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-20",
+            "resource": {
+                "reference": "#patch-20"
+            },
+            "autocreate": false,
+            "autodelete": false
+        }
+    ],
+    "test": [
+        {
+            "id": "01-create-devicedefinition",
+            "name": "A R4 DeviceDefinition is accepted",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "create"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "create"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "DeviceDefinition",
+                        "sourceId": "fixture-devicedefinition-accepted-1",
+                        "responseId": "devicedefinition-accepted-1-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "resource": "DeviceDefinition",
+                        "direction": "response",
+                        "warningOnly": false,
+                        "label": "devicedefinition-accepted-1-created"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "02-refuse-1",
+            "name": "DeviceDefinition.chargeItem (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "DeviceDefinition",
+                        "targetId": "devicedefinition-accepted-1-response",
+                        "sourceId": "fixture-patch-1",
+                        "responseId": "patch-1-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "patch-1-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]chargeItem[^A-Za-z0-9].*')",
+                        "warningOnly": false,
+                        "label": "patch-1-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "03-refuse-2",
+            "name": "DeviceDefinition.classification (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "DeviceDefinition",
+                        "targetId": "devicedefinition-accepted-1-response",
+                        "sourceId": "fixture-patch-2",
+                        "responseId": "patch-2-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "patch-2-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]classification[^A-Za-z0-9].*')",
+                        "warningOnly": false,
+                        "label": "patch-2-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "04-refuse-3",
+            "name": "DeviceDefinition.conformsTo (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "DeviceDefinition",
+                        "targetId": "devicedefinition-accepted-1-response",
+                        "sourceId": "fixture-patch-3",
+                        "responseId": "patch-3-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "patch-3-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]conformsTo[^A-Za-z0-9].*')",
+                        "warningOnly": false,
+                        "label": "patch-3-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "05-refuse-4",
+            "name": "DeviceDefinition.correctiveAction (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "DeviceDefinition",
+                        "targetId": "devicedefinition-accepted-1-response",
+                        "sourceId": "fixture-patch-4",
+                        "responseId": "patch-4-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "patch-4-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]correctiveAction[^A-Za-z0-9].*')",
+                        "warningOnly": false,
+                        "label": "patch-4-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "06-refuse-5",
+            "name": "DeviceDefinition.description (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "DeviceDefinition",
+                        "targetId": "devicedefinition-accepted-1-response",
+                        "sourceId": "fixture-patch-5",
+                        "responseId": "patch-5-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "patch-5-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]description[^A-Za-z0-9].*')",
+                        "warningOnly": false,
+                        "label": "patch-5-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "07-refuse-6",
+            "name": "DeviceDefinition.guideline (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "DeviceDefinition",
+                        "targetId": "devicedefinition-accepted-1-response",
+                        "sourceId": "fixture-patch-6",
+                        "responseId": "patch-6-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "patch-6-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]guideline[^A-Za-z0-9].*')",
+                        "warningOnly": false,
+                        "label": "patch-6-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "08-refuse-7",
+            "name": "DeviceDefinition.hasPart (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "DeviceDefinition",
+                        "targetId": "devicedefinition-accepted-1-response",
+                        "sourceId": "fixture-patch-7",
+                        "responseId": "patch-7-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "patch-7-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]hasPart[^A-Za-z0-9].*')",
+                        "warningOnly": false,
+                        "label": "patch-7-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "09-refuse-8",
+            "name": "DeviceDefinition.link (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "DeviceDefinition",
+                        "targetId": "devicedefinition-accepted-1-response",
+                        "sourceId": "fixture-patch-8",
+                        "responseId": "patch-8-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "patch-8-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]link[^A-Za-z0-9].*')",
+                        "warningOnly": false,
+                        "label": "patch-8-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "10-refuse-9",
+            "name": "DeviceDefinition.manufacturer (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "DeviceDefinition",
+                        "targetId": "devicedefinition-accepted-1-response",
+                        "sourceId": "fixture-patch-9",
+                        "responseId": "patch-9-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "patch-9-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]manufacturer[^A-Za-z0-9].*')",
+                        "warningOnly": false,
+                        "label": "patch-9-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "11-refuse-10",
+            "name": "DeviceDefinition.packaging (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "DeviceDefinition",
+                        "targetId": "devicedefinition-accepted-1-response",
+                        "sourceId": "fixture-patch-10",
+                        "responseId": "patch-10-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "patch-10-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]packaging[^A-Za-z0-9].*')",
+                        "warningOnly": false,
+                        "label": "patch-10-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "12-refuse-11",
+            "name": "DeviceDefinition.partNumber (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "DeviceDefinition",
+                        "targetId": "devicedefinition-accepted-1-response",
+                        "sourceId": "fixture-patch-11",
+                        "responseId": "patch-11-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "patch-11-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]partNumber[^A-Za-z0-9].*')",
+                        "warningOnly": false,
+                        "label": "patch-11-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "13-refuse-12",
+            "name": "DeviceDefinition.productionIdentifierInUDI (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "DeviceDefinition",
+                        "targetId": "devicedefinition-accepted-1-response",
+                        "sourceId": "fixture-patch-12",
+                        "responseId": "patch-12-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "patch-12-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]productionIdentifierInUDI[^A-Za-z0-9].*')",
+                        "warningOnly": false,
+                        "label": "patch-12-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "14-refuse-13",
+            "name": "DeviceDefinition.property.valueAttachment (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "DeviceDefinition",
+                        "targetId": "devicedefinition-accepted-1-response",
+                        "sourceId": "fixture-patch-13",
+                        "responseId": "patch-13-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "patch-13-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]valueAttachment[^A-Za-z0-9].*')",
+                        "warningOnly": false,
+                        "label": "patch-13-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "15-refuse-14",
+            "name": "DeviceDefinition.property.valueBoolean (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "DeviceDefinition",
+                        "targetId": "devicedefinition-accepted-1-response",
+                        "sourceId": "fixture-patch-14",
+                        "responseId": "patch-14-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "patch-14-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]valueBoolean[^A-Za-z0-9].*')",
+                        "warningOnly": false,
+                        "label": "patch-14-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "16-refuse-15",
+            "name": "DeviceDefinition.property.valueCodeableConcept (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "DeviceDefinition",
+                        "targetId": "devicedefinition-accepted-1-response",
+                        "sourceId": "fixture-patch-15",
+                        "responseId": "patch-15-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "patch-15-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]valueCodeableConcept[^A-Za-z0-9].*')",
+                        "warningOnly": false,
+                        "label": "patch-15-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "17-refuse-16",
+            "name": "DeviceDefinition.property.valueInteger (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "DeviceDefinition",
+                        "targetId": "devicedefinition-accepted-1-response",
+                        "sourceId": "fixture-patch-16",
+                        "responseId": "patch-16-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "patch-16-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]valueInteger[^A-Za-z0-9].*')",
+                        "warningOnly": false,
+                        "label": "patch-16-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "18-refuse-17",
+            "name": "DeviceDefinition.property.valueRange (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "DeviceDefinition",
+                        "targetId": "devicedefinition-accepted-1-response",
+                        "sourceId": "fixture-patch-17",
+                        "responseId": "patch-17-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "patch-17-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]valueRange[^A-Za-z0-9].*')",
+                        "warningOnly": false,
+                        "label": "patch-17-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "19-refuse-18",
+            "name": "DeviceDefinition.property.valueString (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "DeviceDefinition",
+                        "targetId": "devicedefinition-accepted-1-response",
+                        "sourceId": "fixture-patch-18",
+                        "responseId": "patch-18-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "patch-18-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]valueString[^A-Za-z0-9].*')",
+                        "warningOnly": false,
+                        "label": "patch-18-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "20-refuse-19",
+            "name": "DeviceDefinition.regulatoryIdentifier (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "DeviceDefinition",
+                        "targetId": "devicedefinition-accepted-1-response",
+                        "sourceId": "fixture-patch-19",
+                        "responseId": "patch-19-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "patch-19-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]regulatoryIdentifier[^A-Za-z0-9].*')",
+                        "warningOnly": false,
+                        "label": "patch-19-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "21-refuse-20",
+            "name": "DeviceDefinition.udiDeviceIdentifier.marketDistribution (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "DeviceDefinition",
+                        "targetId": "devicedefinition-accepted-1-response",
+                        "sourceId": "fixture-patch-20",
+                        "responseId": "patch-20-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "patch-20-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]marketDistribution[^A-Za-z0-9].*')",
+                        "warningOnly": false,
+                        "label": "patch-20-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "22-unchanged-devicedefinition",
+            "name": "The DeviceDefinition is as it was created",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "read"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "read"
+                                    }
+                                ]
+                            }
+                        ],
+                        "targetId": "devicedefinition-accepted-1-response",
+                        "responseId": "devicedefinition-accepted-1-response-read"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "DeviceDefinition.meta.versionId",
+                        "warningOnly": false,
+                        "label": "devicedefinition-accepted-1-response-unchanged",
+                        "operator": "equals",
+                        "compareToSourceId": "devicedefinition-accepted-1-response",
+                        "compareToSourceExpression": "DeviceDefinition.meta.versionId"
+                    }
+                }
+            ]
+        }
+    ],
+    "teardown": {
+        "action": [
+            {
+                "operation": {
+                    "type": {
+                        "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                        "code": "deleteCondMultiple"
+                    },
+                    "resource": "DeviceDefinition",
+                    "params": "_tag=cross-release-r4-devicedefinition-test",
+                    "description": "Delete DeviceDefinition resources created in test.",
+                    "encodeRequestUrl": false
+                }
+            }
+        ]
+    }
+}

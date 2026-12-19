@@ -1,0 +1,1520 @@
+{
+    "id": "cross-release-r4-auditevent",
+    "url": "https://haste.health/fhir/TestScript/cross-release-r4-auditevent",
+    "title": "R4 refuses R5's AuditEvent elements",
+    "name": "R4 refuses R5's AuditEvent elements",
+    "status": "active",
+    "description": "Every element only R5's AuditEvent has is refused by a R4 project: each is added by a JSON Patch to a AuditEvent the project accepted, and the patch is refused.",
+    "resourceType": "TestScript",
+    "contained": [
+        {
+            "type": {
+                "system": "http://example.org/codes",
+                "code": "example"
+            },
+            "recorded": "2020-01-01T00:00:00Z",
+            "agent": [
+                {
+                    "requestor": true
+                }
+            ],
+            "source": {
+                "observer": {
+                    "reference": "PractitionerRole/example"
+                }
+            },
+            "id": "auditevent-accepted-1",
+            "resourceType": "AuditEvent",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "cross-release-r4-auditevent-test"
+                    }
+                ]
+            }
+        },
+        {
+            "id": "patch-1",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2FnZW50IiwgInZhbHVlIjogW3sicmVxdWVzdG9yIjogdHJ1ZSwgImF1dGhvcml6YXRpb24iOiBbeyJ0ZXh0IjogImV4YW1wbGUifV19XX1d"
+        },
+        {
+            "id": "patch-2",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2FnZW50IiwgInZhbHVlIjogW3sicmVxdWVzdG9yIjogdHJ1ZSwgIm5ldHdvcmtSZWZlcmVuY2UiOiB7ImRpc3BsYXkiOiAiZXhhbXBsZSJ9fV19XQ=="
+        },
+        {
+            "id": "patch-3",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2FnZW50IiwgInZhbHVlIjogW3sicmVxdWVzdG9yIjogdHJ1ZSwgIm5ldHdvcmtTdHJpbmciOiAiZXhhbXBsZSJ9XX1d"
+        },
+        {
+            "id": "patch-4",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2FnZW50IiwgInZhbHVlIjogW3sicmVxdWVzdG9yIjogdHJ1ZSwgIm5ldHdvcmtVcmkiOiAiaHR0cDovL2V4YW1wbGUub3JnL2ZoaXIvZXhhbXBsZSJ9XX1d"
+        },
+        {
+            "id": "patch-5",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2F1dGhvcml6YXRpb24iLCAidmFsdWUiOiBbeyJ0ZXh0IjogImV4YW1wbGUifV19XQ=="
+        },
+        {
+            "id": "patch-6",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2Jhc2VkT24iLCAidmFsdWUiOiBbeyJkaXNwbGF5IjogImV4YW1wbGUifV19XQ=="
+        },
+        {
+            "id": "patch-7",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2NhdGVnb3J5IiwgInZhbHVlIjogW3sidGV4dCI6ICJleGFtcGxlIn1dfV0="
+        },
+        {
+            "id": "patch-8",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2NvZGUiLCAidmFsdWUiOiB7InRleHQiOiAiZXhhbXBsZSJ9fV0="
+        },
+        {
+            "id": "patch-9",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2VuY291bnRlciIsICJ2YWx1ZSI6IHsiZGlzcGxheSI6ICJleGFtcGxlIn19XQ=="
+        },
+        {
+            "id": "patch-10",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2VudGl0eSIsICJ2YWx1ZSI6IFt7ImFnZW50IjogW3sid2hvIjogeyJkaXNwbGF5IjogImV4YW1wbGUifX1dfV19XQ=="
+        },
+        {
+            "id": "patch-11",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2VudGl0eSIsICJ2YWx1ZSI6IFt7ImRldGFpbCI6IFt7InR5cGUiOiAiZXhhbXBsZSIsICJ2YWx1ZVN0cmluZyI6ICJleGFtcGxlIiwgInZhbHVlQm9vbGVhbiI6IHRydWV9XX1dfV0="
+        },
+        {
+            "id": "patch-12",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2VudGl0eSIsICJ2YWx1ZSI6IFt7ImRldGFpbCI6IFt7InR5cGUiOiAiZXhhbXBsZSIsICJ2YWx1ZVN0cmluZyI6ICJleGFtcGxlIiwgInZhbHVlQ29kZWFibGVDb25jZXB0IjogeyJ0ZXh0IjogImV4YW1wbGUifX1dfV19XQ=="
+        },
+        {
+            "id": "patch-13",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2VudGl0eSIsICJ2YWx1ZSI6IFt7ImRldGFpbCI6IFt7InR5cGUiOiAiZXhhbXBsZSIsICJ2YWx1ZVN0cmluZyI6ICJleGFtcGxlIiwgInZhbHVlRGF0ZVRpbWUiOiAiMjAyMC0wMS0wMVQwMDowMDowMFoifV19XX1d"
+        },
+        {
+            "id": "patch-14",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2VudGl0eSIsICJ2YWx1ZSI6IFt7ImRldGFpbCI6IFt7InR5cGUiOiAiZXhhbXBsZSIsICJ2YWx1ZVN0cmluZyI6ICJleGFtcGxlIiwgInZhbHVlSW50ZWdlciI6IDF9XX1dfV0="
+        },
+        {
+            "id": "patch-15",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2VudGl0eSIsICJ2YWx1ZSI6IFt7ImRldGFpbCI6IFt7InR5cGUiOiAiZXhhbXBsZSIsICJ2YWx1ZVN0cmluZyI6ICJleGFtcGxlIiwgInZhbHVlUGVyaW9kIjogeyJzdGFydCI6ICIyMDIwLTAxLTAxIn19XX1dfV0="
+        },
+        {
+            "id": "patch-16",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2VudGl0eSIsICJ2YWx1ZSI6IFt7ImRldGFpbCI6IFt7InR5cGUiOiAiZXhhbXBsZSIsICJ2YWx1ZVN0cmluZyI6ICJleGFtcGxlIiwgInZhbHVlUXVhbnRpdHkiOiB7InZhbHVlIjogMX19XX1dfV0="
+        },
+        {
+            "id": "patch-17",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2VudGl0eSIsICJ2YWx1ZSI6IFt7ImRldGFpbCI6IFt7InR5cGUiOiAiZXhhbXBsZSIsICJ2YWx1ZVN0cmluZyI6ICJleGFtcGxlIiwgInZhbHVlUmFuZ2UiOiB7ImxvdyI6IHsidmFsdWUiOiAxfX19XX1dfV0="
+        },
+        {
+            "id": "patch-18",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2VudGl0eSIsICJ2YWx1ZSI6IFt7ImRldGFpbCI6IFt7InR5cGUiOiAiZXhhbXBsZSIsICJ2YWx1ZVN0cmluZyI6ICJleGFtcGxlIiwgInZhbHVlUmF0aW8iOiB7Im51bWVyYXRvciI6IHsidmFsdWUiOiAxfX19XX1dfV0="
+        },
+        {
+            "id": "patch-19",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2VudGl0eSIsICJ2YWx1ZSI6IFt7ImRldGFpbCI6IFt7InR5cGUiOiAiZXhhbXBsZSIsICJ2YWx1ZVN0cmluZyI6ICJleGFtcGxlIiwgInZhbHVlVGltZSI6ICIxMDowMDowMCJ9XX1dfV0="
+        },
+        {
+            "id": "patch-20",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL29jY3VycmVkRGF0ZVRpbWUiLCAidmFsdWUiOiAiMjAyMC0wMS0wMVQwMDowMDowMFoifV0="
+        },
+        {
+            "id": "patch-21",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL29jY3VycmVkUGVyaW9kIiwgInZhbHVlIjogeyJzdGFydCI6ICIyMDIwLTAxLTAxIn19XQ=="
+        },
+        {
+            "id": "patch-22",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL3BhdGllbnQiLCAidmFsdWUiOiB7ImRpc3BsYXkiOiAiZXhhbXBsZSJ9fV0="
+        },
+        {
+            "id": "patch-23",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL3NldmVyaXR5IiwgInZhbHVlIjogImV4YW1wbGUifV0="
+        }
+    ],
+    "fixture": [
+        {
+            "id": "fixture-auditevent-accepted-1",
+            "resource": {
+                "reference": "#auditevent-accepted-1"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-1",
+            "resource": {
+                "reference": "#patch-1"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-2",
+            "resource": {
+                "reference": "#patch-2"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-3",
+            "resource": {
+                "reference": "#patch-3"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-4",
+            "resource": {
+                "reference": "#patch-4"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-5",
+            "resource": {
+                "reference": "#patch-5"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-6",
+            "resource": {
+                "reference": "#patch-6"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-7",
+            "resource": {
+                "reference": "#patch-7"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-8",
+            "resource": {
+                "reference": "#patch-8"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-9",
+            "resource": {
+                "reference": "#patch-9"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-10",
+            "resource": {
+                "reference": "#patch-10"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-11",
+            "resource": {
+                "reference": "#patch-11"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-12",
+            "resource": {
+                "reference": "#patch-12"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-13",
+            "resource": {
+                "reference": "#patch-13"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-14",
+            "resource": {
+                "reference": "#patch-14"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-15",
+            "resource": {
+                "reference": "#patch-15"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-16",
+            "resource": {
+                "reference": "#patch-16"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-17",
+            "resource": {
+                "reference": "#patch-17"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-18",
+            "resource": {
+                "reference": "#patch-18"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-19",
+            "resource": {
+                "reference": "#patch-19"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-20",
+            "resource": {
+                "reference": "#patch-20"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-21",
+            "resource": {
+                "reference": "#patch-21"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-22",
+            "resource": {
+                "reference": "#patch-22"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-23",
+            "resource": {
+                "reference": "#patch-23"
+            },
+            "autocreate": false,
+            "autodelete": false
+        }
+    ],
+    "test": [
+        {
+            "id": "01-create-auditevent",
+            "name": "A R4 AuditEvent is accepted",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "create"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "create"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "AuditEvent",
+                        "sourceId": "fixture-auditevent-accepted-1",
+                        "responseId": "auditevent-accepted-1-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "resource": "AuditEvent",
+                        "direction": "response",
+                        "warningOnly": false,
+                        "label": "auditevent-accepted-1-created"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "02-refuse-1",
+            "name": "AuditEvent.agent.authorization (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "AuditEvent",
+                        "targetId": "auditevent-accepted-1-response",
+                        "sourceId": "fixture-patch-1",
+                        "responseId": "patch-1-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "patch-1-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]authorization[^A-Za-z0-9].*')",
+                        "warningOnly": false,
+                        "label": "patch-1-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "03-refuse-2",
+            "name": "AuditEvent.agent.networkReference (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "AuditEvent",
+                        "targetId": "auditevent-accepted-1-response",
+                        "sourceId": "fixture-patch-2",
+                        "responseId": "patch-2-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "patch-2-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]networkReference[^A-Za-z0-9].*')",
+                        "warningOnly": false,
+                        "label": "patch-2-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "04-refuse-3",
+            "name": "AuditEvent.agent.networkString (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "AuditEvent",
+                        "targetId": "auditevent-accepted-1-response",
+                        "sourceId": "fixture-patch-3",
+                        "responseId": "patch-3-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "patch-3-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]networkString[^A-Za-z0-9].*')",
+                        "warningOnly": false,
+                        "label": "patch-3-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "05-refuse-4",
+            "name": "AuditEvent.agent.networkUri (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "AuditEvent",
+                        "targetId": "auditevent-accepted-1-response",
+                        "sourceId": "fixture-patch-4",
+                        "responseId": "patch-4-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "patch-4-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]networkUri[^A-Za-z0-9].*')",
+                        "warningOnly": false,
+                        "label": "patch-4-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "06-refuse-5",
+            "name": "AuditEvent.authorization (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "AuditEvent",
+                        "targetId": "auditevent-accepted-1-response",
+                        "sourceId": "fixture-patch-5",
+                        "responseId": "patch-5-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "patch-5-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]authorization[^A-Za-z0-9].*')",
+                        "warningOnly": false,
+                        "label": "patch-5-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "07-refuse-6",
+            "name": "AuditEvent.basedOn (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "AuditEvent",
+                        "targetId": "auditevent-accepted-1-response",
+                        "sourceId": "fixture-patch-6",
+                        "responseId": "patch-6-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "patch-6-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]basedOn[^A-Za-z0-9].*')",
+                        "warningOnly": false,
+                        "label": "patch-6-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "08-refuse-7",
+            "name": "AuditEvent.category (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "AuditEvent",
+                        "targetId": "auditevent-accepted-1-response",
+                        "sourceId": "fixture-patch-7",
+                        "responseId": "patch-7-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "patch-7-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]category[^A-Za-z0-9].*')",
+                        "warningOnly": false,
+                        "label": "patch-7-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "09-refuse-8",
+            "name": "AuditEvent.code (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "AuditEvent",
+                        "targetId": "auditevent-accepted-1-response",
+                        "sourceId": "fixture-patch-8",
+                        "responseId": "patch-8-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "patch-8-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]code[^A-Za-z0-9].*')",
+                        "warningOnly": false,
+                        "label": "patch-8-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "10-refuse-9",
+            "name": "AuditEvent.encounter (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "AuditEvent",
+                        "targetId": "auditevent-accepted-1-response",
+                        "sourceId": "fixture-patch-9",
+                        "responseId": "patch-9-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "patch-9-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]encounter[^A-Za-z0-9].*')",
+                        "warningOnly": false,
+                        "label": "patch-9-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "11-refuse-10",
+            "name": "AuditEvent.entity.agent (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "AuditEvent",
+                        "targetId": "auditevent-accepted-1-response",
+                        "sourceId": "fixture-patch-10",
+                        "responseId": "patch-10-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "patch-10-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]agent[^A-Za-z0-9].*')",
+                        "warningOnly": false,
+                        "label": "patch-10-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "12-refuse-11",
+            "name": "AuditEvent.entity.detail.valueBoolean (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "AuditEvent",
+                        "targetId": "auditevent-accepted-1-response",
+                        "sourceId": "fixture-patch-11",
+                        "responseId": "patch-11-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "patch-11-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]valueBoolean[^A-Za-z0-9].*')",
+                        "warningOnly": false,
+                        "label": "patch-11-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "13-refuse-12",
+            "name": "AuditEvent.entity.detail.valueCodeableConcept (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "AuditEvent",
+                        "targetId": "auditevent-accepted-1-response",
+                        "sourceId": "fixture-patch-12",
+                        "responseId": "patch-12-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "patch-12-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]valueCodeableConcept[^A-Za-z0-9].*')",
+                        "warningOnly": false,
+                        "label": "patch-12-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "14-refuse-13",
+            "name": "AuditEvent.entity.detail.valueDateTime (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "AuditEvent",
+                        "targetId": "auditevent-accepted-1-response",
+                        "sourceId": "fixture-patch-13",
+                        "responseId": "patch-13-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "patch-13-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]valueDateTime[^A-Za-z0-9].*')",
+                        "warningOnly": false,
+                        "label": "patch-13-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "15-refuse-14",
+            "name": "AuditEvent.entity.detail.valueInteger (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "AuditEvent",
+                        "targetId": "auditevent-accepted-1-response",
+                        "sourceId": "fixture-patch-14",
+                        "responseId": "patch-14-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "patch-14-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]valueInteger[^A-Za-z0-9].*')",
+                        "warningOnly": false,
+                        "label": "patch-14-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "16-refuse-15",
+            "name": "AuditEvent.entity.detail.valuePeriod (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "AuditEvent",
+                        "targetId": "auditevent-accepted-1-response",
+                        "sourceId": "fixture-patch-15",
+                        "responseId": "patch-15-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "patch-15-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]valuePeriod[^A-Za-z0-9].*')",
+                        "warningOnly": false,
+                        "label": "patch-15-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "17-refuse-16",
+            "name": "AuditEvent.entity.detail.valueQuantity (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "AuditEvent",
+                        "targetId": "auditevent-accepted-1-response",
+                        "sourceId": "fixture-patch-16",
+                        "responseId": "patch-16-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "patch-16-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]valueQuantity[^A-Za-z0-9].*')",
+                        "warningOnly": false,
+                        "label": "patch-16-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "18-refuse-17",
+            "name": "AuditEvent.entity.detail.valueRange (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "AuditEvent",
+                        "targetId": "auditevent-accepted-1-response",
+                        "sourceId": "fixture-patch-17",
+                        "responseId": "patch-17-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "patch-17-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]valueRange[^A-Za-z0-9].*')",
+                        "warningOnly": false,
+                        "label": "patch-17-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "19-refuse-18",
+            "name": "AuditEvent.entity.detail.valueRatio (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "AuditEvent",
+                        "targetId": "auditevent-accepted-1-response",
+                        "sourceId": "fixture-patch-18",
+                        "responseId": "patch-18-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "patch-18-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]valueRatio[^A-Za-z0-9].*')",
+                        "warningOnly": false,
+                        "label": "patch-18-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "20-refuse-19",
+            "name": "AuditEvent.entity.detail.valueTime (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "AuditEvent",
+                        "targetId": "auditevent-accepted-1-response",
+                        "sourceId": "fixture-patch-19",
+                        "responseId": "patch-19-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "patch-19-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]valueTime[^A-Za-z0-9].*')",
+                        "warningOnly": false,
+                        "label": "patch-19-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "21-refuse-20",
+            "name": "AuditEvent.occurredDateTime (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "AuditEvent",
+                        "targetId": "auditevent-accepted-1-response",
+                        "sourceId": "fixture-patch-20",
+                        "responseId": "patch-20-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "patch-20-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]occurredDateTime[^A-Za-z0-9].*')",
+                        "warningOnly": false,
+                        "label": "patch-20-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "22-refuse-21",
+            "name": "AuditEvent.occurredPeriod (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "AuditEvent",
+                        "targetId": "auditevent-accepted-1-response",
+                        "sourceId": "fixture-patch-21",
+                        "responseId": "patch-21-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "patch-21-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]occurredPeriod[^A-Za-z0-9].*')",
+                        "warningOnly": false,
+                        "label": "patch-21-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "23-refuse-22",
+            "name": "AuditEvent.patient (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "AuditEvent",
+                        "targetId": "auditevent-accepted-1-response",
+                        "sourceId": "fixture-patch-22",
+                        "responseId": "patch-22-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "patch-22-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]patient[^A-Za-z0-9].*')",
+                        "warningOnly": false,
+                        "label": "patch-22-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "24-refuse-23",
+            "name": "AuditEvent.severity (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "AuditEvent",
+                        "targetId": "auditevent-accepted-1-response",
+                        "sourceId": "fixture-patch-23",
+                        "responseId": "patch-23-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "patch-23-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]severity[^A-Za-z0-9].*')",
+                        "warningOnly": false,
+                        "label": "patch-23-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "25-unchanged-auditevent",
+            "name": "The AuditEvent is as it was created",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "read"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "read"
+                                    }
+                                ]
+                            }
+                        ],
+                        "targetId": "auditevent-accepted-1-response",
+                        "responseId": "auditevent-accepted-1-response-read"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "AuditEvent.meta.versionId",
+                        "warningOnly": false,
+                        "label": "auditevent-accepted-1-response-unchanged",
+                        "operator": "equals",
+                        "compareToSourceId": "auditevent-accepted-1-response",
+                        "compareToSourceExpression": "AuditEvent.meta.versionId"
+                    }
+                }
+            ]
+        }
+    ],
+    "teardown": {
+        "action": [
+            {
+                "operation": {
+                    "type": {
+                        "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                        "code": "deleteCondMultiple"
+                    },
+                    "resource": "AuditEvent",
+                    "params": "_tag=cross-release-r4-auditevent-test",
+                    "description": "Delete AuditEvent resources created in test.",
+                    "encodeRequestUrl": false
+                }
+            }
+        ]
+    }
+}

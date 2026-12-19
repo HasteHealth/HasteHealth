@@ -1,0 +1,378 @@
+{
+    "id": "cross-release-r4-provenance",
+    "url": "https://haste.health/fhir/TestScript/cross-release-r4-provenance",
+    "title": "R4 refuses R5's Provenance elements",
+    "name": "R4 refuses R5's Provenance elements",
+    "status": "active",
+    "description": "Every element only R5's Provenance has is refused by a R4 project: each is added by a JSON Patch to a Provenance the project accepted, and the patch is refused.",
+    "resourceType": "TestScript",
+    "contained": [
+        {
+            "target": [
+                {
+                    "reference": "Patient/example"
+                }
+            ],
+            "recorded": "2020-01-01T00:00:00Z",
+            "agent": [
+                {
+                    "who": {
+                        "reference": "Practitioner/example"
+                    }
+                }
+            ],
+            "id": "provenance-accepted-1",
+            "resourceType": "Provenance",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "cross-release-r4-provenance-test"
+                    }
+                ]
+            }
+        },
+        {
+            "id": "patch-1",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2F1dGhvcml6YXRpb24iLCAidmFsdWUiOiBbeyJjb25jZXB0IjogeyJ0ZXh0IjogImV4YW1wbGUifX1dfV0="
+        },
+        {
+            "id": "patch-2",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2Jhc2VkT24iLCAidmFsdWUiOiBbeyJkaXNwbGF5IjogImV4YW1wbGUifV19XQ=="
+        },
+        {
+            "id": "patch-3",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2VuY291bnRlciIsICJ2YWx1ZSI6IHsiZGlzcGxheSI6ICJleGFtcGxlIn19XQ=="
+        },
+        {
+            "id": "patch-4",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL3BhdGllbnQiLCAidmFsdWUiOiB7ImRpc3BsYXkiOiAiZXhhbXBsZSJ9fV0="
+        }
+    ],
+    "fixture": [
+        {
+            "id": "fixture-provenance-accepted-1",
+            "resource": {
+                "reference": "#provenance-accepted-1"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-1",
+            "resource": {
+                "reference": "#patch-1"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-2",
+            "resource": {
+                "reference": "#patch-2"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-3",
+            "resource": {
+                "reference": "#patch-3"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-4",
+            "resource": {
+                "reference": "#patch-4"
+            },
+            "autocreate": false,
+            "autodelete": false
+        }
+    ],
+    "test": [
+        {
+            "id": "01-create-provenance",
+            "name": "A R4 Provenance is accepted",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "create"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "create"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "Provenance",
+                        "sourceId": "fixture-provenance-accepted-1",
+                        "responseId": "provenance-accepted-1-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "resource": "Provenance",
+                        "direction": "response",
+                        "warningOnly": false,
+                        "label": "provenance-accepted-1-created"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "02-refuse-1",
+            "name": "Provenance.authorization (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "Provenance",
+                        "targetId": "provenance-accepted-1-response",
+                        "sourceId": "fixture-patch-1",
+                        "responseId": "patch-1-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "patch-1-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]authorization[^A-Za-z0-9].*')",
+                        "warningOnly": false,
+                        "label": "patch-1-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "03-refuse-2",
+            "name": "Provenance.basedOn (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "Provenance",
+                        "targetId": "provenance-accepted-1-response",
+                        "sourceId": "fixture-patch-2",
+                        "responseId": "patch-2-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "patch-2-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]basedOn[^A-Za-z0-9].*')",
+                        "warningOnly": false,
+                        "label": "patch-2-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "04-refuse-3",
+            "name": "Provenance.encounter (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "Provenance",
+                        "targetId": "provenance-accepted-1-response",
+                        "sourceId": "fixture-patch-3",
+                        "responseId": "patch-3-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "patch-3-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]encounter[^A-Za-z0-9].*')",
+                        "warningOnly": false,
+                        "label": "patch-3-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "05-refuse-4",
+            "name": "Provenance.patient (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "Provenance",
+                        "targetId": "provenance-accepted-1-response",
+                        "sourceId": "fixture-patch-4",
+                        "responseId": "patch-4-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "patch-4-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]patient[^A-Za-z0-9].*')",
+                        "warningOnly": false,
+                        "label": "patch-4-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "06-unchanged-provenance",
+            "name": "The Provenance is as it was created",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "read"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "read"
+                                    }
+                                ]
+                            }
+                        ],
+                        "targetId": "provenance-accepted-1-response",
+                        "responseId": "provenance-accepted-1-response-read"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "Provenance.meta.versionId",
+                        "warningOnly": false,
+                        "label": "provenance-accepted-1-response-unchanged",
+                        "operator": "equals",
+                        "compareToSourceId": "provenance-accepted-1-response",
+                        "compareToSourceExpression": "Provenance.meta.versionId"
+                    }
+                }
+            ]
+        }
+    ],
+    "teardown": {
+        "action": [
+            {
+                "operation": {
+                    "type": {
+                        "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                        "code": "deleteCondMultiple"
+                    },
+                    "resource": "Provenance",
+                    "params": "_tag=cross-release-r4-provenance-test",
+                    "description": "Delete Provenance resources created in test.",
+                    "encodeRequestUrl": false
+                }
+            }
+        ]
+    }
+}

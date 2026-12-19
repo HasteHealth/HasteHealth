@@ -1,0 +1,907 @@
+{
+    "id": "core-r5-valueset-known-failures",
+    "url": "https://haste.health/fhir/TestScript/core-r5-valueset-known-failures",
+    "title": "Core R5 ValueSet TestScript: known failures",
+    "name": "Core R5 ValueSet TestScript: known failures",
+    "status": "active",
+    "description": "Search parameters of the R5 ValueSet resource that fail today. A reference search parameter over a canonical element cannot be searched by the canonical URL: the search is refused with 400 \"Invalid parameter value\". `:missing` works and is tested in the type's own script. Composite search parameters are not supported: the search is refused with 501 \"Unsupported parameter\".",
+    "resourceType": "TestScript",
+    "contained": [
+        {
+            "status": "draft",
+            "useContext": [
+                {
+                    "code": {
+                        "system": "http://example.org/contexttypequantity0",
+                        "code": "contexttypequantity0-a"
+                    },
+                    "valueQuantity": {
+                        "value": 35,
+                        "system": "http://unitsofmeasure.org",
+                        "code": "mg"
+                    }
+                }
+            ],
+            "id": "valueset-context-type-quantity-match-1",
+            "resourceType": "ValueSet",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "core-valueset-known-test"
+                    },
+                    {
+                        "code": "known-scope-context-type-quantity"
+                    }
+                ]
+            }
+        },
+        {
+            "status": "draft",
+            "useContext": [
+                {
+                    "code": {
+                        "system": "http://example.org/contexttypequantity0",
+                        "code": "contexttypequantity0-b"
+                    },
+                    "valueQuantity": {
+                        "value": 36,
+                        "system": "http://unitsofmeasure.org",
+                        "code": "mg"
+                    }
+                }
+            ],
+            "id": "valueset-context-type-quantity-other-2",
+            "resourceType": "ValueSet",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "core-valueset-known-test"
+                    },
+                    {
+                        "code": "known-scope-context-type-quantity"
+                    }
+                ]
+            }
+        },
+        {
+            "status": "draft",
+            "useContext": [
+                {
+                    "code": {
+                        "system": "http://example.org/contexttypevalue0",
+                        "code": "contexttypevalue0-a"
+                    },
+                    "valueCodeableConcept": {
+                        "coding": [
+                            {
+                                "system": "http://example.org/contexttypevalue1",
+                                "code": "contexttypevalue1-a"
+                            }
+                        ]
+                    }
+                }
+            ],
+            "id": "valueset-context-type-value-match-3",
+            "resourceType": "ValueSet",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "core-valueset-known-test"
+                    },
+                    {
+                        "code": "known-scope-context-type-value"
+                    }
+                ]
+            }
+        },
+        {
+            "status": "draft",
+            "useContext": [
+                {
+                    "code": {
+                        "system": "http://example.org/contexttypevalue0",
+                        "code": "contexttypevalue0-b"
+                    },
+                    "valueCodeableConcept": {
+                        "coding": [
+                            {
+                                "system": "http://example.org/contexttypevalue1",
+                                "code": "contexttypevalue1-b"
+                            }
+                        ]
+                    }
+                }
+            ],
+            "id": "valueset-context-type-value-other-4",
+            "resourceType": "ValueSet",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "core-valueset-known-test"
+                    },
+                    {
+                        "code": "known-scope-context-type-value"
+                    }
+                ]
+            }
+        },
+        {
+            "status": "draft",
+            "relatedArtifact": [
+                {
+                    "type": "derived-from",
+                    "resource": "http://example.org/fhir/derivedfrom"
+                }
+            ],
+            "id": "valueset-derived-from-match-5",
+            "resourceType": "ValueSet",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "core-valueset-known-test"
+                    },
+                    {
+                        "code": "known-scope-derived-from"
+                    }
+                ]
+            }
+        },
+        {
+            "status": "draft",
+            "relatedArtifact": [
+                {
+                    "type": "derived-from",
+                    "resource": "http://example.org/fhir/derivedfrom-other"
+                }
+            ],
+            "id": "valueset-derived-from-other-6",
+            "resourceType": "ValueSet",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "core-valueset-known-test"
+                    },
+                    {
+                        "code": "known-scope-derived-from"
+                    }
+                ]
+            }
+        },
+        {
+            "status": "draft",
+            "relatedArtifact": [
+                {
+                    "type": "predecessor",
+                    "resource": "http://example.org/fhir/predecessor"
+                }
+            ],
+            "id": "valueset-predecessor-match-7",
+            "resourceType": "ValueSet",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "core-valueset-known-test"
+                    },
+                    {
+                        "code": "known-scope-predecessor"
+                    }
+                ]
+            }
+        },
+        {
+            "status": "draft",
+            "relatedArtifact": [
+                {
+                    "type": "predecessor",
+                    "resource": "http://example.org/fhir/predecessor-other"
+                }
+            ],
+            "id": "valueset-predecessor-other-8",
+            "resourceType": "ValueSet",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "core-valueset-known-test"
+                    },
+                    {
+                        "code": "known-scope-predecessor"
+                    }
+                ]
+            }
+        }
+    ],
+    "fixture": [
+        {
+            "id": "fixture-valueset-context-type-quantity-match-1",
+            "resource": {
+                "reference": "#valueset-context-type-quantity-match-1"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-valueset-context-type-quantity-other-2",
+            "resource": {
+                "reference": "#valueset-context-type-quantity-other-2"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-valueset-context-type-value-match-3",
+            "resource": {
+                "reference": "#valueset-context-type-value-match-3"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-valueset-context-type-value-other-4",
+            "resource": {
+                "reference": "#valueset-context-type-value-other-4"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-valueset-derived-from-match-5",
+            "resource": {
+                "reference": "#valueset-derived-from-match-5"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-valueset-derived-from-other-6",
+            "resource": {
+                "reference": "#valueset-derived-from-other-6"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-valueset-predecessor-match-7",
+            "resource": {
+                "reference": "#valueset-predecessor-match-7"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-valueset-predecessor-other-8",
+            "resource": {
+                "reference": "#valueset-predecessor-other-8"
+            },
+            "autocreate": false,
+            "autodelete": false
+        }
+    ],
+    "test": [
+        {
+            "id": "01-search-context-type-quantity",
+            "name": "Search ValueSet by context-type-quantity (composite)",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "create"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "create"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "ValueSet",
+                        "sourceId": "fixture-valueset-context-type-quantity-match-1",
+                        "responseId": "context-type-quantity-match-response"
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "create"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "create"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "ValueSet",
+                        "sourceId": "fixture-valueset-context-type-quantity-other-2",
+                        "responseId": "context-type-quantity-other-response"
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "search"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "search"
+                                    },
+                                    {
+                                        "url": "searchParameterUrl",
+                                        "valueUri": "http://hl7.org/fhir/SearchParameter/CanonicalResource-context-type-quantity"
+                                    },
+                                    {
+                                        "url": "searchParameterCode",
+                                        "valueCode": "context-type-quantity"
+                                    },
+                                    {
+                                        "url": "variant",
+                                        "valueCode": "default"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "ValueSet",
+                        "params": "context-type-quantity=http://example.org/contexttypequantity0|contexttypequantity0-a$35|http://unitsofmeasure.org|mg&_tag=core-valueset-known-test&_tag=known-scope-context-type-quantity"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "Bundle.entry.count()",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "context-type-quantity-default-1",
+                        "operator": "equals",
+                        "value": "1",
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "search"
+                                    },
+                                    {
+                                        "url": "searchParameterUrl",
+                                        "valueUri": "http://hl7.org/fhir/SearchParameter/CanonicalResource-context-type-quantity"
+                                    },
+                                    {
+                                        "url": "searchParameterCode",
+                                        "valueCode": "context-type-quantity"
+                                    },
+                                    {
+                                        "url": "variant",
+                                        "valueCode": "default"
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "search"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "search"
+                                    },
+                                    {
+                                        "url": "searchParameterUrl",
+                                        "valueUri": "http://hl7.org/fhir/SearchParameter/CanonicalResource-context-type-quantity"
+                                    },
+                                    {
+                                        "url": "searchParameterCode",
+                                        "valueCode": "context-type-quantity"
+                                    },
+                                    {
+                                        "url": "variant",
+                                        "valueCode": "mismatched-components"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "ValueSet",
+                        "params": "context-type-quantity=http://example.org/contexttypequantity0|contexttypequantity0-a$36|http://unitsofmeasure.org|mg&_tag=core-valueset-known-test&_tag=known-scope-context-type-quantity"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "Bundle.entry.count()",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "context-type-quantity-mismatched-components-2",
+                        "operator": "equals",
+                        "value": "0",
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "search"
+                                    },
+                                    {
+                                        "url": "searchParameterUrl",
+                                        "valueUri": "http://hl7.org/fhir/SearchParameter/CanonicalResource-context-type-quantity"
+                                    },
+                                    {
+                                        "url": "searchParameterCode",
+                                        "valueCode": "context-type-quantity"
+                                    },
+                                    {
+                                        "url": "variant",
+                                        "valueCode": "mismatched-components"
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                }
+            ]
+        },
+        {
+            "id": "02-search-context-type-value",
+            "name": "Search ValueSet by context-type-value (composite)",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "create"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "create"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "ValueSet",
+                        "sourceId": "fixture-valueset-context-type-value-match-3",
+                        "responseId": "context-type-value-match-response"
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "create"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "create"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "ValueSet",
+                        "sourceId": "fixture-valueset-context-type-value-other-4",
+                        "responseId": "context-type-value-other-response"
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "search"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "search"
+                                    },
+                                    {
+                                        "url": "searchParameterUrl",
+                                        "valueUri": "http://hl7.org/fhir/SearchParameter/CanonicalResource-context-type-value"
+                                    },
+                                    {
+                                        "url": "searchParameterCode",
+                                        "valueCode": "context-type-value"
+                                    },
+                                    {
+                                        "url": "variant",
+                                        "valueCode": "default"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "ValueSet",
+                        "params": "context-type-value=http://example.org/contexttypevalue0|contexttypevalue0-a$http://example.org/contexttypevalue1|contexttypevalue1-a&_tag=core-valueset-known-test&_tag=known-scope-context-type-value"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "Bundle.entry.count()",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "context-type-value-default-1",
+                        "operator": "equals",
+                        "value": "1",
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "search"
+                                    },
+                                    {
+                                        "url": "searchParameterUrl",
+                                        "valueUri": "http://hl7.org/fhir/SearchParameter/CanonicalResource-context-type-value"
+                                    },
+                                    {
+                                        "url": "searchParameterCode",
+                                        "valueCode": "context-type-value"
+                                    },
+                                    {
+                                        "url": "variant",
+                                        "valueCode": "default"
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "search"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "search"
+                                    },
+                                    {
+                                        "url": "searchParameterUrl",
+                                        "valueUri": "http://hl7.org/fhir/SearchParameter/CanonicalResource-context-type-value"
+                                    },
+                                    {
+                                        "url": "searchParameterCode",
+                                        "valueCode": "context-type-value"
+                                    },
+                                    {
+                                        "url": "variant",
+                                        "valueCode": "mismatched-components"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "ValueSet",
+                        "params": "context-type-value=http://example.org/contexttypevalue0|contexttypevalue0-a$http://example.org/contexttypevalue1|contexttypevalue1-b&_tag=core-valueset-known-test&_tag=known-scope-context-type-value"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "Bundle.entry.count()",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "context-type-value-mismatched-components-2",
+                        "operator": "equals",
+                        "value": "0",
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "search"
+                                    },
+                                    {
+                                        "url": "searchParameterUrl",
+                                        "valueUri": "http://hl7.org/fhir/SearchParameter/CanonicalResource-context-type-value"
+                                    },
+                                    {
+                                        "url": "searchParameterCode",
+                                        "valueCode": "context-type-value"
+                                    },
+                                    {
+                                        "url": "variant",
+                                        "valueCode": "mismatched-components"
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                }
+            ]
+        },
+        {
+            "id": "03-search-derived-from",
+            "name": "Search ValueSet by derived-from (reference)",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "create"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "create"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "ValueSet",
+                        "sourceId": "fixture-valueset-derived-from-match-5",
+                        "responseId": "derived-from-response"
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "create"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "create"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "ValueSet",
+                        "sourceId": "fixture-valueset-derived-from-other-6",
+                        "responseId": "derived-from-other-response"
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "search"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "search"
+                                    },
+                                    {
+                                        "url": "searchParameterUrl",
+                                        "valueUri": "http://hl7.org/fhir/SearchParameter/MetadataResource-derived-from"
+                                    },
+                                    {
+                                        "url": "searchParameterCode",
+                                        "valueCode": "derived-from"
+                                    },
+                                    {
+                                        "url": "variant",
+                                        "valueCode": "url"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "ValueSet",
+                        "params": "derived-from=http://example.org/fhir/derivedfrom&_tag=core-valueset-known-test&_tag=known-scope-derived-from"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "Bundle.entry.count()",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "derived-from-url",
+                        "operator": "equals",
+                        "value": "1",
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "search"
+                                    },
+                                    {
+                                        "url": "searchParameterUrl",
+                                        "valueUri": "http://hl7.org/fhir/SearchParameter/MetadataResource-derived-from"
+                                    },
+                                    {
+                                        "url": "searchParameterCode",
+                                        "valueCode": "derived-from"
+                                    },
+                                    {
+                                        "url": "variant",
+                                        "valueCode": "url"
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                }
+            ]
+        },
+        {
+            "id": "04-search-predecessor",
+            "name": "Search ValueSet by predecessor (reference)",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "create"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "create"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "ValueSet",
+                        "sourceId": "fixture-valueset-predecessor-match-7",
+                        "responseId": "predecessor-response"
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "create"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "create"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "ValueSet",
+                        "sourceId": "fixture-valueset-predecessor-other-8",
+                        "responseId": "predecessor-other-response"
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "search"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "search"
+                                    },
+                                    {
+                                        "url": "searchParameterUrl",
+                                        "valueUri": "http://hl7.org/fhir/SearchParameter/MetadataResource-predecessor"
+                                    },
+                                    {
+                                        "url": "searchParameterCode",
+                                        "valueCode": "predecessor"
+                                    },
+                                    {
+                                        "url": "variant",
+                                        "valueCode": "url"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "ValueSet",
+                        "params": "predecessor=http://example.org/fhir/predecessor&_tag=core-valueset-known-test&_tag=known-scope-predecessor"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "Bundle.entry.count()",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "predecessor-url",
+                        "operator": "equals",
+                        "value": "1",
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "search"
+                                    },
+                                    {
+                                        "url": "searchParameterUrl",
+                                        "valueUri": "http://hl7.org/fhir/SearchParameter/MetadataResource-predecessor"
+                                    },
+                                    {
+                                        "url": "searchParameterCode",
+                                        "valueCode": "predecessor"
+                                    },
+                                    {
+                                        "url": "variant",
+                                        "valueCode": "url"
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                }
+            ]
+        }
+    ],
+    "teardown": {
+        "action": [
+            {
+                "operation": {
+                    "type": {
+                        "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                        "code": "deleteCondMultiple"
+                    },
+                    "resource": "ValueSet",
+                    "params": "_tag=core-valueset-known-test",
+                    "description": "Delete ValueSet resources created in test.",
+                    "encodeRequestUrl": false
+                }
+            }
+        ]
+    }
+}

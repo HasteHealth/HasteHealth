@@ -1,0 +1,196 @@
+{
+    "id": "cross-release-r4-coverageeligibilityrequest",
+    "url": "https://haste.health/fhir/TestScript/cross-release-r4-coverageeligibilityrequest",
+    "title": "R4 refuses R5's CoverageEligibilityRequest elements",
+    "name": "R4 refuses R5's CoverageEligibilityRequest elements",
+    "status": "active",
+    "description": "Every element only R5's CoverageEligibilityRequest has is refused by a R4 project: each is added by a JSON Patch to a CoverageEligibilityRequest the project accepted, and the patch is refused.",
+    "resourceType": "TestScript",
+    "contained": [
+        {
+            "status": "active",
+            "purpose": [
+                "auth-requirements"
+            ],
+            "patient": {
+                "reference": "Patient/example"
+            },
+            "created": "2020-01-01T00:00:00Z",
+            "insurer": {
+                "reference": "Organization/example"
+            },
+            "id": "coverageeligibilityrequest-accepted-1",
+            "resourceType": "CoverageEligibilityRequest",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "cross-release-r4-coverageeligibilityrequest-test"
+                    }
+                ]
+            }
+        },
+        {
+            "id": "patch-1",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2V2ZW50IiwgInZhbHVlIjogW3sidHlwZSI6IHsidGV4dCI6ICJleGFtcGxlIn0sICJ3aGVuRGF0ZVRpbWUiOiAiMjAyMC0wMS0wMVQwMDowMDowMFoifV19XQ=="
+        }
+    ],
+    "fixture": [
+        {
+            "id": "fixture-coverageeligibilityrequest-accepted-1",
+            "resource": {
+                "reference": "#coverageeligibilityrequest-accepted-1"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-1",
+            "resource": {
+                "reference": "#patch-1"
+            },
+            "autocreate": false,
+            "autodelete": false
+        }
+    ],
+    "test": [
+        {
+            "id": "01-create-coverageeligibilityrequest",
+            "name": "A R4 CoverageEligibilityRequest is accepted",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "create"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "create"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "CoverageEligibilityRequest",
+                        "sourceId": "fixture-coverageeligibilityrequest-accepted-1",
+                        "responseId": "coverageeligibilityrequest-accepted-1-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "resource": "CoverageEligibilityRequest",
+                        "direction": "response",
+                        "warningOnly": false,
+                        "label": "coverageeligibilityrequest-accepted-1-created"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "02-refuse-1",
+            "name": "CoverageEligibilityRequest.event (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "CoverageEligibilityRequest",
+                        "targetId": "coverageeligibilityrequest-accepted-1-response",
+                        "sourceId": "fixture-patch-1",
+                        "responseId": "patch-1-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "patch-1-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]event[^A-Za-z0-9].*')",
+                        "warningOnly": false,
+                        "label": "patch-1-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "03-unchanged-coverageeligibilityrequest",
+            "name": "The CoverageEligibilityRequest is as it was created",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "read"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "read"
+                                    }
+                                ]
+                            }
+                        ],
+                        "targetId": "coverageeligibilityrequest-accepted-1-response",
+                        "responseId": "coverageeligibilityrequest-accepted-1-response-read"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "CoverageEligibilityRequest.meta.versionId",
+                        "warningOnly": false,
+                        "label": "coverageeligibilityrequest-accepted-1-response-unchanged",
+                        "operator": "equals",
+                        "compareToSourceId": "coverageeligibilityrequest-accepted-1-response",
+                        "compareToSourceExpression": "CoverageEligibilityRequest.meta.versionId"
+                    }
+                }
+            ]
+        }
+    ],
+    "teardown": {
+        "action": [
+            {
+                "operation": {
+                    "type": {
+                        "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                        "code": "deleteCondMultiple"
+                    },
+                    "resource": "CoverageEligibilityRequest",
+                    "params": "_tag=cross-release-r4-coverageeligibilityrequest-test",
+                    "description": "Delete CoverageEligibilityRequest resources created in test.",
+                    "encodeRequestUrl": false
+                }
+            }
+        ]
+    }
+}

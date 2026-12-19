@@ -1,0 +1,248 @@
+{
+    "id": "cross-release-r4-bodystructure",
+    "url": "https://haste.health/fhir/TestScript/cross-release-r4-bodystructure",
+    "title": "R4 refuses R5's BodyStructure elements",
+    "name": "R4 refuses R5's BodyStructure elements",
+    "status": "active",
+    "description": "Every element only R5's BodyStructure has is refused by a R4 project: each is added by a JSON Patch to a BodyStructure the project accepted, and the patch is refused.",
+    "resourceType": "TestScript",
+    "contained": [
+        {
+            "patient": {
+                "reference": "Patient/example"
+            },
+            "id": "bodystructure-accepted-1",
+            "resourceType": "BodyStructure",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "cross-release-r4-bodystructure-test"
+                    }
+                ]
+            }
+        },
+        {
+            "id": "patch-1",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2V4Y2x1ZGVkU3RydWN0dXJlIiwgInZhbHVlIjogW3sic3RydWN0dXJlIjogeyJ0ZXh0IjogImV4YW1wbGUifX1dfV0="
+        },
+        {
+            "id": "patch-2",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2luY2x1ZGVkU3RydWN0dXJlIiwgInZhbHVlIjogW3sic3RydWN0dXJlIjogeyJ0ZXh0IjogImV4YW1wbGUifX1dfV0="
+        }
+    ],
+    "fixture": [
+        {
+            "id": "fixture-bodystructure-accepted-1",
+            "resource": {
+                "reference": "#bodystructure-accepted-1"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-1",
+            "resource": {
+                "reference": "#patch-1"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-2",
+            "resource": {
+                "reference": "#patch-2"
+            },
+            "autocreate": false,
+            "autodelete": false
+        }
+    ],
+    "test": [
+        {
+            "id": "01-create-bodystructure",
+            "name": "A R4 BodyStructure is accepted",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "create"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "create"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "BodyStructure",
+                        "sourceId": "fixture-bodystructure-accepted-1",
+                        "responseId": "bodystructure-accepted-1-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "resource": "BodyStructure",
+                        "direction": "response",
+                        "warningOnly": false,
+                        "label": "bodystructure-accepted-1-created"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "02-refuse-1",
+            "name": "BodyStructure.excludedStructure (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "BodyStructure",
+                        "targetId": "bodystructure-accepted-1-response",
+                        "sourceId": "fixture-patch-1",
+                        "responseId": "patch-1-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "patch-1-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]excludedStructure[^A-Za-z0-9].*')",
+                        "warningOnly": false,
+                        "label": "patch-1-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "03-refuse-2",
+            "name": "BodyStructure.includedStructure (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "BodyStructure",
+                        "targetId": "bodystructure-accepted-1-response",
+                        "sourceId": "fixture-patch-2",
+                        "responseId": "patch-2-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "patch-2-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]includedStructure[^A-Za-z0-9].*')",
+                        "warningOnly": false,
+                        "label": "patch-2-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "04-unchanged-bodystructure",
+            "name": "The BodyStructure is as it was created",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "read"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "read"
+                                    }
+                                ]
+                            }
+                        ],
+                        "targetId": "bodystructure-accepted-1-response",
+                        "responseId": "bodystructure-accepted-1-response-read"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "BodyStructure.meta.versionId",
+                        "warningOnly": false,
+                        "label": "bodystructure-accepted-1-response-unchanged",
+                        "operator": "equals",
+                        "compareToSourceId": "bodystructure-accepted-1-response",
+                        "compareToSourceExpression": "BodyStructure.meta.versionId"
+                    }
+                }
+            ]
+        }
+    ],
+    "teardown": {
+        "action": [
+            {
+                "operation": {
+                    "type": {
+                        "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                        "code": "deleteCondMultiple"
+                    },
+                    "resource": "BodyStructure",
+                    "params": "_tag=cross-release-r4-bodystructure-test",
+                    "description": "Delete BodyStructure resources created in test.",
+                    "encodeRequestUrl": false
+                }
+            }
+        ]
+    }
+}

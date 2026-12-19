@@ -1,0 +1,1508 @@
+{
+    "id": "core-r5-eventdefinition-known-failures",
+    "url": "https://haste.health/fhir/TestScript/core-r5-eventdefinition-known-failures",
+    "title": "Core R5 EventDefinition TestScript: known failures",
+    "name": "Core R5 EventDefinition TestScript: known failures",
+    "status": "active",
+    "description": "Search parameters of the R5 EventDefinition resource that fail today. A reference search parameter over a canonical element cannot be searched by the canonical URL: the search is refused with 400 \"Invalid parameter value\". `:missing` works and is tested in the type's own script. Composite search parameters are not supported: the search is refused with 501 \"Unsupported parameter\".",
+    "resourceType": "TestScript",
+    "contained": [
+        {
+            "status": "draft",
+            "trigger": [
+                {
+                    "type": "named-event"
+                }
+            ],
+            "relatedArtifact": [
+                {
+                    "type": "composed-of",
+                    "resource": "http://example.org/fhir/composedof"
+                }
+            ],
+            "id": "eventdefinition-composed-of-match-1",
+            "resourceType": "EventDefinition",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "core-eventdefinition-known-test"
+                    },
+                    {
+                        "code": "known-scope-composed-of"
+                    }
+                ]
+            }
+        },
+        {
+            "status": "draft",
+            "trigger": [
+                {
+                    "type": "named-event"
+                }
+            ],
+            "relatedArtifact": [
+                {
+                    "type": "composed-of",
+                    "resource": "http://example.org/fhir/composedof-other"
+                }
+            ],
+            "id": "eventdefinition-composed-of-other-2",
+            "resourceType": "EventDefinition",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "core-eventdefinition-known-test"
+                    },
+                    {
+                        "code": "known-scope-composed-of"
+                    }
+                ]
+            }
+        },
+        {
+            "status": "draft",
+            "trigger": [
+                {
+                    "type": "named-event"
+                }
+            ],
+            "useContext": [
+                {
+                    "code": {
+                        "system": "http://example.org/contexttypequantity0",
+                        "code": "contexttypequantity0-a"
+                    },
+                    "valueQuantity": {
+                        "value": 35,
+                        "system": "http://unitsofmeasure.org",
+                        "code": "mg"
+                    }
+                }
+            ],
+            "id": "eventdefinition-context-type-quantity-match-3",
+            "resourceType": "EventDefinition",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "core-eventdefinition-known-test"
+                    },
+                    {
+                        "code": "known-scope-context-type-quantity"
+                    }
+                ]
+            }
+        },
+        {
+            "status": "draft",
+            "trigger": [
+                {
+                    "type": "named-event"
+                }
+            ],
+            "useContext": [
+                {
+                    "code": {
+                        "system": "http://example.org/contexttypequantity0",
+                        "code": "contexttypequantity0-b"
+                    },
+                    "valueQuantity": {
+                        "value": 36,
+                        "system": "http://unitsofmeasure.org",
+                        "code": "mg"
+                    }
+                }
+            ],
+            "id": "eventdefinition-context-type-quantity-other-4",
+            "resourceType": "EventDefinition",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "core-eventdefinition-known-test"
+                    },
+                    {
+                        "code": "known-scope-context-type-quantity"
+                    }
+                ]
+            }
+        },
+        {
+            "status": "draft",
+            "trigger": [
+                {
+                    "type": "named-event"
+                }
+            ],
+            "useContext": [
+                {
+                    "code": {
+                        "system": "http://example.org/contexttypevalue0",
+                        "code": "contexttypevalue0-a"
+                    },
+                    "valueCodeableConcept": {
+                        "coding": [
+                            {
+                                "system": "http://example.org/contexttypevalue1",
+                                "code": "contexttypevalue1-a"
+                            }
+                        ]
+                    }
+                }
+            ],
+            "id": "eventdefinition-context-type-value-match-5",
+            "resourceType": "EventDefinition",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "core-eventdefinition-known-test"
+                    },
+                    {
+                        "code": "known-scope-context-type-value"
+                    }
+                ]
+            }
+        },
+        {
+            "status": "draft",
+            "trigger": [
+                {
+                    "type": "named-event"
+                }
+            ],
+            "useContext": [
+                {
+                    "code": {
+                        "system": "http://example.org/contexttypevalue0",
+                        "code": "contexttypevalue0-b"
+                    },
+                    "valueCodeableConcept": {
+                        "coding": [
+                            {
+                                "system": "http://example.org/contexttypevalue1",
+                                "code": "contexttypevalue1-b"
+                            }
+                        ]
+                    }
+                }
+            ],
+            "id": "eventdefinition-context-type-value-other-6",
+            "resourceType": "EventDefinition",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "core-eventdefinition-known-test"
+                    },
+                    {
+                        "code": "known-scope-context-type-value"
+                    }
+                ]
+            }
+        },
+        {
+            "status": "draft",
+            "trigger": [
+                {
+                    "type": "named-event"
+                }
+            ],
+            "relatedArtifact": [
+                {
+                    "type": "depends-on",
+                    "resource": "http://example.org/fhir/dependson"
+                }
+            ],
+            "id": "eventdefinition-depends-on-match-7",
+            "resourceType": "EventDefinition",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "core-eventdefinition-known-test"
+                    },
+                    {
+                        "code": "known-scope-depends-on"
+                    }
+                ]
+            }
+        },
+        {
+            "status": "draft",
+            "trigger": [
+                {
+                    "type": "named-event"
+                }
+            ],
+            "relatedArtifact": [
+                {
+                    "type": "depends-on",
+                    "resource": "http://example.org/fhir/dependson-other"
+                }
+            ],
+            "id": "eventdefinition-depends-on-other-8",
+            "resourceType": "EventDefinition",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "core-eventdefinition-known-test"
+                    },
+                    {
+                        "code": "known-scope-depends-on"
+                    }
+                ]
+            }
+        },
+        {
+            "status": "draft",
+            "trigger": [
+                {
+                    "type": "named-event"
+                }
+            ],
+            "relatedArtifact": [
+                {
+                    "type": "derived-from",
+                    "resource": "http://example.org/fhir/derivedfrom"
+                }
+            ],
+            "id": "eventdefinition-derived-from-match-9",
+            "resourceType": "EventDefinition",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "core-eventdefinition-known-test"
+                    },
+                    {
+                        "code": "known-scope-derived-from"
+                    }
+                ]
+            }
+        },
+        {
+            "status": "draft",
+            "trigger": [
+                {
+                    "type": "named-event"
+                }
+            ],
+            "relatedArtifact": [
+                {
+                    "type": "derived-from",
+                    "resource": "http://example.org/fhir/derivedfrom-other"
+                }
+            ],
+            "id": "eventdefinition-derived-from-other-10",
+            "resourceType": "EventDefinition",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "core-eventdefinition-known-test"
+                    },
+                    {
+                        "code": "known-scope-derived-from"
+                    }
+                ]
+            }
+        },
+        {
+            "status": "draft",
+            "trigger": [
+                {
+                    "type": "named-event"
+                }
+            ],
+            "relatedArtifact": [
+                {
+                    "type": "predecessor",
+                    "resource": "http://example.org/fhir/predecessor"
+                }
+            ],
+            "id": "eventdefinition-predecessor-match-11",
+            "resourceType": "EventDefinition",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "core-eventdefinition-known-test"
+                    },
+                    {
+                        "code": "known-scope-predecessor"
+                    }
+                ]
+            }
+        },
+        {
+            "status": "draft",
+            "trigger": [
+                {
+                    "type": "named-event"
+                }
+            ],
+            "relatedArtifact": [
+                {
+                    "type": "predecessor",
+                    "resource": "http://example.org/fhir/predecessor-other"
+                }
+            ],
+            "id": "eventdefinition-predecessor-other-12",
+            "resourceType": "EventDefinition",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "core-eventdefinition-known-test"
+                    },
+                    {
+                        "code": "known-scope-predecessor"
+                    }
+                ]
+            }
+        },
+        {
+            "status": "draft",
+            "trigger": [
+                {
+                    "type": "named-event"
+                }
+            ],
+            "relatedArtifact": [
+                {
+                    "type": "successor",
+                    "resource": "http://example.org/fhir/successor"
+                }
+            ],
+            "id": "eventdefinition-successor-match-13",
+            "resourceType": "EventDefinition",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "core-eventdefinition-known-test"
+                    },
+                    {
+                        "code": "known-scope-successor"
+                    }
+                ]
+            }
+        },
+        {
+            "status": "draft",
+            "trigger": [
+                {
+                    "type": "named-event"
+                }
+            ],
+            "relatedArtifact": [
+                {
+                    "type": "successor",
+                    "resource": "http://example.org/fhir/successor-other"
+                }
+            ],
+            "id": "eventdefinition-successor-other-14",
+            "resourceType": "EventDefinition",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "core-eventdefinition-known-test"
+                    },
+                    {
+                        "code": "known-scope-successor"
+                    }
+                ]
+            }
+        }
+    ],
+    "fixture": [
+        {
+            "id": "fixture-eventdefinition-composed-of-match-1",
+            "resource": {
+                "reference": "#eventdefinition-composed-of-match-1"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-eventdefinition-composed-of-other-2",
+            "resource": {
+                "reference": "#eventdefinition-composed-of-other-2"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-eventdefinition-context-type-quantity-match-3",
+            "resource": {
+                "reference": "#eventdefinition-context-type-quantity-match-3"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-eventdefinition-context-type-quantity-other-4",
+            "resource": {
+                "reference": "#eventdefinition-context-type-quantity-other-4"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-eventdefinition-context-type-value-match-5",
+            "resource": {
+                "reference": "#eventdefinition-context-type-value-match-5"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-eventdefinition-context-type-value-other-6",
+            "resource": {
+                "reference": "#eventdefinition-context-type-value-other-6"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-eventdefinition-depends-on-match-7",
+            "resource": {
+                "reference": "#eventdefinition-depends-on-match-7"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-eventdefinition-depends-on-other-8",
+            "resource": {
+                "reference": "#eventdefinition-depends-on-other-8"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-eventdefinition-derived-from-match-9",
+            "resource": {
+                "reference": "#eventdefinition-derived-from-match-9"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-eventdefinition-derived-from-other-10",
+            "resource": {
+                "reference": "#eventdefinition-derived-from-other-10"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-eventdefinition-predecessor-match-11",
+            "resource": {
+                "reference": "#eventdefinition-predecessor-match-11"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-eventdefinition-predecessor-other-12",
+            "resource": {
+                "reference": "#eventdefinition-predecessor-other-12"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-eventdefinition-successor-match-13",
+            "resource": {
+                "reference": "#eventdefinition-successor-match-13"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-eventdefinition-successor-other-14",
+            "resource": {
+                "reference": "#eventdefinition-successor-other-14"
+            },
+            "autocreate": false,
+            "autodelete": false
+        }
+    ],
+    "test": [
+        {
+            "id": "01-search-composed-of",
+            "name": "Search EventDefinition by composed-of (reference)",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "create"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "create"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "EventDefinition",
+                        "sourceId": "fixture-eventdefinition-composed-of-match-1",
+                        "responseId": "composed-of-response"
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "create"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "create"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "EventDefinition",
+                        "sourceId": "fixture-eventdefinition-composed-of-other-2",
+                        "responseId": "composed-of-other-response"
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "search"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "search"
+                                    },
+                                    {
+                                        "url": "searchParameterUrl",
+                                        "valueUri": "http://hl7.org/fhir/SearchParameter/MetadataResource-composed-of"
+                                    },
+                                    {
+                                        "url": "searchParameterCode",
+                                        "valueCode": "composed-of"
+                                    },
+                                    {
+                                        "url": "variant",
+                                        "valueCode": "url"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "EventDefinition",
+                        "params": "composed-of=http://example.org/fhir/composedof&_tag=core-eventdefinition-known-test&_tag=known-scope-composed-of"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "Bundle.entry.count()",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "composed-of-url",
+                        "operator": "equals",
+                        "value": "1",
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "search"
+                                    },
+                                    {
+                                        "url": "searchParameterUrl",
+                                        "valueUri": "http://hl7.org/fhir/SearchParameter/MetadataResource-composed-of"
+                                    },
+                                    {
+                                        "url": "searchParameterCode",
+                                        "valueCode": "composed-of"
+                                    },
+                                    {
+                                        "url": "variant",
+                                        "valueCode": "url"
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                }
+            ]
+        },
+        {
+            "id": "02-search-context-type-quantity",
+            "name": "Search EventDefinition by context-type-quantity (composite)",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "create"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "create"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "EventDefinition",
+                        "sourceId": "fixture-eventdefinition-context-type-quantity-match-3",
+                        "responseId": "context-type-quantity-match-response"
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "create"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "create"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "EventDefinition",
+                        "sourceId": "fixture-eventdefinition-context-type-quantity-other-4",
+                        "responseId": "context-type-quantity-other-response"
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "search"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "search"
+                                    },
+                                    {
+                                        "url": "searchParameterUrl",
+                                        "valueUri": "http://hl7.org/fhir/SearchParameter/CanonicalResource-context-type-quantity"
+                                    },
+                                    {
+                                        "url": "searchParameterCode",
+                                        "valueCode": "context-type-quantity"
+                                    },
+                                    {
+                                        "url": "variant",
+                                        "valueCode": "default"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "EventDefinition",
+                        "params": "context-type-quantity=http://example.org/contexttypequantity0|contexttypequantity0-a$35|http://unitsofmeasure.org|mg&_tag=core-eventdefinition-known-test&_tag=known-scope-context-type-quantity"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "Bundle.entry.count()",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "context-type-quantity-default-1",
+                        "operator": "equals",
+                        "value": "1",
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "search"
+                                    },
+                                    {
+                                        "url": "searchParameterUrl",
+                                        "valueUri": "http://hl7.org/fhir/SearchParameter/CanonicalResource-context-type-quantity"
+                                    },
+                                    {
+                                        "url": "searchParameterCode",
+                                        "valueCode": "context-type-quantity"
+                                    },
+                                    {
+                                        "url": "variant",
+                                        "valueCode": "default"
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "search"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "search"
+                                    },
+                                    {
+                                        "url": "searchParameterUrl",
+                                        "valueUri": "http://hl7.org/fhir/SearchParameter/CanonicalResource-context-type-quantity"
+                                    },
+                                    {
+                                        "url": "searchParameterCode",
+                                        "valueCode": "context-type-quantity"
+                                    },
+                                    {
+                                        "url": "variant",
+                                        "valueCode": "mismatched-components"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "EventDefinition",
+                        "params": "context-type-quantity=http://example.org/contexttypequantity0|contexttypequantity0-a$36|http://unitsofmeasure.org|mg&_tag=core-eventdefinition-known-test&_tag=known-scope-context-type-quantity"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "Bundle.entry.count()",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "context-type-quantity-mismatched-components-2",
+                        "operator": "equals",
+                        "value": "0",
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "search"
+                                    },
+                                    {
+                                        "url": "searchParameterUrl",
+                                        "valueUri": "http://hl7.org/fhir/SearchParameter/CanonicalResource-context-type-quantity"
+                                    },
+                                    {
+                                        "url": "searchParameterCode",
+                                        "valueCode": "context-type-quantity"
+                                    },
+                                    {
+                                        "url": "variant",
+                                        "valueCode": "mismatched-components"
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                }
+            ]
+        },
+        {
+            "id": "03-search-context-type-value",
+            "name": "Search EventDefinition by context-type-value (composite)",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "create"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "create"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "EventDefinition",
+                        "sourceId": "fixture-eventdefinition-context-type-value-match-5",
+                        "responseId": "context-type-value-match-response"
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "create"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "create"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "EventDefinition",
+                        "sourceId": "fixture-eventdefinition-context-type-value-other-6",
+                        "responseId": "context-type-value-other-response"
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "search"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "search"
+                                    },
+                                    {
+                                        "url": "searchParameterUrl",
+                                        "valueUri": "http://hl7.org/fhir/SearchParameter/CanonicalResource-context-type-value"
+                                    },
+                                    {
+                                        "url": "searchParameterCode",
+                                        "valueCode": "context-type-value"
+                                    },
+                                    {
+                                        "url": "variant",
+                                        "valueCode": "default"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "EventDefinition",
+                        "params": "context-type-value=http://example.org/contexttypevalue0|contexttypevalue0-a$http://example.org/contexttypevalue1|contexttypevalue1-a&_tag=core-eventdefinition-known-test&_tag=known-scope-context-type-value"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "Bundle.entry.count()",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "context-type-value-default-1",
+                        "operator": "equals",
+                        "value": "1",
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "search"
+                                    },
+                                    {
+                                        "url": "searchParameterUrl",
+                                        "valueUri": "http://hl7.org/fhir/SearchParameter/CanonicalResource-context-type-value"
+                                    },
+                                    {
+                                        "url": "searchParameterCode",
+                                        "valueCode": "context-type-value"
+                                    },
+                                    {
+                                        "url": "variant",
+                                        "valueCode": "default"
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "search"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "search"
+                                    },
+                                    {
+                                        "url": "searchParameterUrl",
+                                        "valueUri": "http://hl7.org/fhir/SearchParameter/CanonicalResource-context-type-value"
+                                    },
+                                    {
+                                        "url": "searchParameterCode",
+                                        "valueCode": "context-type-value"
+                                    },
+                                    {
+                                        "url": "variant",
+                                        "valueCode": "mismatched-components"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "EventDefinition",
+                        "params": "context-type-value=http://example.org/contexttypevalue0|contexttypevalue0-a$http://example.org/contexttypevalue1|contexttypevalue1-b&_tag=core-eventdefinition-known-test&_tag=known-scope-context-type-value"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "Bundle.entry.count()",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "context-type-value-mismatched-components-2",
+                        "operator": "equals",
+                        "value": "0",
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "search"
+                                    },
+                                    {
+                                        "url": "searchParameterUrl",
+                                        "valueUri": "http://hl7.org/fhir/SearchParameter/CanonicalResource-context-type-value"
+                                    },
+                                    {
+                                        "url": "searchParameterCode",
+                                        "valueCode": "context-type-value"
+                                    },
+                                    {
+                                        "url": "variant",
+                                        "valueCode": "mismatched-components"
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                }
+            ]
+        },
+        {
+            "id": "04-search-depends-on",
+            "name": "Search EventDefinition by depends-on (reference)",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "create"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "create"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "EventDefinition",
+                        "sourceId": "fixture-eventdefinition-depends-on-match-7",
+                        "responseId": "depends-on-response"
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "create"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "create"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "EventDefinition",
+                        "sourceId": "fixture-eventdefinition-depends-on-other-8",
+                        "responseId": "depends-on-other-response"
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "search"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "search"
+                                    },
+                                    {
+                                        "url": "searchParameterUrl",
+                                        "valueUri": "http://hl7.org/fhir/SearchParameter/MetadataResource-depends-on"
+                                    },
+                                    {
+                                        "url": "searchParameterCode",
+                                        "valueCode": "depends-on"
+                                    },
+                                    {
+                                        "url": "variant",
+                                        "valueCode": "url"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "EventDefinition",
+                        "params": "depends-on=http://example.org/fhir/dependson&_tag=core-eventdefinition-known-test&_tag=known-scope-depends-on"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "Bundle.entry.count()",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "depends-on-url",
+                        "operator": "equals",
+                        "value": "1",
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "search"
+                                    },
+                                    {
+                                        "url": "searchParameterUrl",
+                                        "valueUri": "http://hl7.org/fhir/SearchParameter/MetadataResource-depends-on"
+                                    },
+                                    {
+                                        "url": "searchParameterCode",
+                                        "valueCode": "depends-on"
+                                    },
+                                    {
+                                        "url": "variant",
+                                        "valueCode": "url"
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                }
+            ]
+        },
+        {
+            "id": "05-search-derived-from",
+            "name": "Search EventDefinition by derived-from (reference)",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "create"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "create"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "EventDefinition",
+                        "sourceId": "fixture-eventdefinition-derived-from-match-9",
+                        "responseId": "derived-from-response"
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "create"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "create"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "EventDefinition",
+                        "sourceId": "fixture-eventdefinition-derived-from-other-10",
+                        "responseId": "derived-from-other-response"
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "search"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "search"
+                                    },
+                                    {
+                                        "url": "searchParameterUrl",
+                                        "valueUri": "http://hl7.org/fhir/SearchParameter/MetadataResource-derived-from"
+                                    },
+                                    {
+                                        "url": "searchParameterCode",
+                                        "valueCode": "derived-from"
+                                    },
+                                    {
+                                        "url": "variant",
+                                        "valueCode": "url"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "EventDefinition",
+                        "params": "derived-from=http://example.org/fhir/derivedfrom&_tag=core-eventdefinition-known-test&_tag=known-scope-derived-from"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "Bundle.entry.count()",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "derived-from-url",
+                        "operator": "equals",
+                        "value": "1",
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "search"
+                                    },
+                                    {
+                                        "url": "searchParameterUrl",
+                                        "valueUri": "http://hl7.org/fhir/SearchParameter/MetadataResource-derived-from"
+                                    },
+                                    {
+                                        "url": "searchParameterCode",
+                                        "valueCode": "derived-from"
+                                    },
+                                    {
+                                        "url": "variant",
+                                        "valueCode": "url"
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                }
+            ]
+        },
+        {
+            "id": "06-search-predecessor",
+            "name": "Search EventDefinition by predecessor (reference)",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "create"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "create"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "EventDefinition",
+                        "sourceId": "fixture-eventdefinition-predecessor-match-11",
+                        "responseId": "predecessor-response"
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "create"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "create"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "EventDefinition",
+                        "sourceId": "fixture-eventdefinition-predecessor-other-12",
+                        "responseId": "predecessor-other-response"
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "search"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "search"
+                                    },
+                                    {
+                                        "url": "searchParameterUrl",
+                                        "valueUri": "http://hl7.org/fhir/SearchParameter/MetadataResource-predecessor"
+                                    },
+                                    {
+                                        "url": "searchParameterCode",
+                                        "valueCode": "predecessor"
+                                    },
+                                    {
+                                        "url": "variant",
+                                        "valueCode": "url"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "EventDefinition",
+                        "params": "predecessor=http://example.org/fhir/predecessor&_tag=core-eventdefinition-known-test&_tag=known-scope-predecessor"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "Bundle.entry.count()",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "predecessor-url",
+                        "operator": "equals",
+                        "value": "1",
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "search"
+                                    },
+                                    {
+                                        "url": "searchParameterUrl",
+                                        "valueUri": "http://hl7.org/fhir/SearchParameter/MetadataResource-predecessor"
+                                    },
+                                    {
+                                        "url": "searchParameterCode",
+                                        "valueCode": "predecessor"
+                                    },
+                                    {
+                                        "url": "variant",
+                                        "valueCode": "url"
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                }
+            ]
+        },
+        {
+            "id": "07-search-successor",
+            "name": "Search EventDefinition by successor (reference)",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "create"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "create"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "EventDefinition",
+                        "sourceId": "fixture-eventdefinition-successor-match-13",
+                        "responseId": "successor-response"
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "create"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "create"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "EventDefinition",
+                        "sourceId": "fixture-eventdefinition-successor-other-14",
+                        "responseId": "successor-other-response"
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "search"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "search"
+                                    },
+                                    {
+                                        "url": "searchParameterUrl",
+                                        "valueUri": "http://hl7.org/fhir/SearchParameter/MetadataResource-successor"
+                                    },
+                                    {
+                                        "url": "searchParameterCode",
+                                        "valueCode": "successor"
+                                    },
+                                    {
+                                        "url": "variant",
+                                        "valueCode": "url"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "EventDefinition",
+                        "params": "successor=http://example.org/fhir/successor&_tag=core-eventdefinition-known-test&_tag=known-scope-successor"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "Bundle.entry.count()",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "successor-url",
+                        "operator": "equals",
+                        "value": "1",
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "search"
+                                    },
+                                    {
+                                        "url": "searchParameterUrl",
+                                        "valueUri": "http://hl7.org/fhir/SearchParameter/MetadataResource-successor"
+                                    },
+                                    {
+                                        "url": "searchParameterCode",
+                                        "valueCode": "successor"
+                                    },
+                                    {
+                                        "url": "variant",
+                                        "valueCode": "url"
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                }
+            ]
+        }
+    ],
+    "teardown": {
+        "action": [
+            {
+                "operation": {
+                    "type": {
+                        "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                        "code": "deleteCondMultiple"
+                    },
+                    "resource": "EventDefinition",
+                    "params": "_tag=core-eventdefinition-known-test",
+                    "description": "Delete EventDefinition resources created in test.",
+                    "encodeRequestUrl": false
+                }
+            }
+        ]
+    }
+}

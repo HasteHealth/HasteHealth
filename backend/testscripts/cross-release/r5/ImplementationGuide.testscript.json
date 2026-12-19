@@ -1,0 +1,506 @@
+{
+    "id": "cross-release-r5-implementationguide",
+    "url": "https://haste.health/fhir/TestScript/cross-release-r5-implementationguide",
+    "title": "R5 refuses R4's ImplementationGuide elements",
+    "name": "R5 refuses R4's ImplementationGuide elements",
+    "status": "active",
+    "description": "Every element only R4's ImplementationGuide has is refused by a R5 project: each is added by a JSON Patch to a ImplementationGuide the project accepted, and the patch is refused.",
+    "resourceType": "TestScript",
+    "contained": [
+        {
+            "url": "http://example.org/fhir/example",
+            "name": "example",
+            "status": "draft",
+            "packageId": "example",
+            "fhirVersion": [
+                "0.01"
+            ],
+            "id": "implementationguide-accepted-1",
+            "resourceType": "ImplementationGuide",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "cross-release-r5-implementationguide-test"
+                    }
+                ]
+            }
+        },
+        {
+            "id": "patch-1",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2RlZmluaXRpb24iLCAidmFsdWUiOiB7InBhZ2UiOiB7Im5hbWUiOiAiaHR0cDovL2V4YW1wbGUub3JnL2ZoaXIvZXhhbXBsZSIsICJ0aXRsZSI6ICJleGFtcGxlIiwgImdlbmVyYXRpb24iOiAiaHRtbCIsICJuYW1lUmVmZXJlbmNlIjogeyJkaXNwbGF5IjogImV4YW1wbGUifX19fV0="
+        },
+        {
+            "id": "patch-2",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2RlZmluaXRpb24iLCAidmFsdWUiOiB7InBhZ2UiOiB7Im5hbWUiOiAiaHR0cDovL2V4YW1wbGUub3JnL2ZoaXIvZXhhbXBsZSIsICJ0aXRsZSI6ICJleGFtcGxlIiwgImdlbmVyYXRpb24iOiAiaHRtbCIsICJuYW1lVXJsIjogImh0dHA6Ly9leGFtcGxlLm9yZy9maGlyL2V4YW1wbGUifX19XQ=="
+        },
+        {
+            "id": "patch-3",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2RlZmluaXRpb24iLCAidmFsdWUiOiB7InJlc291cmNlIjogW3sicmVmZXJlbmNlIjogeyJyZWZlcmVuY2UiOiAiUGF0aWVudC9leGFtcGxlIn0sICJleGFtcGxlQm9vbGVhbiI6IHRydWV9XX19XQ=="
+        },
+        {
+            "id": "patch-4",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2RlZmluaXRpb24iLCAidmFsdWUiOiB7InJlc291cmNlIjogW3sicmVmZXJlbmNlIjogeyJyZWZlcmVuY2UiOiAiUGF0aWVudC9leGFtcGxlIn0sICJleGFtcGxlQ2Fub25pY2FsIjogImh0dHA6Ly9leGFtcGxlLm9yZy9maGlyL1N0cnVjdHVyZURlZmluaXRpb24vZXhhbXBsZSJ9XX19XQ=="
+        },
+        {
+            "id": "patch-5",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL21hbmlmZXN0IiwgInZhbHVlIjogeyJyZXNvdXJjZSI6IFt7InJlZmVyZW5jZSI6IHsicmVmZXJlbmNlIjogIlBhdGllbnQvZXhhbXBsZSJ9LCAiZXhhbXBsZUJvb2xlYW4iOiB0cnVlfV19fV0="
+        },
+        {
+            "id": "patch-6",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL21hbmlmZXN0IiwgInZhbHVlIjogeyJyZXNvdXJjZSI6IFt7InJlZmVyZW5jZSI6IHsicmVmZXJlbmNlIjogIlBhdGllbnQvZXhhbXBsZSJ9LCAiZXhhbXBsZUNhbm9uaWNhbCI6ICJodHRwOi8vZXhhbXBsZS5vcmcvZmhpci9TdHJ1Y3R1cmVEZWZpbml0aW9uL2V4YW1wbGUifV19fV0="
+        }
+    ],
+    "fixture": [
+        {
+            "id": "fixture-implementationguide-accepted-1",
+            "resource": {
+                "reference": "#implementationguide-accepted-1"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-1",
+            "resource": {
+                "reference": "#patch-1"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-2",
+            "resource": {
+                "reference": "#patch-2"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-3",
+            "resource": {
+                "reference": "#patch-3"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-4",
+            "resource": {
+                "reference": "#patch-4"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-5",
+            "resource": {
+                "reference": "#patch-5"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-6",
+            "resource": {
+                "reference": "#patch-6"
+            },
+            "autocreate": false,
+            "autodelete": false
+        }
+    ],
+    "test": [
+        {
+            "id": "01-create-implementationguide",
+            "name": "A R5 ImplementationGuide is accepted",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "create"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "create"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "ImplementationGuide",
+                        "sourceId": "fixture-implementationguide-accepted-1",
+                        "responseId": "implementationguide-accepted-1-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "resource": "ImplementationGuide",
+                        "direction": "response",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "implementationguide-accepted-1-created"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "02-refuse-1",
+            "name": "ImplementationGuide.definition.page.nameReference (R4 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "ImplementationGuide",
+                        "targetId": "implementationguide-accepted-1-response",
+                        "sourceId": "fixture-patch-1",
+                        "responseId": "patch-1-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "patch-1-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]nameReference[^A-Za-z0-9].*')",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "patch-1-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "03-refuse-2",
+            "name": "ImplementationGuide.definition.page.nameUrl (R4 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "ImplementationGuide",
+                        "targetId": "implementationguide-accepted-1-response",
+                        "sourceId": "fixture-patch-2",
+                        "responseId": "patch-2-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "patch-2-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]nameUrl[^A-Za-z0-9].*')",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "patch-2-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "04-refuse-3",
+            "name": "ImplementationGuide.definition.resource.exampleBoolean (R4 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "ImplementationGuide",
+                        "targetId": "implementationguide-accepted-1-response",
+                        "sourceId": "fixture-patch-3",
+                        "responseId": "patch-3-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "patch-3-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]exampleBoolean[^A-Za-z0-9].*')",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "patch-3-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "05-refuse-4",
+            "name": "ImplementationGuide.definition.resource.exampleCanonical (R4 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "ImplementationGuide",
+                        "targetId": "implementationguide-accepted-1-response",
+                        "sourceId": "fixture-patch-4",
+                        "responseId": "patch-4-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "patch-4-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]exampleCanonical[^A-Za-z0-9].*')",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "patch-4-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "06-refuse-5",
+            "name": "ImplementationGuide.manifest.resource.exampleBoolean (R4 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "ImplementationGuide",
+                        "targetId": "implementationguide-accepted-1-response",
+                        "sourceId": "fixture-patch-5",
+                        "responseId": "patch-5-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "patch-5-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]exampleBoolean[^A-Za-z0-9].*')",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "patch-5-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "07-refuse-6",
+            "name": "ImplementationGuide.manifest.resource.exampleCanonical (R4 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "ImplementationGuide",
+                        "targetId": "implementationguide-accepted-1-response",
+                        "sourceId": "fixture-patch-6",
+                        "responseId": "patch-6-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "patch-6-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]exampleCanonical[^A-Za-z0-9].*')",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "patch-6-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "08-unchanged-implementationguide",
+            "name": "The ImplementationGuide is as it was created",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "read"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "read"
+                                    }
+                                ]
+                            }
+                        ],
+                        "targetId": "implementationguide-accepted-1-response",
+                        "responseId": "implementationguide-accepted-1-response-read"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "ImplementationGuide.meta.versionId",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "implementationguide-accepted-1-response-unchanged",
+                        "operator": "equals",
+                        "compareToSourceId": "implementationguide-accepted-1-response",
+                        "compareToSourceExpression": "ImplementationGuide.meta.versionId"
+                    }
+                }
+            ]
+        }
+    ],
+    "teardown": {
+        "action": [
+            {
+                "operation": {
+                    "type": {
+                        "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                        "code": "deleteCondMultiple"
+                    },
+                    "resource": "ImplementationGuide",
+                    "params": "_tag=cross-release-r5-implementationguide-test",
+                    "description": "Delete ImplementationGuide resources created in test.",
+                    "encodeRequestUrl": false
+                }
+            }
+        ]
+    }
+}

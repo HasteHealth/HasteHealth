@@ -1,0 +1,285 @@
+{
+    "id": "core-r5-encounter-known-failures",
+    "url": "https://haste.health/fhir/TestScript/core-r5-encounter-known-failures",
+    "title": "Core R5 Encounter TestScript: known failures",
+    "name": "Core R5 Encounter TestScript: known failures",
+    "status": "active",
+    "description": "Search parameters of the R5 Encounter resource that fail today. Composite search parameters are not supported: the search is refused with 501 \"Unsupported parameter\".",
+    "resourceType": "TestScript",
+    "contained": [
+        {
+            "status": "planned",
+            "location": [
+                {
+                    "location": {
+                        "reference": "Location/locationperiod0-a"
+                    },
+                    "period": {
+                        "start": "2022-05-01",
+                        "end": "2022-05-01"
+                    }
+                }
+            ],
+            "id": "encounter-location-period-match-1",
+            "resourceType": "Encounter",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "core-encounter-known-test"
+                    },
+                    {
+                        "code": "known-scope-location-period"
+                    }
+                ]
+            }
+        },
+        {
+            "status": "planned",
+            "location": [
+                {
+                    "location": {
+                        "reference": "Location/locationperiod0-b"
+                    },
+                    "period": {
+                        "start": "2023-06-01",
+                        "end": "2023-06-01"
+                    }
+                }
+            ],
+            "id": "encounter-location-period-other-2",
+            "resourceType": "Encounter",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "core-encounter-known-test"
+                    },
+                    {
+                        "code": "known-scope-location-period"
+                    }
+                ]
+            }
+        }
+    ],
+    "fixture": [
+        {
+            "id": "fixture-encounter-location-period-match-1",
+            "resource": {
+                "reference": "#encounter-location-period-match-1"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-encounter-location-period-other-2",
+            "resource": {
+                "reference": "#encounter-location-period-other-2"
+            },
+            "autocreate": false,
+            "autodelete": false
+        }
+    ],
+    "test": [
+        {
+            "id": "01-search-location-period",
+            "name": "Search Encounter by location-period (composite)",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "create"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "create"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "Encounter",
+                        "sourceId": "fixture-encounter-location-period-match-1",
+                        "responseId": "location-period-match-response"
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "create"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "create"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "Encounter",
+                        "sourceId": "fixture-encounter-location-period-other-2",
+                        "responseId": "location-period-other-response"
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "search"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "search"
+                                    },
+                                    {
+                                        "url": "searchParameterUrl",
+                                        "valueUri": "http://hl7.org/fhir/SearchParameter/Encounter-location-period"
+                                    },
+                                    {
+                                        "url": "searchParameterCode",
+                                        "valueCode": "location-period"
+                                    },
+                                    {
+                                        "url": "variant",
+                                        "valueCode": "default"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "Encounter",
+                        "params": "location-period=Location/locationperiod0-a$2022-05-01&_tag=core-encounter-known-test&_tag=known-scope-location-period"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "Bundle.entry.count()",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "location-period-default-1",
+                        "operator": "equals",
+                        "value": "1",
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "search"
+                                    },
+                                    {
+                                        "url": "searchParameterUrl",
+                                        "valueUri": "http://hl7.org/fhir/SearchParameter/Encounter-location-period"
+                                    },
+                                    {
+                                        "url": "searchParameterCode",
+                                        "valueCode": "location-period"
+                                    },
+                                    {
+                                        "url": "variant",
+                                        "valueCode": "default"
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "search"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "search"
+                                    },
+                                    {
+                                        "url": "searchParameterUrl",
+                                        "valueUri": "http://hl7.org/fhir/SearchParameter/Encounter-location-period"
+                                    },
+                                    {
+                                        "url": "searchParameterCode",
+                                        "valueCode": "location-period"
+                                    },
+                                    {
+                                        "url": "variant",
+                                        "valueCode": "mismatched-components"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "Encounter",
+                        "params": "location-period=Location/locationperiod0-a$2023-06-01&_tag=core-encounter-known-test&_tag=known-scope-location-period"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "Bundle.entry.count()",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "location-period-mismatched-components-2",
+                        "operator": "equals",
+                        "value": "0",
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "search"
+                                    },
+                                    {
+                                        "url": "searchParameterUrl",
+                                        "valueUri": "http://hl7.org/fhir/SearchParameter/Encounter-location-period"
+                                    },
+                                    {
+                                        "url": "searchParameterCode",
+                                        "valueCode": "location-period"
+                                    },
+                                    {
+                                        "url": "variant",
+                                        "valueCode": "mismatched-components"
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                }
+            ]
+        }
+    ],
+    "teardown": {
+        "action": [
+            {
+                "operation": {
+                    "type": {
+                        "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                        "code": "deleteCondMultiple"
+                    },
+                    "resource": "Encounter",
+                    "params": "_tag=core-encounter-known-test",
+                    "description": "Delete Encounter resources created in test.",
+                    "encodeRequestUrl": false
+                }
+            }
+        ]
+    }
+}

@@ -1,0 +1,526 @@
+{
+    "id": "core-r5-composition-known-failures",
+    "url": "https://haste.health/fhir/TestScript/core-r5-composition-known-failures",
+    "title": "Core R5 Composition TestScript: known failures",
+    "name": "Core R5 Composition TestScript: known failures",
+    "status": "active",
+    "description": "Search parameters of the R5 Composition resource that fail today. Composite search parameters are not supported: the search is refused with 501 \"Unsupported parameter\". Special search parameters (Location near and contains, Composition section-text, _content, _filter) are not supported: the search is refused with 501 \"Unsupported parameter\".",
+    "resourceType": "TestScript",
+    "contained": [
+        {
+            "status": "registered",
+            "type": {
+                "text": "example"
+            },
+            "date": "2020-01-01T00:00:00Z",
+            "author": [
+                {
+                    "reference": "Practitioner/example"
+                }
+            ],
+            "title": "example",
+            "section": [
+                {
+                    "section": [
+                        {
+                            "code": {
+                                "coding": [
+                                    {
+                                        "system": "http://example.org/sectioncodetext0",
+                                        "code": "sectioncodetext0-a"
+                                    }
+                                ]
+                            },
+                            "text": {
+                                "status": "generated",
+                                "div": "<div xmlns=\"http://www.w3.org/1999/xhtml\">Uniquesectioncodetext1a</div>"
+                            }
+                        }
+                    ]
+                }
+            ],
+            "id": "composition-section-code-text-match-1",
+            "resourceType": "Composition",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "core-composition-known-test"
+                    },
+                    {
+                        "code": "known-scope-section-code-text"
+                    }
+                ]
+            }
+        },
+        {
+            "status": "registered",
+            "type": {
+                "text": "example"
+            },
+            "date": "2020-01-01T00:00:00Z",
+            "author": [
+                {
+                    "reference": "Practitioner/example"
+                }
+            ],
+            "title": "example",
+            "section": [
+                {
+                    "section": [
+                        {
+                            "code": {
+                                "coding": [
+                                    {
+                                        "system": "http://example.org/sectioncodetext0",
+                                        "code": "sectioncodetext0-b"
+                                    }
+                                ]
+                            },
+                            "text": {
+                                "status": "generated",
+                                "div": "<div xmlns=\"http://www.w3.org/1999/xhtml\">Uniquesectioncodetext1b</div>"
+                            }
+                        }
+                    ]
+                }
+            ],
+            "id": "composition-section-code-text-other-2",
+            "resourceType": "Composition",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "core-composition-known-test"
+                    },
+                    {
+                        "code": "known-scope-section-code-text"
+                    }
+                ]
+            }
+        },
+        {
+            "status": "registered",
+            "type": {
+                "text": "example"
+            },
+            "date": "2020-01-01T00:00:00Z",
+            "author": [
+                {
+                    "reference": "Practitioner/example"
+                }
+            ],
+            "title": "example",
+            "section": [
+                {
+                    "title": "Section",
+                    "text": {
+                        "status": "generated",
+                        "div": "<div xmlns=\"http://www.w3.org/1999/xhtml\">Uniquesectiontextvalue</div>"
+                    }
+                }
+            ],
+            "id": "composition-section-text-match-3",
+            "resourceType": "Composition",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "core-composition-known-test"
+                    },
+                    {
+                        "code": "known-scope-section-text"
+                    }
+                ]
+            }
+        },
+        {
+            "status": "registered",
+            "type": {
+                "text": "example"
+            },
+            "date": "2020-01-01T00:00:00Z",
+            "author": [
+                {
+                    "reference": "Practitioner/example"
+                }
+            ],
+            "title": "example",
+            "section": [
+                {
+                    "title": "Section",
+                    "text": {
+                        "status": "generated",
+                        "div": "<div xmlns=\"http://www.w3.org/1999/xhtml\">Anothersectionnarrative</div>"
+                    }
+                }
+            ],
+            "id": "composition-section-text-other-4",
+            "resourceType": "Composition",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "core-composition-known-test"
+                    },
+                    {
+                        "code": "known-scope-section-text"
+                    }
+                ]
+            }
+        }
+    ],
+    "fixture": [
+        {
+            "id": "fixture-composition-section-code-text-match-1",
+            "resource": {
+                "reference": "#composition-section-code-text-match-1"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-composition-section-code-text-other-2",
+            "resource": {
+                "reference": "#composition-section-code-text-other-2"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-composition-section-text-match-3",
+            "resource": {
+                "reference": "#composition-section-text-match-3"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-composition-section-text-other-4",
+            "resource": {
+                "reference": "#composition-section-text-other-4"
+            },
+            "autocreate": false,
+            "autodelete": false
+        }
+    ],
+    "test": [
+        {
+            "id": "01-search-section-code-text",
+            "name": "Search Composition by section-code-text (composite)",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "create"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "create"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "Composition",
+                        "sourceId": "fixture-composition-section-code-text-match-1",
+                        "responseId": "section-code-text-match-response"
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "create"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "create"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "Composition",
+                        "sourceId": "fixture-composition-section-code-text-other-2",
+                        "responseId": "section-code-text-other-response"
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "search"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "search"
+                                    },
+                                    {
+                                        "url": "searchParameterUrl",
+                                        "valueUri": "http://hl7.org/fhir/SearchParameter/Composition-section-code-text"
+                                    },
+                                    {
+                                        "url": "searchParameterCode",
+                                        "valueCode": "section-code-text"
+                                    },
+                                    {
+                                        "url": "variant",
+                                        "valueCode": "default"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "Composition",
+                        "params": "section-code-text=http://example.org/sectioncodetext0|sectioncodetext0-a$Uniquesectioncodetext1a&_tag=core-composition-known-test&_tag=known-scope-section-code-text"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "Bundle.entry.count()",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "section-code-text-default-1",
+                        "operator": "equals",
+                        "value": "1",
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "search"
+                                    },
+                                    {
+                                        "url": "searchParameterUrl",
+                                        "valueUri": "http://hl7.org/fhir/SearchParameter/Composition-section-code-text"
+                                    },
+                                    {
+                                        "url": "searchParameterCode",
+                                        "valueCode": "section-code-text"
+                                    },
+                                    {
+                                        "url": "variant",
+                                        "valueCode": "default"
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "search"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "search"
+                                    },
+                                    {
+                                        "url": "searchParameterUrl",
+                                        "valueUri": "http://hl7.org/fhir/SearchParameter/Composition-section-code-text"
+                                    },
+                                    {
+                                        "url": "searchParameterCode",
+                                        "valueCode": "section-code-text"
+                                    },
+                                    {
+                                        "url": "variant",
+                                        "valueCode": "mismatched-components"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "Composition",
+                        "params": "section-code-text=http://example.org/sectioncodetext0|sectioncodetext0-a$Uniquesectioncodetext1b&_tag=core-composition-known-test&_tag=known-scope-section-code-text"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "Bundle.entry.count()",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "section-code-text-mismatched-components-2",
+                        "operator": "equals",
+                        "value": "0",
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "search"
+                                    },
+                                    {
+                                        "url": "searchParameterUrl",
+                                        "valueUri": "http://hl7.org/fhir/SearchParameter/Composition-section-code-text"
+                                    },
+                                    {
+                                        "url": "searchParameterCode",
+                                        "valueCode": "section-code-text"
+                                    },
+                                    {
+                                        "url": "variant",
+                                        "valueCode": "mismatched-components"
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                }
+            ]
+        },
+        {
+            "id": "02-search-section-text",
+            "name": "Search Composition by section-text (special)",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "create"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "create"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "Composition",
+                        "sourceId": "fixture-composition-section-text-match-3",
+                        "responseId": "section-text-match-response"
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "create"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "create"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "Composition",
+                        "sourceId": "fixture-composition-section-text-other-4",
+                        "responseId": "section-text-other-response"
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "search"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "search"
+                                    },
+                                    {
+                                        "url": "searchParameterUrl",
+                                        "valueUri": "http://hl7.org/fhir/SearchParameter/Composition-section-text"
+                                    },
+                                    {
+                                        "url": "searchParameterCode",
+                                        "valueCode": "section-text"
+                                    },
+                                    {
+                                        "url": "variant",
+                                        "valueCode": "default"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "Composition",
+                        "params": "section-text=Uniquesectiontextvalue&_tag=core-composition-known-test&_tag=known-scope-section-text"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "Bundle.entry.count()",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "section-text-default-1",
+                        "operator": "equals",
+                        "value": "1",
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "search"
+                                    },
+                                    {
+                                        "url": "searchParameterUrl",
+                                        "valueUri": "http://hl7.org/fhir/SearchParameter/Composition-section-text"
+                                    },
+                                    {
+                                        "url": "searchParameterCode",
+                                        "valueCode": "section-text"
+                                    },
+                                    {
+                                        "url": "variant",
+                                        "valueCode": "default"
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                }
+            ]
+        }
+    ],
+    "teardown": {
+        "action": [
+            {
+                "operation": {
+                    "type": {
+                        "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                        "code": "deleteCondMultiple"
+                    },
+                    "resource": "Composition",
+                    "params": "_tag=core-composition-known-test",
+                    "description": "Delete Composition resources created in test.",
+                    "encodeRequestUrl": false
+                }
+            }
+        ]
+    }
+}

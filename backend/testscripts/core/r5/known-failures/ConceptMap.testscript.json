@@ -1,0 +1,1802 @@
+{
+    "id": "core-r5-conceptmap-known-failures",
+    "url": "https://haste.health/fhir/TestScript/core-r5-conceptmap-known-failures",
+    "title": "Core R5 ConceptMap TestScript: known failures",
+    "name": "Core R5 ConceptMap TestScript: known failures",
+    "status": "active",
+    "description": "Search parameters of the R5 ConceptMap resource that fail today. A reference search parameter over a canonical element cannot be searched by the canonical URL: the search is refused with 400 \"Invalid parameter value\". `:missing` works and is tested in the type's own script. Composite search parameters are not supported: the search is refused with 501 \"Unsupported parameter\".",
+    "resourceType": "TestScript",
+    "contained": [
+        {
+            "status": "draft",
+            "useContext": [
+                {
+                    "code": {
+                        "system": "http://example.org/contexttypequantity0",
+                        "code": "contexttypequantity0-a"
+                    },
+                    "valueQuantity": {
+                        "value": 35,
+                        "system": "http://unitsofmeasure.org",
+                        "code": "mg"
+                    }
+                }
+            ],
+            "id": "conceptmap-context-type-quantity-match-1",
+            "resourceType": "ConceptMap",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "core-conceptmap-known-test"
+                    },
+                    {
+                        "code": "known-scope-context-type-quantity"
+                    }
+                ]
+            }
+        },
+        {
+            "status": "draft",
+            "useContext": [
+                {
+                    "code": {
+                        "system": "http://example.org/contexttypequantity0",
+                        "code": "contexttypequantity0-b"
+                    },
+                    "valueQuantity": {
+                        "value": 36,
+                        "system": "http://unitsofmeasure.org",
+                        "code": "mg"
+                    }
+                }
+            ],
+            "id": "conceptmap-context-type-quantity-other-2",
+            "resourceType": "ConceptMap",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "core-conceptmap-known-test"
+                    },
+                    {
+                        "code": "known-scope-context-type-quantity"
+                    }
+                ]
+            }
+        },
+        {
+            "status": "draft",
+            "useContext": [
+                {
+                    "code": {
+                        "system": "http://example.org/contexttypevalue0",
+                        "code": "contexttypevalue0-a"
+                    },
+                    "valueCodeableConcept": {
+                        "coding": [
+                            {
+                                "system": "http://example.org/contexttypevalue1",
+                                "code": "contexttypevalue1-a"
+                            }
+                        ]
+                    }
+                }
+            ],
+            "id": "conceptmap-context-type-value-match-3",
+            "resourceType": "ConceptMap",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "core-conceptmap-known-test"
+                    },
+                    {
+                        "code": "known-scope-context-type-value"
+                    }
+                ]
+            }
+        },
+        {
+            "status": "draft",
+            "useContext": [
+                {
+                    "code": {
+                        "system": "http://example.org/contexttypevalue0",
+                        "code": "contexttypevalue0-b"
+                    },
+                    "valueCodeableConcept": {
+                        "coding": [
+                            {
+                                "system": "http://example.org/contexttypevalue1",
+                                "code": "contexttypevalue1-b"
+                            }
+                        ]
+                    }
+                }
+            ],
+            "id": "conceptmap-context-type-value-other-4",
+            "resourceType": "ConceptMap",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "core-conceptmap-known-test"
+                    },
+                    {
+                        "code": "known-scope-context-type-value"
+                    }
+                ]
+            }
+        },
+        {
+            "status": "draft",
+            "relatedArtifact": [
+                {
+                    "type": "derived-from",
+                    "resource": "http://example.org/fhir/derivedfrom"
+                }
+            ],
+            "id": "conceptmap-derived-from-match-5",
+            "resourceType": "ConceptMap",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "core-conceptmap-known-test"
+                    },
+                    {
+                        "code": "known-scope-derived-from"
+                    }
+                ]
+            }
+        },
+        {
+            "status": "draft",
+            "relatedArtifact": [
+                {
+                    "type": "derived-from",
+                    "resource": "http://example.org/fhir/derivedfrom-other"
+                }
+            ],
+            "id": "conceptmap-derived-from-other-6",
+            "resourceType": "ConceptMap",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "core-conceptmap-known-test"
+                    },
+                    {
+                        "code": "known-scope-derived-from"
+                    }
+                ]
+            }
+        },
+        {
+            "status": "draft",
+            "group": [
+                {
+                    "element": [
+                        {
+                            "id": "example"
+                        }
+                    ],
+                    "unmapped": {
+                        "mode": "use-source-code",
+                        "otherMap": "http://example.org/fhir/othermap"
+                    }
+                }
+            ],
+            "id": "conceptmap-other-map-match-7",
+            "resourceType": "ConceptMap",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "core-conceptmap-known-test"
+                    },
+                    {
+                        "code": "known-scope-other-map"
+                    }
+                ]
+            }
+        },
+        {
+            "status": "draft",
+            "group": [
+                {
+                    "element": [
+                        {
+                            "id": "example"
+                        }
+                    ],
+                    "unmapped": {
+                        "mode": "use-source-code",
+                        "otherMap": "http://example.org/fhir/othermap-other"
+                    }
+                }
+            ],
+            "id": "conceptmap-other-map-other-8",
+            "resourceType": "ConceptMap",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "core-conceptmap-known-test"
+                    },
+                    {
+                        "code": "known-scope-other-map"
+                    }
+                ]
+            }
+        },
+        {
+            "status": "draft",
+            "relatedArtifact": [
+                {
+                    "type": "predecessor",
+                    "resource": "http://example.org/fhir/predecessor"
+                }
+            ],
+            "id": "conceptmap-predecessor-match-9",
+            "resourceType": "ConceptMap",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "core-conceptmap-known-test"
+                    },
+                    {
+                        "code": "known-scope-predecessor"
+                    }
+                ]
+            }
+        },
+        {
+            "status": "draft",
+            "relatedArtifact": [
+                {
+                    "type": "predecessor",
+                    "resource": "http://example.org/fhir/predecessor-other"
+                }
+            ],
+            "id": "conceptmap-predecessor-other-10",
+            "resourceType": "ConceptMap",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "core-conceptmap-known-test"
+                    },
+                    {
+                        "code": "known-scope-predecessor"
+                    }
+                ]
+            }
+        },
+        {
+            "status": "draft",
+            "group": [
+                {
+                    "element": [
+                        {
+                            "id": "example"
+                        }
+                    ],
+                    "source": "http://example.org/fhir/sourcegroupsystem"
+                }
+            ],
+            "id": "conceptmap-source-group-system-match-11",
+            "resourceType": "ConceptMap",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "core-conceptmap-known-test"
+                    },
+                    {
+                        "code": "known-scope-source-group-system"
+                    }
+                ]
+            }
+        },
+        {
+            "status": "draft",
+            "group": [
+                {
+                    "element": [
+                        {
+                            "id": "example"
+                        }
+                    ],
+                    "source": "http://example.org/fhir/sourcegroupsystem-other"
+                }
+            ],
+            "id": "conceptmap-source-group-system-other-12",
+            "resourceType": "ConceptMap",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "core-conceptmap-known-test"
+                    },
+                    {
+                        "code": "known-scope-source-group-system"
+                    }
+                ]
+            }
+        },
+        {
+            "status": "draft",
+            "sourceScopeCanonical": "http://example.org/fhir/sourcescope",
+            "id": "conceptmap-source-scope-match-13",
+            "resourceType": "ConceptMap",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "core-conceptmap-known-test"
+                    },
+                    {
+                        "code": "known-scope-source-scope"
+                    }
+                ]
+            }
+        },
+        {
+            "status": "draft",
+            "sourceScopeCanonical": "http://example.org/fhir/sourcescope-other",
+            "id": "conceptmap-source-scope-other-14",
+            "resourceType": "ConceptMap",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "core-conceptmap-known-test"
+                    },
+                    {
+                        "code": "known-scope-source-scope"
+                    }
+                ]
+            }
+        },
+        {
+            "status": "draft",
+            "group": [
+                {
+                    "element": [
+                        {
+                            "id": "example"
+                        }
+                    ],
+                    "target": "http://example.org/fhir/targetgroupsystem"
+                }
+            ],
+            "id": "conceptmap-target-group-system-match-15",
+            "resourceType": "ConceptMap",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "core-conceptmap-known-test"
+                    },
+                    {
+                        "code": "known-scope-target-group-system"
+                    }
+                ]
+            }
+        },
+        {
+            "status": "draft",
+            "group": [
+                {
+                    "element": [
+                        {
+                            "id": "example"
+                        }
+                    ],
+                    "target": "http://example.org/fhir/targetgroupsystem-other"
+                }
+            ],
+            "id": "conceptmap-target-group-system-other-16",
+            "resourceType": "ConceptMap",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "core-conceptmap-known-test"
+                    },
+                    {
+                        "code": "known-scope-target-group-system"
+                    }
+                ]
+            }
+        },
+        {
+            "status": "draft",
+            "targetScopeCanonical": "http://example.org/fhir/targetscope",
+            "id": "conceptmap-target-scope-match-17",
+            "resourceType": "ConceptMap",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "core-conceptmap-known-test"
+                    },
+                    {
+                        "code": "known-scope-target-scope"
+                    }
+                ]
+            }
+        },
+        {
+            "status": "draft",
+            "targetScopeCanonical": "http://example.org/fhir/targetscope-other",
+            "id": "conceptmap-target-scope-other-18",
+            "resourceType": "ConceptMap",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "core-conceptmap-known-test"
+                    },
+                    {
+                        "code": "known-scope-target-scope"
+                    }
+                ]
+            }
+        }
+    ],
+    "fixture": [
+        {
+            "id": "fixture-conceptmap-context-type-quantity-match-1",
+            "resource": {
+                "reference": "#conceptmap-context-type-quantity-match-1"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-conceptmap-context-type-quantity-other-2",
+            "resource": {
+                "reference": "#conceptmap-context-type-quantity-other-2"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-conceptmap-context-type-value-match-3",
+            "resource": {
+                "reference": "#conceptmap-context-type-value-match-3"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-conceptmap-context-type-value-other-4",
+            "resource": {
+                "reference": "#conceptmap-context-type-value-other-4"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-conceptmap-derived-from-match-5",
+            "resource": {
+                "reference": "#conceptmap-derived-from-match-5"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-conceptmap-derived-from-other-6",
+            "resource": {
+                "reference": "#conceptmap-derived-from-other-6"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-conceptmap-other-map-match-7",
+            "resource": {
+                "reference": "#conceptmap-other-map-match-7"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-conceptmap-other-map-other-8",
+            "resource": {
+                "reference": "#conceptmap-other-map-other-8"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-conceptmap-predecessor-match-9",
+            "resource": {
+                "reference": "#conceptmap-predecessor-match-9"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-conceptmap-predecessor-other-10",
+            "resource": {
+                "reference": "#conceptmap-predecessor-other-10"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-conceptmap-source-group-system-match-11",
+            "resource": {
+                "reference": "#conceptmap-source-group-system-match-11"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-conceptmap-source-group-system-other-12",
+            "resource": {
+                "reference": "#conceptmap-source-group-system-other-12"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-conceptmap-source-scope-match-13",
+            "resource": {
+                "reference": "#conceptmap-source-scope-match-13"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-conceptmap-source-scope-other-14",
+            "resource": {
+                "reference": "#conceptmap-source-scope-other-14"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-conceptmap-target-group-system-match-15",
+            "resource": {
+                "reference": "#conceptmap-target-group-system-match-15"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-conceptmap-target-group-system-other-16",
+            "resource": {
+                "reference": "#conceptmap-target-group-system-other-16"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-conceptmap-target-scope-match-17",
+            "resource": {
+                "reference": "#conceptmap-target-scope-match-17"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-conceptmap-target-scope-other-18",
+            "resource": {
+                "reference": "#conceptmap-target-scope-other-18"
+            },
+            "autocreate": false,
+            "autodelete": false
+        }
+    ],
+    "test": [
+        {
+            "id": "01-search-context-type-quantity",
+            "name": "Search ConceptMap by context-type-quantity (composite)",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "create"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "create"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "ConceptMap",
+                        "sourceId": "fixture-conceptmap-context-type-quantity-match-1",
+                        "responseId": "context-type-quantity-match-response"
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "create"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "create"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "ConceptMap",
+                        "sourceId": "fixture-conceptmap-context-type-quantity-other-2",
+                        "responseId": "context-type-quantity-other-response"
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "search"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "search"
+                                    },
+                                    {
+                                        "url": "searchParameterUrl",
+                                        "valueUri": "http://hl7.org/fhir/SearchParameter/CanonicalResource-context-type-quantity"
+                                    },
+                                    {
+                                        "url": "searchParameterCode",
+                                        "valueCode": "context-type-quantity"
+                                    },
+                                    {
+                                        "url": "variant",
+                                        "valueCode": "default"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "ConceptMap",
+                        "params": "context-type-quantity=http://example.org/contexttypequantity0|contexttypequantity0-a$35|http://unitsofmeasure.org|mg&_tag=core-conceptmap-known-test&_tag=known-scope-context-type-quantity"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "Bundle.entry.count()",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "context-type-quantity-default-1",
+                        "operator": "equals",
+                        "value": "1",
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "search"
+                                    },
+                                    {
+                                        "url": "searchParameterUrl",
+                                        "valueUri": "http://hl7.org/fhir/SearchParameter/CanonicalResource-context-type-quantity"
+                                    },
+                                    {
+                                        "url": "searchParameterCode",
+                                        "valueCode": "context-type-quantity"
+                                    },
+                                    {
+                                        "url": "variant",
+                                        "valueCode": "default"
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "search"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "search"
+                                    },
+                                    {
+                                        "url": "searchParameterUrl",
+                                        "valueUri": "http://hl7.org/fhir/SearchParameter/CanonicalResource-context-type-quantity"
+                                    },
+                                    {
+                                        "url": "searchParameterCode",
+                                        "valueCode": "context-type-quantity"
+                                    },
+                                    {
+                                        "url": "variant",
+                                        "valueCode": "mismatched-components"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "ConceptMap",
+                        "params": "context-type-quantity=http://example.org/contexttypequantity0|contexttypequantity0-a$36|http://unitsofmeasure.org|mg&_tag=core-conceptmap-known-test&_tag=known-scope-context-type-quantity"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "Bundle.entry.count()",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "context-type-quantity-mismatched-components-2",
+                        "operator": "equals",
+                        "value": "0",
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "search"
+                                    },
+                                    {
+                                        "url": "searchParameterUrl",
+                                        "valueUri": "http://hl7.org/fhir/SearchParameter/CanonicalResource-context-type-quantity"
+                                    },
+                                    {
+                                        "url": "searchParameterCode",
+                                        "valueCode": "context-type-quantity"
+                                    },
+                                    {
+                                        "url": "variant",
+                                        "valueCode": "mismatched-components"
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                }
+            ]
+        },
+        {
+            "id": "02-search-context-type-value",
+            "name": "Search ConceptMap by context-type-value (composite)",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "create"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "create"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "ConceptMap",
+                        "sourceId": "fixture-conceptmap-context-type-value-match-3",
+                        "responseId": "context-type-value-match-response"
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "create"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "create"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "ConceptMap",
+                        "sourceId": "fixture-conceptmap-context-type-value-other-4",
+                        "responseId": "context-type-value-other-response"
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "search"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "search"
+                                    },
+                                    {
+                                        "url": "searchParameterUrl",
+                                        "valueUri": "http://hl7.org/fhir/SearchParameter/CanonicalResource-context-type-value"
+                                    },
+                                    {
+                                        "url": "searchParameterCode",
+                                        "valueCode": "context-type-value"
+                                    },
+                                    {
+                                        "url": "variant",
+                                        "valueCode": "default"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "ConceptMap",
+                        "params": "context-type-value=http://example.org/contexttypevalue0|contexttypevalue0-a$http://example.org/contexttypevalue1|contexttypevalue1-a&_tag=core-conceptmap-known-test&_tag=known-scope-context-type-value"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "Bundle.entry.count()",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "context-type-value-default-1",
+                        "operator": "equals",
+                        "value": "1",
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "search"
+                                    },
+                                    {
+                                        "url": "searchParameterUrl",
+                                        "valueUri": "http://hl7.org/fhir/SearchParameter/CanonicalResource-context-type-value"
+                                    },
+                                    {
+                                        "url": "searchParameterCode",
+                                        "valueCode": "context-type-value"
+                                    },
+                                    {
+                                        "url": "variant",
+                                        "valueCode": "default"
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "search"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "search"
+                                    },
+                                    {
+                                        "url": "searchParameterUrl",
+                                        "valueUri": "http://hl7.org/fhir/SearchParameter/CanonicalResource-context-type-value"
+                                    },
+                                    {
+                                        "url": "searchParameterCode",
+                                        "valueCode": "context-type-value"
+                                    },
+                                    {
+                                        "url": "variant",
+                                        "valueCode": "mismatched-components"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "ConceptMap",
+                        "params": "context-type-value=http://example.org/contexttypevalue0|contexttypevalue0-a$http://example.org/contexttypevalue1|contexttypevalue1-b&_tag=core-conceptmap-known-test&_tag=known-scope-context-type-value"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "Bundle.entry.count()",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "context-type-value-mismatched-components-2",
+                        "operator": "equals",
+                        "value": "0",
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "search"
+                                    },
+                                    {
+                                        "url": "searchParameterUrl",
+                                        "valueUri": "http://hl7.org/fhir/SearchParameter/CanonicalResource-context-type-value"
+                                    },
+                                    {
+                                        "url": "searchParameterCode",
+                                        "valueCode": "context-type-value"
+                                    },
+                                    {
+                                        "url": "variant",
+                                        "valueCode": "mismatched-components"
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                }
+            ]
+        },
+        {
+            "id": "03-search-derived-from",
+            "name": "Search ConceptMap by derived-from (reference)",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "create"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "create"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "ConceptMap",
+                        "sourceId": "fixture-conceptmap-derived-from-match-5",
+                        "responseId": "derived-from-response"
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "create"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "create"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "ConceptMap",
+                        "sourceId": "fixture-conceptmap-derived-from-other-6",
+                        "responseId": "derived-from-other-response"
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "search"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "search"
+                                    },
+                                    {
+                                        "url": "searchParameterUrl",
+                                        "valueUri": "http://hl7.org/fhir/SearchParameter/MetadataResource-derived-from"
+                                    },
+                                    {
+                                        "url": "searchParameterCode",
+                                        "valueCode": "derived-from"
+                                    },
+                                    {
+                                        "url": "variant",
+                                        "valueCode": "url"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "ConceptMap",
+                        "params": "derived-from=http://example.org/fhir/derivedfrom&_tag=core-conceptmap-known-test&_tag=known-scope-derived-from"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "Bundle.entry.count()",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "derived-from-url",
+                        "operator": "equals",
+                        "value": "1",
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "search"
+                                    },
+                                    {
+                                        "url": "searchParameterUrl",
+                                        "valueUri": "http://hl7.org/fhir/SearchParameter/MetadataResource-derived-from"
+                                    },
+                                    {
+                                        "url": "searchParameterCode",
+                                        "valueCode": "derived-from"
+                                    },
+                                    {
+                                        "url": "variant",
+                                        "valueCode": "url"
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                }
+            ]
+        },
+        {
+            "id": "04-search-other-map",
+            "name": "Search ConceptMap by other-map (reference)",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "create"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "create"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "ConceptMap",
+                        "sourceId": "fixture-conceptmap-other-map-match-7",
+                        "responseId": "other-map-response"
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "create"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "create"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "ConceptMap",
+                        "sourceId": "fixture-conceptmap-other-map-other-8",
+                        "responseId": "other-map-other-response"
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "search"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "search"
+                                    },
+                                    {
+                                        "url": "searchParameterUrl",
+                                        "valueUri": "http://hl7.org/fhir/SearchParameter/ConceptMap-other-map"
+                                    },
+                                    {
+                                        "url": "searchParameterCode",
+                                        "valueCode": "other-map"
+                                    },
+                                    {
+                                        "url": "variant",
+                                        "valueCode": "url"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "ConceptMap",
+                        "params": "other-map=http://example.org/fhir/othermap&_tag=core-conceptmap-known-test&_tag=known-scope-other-map"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "Bundle.entry.count()",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "other-map-url",
+                        "operator": "equals",
+                        "value": "1",
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "search"
+                                    },
+                                    {
+                                        "url": "searchParameterUrl",
+                                        "valueUri": "http://hl7.org/fhir/SearchParameter/ConceptMap-other-map"
+                                    },
+                                    {
+                                        "url": "searchParameterCode",
+                                        "valueCode": "other-map"
+                                    },
+                                    {
+                                        "url": "variant",
+                                        "valueCode": "url"
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                }
+            ]
+        },
+        {
+            "id": "05-search-predecessor",
+            "name": "Search ConceptMap by predecessor (reference)",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "create"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "create"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "ConceptMap",
+                        "sourceId": "fixture-conceptmap-predecessor-match-9",
+                        "responseId": "predecessor-response"
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "create"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "create"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "ConceptMap",
+                        "sourceId": "fixture-conceptmap-predecessor-other-10",
+                        "responseId": "predecessor-other-response"
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "search"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "search"
+                                    },
+                                    {
+                                        "url": "searchParameterUrl",
+                                        "valueUri": "http://hl7.org/fhir/SearchParameter/MetadataResource-predecessor"
+                                    },
+                                    {
+                                        "url": "searchParameterCode",
+                                        "valueCode": "predecessor"
+                                    },
+                                    {
+                                        "url": "variant",
+                                        "valueCode": "url"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "ConceptMap",
+                        "params": "predecessor=http://example.org/fhir/predecessor&_tag=core-conceptmap-known-test&_tag=known-scope-predecessor"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "Bundle.entry.count()",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "predecessor-url",
+                        "operator": "equals",
+                        "value": "1",
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "search"
+                                    },
+                                    {
+                                        "url": "searchParameterUrl",
+                                        "valueUri": "http://hl7.org/fhir/SearchParameter/MetadataResource-predecessor"
+                                    },
+                                    {
+                                        "url": "searchParameterCode",
+                                        "valueCode": "predecessor"
+                                    },
+                                    {
+                                        "url": "variant",
+                                        "valueCode": "url"
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                }
+            ]
+        },
+        {
+            "id": "06-search-source-group-system",
+            "name": "Search ConceptMap by source-group-system (reference)",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "create"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "create"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "ConceptMap",
+                        "sourceId": "fixture-conceptmap-source-group-system-match-11",
+                        "responseId": "source-group-system-response"
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "create"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "create"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "ConceptMap",
+                        "sourceId": "fixture-conceptmap-source-group-system-other-12",
+                        "responseId": "source-group-system-other-response"
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "search"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "search"
+                                    },
+                                    {
+                                        "url": "searchParameterUrl",
+                                        "valueUri": "http://hl7.org/fhir/SearchParameter/ConceptMap-source-group-system"
+                                    },
+                                    {
+                                        "url": "searchParameterCode",
+                                        "valueCode": "source-group-system"
+                                    },
+                                    {
+                                        "url": "variant",
+                                        "valueCode": "url"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "ConceptMap",
+                        "params": "source-group-system=http://example.org/fhir/sourcegroupsystem&_tag=core-conceptmap-known-test&_tag=known-scope-source-group-system"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "Bundle.entry.count()",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "source-group-system-url",
+                        "operator": "equals",
+                        "value": "1",
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "search"
+                                    },
+                                    {
+                                        "url": "searchParameterUrl",
+                                        "valueUri": "http://hl7.org/fhir/SearchParameter/ConceptMap-source-group-system"
+                                    },
+                                    {
+                                        "url": "searchParameterCode",
+                                        "valueCode": "source-group-system"
+                                    },
+                                    {
+                                        "url": "variant",
+                                        "valueCode": "url"
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                }
+            ]
+        },
+        {
+            "id": "07-search-source-scope",
+            "name": "Search ConceptMap by source-scope (reference)",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "create"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "create"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "ConceptMap",
+                        "sourceId": "fixture-conceptmap-source-scope-match-13",
+                        "responseId": "source-scope-response"
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "create"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "create"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "ConceptMap",
+                        "sourceId": "fixture-conceptmap-source-scope-other-14",
+                        "responseId": "source-scope-other-response"
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "search"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "search"
+                                    },
+                                    {
+                                        "url": "searchParameterUrl",
+                                        "valueUri": "http://hl7.org/fhir/SearchParameter/ConceptMap-source-scope"
+                                    },
+                                    {
+                                        "url": "searchParameterCode",
+                                        "valueCode": "source-scope"
+                                    },
+                                    {
+                                        "url": "variant",
+                                        "valueCode": "url"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "ConceptMap",
+                        "params": "source-scope=http://example.org/fhir/sourcescope&_tag=core-conceptmap-known-test&_tag=known-scope-source-scope"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "Bundle.entry.count()",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "source-scope-url",
+                        "operator": "equals",
+                        "value": "1",
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "search"
+                                    },
+                                    {
+                                        "url": "searchParameterUrl",
+                                        "valueUri": "http://hl7.org/fhir/SearchParameter/ConceptMap-source-scope"
+                                    },
+                                    {
+                                        "url": "searchParameterCode",
+                                        "valueCode": "source-scope"
+                                    },
+                                    {
+                                        "url": "variant",
+                                        "valueCode": "url"
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                }
+            ]
+        },
+        {
+            "id": "08-search-target-group-system",
+            "name": "Search ConceptMap by target-group-system (reference)",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "create"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "create"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "ConceptMap",
+                        "sourceId": "fixture-conceptmap-target-group-system-match-15",
+                        "responseId": "target-group-system-response"
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "create"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "create"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "ConceptMap",
+                        "sourceId": "fixture-conceptmap-target-group-system-other-16",
+                        "responseId": "target-group-system-other-response"
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "search"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "search"
+                                    },
+                                    {
+                                        "url": "searchParameterUrl",
+                                        "valueUri": "http://hl7.org/fhir/SearchParameter/ConceptMap-target-group-system"
+                                    },
+                                    {
+                                        "url": "searchParameterCode",
+                                        "valueCode": "target-group-system"
+                                    },
+                                    {
+                                        "url": "variant",
+                                        "valueCode": "url"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "ConceptMap",
+                        "params": "target-group-system=http://example.org/fhir/targetgroupsystem&_tag=core-conceptmap-known-test&_tag=known-scope-target-group-system"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "Bundle.entry.count()",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "target-group-system-url",
+                        "operator": "equals",
+                        "value": "1",
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "search"
+                                    },
+                                    {
+                                        "url": "searchParameterUrl",
+                                        "valueUri": "http://hl7.org/fhir/SearchParameter/ConceptMap-target-group-system"
+                                    },
+                                    {
+                                        "url": "searchParameterCode",
+                                        "valueCode": "target-group-system"
+                                    },
+                                    {
+                                        "url": "variant",
+                                        "valueCode": "url"
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                }
+            ]
+        },
+        {
+            "id": "09-search-target-scope",
+            "name": "Search ConceptMap by target-scope (reference)",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "create"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "create"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "ConceptMap",
+                        "sourceId": "fixture-conceptmap-target-scope-match-17",
+                        "responseId": "target-scope-response"
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "create"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "create"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "ConceptMap",
+                        "sourceId": "fixture-conceptmap-target-scope-other-18",
+                        "responseId": "target-scope-other-response"
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "search"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "search"
+                                    },
+                                    {
+                                        "url": "searchParameterUrl",
+                                        "valueUri": "http://hl7.org/fhir/SearchParameter/ConceptMap-target-scope"
+                                    },
+                                    {
+                                        "url": "searchParameterCode",
+                                        "valueCode": "target-scope"
+                                    },
+                                    {
+                                        "url": "variant",
+                                        "valueCode": "url"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "ConceptMap",
+                        "params": "target-scope=http://example.org/fhir/targetscope&_tag=core-conceptmap-known-test&_tag=known-scope-target-scope"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "Bundle.entry.count()",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "target-scope-url",
+                        "operator": "equals",
+                        "value": "1",
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "search"
+                                    },
+                                    {
+                                        "url": "searchParameterUrl",
+                                        "valueUri": "http://hl7.org/fhir/SearchParameter/ConceptMap-target-scope"
+                                    },
+                                    {
+                                        "url": "searchParameterCode",
+                                        "valueCode": "target-scope"
+                                    },
+                                    {
+                                        "url": "variant",
+                                        "valueCode": "url"
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                }
+            ]
+        }
+    ],
+    "teardown": {
+        "action": [
+            {
+                "operation": {
+                    "type": {
+                        "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                        "code": "deleteCondMultiple"
+                    },
+                    "resource": "ConceptMap",
+                    "params": "_tag=core-conceptmap-known-test",
+                    "description": "Delete ConceptMap resources created in test.",
+                    "encodeRequestUrl": false
+                }
+            }
+        ]
+    }
+}

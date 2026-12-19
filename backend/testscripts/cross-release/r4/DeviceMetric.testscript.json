@@ -1,0 +1,249 @@
+{
+    "id": "cross-release-r4-devicemetric",
+    "url": "https://haste.health/fhir/TestScript/cross-release-r4-devicemetric",
+    "title": "R4 refuses R5's DeviceMetric elements",
+    "name": "R4 refuses R5's DeviceMetric elements",
+    "status": "active",
+    "description": "Every element only R5's DeviceMetric has is refused by a R4 project: each is added by a JSON Patch to a DeviceMetric the project accepted, and the patch is refused.",
+    "resourceType": "TestScript",
+    "contained": [
+        {
+            "type": {
+                "text": "example"
+            },
+            "category": "measurement",
+            "id": "devicemetric-accepted-1",
+            "resourceType": "DeviceMetric",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "cross-release-r4-devicemetric-test"
+                    }
+                ]
+            }
+        },
+        {
+            "id": "patch-1",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2RldmljZSIsICJ2YWx1ZSI6IHsiZGlzcGxheSI6ICJleGFtcGxlIn19XQ=="
+        },
+        {
+            "id": "patch-2",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL21lYXN1cmVtZW50RnJlcXVlbmN5IiwgInZhbHVlIjogeyJ2YWx1ZSI6IDF9fV0="
+        }
+    ],
+    "fixture": [
+        {
+            "id": "fixture-devicemetric-accepted-1",
+            "resource": {
+                "reference": "#devicemetric-accepted-1"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-1",
+            "resource": {
+                "reference": "#patch-1"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-2",
+            "resource": {
+                "reference": "#patch-2"
+            },
+            "autocreate": false,
+            "autodelete": false
+        }
+    ],
+    "test": [
+        {
+            "id": "01-create-devicemetric",
+            "name": "A R4 DeviceMetric is accepted",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "create"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "create"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "DeviceMetric",
+                        "sourceId": "fixture-devicemetric-accepted-1",
+                        "responseId": "devicemetric-accepted-1-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "resource": "DeviceMetric",
+                        "direction": "response",
+                        "warningOnly": false,
+                        "label": "devicemetric-accepted-1-created"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "02-refuse-1",
+            "name": "DeviceMetric.device (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "DeviceMetric",
+                        "targetId": "devicemetric-accepted-1-response",
+                        "sourceId": "fixture-patch-1",
+                        "responseId": "patch-1-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "patch-1-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]device[^A-Za-z0-9].*')",
+                        "warningOnly": false,
+                        "label": "patch-1-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "03-refuse-2",
+            "name": "DeviceMetric.measurementFrequency (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "DeviceMetric",
+                        "targetId": "devicemetric-accepted-1-response",
+                        "sourceId": "fixture-patch-2",
+                        "responseId": "patch-2-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "patch-2-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]measurementFrequency[^A-Za-z0-9].*')",
+                        "warningOnly": false,
+                        "label": "patch-2-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "04-unchanged-devicemetric",
+            "name": "The DeviceMetric is as it was created",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "read"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "read"
+                                    }
+                                ]
+                            }
+                        ],
+                        "targetId": "devicemetric-accepted-1-response",
+                        "responseId": "devicemetric-accepted-1-response-read"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "DeviceMetric.meta.versionId",
+                        "warningOnly": false,
+                        "label": "devicemetric-accepted-1-response-unchanged",
+                        "operator": "equals",
+                        "compareToSourceId": "devicemetric-accepted-1-response",
+                        "compareToSourceExpression": "DeviceMetric.meta.versionId"
+                    }
+                }
+            ]
+        }
+    ],
+    "teardown": {
+        "action": [
+            {
+                "operation": {
+                    "type": {
+                        "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                        "code": "deleteCondMultiple"
+                    },
+                    "resource": "DeviceMetric",
+                    "params": "_tag=cross-release-r4-devicemetric-test",
+                    "description": "Delete DeviceMetric resources created in test.",
+                    "encodeRequestUrl": false
+                }
+            }
+        ]
+    }
+}

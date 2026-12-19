@@ -1,0 +1,2789 @@
+{
+    "id": "cross-release-r4-explanationofbenefit",
+    "url": "https://haste.health/fhir/TestScript/cross-release-r4-explanationofbenefit",
+    "title": "R4 refuses R5's ExplanationOfBenefit elements",
+    "name": "R4 refuses R5's ExplanationOfBenefit elements",
+    "status": "active",
+    "description": "Every element only R5's ExplanationOfBenefit has is refused by a R4 project: each is added by a JSON Patch to a ExplanationOfBenefit the project accepted, and the patch is refused.",
+    "resourceType": "TestScript",
+    "contained": [
+        {
+            "status": "active",
+            "type": {
+                "text": "example"
+            },
+            "use": "claim",
+            "patient": {
+                "reference": "Patient/example"
+            },
+            "created": "2020-01-01T00:00:00Z",
+            "insurer": {
+                "reference": "Organization/example"
+            },
+            "provider": {
+                "reference": "Practitioner/example"
+            },
+            "outcome": "queued",
+            "insurance": [
+                {
+                    "focal": true,
+                    "coverage": {
+                        "reference": "Coverage/example"
+                    }
+                }
+            ],
+            "id": "explanationofbenefit-accepted-1",
+            "resourceType": "ExplanationOfBenefit",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "cross-release-r4-explanationofbenefit-test"
+                    }
+                ]
+            }
+        },
+        {
+            "id": "patch-1",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2FkZEl0ZW0iLCAidmFsdWUiOiBbeyJwcm9kdWN0T3JTZXJ2aWNlIjogeyJ0ZXh0IjogImV4YW1wbGUifSwgImRldGFpbCI6IFt7InByb2R1Y3RPclNlcnZpY2UiOiB7InRleHQiOiAiZXhhbXBsZSJ9LCAicGF0aWVudFBhaWQiOiB7InZhbHVlIjogMSwgImN1cnJlbmN5IjogIlVTRCJ9fV19XX1d"
+        },
+        {
+            "id": "patch-2",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2FkZEl0ZW0iLCAidmFsdWUiOiBbeyJwcm9kdWN0T3JTZXJ2aWNlIjogeyJ0ZXh0IjogImV4YW1wbGUifSwgImRldGFpbCI6IFt7InByb2R1Y3RPclNlcnZpY2UiOiB7InRleHQiOiAiZXhhbXBsZSJ9LCAicHJvZHVjdE9yU2VydmljZUVuZCI6IHsidGV4dCI6ICJleGFtcGxlIn19XX1dfV0="
+        },
+        {
+            "id": "patch-3",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2FkZEl0ZW0iLCAidmFsdWUiOiBbeyJwcm9kdWN0T3JTZXJ2aWNlIjogeyJ0ZXh0IjogImV4YW1wbGUifSwgImRldGFpbCI6IFt7InByb2R1Y3RPclNlcnZpY2UiOiB7InRleHQiOiAiZXhhbXBsZSJ9LCAicmV2ZW51ZSI6IHsidGV4dCI6ICJleGFtcGxlIn19XX1dfV0="
+        },
+        {
+            "id": "patch-4",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2FkZEl0ZW0iLCAidmFsdWUiOiBbeyJwcm9kdWN0T3JTZXJ2aWNlIjogeyJ0ZXh0IjogImV4YW1wbGUifSwgImRldGFpbCI6IFt7InByb2R1Y3RPclNlcnZpY2UiOiB7InRleHQiOiAiZXhhbXBsZSJ9LCAicmV2aWV3T3V0Y29tZSI6IHsiaWQiOiAiZXhhbXBsZSJ9fV19XX1d"
+        },
+        {
+            "id": "patch-5",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2FkZEl0ZW0iLCAidmFsdWUiOiBbeyJwcm9kdWN0T3JTZXJ2aWNlIjogeyJ0ZXh0IjogImV4YW1wbGUifSwgImRldGFpbCI6IFt7InByb2R1Y3RPclNlcnZpY2UiOiB7InRleHQiOiAiZXhhbXBsZSJ9LCAic3ViRGV0YWlsIjogW3sicHJvZHVjdE9yU2VydmljZSI6IHsidGV4dCI6ICJleGFtcGxlIn0sICJwYXRpZW50UGFpZCI6IHsidmFsdWUiOiAxLCAiY3VycmVuY3kiOiAiVVNEIn19XX1dfV19XQ=="
+        },
+        {
+            "id": "patch-6",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2FkZEl0ZW0iLCAidmFsdWUiOiBbeyJwcm9kdWN0T3JTZXJ2aWNlIjogeyJ0ZXh0IjogImV4YW1wbGUifSwgImRldGFpbCI6IFt7InByb2R1Y3RPclNlcnZpY2UiOiB7InRleHQiOiAiZXhhbXBsZSJ9LCAic3ViRGV0YWlsIjogW3sicHJvZHVjdE9yU2VydmljZSI6IHsidGV4dCI6ICJleGFtcGxlIn0sICJwcm9kdWN0T3JTZXJ2aWNlRW5kIjogeyJ0ZXh0IjogImV4YW1wbGUifX1dfV19XX1d"
+        },
+        {
+            "id": "patch-7",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2FkZEl0ZW0iLCAidmFsdWUiOiBbeyJwcm9kdWN0T3JTZXJ2aWNlIjogeyJ0ZXh0IjogImV4YW1wbGUifSwgImRldGFpbCI6IFt7InByb2R1Y3RPclNlcnZpY2UiOiB7InRleHQiOiAiZXhhbXBsZSJ9LCAic3ViRGV0YWlsIjogW3sicHJvZHVjdE9yU2VydmljZSI6IHsidGV4dCI6ICJleGFtcGxlIn0sICJyZXZlbnVlIjogeyJ0ZXh0IjogImV4YW1wbGUifX1dfV19XX1d"
+        },
+        {
+            "id": "patch-8",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2FkZEl0ZW0iLCAidmFsdWUiOiBbeyJwcm9kdWN0T3JTZXJ2aWNlIjogeyJ0ZXh0IjogImV4YW1wbGUifSwgImRldGFpbCI6IFt7InByb2R1Y3RPclNlcnZpY2UiOiB7InRleHQiOiAiZXhhbXBsZSJ9LCAic3ViRGV0YWlsIjogW3sicHJvZHVjdE9yU2VydmljZSI6IHsidGV4dCI6ICJleGFtcGxlIn0sICJyZXZpZXdPdXRjb21lIjogeyJpZCI6ICJleGFtcGxlIn19XX1dfV19XQ=="
+        },
+        {
+            "id": "patch-9",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2FkZEl0ZW0iLCAidmFsdWUiOiBbeyJwcm9kdWN0T3JTZXJ2aWNlIjogeyJ0ZXh0IjogImV4YW1wbGUifSwgImRldGFpbCI6IFt7InByb2R1Y3RPclNlcnZpY2UiOiB7InRleHQiOiAiZXhhbXBsZSJ9LCAic3ViRGV0YWlsIjogW3sicHJvZHVjdE9yU2VydmljZSI6IHsidGV4dCI6ICJleGFtcGxlIn0sICJ0YXgiOiB7InZhbHVlIjogMSwgImN1cnJlbmN5IjogIlVTRCJ9fV19XX1dfV0="
+        },
+        {
+            "id": "patch-10",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2FkZEl0ZW0iLCAidmFsdWUiOiBbeyJwcm9kdWN0T3JTZXJ2aWNlIjogeyJ0ZXh0IjogImV4YW1wbGUifSwgImRldGFpbCI6IFt7InByb2R1Y3RPclNlcnZpY2UiOiB7InRleHQiOiAiZXhhbXBsZSJ9LCAic3ViRGV0YWlsIjogW3sicHJvZHVjdE9yU2VydmljZSI6IHsidGV4dCI6ICJleGFtcGxlIn0sICJ0cmFjZU51bWJlciI6IFt7InZhbHVlIjogImV4YW1wbGUifV19XX1dfV19XQ=="
+        },
+        {
+            "id": "patch-11",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2FkZEl0ZW0iLCAidmFsdWUiOiBbeyJwcm9kdWN0T3JTZXJ2aWNlIjogeyJ0ZXh0IjogImV4YW1wbGUifSwgImRldGFpbCI6IFt7InByb2R1Y3RPclNlcnZpY2UiOiB7InRleHQiOiAiZXhhbXBsZSJ9LCAidGF4IjogeyJ2YWx1ZSI6IDEsICJjdXJyZW5jeSI6ICJVU0QifX1dfV19XQ=="
+        },
+        {
+            "id": "patch-12",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2FkZEl0ZW0iLCAidmFsdWUiOiBbeyJwcm9kdWN0T3JTZXJ2aWNlIjogeyJ0ZXh0IjogImV4YW1wbGUifSwgImRldGFpbCI6IFt7InByb2R1Y3RPclNlcnZpY2UiOiB7InRleHQiOiAiZXhhbXBsZSJ9LCAidHJhY2VOdW1iZXIiOiBbeyJ2YWx1ZSI6ICJleGFtcGxlIn1dfV19XX1d"
+        },
+        {
+            "id": "patch-13",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2FkZEl0ZW0iLCAidmFsdWUiOiBbeyJwcm9kdWN0T3JTZXJ2aWNlIjogeyJ0ZXh0IjogImV4YW1wbGUifSwgInBhdGllbnRQYWlkIjogeyJ2YWx1ZSI6IDEsICJjdXJyZW5jeSI6ICJVU0QifX1dfV0="
+        },
+        {
+            "id": "patch-14",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2FkZEl0ZW0iLCAidmFsdWUiOiBbeyJwcm9kdWN0T3JTZXJ2aWNlIjogeyJ0ZXh0IjogImV4YW1wbGUifSwgInByb2R1Y3RPclNlcnZpY2VFbmQiOiB7InRleHQiOiAiZXhhbXBsZSJ9fV19XQ=="
+        },
+        {
+            "id": "patch-15",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2FkZEl0ZW0iLCAidmFsdWUiOiBbeyJwcm9kdWN0T3JTZXJ2aWNlIjogeyJ0ZXh0IjogImV4YW1wbGUifSwgInJlcXVlc3QiOiBbeyJkaXNwbGF5IjogImV4YW1wbGUifV19XX1d"
+        },
+        {
+            "id": "patch-16",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2FkZEl0ZW0iLCAidmFsdWUiOiBbeyJwcm9kdWN0T3JTZXJ2aWNlIjogeyJ0ZXh0IjogImV4YW1wbGUifSwgInJldmVudWUiOiB7InRleHQiOiAiZXhhbXBsZSJ9fV19XQ=="
+        },
+        {
+            "id": "patch-17",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2FkZEl0ZW0iLCAidmFsdWUiOiBbeyJwcm9kdWN0T3JTZXJ2aWNlIjogeyJ0ZXh0IjogImV4YW1wbGUifSwgInJldmlld091dGNvbWUiOiB7ImlkIjogImV4YW1wbGUifX1dfV0="
+        },
+        {
+            "id": "patch-18",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2FkZEl0ZW0iLCAidmFsdWUiOiBbeyJwcm9kdWN0T3JTZXJ2aWNlIjogeyJ0ZXh0IjogImV4YW1wbGUifSwgInRheCI6IHsidmFsdWUiOiAxLCAiY3VycmVuY3kiOiAiVVNEIn19XX1d"
+        },
+        {
+            "id": "patch-19",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2FkZEl0ZW0iLCAidmFsdWUiOiBbeyJwcm9kdWN0T3JTZXJ2aWNlIjogeyJ0ZXh0IjogImV4YW1wbGUifSwgInRyYWNlTnVtYmVyIjogW3sidmFsdWUiOiAiZXhhbXBsZSJ9XX1dfV0="
+        },
+        {
+            "id": "patch-20",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2NhcmVUZWFtIiwgInZhbHVlIjogW3sic2VxdWVuY2UiOiAxLCAicHJvdmlkZXIiOiB7InJlZmVyZW5jZSI6ICJQcmFjdGl0aW9uZXIvZXhhbXBsZSJ9LCAic3BlY2lhbHR5IjogeyJ0ZXh0IjogImV4YW1wbGUifX1dfV0="
+        },
+        {
+            "id": "patch-21",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2RlY2lzaW9uIiwgInZhbHVlIjogeyJ0ZXh0IjogImV4YW1wbGUifX1d"
+        },
+        {
+            "id": "patch-22",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2RpYWdub3Npc1JlbGF0ZWRHcm91cCIsICJ2YWx1ZSI6IHsidGV4dCI6ICJleGFtcGxlIn19XQ=="
+        },
+        {
+            "id": "patch-23",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2VuY291bnRlciIsICJ2YWx1ZSI6IFt7ImRpc3BsYXkiOiAiZXhhbXBsZSJ9XX1d"
+        },
+        {
+            "id": "patch-24",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2V2ZW50IiwgInZhbHVlIjogW3sidHlwZSI6IHsidGV4dCI6ICJleGFtcGxlIn0sICJ3aGVuRGF0ZVRpbWUiOiAiMjAyMC0wMS0wMVQwMDowMDowMFoifV19XQ=="
+        },
+        {
+            "id": "patch-25",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2l0ZW0iLCAidmFsdWUiOiBbeyJzZXF1ZW5jZSI6IDEsICJwcm9kdWN0T3JTZXJ2aWNlIjogeyJ0ZXh0IjogImV4YW1wbGUifSwgImFkanVkaWNhdGlvbiI6IFt7ImNhdGVnb3J5IjogeyJ0ZXh0IjogImV4YW1wbGUifSwgInF1YW50aXR5IjogeyJ2YWx1ZSI6IDF9fV19XX1d"
+        },
+        {
+            "id": "patch-26",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2l0ZW0iLCAidmFsdWUiOiBbeyJzZXF1ZW5jZSI6IDEsICJwcm9kdWN0T3JTZXJ2aWNlIjogeyJ0ZXh0IjogImV4YW1wbGUifSwgImRldGFpbCI6IFt7InNlcXVlbmNlIjogMSwgInByb2R1Y3RPclNlcnZpY2UiOiB7InRleHQiOiAiZXhhbXBsZSJ9LCAicGF0aWVudFBhaWQiOiB7InZhbHVlIjogMSwgImN1cnJlbmN5IjogIlVTRCJ9fV19XX1d"
+        },
+        {
+            "id": "patch-27",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2l0ZW0iLCAidmFsdWUiOiBbeyJzZXF1ZW5jZSI6IDEsICJwcm9kdWN0T3JTZXJ2aWNlIjogeyJ0ZXh0IjogImV4YW1wbGUifSwgImRldGFpbCI6IFt7InNlcXVlbmNlIjogMSwgInByb2R1Y3RPclNlcnZpY2UiOiB7InRleHQiOiAiZXhhbXBsZSJ9LCAicHJvZHVjdE9yU2VydmljZUVuZCI6IHsidGV4dCI6ICJleGFtcGxlIn19XX1dfV0="
+        },
+        {
+            "id": "patch-28",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2l0ZW0iLCAidmFsdWUiOiBbeyJzZXF1ZW5jZSI6IDEsICJwcm9kdWN0T3JTZXJ2aWNlIjogeyJ0ZXh0IjogImV4YW1wbGUifSwgImRldGFpbCI6IFt7InNlcXVlbmNlIjogMSwgInByb2R1Y3RPclNlcnZpY2UiOiB7InRleHQiOiAiZXhhbXBsZSJ9LCAicmV2aWV3T3V0Y29tZSI6IHsiaWQiOiAiZXhhbXBsZSJ9fV19XX1d"
+        },
+        {
+            "id": "patch-29",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2l0ZW0iLCAidmFsdWUiOiBbeyJzZXF1ZW5jZSI6IDEsICJwcm9kdWN0T3JTZXJ2aWNlIjogeyJ0ZXh0IjogImV4YW1wbGUifSwgImRldGFpbCI6IFt7InNlcXVlbmNlIjogMSwgInByb2R1Y3RPclNlcnZpY2UiOiB7InRleHQiOiAiZXhhbXBsZSJ9LCAic3ViRGV0YWlsIjogW3sic2VxdWVuY2UiOiAxLCAicHJvZHVjdE9yU2VydmljZSI6IHsidGV4dCI6ICJleGFtcGxlIn0sICJwYXRpZW50UGFpZCI6IHsidmFsdWUiOiAxLCAiY3VycmVuY3kiOiAiVVNEIn19XX1dfV19XQ=="
+        },
+        {
+            "id": "patch-30",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2l0ZW0iLCAidmFsdWUiOiBbeyJzZXF1ZW5jZSI6IDEsICJwcm9kdWN0T3JTZXJ2aWNlIjogeyJ0ZXh0IjogImV4YW1wbGUifSwgImRldGFpbCI6IFt7InNlcXVlbmNlIjogMSwgInByb2R1Y3RPclNlcnZpY2UiOiB7InRleHQiOiAiZXhhbXBsZSJ9LCAic3ViRGV0YWlsIjogW3sic2VxdWVuY2UiOiAxLCAicHJvZHVjdE9yU2VydmljZSI6IHsidGV4dCI6ICJleGFtcGxlIn0sICJwcm9kdWN0T3JTZXJ2aWNlRW5kIjogeyJ0ZXh0IjogImV4YW1wbGUifX1dfV19XX1d"
+        },
+        {
+            "id": "patch-31",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2l0ZW0iLCAidmFsdWUiOiBbeyJzZXF1ZW5jZSI6IDEsICJwcm9kdWN0T3JTZXJ2aWNlIjogeyJ0ZXh0IjogImV4YW1wbGUifSwgImRldGFpbCI6IFt7InNlcXVlbmNlIjogMSwgInByb2R1Y3RPclNlcnZpY2UiOiB7InRleHQiOiAiZXhhbXBsZSJ9LCAic3ViRGV0YWlsIjogW3sic2VxdWVuY2UiOiAxLCAicHJvZHVjdE9yU2VydmljZSI6IHsidGV4dCI6ICJleGFtcGxlIn0sICJyZXZpZXdPdXRjb21lIjogeyJpZCI6ICJleGFtcGxlIn19XX1dfV19XQ=="
+        },
+        {
+            "id": "patch-32",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2l0ZW0iLCAidmFsdWUiOiBbeyJzZXF1ZW5jZSI6IDEsICJwcm9kdWN0T3JTZXJ2aWNlIjogeyJ0ZXh0IjogImV4YW1wbGUifSwgImRldGFpbCI6IFt7InNlcXVlbmNlIjogMSwgInByb2R1Y3RPclNlcnZpY2UiOiB7InRleHQiOiAiZXhhbXBsZSJ9LCAic3ViRGV0YWlsIjogW3sic2VxdWVuY2UiOiAxLCAicHJvZHVjdE9yU2VydmljZSI6IHsidGV4dCI6ICJleGFtcGxlIn0sICJ0YXgiOiB7InZhbHVlIjogMSwgImN1cnJlbmN5IjogIlVTRCJ9fV19XX1dfV0="
+        },
+        {
+            "id": "patch-33",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2l0ZW0iLCAidmFsdWUiOiBbeyJzZXF1ZW5jZSI6IDEsICJwcm9kdWN0T3JTZXJ2aWNlIjogeyJ0ZXh0IjogImV4YW1wbGUifSwgImRldGFpbCI6IFt7InNlcXVlbmNlIjogMSwgInByb2R1Y3RPclNlcnZpY2UiOiB7InRleHQiOiAiZXhhbXBsZSJ9LCAic3ViRGV0YWlsIjogW3sic2VxdWVuY2UiOiAxLCAicHJvZHVjdE9yU2VydmljZSI6IHsidGV4dCI6ICJleGFtcGxlIn0sICJ0cmFjZU51bWJlciI6IFt7InZhbHVlIjogImV4YW1wbGUifV19XX1dfV19XQ=="
+        },
+        {
+            "id": "patch-34",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2l0ZW0iLCAidmFsdWUiOiBbeyJzZXF1ZW5jZSI6IDEsICJwcm9kdWN0T3JTZXJ2aWNlIjogeyJ0ZXh0IjogImV4YW1wbGUifSwgImRldGFpbCI6IFt7InNlcXVlbmNlIjogMSwgInByb2R1Y3RPclNlcnZpY2UiOiB7InRleHQiOiAiZXhhbXBsZSJ9LCAidGF4IjogeyJ2YWx1ZSI6IDEsICJjdXJyZW5jeSI6ICJVU0QifX1dfV19XQ=="
+        },
+        {
+            "id": "patch-35",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2l0ZW0iLCAidmFsdWUiOiBbeyJzZXF1ZW5jZSI6IDEsICJwcm9kdWN0T3JTZXJ2aWNlIjogeyJ0ZXh0IjogImV4YW1wbGUifSwgImRldGFpbCI6IFt7InNlcXVlbmNlIjogMSwgInByb2R1Y3RPclNlcnZpY2UiOiB7InRleHQiOiAiZXhhbXBsZSJ9LCAidHJhY2VOdW1iZXIiOiBbeyJ2YWx1ZSI6ICJleGFtcGxlIn1dfV19XX1d"
+        },
+        {
+            "id": "patch-36",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2l0ZW0iLCAidmFsdWUiOiBbeyJzZXF1ZW5jZSI6IDEsICJwcm9kdWN0T3JTZXJ2aWNlIjogeyJ0ZXh0IjogImV4YW1wbGUifSwgInBhdGllbnRQYWlkIjogeyJ2YWx1ZSI6IDEsICJjdXJyZW5jeSI6ICJVU0QifX1dfV0="
+        },
+        {
+            "id": "patch-37",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2l0ZW0iLCAidmFsdWUiOiBbeyJzZXF1ZW5jZSI6IDEsICJwcm9kdWN0T3JTZXJ2aWNlIjogeyJ0ZXh0IjogImV4YW1wbGUifSwgInByb2R1Y3RPclNlcnZpY2VFbmQiOiB7InRleHQiOiAiZXhhbXBsZSJ9fV19XQ=="
+        },
+        {
+            "id": "patch-38",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2l0ZW0iLCAidmFsdWUiOiBbeyJzZXF1ZW5jZSI6IDEsICJwcm9kdWN0T3JTZXJ2aWNlIjogeyJ0ZXh0IjogImV4YW1wbGUifSwgInJlcXVlc3QiOiBbeyJkaXNwbGF5IjogImV4YW1wbGUifV19XX1d"
+        },
+        {
+            "id": "patch-39",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2l0ZW0iLCAidmFsdWUiOiBbeyJzZXF1ZW5jZSI6IDEsICJwcm9kdWN0T3JTZXJ2aWNlIjogeyJ0ZXh0IjogImV4YW1wbGUifSwgInJldmlld091dGNvbWUiOiB7ImlkIjogImV4YW1wbGUifX1dfV0="
+        },
+        {
+            "id": "patch-40",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2l0ZW0iLCAidmFsdWUiOiBbeyJzZXF1ZW5jZSI6IDEsICJwcm9kdWN0T3JTZXJ2aWNlIjogeyJ0ZXh0IjogImV4YW1wbGUifSwgInRheCI6IHsidmFsdWUiOiAxLCAiY3VycmVuY3kiOiAiVVNEIn19XX1d"
+        },
+        {
+            "id": "patch-41",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2l0ZW0iLCAidmFsdWUiOiBbeyJzZXF1ZW5jZSI6IDEsICJwcm9kdWN0T3JTZXJ2aWNlIjogeyJ0ZXh0IjogImV4YW1wbGUifSwgInRyYWNlTnVtYmVyIjogW3sidmFsdWUiOiAiZXhhbXBsZSJ9XX1dfV0="
+        },
+        {
+            "id": "patch-42",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL3BhdGllbnRQYWlkIiwgInZhbHVlIjogeyJ2YWx1ZSI6IDEsICJjdXJyZW5jeSI6ICJVU0QifX1d"
+        },
+        {
+            "id": "patch-43",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL3N1cHBvcnRpbmdJbmZvIiwgInZhbHVlIjogW3sic2VxdWVuY2UiOiAxLCAiY2F0ZWdvcnkiOiB7InRleHQiOiAiZXhhbXBsZSJ9LCAidmFsdWVJZGVudGlmaWVyIjogeyJ2YWx1ZSI6ICJleGFtcGxlIn19XX1d"
+        },
+        {
+            "id": "patch-44",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL3RyYWNlTnVtYmVyIiwgInZhbHVlIjogW3sidmFsdWUiOiAiZXhhbXBsZSJ9XX1d"
+        }
+    ],
+    "fixture": [
+        {
+            "id": "fixture-explanationofbenefit-accepted-1",
+            "resource": {
+                "reference": "#explanationofbenefit-accepted-1"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-1",
+            "resource": {
+                "reference": "#patch-1"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-2",
+            "resource": {
+                "reference": "#patch-2"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-3",
+            "resource": {
+                "reference": "#patch-3"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-4",
+            "resource": {
+                "reference": "#patch-4"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-5",
+            "resource": {
+                "reference": "#patch-5"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-6",
+            "resource": {
+                "reference": "#patch-6"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-7",
+            "resource": {
+                "reference": "#patch-7"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-8",
+            "resource": {
+                "reference": "#patch-8"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-9",
+            "resource": {
+                "reference": "#patch-9"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-10",
+            "resource": {
+                "reference": "#patch-10"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-11",
+            "resource": {
+                "reference": "#patch-11"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-12",
+            "resource": {
+                "reference": "#patch-12"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-13",
+            "resource": {
+                "reference": "#patch-13"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-14",
+            "resource": {
+                "reference": "#patch-14"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-15",
+            "resource": {
+                "reference": "#patch-15"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-16",
+            "resource": {
+                "reference": "#patch-16"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-17",
+            "resource": {
+                "reference": "#patch-17"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-18",
+            "resource": {
+                "reference": "#patch-18"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-19",
+            "resource": {
+                "reference": "#patch-19"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-20",
+            "resource": {
+                "reference": "#patch-20"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-21",
+            "resource": {
+                "reference": "#patch-21"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-22",
+            "resource": {
+                "reference": "#patch-22"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-23",
+            "resource": {
+                "reference": "#patch-23"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-24",
+            "resource": {
+                "reference": "#patch-24"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-25",
+            "resource": {
+                "reference": "#patch-25"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-26",
+            "resource": {
+                "reference": "#patch-26"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-27",
+            "resource": {
+                "reference": "#patch-27"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-28",
+            "resource": {
+                "reference": "#patch-28"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-29",
+            "resource": {
+                "reference": "#patch-29"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-30",
+            "resource": {
+                "reference": "#patch-30"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-31",
+            "resource": {
+                "reference": "#patch-31"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-32",
+            "resource": {
+                "reference": "#patch-32"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-33",
+            "resource": {
+                "reference": "#patch-33"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-34",
+            "resource": {
+                "reference": "#patch-34"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-35",
+            "resource": {
+                "reference": "#patch-35"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-36",
+            "resource": {
+                "reference": "#patch-36"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-37",
+            "resource": {
+                "reference": "#patch-37"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-38",
+            "resource": {
+                "reference": "#patch-38"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-39",
+            "resource": {
+                "reference": "#patch-39"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-40",
+            "resource": {
+                "reference": "#patch-40"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-41",
+            "resource": {
+                "reference": "#patch-41"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-42",
+            "resource": {
+                "reference": "#patch-42"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-43",
+            "resource": {
+                "reference": "#patch-43"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-44",
+            "resource": {
+                "reference": "#patch-44"
+            },
+            "autocreate": false,
+            "autodelete": false
+        }
+    ],
+    "test": [
+        {
+            "id": "01-create-explanationofbenefit",
+            "name": "A R4 ExplanationOfBenefit is accepted",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "create"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "create"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "ExplanationOfBenefit",
+                        "sourceId": "fixture-explanationofbenefit-accepted-1",
+                        "responseId": "explanationofbenefit-accepted-1-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "resource": "ExplanationOfBenefit",
+                        "direction": "response",
+                        "warningOnly": false,
+                        "label": "explanationofbenefit-accepted-1-created"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "02-refuse-1",
+            "name": "ExplanationOfBenefit.addItem.detail.patientPaid (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "ExplanationOfBenefit",
+                        "targetId": "explanationofbenefit-accepted-1-response",
+                        "sourceId": "fixture-patch-1",
+                        "responseId": "patch-1-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "patch-1-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]patientPaid[^A-Za-z0-9].*')",
+                        "warningOnly": false,
+                        "label": "patch-1-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "03-refuse-2",
+            "name": "ExplanationOfBenefit.addItem.detail.productOrServiceEnd (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "ExplanationOfBenefit",
+                        "targetId": "explanationofbenefit-accepted-1-response",
+                        "sourceId": "fixture-patch-2",
+                        "responseId": "patch-2-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "patch-2-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]productOrServiceEnd[^A-Za-z0-9].*')",
+                        "warningOnly": false,
+                        "label": "patch-2-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "04-refuse-3",
+            "name": "ExplanationOfBenefit.addItem.detail.revenue (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "ExplanationOfBenefit",
+                        "targetId": "explanationofbenefit-accepted-1-response",
+                        "sourceId": "fixture-patch-3",
+                        "responseId": "patch-3-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "patch-3-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]revenue[^A-Za-z0-9].*')",
+                        "warningOnly": false,
+                        "label": "patch-3-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "05-refuse-4",
+            "name": "ExplanationOfBenefit.addItem.detail.reviewOutcome (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "ExplanationOfBenefit",
+                        "targetId": "explanationofbenefit-accepted-1-response",
+                        "sourceId": "fixture-patch-4",
+                        "responseId": "patch-4-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "patch-4-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]reviewOutcome[^A-Za-z0-9].*')",
+                        "warningOnly": false,
+                        "label": "patch-4-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "06-refuse-5",
+            "name": "ExplanationOfBenefit.addItem.detail.subDetail.patientPaid (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "ExplanationOfBenefit",
+                        "targetId": "explanationofbenefit-accepted-1-response",
+                        "sourceId": "fixture-patch-5",
+                        "responseId": "patch-5-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "patch-5-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]patientPaid[^A-Za-z0-9].*')",
+                        "warningOnly": false,
+                        "label": "patch-5-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "07-refuse-6",
+            "name": "ExplanationOfBenefit.addItem.detail.subDetail.productOrServiceEnd (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "ExplanationOfBenefit",
+                        "targetId": "explanationofbenefit-accepted-1-response",
+                        "sourceId": "fixture-patch-6",
+                        "responseId": "patch-6-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "patch-6-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]productOrServiceEnd[^A-Za-z0-9].*')",
+                        "warningOnly": false,
+                        "label": "patch-6-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "08-refuse-7",
+            "name": "ExplanationOfBenefit.addItem.detail.subDetail.revenue (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "ExplanationOfBenefit",
+                        "targetId": "explanationofbenefit-accepted-1-response",
+                        "sourceId": "fixture-patch-7",
+                        "responseId": "patch-7-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "patch-7-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]revenue[^A-Za-z0-9].*')",
+                        "warningOnly": false,
+                        "label": "patch-7-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "09-refuse-8",
+            "name": "ExplanationOfBenefit.addItem.detail.subDetail.reviewOutcome (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "ExplanationOfBenefit",
+                        "targetId": "explanationofbenefit-accepted-1-response",
+                        "sourceId": "fixture-patch-8",
+                        "responseId": "patch-8-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "patch-8-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]reviewOutcome[^A-Za-z0-9].*')",
+                        "warningOnly": false,
+                        "label": "patch-8-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "10-refuse-9",
+            "name": "ExplanationOfBenefit.addItem.detail.subDetail.tax (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "ExplanationOfBenefit",
+                        "targetId": "explanationofbenefit-accepted-1-response",
+                        "sourceId": "fixture-patch-9",
+                        "responseId": "patch-9-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "patch-9-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]tax[^A-Za-z0-9].*')",
+                        "warningOnly": false,
+                        "label": "patch-9-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "11-refuse-10",
+            "name": "ExplanationOfBenefit.addItem.detail.subDetail.traceNumber (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "ExplanationOfBenefit",
+                        "targetId": "explanationofbenefit-accepted-1-response",
+                        "sourceId": "fixture-patch-10",
+                        "responseId": "patch-10-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "patch-10-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]traceNumber[^A-Za-z0-9].*')",
+                        "warningOnly": false,
+                        "label": "patch-10-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "12-refuse-11",
+            "name": "ExplanationOfBenefit.addItem.detail.tax (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "ExplanationOfBenefit",
+                        "targetId": "explanationofbenefit-accepted-1-response",
+                        "sourceId": "fixture-patch-11",
+                        "responseId": "patch-11-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "patch-11-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]tax[^A-Za-z0-9].*')",
+                        "warningOnly": false,
+                        "label": "patch-11-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "13-refuse-12",
+            "name": "ExplanationOfBenefit.addItem.detail.traceNumber (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "ExplanationOfBenefit",
+                        "targetId": "explanationofbenefit-accepted-1-response",
+                        "sourceId": "fixture-patch-12",
+                        "responseId": "patch-12-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "patch-12-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]traceNumber[^A-Za-z0-9].*')",
+                        "warningOnly": false,
+                        "label": "patch-12-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "14-refuse-13",
+            "name": "ExplanationOfBenefit.addItem.patientPaid (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "ExplanationOfBenefit",
+                        "targetId": "explanationofbenefit-accepted-1-response",
+                        "sourceId": "fixture-patch-13",
+                        "responseId": "patch-13-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "patch-13-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]patientPaid[^A-Za-z0-9].*')",
+                        "warningOnly": false,
+                        "label": "patch-13-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "15-refuse-14",
+            "name": "ExplanationOfBenefit.addItem.productOrServiceEnd (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "ExplanationOfBenefit",
+                        "targetId": "explanationofbenefit-accepted-1-response",
+                        "sourceId": "fixture-patch-14",
+                        "responseId": "patch-14-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "patch-14-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]productOrServiceEnd[^A-Za-z0-9].*')",
+                        "warningOnly": false,
+                        "label": "patch-14-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "16-refuse-15",
+            "name": "ExplanationOfBenefit.addItem.request (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "ExplanationOfBenefit",
+                        "targetId": "explanationofbenefit-accepted-1-response",
+                        "sourceId": "fixture-patch-15",
+                        "responseId": "patch-15-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "patch-15-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]request[^A-Za-z0-9].*')",
+                        "warningOnly": false,
+                        "label": "patch-15-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "17-refuse-16",
+            "name": "ExplanationOfBenefit.addItem.revenue (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "ExplanationOfBenefit",
+                        "targetId": "explanationofbenefit-accepted-1-response",
+                        "sourceId": "fixture-patch-16",
+                        "responseId": "patch-16-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "patch-16-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]revenue[^A-Za-z0-9].*')",
+                        "warningOnly": false,
+                        "label": "patch-16-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "18-refuse-17",
+            "name": "ExplanationOfBenefit.addItem.reviewOutcome (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "ExplanationOfBenefit",
+                        "targetId": "explanationofbenefit-accepted-1-response",
+                        "sourceId": "fixture-patch-17",
+                        "responseId": "patch-17-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "patch-17-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]reviewOutcome[^A-Za-z0-9].*')",
+                        "warningOnly": false,
+                        "label": "patch-17-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "19-refuse-18",
+            "name": "ExplanationOfBenefit.addItem.tax (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "ExplanationOfBenefit",
+                        "targetId": "explanationofbenefit-accepted-1-response",
+                        "sourceId": "fixture-patch-18",
+                        "responseId": "patch-18-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "patch-18-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]tax[^A-Za-z0-9].*')",
+                        "warningOnly": false,
+                        "label": "patch-18-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "20-refuse-19",
+            "name": "ExplanationOfBenefit.addItem.traceNumber (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "ExplanationOfBenefit",
+                        "targetId": "explanationofbenefit-accepted-1-response",
+                        "sourceId": "fixture-patch-19",
+                        "responseId": "patch-19-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "patch-19-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]traceNumber[^A-Za-z0-9].*')",
+                        "warningOnly": false,
+                        "label": "patch-19-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "21-refuse-20",
+            "name": "ExplanationOfBenefit.careTeam.specialty (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "ExplanationOfBenefit",
+                        "targetId": "explanationofbenefit-accepted-1-response",
+                        "sourceId": "fixture-patch-20",
+                        "responseId": "patch-20-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "patch-20-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]specialty[^A-Za-z0-9].*')",
+                        "warningOnly": false,
+                        "label": "patch-20-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "22-refuse-21",
+            "name": "ExplanationOfBenefit.decision (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "ExplanationOfBenefit",
+                        "targetId": "explanationofbenefit-accepted-1-response",
+                        "sourceId": "fixture-patch-21",
+                        "responseId": "patch-21-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "patch-21-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]decision[^A-Za-z0-9].*')",
+                        "warningOnly": false,
+                        "label": "patch-21-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "23-refuse-22",
+            "name": "ExplanationOfBenefit.diagnosisRelatedGroup (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "ExplanationOfBenefit",
+                        "targetId": "explanationofbenefit-accepted-1-response",
+                        "sourceId": "fixture-patch-22",
+                        "responseId": "patch-22-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "patch-22-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]diagnosisRelatedGroup[^A-Za-z0-9].*')",
+                        "warningOnly": false,
+                        "label": "patch-22-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "24-refuse-23",
+            "name": "ExplanationOfBenefit.encounter (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "ExplanationOfBenefit",
+                        "targetId": "explanationofbenefit-accepted-1-response",
+                        "sourceId": "fixture-patch-23",
+                        "responseId": "patch-23-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "patch-23-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]encounter[^A-Za-z0-9].*')",
+                        "warningOnly": false,
+                        "label": "patch-23-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "25-refuse-24",
+            "name": "ExplanationOfBenefit.event (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "ExplanationOfBenefit",
+                        "targetId": "explanationofbenefit-accepted-1-response",
+                        "sourceId": "fixture-patch-24",
+                        "responseId": "patch-24-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "patch-24-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]event[^A-Za-z0-9].*')",
+                        "warningOnly": false,
+                        "label": "patch-24-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "26-refuse-25",
+            "name": "ExplanationOfBenefit.item.adjudication.quantity (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "ExplanationOfBenefit",
+                        "targetId": "explanationofbenefit-accepted-1-response",
+                        "sourceId": "fixture-patch-25",
+                        "responseId": "patch-25-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "patch-25-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]quantity[^A-Za-z0-9].*')",
+                        "warningOnly": false,
+                        "label": "patch-25-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "27-refuse-26",
+            "name": "ExplanationOfBenefit.item.detail.patientPaid (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "ExplanationOfBenefit",
+                        "targetId": "explanationofbenefit-accepted-1-response",
+                        "sourceId": "fixture-patch-26",
+                        "responseId": "patch-26-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "patch-26-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]patientPaid[^A-Za-z0-9].*')",
+                        "warningOnly": false,
+                        "label": "patch-26-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "28-refuse-27",
+            "name": "ExplanationOfBenefit.item.detail.productOrServiceEnd (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "ExplanationOfBenefit",
+                        "targetId": "explanationofbenefit-accepted-1-response",
+                        "sourceId": "fixture-patch-27",
+                        "responseId": "patch-27-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "patch-27-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]productOrServiceEnd[^A-Za-z0-9].*')",
+                        "warningOnly": false,
+                        "label": "patch-27-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "29-refuse-28",
+            "name": "ExplanationOfBenefit.item.detail.reviewOutcome (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "ExplanationOfBenefit",
+                        "targetId": "explanationofbenefit-accepted-1-response",
+                        "sourceId": "fixture-patch-28",
+                        "responseId": "patch-28-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "patch-28-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]reviewOutcome[^A-Za-z0-9].*')",
+                        "warningOnly": false,
+                        "label": "patch-28-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "30-refuse-29",
+            "name": "ExplanationOfBenefit.item.detail.subDetail.patientPaid (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "ExplanationOfBenefit",
+                        "targetId": "explanationofbenefit-accepted-1-response",
+                        "sourceId": "fixture-patch-29",
+                        "responseId": "patch-29-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "patch-29-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]patientPaid[^A-Za-z0-9].*')",
+                        "warningOnly": false,
+                        "label": "patch-29-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "31-refuse-30",
+            "name": "ExplanationOfBenefit.item.detail.subDetail.productOrServiceEnd (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "ExplanationOfBenefit",
+                        "targetId": "explanationofbenefit-accepted-1-response",
+                        "sourceId": "fixture-patch-30",
+                        "responseId": "patch-30-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "patch-30-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]productOrServiceEnd[^A-Za-z0-9].*')",
+                        "warningOnly": false,
+                        "label": "patch-30-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "32-refuse-31",
+            "name": "ExplanationOfBenefit.item.detail.subDetail.reviewOutcome (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "ExplanationOfBenefit",
+                        "targetId": "explanationofbenefit-accepted-1-response",
+                        "sourceId": "fixture-patch-31",
+                        "responseId": "patch-31-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "patch-31-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]reviewOutcome[^A-Za-z0-9].*')",
+                        "warningOnly": false,
+                        "label": "patch-31-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "33-refuse-32",
+            "name": "ExplanationOfBenefit.item.detail.subDetail.tax (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "ExplanationOfBenefit",
+                        "targetId": "explanationofbenefit-accepted-1-response",
+                        "sourceId": "fixture-patch-32",
+                        "responseId": "patch-32-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "patch-32-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]tax[^A-Za-z0-9].*')",
+                        "warningOnly": false,
+                        "label": "patch-32-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "34-refuse-33",
+            "name": "ExplanationOfBenefit.item.detail.subDetail.traceNumber (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "ExplanationOfBenefit",
+                        "targetId": "explanationofbenefit-accepted-1-response",
+                        "sourceId": "fixture-patch-33",
+                        "responseId": "patch-33-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "patch-33-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]traceNumber[^A-Za-z0-9].*')",
+                        "warningOnly": false,
+                        "label": "patch-33-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "35-refuse-34",
+            "name": "ExplanationOfBenefit.item.detail.tax (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "ExplanationOfBenefit",
+                        "targetId": "explanationofbenefit-accepted-1-response",
+                        "sourceId": "fixture-patch-34",
+                        "responseId": "patch-34-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "patch-34-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]tax[^A-Za-z0-9].*')",
+                        "warningOnly": false,
+                        "label": "patch-34-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "36-refuse-35",
+            "name": "ExplanationOfBenefit.item.detail.traceNumber (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "ExplanationOfBenefit",
+                        "targetId": "explanationofbenefit-accepted-1-response",
+                        "sourceId": "fixture-patch-35",
+                        "responseId": "patch-35-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "patch-35-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]traceNumber[^A-Za-z0-9].*')",
+                        "warningOnly": false,
+                        "label": "patch-35-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "37-refuse-36",
+            "name": "ExplanationOfBenefit.item.patientPaid (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "ExplanationOfBenefit",
+                        "targetId": "explanationofbenefit-accepted-1-response",
+                        "sourceId": "fixture-patch-36",
+                        "responseId": "patch-36-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "patch-36-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]patientPaid[^A-Za-z0-9].*')",
+                        "warningOnly": false,
+                        "label": "patch-36-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "38-refuse-37",
+            "name": "ExplanationOfBenefit.item.productOrServiceEnd (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "ExplanationOfBenefit",
+                        "targetId": "explanationofbenefit-accepted-1-response",
+                        "sourceId": "fixture-patch-37",
+                        "responseId": "patch-37-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "patch-37-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]productOrServiceEnd[^A-Za-z0-9].*')",
+                        "warningOnly": false,
+                        "label": "patch-37-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "39-refuse-38",
+            "name": "ExplanationOfBenefit.item.request (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "ExplanationOfBenefit",
+                        "targetId": "explanationofbenefit-accepted-1-response",
+                        "sourceId": "fixture-patch-38",
+                        "responseId": "patch-38-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "patch-38-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]request[^A-Za-z0-9].*')",
+                        "warningOnly": false,
+                        "label": "patch-38-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "40-refuse-39",
+            "name": "ExplanationOfBenefit.item.reviewOutcome (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "ExplanationOfBenefit",
+                        "targetId": "explanationofbenefit-accepted-1-response",
+                        "sourceId": "fixture-patch-39",
+                        "responseId": "patch-39-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "patch-39-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]reviewOutcome[^A-Za-z0-9].*')",
+                        "warningOnly": false,
+                        "label": "patch-39-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "41-refuse-40",
+            "name": "ExplanationOfBenefit.item.tax (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "ExplanationOfBenefit",
+                        "targetId": "explanationofbenefit-accepted-1-response",
+                        "sourceId": "fixture-patch-40",
+                        "responseId": "patch-40-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "patch-40-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]tax[^A-Za-z0-9].*')",
+                        "warningOnly": false,
+                        "label": "patch-40-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "42-refuse-41",
+            "name": "ExplanationOfBenefit.item.traceNumber (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "ExplanationOfBenefit",
+                        "targetId": "explanationofbenefit-accepted-1-response",
+                        "sourceId": "fixture-patch-41",
+                        "responseId": "patch-41-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "patch-41-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]traceNumber[^A-Za-z0-9].*')",
+                        "warningOnly": false,
+                        "label": "patch-41-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "43-refuse-42",
+            "name": "ExplanationOfBenefit.patientPaid (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "ExplanationOfBenefit",
+                        "targetId": "explanationofbenefit-accepted-1-response",
+                        "sourceId": "fixture-patch-42",
+                        "responseId": "patch-42-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "patch-42-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]patientPaid[^A-Za-z0-9].*')",
+                        "warningOnly": false,
+                        "label": "patch-42-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "44-refuse-43",
+            "name": "ExplanationOfBenefit.supportingInfo.valueIdentifier (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "ExplanationOfBenefit",
+                        "targetId": "explanationofbenefit-accepted-1-response",
+                        "sourceId": "fixture-patch-43",
+                        "responseId": "patch-43-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "patch-43-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]valueIdentifier[^A-Za-z0-9].*')",
+                        "warningOnly": false,
+                        "label": "patch-43-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "45-refuse-44",
+            "name": "ExplanationOfBenefit.traceNumber (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "ExplanationOfBenefit",
+                        "targetId": "explanationofbenefit-accepted-1-response",
+                        "sourceId": "fixture-patch-44",
+                        "responseId": "patch-44-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "patch-44-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]traceNumber[^A-Za-z0-9].*')",
+                        "warningOnly": false,
+                        "label": "patch-44-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "46-unchanged-explanationofbenefit",
+            "name": "The ExplanationOfBenefit is as it was created",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "read"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "read"
+                                    }
+                                ]
+                            }
+                        ],
+                        "targetId": "explanationofbenefit-accepted-1-response",
+                        "responseId": "explanationofbenefit-accepted-1-response-read"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "ExplanationOfBenefit.meta.versionId",
+                        "warningOnly": false,
+                        "label": "explanationofbenefit-accepted-1-response-unchanged",
+                        "operator": "equals",
+                        "compareToSourceId": "explanationofbenefit-accepted-1-response",
+                        "compareToSourceExpression": "ExplanationOfBenefit.meta.versionId"
+                    }
+                }
+            ]
+        }
+    ],
+    "teardown": {
+        "action": [
+            {
+                "operation": {
+                    "type": {
+                        "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                        "code": "deleteCondMultiple"
+                    },
+                    "resource": "ExplanationOfBenefit",
+                    "params": "_tag=cross-release-r4-explanationofbenefit-test",
+                    "description": "Delete ExplanationOfBenefit resources created in test.",
+                    "encodeRequestUrl": false
+                }
+            }
+        ]
+    }
+}

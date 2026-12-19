@@ -1,0 +1,186 @@
+{
+    "id": "cross-release-r4-bundle",
+    "url": "https://haste.health/fhir/TestScript/cross-release-r4-bundle",
+    "title": "R4 refuses R5's Bundle elements",
+    "name": "R4 refuses R5's Bundle elements",
+    "status": "active",
+    "description": "Every element only R5's Bundle has is refused by a R4 project: each is added by a JSON Patch to a Bundle the project accepted, and the patch is refused.",
+    "resourceType": "TestScript",
+    "contained": [
+        {
+            "type": "document",
+            "id": "bundle-accepted-1",
+            "resourceType": "Bundle",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "cross-release-r4-bundle-test"
+                    }
+                ]
+            }
+        },
+        {
+            "id": "patch-1",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2lzc3VlcyIsICJ2YWx1ZSI6IHsiaWQiOiAiZXhhbXBsZSJ9fV0="
+        }
+    ],
+    "fixture": [
+        {
+            "id": "fixture-bundle-accepted-1",
+            "resource": {
+                "reference": "#bundle-accepted-1"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-1",
+            "resource": {
+                "reference": "#patch-1"
+            },
+            "autocreate": false,
+            "autodelete": false
+        }
+    ],
+    "test": [
+        {
+            "id": "01-create-bundle",
+            "name": "A R4 Bundle is accepted",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "create"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "create"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "Bundle",
+                        "sourceId": "fixture-bundle-accepted-1",
+                        "responseId": "bundle-accepted-1-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "resource": "Bundle",
+                        "direction": "response",
+                        "warningOnly": false,
+                        "label": "bundle-accepted-1-created"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "02-refuse-1",
+            "name": "Bundle.issues (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "Bundle",
+                        "targetId": "bundle-accepted-1-response",
+                        "sourceId": "fixture-patch-1",
+                        "responseId": "patch-1-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "patch-1-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]issues[^A-Za-z0-9].*')",
+                        "warningOnly": false,
+                        "label": "patch-1-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "03-unchanged-bundle",
+            "name": "The Bundle is as it was created",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "read"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "read"
+                                    }
+                                ]
+                            }
+                        ],
+                        "targetId": "bundle-accepted-1-response",
+                        "responseId": "bundle-accepted-1-response-read"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "Bundle.meta.versionId",
+                        "warningOnly": false,
+                        "label": "bundle-accepted-1-response-unchanged",
+                        "operator": "equals",
+                        "compareToSourceId": "bundle-accepted-1-response",
+                        "compareToSourceExpression": "Bundle.meta.versionId"
+                    }
+                }
+            ]
+        }
+    ],
+    "teardown": {
+        "action": [
+            {
+                "operation": {
+                    "type": {
+                        "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                        "code": "deleteCondMultiple"
+                    },
+                    "resource": "Bundle",
+                    "params": "_tag=cross-release-r4-bundle-test",
+                    "description": "Delete Bundle resources created in test.",
+                    "encodeRequestUrl": false
+                }
+            }
+        ]
+    }
+}

@@ -6,6 +6,9 @@ name: <Test> E2E
 #   test_e2e_base.yml              base, Postgres-only and R4 backport TestScripts
 #   test_e2e_access_control.yml    access control TestScripts
 #   test_e2e_core_testscripts.yml  CRUD + search coverage for every R4 resource type
+#   test_e2e_r5.yml                the same for every R5 resource type, on an R5 project, and
+#                                  that an R4 and an R5 project refuse each other's resources
+#                                  (its binary is `build-r5`'s, built with the `r5` feature)
 #   test_e2e_us_core.yml           US Core 9.0.0 TestScripts: IG examples and versioned profile conformance
 #   test_e2e_us_core_7.yml         US Core 7.0.0 TestScripts, the version ONC (g)(10) certifies against
 #   test_e2e_hl7v2.yml             HL7v2 ingest over MLLP
@@ -69,6 +72,42 @@ jobs:
           path: haste-health.tar.gz
           retention-days: 1
 
+  # The binary with FHIR R5 compiled in, for the suites that run on an R5
+  # project. The released binary has no `r5` feature, so the suites above keep
+  # the one `build` makes.
+  build-r5:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      SQLX_OFFLINE: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions-rust-lang/setup-rust-toolchain@ecabd13d1c56bd1345c230e542e9144811ad706f # v2.0.0
+        with:
+          toolchain: stable
+
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
+        with:
+          workspaces: "./backend -> target"
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      - name: Restore the V8 library the cache leaves out
+        run: bash .github/scripts/rusty_v8_cache.sh backend/target/debug
+
+      - name: Build
+        run: cargo build --locked --bin haste-health --features r5
+        working-directory: ./backend
+
+      # A tarball keeps the executable bit.
+      - name: Package binary
+        run: tar -czf haste-health.tar.gz -C backend/target/debug haste-health
+
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: haste-health-binary-r5
+          path: haste-health.tar.gz
+          retention-days: 1
+
   base:
     needs: build
     uses: ./.github/workflows/test_e2e_base.yml
@@ -80,6 +119,10 @@ jobs:
   core-testscripts:
     needs: build
     uses: ./.github/workflows/test_e2e_core_testscripts.yml
+
+  r5:
+    needs: build-r5
+    uses: ./.github/workflows/test_e2e_r5.yml
 
   us-core:
     needs: build

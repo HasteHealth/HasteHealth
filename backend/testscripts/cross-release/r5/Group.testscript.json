@@ -1,0 +1,191 @@
+{
+    "id": "cross-release-r5-group",
+    "url": "https://haste.health/fhir/TestScript/cross-release-r5-group",
+    "title": "R5 refuses R4's Group elements",
+    "name": "R5 refuses R4's Group elements",
+    "status": "active",
+    "description": "Every element only R4's Group has is refused by a R5 project: each is added by a JSON Patch to a Group the project accepted, and the patch is refused.",
+    "resourceType": "TestScript",
+    "contained": [
+        {
+            "type": "person",
+            "membership": "definitional",
+            "id": "group-accepted-1",
+            "resourceType": "Group",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "cross-release-r5-group-test"
+                    }
+                ]
+            }
+        },
+        {
+            "id": "patch-1",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2FjdHVhbCIsICJ2YWx1ZSI6IHRydWV9XQ=="
+        }
+    ],
+    "fixture": [
+        {
+            "id": "fixture-group-accepted-1",
+            "resource": {
+                "reference": "#group-accepted-1"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-1",
+            "resource": {
+                "reference": "#patch-1"
+            },
+            "autocreate": false,
+            "autodelete": false
+        }
+    ],
+    "test": [
+        {
+            "id": "01-create-group",
+            "name": "A R5 Group is accepted",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "create"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "create"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "Group",
+                        "sourceId": "fixture-group-accepted-1",
+                        "responseId": "group-accepted-1-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "resource": "Group",
+                        "direction": "response",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "group-accepted-1-created"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "02-refuse-1",
+            "name": "Group.actual (R4 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "Group",
+                        "targetId": "group-accepted-1-response",
+                        "sourceId": "fixture-patch-1",
+                        "responseId": "patch-1-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "patch-1-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]actual[^A-Za-z0-9].*')",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "patch-1-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "03-unchanged-group",
+            "name": "The Group is as it was created",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "read"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "read"
+                                    }
+                                ]
+                            }
+                        ],
+                        "targetId": "group-accepted-1-response",
+                        "responseId": "group-accepted-1-response-read"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "Group.meta.versionId",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "group-accepted-1-response-unchanged",
+                        "operator": "equals",
+                        "compareToSourceId": "group-accepted-1-response",
+                        "compareToSourceExpression": "Group.meta.versionId"
+                    }
+                }
+            ]
+        }
+    ],
+    "teardown": {
+        "action": [
+            {
+                "operation": {
+                    "type": {
+                        "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                        "code": "deleteCondMultiple"
+                    },
+                    "resource": "Group",
+                    "params": "_tag=cross-release-r5-group-test",
+                    "description": "Delete Group resources created in test.",
+                    "encodeRequestUrl": false
+                }
+            }
+        ]
+    }
+}

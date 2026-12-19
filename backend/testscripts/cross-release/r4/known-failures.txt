@@ -1,0 +1,5 @@
+# Cross-release TestScripts that fail against a Haste Health R4 project today, by cause.
+# What the project accepts and should refuse is tested under known-failures/, so every other
+# script passes. CI runs these with `--allow-failure`: their TestReports stay `fail`, marked as
+# expected, and they don't fail the job. One TestScript id per line; the run warns when a listed
+# one passes. `#` starts a comment.
