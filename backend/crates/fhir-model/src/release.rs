@@ -233,6 +233,16 @@ impl FHIRRelease {
         }
     }
 
+    /// Whether this build has the release's model. R5's is compiled only with
+    /// the `r5` feature.
+    #[must_use]
+    pub const fn has_model(self) -> bool {
+        match self {
+            FHIRRelease::R4 => true,
+            FHIRRelease::R5 => cfg!(feature = "r5"),
+        }
+    }
+
     /// Reads `json` as this release's resource of `resource_type`.
     ///
     /// The type comes from outside the JSON: the URL of a create or an

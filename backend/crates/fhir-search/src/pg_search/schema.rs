@@ -361,12 +361,13 @@ fn code_to_column_base(code: &str) -> String {
         .collect()
 }
 
-/// Column names for a singular parameter of `param_type`. Derived from the
-/// same mapping as the shared tables, so both shapes always agree.
-fn columns_for_type(base: &str, param_type: &BoundCode<SearchParamType>) -> Option<ParamColumns> {
+/// The columns of a singular parameter whose values are `table`'s, named
+/// `<base><suffix>`. Derived from the same mapping as the shared tables, so
+/// both shapes always agree.
+fn columns_for(base: &str, table: SharedTable) -> ParamColumns {
     let part = |suffix: &str| format!("{base}{suffix}");
 
-    Some(match shared_table_for(param_type)? {
+    match table {
         SharedTable::String => ParamColumns::String {
             value: base.to_string(),
         },
@@ -395,7 +396,7 @@ fn columns_for_type(base: &str, param_type: &BoundCode<SearchParamType>) -> Opti
             system: part("_system"),
             code: part("_code"),
         },
-    })
+    }
 }
 
 /// Column definitions for a parameter. Of a pair, only the half queries filter
@@ -445,10 +446,10 @@ fn column_defs(columns: &ParamColumns) -> Vec<ColumnDef> {
     }
 }
 
-/// The `(code, url, columns)` a system-level parameter with an expression and
-/// a column-mappable type would use. Cardinality is checked per base by the
-/// caller.
-fn singular_columns(parameter: &ResolvedParameter) -> Option<(&str, &str, ParamColumns)> {
+/// The `(code, url, column base, table)` of a system-level parameter with an
+/// expression and a column-mappable type: its columns are named for the base
+/// and hold `table`'s values. Cardinality is checked per base by the caller.
+fn singular_columns(parameter: &ResolvedParameter) -> Option<(&str, &str, String, SharedTable)> {
     if !matches!(parameter.level, ParameterLevel::System) {
         return None;
     }
@@ -460,33 +461,39 @@ fn singular_columns(parameter: &ResolvedParameter) -> Option<(&str, &str, ParamC
         .as_ref()
         .and_then(|e| e.value.as_deref())?;
     let url = search_parameter.url.value.as_deref()?;
-    let columns = columns_for_type(&code_to_column_base(code), &search_parameter.type_)?;
+    let table = shared_table_for(&search_parameter.type_)?;
 
-    Some((code, url, columns))
+    Some((code, url, code_to_column_base(code), table))
 }
 
-/// Lays out one table. On a column name clash (with a fixed column or an
-/// earlier parameter) the later parameter falls back to the shared tables.
+/// Lays out one table from its `(code, column base, table)` entries. A
+/// parameter whose columns would take a name already taken (a fixed column's,
+/// or an earlier parameter's) has its base numbered until they are free: R5's
+/// `ConceptMap` `target-scope` and `target-scope-uri` both name
+/// `target_scope_uri`, so the later one's is `target_scope_uri_2`.
 fn build_table_schema(
     table_name: String,
     resource_type: String,
-    entries: &[(String, ParamColumns)],
+    entries: &[(String, String, SharedTable)],
 ) -> ResourceTypeSchema {
-    let reserved: HashSet<&str> = RESERVED_COLUMNS.into_iter().collect();
+    let reserved: HashSet<String> = RESERVED_COLUMNS.into_iter().map(str::to_string).collect();
 
     let (_, parameters) = entries.iter().fold(
         (reserved, Vec::with_capacity(entries.len())),
-        |(mut claimed, mut accepted), (code, columns)| {
-            let names = column_names(columns);
-            if names.iter().any(|name| claimed.contains(name)) {
-                tracing::warn!(
-                    "PG search: '{code}' on '{table_name}' collides with an existing column; \
-                     it resolves through the shared tables instead.",
-                );
-            } else {
-                claimed.extend(names);
-                accepted.push((code, columns));
-            }
+        |(mut claimed, mut accepted), (code, base, table)| {
+            let free = |columns: &ParamColumns| {
+                column_names(columns)
+                    .iter()
+                    .all(|name| !claimed.contains(*name))
+            };
+            // A name taken rules out one numbering at most, so one of these
+            // is free.
+            let columns = std::iter::once(columns_for(base, *table))
+                .chain((2..=claimed.len() + 1).map(|n| columns_for(&format!("{base}_{n}"), *table)))
+                .find(free)
+                .expect("one numbering is free");
+            claimed.extend(column_names(&columns).into_iter().map(str::to_string));
+            accepted.push((code.clone(), columns));
             (claimed, accepted)
         },
     );
@@ -500,10 +507,7 @@ fn build_table_schema(
     ResourceTypeSchema {
         table_name,
         resource_type,
-        parameters: parameters
-            .into_iter()
-            .map(|(code, columns)| (code.clone(), columns.clone()))
-            .collect(),
+        parameters: parameters.into_iter().collect(),
         columns,
     }
 }
@@ -512,37 +516,50 @@ fn build_table_schema(
 /// the anchor's columns for the resource-level ones.
 #[must_use]
 pub fn generate_schemas(release: FHIRRelease, parameters: &[ResolvedParameter]) -> SchemaRegistry {
-    // (base, code, columns) for every base where the parameter is singular.
-    // Checked per base: a parameter can repeat on one type but not another.
-    let placements = parameters
+    // In URL order, not the caller's (a map's): the first parameter to claim a
+    // code or a column keeps it, so the tables must not depend on that order.
+    let mut singular: Vec<_> = parameters
         .iter()
         .filter_map(|parameter| Some((parameter, singular_columns(parameter)?)))
-        .flat_map(|(parameter, (code, url, columns))| {
-            parameter
-                .search_parameter
-                .base
-                .iter()
-                .copied()
-                .filter(move |base| search_parameter_cardinality::is_single_valued(url, base))
-                // `_id` is the anchor's own key, added below.
-                .filter(move |base| !(code == RESOURCE_ID_CODE && UNIVERSAL_BASES.contains(base)))
-                .map(move |base| (base, code, columns.clone()))
-        });
+        .collect();
+    singular.sort_by_key(|(_, (_, url, _, _))| *url);
+
+    // (base, code, column base, table) for every base where the parameter is
+    // singular. Checked per base: a parameter can repeat on one type but not
+    // another.
+    let placements =
+        singular
+            .into_iter()
+            .flat_map(|(parameter, (code, url, column_base, table))| {
+                parameter
+                    .search_parameter
+                    .base
+                    .iter()
+                    .copied()
+                    .filter(move |base| {
+                        search_parameter_cardinality::is_single_valued(release, url, base)
+                    })
+                    // `_id` is the anchor's own key, added below.
+                    .filter(move |base| {
+                        !(code == RESOURCE_ID_CODE && UNIVERSAL_BASES.contains(base))
+                    })
+                    .map(move |base| (base, code, column_base.clone(), table))
+            });
 
     // First occurrence of each code per table wins.
     let (universal, per_type) = placements.fold(
         (
-            Vec::<(String, ParamColumns)>::new(),
-            HashMap::<String, Vec<(String, ParamColumns)>>::new(),
+            Vec::<(String, String, SharedTable)>::new(),
+            HashMap::<String, Vec<(String, String, SharedTable)>>::new(),
         ),
-        |(mut universal, mut per_type), (base, code, columns)| {
+        |(mut universal, mut per_type), (base, code, column_base, table)| {
             let entries = if UNIVERSAL_BASES.contains(&base) {
                 &mut universal
             } else {
                 per_type.entry(base.to_string()).or_default()
             };
-            if !entries.iter().any(|(existing, _)| existing == code) {
-                entries.push((code.to_string(), columns));
+            if !entries.iter().any(|(existing, _, _)| existing == code) {
+                entries.push((code.to_string(), column_base, table));
             }
             (universal, per_type)
         },
@@ -599,6 +616,77 @@ mod tests {
 
     fn column<'a>(schema: &'a ResourceTypeSchema, name: &str) -> Option<&'a ColumnDef> {
         schema.columns.iter().find(|c| c.name == name)
+    }
+
+    #[test]
+    fn a_column_name_taken_is_numbered() {
+        let entry = |code: &str, base: &str, table| (code.to_string(), base.to_string(), table);
+        let schema = build_table_schema(
+            "r4_test_idx".to_string(),
+            "Test".to_string(),
+            &[
+                entry("scope", "scope", SharedTable::Reference),
+                entry("scope-uri", "scope_uri", SharedTable::Uri),
+                entry("scope-uri-2", "scope_uri_2", SharedTable::Uri),
+                entry("tenant", "tenant", SharedTable::String),
+            ],
+        );
+        let value = |code: &str| match &schema.parameters[code] {
+            ParamColumns::Uri { value } | ParamColumns::String { value } => value.as_str(),
+            other => panic!("{other:?}"),
+        };
+
+        // `scope_uri` is `scope`'s reference uri, and `tenant` a fixed column.
+        assert!(matches!(
+            &schema.parameters["scope"],
+            ParamColumns::Reference { target_uri, .. } if target_uri == "scope_uri"
+        ));
+        assert_eq!(value("scope-uri"), "scope_uri_2");
+        assert_eq!(value("scope-uri-2"), "scope_uri_2_2");
+        assert_eq!(value("tenant"), "tenant_2");
+    }
+
+    // R5's ConceptMap has `target-scope`, a reference (`target_scope_type`,
+    // `_id`, `_uri`), and `target-scope-uri`, a uri (`target_scope_uri`): both
+    // get columns, and which is numbered is the same in every process.
+    #[cfg(feature = "r5")]
+    #[test]
+    fn a_column_clash_is_settled_whatever_the_parameters_order() {
+        let mut parameters = crate::memory::system_parameters(FHIRRelease::R5).all_parameters();
+        let columns = |parameters: &[ResolvedParameter]| {
+            let registry = generate_schemas(FHIRRelease::R5, parameters);
+            let mut columns: Vec<(String, ParamColumns)> = schema(&registry, "ConceptMap")
+                .parameters
+                .clone()
+                .into_iter()
+                .collect();
+            columns.sort_by(|a, b| a.0.cmp(&b.0));
+            columns
+        };
+
+        let forward = columns(&parameters);
+        parameters.reverse();
+
+        assert_eq!(forward, columns(&parameters));
+        for scope in ["source_scope", "target_scope"] {
+            let code = scope.replace('_', "-");
+            let of = |code: &str| {
+                forward
+                    .iter()
+                    .find(|(c, _)| c == code)
+                    .map(|(_, columns)| columns)
+            };
+            assert!(matches!(
+                of(&code),
+                Some(ParamColumns::Reference { target_uri, .. }) if *target_uri == format!("{scope}_uri")
+            ));
+            assert_eq!(
+                of(&format!("{code}-uri")),
+                Some(&ParamColumns::Uri {
+                    value: format!("{scope}_uri_2")
+                })
+            );
+        }
     }
 
     #[test]

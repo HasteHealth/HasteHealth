@@ -7,6 +7,10 @@ edition = { workspace = true }
 license = { workspace = true }
 homepage = { workspace = true }
 
+[features]
+# R5's definitions and the cardinality of its search parameters.
+r5 = ["haste-artifacts/r5", "haste-fhir-model/r5"]
+
 [dependencies]
 haste-artifacts = { path = "../artifacts", version = "0.*" }
 haste-fhir-client = { path = "../fhir-client", version = "0.*" }

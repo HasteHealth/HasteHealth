@@ -67,15 +67,18 @@ const HEADER: &str = "\
 ";
 
 /// The statements creating the schema objects the database lacks: those of
-/// every FHIR version a project can be of, each in its own tables. What the
-/// versions have in common, the extensions, is created once.
+/// every FHIR version a project can be of whose release the build has a model
+/// of, each in its own tables. What the versions have in common, the
+/// extensions, is created once.
 async fn missing(pool: &Pool<Postgres>) -> Result<Vec<String>, OperationOutcomeError> {
     let existing = existing_objects(pool).await?;
     let mut listed = HashSet::new();
 
     Ok(SupportedFHIRVersions::ALL
         .iter()
-        .flat_map(|version| schema(super::schema_registry(version.release())))
+        .map(SupportedFHIRVersions::release)
+        .filter(|release| release.has_model())
+        .flat_map(|release| schema(super::schema_registry(release)))
         .filter(|(object, _)| !existing.contains(object))
         .filter_map(|(object, sql)| listed.insert(object).then_some(sql))
         .collect())

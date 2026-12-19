@@ -20142,7 +20142,7 @@ impl MessageBrokerType {
 pub struct SupportedFhirVersion;
 impl ValueSetDef for SupportedFhirVersion {
     const URL: &str = "https://haste.health/fhir/ValueSet/SupportedFHIRVersion";
-    const CODES: &[&str] = &["r4"];
+    const CODES: &[&str] = &["r4", "r5"];
 }
 impl SupportedFhirVersion {
     #[doc = "R4"]
@@ -20150,6 +20150,12 @@ impl SupportedFhirVersion {
     #[must_use]
     pub fn r4() -> BoundCode<Self> {
         BoundCode::from_index(0u16)
+    }
+    #[doc = "R5"]
+    #[inline]
+    #[must_use]
+    pub fn r5() -> BoundCode<Self> {
+        BoundCode::from_index(1u16)
     }
     #[inline]
     #[must_use]

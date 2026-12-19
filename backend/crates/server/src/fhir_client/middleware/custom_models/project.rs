@@ -30,19 +30,22 @@ pub(crate) fn fhir_version_code(
 ) -> BoundCode<SupportedFhirVersion> {
     match version {
         SupportedFHIRVersions::R4 => SupportedFhirVersion::r4(),
+        SupportedFHIRVersions::R5 => SupportedFhirVersion::r5(),
     }
 }
 
-/// The FHIR version a `Project` resource names, which the server must support.
+/// The FHIR version a `Project` resource names.
 fn fhir_version(project: &Project) -> Result<SupportedFHIRVersions, OperationOutcomeError> {
-    if project.fhirVersion == SupportedFhirVersion::r4() {
-        Ok(SupportedFHIRVersions::R4)
-    } else {
-        Err(OperationOutcomeError::fatal(
-            IssueType::invalid(),
-            format!("Invalid FHIR Version '{:?}'", project.fhirVersion),
-        ))
-    }
+    SupportedFHIRVersions::ALL
+        .iter()
+        .find(|version| fhir_version_code(version) == project.fhirVersion)
+        .cloned()
+        .ok_or_else(|| {
+            OperationOutcomeError::fatal(
+                IssueType::invalid(),
+                format!("Invalid FHIR Version '{:?}'", project.fhirVersion),
+            )
+        })
 }
 
 fn invalid_project() -> OperationOutcomeError {
@@ -79,6 +82,7 @@ impl<B: Backend> Middleware<B> for ProjectSync {
                         return Err(invalid_project());
                     };
                     let fhir_version = fhir_version(project)?;
+                    state.config.fhir.check_served(&fhir_version)?;
 
                     let name = project.name.clone();
                     let id = match project.id.clone() {
@@ -199,5 +203,22 @@ impl<B: Backend> Middleware<B> for ProjectSync {
                 )),
             }
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_version_is_read_back_from_its_code() {
+        for version in SupportedFHIRVersions::ALL {
+            let project = Project {
+                fhirVersion: fhir_version_code(version),
+                ..Default::default()
+            };
+            assert_eq!(fhir_version(&project).unwrap(), *version);
+        }
+        assert!(fhir_version(&Project::default()).is_err());
     }
 }

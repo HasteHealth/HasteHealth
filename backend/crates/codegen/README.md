@@ -38,7 +38,7 @@ output = "crates/fhir-generated-ops/src/r4.rs"
 [workspace.metadata.codegen.release.r4.search_param_cardinality]
 definitions = ["../artifacts/r4/hl7-core/definitions/hl7/profiles-resources.min.json"]
 parameters = ["../artifacts/r4/hl7-core/definitions/hl7/search-parameters.min.json"]
-output = "crates/fhir-search/src/search_parameter_cardinality.rs"
+output = "crates/fhir-search/src/search_parameter_cardinality/r4.rs"
 ```
 
 Paths are relative to the `Cargo.toml`. A directory is read recursively, files by name; a `Bundle` contributes its entries. Input order is output order. A generator with no table is skipped for that release, and adding a release is adding `release.<name>` tables. `--manifest <path>` reads another `Cargo.toml`.
@@ -137,7 +137,7 @@ let element_count = traversal(&structure_definitions[0], &mut |_element, child_c
 | `definitions`                     | The definition types the generators read, `Definitions::load` for files and directories of them, and `ResourceTypes`, the resource types a release defines.               |
 | `type_gen::rust_types`            | `generate(release, definitions, level)`: structs and enums for resources, data types and terminology, as `GeneratedTypes`.                                                 |
 | `type_gen::operation_definitions` | `generate_operation_definitions(release, operations, resource_types)`: typed `Input` and `Output` bindings for each `OperationDefinition`.                                 |
-| `search_param_cardinality`        | Resolves each `SearchParameter` expression against the snapshots to decide whether it can yield more than one value; `generate_lookup` emits the `is_single_valued` table. |
+| `search_param_cardinality`        | Resolves each `SearchParameter` expression against the snapshots to decide whether it can yield more than one value; `generate_lookup` emits a release's table, which fhir-search's `is_single_valued` reads. |
 | `traversal`                       | `traversal` and `ele_index_to_child_indices` for walking snapshot elements.                                                                                                |
 | `utilities`                       | FHIR to Rust name and type conversion and element extraction.                                                                                                              |
 

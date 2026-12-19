@@ -234,7 +234,7 @@ pub(crate) async fn resource_to_search_index(
         // exists where a second value is impossible.
         match param.level {
             ParameterLevel::System
-                if search_parameter_cardinality::is_single_valued(url, resource_type) =>
+                if search_parameter_cardinality::is_single_valued(release, url, resource_type) =>
             {
                 if let Some(code) = param.search_parameter.code.value.as_ref() {
                     index.system_entries.push((code.clone(), insertable));

@@ -71,6 +71,17 @@ pub async fn find_client_app<
         let fhir_version = project_fhir_version(state.repo.as_ref(), &tenant, &project)
             .await
             .map_err(not_retrieved)?;
+        // Nothing of a project the server does not serve is read, so it has
+        // no client either.
+        if state.config.fhir.check_served(&fhir_version).is_err() {
+            return Err(OIDCError::new(
+                OIDCErrorCode::InvalidRequest,
+                Some(format!(
+                    "Project '{project}' is FHIR {fhir_version}, which this server does not serve."
+                )),
+                None,
+            ));
+        }
         let client_app = state
             .fhir_client
             .read(

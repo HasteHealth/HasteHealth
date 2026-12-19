@@ -8,9 +8,9 @@ edition = { workspace = true }
 homepage = { workspace = true }
 
 [features]
-# R5's model and definitions. A project is not served as R5 until R5 is a
-# supported version (plan 5.2).
-r5 = ["haste-artifacts/r5", "haste-fhir-model/r5"]
+# R5's model, definitions and search tables. A project is served as R5 only
+# when the configuration's `[fhir] versions` lists r5.
+r5 = ["haste-artifacts/r5", "haste-fhir-model/r5", "haste-fhir-search/r5"]
 
 [dependencies]
 haste-access-control = { path = "../access-control", version = "0.*" }
