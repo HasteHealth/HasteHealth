@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797707561159,
+  "lastUpdate": 1797708849934,
   "repoUrl": "https://github.com/HasteHealth/HasteHealth",
   "entries": {
     "Coverage": [
@@ -4380,6 +4380,36 @@ window.BENCHMARK_DATA = {
             "value": 55.1,
             "unit": "%",
             "extra": "46531 of 84388 lines"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "ralph@haste.health",
+            "name": "RP",
+            "username": "confused-moniker"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "6902cc4c5270463e0bc95c2fa2a81f61db6758a7",
+          "message": "Frontend R5 type generation and deprecating R4B (#1742)",
+          "timestamp": "2026-12-19T13:22:22-06:00",
+          "tree_id": "15b41604f26734ddcbf4d69add704a18e6020190",
+          "url": "https://github.com/HasteHealth/HasteHealth/commit/6902cc4c5270463e0bc95c2fa2a81f61db6758a7"
+        },
+        "date": 1797708848800,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "Unit test line coverage",
+            "value": 55.1,
+            "unit": "%",
+            "extra": "46526 of 84388 lines"
           }
         ]
       }
