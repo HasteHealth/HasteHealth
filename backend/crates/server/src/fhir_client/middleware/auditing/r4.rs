@@ -1,6 +1,6 @@
 //! R4's AuditEvent.
 
-use super::{Audit, Outcome};
+use super::{ACTIVITY, Audit, OBSERVER, Outcome, coding, reference};
 use haste_fhir_model::{
     Resource,
     datetime::Instant,
@@ -11,17 +11,8 @@ use haste_fhir_model::{
         },
         terminology::AuditEventOutcome,
     },
-    types::{Coding, FHIRBoolean, FHIRInstant, FHIRString, FHIRUri, Reference},
+    types::{FHIRBoolean, FHIRInstant, FHIRString, Reference},
 };
-
-fn coding(system: &str, code: Option<String>, display: &str) -> Coding {
-    Coding {
-        system: Some(Box::new(FHIRUri::from(system.to_string()))),
-        code: code.map(|code| Box::new(code.into())),
-        display: Some(Box::new(FHIRString::from(display.to_string()))),
-        ..Default::default()
-    }
-}
 
 fn detail(name: &str, value: String) -> AuditEventEntityDetail {
     AuditEventEntityDetail {
@@ -29,13 +20,6 @@ fn detail(name: &str, value: String) -> AuditEventEntityDetail {
         value: AuditEventEntityDetailValueTypeChoice::String(Box::new(FHIRString::from(value))),
         ..Default::default()
     }
-}
-
-fn reference(reference: String) -> Box<Reference> {
-    Box::new(Reference {
-        reference: Some(Box::new(FHIRString::from(reference))),
-        ..Default::default()
-    })
 }
 
 /// The AuditEvent recording `audit`, which ended as `outcome`.
@@ -58,11 +42,7 @@ pub(super) fn audit_event(audit: Audit, outcome: Outcome) -> Resource {
         .collect();
 
     Resource::from(r4::Resource::AuditEvent(AuditEvent {
-        type_: Box::new(coding(
-            "http://dicom.nema.org/resources/ontology/DCM",
-            Some("110100".to_string()),
-            "Application Activity",
-        )),
+        type_: Box::new(coding(ACTIVITY.0, Some(ACTIVITY.1.to_string()), ACTIVITY.2)),
         subtype: Some(vec![coding(
             "http://hl7.org/fhir/restful-interaction",
             Some(audit.subtype.to_string()),
@@ -85,10 +65,8 @@ pub(super) fn audit_event(audit: Audit, outcome: Outcome) -> Resource {
         source: AuditEventSource {
             site: Some(Box::new(FHIRString::from(audit.site))),
             observer: Box::new(Reference {
-                reference: Some(Box::new(FHIRString::from(
-                    "Device/haste-server".to_string(),
-                ))),
-                display: Some(Box::new(FHIRString::from("haste-server".to_string()))),
+                reference: Some(Box::new(FHIRString::from(OBSERVER.0.to_string()))),
+                display: Some(Box::new(FHIRString::from(OBSERVER.1.to_string()))),
                 ..Default::default()
             }),
             ..Default::default()
