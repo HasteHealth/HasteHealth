@@ -75,6 +75,10 @@ impl<B: Backend> Operations<B> {
             Box::new(custom_operations::r4::patient_everything()),
             #[cfg(feature = "r5")]
             Box::new(custom_operations::r5::patient_everything()),
+            #[cfg(feature = "r5")]
+            Box::new(custom_operations::r5::valueset_expand_op()),
+            #[cfg(feature = "r5")]
+            Box::new(custom_operations::r5::valueset_validate_code_op()),
             Box::new(custom_operations::smart_launch_op()),
             Box::new(custom_operations::implementation_guide_install_op()),
             Box::new(custom_operations::implementation_guide_uninstall_op()),
