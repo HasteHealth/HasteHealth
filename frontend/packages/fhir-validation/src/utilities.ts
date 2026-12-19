@@ -1,6 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { Loc, ascend } from "@haste-health/fhir-pointer";
-import { resourceTypes } from "@haste-health/fhir-types/r4/sets";
 import {
   uri,
 } from "@haste-health/fhir-types/r4/types";
@@ -31,10 +30,6 @@ export function notNullable<T, Z extends T | undefined>(
  */
 export function isTypeChoice(element: ElementDefinition) {
   return element.id?.endsWith("[x]");
-}
-
-export function isResourceType(type: string) {
-  return resourceTypes.has(type);
 }
 
 export function fieldName(elementDefinition: ElementDefinition, type?: string) {

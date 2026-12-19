@@ -23,15 +23,19 @@ const patient = {
   deceasedBoolean: true,
 } as Patient;
 
-await evaluate("4 + 5", {}); // [9]
-await evaluate("$this.name.given", patient); // ["Eve"]
-await evaluate("$this.deceased", patient); // [true]
+// The FHIR version says how the context is read: R4's Patient here.
+const options = { fhirVersion: R4 };
+
+await evaluate("4 + 5", {}, options); // [9]
+await evaluate("$this.name.given", patient, options); // ["Eve"]
+await evaluate("$this.deceased", patient, options); // [true]
 
 // Variables, as an object or an async lookup function
 await evaluate(
   "%people.name.given",
   {},
   {
+    fhirVersion: R4,
     variables: { people: [patient] },
   },
 );
@@ -45,7 +49,7 @@ values[0].meta()?.type; // "HumanName"
 values[0].location(); // ["name", 0]
 ```
 
-`evaluate(expression, context, options)` returns the result collection as plain values; `evaluateWithMeta` returns `IMetaValue`s. Options are `fhirVersion` (`R4` by default), `type` (the FHIR type of the context, otherwise taken from `resourceType`) and `variables`. `@haste-health/fhirpath/analyze` evaluates an expression against a type instead of a value and reports the types it would produce, for checking an expression before any data exists.
+`evaluate(expression, context, options)` returns the result collection as plain values; `evaluateWithMeta` returns `IMetaValue`s. Options are `fhirVersion` (required: `R4` or `R5`), `type` (the FHIR type of the context, otherwise taken from `resourceType`) and `variables`. `@haste-health/fhirpath/analyze` evaluates an expression against a type instead of a value and reports the types it would produce, for checking an expression before any data exists.
 
 ## Supported
 

@@ -249,3 +249,20 @@ test("a value is read as its version's type", async () => {
   } as r5.Project);
   expect(project?.descend("fhirVersion")?.meta()?.type).toEqual("code");
 });
+
+test("a resource inside an untyped value keeps the value's version", async () => {
+  // ActorDefinition is a resource in R5 only.
+  const actor = { resourceType: "ActorDefinition", name: "reader" };
+  const held = (fhirVersion: typeof R4 | typeof R5) =>
+    metaValue({ fhirVersion }, { held: actor })?.descend("held");
+
+  expect(held(R5)?.meta()).toEqual({
+    fhirVersion: R5,
+    type: "ActorDefinition",
+    cardinality: "single",
+  });
+  expect(held(R5)?.descend("name")?.meta()?.type).toEqual("string");
+  // R4 has no such type, so there the value is read without one.
+  expect(held(R4)?.meta()).toBeUndefined();
+  expect(held(R4)?.descend("name")?.getValue()).toEqual("reader");
+});

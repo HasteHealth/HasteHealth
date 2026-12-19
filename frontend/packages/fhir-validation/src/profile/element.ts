@@ -151,12 +151,12 @@ export async function validateSingularProfileElement(
     );
   }
 
-  const patternIssues = await validatePattern(element, root, path);
+  const patternIssues = await validatePattern(ctx, element, root, path);
   if (patternIssues.length > 0) {
     return patternIssues;
   }
 
-  const fixedValueIssues = await validateFixedValue(element, root, path);
+  const fixedValueIssues = await validateFixedValue(ctx, element, root, path);
   if (fixedValueIssues.length > 0) {
     return fixedValueIssues;
   }
