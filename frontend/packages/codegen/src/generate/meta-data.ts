@@ -1,8 +1,4 @@
-import {
-  ElementDefinition,
-  ElementDefinitionType,
-  uri,
-} from "@haste-health/fhir-types/r4/types";
+import { uri } from "@haste-health/fhir-types/r4/types";
 import {
   Data,
   FHIR_VERSION,
@@ -11,6 +7,10 @@ import {
 
 import { traversalBottomUp } from "../sdTraversal.js";
 import { filterSDForTypes } from "../utilities.js";
+
+/** An ElementDefinition of any FHIR version. */
+type ElementDefinition = Data<FHIR_VERSION, "ElementDefinition">;
+type ElementDefinitionType = NonNullable<ElementDefinition["type"]>[number];
 
 interface Node {
   _type_:
@@ -154,9 +154,8 @@ function getAllTypeChoice(
     }, {});
 }
 
-function simpleElementDefinition(
-  element: Data<FHIR_VERSION, "ElementDefinition">
-): Data<FHIR_VERSION, "ElementDefinition"> {
+/** The part of an element that validation and FHIRPath read, as an element of its version. */
+function simpleElementDefinition(element: ElementDefinition): ElementDefinition {
   return {
     path: element.path,
     min: element.min,
@@ -180,7 +179,7 @@ function simpleElementDefinition(
           valueSet: element.binding.valueSet,
         }
       : undefined,
-  };
+  } as ElementDefinition;
 }
 
 function getElementCardinality(element: ElementDefinition): "array" | "single" {
@@ -289,9 +288,12 @@ function SDToMetaData<Version extends FHIR_VERSION>(
     ...new Array(Math.max(...Object.values(indices))),
   ];
 
-  traversalBottomUp<{ index: number; field: string }>(
+  traversalBottomUp(
     sd,
-    (element: ElementDefinition, children) => {
+    (
+      element: ElementDefinition,
+      children: { index: number; field: string }[]
+    ) => {
       const index = indices[element.path as ElementPath];
       if (element.contentReference) {
         const elementIndex =

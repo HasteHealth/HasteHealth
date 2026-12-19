@@ -18,17 +18,25 @@ import { fileURLToPath } from "node:url";
 import { loadArtifacts } from "@haste-health/artifacts";
 import { generateSets } from "@haste-health/codegen/generate/sets";
 import { generateTypes } from "@haste-health/codegen/generate/typescript-types";
-import { R4 } from "@haste-health/fhir-types/versions";
+import { R4, R5 } from "@haste-health/fhir-types/versions";
 
 // StructureDefinitions from the FHIR packages in this project's dependencies.
-const structureDefinitions = loadArtifacts({
-  fhirVersion: R4,
-  resourceType: "StructureDefinition",
-  currentDirectory: fileURLToPath(import.meta.url),
-});
+const structureDefinitions = (fhirVersion: R4 | R5) =>
+  loadArtifacts({
+    fhirVersion,
+    resourceType: "StructureDefinition",
+    currentDirectory: fileURLToPath(import.meta.url),
+  });
 
-writeFileSync("types.ts", generateTypes(R4, structureDefinitions));
-writeFileSync("sets.ts", generateSets(R4, structureDefinitions));
+// One module for each release, oldest first, and `shared` for what they declare alike.
+const { shared, r4, r5 } = generateTypes([
+  { name: "r4", structureDefinitions: structureDefinitions(R4) },
+  { name: "r5", structureDefinitions: structureDefinitions(R5) },
+]);
+writeFileSync("shared/types.ts", shared);
+writeFileSync("r4/types.ts", r4);
+writeFileSync("r5/types.ts", r5);
+writeFileSync("r4/sets.ts", generateSets(structureDefinitions(R4)));
 ```
 
 Generate from a package of your own profiles the same way: add the FHIR package to your dependencies and the loader picks it up.
@@ -37,8 +45,8 @@ Generate from a package of your own profiles the same way: add the FHIR package 
 
 | Import                                                 | Function                                                                       | Produces                                                                                                                    |
 | ------------------------------------------------------ | ------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------- |
-| `@haste-health/codegen/generate/typescript-types`      | `generateTypes(version, structureDefinitions)`                                 | Interfaces for every primitive, complex and resource type, plus the `ResourceType`, `AResource` and `DataType` lookup types |
-| `@haste-health/codegen/generate/sets`                  | `generateSets(version, structureDefinitions)`                                  | The `resourceTypes`, `complexTypes` and `primitiveTypes` string sets                                                        |
+| `@haste-health/codegen/generate/typescript-types`      | `generateTypes(releases, mustBeShared?)`                                       | A module for each release with interfaces for every primitive, complex and resource type plus the `ResourceType`, `AResource` and `DataType` lookup types, and a `shared` module for the resources every release declares alike |
+| `@haste-health/codegen/generate/sets`                  | `generateSets(structureDefinitions)`                                           | The `resourceTypes`, `complexTypes` and `primitiveTypes` string sets                                                        |
 | `@haste-health/codegen/generate/operation-definition`  | default `operationGeneration(version, operationDefinitions)`, `generateOp(op)` | One namespace per OperationDefinition with `Input`, `Output`, `IOp` and `Op` (R4 only)                                      |
 | `@haste-health/codegen/generate/meta-data`             | `generateMetaData(structureDefinitions)`                                       | Compiled element metadata (`MetaV2Compiled`) that `@haste-health/meta-value` uses for type-aware FHIRPath and validation    |
 | `@haste-health/codegen/generate/type-to-canonical`     | `generateTypeToCanonicalMap(structureDefinitions)`                             | A map from type name to canonical URL                                                                                       |

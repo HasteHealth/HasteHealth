@@ -5,8 +5,8 @@
 import type { FHIRPathElement, FHIRTypeProvider } from "@haste-health/lang-fp";
 import * as r4Sets from "@haste-health/fhir-types/r4/sets";
 import { uri } from "@haste-health/fhir-types/r4/types";
-import * as r4bSets from "@haste-health/fhir-types/r4b/sets";
-import { FHIR_VERSION, R4, R4B } from "@haste-health/fhir-types/versions";
+import * as r5Sets from "@haste-health/fhir-types/r5/sets";
+import { FHIR_VERSION, R4, R5 } from "@haste-health/fhir-types/versions";
 import {
   ElementNode,
   MetaNode,
@@ -108,7 +108,7 @@ function targetsOf(
 }
 
 function setsFor(fhirVersion: FHIR_VERSION) {
-  return fhirVersion === R4B ? r4bSets : r4Sets;
+  return fhirVersion === R5 ? r5Sets : r4Sets;
 }
 
 const ABSTRACT = new Set(["Resource", "DomainResource"]);
@@ -139,13 +139,13 @@ function createProvider(fhirVersion: FHIR_VERSION): FHIRTypeProvider {
 const providers = new Map<FHIR_VERSION, FHIRTypeProvider>();
 
 /**
- * The FHIR types of `fhirVersion` (R4 or R4B) for FHIRPath completion and checks.
+ * The FHIR types of `fhirVersion` (R4 or R5) for FHIRPath completion and checks.
  * One instance per version, so what it has resolved is kept.
  */
 export function fhirTypeProvider(
   fhirVersion: FHIR_VERSION = R4,
 ): FHIRTypeProvider {
-  const version = fhirVersion === R4B ? R4B : R4;
+  const version = fhirVersion === R5 ? R5 : R4;
   let provider = providers.get(version);
   if (!provider) {
     provider = createProvider(version);

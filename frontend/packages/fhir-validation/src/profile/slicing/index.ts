@@ -10,10 +10,8 @@ import {
   toJSONPointer,
 } from "@haste-health/fhir-pointer";
 import {
-  ElementDefinition,
   OperationOutcome,
   OperationOutcomeIssue,
-  StructureDefinition,
   canonical,
   id,
   uri,
@@ -29,7 +27,7 @@ import {
 
 import { conformsToValue } from "../../elements/validators/fixedValue.js";
 import { conformsToPattern } from "../../elements/validators/pattern.js";
-import { ElementLoc, ValidationCTX } from "../../types.js";
+import { ElementDefinition, ElementLoc, StructureDefinition, ValidationCTX } from "../../types.js";
 import { ascendElementLoc, fieldName, isTypeChoice } from "../../utilities.js";
 import { validateSingularProfileElement } from "../element.js";
 import {

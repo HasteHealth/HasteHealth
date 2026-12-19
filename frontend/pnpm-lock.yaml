@@ -304,12 +304,9 @@ importers:
       '@haste-health/hl7.fhir.r4.core':
         specifier: workspace:^
         version: link:../../../artifacts/r4/hl7-core
-      '@haste-health/hl7.fhir.r4b.core':
+      '@haste-health/hl7.fhir.r5.core':
         specifier: workspace:^
-        version: link:../../../artifacts/r4b/hl7-core
-      '@haste-health/testscript-runner':
-        specifier: workspace:^
-        version: link:../testscript-runner
+        version: link:../../../artifacts/r5/hl7-core
       '@iarna/toml':
         specifier: ^2.2.5
         version: 2.2.5
@@ -1134,34 +1131,6 @@ importers:
       tslib:
         specifier: ^2.9.1
         version: 2.9.1
-      typescript:
-        specifier: 6.0.3
-        version: 6.0.3
-
-  packages/testscript-runner:
-    dependencies:
-      '@haste-health/client':
-        specifier: workspace:^
-        version: link:../client
-      '@haste-health/fhir-pointer':
-        specifier: workspace:^
-        version: link:../fhir-pointer
-      '@haste-health/fhirpath':
-        specifier: workspace:^
-        version: link:../fhirpath
-      '@haste-health/operation-outcomes':
-        specifier: workspace:^
-        version: link:../operation-outcomes
-      '@haste-health/x-fhir-query':
-        specifier: workspace:^
-        version: link:../x-fhir-query
-      pino:
-        specifier: ^10.4.0
-        version: 10.4.0
-    devDependencies:
-      '@haste-health/fhir-types':
-        specifier: workspace:^
-        version: link:../fhir-types
       typescript:
         specifier: 6.0.3
         version: 6.0.3

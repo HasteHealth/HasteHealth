@@ -1,11 +1,12 @@
 import { resourceTypes } from "@haste-health/fhir-types/r4/sets";
 import { FHIR_VERSION, Resource } from "@haste-health/fhir-types/versions";
 
-function generateParameterType(
-  parameters: NonNullable<
-    Resource<FHIR_VERSION, "OperationDefinition">["parameter"]
-  >
-): string {
+/** An OperationDefinition's parameter, of any FHIR version. */
+type Parameter = NonNullable<
+  Resource<FHIR_VERSION, "OperationDefinition">["parameter"]
+>[number];
+
+function generateParameterType(parameters: Parameter[]): string {
   if (parameters.length === 0) return `Record<string, never>`;
   const fields = parameters
     .map((p) => {
@@ -40,11 +41,7 @@ function getName(op: Resource<FHIR_VERSION, "OperationDefinition">): string {
   );
 }
 
-function generateOutput(
-  parameters: NonNullable<
-    Resource<FHIR_VERSION, "OperationDefinition">["parameter"]
-  >
-): string {
+function generateOutput(parameters: Parameter[]): string {
   if (
     parameters.length === 1 &&
     parameters[0].name === "return" &&

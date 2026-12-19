@@ -31,7 +31,7 @@ const patient = structureDefinitions.find(
 
 | Option                    | Meaning                                                                                                                 |
 | ------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| `fhirVersion`             | `R4` or `R4B` from `@haste-health/fhir-types/versions`; a package is used when one of its `fhirVersions` starts with it |
+| `fhirVersion`             | `R4` or `R5` from `@haste-health/fhir-types/versions`; a package is used when one of its `fhirVersions` starts with it  |
 | `resourceType`            | The resource type to load; the return type follows it                                                                   |
 | `currentDirectory`        | Where to start searching upwards for the `package.json` whose dependencies are scanned                                  |
 | `onlyPackages`            | Restrict to these package names                                                                                         |

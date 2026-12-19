@@ -14,7 +14,6 @@ import {
   toJSONPointer,
 } from "@haste-health/fhir-pointer";
 import {
-  ElementDefinition,
   OperationOutcome,
   OperationOutcomeIssue,
   Reference,
@@ -44,7 +43,7 @@ import { validatePrimitive } from "../elements/primitive.js";
 import { validateCardinality } from "../elements/validators/cardinality.js";
 import { validateFixedValue } from "../elements/validators/fixedValue.js";
 import { validatePattern } from "../elements/validators/pattern.js";
-import { ValidationCTX } from "../types.js";
+import { ElementDefinition, ValidationCTX } from "../types.js";
 import { isElementRequired, isResourceType } from "../utilities.js";
 
 function isReferenceConformantToStructureDefinition(
@@ -225,7 +224,7 @@ function findFields(
               max: meta.definition.max,
               min: meta.definition.min,
               base: meta.definition.base,
-            },
+            } as ElementDefinition,
           },
         });
       }
