@@ -307,7 +307,10 @@ async function validateParameter<Use extends "in" | "out">(
           ctx,
           type,
           arr,
-          descend(typedPointer<typeof arr, (typeof arr)[number]>(), index)
+          descend(
+            typedPointer<typeof arr, (typeof arr)[number]>(ctx.fhirVersion),
+            index
+          )
         )),
       ];
     } else if (!paramDefinition.part) {

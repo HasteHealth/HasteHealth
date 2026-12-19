@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 
+import { R4 } from "@haste-health/fhir-types/versions";
 import * as fhirpath from "@haste-health/fhirpath";
 
 import { Loading } from "./loading";
@@ -32,7 +33,8 @@ async function extract(
 ): Promise<unknown[]> {
   switch (selectorType) {
     case "fhirpath": {
-      return fhirpath.evaluate(selector, data);
+      // R4 until the table is told the FHIR version of its rows.
+      return fhirpath.evaluate(selector, data, { fhirVersion: R4 });
     }
     default:
       throw new Error(`Unknown selector type: ${selectorType}`);

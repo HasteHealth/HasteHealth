@@ -57,7 +57,7 @@ Field names are escaped per RFC 6901 (`~` and `/`), and `get` returns `undefined
 | Function                                    | Purpose                                                                 |
 | ------------------------------------------- | ----------------------------------------------------------------------- |
 | `pointer(version, resourceType, id)`        | Root `Loc` for a resource                                               |
-| `typedPointer<V, T>()`                      | Root `Loc` for any value, without FHIR metadata                         |
+| `typedPointer<V, T>(fhirVersion)`           | Root `Loc` for any value of that FHIR version, without a type or id     |
 | `descend(loc, field)`, `ascend(loc)`        | Move down one field or array index, or back up to the parent            |
 | `get(loc, value)`                           | Read the element the pointer addresses                                  |
 | `fields(loc)`, `root(loc)`, `pathMeta(loc)` | Path segments, the root pointer, and `{ version, type, id }`            |

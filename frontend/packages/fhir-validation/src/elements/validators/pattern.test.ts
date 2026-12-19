@@ -1,6 +1,10 @@
 import { expect, test } from "@jest/globals";
 
-import { conformsToPattern } from "./pattern.js";
+import { typedPointer } from "@haste-health/fhir-pointer";
+import { FHIR_VERSION, R4, R5 } from "@haste-health/fhir-types/versions";
+
+import { ElementDefinition, ValidationCTX } from "../../types.js";
+import { conformsToPattern, validatePattern } from "./pattern.js";
 
 test("pattern validation", () => {
   // Test number primitives
@@ -45,4 +49,26 @@ test("pattern validation", () => {
       },
     ),
   ).toBeFalsy();
+});
+
+test("an element's pattern is read as the context's version", async () => {
+  // CodeableReference is a type of pattern[x] in R5 only.
+  const expected = { concept: { text: "fever" } };
+  const element = {
+    path: "Encounter.reason.value",
+    patternCodeableReference: expected,
+  } as ElementDefinition;
+  const validate = (fhirVersion: FHIR_VERSION, value: unknown) =>
+    validatePattern(
+      { fhirVersion } as ValidationCTX,
+      element,
+      value,
+      typedPointer(fhirVersion),
+    );
+
+  const other = { concept: { text: "cough" } };
+  expect(await validate(R5, other)).toHaveLength(1);
+  expect(await validate(R5, expected)).toEqual([]);
+  // R4's ElementDefinition has no such element, so it asks for nothing.
+  expect(await validate(R4, other)).toEqual([]);
 });

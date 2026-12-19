@@ -7,7 +7,7 @@ import {
 import * as fp from "@haste-health/fhirpath";
 import { isObject } from "@haste-health/meta-value/utilities";
 import { issueError } from "@haste-health/operation-outcomes";
-import { ElementDefinition } from "../../types.js";
+import { ElementDefinition, ValidationCTX } from "../../types.js";
 
 /**
  * If primitive: it must match exactly the pattern value
@@ -42,12 +42,16 @@ export function conformsToPattern(pattern: unknown, value: unknown): boolean {
 }
 
 export async function validatePattern(
+  ctx: ValidationCTX,
   element: ElementDefinition,
   root: unknown,
   path: Loc<any, any, any>
 ): Promise<Array<OperationOutcomeIssue>> {
   const pattern = (
-    await fp.evaluate("pattern", element, { type: "ElementDefinition" as uri })
+    await fp.evaluate("pattern", element, {
+      fhirVersion: ctx.fhirVersion,
+      type: "ElementDefinition" as uri,
+    })
   )[0];
   const value = get(path, root);
   if (!pattern) return [];

@@ -39,7 +39,7 @@ given?.descend("id")?.getValue(); // "g1", read from the _given companion
 patient?.descend("deceased")?.meta()?.type; // "boolean", resolved from deceasedBoolean
 ```
 
-Pass `type` in the options when the value is not a resource, for example `{ fhirVersion: R4, type: "HumanName" }`. Values with no matching metadata still work: they descend as plain JavaScript objects and `meta()` returns `undefined`.
+`fhirVersion` is required: a value is read as that version's type. Pass `type` in the options when the value is not a resource, for example `{ fhirVersion: R4, type: "HumanName" }`. Values with no matching metadata still work: they descend as plain JavaScript objects and `meta()` returns `undefined`.
 
 ## API
 

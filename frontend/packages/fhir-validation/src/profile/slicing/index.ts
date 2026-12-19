@@ -16,7 +16,7 @@ import {
   id,
   uri,
 } from "@haste-health/fhir-types/r4/types";
-import { FHIR_VERSION, R4, Resource } from "@haste-health/fhir-types/versions";
+import { FHIR_VERSION, Resource } from "@haste-health/fhir-types/versions";
 import * as fp from "@haste-health/fhirpath";
 import { metaValue } from "@haste-health/meta-value/v2";
 import {
@@ -159,15 +159,18 @@ async function findElementDefinitionForSliceDiscriminator(
 }
 
 async function isConformantToSlicesDiscriminator(
+  ctx: ValidationCTX,
   discriminator: Discriminator,
   sliceValueElementDefinition: ElementDefinition,
   root: object,
   locs: Loc<any, any, any>[]
 ): Promise<Loc<any, any, any>[]> {
+  const { fhirVersion } = ctx;
   switch (discriminator.type) {
     case "value": {
       const expectedValue = (
         await fp.evaluate("$this.fixed", sliceValueElementDefinition, {
+          fhirVersion,
           type: "ElementDefinition" as uri,
         })
       )[0];
@@ -175,7 +178,9 @@ async function isConformantToSlicesDiscriminator(
 
       for (const loc of locs) {
         const value = get(loc, root);
-        const evaluation = await fp.evaluate(discriminator.path, value);
+        const evaluation = await fp.evaluate(discriminator.path, value, {
+          fhirVersion,
+        });
         if (
           evaluation.find((v) => conformsToValue(expectedValue, v)) !==
           undefined
@@ -191,9 +196,10 @@ async function isConformantToSlicesDiscriminator(
         await fp.evaluate(
           "$this.pattern",
           metaValue(
-            { type: "ElementDefinition" as uri, fhirVersion: R4 },
+            { type: "ElementDefinition" as uri, fhirVersion },
             sliceValueElementDefinition
-          )
+          ),
+          { fhirVersion }
         )
       )[0];
 
@@ -207,7 +213,9 @@ async function isConformantToSlicesDiscriminator(
 
       for (const loc of locs) {
         const value = get(loc, root);
-        const evaluation = await fp.evaluate(discriminator.path, value);
+        const evaluation = await fp.evaluate(discriminator.path, value, {
+          fhirVersion,
+        });
 
         if (evaluation.find((v) => conformsToPattern(pattern, v))) {
           conformantLocs.push(loc);
@@ -225,14 +233,16 @@ async function isConformantToSlicesDiscriminator(
       for (const loc of locs) {
         const meta = pathMeta(loc);
         const value = await fp.evaluateWithMeta(toFHIRPath(loc), root, {
-          fhirVersion: meta?.version,
+          fhirVersion,
           type: meta?.type as uri,
         });
 
         // Map over to use the metavaluesingular.
         const evaluation = (
           await Promise.all(
-            value.map((v) => fp.evaluateWithMeta(discriminator.path, v))
+            value.map((v) =>
+              fp.evaluateWithMeta(discriminator.path, v, { fhirVersion })
+            )
           )
         ).flat();
 
@@ -253,6 +263,7 @@ async function isConformantToSlicesDiscriminator(
 }
 
 export async function validateSlice(
+  ctx: ValidationCTX,
   elements: ElementDefinition[],
   sliceIndex: number,
   root: object,
@@ -262,8 +273,12 @@ export async function validateSlice(
   // Both constraints come from the slice's element, not from the values, so
   // they are evaluated once for every location checked against them.
   const [patternCheck, fixedValueCheck] = await Promise.all([
-    fp.evaluate("$this.pattern", sliceElement),
-    fp.evaluate("$this.fixed", sliceElement),
+    fp.evaluate("$this.pattern", sliceElement, {
+      fhirVersion: ctx.fhirVersion,
+    }),
+    fp.evaluate("$this.fixed", sliceElement, {
+      fhirVersion: ctx.fhirVersion,
+    }),
   ]);
 
   await Promise.all(
@@ -286,7 +301,7 @@ export async function validateSlice(
           childrenIndices.map((child) => {
             const field = fieldName(elements[child]);
             const fieldLoc = descend(sliceValueLoc, field);
-            return validateSlice(elements, child, root, [fieldLoc]);
+            return validateSlice(ctx, elements, child, root, [fieldLoc]);
           })
         );
       }
@@ -338,6 +353,7 @@ async function splitSlicing(
       }
 
       sliceValueLocs = await isConformantToSlicesDiscriminator(
+        ctx,
         discriminator,
         sliceDiscriminatorElementValue,
         root,
