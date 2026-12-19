@@ -102,7 +102,8 @@ jobs:
           cargo clippy --no-deps \
           -p haste-fhir-model \
           -p haste-artifacts \
-          --features haste-fhir-model/r5,haste-artifacts/r5 \
+          -p haste-fhir-search \
+          --features haste-fhir-model/r5,haste-artifacts/r5,haste-fhir-search/r5 \
           -- -Dclippy::all -Dclippy::pedantic
 
       - name: Run cargo doc
@@ -157,10 +158,11 @@ jobs:
         run: cargo test --locked --verbose --workspace
         working-directory: ./backend
 
-      # The crates that hold R5's model and definitions, built with them, and
-      # the search migrations, which must create R5's tables as well.
+      # The crates that hold R5's model, definitions and search parameters'
+      # cardinality, built with them, and the search migrations, which must
+      # create R5's tables as well.
       - name: Unit tests with R5's model
-        run: cargo test --locked -p haste-fhir-model -p haste-artifacts -p haste-migrations --features haste-fhir-model/r5,haste-artifacts/r5
+        run: cargo test --locked -p haste-fhir-model -p haste-artifacts -p haste-fhir-search -p haste-migrations --features haste-fhir-model/r5,haste-artifacts/r5,haste-fhir-search/r5
         working-directory: ./backend
 
   # Line coverage of the unit tests, reported rather than enforced: a table per

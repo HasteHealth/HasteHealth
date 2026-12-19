@@ -10,9 +10,16 @@ CREATE TABLE IF NOT EXISTS r5_resource_idx (
     sequence      BIGINT NOT NULL,
     PRIMARY KEY (tenant, project, resource_type, resource_id)
 );
+ALTER TABLE r5_resource_idx ADD COLUMN IF NOT EXISTS "_in_id" TEXT;
+ALTER TABLE r5_resource_idx ADD COLUMN IF NOT EXISTS "_in_type" TEXT;
+ALTER TABLE r5_resource_idx ADD COLUMN IF NOT EXISTS "_in_uri" TEXT;
+ALTER TABLE r5_resource_idx ADD COLUMN IF NOT EXISTS "_language_code" TEXT;
+ALTER TABLE r5_resource_idx ADD COLUMN IF NOT EXISTS "_language_system" TEXT;
 ALTER TABLE r5_resource_idx ADD COLUMN IF NOT EXISTS "_lastupdated_end" BIGINT;
 ALTER TABLE r5_resource_idx ADD COLUMN IF NOT EXISTS "_lastupdated_start" BIGINT;
 ALTER TABLE r5_resource_idx ADD COLUMN IF NOT EXISTS "_source" TEXT;
+CREATE INDEX IF NOT EXISTS idx_r5_resource_idx__in_id ON r5_resource_idx (tenant, project, resource_type, "_in_id");
+CREATE INDEX IF NOT EXISTS idx_r5_resource_idx__language_code ON r5_resource_idx (tenant, project, resource_type, "_language_code");
 CREATE INDEX IF NOT EXISTS idx_r5_resource_idx__lastupdated_end ON r5_resource_idx (tenant, project, resource_type, "_lastupdated_end" DESC NULLS LAST);
 CREATE INDEX IF NOT EXISTS idx_r5_resource_idx__lastupdated_start ON r5_resource_idx (tenant, project, resource_type, "_lastupdated_start");
 CREATE INDEX IF NOT EXISTS idx_r5_resource_idx__source ON r5_resource_idx (tenant, project, resource_type, "_source");
@@ -142,6 +149,80 @@ CREATE INDEX IF NOT EXISTS idx_r5_account_idx_owner_id ON r5_account_idx (scope,
 CREATE INDEX IF NOT EXISTS idx_r5_account_idx_period_end ON r5_account_idx (scope, "period_end" DESC NULLS LAST);
 CREATE INDEX IF NOT EXISTS idx_r5_account_idx_period_start ON r5_account_idx (scope, "period_start");
 CREATE INDEX IF NOT EXISTS idx_r5_account_idx_status_code ON r5_account_idx (scope, "status_code");
+CREATE TABLE IF NOT EXISTS r5_activitydefinition_idx (
+    res_key BIGINT PRIMARY KEY,
+    scope   BIGINT NOT NULL
+);
+ALTER TABLE r5_activitydefinition_idx ADD COLUMN IF NOT EXISTS "date_end" BIGINT;
+ALTER TABLE r5_activitydefinition_idx ADD COLUMN IF NOT EXISTS "date_start" BIGINT;
+ALTER TABLE r5_activitydefinition_idx ADD COLUMN IF NOT EXISTS "description" TEXT;
+ALTER TABLE r5_activitydefinition_idx ADD COLUMN IF NOT EXISTS "effective_end" BIGINT;
+ALTER TABLE r5_activitydefinition_idx ADD COLUMN IF NOT EXISTS "effective_start" BIGINT;
+ALTER TABLE r5_activitydefinition_idx ADD COLUMN IF NOT EXISTS "kind_code" TEXT;
+ALTER TABLE r5_activitydefinition_idx ADD COLUMN IF NOT EXISTS "kind_system" TEXT;
+ALTER TABLE r5_activitydefinition_idx ADD COLUMN IF NOT EXISTS "name" TEXT;
+ALTER TABLE r5_activitydefinition_idx ADD COLUMN IF NOT EXISTS "publisher" TEXT;
+ALTER TABLE r5_activitydefinition_idx ADD COLUMN IF NOT EXISTS "status_code" TEXT;
+ALTER TABLE r5_activitydefinition_idx ADD COLUMN IF NOT EXISTS "status_system" TEXT;
+ALTER TABLE r5_activitydefinition_idx ADD COLUMN IF NOT EXISTS "title" TEXT;
+ALTER TABLE r5_activitydefinition_idx ADD COLUMN IF NOT EXISTS "url" TEXT;
+ALTER TABLE r5_activitydefinition_idx ADD COLUMN IF NOT EXISTS "version_code" TEXT;
+ALTER TABLE r5_activitydefinition_idx ADD COLUMN IF NOT EXISTS "version_system" TEXT;
+CREATE INDEX IF NOT EXISTS idx_r5_activitydefinition_idx_date_end ON r5_activitydefinition_idx (scope, "date_end" DESC NULLS LAST);
+CREATE INDEX IF NOT EXISTS idx_r5_activitydefinition_idx_date_start ON r5_activitydefinition_idx (scope, "date_start");
+CREATE INDEX IF NOT EXISTS idx_r5_activitydefinition_idx_description_prefix ON r5_activitydefinition_idx (scope, LOWER(LEFT("description", 512)) text_pattern_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_activitydefinition_idx_description_ct ON r5_activitydefinition_idx USING GIN (scope, LOWER("description") gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_activitydefinition_idx_effective_end ON r5_activitydefinition_idx (scope, "effective_end" DESC NULLS LAST);
+CREATE INDEX IF NOT EXISTS idx_r5_activitydefinition_idx_effective_start ON r5_activitydefinition_idx (scope, "effective_start");
+CREATE INDEX IF NOT EXISTS idx_r5_activitydefinition_idx_kind_code ON r5_activitydefinition_idx (scope, "kind_code");
+CREATE INDEX IF NOT EXISTS idx_r5_activitydefinition_idx_name_prefix ON r5_activitydefinition_idx (scope, LOWER(LEFT("name", 512)) text_pattern_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_activitydefinition_idx_name_ct ON r5_activitydefinition_idx USING GIN (scope, LOWER("name") gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_activitydefinition_idx_publisher_prefix ON r5_activitydefinition_idx (scope, LOWER(LEFT("publisher", 512)) text_pattern_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_activitydefinition_idx_publisher_ct ON r5_activitydefinition_idx USING GIN (scope, LOWER("publisher") gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_activitydefinition_idx_status_code ON r5_activitydefinition_idx (scope, "status_code");
+CREATE INDEX IF NOT EXISTS idx_r5_activitydefinition_idx_title_prefix ON r5_activitydefinition_idx (scope, LOWER(LEFT("title", 512)) text_pattern_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_activitydefinition_idx_title_ct ON r5_activitydefinition_idx USING GIN (scope, LOWER("title") gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_activitydefinition_idx_url ON r5_activitydefinition_idx (scope, "url");
+CREATE INDEX IF NOT EXISTS idx_r5_activitydefinition_idx_version_code ON r5_activitydefinition_idx (scope, "version_code");
+CREATE TABLE IF NOT EXISTS r5_actordefinition_idx (
+    res_key BIGINT PRIMARY KEY,
+    scope   BIGINT NOT NULL
+);
+ALTER TABLE r5_actordefinition_idx ADD COLUMN IF NOT EXISTS "date_end" BIGINT;
+ALTER TABLE r5_actordefinition_idx ADD COLUMN IF NOT EXISTS "date_start" BIGINT;
+ALTER TABLE r5_actordefinition_idx ADD COLUMN IF NOT EXISTS "description" TEXT;
+ALTER TABLE r5_actordefinition_idx ADD COLUMN IF NOT EXISTS "publisher" TEXT;
+ALTER TABLE r5_actordefinition_idx ADD COLUMN IF NOT EXISTS "status_code" TEXT;
+ALTER TABLE r5_actordefinition_idx ADD COLUMN IF NOT EXISTS "status_system" TEXT;
+ALTER TABLE r5_actordefinition_idx ADD COLUMN IF NOT EXISTS "title" TEXT;
+ALTER TABLE r5_actordefinition_idx ADD COLUMN IF NOT EXISTS "type_code" TEXT;
+ALTER TABLE r5_actordefinition_idx ADD COLUMN IF NOT EXISTS "type_system" TEXT;
+ALTER TABLE r5_actordefinition_idx ADD COLUMN IF NOT EXISTS "url" TEXT;
+ALTER TABLE r5_actordefinition_idx ADD COLUMN IF NOT EXISTS "version_code" TEXT;
+ALTER TABLE r5_actordefinition_idx ADD COLUMN IF NOT EXISTS "version_system" TEXT;
+CREATE INDEX IF NOT EXISTS idx_r5_actordefinition_idx_date_end ON r5_actordefinition_idx (scope, "date_end" DESC NULLS LAST);
+CREATE INDEX IF NOT EXISTS idx_r5_actordefinition_idx_date_start ON r5_actordefinition_idx (scope, "date_start");
+CREATE INDEX IF NOT EXISTS idx_r5_actordefinition_idx_description_prefix ON r5_actordefinition_idx (scope, LOWER(LEFT("description", 512)) text_pattern_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_actordefinition_idx_description_ct ON r5_actordefinition_idx USING GIN (scope, LOWER("description") gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_actordefinition_idx_publisher_prefix ON r5_actordefinition_idx (scope, LOWER(LEFT("publisher", 512)) text_pattern_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_actordefinition_idx_publisher_ct ON r5_actordefinition_idx USING GIN (scope, LOWER("publisher") gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_actordefinition_idx_status_code ON r5_actordefinition_idx (scope, "status_code");
+CREATE INDEX IF NOT EXISTS idx_r5_actordefinition_idx_title_prefix ON r5_actordefinition_idx (scope, LOWER(LEFT("title", 512)) text_pattern_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_actordefinition_idx_title_ct ON r5_actordefinition_idx USING GIN (scope, LOWER("title") gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_actordefinition_idx_type_code ON r5_actordefinition_idx (scope, "type_code");
+CREATE INDEX IF NOT EXISTS idx_r5_actordefinition_idx_url ON r5_actordefinition_idx (scope, "url");
+CREATE INDEX IF NOT EXISTS idx_r5_actordefinition_idx_version_code ON r5_actordefinition_idx (scope, "version_code");
+CREATE TABLE IF NOT EXISTS r5_administrableproductdefinition_idx (
+    res_key BIGINT PRIMARY KEY,
+    scope   BIGINT NOT NULL
+);
+ALTER TABLE r5_administrableproductdefinition_idx ADD COLUMN IF NOT EXISTS "device_id" TEXT;
+ALTER TABLE r5_administrableproductdefinition_idx ADD COLUMN IF NOT EXISTS "device_type" TEXT;
+ALTER TABLE r5_administrableproductdefinition_idx ADD COLUMN IF NOT EXISTS "device_uri" TEXT;
+ALTER TABLE r5_administrableproductdefinition_idx ADD COLUMN IF NOT EXISTS "status_code" TEXT;
+ALTER TABLE r5_administrableproductdefinition_idx ADD COLUMN IF NOT EXISTS "status_system" TEXT;
+CREATE INDEX IF NOT EXISTS idx_r5_administrableproductdefinition_idx_device_id ON r5_administrableproductdefinition_idx (scope, "device_id");
+CREATE INDEX IF NOT EXISTS idx_r5_administrableproductdefinition_idx_status_code ON r5_administrableproductdefinition_idx (scope, "status_code");
 CREATE TABLE IF NOT EXISTS r5_adverseevent_idx (
     res_key BIGINT PRIMARY KEY,
     scope   BIGINT NOT NULL
@@ -151,15 +232,22 @@ ALTER TABLE r5_adverseevent_idx ADD COLUMN IF NOT EXISTS "actuality_system" TEXT
 ALTER TABLE r5_adverseevent_idx ADD COLUMN IF NOT EXISTS "location_id" TEXT;
 ALTER TABLE r5_adverseevent_idx ADD COLUMN IF NOT EXISTS "location_type" TEXT;
 ALTER TABLE r5_adverseevent_idx ADD COLUMN IF NOT EXISTS "location_uri" TEXT;
+ALTER TABLE r5_adverseevent_idx ADD COLUMN IF NOT EXISTS "patient_id" TEXT;
+ALTER TABLE r5_adverseevent_idx ADD COLUMN IF NOT EXISTS "patient_type" TEXT;
+ALTER TABLE r5_adverseevent_idx ADD COLUMN IF NOT EXISTS "patient_uri" TEXT;
 ALTER TABLE r5_adverseevent_idx ADD COLUMN IF NOT EXISTS "recorder_id" TEXT;
 ALTER TABLE r5_adverseevent_idx ADD COLUMN IF NOT EXISTS "recorder_type" TEXT;
 ALTER TABLE r5_adverseevent_idx ADD COLUMN IF NOT EXISTS "recorder_uri" TEXT;
+ALTER TABLE r5_adverseevent_idx ADD COLUMN IF NOT EXISTS "status_code" TEXT;
+ALTER TABLE r5_adverseevent_idx ADD COLUMN IF NOT EXISTS "status_system" TEXT;
 ALTER TABLE r5_adverseevent_idx ADD COLUMN IF NOT EXISTS "subject_id" TEXT;
 ALTER TABLE r5_adverseevent_idx ADD COLUMN IF NOT EXISTS "subject_type" TEXT;
 ALTER TABLE r5_adverseevent_idx ADD COLUMN IF NOT EXISTS "subject_uri" TEXT;
 CREATE INDEX IF NOT EXISTS idx_r5_adverseevent_idx_actuality_code ON r5_adverseevent_idx (scope, "actuality_code");
 CREATE INDEX IF NOT EXISTS idx_r5_adverseevent_idx_location_id ON r5_adverseevent_idx (scope, "location_id");
+CREATE INDEX IF NOT EXISTS idx_r5_adverseevent_idx_patient_id ON r5_adverseevent_idx (scope, "patient_id");
 CREATE INDEX IF NOT EXISTS idx_r5_adverseevent_idx_recorder_id ON r5_adverseevent_idx (scope, "recorder_id");
+CREATE INDEX IF NOT EXISTS idx_r5_adverseevent_idx_status_code ON r5_adverseevent_idx (scope, "status_code");
 CREATE INDEX IF NOT EXISTS idx_r5_adverseevent_idx_subject_id ON r5_adverseevent_idx (scope, "subject_id");
 CREATE TABLE IF NOT EXISTS r5_allergyintolerance_idx (
     res_key BIGINT PRIMARY KEY,
@@ -174,22 +262,23 @@ ALTER TABLE r5_allergyintolerance_idx ADD COLUMN IF NOT EXISTS "last_date_start"
 ALTER TABLE r5_allergyintolerance_idx ADD COLUMN IF NOT EXISTS "patient_id" TEXT;
 ALTER TABLE r5_allergyintolerance_idx ADD COLUMN IF NOT EXISTS "patient_type" TEXT;
 ALTER TABLE r5_allergyintolerance_idx ADD COLUMN IF NOT EXISTS "patient_uri" TEXT;
-ALTER TABLE r5_allergyintolerance_idx ADD COLUMN IF NOT EXISTS "type_code" TEXT;
-ALTER TABLE r5_allergyintolerance_idx ADD COLUMN IF NOT EXISTS "type_system" TEXT;
 CREATE INDEX IF NOT EXISTS idx_r5_allergyintolerance_idx_criticality_code ON r5_allergyintolerance_idx (scope, "criticality_code");
 CREATE INDEX IF NOT EXISTS idx_r5_allergyintolerance_idx_date_end ON r5_allergyintolerance_idx (scope, "date_end" DESC NULLS LAST);
 CREATE INDEX IF NOT EXISTS idx_r5_allergyintolerance_idx_date_start ON r5_allergyintolerance_idx (scope, "date_start");
 CREATE INDEX IF NOT EXISTS idx_r5_allergyintolerance_idx_last_date_end ON r5_allergyintolerance_idx (scope, "last_date_end" DESC NULLS LAST);
 CREATE INDEX IF NOT EXISTS idx_r5_allergyintolerance_idx_last_date_start ON r5_allergyintolerance_idx (scope, "last_date_start");
 CREATE INDEX IF NOT EXISTS idx_r5_allergyintolerance_idx_patient_id ON r5_allergyintolerance_idx (scope, "patient_id");
-CREATE INDEX IF NOT EXISTS idx_r5_allergyintolerance_idx_type_code ON r5_allergyintolerance_idx (scope, "type_code");
 CREATE TABLE IF NOT EXISTS r5_appointment_idx (
     res_key BIGINT PRIMARY KEY,
     scope   BIGINT NOT NULL
 );
 ALTER TABLE r5_appointment_idx ADD COLUMN IF NOT EXISTS "status_code" TEXT;
 ALTER TABLE r5_appointment_idx ADD COLUMN IF NOT EXISTS "status_system" TEXT;
+ALTER TABLE r5_appointment_idx ADD COLUMN IF NOT EXISTS "subject_id" TEXT;
+ALTER TABLE r5_appointment_idx ADD COLUMN IF NOT EXISTS "subject_type" TEXT;
+ALTER TABLE r5_appointment_idx ADD COLUMN IF NOT EXISTS "subject_uri" TEXT;
 CREATE INDEX IF NOT EXISTS idx_r5_appointment_idx_status_code ON r5_appointment_idx (scope, "status_code");
+CREATE INDEX IF NOT EXISTS idx_r5_appointment_idx_subject_id ON r5_appointment_idx (scope, "subject_id");
 CREATE TABLE IF NOT EXISTS r5_appointmentresponse_idx (
     res_key BIGINT PRIMARY KEY,
     scope   BIGINT NOT NULL
@@ -200,32 +289,60 @@ ALTER TABLE r5_appointmentresponse_idx ADD COLUMN IF NOT EXISTS "actor_uri" TEXT
 ALTER TABLE r5_appointmentresponse_idx ADD COLUMN IF NOT EXISTS "appointment_id" TEXT;
 ALTER TABLE r5_appointmentresponse_idx ADD COLUMN IF NOT EXISTS "appointment_type" TEXT;
 ALTER TABLE r5_appointmentresponse_idx ADD COLUMN IF NOT EXISTS "appointment_uri" TEXT;
+ALTER TABLE r5_appointmentresponse_idx ADD COLUMN IF NOT EXISTS "group_id" TEXT;
+ALTER TABLE r5_appointmentresponse_idx ADD COLUMN IF NOT EXISTS "group_type" TEXT;
+ALTER TABLE r5_appointmentresponse_idx ADD COLUMN IF NOT EXISTS "group_uri" TEXT;
 ALTER TABLE r5_appointmentresponse_idx ADD COLUMN IF NOT EXISTS "location_id" TEXT;
 ALTER TABLE r5_appointmentresponse_idx ADD COLUMN IF NOT EXISTS "location_type" TEXT;
 ALTER TABLE r5_appointmentresponse_idx ADD COLUMN IF NOT EXISTS "location_uri" TEXT;
 ALTER TABLE r5_appointmentresponse_idx ADD COLUMN IF NOT EXISTS "part_status_code" TEXT;
 ALTER TABLE r5_appointmentresponse_idx ADD COLUMN IF NOT EXISTS "part_status_system" TEXT;
+ALTER TABLE r5_appointmentresponse_idx ADD COLUMN IF NOT EXISTS "patient_id" TEXT;
+ALTER TABLE r5_appointmentresponse_idx ADD COLUMN IF NOT EXISTS "patient_type" TEXT;
+ALTER TABLE r5_appointmentresponse_idx ADD COLUMN IF NOT EXISTS "patient_uri" TEXT;
 ALTER TABLE r5_appointmentresponse_idx ADD COLUMN IF NOT EXISTS "practitioner_id" TEXT;
 ALTER TABLE r5_appointmentresponse_idx ADD COLUMN IF NOT EXISTS "practitioner_type" TEXT;
 ALTER TABLE r5_appointmentresponse_idx ADD COLUMN IF NOT EXISTS "practitioner_uri" TEXT;
 CREATE INDEX IF NOT EXISTS idx_r5_appointmentresponse_idx_actor_id ON r5_appointmentresponse_idx (scope, "actor_id");
 CREATE INDEX IF NOT EXISTS idx_r5_appointmentresponse_idx_appointment_id ON r5_appointmentresponse_idx (scope, "appointment_id");
+CREATE INDEX IF NOT EXISTS idx_r5_appointmentresponse_idx_group_id ON r5_appointmentresponse_idx (scope, "group_id");
 CREATE INDEX IF NOT EXISTS idx_r5_appointmentresponse_idx_location_id ON r5_appointmentresponse_idx (scope, "location_id");
 CREATE INDEX IF NOT EXISTS idx_r5_appointmentresponse_idx_part_status_code ON r5_appointmentresponse_idx (scope, "part_status_code");
+CREATE INDEX IF NOT EXISTS idx_r5_appointmentresponse_idx_patient_id ON r5_appointmentresponse_idx (scope, "patient_id");
 CREATE INDEX IF NOT EXISTS idx_r5_appointmentresponse_idx_practitioner_id ON r5_appointmentresponse_idx (scope, "practitioner_id");
+CREATE TABLE IF NOT EXISTS r5_artifactassessment_idx (
+    res_key BIGINT PRIMARY KEY,
+    scope   BIGINT NOT NULL
+);
+ALTER TABLE r5_artifactassessment_idx ADD COLUMN IF NOT EXISTS "date_end" BIGINT;
+ALTER TABLE r5_artifactassessment_idx ADD COLUMN IF NOT EXISTS "date_start" BIGINT;
+CREATE INDEX IF NOT EXISTS idx_r5_artifactassessment_idx_date_end ON r5_artifactassessment_idx (scope, "date_end" DESC NULLS LAST);
+CREATE INDEX IF NOT EXISTS idx_r5_artifactassessment_idx_date_start ON r5_artifactassessment_idx (scope, "date_start");
 CREATE TABLE IF NOT EXISTS r5_auditevent_idx (
     res_key BIGINT PRIMARY KEY,
     scope   BIGINT NOT NULL
 );
 ALTER TABLE r5_auditevent_idx ADD COLUMN IF NOT EXISTS "action_code" TEXT;
 ALTER TABLE r5_auditevent_idx ADD COLUMN IF NOT EXISTS "action_system" TEXT;
+ALTER TABLE r5_auditevent_idx ADD COLUMN IF NOT EXISTS "date_end" BIGINT;
+ALTER TABLE r5_auditevent_idx ADD COLUMN IF NOT EXISTS "date_start" BIGINT;
+ALTER TABLE r5_auditevent_idx ADD COLUMN IF NOT EXISTS "encounter_id" TEXT;
+ALTER TABLE r5_auditevent_idx ADD COLUMN IF NOT EXISTS "encounter_type" TEXT;
+ALTER TABLE r5_auditevent_idx ADD COLUMN IF NOT EXISTS "encounter_uri" TEXT;
 ALTER TABLE r5_auditevent_idx ADD COLUMN IF NOT EXISTS "outcome_code" TEXT;
 ALTER TABLE r5_auditevent_idx ADD COLUMN IF NOT EXISTS "outcome_system" TEXT;
+ALTER TABLE r5_auditevent_idx ADD COLUMN IF NOT EXISTS "patient_id" TEXT;
+ALTER TABLE r5_auditevent_idx ADD COLUMN IF NOT EXISTS "patient_type" TEXT;
+ALTER TABLE r5_auditevent_idx ADD COLUMN IF NOT EXISTS "patient_uri" TEXT;
 ALTER TABLE r5_auditevent_idx ADD COLUMN IF NOT EXISTS "source_id" TEXT;
 ALTER TABLE r5_auditevent_idx ADD COLUMN IF NOT EXISTS "source_type" TEXT;
 ALTER TABLE r5_auditevent_idx ADD COLUMN IF NOT EXISTS "source_uri" TEXT;
 CREATE INDEX IF NOT EXISTS idx_r5_auditevent_idx_action_code ON r5_auditevent_idx (scope, "action_code");
+CREATE INDEX IF NOT EXISTS idx_r5_auditevent_idx_date_end ON r5_auditevent_idx (scope, "date_end" DESC NULLS LAST);
+CREATE INDEX IF NOT EXISTS idx_r5_auditevent_idx_date_start ON r5_auditevent_idx (scope, "date_start");
+CREATE INDEX IF NOT EXISTS idx_r5_auditevent_idx_encounter_id ON r5_auditevent_idx (scope, "encounter_id");
 CREATE INDEX IF NOT EXISTS idx_r5_auditevent_idx_outcome_code ON r5_auditevent_idx (scope, "outcome_code");
+CREATE INDEX IF NOT EXISTS idx_r5_auditevent_idx_patient_id ON r5_auditevent_idx (scope, "patient_id");
 CREATE INDEX IF NOT EXISTS idx_r5_auditevent_idx_source_id ON r5_auditevent_idx (scope, "source_id");
 CREATE TABLE IF NOT EXISTS r5_basic_idx (
     res_key BIGINT PRIMARY KEY,
@@ -236,13 +353,57 @@ ALTER TABLE r5_basic_idx ADD COLUMN IF NOT EXISTS "author_type" TEXT;
 ALTER TABLE r5_basic_idx ADD COLUMN IF NOT EXISTS "author_uri" TEXT;
 ALTER TABLE r5_basic_idx ADD COLUMN IF NOT EXISTS "created_end" BIGINT;
 ALTER TABLE r5_basic_idx ADD COLUMN IF NOT EXISTS "created_start" BIGINT;
+ALTER TABLE r5_basic_idx ADD COLUMN IF NOT EXISTS "patient_id" TEXT;
+ALTER TABLE r5_basic_idx ADD COLUMN IF NOT EXISTS "patient_type" TEXT;
+ALTER TABLE r5_basic_idx ADD COLUMN IF NOT EXISTS "patient_uri" TEXT;
 ALTER TABLE r5_basic_idx ADD COLUMN IF NOT EXISTS "subject_id" TEXT;
 ALTER TABLE r5_basic_idx ADD COLUMN IF NOT EXISTS "subject_type" TEXT;
 ALTER TABLE r5_basic_idx ADD COLUMN IF NOT EXISTS "subject_uri" TEXT;
 CREATE INDEX IF NOT EXISTS idx_r5_basic_idx_author_id ON r5_basic_idx (scope, "author_id");
 CREATE INDEX IF NOT EXISTS idx_r5_basic_idx_created_end ON r5_basic_idx (scope, "created_end" DESC NULLS LAST);
 CREATE INDEX IF NOT EXISTS idx_r5_basic_idx_created_start ON r5_basic_idx (scope, "created_start");
+CREATE INDEX IF NOT EXISTS idx_r5_basic_idx_patient_id ON r5_basic_idx (scope, "patient_id");
 CREATE INDEX IF NOT EXISTS idx_r5_basic_idx_subject_id ON r5_basic_idx (scope, "subject_id");
+CREATE TABLE IF NOT EXISTS r5_biologicallyderivedproduct_idx (
+    res_key BIGINT PRIMARY KEY,
+    scope   BIGINT NOT NULL
+);
+ALTER TABLE r5_biologicallyderivedproduct_idx ADD COLUMN IF NOT EXISTS "biological_source_event_code" TEXT;
+ALTER TABLE r5_biologicallyderivedproduct_idx ADD COLUMN IF NOT EXISTS "biological_source_event_system" TEXT;
+ALTER TABLE r5_biologicallyderivedproduct_idx ADD COLUMN IF NOT EXISTS "collector_id" TEXT;
+ALTER TABLE r5_biologicallyderivedproduct_idx ADD COLUMN IF NOT EXISTS "collector_type" TEXT;
+ALTER TABLE r5_biologicallyderivedproduct_idx ADD COLUMN IF NOT EXISTS "collector_uri" TEXT;
+ALTER TABLE r5_biologicallyderivedproduct_idx ADD COLUMN IF NOT EXISTS "product_category_code" TEXT;
+ALTER TABLE r5_biologicallyderivedproduct_idx ADD COLUMN IF NOT EXISTS "product_category_system" TEXT;
+ALTER TABLE r5_biologicallyderivedproduct_idx ADD COLUMN IF NOT EXISTS "product_status_code" TEXT;
+ALTER TABLE r5_biologicallyderivedproduct_idx ADD COLUMN IF NOT EXISTS "product_status_system" TEXT;
+CREATE INDEX IF NOT EXISTS idx_r5_biologicallyderivedproduct_idx_biological_source_event_c ON r5_biologicallyderivedproduct_idx (scope, "biological_source_event_code");
+CREATE INDEX IF NOT EXISTS idx_r5_biologicallyderivedproduct_idx_collector_id ON r5_biologicallyderivedproduct_idx (scope, "collector_id");
+CREATE INDEX IF NOT EXISTS idx_r5_biologicallyderivedproduct_idx_product_category_code ON r5_biologicallyderivedproduct_idx (scope, "product_category_code");
+CREATE INDEX IF NOT EXISTS idx_r5_biologicallyderivedproduct_idx_product_status_code ON r5_biologicallyderivedproduct_idx (scope, "product_status_code");
+CREATE TABLE IF NOT EXISTS r5_biologicallyderivedproductdispense_idx (
+    res_key BIGINT PRIMARY KEY,
+    scope   BIGINT NOT NULL
+);
+ALTER TABLE r5_biologicallyderivedproductdispense_idx ADD COLUMN IF NOT EXISTS "patient_id" TEXT;
+ALTER TABLE r5_biologicallyderivedproductdispense_idx ADD COLUMN IF NOT EXISTS "patient_type" TEXT;
+ALTER TABLE r5_biologicallyderivedproductdispense_idx ADD COLUMN IF NOT EXISTS "patient_uri" TEXT;
+ALTER TABLE r5_biologicallyderivedproductdispense_idx ADD COLUMN IF NOT EXISTS "product_id" TEXT;
+ALTER TABLE r5_biologicallyderivedproductdispense_idx ADD COLUMN IF NOT EXISTS "product_type" TEXT;
+ALTER TABLE r5_biologicallyderivedproductdispense_idx ADD COLUMN IF NOT EXISTS "product_uri" TEXT;
+ALTER TABLE r5_biologicallyderivedproductdispense_idx ADD COLUMN IF NOT EXISTS "status_code" TEXT;
+ALTER TABLE r5_biologicallyderivedproductdispense_idx ADD COLUMN IF NOT EXISTS "status_system" TEXT;
+CREATE INDEX IF NOT EXISTS idx_r5_biologicallyderivedproductdispense_idx_patient_id ON r5_biologicallyderivedproductdispense_idx (scope, "patient_id");
+CREATE INDEX IF NOT EXISTS idx_r5_biologicallyderivedproductdispense_idx_product_id ON r5_biologicallyderivedproductdispense_idx (scope, "product_id");
+CREATE INDEX IF NOT EXISTS idx_r5_biologicallyderivedproductdispense_idx_status_code ON r5_biologicallyderivedproductdispense_idx (scope, "status_code");
+CREATE TABLE IF NOT EXISTS r5_bodystructure_idx (
+    res_key BIGINT PRIMARY KEY,
+    scope   BIGINT NOT NULL
+);
+ALTER TABLE r5_bodystructure_idx ADD COLUMN IF NOT EXISTS "patient_id" TEXT;
+ALTER TABLE r5_bodystructure_idx ADD COLUMN IF NOT EXISTS "patient_type" TEXT;
+ALTER TABLE r5_bodystructure_idx ADD COLUMN IF NOT EXISTS "patient_uri" TEXT;
+CREATE INDEX IF NOT EXISTS idx_r5_bodystructure_idx_patient_id ON r5_bodystructure_idx (scope, "patient_id");
 CREATE TABLE IF NOT EXISTS r5_bundle_idx (
     res_key BIGINT PRIMARY KEY,
     scope   BIGINT NOT NULL
@@ -261,18 +422,48 @@ CREATE TABLE IF NOT EXISTS r5_capabilitystatement_idx (
     res_key BIGINT PRIMARY KEY,
     scope   BIGINT NOT NULL
 );
+ALTER TABLE r5_capabilitystatement_idx ADD COLUMN IF NOT EXISTS "date_end" BIGINT;
+ALTER TABLE r5_capabilitystatement_idx ADD COLUMN IF NOT EXISTS "date_start" BIGINT;
+ALTER TABLE r5_capabilitystatement_idx ADD COLUMN IF NOT EXISTS "description" TEXT;
 ALTER TABLE r5_capabilitystatement_idx ADD COLUMN IF NOT EXISTS "fhirversion_code" TEXT;
 ALTER TABLE r5_capabilitystatement_idx ADD COLUMN IF NOT EXISTS "fhirversion_system" TEXT;
+ALTER TABLE r5_capabilitystatement_idx ADD COLUMN IF NOT EXISTS "name" TEXT;
+ALTER TABLE r5_capabilitystatement_idx ADD COLUMN IF NOT EXISTS "publisher" TEXT;
 ALTER TABLE r5_capabilitystatement_idx ADD COLUMN IF NOT EXISTS "software" TEXT;
+ALTER TABLE r5_capabilitystatement_idx ADD COLUMN IF NOT EXISTS "status_code" TEXT;
+ALTER TABLE r5_capabilitystatement_idx ADD COLUMN IF NOT EXISTS "status_system" TEXT;
+ALTER TABLE r5_capabilitystatement_idx ADD COLUMN IF NOT EXISTS "title" TEXT;
+ALTER TABLE r5_capabilitystatement_idx ADD COLUMN IF NOT EXISTS "url" TEXT;
+ALTER TABLE r5_capabilitystatement_idx ADD COLUMN IF NOT EXISTS "version_code" TEXT;
+ALTER TABLE r5_capabilitystatement_idx ADD COLUMN IF NOT EXISTS "version_system" TEXT;
+CREATE INDEX IF NOT EXISTS idx_r5_capabilitystatement_idx_date_end ON r5_capabilitystatement_idx (scope, "date_end" DESC NULLS LAST);
+CREATE INDEX IF NOT EXISTS idx_r5_capabilitystatement_idx_date_start ON r5_capabilitystatement_idx (scope, "date_start");
+CREATE INDEX IF NOT EXISTS idx_r5_capabilitystatement_idx_description_prefix ON r5_capabilitystatement_idx (scope, LOWER(LEFT("description", 512)) text_pattern_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_capabilitystatement_idx_description_ct ON r5_capabilitystatement_idx USING GIN (scope, LOWER("description") gin_trgm_ops);
 CREATE INDEX IF NOT EXISTS idx_r5_capabilitystatement_idx_fhirversion_code ON r5_capabilitystatement_idx (scope, "fhirversion_code");
+CREATE INDEX IF NOT EXISTS idx_r5_capabilitystatement_idx_name_prefix ON r5_capabilitystatement_idx (scope, LOWER(LEFT("name", 512)) text_pattern_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_capabilitystatement_idx_name_ct ON r5_capabilitystatement_idx USING GIN (scope, LOWER("name") gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_capabilitystatement_idx_publisher_prefix ON r5_capabilitystatement_idx (scope, LOWER(LEFT("publisher", 512)) text_pattern_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_capabilitystatement_idx_publisher_ct ON r5_capabilitystatement_idx USING GIN (scope, LOWER("publisher") gin_trgm_ops);
 CREATE INDEX IF NOT EXISTS idx_r5_capabilitystatement_idx_software_prefix ON r5_capabilitystatement_idx (scope, LOWER(LEFT("software", 512)) text_pattern_ops);
 CREATE INDEX IF NOT EXISTS idx_r5_capabilitystatement_idx_software_ct ON r5_capabilitystatement_idx USING GIN (scope, LOWER("software") gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_capabilitystatement_idx_status_code ON r5_capabilitystatement_idx (scope, "status_code");
+CREATE INDEX IF NOT EXISTS idx_r5_capabilitystatement_idx_title_prefix ON r5_capabilitystatement_idx (scope, LOWER(LEFT("title", 512)) text_pattern_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_capabilitystatement_idx_title_ct ON r5_capabilitystatement_idx USING GIN (scope, LOWER("title") gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_capabilitystatement_idx_url ON r5_capabilitystatement_idx (scope, "url");
+CREATE INDEX IF NOT EXISTS idx_r5_capabilitystatement_idx_version_code ON r5_capabilitystatement_idx (scope, "version_code");
 CREATE TABLE IF NOT EXISTS r5_careplan_idx (
     res_key BIGINT PRIMARY KEY,
     scope   BIGINT NOT NULL
 );
+ALTER TABLE r5_careplan_idx ADD COLUMN IF NOT EXISTS "custodian_id" TEXT;
+ALTER TABLE r5_careplan_idx ADD COLUMN IF NOT EXISTS "custodian_type" TEXT;
+ALTER TABLE r5_careplan_idx ADD COLUMN IF NOT EXISTS "custodian_uri" TEXT;
 ALTER TABLE r5_careplan_idx ADD COLUMN IF NOT EXISTS "date_end" BIGINT;
 ALTER TABLE r5_careplan_idx ADD COLUMN IF NOT EXISTS "date_start" BIGINT;
+ALTER TABLE r5_careplan_idx ADD COLUMN IF NOT EXISTS "encounter_id" TEXT;
+ALTER TABLE r5_careplan_idx ADD COLUMN IF NOT EXISTS "encounter_type" TEXT;
+ALTER TABLE r5_careplan_idx ADD COLUMN IF NOT EXISTS "encounter_uri" TEXT;
 ALTER TABLE r5_careplan_idx ADD COLUMN IF NOT EXISTS "intent_code" TEXT;
 ALTER TABLE r5_careplan_idx ADD COLUMN IF NOT EXISTS "intent_system" TEXT;
 ALTER TABLE r5_careplan_idx ADD COLUMN IF NOT EXISTS "patient_id" TEXT;
@@ -283,8 +474,10 @@ ALTER TABLE r5_careplan_idx ADD COLUMN IF NOT EXISTS "status_system" TEXT;
 ALTER TABLE r5_careplan_idx ADD COLUMN IF NOT EXISTS "subject_id" TEXT;
 ALTER TABLE r5_careplan_idx ADD COLUMN IF NOT EXISTS "subject_type" TEXT;
 ALTER TABLE r5_careplan_idx ADD COLUMN IF NOT EXISTS "subject_uri" TEXT;
+CREATE INDEX IF NOT EXISTS idx_r5_careplan_idx_custodian_id ON r5_careplan_idx (scope, "custodian_id");
 CREATE INDEX IF NOT EXISTS idx_r5_careplan_idx_date_end ON r5_careplan_idx (scope, "date_end" DESC NULLS LAST);
 CREATE INDEX IF NOT EXISTS idx_r5_careplan_idx_date_start ON r5_careplan_idx (scope, "date_start");
+CREATE INDEX IF NOT EXISTS idx_r5_careplan_idx_encounter_id ON r5_careplan_idx (scope, "encounter_id");
 CREATE INDEX IF NOT EXISTS idx_r5_careplan_idx_intent_code ON r5_careplan_idx (scope, "intent_code");
 CREATE INDEX IF NOT EXISTS idx_r5_careplan_idx_patient_id ON r5_careplan_idx (scope, "patient_id");
 CREATE INDEX IF NOT EXISTS idx_r5_careplan_idx_status_code ON r5_careplan_idx (scope, "status_code");
@@ -293,8 +486,6 @@ CREATE TABLE IF NOT EXISTS r5_careteam_idx (
     res_key BIGINT PRIMARY KEY,
     scope   BIGINT NOT NULL
 );
-ALTER TABLE r5_careteam_idx ADD COLUMN IF NOT EXISTS "date_end" BIGINT;
-ALTER TABLE r5_careteam_idx ADD COLUMN IF NOT EXISTS "date_start" BIGINT;
 ALTER TABLE r5_careteam_idx ADD COLUMN IF NOT EXISTS "patient_id" TEXT;
 ALTER TABLE r5_careteam_idx ADD COLUMN IF NOT EXISTS "patient_type" TEXT;
 ALTER TABLE r5_careteam_idx ADD COLUMN IF NOT EXISTS "patient_uri" TEXT;
@@ -303,8 +494,6 @@ ALTER TABLE r5_careteam_idx ADD COLUMN IF NOT EXISTS "status_system" TEXT;
 ALTER TABLE r5_careteam_idx ADD COLUMN IF NOT EXISTS "subject_id" TEXT;
 ALTER TABLE r5_careteam_idx ADD COLUMN IF NOT EXISTS "subject_type" TEXT;
 ALTER TABLE r5_careteam_idx ADD COLUMN IF NOT EXISTS "subject_uri" TEXT;
-CREATE INDEX IF NOT EXISTS idx_r5_careteam_idx_date_end ON r5_careteam_idx (scope, "date_end" DESC NULLS LAST);
-CREATE INDEX IF NOT EXISTS idx_r5_careteam_idx_date_start ON r5_careteam_idx (scope, "date_start");
 CREATE INDEX IF NOT EXISTS idx_r5_careteam_idx_patient_id ON r5_careteam_idx (scope, "patient_id");
 CREATE INDEX IF NOT EXISTS idx_r5_careteam_idx_status_code ON r5_careteam_idx (scope, "status_code");
 CREATE INDEX IF NOT EXISTS idx_r5_careteam_idx_subject_id ON r5_careteam_idx (scope, "subject_id");
@@ -312,12 +501,18 @@ CREATE TABLE IF NOT EXISTS r5_chargeitem_idx (
     res_key BIGINT PRIMARY KEY,
     scope   BIGINT NOT NULL
 );
+ALTER TABLE r5_chargeitem_idx ADD COLUMN IF NOT EXISTS "encounter_id" TEXT;
+ALTER TABLE r5_chargeitem_idx ADD COLUMN IF NOT EXISTS "encounter_type" TEXT;
+ALTER TABLE r5_chargeitem_idx ADD COLUMN IF NOT EXISTS "encounter_uri" TEXT;
 ALTER TABLE r5_chargeitem_idx ADD COLUMN IF NOT EXISTS "entered_date_end" BIGINT;
 ALTER TABLE r5_chargeitem_idx ADD COLUMN IF NOT EXISTS "entered_date_start" BIGINT;
 ALTER TABLE r5_chargeitem_idx ADD COLUMN IF NOT EXISTS "enterer_id" TEXT;
 ALTER TABLE r5_chargeitem_idx ADD COLUMN IF NOT EXISTS "enterer_type" TEXT;
 ALTER TABLE r5_chargeitem_idx ADD COLUMN IF NOT EXISTS "enterer_uri" TEXT;
 ALTER TABLE r5_chargeitem_idx ADD COLUMN IF NOT EXISTS "factor_override" DOUBLE PRECISION;
+ALTER TABLE r5_chargeitem_idx ADD COLUMN IF NOT EXISTS "patient_id" TEXT;
+ALTER TABLE r5_chargeitem_idx ADD COLUMN IF NOT EXISTS "patient_type" TEXT;
+ALTER TABLE r5_chargeitem_idx ADD COLUMN IF NOT EXISTS "patient_uri" TEXT;
 ALTER TABLE r5_chargeitem_idx ADD COLUMN IF NOT EXISTS "performing_organization_id" TEXT;
 ALTER TABLE r5_chargeitem_idx ADD COLUMN IF NOT EXISTS "performing_organization_type" TEXT;
 ALTER TABLE r5_chargeitem_idx ADD COLUMN IF NOT EXISTS "performing_organization_uri" TEXT;
@@ -332,20 +527,82 @@ ALTER TABLE r5_chargeitem_idx ADD COLUMN IF NOT EXISTS "quantity_system" TEXT;
 ALTER TABLE r5_chargeitem_idx ADD COLUMN IF NOT EXISTS "requesting_organization_id" TEXT;
 ALTER TABLE r5_chargeitem_idx ADD COLUMN IF NOT EXISTS "requesting_organization_type" TEXT;
 ALTER TABLE r5_chargeitem_idx ADD COLUMN IF NOT EXISTS "requesting_organization_uri" TEXT;
+ALTER TABLE r5_chargeitem_idx ADD COLUMN IF NOT EXISTS "status_code" TEXT;
+ALTER TABLE r5_chargeitem_idx ADD COLUMN IF NOT EXISTS "status_system" TEXT;
 ALTER TABLE r5_chargeitem_idx ADD COLUMN IF NOT EXISTS "subject_id" TEXT;
 ALTER TABLE r5_chargeitem_idx ADD COLUMN IF NOT EXISTS "subject_type" TEXT;
 ALTER TABLE r5_chargeitem_idx ADD COLUMN IF NOT EXISTS "subject_uri" TEXT;
+CREATE INDEX IF NOT EXISTS idx_r5_chargeitem_idx_encounter_id ON r5_chargeitem_idx (scope, "encounter_id");
 CREATE INDEX IF NOT EXISTS idx_r5_chargeitem_idx_entered_date_end ON r5_chargeitem_idx (scope, "entered_date_end" DESC NULLS LAST);
 CREATE INDEX IF NOT EXISTS idx_r5_chargeitem_idx_entered_date_start ON r5_chargeitem_idx (scope, "entered_date_start");
 CREATE INDEX IF NOT EXISTS idx_r5_chargeitem_idx_enterer_id ON r5_chargeitem_idx (scope, "enterer_id");
 CREATE INDEX IF NOT EXISTS idx_r5_chargeitem_idx_factor_override ON r5_chargeitem_idx (scope, "factor_override");
+CREATE INDEX IF NOT EXISTS idx_r5_chargeitem_idx_patient_id ON r5_chargeitem_idx (scope, "patient_id");
 CREATE INDEX IF NOT EXISTS idx_r5_chargeitem_idx_performing_organization_id ON r5_chargeitem_idx (scope, "performing_organization_id");
 CREATE INDEX IF NOT EXISTS idx_r5_chargeitem_idx_price_override_end ON r5_chargeitem_idx (scope, "price_override_end");
 CREATE INDEX IF NOT EXISTS idx_r5_chargeitem_idx_price_override_start ON r5_chargeitem_idx (scope, "price_override_start");
 CREATE INDEX IF NOT EXISTS idx_r5_chargeitem_idx_quantity_end ON r5_chargeitem_idx (scope, "quantity_end");
 CREATE INDEX IF NOT EXISTS idx_r5_chargeitem_idx_quantity_start ON r5_chargeitem_idx (scope, "quantity_start");
 CREATE INDEX IF NOT EXISTS idx_r5_chargeitem_idx_requesting_organization_id ON r5_chargeitem_idx (scope, "requesting_organization_id");
+CREATE INDEX IF NOT EXISTS idx_r5_chargeitem_idx_status_code ON r5_chargeitem_idx (scope, "status_code");
 CREATE INDEX IF NOT EXISTS idx_r5_chargeitem_idx_subject_id ON r5_chargeitem_idx (scope, "subject_id");
+CREATE TABLE IF NOT EXISTS r5_chargeitemdefinition_idx (
+    res_key BIGINT PRIMARY KEY,
+    scope   BIGINT NOT NULL
+);
+ALTER TABLE r5_chargeitemdefinition_idx ADD COLUMN IF NOT EXISTS "date_end" BIGINT;
+ALTER TABLE r5_chargeitemdefinition_idx ADD COLUMN IF NOT EXISTS "date_start" BIGINT;
+ALTER TABLE r5_chargeitemdefinition_idx ADD COLUMN IF NOT EXISTS "description" TEXT;
+ALTER TABLE r5_chargeitemdefinition_idx ADD COLUMN IF NOT EXISTS "publisher" TEXT;
+ALTER TABLE r5_chargeitemdefinition_idx ADD COLUMN IF NOT EXISTS "status_code" TEXT;
+ALTER TABLE r5_chargeitemdefinition_idx ADD COLUMN IF NOT EXISTS "status_system" TEXT;
+ALTER TABLE r5_chargeitemdefinition_idx ADD COLUMN IF NOT EXISTS "title" TEXT;
+ALTER TABLE r5_chargeitemdefinition_idx ADD COLUMN IF NOT EXISTS "url" TEXT;
+ALTER TABLE r5_chargeitemdefinition_idx ADD COLUMN IF NOT EXISTS "version_code" TEXT;
+ALTER TABLE r5_chargeitemdefinition_idx ADD COLUMN IF NOT EXISTS "version_system" TEXT;
+CREATE INDEX IF NOT EXISTS idx_r5_chargeitemdefinition_idx_date_end ON r5_chargeitemdefinition_idx (scope, "date_end" DESC NULLS LAST);
+CREATE INDEX IF NOT EXISTS idx_r5_chargeitemdefinition_idx_date_start ON r5_chargeitemdefinition_idx (scope, "date_start");
+CREATE INDEX IF NOT EXISTS idx_r5_chargeitemdefinition_idx_description_prefix ON r5_chargeitemdefinition_idx (scope, LOWER(LEFT("description", 512)) text_pattern_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_chargeitemdefinition_idx_description_ct ON r5_chargeitemdefinition_idx USING GIN (scope, LOWER("description") gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_chargeitemdefinition_idx_publisher_prefix ON r5_chargeitemdefinition_idx (scope, LOWER(LEFT("publisher", 512)) text_pattern_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_chargeitemdefinition_idx_publisher_ct ON r5_chargeitemdefinition_idx USING GIN (scope, LOWER("publisher") gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_chargeitemdefinition_idx_status_code ON r5_chargeitemdefinition_idx (scope, "status_code");
+CREATE INDEX IF NOT EXISTS idx_r5_chargeitemdefinition_idx_title_prefix ON r5_chargeitemdefinition_idx (scope, LOWER(LEFT("title", 512)) text_pattern_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_chargeitemdefinition_idx_title_ct ON r5_chargeitemdefinition_idx USING GIN (scope, LOWER("title") gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_chargeitemdefinition_idx_url ON r5_chargeitemdefinition_idx (scope, "url");
+CREATE INDEX IF NOT EXISTS idx_r5_chargeitemdefinition_idx_version_code ON r5_chargeitemdefinition_idx (scope, "version_code");
+CREATE TABLE IF NOT EXISTS r5_citation_idx (
+    res_key BIGINT PRIMARY KEY,
+    scope   BIGINT NOT NULL
+);
+ALTER TABLE r5_citation_idx ADD COLUMN IF NOT EXISTS "date_end" BIGINT;
+ALTER TABLE r5_citation_idx ADD COLUMN IF NOT EXISTS "date_start" BIGINT;
+ALTER TABLE r5_citation_idx ADD COLUMN IF NOT EXISTS "description" TEXT;
+ALTER TABLE r5_citation_idx ADD COLUMN IF NOT EXISTS "effective_end" BIGINT;
+ALTER TABLE r5_citation_idx ADD COLUMN IF NOT EXISTS "effective_start" BIGINT;
+ALTER TABLE r5_citation_idx ADD COLUMN IF NOT EXISTS "name" TEXT;
+ALTER TABLE r5_citation_idx ADD COLUMN IF NOT EXISTS "publisher" TEXT;
+ALTER TABLE r5_citation_idx ADD COLUMN IF NOT EXISTS "status_code" TEXT;
+ALTER TABLE r5_citation_idx ADD COLUMN IF NOT EXISTS "status_system" TEXT;
+ALTER TABLE r5_citation_idx ADD COLUMN IF NOT EXISTS "title" TEXT;
+ALTER TABLE r5_citation_idx ADD COLUMN IF NOT EXISTS "url" TEXT;
+ALTER TABLE r5_citation_idx ADD COLUMN IF NOT EXISTS "version_code" TEXT;
+ALTER TABLE r5_citation_idx ADD COLUMN IF NOT EXISTS "version_system" TEXT;
+CREATE INDEX IF NOT EXISTS idx_r5_citation_idx_date_end ON r5_citation_idx (scope, "date_end" DESC NULLS LAST);
+CREATE INDEX IF NOT EXISTS idx_r5_citation_idx_date_start ON r5_citation_idx (scope, "date_start");
+CREATE INDEX IF NOT EXISTS idx_r5_citation_idx_description_prefix ON r5_citation_idx (scope, LOWER(LEFT("description", 512)) text_pattern_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_citation_idx_description_ct ON r5_citation_idx USING GIN (scope, LOWER("description") gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_citation_idx_effective_end ON r5_citation_idx (scope, "effective_end" DESC NULLS LAST);
+CREATE INDEX IF NOT EXISTS idx_r5_citation_idx_effective_start ON r5_citation_idx (scope, "effective_start");
+CREATE INDEX IF NOT EXISTS idx_r5_citation_idx_name_prefix ON r5_citation_idx (scope, LOWER(LEFT("name", 512)) text_pattern_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_citation_idx_name_ct ON r5_citation_idx USING GIN (scope, LOWER("name") gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_citation_idx_publisher_prefix ON r5_citation_idx (scope, LOWER(LEFT("publisher", 512)) text_pattern_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_citation_idx_publisher_ct ON r5_citation_idx USING GIN (scope, LOWER("publisher") gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_citation_idx_status_code ON r5_citation_idx (scope, "status_code");
+CREATE INDEX IF NOT EXISTS idx_r5_citation_idx_title_prefix ON r5_citation_idx (scope, LOWER(LEFT("title", 512)) text_pattern_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_citation_idx_title_ct ON r5_citation_idx USING GIN (scope, LOWER("title") gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_citation_idx_url ON r5_citation_idx (scope, "url");
+CREATE INDEX IF NOT EXISTS idx_r5_citation_idx_version_code ON r5_citation_idx (scope, "version_code");
 CREATE TABLE IF NOT EXISTS r5_claim_idx (
     res_key BIGINT PRIMARY KEY,
     scope   BIGINT NOT NULL
@@ -361,6 +618,9 @@ ALTER TABLE r5_claim_idx ADD COLUMN IF NOT EXISTS "facility_uri" TEXT;
 ALTER TABLE r5_claim_idx ADD COLUMN IF NOT EXISTS "insurer_id" TEXT;
 ALTER TABLE r5_claim_idx ADD COLUMN IF NOT EXISTS "insurer_type" TEXT;
 ALTER TABLE r5_claim_idx ADD COLUMN IF NOT EXISTS "insurer_uri" TEXT;
+ALTER TABLE r5_claim_idx ADD COLUMN IF NOT EXISTS "patient_id" TEXT;
+ALTER TABLE r5_claim_idx ADD COLUMN IF NOT EXISTS "patient_type" TEXT;
+ALTER TABLE r5_claim_idx ADD COLUMN IF NOT EXISTS "patient_uri" TEXT;
 ALTER TABLE r5_claim_idx ADD COLUMN IF NOT EXISTS "payee_id" TEXT;
 ALTER TABLE r5_claim_idx ADD COLUMN IF NOT EXISTS "payee_type" TEXT;
 ALTER TABLE r5_claim_idx ADD COLUMN IF NOT EXISTS "payee_uri" TEXT;
@@ -376,6 +636,7 @@ CREATE INDEX IF NOT EXISTS idx_r5_claim_idx_created_start ON r5_claim_idx (scope
 CREATE INDEX IF NOT EXISTS idx_r5_claim_idx_enterer_id ON r5_claim_idx (scope, "enterer_id");
 CREATE INDEX IF NOT EXISTS idx_r5_claim_idx_facility_id ON r5_claim_idx (scope, "facility_id");
 CREATE INDEX IF NOT EXISTS idx_r5_claim_idx_insurer_id ON r5_claim_idx (scope, "insurer_id");
+CREATE INDEX IF NOT EXISTS idx_r5_claim_idx_patient_id ON r5_claim_idx (scope, "patient_id");
 CREATE INDEX IF NOT EXISTS idx_r5_claim_idx_payee_id ON r5_claim_idx (scope, "payee_id");
 CREATE INDEX IF NOT EXISTS idx_r5_claim_idx_provider_id ON r5_claim_idx (scope, "provider_id");
 CREATE INDEX IF NOT EXISTS idx_r5_claim_idx_status_code ON r5_claim_idx (scope, "status_code");
@@ -392,6 +653,9 @@ ALTER TABLE r5_claimresponse_idx ADD COLUMN IF NOT EXISTS "insurer_type" TEXT;
 ALTER TABLE r5_claimresponse_idx ADD COLUMN IF NOT EXISTS "insurer_uri" TEXT;
 ALTER TABLE r5_claimresponse_idx ADD COLUMN IF NOT EXISTS "outcome_code" TEXT;
 ALTER TABLE r5_claimresponse_idx ADD COLUMN IF NOT EXISTS "outcome_system" TEXT;
+ALTER TABLE r5_claimresponse_idx ADD COLUMN IF NOT EXISTS "patient_id" TEXT;
+ALTER TABLE r5_claimresponse_idx ADD COLUMN IF NOT EXISTS "patient_type" TEXT;
+ALTER TABLE r5_claimresponse_idx ADD COLUMN IF NOT EXISTS "patient_uri" TEXT;
 ALTER TABLE r5_claimresponse_idx ADD COLUMN IF NOT EXISTS "payment_date_end" BIGINT;
 ALTER TABLE r5_claimresponse_idx ADD COLUMN IF NOT EXISTS "payment_date_start" BIGINT;
 ALTER TABLE r5_claimresponse_idx ADD COLUMN IF NOT EXISTS "request_id" TEXT;
@@ -410,6 +674,7 @@ CREATE INDEX IF NOT EXISTS idx_r5_claimresponse_idx_disposition_prefix ON r5_cla
 CREATE INDEX IF NOT EXISTS idx_r5_claimresponse_idx_disposition_ct ON r5_claimresponse_idx USING GIN (scope, LOWER("disposition") gin_trgm_ops);
 CREATE INDEX IF NOT EXISTS idx_r5_claimresponse_idx_insurer_id ON r5_claimresponse_idx (scope, "insurer_id");
 CREATE INDEX IF NOT EXISTS idx_r5_claimresponse_idx_outcome_code ON r5_claimresponse_idx (scope, "outcome_code");
+CREATE INDEX IF NOT EXISTS idx_r5_claimresponse_idx_patient_id ON r5_claimresponse_idx (scope, "patient_id");
 CREATE INDEX IF NOT EXISTS idx_r5_claimresponse_idx_payment_date_end ON r5_claimresponse_idx (scope, "payment_date_end" DESC NULLS LAST);
 CREATE INDEX IF NOT EXISTS idx_r5_claimresponse_idx_payment_date_start ON r5_claimresponse_idx (scope, "payment_date_start");
 CREATE INDEX IF NOT EXISTS idx_r5_claimresponse_idx_request_id ON r5_claimresponse_idx (scope, "request_id");
@@ -429,9 +694,15 @@ CREATE TABLE IF NOT EXISTS r5_clinicalimpression_idx (
 );
 ALTER TABLE r5_clinicalimpression_idx ADD COLUMN IF NOT EXISTS "date_end" BIGINT;
 ALTER TABLE r5_clinicalimpression_idx ADD COLUMN IF NOT EXISTS "date_start" BIGINT;
+ALTER TABLE r5_clinicalimpression_idx ADD COLUMN IF NOT EXISTS "encounter_id" TEXT;
+ALTER TABLE r5_clinicalimpression_idx ADD COLUMN IF NOT EXISTS "encounter_type" TEXT;
+ALTER TABLE r5_clinicalimpression_idx ADD COLUMN IF NOT EXISTS "encounter_uri" TEXT;
 ALTER TABLE r5_clinicalimpression_idx ADD COLUMN IF NOT EXISTS "patient_id" TEXT;
 ALTER TABLE r5_clinicalimpression_idx ADD COLUMN IF NOT EXISTS "patient_type" TEXT;
 ALTER TABLE r5_clinicalimpression_idx ADD COLUMN IF NOT EXISTS "patient_uri" TEXT;
+ALTER TABLE r5_clinicalimpression_idx ADD COLUMN IF NOT EXISTS "performer_id" TEXT;
+ALTER TABLE r5_clinicalimpression_idx ADD COLUMN IF NOT EXISTS "performer_type" TEXT;
+ALTER TABLE r5_clinicalimpression_idx ADD COLUMN IF NOT EXISTS "performer_uri" TEXT;
 ALTER TABLE r5_clinicalimpression_idx ADD COLUMN IF NOT EXISTS "previous_id" TEXT;
 ALTER TABLE r5_clinicalimpression_idx ADD COLUMN IF NOT EXISTS "previous_type" TEXT;
 ALTER TABLE r5_clinicalimpression_idx ADD COLUMN IF NOT EXISTS "previous_uri" TEXT;
@@ -442,27 +713,82 @@ ALTER TABLE r5_clinicalimpression_idx ADD COLUMN IF NOT EXISTS "subject_type" TE
 ALTER TABLE r5_clinicalimpression_idx ADD COLUMN IF NOT EXISTS "subject_uri" TEXT;
 CREATE INDEX IF NOT EXISTS idx_r5_clinicalimpression_idx_date_end ON r5_clinicalimpression_idx (scope, "date_end" DESC NULLS LAST);
 CREATE INDEX IF NOT EXISTS idx_r5_clinicalimpression_idx_date_start ON r5_clinicalimpression_idx (scope, "date_start");
+CREATE INDEX IF NOT EXISTS idx_r5_clinicalimpression_idx_encounter_id ON r5_clinicalimpression_idx (scope, "encounter_id");
 CREATE INDEX IF NOT EXISTS idx_r5_clinicalimpression_idx_patient_id ON r5_clinicalimpression_idx (scope, "patient_id");
+CREATE INDEX IF NOT EXISTS idx_r5_clinicalimpression_idx_performer_id ON r5_clinicalimpression_idx (scope, "performer_id");
 CREATE INDEX IF NOT EXISTS idx_r5_clinicalimpression_idx_previous_id ON r5_clinicalimpression_idx (scope, "previous_id");
 CREATE INDEX IF NOT EXISTS idx_r5_clinicalimpression_idx_status_code ON r5_clinicalimpression_idx (scope, "status_code");
 CREATE INDEX IF NOT EXISTS idx_r5_clinicalimpression_idx_subject_id ON r5_clinicalimpression_idx (scope, "subject_id");
+CREATE TABLE IF NOT EXISTS r5_clinicalusedefinition_idx (
+    res_key BIGINT PRIMARY KEY,
+    scope   BIGINT NOT NULL
+);
+ALTER TABLE r5_clinicalusedefinition_idx ADD COLUMN IF NOT EXISTS "contraindication_reference_id" TEXT;
+ALTER TABLE r5_clinicalusedefinition_idx ADD COLUMN IF NOT EXISTS "contraindication_reference_type" TEXT;
+ALTER TABLE r5_clinicalusedefinition_idx ADD COLUMN IF NOT EXISTS "contraindication_reference_uri" TEXT;
+ALTER TABLE r5_clinicalusedefinition_idx ADD COLUMN IF NOT EXISTS "effect_reference_id" TEXT;
+ALTER TABLE r5_clinicalusedefinition_idx ADD COLUMN IF NOT EXISTS "effect_reference_type" TEXT;
+ALTER TABLE r5_clinicalusedefinition_idx ADD COLUMN IF NOT EXISTS "effect_reference_uri" TEXT;
+ALTER TABLE r5_clinicalusedefinition_idx ADD COLUMN IF NOT EXISTS "indication_reference_id" TEXT;
+ALTER TABLE r5_clinicalusedefinition_idx ADD COLUMN IF NOT EXISTS "indication_reference_type" TEXT;
+ALTER TABLE r5_clinicalusedefinition_idx ADD COLUMN IF NOT EXISTS "indication_reference_uri" TEXT;
+ALTER TABLE r5_clinicalusedefinition_idx ADD COLUMN IF NOT EXISTS "type_code" TEXT;
+ALTER TABLE r5_clinicalusedefinition_idx ADD COLUMN IF NOT EXISTS "type_system" TEXT;
+CREATE INDEX IF NOT EXISTS idx_r5_clinicalusedefinition_idx_contraindication_reference_id ON r5_clinicalusedefinition_idx (scope, "contraindication_reference_id");
+CREATE INDEX IF NOT EXISTS idx_r5_clinicalusedefinition_idx_effect_reference_id ON r5_clinicalusedefinition_idx (scope, "effect_reference_id");
+CREATE INDEX IF NOT EXISTS idx_r5_clinicalusedefinition_idx_indication_reference_id ON r5_clinicalusedefinition_idx (scope, "indication_reference_id");
+CREATE INDEX IF NOT EXISTS idx_r5_clinicalusedefinition_idx_type_code ON r5_clinicalusedefinition_idx (scope, "type_code");
 CREATE TABLE IF NOT EXISTS r5_codesystem_idx (
     res_key BIGINT PRIMARY KEY,
     scope   BIGINT NOT NULL
 );
 ALTER TABLE r5_codesystem_idx ADD COLUMN IF NOT EXISTS "content_mode_code" TEXT;
 ALTER TABLE r5_codesystem_idx ADD COLUMN IF NOT EXISTS "content_mode_system" TEXT;
+ALTER TABLE r5_codesystem_idx ADD COLUMN IF NOT EXISTS "date_end" BIGINT;
+ALTER TABLE r5_codesystem_idx ADD COLUMN IF NOT EXISTS "date_start" BIGINT;
+ALTER TABLE r5_codesystem_idx ADD COLUMN IF NOT EXISTS "description" TEXT;
+ALTER TABLE r5_codesystem_idx ADD COLUMN IF NOT EXISTS "effective_end" BIGINT;
+ALTER TABLE r5_codesystem_idx ADD COLUMN IF NOT EXISTS "effective_start" BIGINT;
+ALTER TABLE r5_codesystem_idx ADD COLUMN IF NOT EXISTS "name" TEXT;
+ALTER TABLE r5_codesystem_idx ADD COLUMN IF NOT EXISTS "publisher" TEXT;
+ALTER TABLE r5_codesystem_idx ADD COLUMN IF NOT EXISTS "status_code" TEXT;
+ALTER TABLE r5_codesystem_idx ADD COLUMN IF NOT EXISTS "status_system" TEXT;
 ALTER TABLE r5_codesystem_idx ADD COLUMN IF NOT EXISTS "supplements_id" TEXT;
 ALTER TABLE r5_codesystem_idx ADD COLUMN IF NOT EXISTS "supplements_type" TEXT;
 ALTER TABLE r5_codesystem_idx ADD COLUMN IF NOT EXISTS "supplements_uri" TEXT;
 ALTER TABLE r5_codesystem_idx ADD COLUMN IF NOT EXISTS "system" TEXT;
+ALTER TABLE r5_codesystem_idx ADD COLUMN IF NOT EXISTS "title" TEXT;
+ALTER TABLE r5_codesystem_idx ADD COLUMN IF NOT EXISTS "url" TEXT;
+ALTER TABLE r5_codesystem_idx ADD COLUMN IF NOT EXISTS "version_code" TEXT;
+ALTER TABLE r5_codesystem_idx ADD COLUMN IF NOT EXISTS "version_system" TEXT;
 CREATE INDEX IF NOT EXISTS idx_r5_codesystem_idx_content_mode_code ON r5_codesystem_idx (scope, "content_mode_code");
+CREATE INDEX IF NOT EXISTS idx_r5_codesystem_idx_date_end ON r5_codesystem_idx (scope, "date_end" DESC NULLS LAST);
+CREATE INDEX IF NOT EXISTS idx_r5_codesystem_idx_date_start ON r5_codesystem_idx (scope, "date_start");
+CREATE INDEX IF NOT EXISTS idx_r5_codesystem_idx_description_prefix ON r5_codesystem_idx (scope, LOWER(LEFT("description", 512)) text_pattern_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_codesystem_idx_description_ct ON r5_codesystem_idx USING GIN (scope, LOWER("description") gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_codesystem_idx_effective_end ON r5_codesystem_idx (scope, "effective_end" DESC NULLS LAST);
+CREATE INDEX IF NOT EXISTS idx_r5_codesystem_idx_effective_start ON r5_codesystem_idx (scope, "effective_start");
+CREATE INDEX IF NOT EXISTS idx_r5_codesystem_idx_name_prefix ON r5_codesystem_idx (scope, LOWER(LEFT("name", 512)) text_pattern_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_codesystem_idx_name_ct ON r5_codesystem_idx USING GIN (scope, LOWER("name") gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_codesystem_idx_publisher_prefix ON r5_codesystem_idx (scope, LOWER(LEFT("publisher", 512)) text_pattern_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_codesystem_idx_publisher_ct ON r5_codesystem_idx USING GIN (scope, LOWER("publisher") gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_codesystem_idx_status_code ON r5_codesystem_idx (scope, "status_code");
 CREATE INDEX IF NOT EXISTS idx_r5_codesystem_idx_supplements_id ON r5_codesystem_idx (scope, "supplements_id");
 CREATE INDEX IF NOT EXISTS idx_r5_codesystem_idx_system ON r5_codesystem_idx (scope, "system");
+CREATE INDEX IF NOT EXISTS idx_r5_codesystem_idx_title_prefix ON r5_codesystem_idx (scope, LOWER(LEFT("title", 512)) text_pattern_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_codesystem_idx_title_ct ON r5_codesystem_idx USING GIN (scope, LOWER("title") gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_codesystem_idx_url ON r5_codesystem_idx (scope, "url");
+CREATE INDEX IF NOT EXISTS idx_r5_codesystem_idx_version_code ON r5_codesystem_idx (scope, "version_code");
 CREATE TABLE IF NOT EXISTS r5_communication_idx (
     res_key BIGINT PRIMARY KEY,
     scope   BIGINT NOT NULL
 );
+ALTER TABLE r5_communication_idx ADD COLUMN IF NOT EXISTS "encounter_id" TEXT;
+ALTER TABLE r5_communication_idx ADD COLUMN IF NOT EXISTS "encounter_type" TEXT;
+ALTER TABLE r5_communication_idx ADD COLUMN IF NOT EXISTS "encounter_uri" TEXT;
+ALTER TABLE r5_communication_idx ADD COLUMN IF NOT EXISTS "patient_id" TEXT;
+ALTER TABLE r5_communication_idx ADD COLUMN IF NOT EXISTS "patient_type" TEXT;
+ALTER TABLE r5_communication_idx ADD COLUMN IF NOT EXISTS "patient_uri" TEXT;
 ALTER TABLE r5_communication_idx ADD COLUMN IF NOT EXISTS "received_end" BIGINT;
 ALTER TABLE r5_communication_idx ADD COLUMN IF NOT EXISTS "received_start" BIGINT;
 ALTER TABLE r5_communication_idx ADD COLUMN IF NOT EXISTS "sender_id" TEXT;
@@ -475,6 +801,8 @@ ALTER TABLE r5_communication_idx ADD COLUMN IF NOT EXISTS "status_system" TEXT;
 ALTER TABLE r5_communication_idx ADD COLUMN IF NOT EXISTS "subject_id" TEXT;
 ALTER TABLE r5_communication_idx ADD COLUMN IF NOT EXISTS "subject_type" TEXT;
 ALTER TABLE r5_communication_idx ADD COLUMN IF NOT EXISTS "subject_uri" TEXT;
+CREATE INDEX IF NOT EXISTS idx_r5_communication_idx_encounter_id ON r5_communication_idx (scope, "encounter_id");
+CREATE INDEX IF NOT EXISTS idx_r5_communication_idx_patient_id ON r5_communication_idx (scope, "patient_id");
 CREATE INDEX IF NOT EXISTS idx_r5_communication_idx_received_end ON r5_communication_idx (scope, "received_end" DESC NULLS LAST);
 CREATE INDEX IF NOT EXISTS idx_r5_communication_idx_received_start ON r5_communication_idx (scope, "received_start");
 CREATE INDEX IF NOT EXISTS idx_r5_communication_idx_sender_id ON r5_communication_idx (scope, "sender_id");
@@ -488,10 +816,16 @@ CREATE TABLE IF NOT EXISTS r5_communicationrequest_idx (
 );
 ALTER TABLE r5_communicationrequest_idx ADD COLUMN IF NOT EXISTS "authored_end" BIGINT;
 ALTER TABLE r5_communicationrequest_idx ADD COLUMN IF NOT EXISTS "authored_start" BIGINT;
+ALTER TABLE r5_communicationrequest_idx ADD COLUMN IF NOT EXISTS "encounter_id" TEXT;
+ALTER TABLE r5_communicationrequest_idx ADD COLUMN IF NOT EXISTS "encounter_type" TEXT;
+ALTER TABLE r5_communicationrequest_idx ADD COLUMN IF NOT EXISTS "encounter_uri" TEXT;
 ALTER TABLE r5_communicationrequest_idx ADD COLUMN IF NOT EXISTS "group_identifier_code" TEXT;
 ALTER TABLE r5_communicationrequest_idx ADD COLUMN IF NOT EXISTS "group_identifier_system" TEXT;
 ALTER TABLE r5_communicationrequest_idx ADD COLUMN IF NOT EXISTS "occurrence_end" BIGINT;
 ALTER TABLE r5_communicationrequest_idx ADD COLUMN IF NOT EXISTS "occurrence_start" BIGINT;
+ALTER TABLE r5_communicationrequest_idx ADD COLUMN IF NOT EXISTS "patient_id" TEXT;
+ALTER TABLE r5_communicationrequest_idx ADD COLUMN IF NOT EXISTS "patient_type" TEXT;
+ALTER TABLE r5_communicationrequest_idx ADD COLUMN IF NOT EXISTS "patient_uri" TEXT;
 ALTER TABLE r5_communicationrequest_idx ADD COLUMN IF NOT EXISTS "priority_code" TEXT;
 ALTER TABLE r5_communicationrequest_idx ADD COLUMN IF NOT EXISTS "priority_system" TEXT;
 ALTER TABLE r5_communicationrequest_idx ADD COLUMN IF NOT EXISTS "requester_id" TEXT;
@@ -504,9 +838,11 @@ ALTER TABLE r5_communicationrequest_idx ADD COLUMN IF NOT EXISTS "subject_type" 
 ALTER TABLE r5_communicationrequest_idx ADD COLUMN IF NOT EXISTS "subject_uri" TEXT;
 CREATE INDEX IF NOT EXISTS idx_r5_communicationrequest_idx_authored_end ON r5_communicationrequest_idx (scope, "authored_end" DESC NULLS LAST);
 CREATE INDEX IF NOT EXISTS idx_r5_communicationrequest_idx_authored_start ON r5_communicationrequest_idx (scope, "authored_start");
+CREATE INDEX IF NOT EXISTS idx_r5_communicationrequest_idx_encounter_id ON r5_communicationrequest_idx (scope, "encounter_id");
 CREATE INDEX IF NOT EXISTS idx_r5_communicationrequest_idx_group_identifier_code ON r5_communicationrequest_idx (scope, "group_identifier_code");
 CREATE INDEX IF NOT EXISTS idx_r5_communicationrequest_idx_occurrence_end ON r5_communicationrequest_idx (scope, "occurrence_end" DESC NULLS LAST);
 CREATE INDEX IF NOT EXISTS idx_r5_communicationrequest_idx_occurrence_start ON r5_communicationrequest_idx (scope, "occurrence_start");
+CREATE INDEX IF NOT EXISTS idx_r5_communicationrequest_idx_patient_id ON r5_communicationrequest_idx (scope, "patient_id");
 CREATE INDEX IF NOT EXISTS idx_r5_communicationrequest_idx_priority_code ON r5_communicationrequest_idx (scope, "priority_code");
 CREATE INDEX IF NOT EXISTS idx_r5_communicationrequest_idx_requester_id ON r5_communicationrequest_idx (scope, "requester_id");
 CREATE INDEX IF NOT EXISTS idx_r5_communicationrequest_idx_status_code ON r5_communicationrequest_idx (scope, "status_code");
@@ -517,7 +853,28 @@ CREATE TABLE IF NOT EXISTS r5_compartmentdefinition_idx (
 );
 ALTER TABLE r5_compartmentdefinition_idx ADD COLUMN IF NOT EXISTS "code_code" TEXT;
 ALTER TABLE r5_compartmentdefinition_idx ADD COLUMN IF NOT EXISTS "code_system" TEXT;
+ALTER TABLE r5_compartmentdefinition_idx ADD COLUMN IF NOT EXISTS "date_end" BIGINT;
+ALTER TABLE r5_compartmentdefinition_idx ADD COLUMN IF NOT EXISTS "date_start" BIGINT;
+ALTER TABLE r5_compartmentdefinition_idx ADD COLUMN IF NOT EXISTS "description" TEXT;
+ALTER TABLE r5_compartmentdefinition_idx ADD COLUMN IF NOT EXISTS "name" TEXT;
+ALTER TABLE r5_compartmentdefinition_idx ADD COLUMN IF NOT EXISTS "publisher" TEXT;
+ALTER TABLE r5_compartmentdefinition_idx ADD COLUMN IF NOT EXISTS "status_code" TEXT;
+ALTER TABLE r5_compartmentdefinition_idx ADD COLUMN IF NOT EXISTS "status_system" TEXT;
+ALTER TABLE r5_compartmentdefinition_idx ADD COLUMN IF NOT EXISTS "url" TEXT;
+ALTER TABLE r5_compartmentdefinition_idx ADD COLUMN IF NOT EXISTS "version_code" TEXT;
+ALTER TABLE r5_compartmentdefinition_idx ADD COLUMN IF NOT EXISTS "version_system" TEXT;
 CREATE INDEX IF NOT EXISTS idx_r5_compartmentdefinition_idx_code_code ON r5_compartmentdefinition_idx (scope, "code_code");
+CREATE INDEX IF NOT EXISTS idx_r5_compartmentdefinition_idx_date_end ON r5_compartmentdefinition_idx (scope, "date_end" DESC NULLS LAST);
+CREATE INDEX IF NOT EXISTS idx_r5_compartmentdefinition_idx_date_start ON r5_compartmentdefinition_idx (scope, "date_start");
+CREATE INDEX IF NOT EXISTS idx_r5_compartmentdefinition_idx_description_prefix ON r5_compartmentdefinition_idx (scope, LOWER(LEFT("description", 512)) text_pattern_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_compartmentdefinition_idx_description_ct ON r5_compartmentdefinition_idx USING GIN (scope, LOWER("description") gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_compartmentdefinition_idx_name_prefix ON r5_compartmentdefinition_idx (scope, LOWER(LEFT("name", 512)) text_pattern_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_compartmentdefinition_idx_name_ct ON r5_compartmentdefinition_idx USING GIN (scope, LOWER("name") gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_compartmentdefinition_idx_publisher_prefix ON r5_compartmentdefinition_idx (scope, LOWER(LEFT("publisher", 512)) text_pattern_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_compartmentdefinition_idx_publisher_ct ON r5_compartmentdefinition_idx USING GIN (scope, LOWER("publisher") gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_compartmentdefinition_idx_status_code ON r5_compartmentdefinition_idx (scope, "status_code");
+CREATE INDEX IF NOT EXISTS idx_r5_compartmentdefinition_idx_url ON r5_compartmentdefinition_idx (scope, "url");
+CREATE INDEX IF NOT EXISTS idx_r5_compartmentdefinition_idx_version_code ON r5_compartmentdefinition_idx (scope, "version_code");
 CREATE TABLE IF NOT EXISTS r5_composition_idx (
     res_key BIGINT PRIMARY KEY,
     scope   BIGINT NOT NULL
@@ -527,30 +884,81 @@ ALTER TABLE r5_composition_idx ADD COLUMN IF NOT EXISTS "date_start" BIGINT;
 ALTER TABLE r5_composition_idx ADD COLUMN IF NOT EXISTS "encounter_id" TEXT;
 ALTER TABLE r5_composition_idx ADD COLUMN IF NOT EXISTS "encounter_type" TEXT;
 ALTER TABLE r5_composition_idx ADD COLUMN IF NOT EXISTS "encounter_uri" TEXT;
-ALTER TABLE r5_composition_idx ADD COLUMN IF NOT EXISTS "identifier_code" TEXT;
-ALTER TABLE r5_composition_idx ADD COLUMN IF NOT EXISTS "identifier_system" TEXT;
-ALTER TABLE r5_composition_idx ADD COLUMN IF NOT EXISTS "patient_id" TEXT;
-ALTER TABLE r5_composition_idx ADD COLUMN IF NOT EXISTS "patient_type" TEXT;
-ALTER TABLE r5_composition_idx ADD COLUMN IF NOT EXISTS "patient_uri" TEXT;
 ALTER TABLE r5_composition_idx ADD COLUMN IF NOT EXISTS "status_code" TEXT;
 ALTER TABLE r5_composition_idx ADD COLUMN IF NOT EXISTS "status_system" TEXT;
-ALTER TABLE r5_composition_idx ADD COLUMN IF NOT EXISTS "subject_id" TEXT;
-ALTER TABLE r5_composition_idx ADD COLUMN IF NOT EXISTS "subject_type" TEXT;
-ALTER TABLE r5_composition_idx ADD COLUMN IF NOT EXISTS "subject_uri" TEXT;
 ALTER TABLE r5_composition_idx ADD COLUMN IF NOT EXISTS "title" TEXT;
+ALTER TABLE r5_composition_idx ADD COLUMN IF NOT EXISTS "url" TEXT;
+ALTER TABLE r5_composition_idx ADD COLUMN IF NOT EXISTS "version_code" TEXT;
+ALTER TABLE r5_composition_idx ADD COLUMN IF NOT EXISTS "version_system" TEXT;
 CREATE INDEX IF NOT EXISTS idx_r5_composition_idx_date_end ON r5_composition_idx (scope, "date_end" DESC NULLS LAST);
 CREATE INDEX IF NOT EXISTS idx_r5_composition_idx_date_start ON r5_composition_idx (scope, "date_start");
 CREATE INDEX IF NOT EXISTS idx_r5_composition_idx_encounter_id ON r5_composition_idx (scope, "encounter_id");
-CREATE INDEX IF NOT EXISTS idx_r5_composition_idx_identifier_code ON r5_composition_idx (scope, "identifier_code");
-CREATE INDEX IF NOT EXISTS idx_r5_composition_idx_patient_id ON r5_composition_idx (scope, "patient_id");
 CREATE INDEX IF NOT EXISTS idx_r5_composition_idx_status_code ON r5_composition_idx (scope, "status_code");
-CREATE INDEX IF NOT EXISTS idx_r5_composition_idx_subject_id ON r5_composition_idx (scope, "subject_id");
 CREATE INDEX IF NOT EXISTS idx_r5_composition_idx_title_prefix ON r5_composition_idx (scope, LOWER(LEFT("title", 512)) text_pattern_ops);
 CREATE INDEX IF NOT EXISTS idx_r5_composition_idx_title_ct ON r5_composition_idx USING GIN (scope, LOWER("title") gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_composition_idx_url ON r5_composition_idx (scope, "url");
+CREATE INDEX IF NOT EXISTS idx_r5_composition_idx_version_code ON r5_composition_idx (scope, "version_code");
+CREATE TABLE IF NOT EXISTS r5_conceptmap_idx (
+    res_key BIGINT PRIMARY KEY,
+    scope   BIGINT NOT NULL
+);
+ALTER TABLE r5_conceptmap_idx ADD COLUMN IF NOT EXISTS "date_end" BIGINT;
+ALTER TABLE r5_conceptmap_idx ADD COLUMN IF NOT EXISTS "date_start" BIGINT;
+ALTER TABLE r5_conceptmap_idx ADD COLUMN IF NOT EXISTS "description" TEXT;
+ALTER TABLE r5_conceptmap_idx ADD COLUMN IF NOT EXISTS "effective_end" BIGINT;
+ALTER TABLE r5_conceptmap_idx ADD COLUMN IF NOT EXISTS "effective_start" BIGINT;
+ALTER TABLE r5_conceptmap_idx ADD COLUMN IF NOT EXISTS "name" TEXT;
+ALTER TABLE r5_conceptmap_idx ADD COLUMN IF NOT EXISTS "publisher" TEXT;
+ALTER TABLE r5_conceptmap_idx ADD COLUMN IF NOT EXISTS "source_scope_id" TEXT;
+ALTER TABLE r5_conceptmap_idx ADD COLUMN IF NOT EXISTS "source_scope_type" TEXT;
+ALTER TABLE r5_conceptmap_idx ADD COLUMN IF NOT EXISTS "source_scope_uri" TEXT;
+ALTER TABLE r5_conceptmap_idx ADD COLUMN IF NOT EXISTS "status_code" TEXT;
+ALTER TABLE r5_conceptmap_idx ADD COLUMN IF NOT EXISTS "status_system" TEXT;
+ALTER TABLE r5_conceptmap_idx ADD COLUMN IF NOT EXISTS "target_scope_id" TEXT;
+ALTER TABLE r5_conceptmap_idx ADD COLUMN IF NOT EXISTS "target_scope_type" TEXT;
+ALTER TABLE r5_conceptmap_idx ADD COLUMN IF NOT EXISTS "target_scope_uri" TEXT;
+ALTER TABLE r5_conceptmap_idx ADD COLUMN IF NOT EXISTS "title" TEXT;
+ALTER TABLE r5_conceptmap_idx ADD COLUMN IF NOT EXISTS "url" TEXT;
+ALTER TABLE r5_conceptmap_idx ADD COLUMN IF NOT EXISTS "version_code" TEXT;
+ALTER TABLE r5_conceptmap_idx ADD COLUMN IF NOT EXISTS "version_system" TEXT;
+CREATE INDEX IF NOT EXISTS idx_r5_conceptmap_idx_date_end ON r5_conceptmap_idx (scope, "date_end" DESC NULLS LAST);
+CREATE INDEX IF NOT EXISTS idx_r5_conceptmap_idx_date_start ON r5_conceptmap_idx (scope, "date_start");
+CREATE INDEX IF NOT EXISTS idx_r5_conceptmap_idx_description_prefix ON r5_conceptmap_idx (scope, LOWER(LEFT("description", 512)) text_pattern_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_conceptmap_idx_description_ct ON r5_conceptmap_idx USING GIN (scope, LOWER("description") gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_conceptmap_idx_effective_end ON r5_conceptmap_idx (scope, "effective_end" DESC NULLS LAST);
+CREATE INDEX IF NOT EXISTS idx_r5_conceptmap_idx_effective_start ON r5_conceptmap_idx (scope, "effective_start");
+CREATE INDEX IF NOT EXISTS idx_r5_conceptmap_idx_name_prefix ON r5_conceptmap_idx (scope, LOWER(LEFT("name", 512)) text_pattern_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_conceptmap_idx_name_ct ON r5_conceptmap_idx USING GIN (scope, LOWER("name") gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_conceptmap_idx_publisher_prefix ON r5_conceptmap_idx (scope, LOWER(LEFT("publisher", 512)) text_pattern_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_conceptmap_idx_publisher_ct ON r5_conceptmap_idx USING GIN (scope, LOWER("publisher") gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_conceptmap_idx_source_scope_id ON r5_conceptmap_idx (scope, "source_scope_id");
+CREATE INDEX IF NOT EXISTS idx_r5_conceptmap_idx_status_code ON r5_conceptmap_idx (scope, "status_code");
+CREATE INDEX IF NOT EXISTS idx_r5_conceptmap_idx_target_scope_id ON r5_conceptmap_idx (scope, "target_scope_id");
+CREATE INDEX IF NOT EXISTS idx_r5_conceptmap_idx_title_prefix ON r5_conceptmap_idx (scope, LOWER(LEFT("title", 512)) text_pattern_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_conceptmap_idx_title_ct ON r5_conceptmap_idx USING GIN (scope, LOWER("title") gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_conceptmap_idx_url ON r5_conceptmap_idx (scope, "url");
+CREATE INDEX IF NOT EXISTS idx_r5_conceptmap_idx_version_code ON r5_conceptmap_idx (scope, "version_code");
 CREATE TABLE IF NOT EXISTS r5_condition_idx (
     res_key BIGINT PRIMARY KEY,
     scope   BIGINT NOT NULL
 );
+ALTER TABLE r5_condition_idx ADD COLUMN IF NOT EXISTS "abatement_age_code" TEXT;
+ALTER TABLE r5_condition_idx ADD COLUMN IF NOT EXISTS "abatement_age_end" DOUBLE PRECISION;
+ALTER TABLE r5_condition_idx ADD COLUMN IF NOT EXISTS "abatement_age_start" DOUBLE PRECISION;
+ALTER TABLE r5_condition_idx ADD COLUMN IF NOT EXISTS "abatement_age_system" TEXT;
+ALTER TABLE r5_condition_idx ADD COLUMN IF NOT EXISTS "abatement_date_end" BIGINT;
+ALTER TABLE r5_condition_idx ADD COLUMN IF NOT EXISTS "abatement_date_start" BIGINT;
+ALTER TABLE r5_condition_idx ADD COLUMN IF NOT EXISTS "abatement_string" TEXT;
+ALTER TABLE r5_condition_idx ADD COLUMN IF NOT EXISTS "encounter_id" TEXT;
+ALTER TABLE r5_condition_idx ADD COLUMN IF NOT EXISTS "encounter_type" TEXT;
+ALTER TABLE r5_condition_idx ADD COLUMN IF NOT EXISTS "encounter_uri" TEXT;
+ALTER TABLE r5_condition_idx ADD COLUMN IF NOT EXISTS "onset_age_code" TEXT;
+ALTER TABLE r5_condition_idx ADD COLUMN IF NOT EXISTS "onset_age_end" DOUBLE PRECISION;
+ALTER TABLE r5_condition_idx ADD COLUMN IF NOT EXISTS "onset_age_start" DOUBLE PRECISION;
+ALTER TABLE r5_condition_idx ADD COLUMN IF NOT EXISTS "onset_age_system" TEXT;
+ALTER TABLE r5_condition_idx ADD COLUMN IF NOT EXISTS "onset_date_end" BIGINT;
+ALTER TABLE r5_condition_idx ADD COLUMN IF NOT EXISTS "onset_date_start" BIGINT;
+ALTER TABLE r5_condition_idx ADD COLUMN IF NOT EXISTS "onset_info" TEXT;
 ALTER TABLE r5_condition_idx ADD COLUMN IF NOT EXISTS "patient_id" TEXT;
 ALTER TABLE r5_condition_idx ADD COLUMN IF NOT EXISTS "patient_type" TEXT;
 ALTER TABLE r5_condition_idx ADD COLUMN IF NOT EXISTS "patient_uri" TEXT;
@@ -559,10 +967,51 @@ ALTER TABLE r5_condition_idx ADD COLUMN IF NOT EXISTS "recorded_date_start" BIGI
 ALTER TABLE r5_condition_idx ADD COLUMN IF NOT EXISTS "subject_id" TEXT;
 ALTER TABLE r5_condition_idx ADD COLUMN IF NOT EXISTS "subject_type" TEXT;
 ALTER TABLE r5_condition_idx ADD COLUMN IF NOT EXISTS "subject_uri" TEXT;
+CREATE INDEX IF NOT EXISTS idx_r5_condition_idx_abatement_age_end ON r5_condition_idx (scope, "abatement_age_end");
+CREATE INDEX IF NOT EXISTS idx_r5_condition_idx_abatement_age_start ON r5_condition_idx (scope, "abatement_age_start");
+CREATE INDEX IF NOT EXISTS idx_r5_condition_idx_abatement_date_end ON r5_condition_idx (scope, "abatement_date_end" DESC NULLS LAST);
+CREATE INDEX IF NOT EXISTS idx_r5_condition_idx_abatement_date_start ON r5_condition_idx (scope, "abatement_date_start");
+CREATE INDEX IF NOT EXISTS idx_r5_condition_idx_abatement_string_prefix ON r5_condition_idx (scope, LOWER(LEFT("abatement_string", 512)) text_pattern_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_condition_idx_abatement_string_ct ON r5_condition_idx USING GIN (scope, LOWER("abatement_string") gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_condition_idx_encounter_id ON r5_condition_idx (scope, "encounter_id");
+CREATE INDEX IF NOT EXISTS idx_r5_condition_idx_onset_age_end ON r5_condition_idx (scope, "onset_age_end");
+CREATE INDEX IF NOT EXISTS idx_r5_condition_idx_onset_age_start ON r5_condition_idx (scope, "onset_age_start");
+CREATE INDEX IF NOT EXISTS idx_r5_condition_idx_onset_date_end ON r5_condition_idx (scope, "onset_date_end" DESC NULLS LAST);
+CREATE INDEX IF NOT EXISTS idx_r5_condition_idx_onset_date_start ON r5_condition_idx (scope, "onset_date_start");
+CREATE INDEX IF NOT EXISTS idx_r5_condition_idx_onset_info_prefix ON r5_condition_idx (scope, LOWER(LEFT("onset_info", 512)) text_pattern_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_condition_idx_onset_info_ct ON r5_condition_idx USING GIN (scope, LOWER("onset_info") gin_trgm_ops);
 CREATE INDEX IF NOT EXISTS idx_r5_condition_idx_patient_id ON r5_condition_idx (scope, "patient_id");
 CREATE INDEX IF NOT EXISTS idx_r5_condition_idx_recorded_date_end ON r5_condition_idx (scope, "recorded_date_end" DESC NULLS LAST);
 CREATE INDEX IF NOT EXISTS idx_r5_condition_idx_recorded_date_start ON r5_condition_idx (scope, "recorded_date_start");
 CREATE INDEX IF NOT EXISTS idx_r5_condition_idx_subject_id ON r5_condition_idx (scope, "subject_id");
+CREATE TABLE IF NOT EXISTS r5_conditiondefinition_idx (
+    res_key BIGINT PRIMARY KEY,
+    scope   BIGINT NOT NULL
+);
+ALTER TABLE r5_conditiondefinition_idx ADD COLUMN IF NOT EXISTS "date_end" BIGINT;
+ALTER TABLE r5_conditiondefinition_idx ADD COLUMN IF NOT EXISTS "date_start" BIGINT;
+ALTER TABLE r5_conditiondefinition_idx ADD COLUMN IF NOT EXISTS "description" TEXT;
+ALTER TABLE r5_conditiondefinition_idx ADD COLUMN IF NOT EXISTS "name" TEXT;
+ALTER TABLE r5_conditiondefinition_idx ADD COLUMN IF NOT EXISTS "publisher" TEXT;
+ALTER TABLE r5_conditiondefinition_idx ADD COLUMN IF NOT EXISTS "status_code" TEXT;
+ALTER TABLE r5_conditiondefinition_idx ADD COLUMN IF NOT EXISTS "status_system" TEXT;
+ALTER TABLE r5_conditiondefinition_idx ADD COLUMN IF NOT EXISTS "title" TEXT;
+ALTER TABLE r5_conditiondefinition_idx ADD COLUMN IF NOT EXISTS "url" TEXT;
+ALTER TABLE r5_conditiondefinition_idx ADD COLUMN IF NOT EXISTS "version_code" TEXT;
+ALTER TABLE r5_conditiondefinition_idx ADD COLUMN IF NOT EXISTS "version_system" TEXT;
+CREATE INDEX IF NOT EXISTS idx_r5_conditiondefinition_idx_date_end ON r5_conditiondefinition_idx (scope, "date_end" DESC NULLS LAST);
+CREATE INDEX IF NOT EXISTS idx_r5_conditiondefinition_idx_date_start ON r5_conditiondefinition_idx (scope, "date_start");
+CREATE INDEX IF NOT EXISTS idx_r5_conditiondefinition_idx_description_prefix ON r5_conditiondefinition_idx (scope, LOWER(LEFT("description", 512)) text_pattern_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_conditiondefinition_idx_description_ct ON r5_conditiondefinition_idx USING GIN (scope, LOWER("description") gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_conditiondefinition_idx_name_prefix ON r5_conditiondefinition_idx (scope, LOWER(LEFT("name", 512)) text_pattern_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_conditiondefinition_idx_name_ct ON r5_conditiondefinition_idx USING GIN (scope, LOWER("name") gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_conditiondefinition_idx_publisher_prefix ON r5_conditiondefinition_idx (scope, LOWER(LEFT("publisher", 512)) text_pattern_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_conditiondefinition_idx_publisher_ct ON r5_conditiondefinition_idx USING GIN (scope, LOWER("publisher") gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_conditiondefinition_idx_status_code ON r5_conditiondefinition_idx (scope, "status_code");
+CREATE INDEX IF NOT EXISTS idx_r5_conditiondefinition_idx_title_prefix ON r5_conditiondefinition_idx (scope, LOWER(LEFT("title", 512)) text_pattern_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_conditiondefinition_idx_title_ct ON r5_conditiondefinition_idx USING GIN (scope, LOWER("title") gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_conditiondefinition_idx_url ON r5_conditiondefinition_idx (scope, "url");
+CREATE INDEX IF NOT EXISTS idx_r5_conditiondefinition_idx_version_code ON r5_conditiondefinition_idx (scope, "version_code");
 CREATE TABLE IF NOT EXISTS r5_consent_idx (
     res_key BIGINT PRIMARY KEY,
     scope   BIGINT NOT NULL
@@ -572,20 +1021,16 @@ ALTER TABLE r5_consent_idx ADD COLUMN IF NOT EXISTS "date_start" BIGINT;
 ALTER TABLE r5_consent_idx ADD COLUMN IF NOT EXISTS "patient_id" TEXT;
 ALTER TABLE r5_consent_idx ADD COLUMN IF NOT EXISTS "patient_type" TEXT;
 ALTER TABLE r5_consent_idx ADD COLUMN IF NOT EXISTS "patient_uri" TEXT;
-ALTER TABLE r5_consent_idx ADD COLUMN IF NOT EXISTS "period_end" BIGINT;
-ALTER TABLE r5_consent_idx ADD COLUMN IF NOT EXISTS "period_start" BIGINT;
-ALTER TABLE r5_consent_idx ADD COLUMN IF NOT EXISTS "source_reference_id" TEXT;
-ALTER TABLE r5_consent_idx ADD COLUMN IF NOT EXISTS "source_reference_type" TEXT;
-ALTER TABLE r5_consent_idx ADD COLUMN IF NOT EXISTS "source_reference_uri" TEXT;
 ALTER TABLE r5_consent_idx ADD COLUMN IF NOT EXISTS "status_code" TEXT;
 ALTER TABLE r5_consent_idx ADD COLUMN IF NOT EXISTS "status_system" TEXT;
+ALTER TABLE r5_consent_idx ADD COLUMN IF NOT EXISTS "subject_id" TEXT;
+ALTER TABLE r5_consent_idx ADD COLUMN IF NOT EXISTS "subject_type" TEXT;
+ALTER TABLE r5_consent_idx ADD COLUMN IF NOT EXISTS "subject_uri" TEXT;
 CREATE INDEX IF NOT EXISTS idx_r5_consent_idx_date_end ON r5_consent_idx (scope, "date_end" DESC NULLS LAST);
 CREATE INDEX IF NOT EXISTS idx_r5_consent_idx_date_start ON r5_consent_idx (scope, "date_start");
 CREATE INDEX IF NOT EXISTS idx_r5_consent_idx_patient_id ON r5_consent_idx (scope, "patient_id");
-CREATE INDEX IF NOT EXISTS idx_r5_consent_idx_period_end ON r5_consent_idx (scope, "period_end" DESC NULLS LAST);
-CREATE INDEX IF NOT EXISTS idx_r5_consent_idx_period_start ON r5_consent_idx (scope, "period_start");
-CREATE INDEX IF NOT EXISTS idx_r5_consent_idx_source_reference_id ON r5_consent_idx (scope, "source_reference_id");
 CREATE INDEX IF NOT EXISTS idx_r5_consent_idx_status_code ON r5_consent_idx (scope, "status_code");
+CREATE INDEX IF NOT EXISTS idx_r5_consent_idx_subject_id ON r5_consent_idx (scope, "subject_id");
 CREATE TABLE IF NOT EXISTS r5_contract_idx (
     res_key BIGINT PRIMARY KEY,
     scope   BIGINT NOT NULL
@@ -609,6 +1054,12 @@ ALTER TABLE r5_coverage_idx ADD COLUMN IF NOT EXISTS "beneficiary_id" TEXT;
 ALTER TABLE r5_coverage_idx ADD COLUMN IF NOT EXISTS "beneficiary_type" TEXT;
 ALTER TABLE r5_coverage_idx ADD COLUMN IF NOT EXISTS "beneficiary_uri" TEXT;
 ALTER TABLE r5_coverage_idx ADD COLUMN IF NOT EXISTS "dependent" TEXT;
+ALTER TABLE r5_coverage_idx ADD COLUMN IF NOT EXISTS "insurer_id" TEXT;
+ALTER TABLE r5_coverage_idx ADD COLUMN IF NOT EXISTS "insurer_type" TEXT;
+ALTER TABLE r5_coverage_idx ADD COLUMN IF NOT EXISTS "insurer_uri" TEXT;
+ALTER TABLE r5_coverage_idx ADD COLUMN IF NOT EXISTS "patient_id" TEXT;
+ALTER TABLE r5_coverage_idx ADD COLUMN IF NOT EXISTS "patient_type" TEXT;
+ALTER TABLE r5_coverage_idx ADD COLUMN IF NOT EXISTS "patient_uri" TEXT;
 ALTER TABLE r5_coverage_idx ADD COLUMN IF NOT EXISTS "policy_holder_id" TEXT;
 ALTER TABLE r5_coverage_idx ADD COLUMN IF NOT EXISTS "policy_holder_type" TEXT;
 ALTER TABLE r5_coverage_idx ADD COLUMN IF NOT EXISTS "policy_holder_uri" TEXT;
@@ -620,6 +1071,8 @@ ALTER TABLE r5_coverage_idx ADD COLUMN IF NOT EXISTS "subscriber_uri" TEXT;
 CREATE INDEX IF NOT EXISTS idx_r5_coverage_idx_beneficiary_id ON r5_coverage_idx (scope, "beneficiary_id");
 CREATE INDEX IF NOT EXISTS idx_r5_coverage_idx_dependent_prefix ON r5_coverage_idx (scope, LOWER(LEFT("dependent", 512)) text_pattern_ops);
 CREATE INDEX IF NOT EXISTS idx_r5_coverage_idx_dependent_ct ON r5_coverage_idx USING GIN (scope, LOWER("dependent") gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_coverage_idx_insurer_id ON r5_coverage_idx (scope, "insurer_id");
+CREATE INDEX IF NOT EXISTS idx_r5_coverage_idx_patient_id ON r5_coverage_idx (scope, "patient_id");
 CREATE INDEX IF NOT EXISTS idx_r5_coverage_idx_policy_holder_id ON r5_coverage_idx (scope, "policy_holder_id");
 CREATE INDEX IF NOT EXISTS idx_r5_coverage_idx_status_code ON r5_coverage_idx (scope, "status_code");
 CREATE INDEX IF NOT EXISTS idx_r5_coverage_idx_subscriber_id ON r5_coverage_idx (scope, "subscriber_id");
@@ -635,6 +1088,9 @@ ALTER TABLE r5_coverageeligibilityrequest_idx ADD COLUMN IF NOT EXISTS "enterer_
 ALTER TABLE r5_coverageeligibilityrequest_idx ADD COLUMN IF NOT EXISTS "facility_id" TEXT;
 ALTER TABLE r5_coverageeligibilityrequest_idx ADD COLUMN IF NOT EXISTS "facility_type" TEXT;
 ALTER TABLE r5_coverageeligibilityrequest_idx ADD COLUMN IF NOT EXISTS "facility_uri" TEXT;
+ALTER TABLE r5_coverageeligibilityrequest_idx ADD COLUMN IF NOT EXISTS "patient_id" TEXT;
+ALTER TABLE r5_coverageeligibilityrequest_idx ADD COLUMN IF NOT EXISTS "patient_type" TEXT;
+ALTER TABLE r5_coverageeligibilityrequest_idx ADD COLUMN IF NOT EXISTS "patient_uri" TEXT;
 ALTER TABLE r5_coverageeligibilityrequest_idx ADD COLUMN IF NOT EXISTS "provider_id" TEXT;
 ALTER TABLE r5_coverageeligibilityrequest_idx ADD COLUMN IF NOT EXISTS "provider_type" TEXT;
 ALTER TABLE r5_coverageeligibilityrequest_idx ADD COLUMN IF NOT EXISTS "provider_uri" TEXT;
@@ -644,6 +1100,7 @@ CREATE INDEX IF NOT EXISTS idx_r5_coverageeligibilityrequest_idx_created_end ON 
 CREATE INDEX IF NOT EXISTS idx_r5_coverageeligibilityrequest_idx_created_start ON r5_coverageeligibilityrequest_idx (scope, "created_start");
 CREATE INDEX IF NOT EXISTS idx_r5_coverageeligibilityrequest_idx_enterer_id ON r5_coverageeligibilityrequest_idx (scope, "enterer_id");
 CREATE INDEX IF NOT EXISTS idx_r5_coverageeligibilityrequest_idx_facility_id ON r5_coverageeligibilityrequest_idx (scope, "facility_id");
+CREATE INDEX IF NOT EXISTS idx_r5_coverageeligibilityrequest_idx_patient_id ON r5_coverageeligibilityrequest_idx (scope, "patient_id");
 CREATE INDEX IF NOT EXISTS idx_r5_coverageeligibilityrequest_idx_provider_id ON r5_coverageeligibilityrequest_idx (scope, "provider_id");
 CREATE INDEX IF NOT EXISTS idx_r5_coverageeligibilityrequest_idx_status_code ON r5_coverageeligibilityrequest_idx (scope, "status_code");
 CREATE TABLE IF NOT EXISTS r5_coverageeligibilityresponse_idx (
@@ -658,6 +1115,9 @@ ALTER TABLE r5_coverageeligibilityresponse_idx ADD COLUMN IF NOT EXISTS "insurer
 ALTER TABLE r5_coverageeligibilityresponse_idx ADD COLUMN IF NOT EXISTS "insurer_uri" TEXT;
 ALTER TABLE r5_coverageeligibilityresponse_idx ADD COLUMN IF NOT EXISTS "outcome_code" TEXT;
 ALTER TABLE r5_coverageeligibilityresponse_idx ADD COLUMN IF NOT EXISTS "outcome_system" TEXT;
+ALTER TABLE r5_coverageeligibilityresponse_idx ADD COLUMN IF NOT EXISTS "patient_id" TEXT;
+ALTER TABLE r5_coverageeligibilityresponse_idx ADD COLUMN IF NOT EXISTS "patient_type" TEXT;
+ALTER TABLE r5_coverageeligibilityresponse_idx ADD COLUMN IF NOT EXISTS "patient_uri" TEXT;
 ALTER TABLE r5_coverageeligibilityresponse_idx ADD COLUMN IF NOT EXISTS "request_id" TEXT;
 ALTER TABLE r5_coverageeligibilityresponse_idx ADD COLUMN IF NOT EXISTS "request_type" TEXT;
 ALTER TABLE r5_coverageeligibilityresponse_idx ADD COLUMN IF NOT EXISTS "request_uri" TEXT;
@@ -672,6 +1132,7 @@ CREATE INDEX IF NOT EXISTS idx_r5_coverageeligibilityresponse_idx_disposition_pr
 CREATE INDEX IF NOT EXISTS idx_r5_coverageeligibilityresponse_idx_disposition_ct ON r5_coverageeligibilityresponse_idx USING GIN (scope, LOWER("disposition") gin_trgm_ops);
 CREATE INDEX IF NOT EXISTS idx_r5_coverageeligibilityresponse_idx_insurer_id ON r5_coverageeligibilityresponse_idx (scope, "insurer_id");
 CREATE INDEX IF NOT EXISTS idx_r5_coverageeligibilityresponse_idx_outcome_code ON r5_coverageeligibilityresponse_idx (scope, "outcome_code");
+CREATE INDEX IF NOT EXISTS idx_r5_coverageeligibilityresponse_idx_patient_id ON r5_coverageeligibilityresponse_idx (scope, "patient_id");
 CREATE INDEX IF NOT EXISTS idx_r5_coverageeligibilityresponse_idx_request_id ON r5_coverageeligibilityresponse_idx (scope, "request_id");
 CREATE INDEX IF NOT EXISTS idx_r5_coverageeligibilityresponse_idx_requestor_id ON r5_coverageeligibilityresponse_idx (scope, "requestor_id");
 CREATE INDEX IF NOT EXISTS idx_r5_coverageeligibilityresponse_idx_status_code ON r5_coverageeligibilityresponse_idx (scope, "status_code");
@@ -702,40 +1163,116 @@ ALTER TABLE r5_detectedissue_idx ADD COLUMN IF NOT EXISTS "identified_start" BIG
 ALTER TABLE r5_detectedissue_idx ADD COLUMN IF NOT EXISTS "patient_id" TEXT;
 ALTER TABLE r5_detectedissue_idx ADD COLUMN IF NOT EXISTS "patient_type" TEXT;
 ALTER TABLE r5_detectedissue_idx ADD COLUMN IF NOT EXISTS "patient_uri" TEXT;
+ALTER TABLE r5_detectedissue_idx ADD COLUMN IF NOT EXISTS "status_code" TEXT;
+ALTER TABLE r5_detectedissue_idx ADD COLUMN IF NOT EXISTS "status_system" TEXT;
+ALTER TABLE r5_detectedissue_idx ADD COLUMN IF NOT EXISTS "subject_id" TEXT;
+ALTER TABLE r5_detectedissue_idx ADD COLUMN IF NOT EXISTS "subject_type" TEXT;
+ALTER TABLE r5_detectedissue_idx ADD COLUMN IF NOT EXISTS "subject_uri" TEXT;
 CREATE INDEX IF NOT EXISTS idx_r5_detectedissue_idx_author_id ON r5_detectedissue_idx (scope, "author_id");
 CREATE INDEX IF NOT EXISTS idx_r5_detectedissue_idx_identified_end ON r5_detectedissue_idx (scope, "identified_end" DESC NULLS LAST);
 CREATE INDEX IF NOT EXISTS idx_r5_detectedissue_idx_identified_start ON r5_detectedissue_idx (scope, "identified_start");
 CREATE INDEX IF NOT EXISTS idx_r5_detectedissue_idx_patient_id ON r5_detectedissue_idx (scope, "patient_id");
+CREATE INDEX IF NOT EXISTS idx_r5_detectedissue_idx_status_code ON r5_detectedissue_idx (scope, "status_code");
+CREATE INDEX IF NOT EXISTS idx_r5_detectedissue_idx_subject_id ON r5_detectedissue_idx (scope, "subject_id");
 CREATE TABLE IF NOT EXISTS r5_device_idx (
     res_key BIGINT PRIMARY KEY,
     scope   BIGINT NOT NULL
 );
+ALTER TABLE r5_device_idx ADD COLUMN IF NOT EXISTS "biological_source_event_code" TEXT;
+ALTER TABLE r5_device_idx ADD COLUMN IF NOT EXISTS "biological_source_event_system" TEXT;
+ALTER TABLE r5_device_idx ADD COLUMN IF NOT EXISTS "definition_id" TEXT;
+ALTER TABLE r5_device_idx ADD COLUMN IF NOT EXISTS "definition_type" TEXT;
+ALTER TABLE r5_device_idx ADD COLUMN IF NOT EXISTS "definition_uri" TEXT;
+ALTER TABLE r5_device_idx ADD COLUMN IF NOT EXISTS "expiration_date_end" BIGINT;
+ALTER TABLE r5_device_idx ADD COLUMN IF NOT EXISTS "expiration_date_start" BIGINT;
 ALTER TABLE r5_device_idx ADD COLUMN IF NOT EXISTS "location_id" TEXT;
 ALTER TABLE r5_device_idx ADD COLUMN IF NOT EXISTS "location_type" TEXT;
 ALTER TABLE r5_device_idx ADD COLUMN IF NOT EXISTS "location_uri" TEXT;
+ALTER TABLE r5_device_idx ADD COLUMN IF NOT EXISTS "lot_number" TEXT;
+ALTER TABLE r5_device_idx ADD COLUMN IF NOT EXISTS "manufacture_date_end" BIGINT;
+ALTER TABLE r5_device_idx ADD COLUMN IF NOT EXISTS "manufacture_date_start" BIGINT;
 ALTER TABLE r5_device_idx ADD COLUMN IF NOT EXISTS "manufacturer" TEXT;
 ALTER TABLE r5_device_idx ADD COLUMN IF NOT EXISTS "model" TEXT;
 ALTER TABLE r5_device_idx ADD COLUMN IF NOT EXISTS "organization_id" TEXT;
 ALTER TABLE r5_device_idx ADD COLUMN IF NOT EXISTS "organization_type" TEXT;
 ALTER TABLE r5_device_idx ADD COLUMN IF NOT EXISTS "organization_uri" TEXT;
+ALTER TABLE r5_device_idx ADD COLUMN IF NOT EXISTS "parent_id" TEXT;
+ALTER TABLE r5_device_idx ADD COLUMN IF NOT EXISTS "parent_type" TEXT;
+ALTER TABLE r5_device_idx ADD COLUMN IF NOT EXISTS "parent_uri" TEXT;
 ALTER TABLE r5_device_idx ADD COLUMN IF NOT EXISTS "status_code" TEXT;
 ALTER TABLE r5_device_idx ADD COLUMN IF NOT EXISTS "status_system" TEXT;
 ALTER TABLE r5_device_idx ADD COLUMN IF NOT EXISTS "url" TEXT;
+CREATE INDEX IF NOT EXISTS idx_r5_device_idx_biological_source_event_code ON r5_device_idx (scope, "biological_source_event_code");
+CREATE INDEX IF NOT EXISTS idx_r5_device_idx_definition_id ON r5_device_idx (scope, "definition_id");
+CREATE INDEX IF NOT EXISTS idx_r5_device_idx_expiration_date_end ON r5_device_idx (scope, "expiration_date_end" DESC NULLS LAST);
+CREATE INDEX IF NOT EXISTS idx_r5_device_idx_expiration_date_start ON r5_device_idx (scope, "expiration_date_start");
 CREATE INDEX IF NOT EXISTS idx_r5_device_idx_location_id ON r5_device_idx (scope, "location_id");
+CREATE INDEX IF NOT EXISTS idx_r5_device_idx_lot_number_prefix ON r5_device_idx (scope, LOWER(LEFT("lot_number", 512)) text_pattern_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_device_idx_lot_number_ct ON r5_device_idx USING GIN (scope, LOWER("lot_number") gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_device_idx_manufacture_date_end ON r5_device_idx (scope, "manufacture_date_end" DESC NULLS LAST);
+CREATE INDEX IF NOT EXISTS idx_r5_device_idx_manufacture_date_start ON r5_device_idx (scope, "manufacture_date_start");
 CREATE INDEX IF NOT EXISTS idx_r5_device_idx_manufacturer_prefix ON r5_device_idx (scope, LOWER(LEFT("manufacturer", 512)) text_pattern_ops);
 CREATE INDEX IF NOT EXISTS idx_r5_device_idx_manufacturer_ct ON r5_device_idx USING GIN (scope, LOWER("manufacturer") gin_trgm_ops);
 CREATE INDEX IF NOT EXISTS idx_r5_device_idx_model_prefix ON r5_device_idx (scope, LOWER(LEFT("model", 512)) text_pattern_ops);
 CREATE INDEX IF NOT EXISTS idx_r5_device_idx_model_ct ON r5_device_idx USING GIN (scope, LOWER("model") gin_trgm_ops);
 CREATE INDEX IF NOT EXISTS idx_r5_device_idx_organization_id ON r5_device_idx (scope, "organization_id");
+CREATE INDEX IF NOT EXISTS idx_r5_device_idx_parent_id ON r5_device_idx (scope, "parent_id");
 CREATE INDEX IF NOT EXISTS idx_r5_device_idx_status_code ON r5_device_idx (scope, "status_code");
 CREATE INDEX IF NOT EXISTS idx_r5_device_idx_url ON r5_device_idx (scope, "url");
+CREATE TABLE IF NOT EXISTS r5_deviceassociation_idx (
+    res_key BIGINT PRIMARY KEY,
+    scope   BIGINT NOT NULL
+);
+ALTER TABLE r5_deviceassociation_idx ADD COLUMN IF NOT EXISTS "device_id" TEXT;
+ALTER TABLE r5_deviceassociation_idx ADD COLUMN IF NOT EXISTS "device_type" TEXT;
+ALTER TABLE r5_deviceassociation_idx ADD COLUMN IF NOT EXISTS "device_uri" TEXT;
+ALTER TABLE r5_deviceassociation_idx ADD COLUMN IF NOT EXISTS "patient_id" TEXT;
+ALTER TABLE r5_deviceassociation_idx ADD COLUMN IF NOT EXISTS "patient_type" TEXT;
+ALTER TABLE r5_deviceassociation_idx ADD COLUMN IF NOT EXISTS "patient_uri" TEXT;
+ALTER TABLE r5_deviceassociation_idx ADD COLUMN IF NOT EXISTS "subject_id" TEXT;
+ALTER TABLE r5_deviceassociation_idx ADD COLUMN IF NOT EXISTS "subject_type" TEXT;
+ALTER TABLE r5_deviceassociation_idx ADD COLUMN IF NOT EXISTS "subject_uri" TEXT;
+CREATE INDEX IF NOT EXISTS idx_r5_deviceassociation_idx_device_id ON r5_deviceassociation_idx (scope, "device_id");
+CREATE INDEX IF NOT EXISTS idx_r5_deviceassociation_idx_patient_id ON r5_deviceassociation_idx (scope, "patient_id");
+CREATE INDEX IF NOT EXISTS idx_r5_deviceassociation_idx_subject_id ON r5_deviceassociation_idx (scope, "subject_id");
+CREATE TABLE IF NOT EXISTS r5_devicedefinition_idx (
+    res_key BIGINT PRIMARY KEY,
+    scope   BIGINT NOT NULL
+);
+ALTER TABLE r5_devicedefinition_idx ADD COLUMN IF NOT EXISTS "manufacturer_id" TEXT;
+ALTER TABLE r5_devicedefinition_idx ADD COLUMN IF NOT EXISTS "manufacturer_type" TEXT;
+ALTER TABLE r5_devicedefinition_idx ADD COLUMN IF NOT EXISTS "manufacturer_uri" TEXT;
+ALTER TABLE r5_devicedefinition_idx ADD COLUMN IF NOT EXISTS "organization_id" TEXT;
+ALTER TABLE r5_devicedefinition_idx ADD COLUMN IF NOT EXISTS "organization_type" TEXT;
+ALTER TABLE r5_devicedefinition_idx ADD COLUMN IF NOT EXISTS "organization_uri" TEXT;
+CREATE INDEX IF NOT EXISTS idx_r5_devicedefinition_idx_manufacturer_id ON r5_devicedefinition_idx (scope, "manufacturer_id");
+CREATE INDEX IF NOT EXISTS idx_r5_devicedefinition_idx_organization_id ON r5_devicedefinition_idx (scope, "organization_id");
+CREATE TABLE IF NOT EXISTS r5_devicedispense_idx (
+    res_key BIGINT PRIMARY KEY,
+    scope   BIGINT NOT NULL
+);
+ALTER TABLE r5_devicedispense_idx ADD COLUMN IF NOT EXISTS "patient_id" TEXT;
+ALTER TABLE r5_devicedispense_idx ADD COLUMN IF NOT EXISTS "patient_type" TEXT;
+ALTER TABLE r5_devicedispense_idx ADD COLUMN IF NOT EXISTS "patient_uri" TEXT;
+ALTER TABLE r5_devicedispense_idx ADD COLUMN IF NOT EXISTS "status_code" TEXT;
+ALTER TABLE r5_devicedispense_idx ADD COLUMN IF NOT EXISTS "status_system" TEXT;
+ALTER TABLE r5_devicedispense_idx ADD COLUMN IF NOT EXISTS "subject_id" TEXT;
+ALTER TABLE r5_devicedispense_idx ADD COLUMN IF NOT EXISTS "subject_type" TEXT;
+ALTER TABLE r5_devicedispense_idx ADD COLUMN IF NOT EXISTS "subject_uri" TEXT;
+CREATE INDEX IF NOT EXISTS idx_r5_devicedispense_idx_patient_id ON r5_devicedispense_idx (scope, "patient_id");
+CREATE INDEX IF NOT EXISTS idx_r5_devicedispense_idx_status_code ON r5_devicedispense_idx (scope, "status_code");
+CREATE INDEX IF NOT EXISTS idx_r5_devicedispense_idx_subject_id ON r5_devicedispense_idx (scope, "subject_id");
 CREATE TABLE IF NOT EXISTS r5_devicemetric_idx (
     res_key BIGINT PRIMARY KEY,
     scope   BIGINT NOT NULL
 );
 ALTER TABLE r5_devicemetric_idx ADD COLUMN IF NOT EXISTS "category_code" TEXT;
 ALTER TABLE r5_devicemetric_idx ADD COLUMN IF NOT EXISTS "category_system" TEXT;
+ALTER TABLE r5_devicemetric_idx ADD COLUMN IF NOT EXISTS "device_id" TEXT;
+ALTER TABLE r5_devicemetric_idx ADD COLUMN IF NOT EXISTS "device_type" TEXT;
+ALTER TABLE r5_devicemetric_idx ADD COLUMN IF NOT EXISTS "device_uri" TEXT;
 CREATE INDEX IF NOT EXISTS idx_r5_devicemetric_idx_category_code ON r5_devicemetric_idx (scope, "category_code");
+CREATE INDEX IF NOT EXISTS idx_r5_devicemetric_idx_device_id ON r5_devicemetric_idx (scope, "device_id");
 CREATE TABLE IF NOT EXISTS r5_devicerequest_idx (
     res_key BIGINT PRIMARY KEY,
     scope   BIGINT NOT NULL
@@ -781,6 +1318,17 @@ CREATE INDEX IF NOT EXISTS idx_r5_devicerequest_idx_performer_id ON r5_devicereq
 CREATE INDEX IF NOT EXISTS idx_r5_devicerequest_idx_requester_id ON r5_devicerequest_idx (scope, "requester_id");
 CREATE INDEX IF NOT EXISTS idx_r5_devicerequest_idx_status_code ON r5_devicerequest_idx (scope, "status_code");
 CREATE INDEX IF NOT EXISTS idx_r5_devicerequest_idx_subject_id ON r5_devicerequest_idx (scope, "subject_id");
+CREATE TABLE IF NOT EXISTS r5_deviceusage_idx (
+    res_key BIGINT PRIMARY KEY,
+    scope   BIGINT NOT NULL
+);
+ALTER TABLE r5_deviceusage_idx ADD COLUMN IF NOT EXISTS "patient_id" TEXT;
+ALTER TABLE r5_deviceusage_idx ADD COLUMN IF NOT EXISTS "patient_type" TEXT;
+ALTER TABLE r5_deviceusage_idx ADD COLUMN IF NOT EXISTS "patient_uri" TEXT;
+ALTER TABLE r5_deviceusage_idx ADD COLUMN IF NOT EXISTS "status_code" TEXT;
+ALTER TABLE r5_deviceusage_idx ADD COLUMN IF NOT EXISTS "status_system" TEXT;
+CREATE INDEX IF NOT EXISTS idx_r5_deviceusage_idx_patient_id ON r5_deviceusage_idx (scope, "patient_id");
+CREATE INDEX IF NOT EXISTS idx_r5_deviceusage_idx_status_code ON r5_deviceusage_idx (scope, "status_code");
 CREATE TABLE IF NOT EXISTS r5_diagnosticreport_idx (
     res_key BIGINT PRIMARY KEY,
     scope   BIGINT NOT NULL
@@ -815,7 +1363,11 @@ CREATE TABLE IF NOT EXISTS r5_documentreference_idx (
 ALTER TABLE r5_documentreference_idx ADD COLUMN IF NOT EXISTS "custodian_id" TEXT;
 ALTER TABLE r5_documentreference_idx ADD COLUMN IF NOT EXISTS "custodian_type" TEXT;
 ALTER TABLE r5_documentreference_idx ADD COLUMN IF NOT EXISTS "custodian_uri" TEXT;
+ALTER TABLE r5_documentreference_idx ADD COLUMN IF NOT EXISTS "date_end" BIGINT;
+ALTER TABLE r5_documentreference_idx ADD COLUMN IF NOT EXISTS "date_start" BIGINT;
 ALTER TABLE r5_documentreference_idx ADD COLUMN IF NOT EXISTS "description" TEXT;
+ALTER TABLE r5_documentreference_idx ADD COLUMN IF NOT EXISTS "doc_status_code" TEXT;
+ALTER TABLE r5_documentreference_idx ADD COLUMN IF NOT EXISTS "doc_status_system" TEXT;
 ALTER TABLE r5_documentreference_idx ADD COLUMN IF NOT EXISTS "patient_id" TEXT;
 ALTER TABLE r5_documentreference_idx ADD COLUMN IF NOT EXISTS "patient_type" TEXT;
 ALTER TABLE r5_documentreference_idx ADD COLUMN IF NOT EXISTS "patient_uri" TEXT;
@@ -826,22 +1378,30 @@ ALTER TABLE r5_documentreference_idx ADD COLUMN IF NOT EXISTS "status_system" TE
 ALTER TABLE r5_documentreference_idx ADD COLUMN IF NOT EXISTS "subject_id" TEXT;
 ALTER TABLE r5_documentreference_idx ADD COLUMN IF NOT EXISTS "subject_type" TEXT;
 ALTER TABLE r5_documentreference_idx ADD COLUMN IF NOT EXISTS "subject_uri" TEXT;
+ALTER TABLE r5_documentreference_idx ADD COLUMN IF NOT EXISTS "version" TEXT;
 CREATE INDEX IF NOT EXISTS idx_r5_documentreference_idx_custodian_id ON r5_documentreference_idx (scope, "custodian_id");
+CREATE INDEX IF NOT EXISTS idx_r5_documentreference_idx_date_end ON r5_documentreference_idx (scope, "date_end" DESC NULLS LAST);
+CREATE INDEX IF NOT EXISTS idx_r5_documentreference_idx_date_start ON r5_documentreference_idx (scope, "date_start");
 CREATE INDEX IF NOT EXISTS idx_r5_documentreference_idx_description_prefix ON r5_documentreference_idx (scope, LOWER(LEFT("description", 512)) text_pattern_ops);
 CREATE INDEX IF NOT EXISTS idx_r5_documentreference_idx_description_ct ON r5_documentreference_idx USING GIN (scope, LOWER("description") gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_documentreference_idx_doc_status_code ON r5_documentreference_idx (scope, "doc_status_code");
 CREATE INDEX IF NOT EXISTS idx_r5_documentreference_idx_patient_id ON r5_documentreference_idx (scope, "patient_id");
 CREATE INDEX IF NOT EXISTS idx_r5_documentreference_idx_period_end ON r5_documentreference_idx (scope, "period_end" DESC NULLS LAST);
 CREATE INDEX IF NOT EXISTS idx_r5_documentreference_idx_period_start ON r5_documentreference_idx (scope, "period_start");
 CREATE INDEX IF NOT EXISTS idx_r5_documentreference_idx_status_code ON r5_documentreference_idx (scope, "status_code");
 CREATE INDEX IF NOT EXISTS idx_r5_documentreference_idx_subject_id ON r5_documentreference_idx (scope, "subject_id");
+CREATE INDEX IF NOT EXISTS idx_r5_documentreference_idx_version_prefix ON r5_documentreference_idx (scope, LOWER(LEFT("version", 512)) text_pattern_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_documentreference_idx_version_ct ON r5_documentreference_idx USING GIN (scope, LOWER("version") gin_trgm_ops);
 CREATE TABLE IF NOT EXISTS r5_encounter_idx (
     res_key BIGINT PRIMARY KEY,
     scope   BIGINT NOT NULL
 );
-ALTER TABLE r5_encounter_idx ADD COLUMN IF NOT EXISTS "class_code" TEXT;
-ALTER TABLE r5_encounter_idx ADD COLUMN IF NOT EXISTS "class_system" TEXT;
 ALTER TABLE r5_encounter_idx ADD COLUMN IF NOT EXISTS "date_end" BIGINT;
 ALTER TABLE r5_encounter_idx ADD COLUMN IF NOT EXISTS "date_start" BIGINT;
+ALTER TABLE r5_encounter_idx ADD COLUMN IF NOT EXISTS "date_start_end" BIGINT;
+ALTER TABLE r5_encounter_idx ADD COLUMN IF NOT EXISTS "date_start_start" BIGINT;
+ALTER TABLE r5_encounter_idx ADD COLUMN IF NOT EXISTS "end_date_end" BIGINT;
+ALTER TABLE r5_encounter_idx ADD COLUMN IF NOT EXISTS "end_date_start" BIGINT;
 ALTER TABLE r5_encounter_idx ADD COLUMN IF NOT EXISTS "length_code" TEXT;
 ALTER TABLE r5_encounter_idx ADD COLUMN IF NOT EXISTS "length_end" DOUBLE PRECISION;
 ALTER TABLE r5_encounter_idx ADD COLUMN IF NOT EXISTS "length_start" DOUBLE PRECISION;
@@ -860,9 +1420,12 @@ ALTER TABLE r5_encounter_idx ADD COLUMN IF NOT EXISTS "status_system" TEXT;
 ALTER TABLE r5_encounter_idx ADD COLUMN IF NOT EXISTS "subject_id" TEXT;
 ALTER TABLE r5_encounter_idx ADD COLUMN IF NOT EXISTS "subject_type" TEXT;
 ALTER TABLE r5_encounter_idx ADD COLUMN IF NOT EXISTS "subject_uri" TEXT;
-CREATE INDEX IF NOT EXISTS idx_r5_encounter_idx_class_code ON r5_encounter_idx (scope, "class_code");
 CREATE INDEX IF NOT EXISTS idx_r5_encounter_idx_date_end ON r5_encounter_idx (scope, "date_end" DESC NULLS LAST);
 CREATE INDEX IF NOT EXISTS idx_r5_encounter_idx_date_start ON r5_encounter_idx (scope, "date_start");
+CREATE INDEX IF NOT EXISTS idx_r5_encounter_idx_date_start_end ON r5_encounter_idx (scope, "date_start_end" DESC NULLS LAST);
+CREATE INDEX IF NOT EXISTS idx_r5_encounter_idx_date_start_start ON r5_encounter_idx (scope, "date_start_start");
+CREATE INDEX IF NOT EXISTS idx_r5_encounter_idx_end_date_end ON r5_encounter_idx (scope, "end_date_end" DESC NULLS LAST);
+CREATE INDEX IF NOT EXISTS idx_r5_encounter_idx_end_date_start ON r5_encounter_idx (scope, "end_date_start");
 CREATE INDEX IF NOT EXISTS idx_r5_encounter_idx_length_end ON r5_encounter_idx (scope, "length_end");
 CREATE INDEX IF NOT EXISTS idx_r5_encounter_idx_length_start ON r5_encounter_idx (scope, "length_start");
 CREATE INDEX IF NOT EXISTS idx_r5_encounter_idx_part_of_id ON r5_encounter_idx (scope, "part_of_id");
@@ -870,19 +1433,35 @@ CREATE INDEX IF NOT EXISTS idx_r5_encounter_idx_patient_id ON r5_encounter_idx (
 CREATE INDEX IF NOT EXISTS idx_r5_encounter_idx_service_provider_id ON r5_encounter_idx (scope, "service_provider_id");
 CREATE INDEX IF NOT EXISTS idx_r5_encounter_idx_status_code ON r5_encounter_idx (scope, "status_code");
 CREATE INDEX IF NOT EXISTS idx_r5_encounter_idx_subject_id ON r5_encounter_idx (scope, "subject_id");
+CREATE TABLE IF NOT EXISTS r5_encounterhistory_idx (
+    res_key BIGINT PRIMARY KEY,
+    scope   BIGINT NOT NULL
+);
+ALTER TABLE r5_encounterhistory_idx ADD COLUMN IF NOT EXISTS "encounter_id" TEXT;
+ALTER TABLE r5_encounterhistory_idx ADD COLUMN IF NOT EXISTS "encounter_type" TEXT;
+ALTER TABLE r5_encounterhistory_idx ADD COLUMN IF NOT EXISTS "encounter_uri" TEXT;
+ALTER TABLE r5_encounterhistory_idx ADD COLUMN IF NOT EXISTS "patient_id" TEXT;
+ALTER TABLE r5_encounterhistory_idx ADD COLUMN IF NOT EXISTS "patient_type" TEXT;
+ALTER TABLE r5_encounterhistory_idx ADD COLUMN IF NOT EXISTS "patient_uri" TEXT;
+ALTER TABLE r5_encounterhistory_idx ADD COLUMN IF NOT EXISTS "status_code" TEXT;
+ALTER TABLE r5_encounterhistory_idx ADD COLUMN IF NOT EXISTS "status_system" TEXT;
+ALTER TABLE r5_encounterhistory_idx ADD COLUMN IF NOT EXISTS "subject_id" TEXT;
+ALTER TABLE r5_encounterhistory_idx ADD COLUMN IF NOT EXISTS "subject_type" TEXT;
+ALTER TABLE r5_encounterhistory_idx ADD COLUMN IF NOT EXISTS "subject_uri" TEXT;
+CREATE INDEX IF NOT EXISTS idx_r5_encounterhistory_idx_encounter_id ON r5_encounterhistory_idx (scope, "encounter_id");
+CREATE INDEX IF NOT EXISTS idx_r5_encounterhistory_idx_patient_id ON r5_encounterhistory_idx (scope, "patient_id");
+CREATE INDEX IF NOT EXISTS idx_r5_encounterhistory_idx_status_code ON r5_encounterhistory_idx (scope, "status_code");
+CREATE INDEX IF NOT EXISTS idx_r5_encounterhistory_idx_subject_id ON r5_encounterhistory_idx (scope, "subject_id");
 CREATE TABLE IF NOT EXISTS r5_endpoint_idx (
     res_key BIGINT PRIMARY KEY,
     scope   BIGINT NOT NULL
 );
-ALTER TABLE r5_endpoint_idx ADD COLUMN IF NOT EXISTS "connection_type_code" TEXT;
-ALTER TABLE r5_endpoint_idx ADD COLUMN IF NOT EXISTS "connection_type_system" TEXT;
 ALTER TABLE r5_endpoint_idx ADD COLUMN IF NOT EXISTS "name" TEXT;
 ALTER TABLE r5_endpoint_idx ADD COLUMN IF NOT EXISTS "organization_id" TEXT;
 ALTER TABLE r5_endpoint_idx ADD COLUMN IF NOT EXISTS "organization_type" TEXT;
 ALTER TABLE r5_endpoint_idx ADD COLUMN IF NOT EXISTS "organization_uri" TEXT;
 ALTER TABLE r5_endpoint_idx ADD COLUMN IF NOT EXISTS "status_code" TEXT;
 ALTER TABLE r5_endpoint_idx ADD COLUMN IF NOT EXISTS "status_system" TEXT;
-CREATE INDEX IF NOT EXISTS idx_r5_endpoint_idx_connection_type_code ON r5_endpoint_idx (scope, "connection_type_code");
 CREATE INDEX IF NOT EXISTS idx_r5_endpoint_idx_name_prefix ON r5_endpoint_idx (scope, LOWER(LEFT("name", 512)) text_pattern_ops);
 CREATE INDEX IF NOT EXISTS idx_r5_endpoint_idx_name_ct ON r5_endpoint_idx USING GIN (scope, LOWER("name") gin_trgm_ops);
 CREATE INDEX IF NOT EXISTS idx_r5_endpoint_idx_organization_id ON r5_endpoint_idx (scope, "organization_id");
@@ -891,11 +1470,15 @@ CREATE TABLE IF NOT EXISTS r5_enrollmentrequest_idx (
     res_key BIGINT PRIMARY KEY,
     scope   BIGINT NOT NULL
 );
+ALTER TABLE r5_enrollmentrequest_idx ADD COLUMN IF NOT EXISTS "patient_id" TEXT;
+ALTER TABLE r5_enrollmentrequest_idx ADD COLUMN IF NOT EXISTS "patient_type" TEXT;
+ALTER TABLE r5_enrollmentrequest_idx ADD COLUMN IF NOT EXISTS "patient_uri" TEXT;
 ALTER TABLE r5_enrollmentrequest_idx ADD COLUMN IF NOT EXISTS "status_code" TEXT;
 ALTER TABLE r5_enrollmentrequest_idx ADD COLUMN IF NOT EXISTS "status_system" TEXT;
 ALTER TABLE r5_enrollmentrequest_idx ADD COLUMN IF NOT EXISTS "subject_id" TEXT;
 ALTER TABLE r5_enrollmentrequest_idx ADD COLUMN IF NOT EXISTS "subject_type" TEXT;
 ALTER TABLE r5_enrollmentrequest_idx ADD COLUMN IF NOT EXISTS "subject_uri" TEXT;
+CREATE INDEX IF NOT EXISTS idx_r5_enrollmentrequest_idx_patient_id ON r5_enrollmentrequest_idx (scope, "patient_id");
 CREATE INDEX IF NOT EXISTS idx_r5_enrollmentrequest_idx_status_code ON r5_enrollmentrequest_idx (scope, "status_code");
 CREATE INDEX IF NOT EXISTS idx_r5_enrollmentrequest_idx_subject_id ON r5_enrollmentrequest_idx (scope, "subject_id");
 CREATE TABLE IF NOT EXISTS r5_enrollmentresponse_idx (
@@ -932,6 +1515,125 @@ CREATE INDEX IF NOT EXISTS idx_r5_episodeofcare_idx_date_start ON r5_episodeofca
 CREATE INDEX IF NOT EXISTS idx_r5_episodeofcare_idx_organization_id ON r5_episodeofcare_idx (scope, "organization_id");
 CREATE INDEX IF NOT EXISTS idx_r5_episodeofcare_idx_patient_id ON r5_episodeofcare_idx (scope, "patient_id");
 CREATE INDEX IF NOT EXISTS idx_r5_episodeofcare_idx_status_code ON r5_episodeofcare_idx (scope, "status_code");
+CREATE TABLE IF NOT EXISTS r5_eventdefinition_idx (
+    res_key BIGINT PRIMARY KEY,
+    scope   BIGINT NOT NULL
+);
+ALTER TABLE r5_eventdefinition_idx ADD COLUMN IF NOT EXISTS "date_end" BIGINT;
+ALTER TABLE r5_eventdefinition_idx ADD COLUMN IF NOT EXISTS "date_start" BIGINT;
+ALTER TABLE r5_eventdefinition_idx ADD COLUMN IF NOT EXISTS "description" TEXT;
+ALTER TABLE r5_eventdefinition_idx ADD COLUMN IF NOT EXISTS "effective_end" BIGINT;
+ALTER TABLE r5_eventdefinition_idx ADD COLUMN IF NOT EXISTS "effective_start" BIGINT;
+ALTER TABLE r5_eventdefinition_idx ADD COLUMN IF NOT EXISTS "name" TEXT;
+ALTER TABLE r5_eventdefinition_idx ADD COLUMN IF NOT EXISTS "publisher" TEXT;
+ALTER TABLE r5_eventdefinition_idx ADD COLUMN IF NOT EXISTS "status_code" TEXT;
+ALTER TABLE r5_eventdefinition_idx ADD COLUMN IF NOT EXISTS "status_system" TEXT;
+ALTER TABLE r5_eventdefinition_idx ADD COLUMN IF NOT EXISTS "title" TEXT;
+ALTER TABLE r5_eventdefinition_idx ADD COLUMN IF NOT EXISTS "url" TEXT;
+ALTER TABLE r5_eventdefinition_idx ADD COLUMN IF NOT EXISTS "version_code" TEXT;
+ALTER TABLE r5_eventdefinition_idx ADD COLUMN IF NOT EXISTS "version_system" TEXT;
+CREATE INDEX IF NOT EXISTS idx_r5_eventdefinition_idx_date_end ON r5_eventdefinition_idx (scope, "date_end" DESC NULLS LAST);
+CREATE INDEX IF NOT EXISTS idx_r5_eventdefinition_idx_date_start ON r5_eventdefinition_idx (scope, "date_start");
+CREATE INDEX IF NOT EXISTS idx_r5_eventdefinition_idx_description_prefix ON r5_eventdefinition_idx (scope, LOWER(LEFT("description", 512)) text_pattern_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_eventdefinition_idx_description_ct ON r5_eventdefinition_idx USING GIN (scope, LOWER("description") gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_eventdefinition_idx_effective_end ON r5_eventdefinition_idx (scope, "effective_end" DESC NULLS LAST);
+CREATE INDEX IF NOT EXISTS idx_r5_eventdefinition_idx_effective_start ON r5_eventdefinition_idx (scope, "effective_start");
+CREATE INDEX IF NOT EXISTS idx_r5_eventdefinition_idx_name_prefix ON r5_eventdefinition_idx (scope, LOWER(LEFT("name", 512)) text_pattern_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_eventdefinition_idx_name_ct ON r5_eventdefinition_idx USING GIN (scope, LOWER("name") gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_eventdefinition_idx_publisher_prefix ON r5_eventdefinition_idx (scope, LOWER(LEFT("publisher", 512)) text_pattern_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_eventdefinition_idx_publisher_ct ON r5_eventdefinition_idx USING GIN (scope, LOWER("publisher") gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_eventdefinition_idx_status_code ON r5_eventdefinition_idx (scope, "status_code");
+CREATE INDEX IF NOT EXISTS idx_r5_eventdefinition_idx_title_prefix ON r5_eventdefinition_idx (scope, LOWER(LEFT("title", 512)) text_pattern_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_eventdefinition_idx_title_ct ON r5_eventdefinition_idx USING GIN (scope, LOWER("title") gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_eventdefinition_idx_url ON r5_eventdefinition_idx (scope, "url");
+CREATE INDEX IF NOT EXISTS idx_r5_eventdefinition_idx_version_code ON r5_eventdefinition_idx (scope, "version_code");
+CREATE TABLE IF NOT EXISTS r5_evidence_idx (
+    res_key BIGINT PRIMARY KEY,
+    scope   BIGINT NOT NULL
+);
+ALTER TABLE r5_evidence_idx ADD COLUMN IF NOT EXISTS "date_end" BIGINT;
+ALTER TABLE r5_evidence_idx ADD COLUMN IF NOT EXISTS "date_start" BIGINT;
+ALTER TABLE r5_evidence_idx ADD COLUMN IF NOT EXISTS "description" TEXT;
+ALTER TABLE r5_evidence_idx ADD COLUMN IF NOT EXISTS "publisher" TEXT;
+ALTER TABLE r5_evidence_idx ADD COLUMN IF NOT EXISTS "status_code" TEXT;
+ALTER TABLE r5_evidence_idx ADD COLUMN IF NOT EXISTS "status_system" TEXT;
+ALTER TABLE r5_evidence_idx ADD COLUMN IF NOT EXISTS "title" TEXT;
+ALTER TABLE r5_evidence_idx ADD COLUMN IF NOT EXISTS "url" TEXT;
+ALTER TABLE r5_evidence_idx ADD COLUMN IF NOT EXISTS "version_code" TEXT;
+ALTER TABLE r5_evidence_idx ADD COLUMN IF NOT EXISTS "version_system" TEXT;
+CREATE INDEX IF NOT EXISTS idx_r5_evidence_idx_date_end ON r5_evidence_idx (scope, "date_end" DESC NULLS LAST);
+CREATE INDEX IF NOT EXISTS idx_r5_evidence_idx_date_start ON r5_evidence_idx (scope, "date_start");
+CREATE INDEX IF NOT EXISTS idx_r5_evidence_idx_description_prefix ON r5_evidence_idx (scope, LOWER(LEFT("description", 512)) text_pattern_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_evidence_idx_description_ct ON r5_evidence_idx USING GIN (scope, LOWER("description") gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_evidence_idx_publisher_prefix ON r5_evidence_idx (scope, LOWER(LEFT("publisher", 512)) text_pattern_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_evidence_idx_publisher_ct ON r5_evidence_idx USING GIN (scope, LOWER("publisher") gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_evidence_idx_status_code ON r5_evidence_idx (scope, "status_code");
+CREATE INDEX IF NOT EXISTS idx_r5_evidence_idx_title_prefix ON r5_evidence_idx (scope, LOWER(LEFT("title", 512)) text_pattern_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_evidence_idx_title_ct ON r5_evidence_idx USING GIN (scope, LOWER("title") gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_evidence_idx_url ON r5_evidence_idx (scope, "url");
+CREATE INDEX IF NOT EXISTS idx_r5_evidence_idx_version_code ON r5_evidence_idx (scope, "version_code");
+CREATE TABLE IF NOT EXISTS r5_evidencereport_idx (
+    res_key BIGINT PRIMARY KEY,
+    scope   BIGINT NOT NULL
+);
+ALTER TABLE r5_evidencereport_idx ADD COLUMN IF NOT EXISTS "publisher" TEXT;
+ALTER TABLE r5_evidencereport_idx ADD COLUMN IF NOT EXISTS "status_code" TEXT;
+ALTER TABLE r5_evidencereport_idx ADD COLUMN IF NOT EXISTS "status_system" TEXT;
+ALTER TABLE r5_evidencereport_idx ADD COLUMN IF NOT EXISTS "url" TEXT;
+CREATE INDEX IF NOT EXISTS idx_r5_evidencereport_idx_publisher_prefix ON r5_evidencereport_idx (scope, LOWER(LEFT("publisher", 512)) text_pattern_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_evidencereport_idx_publisher_ct ON r5_evidencereport_idx USING GIN (scope, LOWER("publisher") gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_evidencereport_idx_status_code ON r5_evidencereport_idx (scope, "status_code");
+CREATE INDEX IF NOT EXISTS idx_r5_evidencereport_idx_url ON r5_evidencereport_idx (scope, "url");
+CREATE TABLE IF NOT EXISTS r5_evidencevariable_idx (
+    res_key BIGINT PRIMARY KEY,
+    scope   BIGINT NOT NULL
+);
+ALTER TABLE r5_evidencevariable_idx ADD COLUMN IF NOT EXISTS "date_end" BIGINT;
+ALTER TABLE r5_evidencevariable_idx ADD COLUMN IF NOT EXISTS "date_start" BIGINT;
+ALTER TABLE r5_evidencevariable_idx ADD COLUMN IF NOT EXISTS "description" TEXT;
+ALTER TABLE r5_evidencevariable_idx ADD COLUMN IF NOT EXISTS "name" TEXT;
+ALTER TABLE r5_evidencevariable_idx ADD COLUMN IF NOT EXISTS "publisher" TEXT;
+ALTER TABLE r5_evidencevariable_idx ADD COLUMN IF NOT EXISTS "status_code" TEXT;
+ALTER TABLE r5_evidencevariable_idx ADD COLUMN IF NOT EXISTS "status_system" TEXT;
+ALTER TABLE r5_evidencevariable_idx ADD COLUMN IF NOT EXISTS "title" TEXT;
+ALTER TABLE r5_evidencevariable_idx ADD COLUMN IF NOT EXISTS "url" TEXT;
+ALTER TABLE r5_evidencevariable_idx ADD COLUMN IF NOT EXISTS "version_code" TEXT;
+ALTER TABLE r5_evidencevariable_idx ADD COLUMN IF NOT EXISTS "version_system" TEXT;
+CREATE INDEX IF NOT EXISTS idx_r5_evidencevariable_idx_date_end ON r5_evidencevariable_idx (scope, "date_end" DESC NULLS LAST);
+CREATE INDEX IF NOT EXISTS idx_r5_evidencevariable_idx_date_start ON r5_evidencevariable_idx (scope, "date_start");
+CREATE INDEX IF NOT EXISTS idx_r5_evidencevariable_idx_description_prefix ON r5_evidencevariable_idx (scope, LOWER(LEFT("description", 512)) text_pattern_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_evidencevariable_idx_description_ct ON r5_evidencevariable_idx USING GIN (scope, LOWER("description") gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_evidencevariable_idx_name_prefix ON r5_evidencevariable_idx (scope, LOWER(LEFT("name", 512)) text_pattern_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_evidencevariable_idx_name_ct ON r5_evidencevariable_idx USING GIN (scope, LOWER("name") gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_evidencevariable_idx_publisher_prefix ON r5_evidencevariable_idx (scope, LOWER(LEFT("publisher", 512)) text_pattern_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_evidencevariable_idx_publisher_ct ON r5_evidencevariable_idx USING GIN (scope, LOWER("publisher") gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_evidencevariable_idx_status_code ON r5_evidencevariable_idx (scope, "status_code");
+CREATE INDEX IF NOT EXISTS idx_r5_evidencevariable_idx_title_prefix ON r5_evidencevariable_idx (scope, LOWER(LEFT("title", 512)) text_pattern_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_evidencevariable_idx_title_ct ON r5_evidencevariable_idx USING GIN (scope, LOWER("title") gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_evidencevariable_idx_url ON r5_evidencevariable_idx (scope, "url");
+CREATE INDEX IF NOT EXISTS idx_r5_evidencevariable_idx_version_code ON r5_evidencevariable_idx (scope, "version_code");
+CREATE TABLE IF NOT EXISTS r5_examplescenario_idx (
+    res_key BIGINT PRIMARY KEY,
+    scope   BIGINT NOT NULL
+);
+ALTER TABLE r5_examplescenario_idx ADD COLUMN IF NOT EXISTS "date_end" BIGINT;
+ALTER TABLE r5_examplescenario_idx ADD COLUMN IF NOT EXISTS "date_start" BIGINT;
+ALTER TABLE r5_examplescenario_idx ADD COLUMN IF NOT EXISTS "name" TEXT;
+ALTER TABLE r5_examplescenario_idx ADD COLUMN IF NOT EXISTS "publisher" TEXT;
+ALTER TABLE r5_examplescenario_idx ADD COLUMN IF NOT EXISTS "status_code" TEXT;
+ALTER TABLE r5_examplescenario_idx ADD COLUMN IF NOT EXISTS "status_system" TEXT;
+ALTER TABLE r5_examplescenario_idx ADD COLUMN IF NOT EXISTS "url" TEXT;
+ALTER TABLE r5_examplescenario_idx ADD COLUMN IF NOT EXISTS "version_code" TEXT;
+ALTER TABLE r5_examplescenario_idx ADD COLUMN IF NOT EXISTS "version_system" TEXT;
+CREATE INDEX IF NOT EXISTS idx_r5_examplescenario_idx_date_end ON r5_examplescenario_idx (scope, "date_end" DESC NULLS LAST);
+CREATE INDEX IF NOT EXISTS idx_r5_examplescenario_idx_date_start ON r5_examplescenario_idx (scope, "date_start");
+CREATE INDEX IF NOT EXISTS idx_r5_examplescenario_idx_name_prefix ON r5_examplescenario_idx (scope, LOWER(LEFT("name", 512)) text_pattern_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_examplescenario_idx_name_ct ON r5_examplescenario_idx USING GIN (scope, LOWER("name") gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_examplescenario_idx_publisher_prefix ON r5_examplescenario_idx (scope, LOWER(LEFT("publisher", 512)) text_pattern_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_examplescenario_idx_publisher_ct ON r5_examplescenario_idx USING GIN (scope, LOWER("publisher") gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_examplescenario_idx_status_code ON r5_examplescenario_idx (scope, "status_code");
+CREATE INDEX IF NOT EXISTS idx_r5_examplescenario_idx_url ON r5_examplescenario_idx (scope, "url");
+CREATE INDEX IF NOT EXISTS idx_r5_examplescenario_idx_version_code ON r5_examplescenario_idx (scope, "version_code");
 CREATE TABLE IF NOT EXISTS r5_explanationofbenefit_idx (
     res_key BIGINT PRIMARY KEY,
     scope   BIGINT NOT NULL
@@ -948,6 +1650,9 @@ ALTER TABLE r5_explanationofbenefit_idx ADD COLUMN IF NOT EXISTS "enterer_uri" T
 ALTER TABLE r5_explanationofbenefit_idx ADD COLUMN IF NOT EXISTS "facility_id" TEXT;
 ALTER TABLE r5_explanationofbenefit_idx ADD COLUMN IF NOT EXISTS "facility_type" TEXT;
 ALTER TABLE r5_explanationofbenefit_idx ADD COLUMN IF NOT EXISTS "facility_uri" TEXT;
+ALTER TABLE r5_explanationofbenefit_idx ADD COLUMN IF NOT EXISTS "patient_id" TEXT;
+ALTER TABLE r5_explanationofbenefit_idx ADD COLUMN IF NOT EXISTS "patient_type" TEXT;
+ALTER TABLE r5_explanationofbenefit_idx ADD COLUMN IF NOT EXISTS "patient_uri" TEXT;
 ALTER TABLE r5_explanationofbenefit_idx ADD COLUMN IF NOT EXISTS "payee_id" TEXT;
 ALTER TABLE r5_explanationofbenefit_idx ADD COLUMN IF NOT EXISTS "payee_type" TEXT;
 ALTER TABLE r5_explanationofbenefit_idx ADD COLUMN IF NOT EXISTS "payee_uri" TEXT;
@@ -963,6 +1668,7 @@ CREATE INDEX IF NOT EXISTS idx_r5_explanationofbenefit_idx_disposition_prefix ON
 CREATE INDEX IF NOT EXISTS idx_r5_explanationofbenefit_idx_disposition_ct ON r5_explanationofbenefit_idx USING GIN (scope, LOWER("disposition") gin_trgm_ops);
 CREATE INDEX IF NOT EXISTS idx_r5_explanationofbenefit_idx_enterer_id ON r5_explanationofbenefit_idx (scope, "enterer_id");
 CREATE INDEX IF NOT EXISTS idx_r5_explanationofbenefit_idx_facility_id ON r5_explanationofbenefit_idx (scope, "facility_id");
+CREATE INDEX IF NOT EXISTS idx_r5_explanationofbenefit_idx_patient_id ON r5_explanationofbenefit_idx (scope, "patient_id");
 CREATE INDEX IF NOT EXISTS idx_r5_explanationofbenefit_idx_payee_id ON r5_explanationofbenefit_idx (scope, "payee_id");
 CREATE INDEX IF NOT EXISTS idx_r5_explanationofbenefit_idx_provider_id ON r5_explanationofbenefit_idx (scope, "provider_id");
 CREATE INDEX IF NOT EXISTS idx_r5_explanationofbenefit_idx_status_code ON r5_explanationofbenefit_idx (scope, "status_code");
@@ -996,6 +1702,8 @@ ALTER TABLE r5_flag_idx ADD COLUMN IF NOT EXISTS "encounter_uri" TEXT;
 ALTER TABLE r5_flag_idx ADD COLUMN IF NOT EXISTS "patient_id" TEXT;
 ALTER TABLE r5_flag_idx ADD COLUMN IF NOT EXISTS "patient_type" TEXT;
 ALTER TABLE r5_flag_idx ADD COLUMN IF NOT EXISTS "patient_uri" TEXT;
+ALTER TABLE r5_flag_idx ADD COLUMN IF NOT EXISTS "status_code" TEXT;
+ALTER TABLE r5_flag_idx ADD COLUMN IF NOT EXISTS "status_system" TEXT;
 ALTER TABLE r5_flag_idx ADD COLUMN IF NOT EXISTS "subject_id" TEXT;
 ALTER TABLE r5_flag_idx ADD COLUMN IF NOT EXISTS "subject_type" TEXT;
 ALTER TABLE r5_flag_idx ADD COLUMN IF NOT EXISTS "subject_uri" TEXT;
@@ -1004,7 +1712,23 @@ CREATE INDEX IF NOT EXISTS idx_r5_flag_idx_date_end ON r5_flag_idx (scope, "date
 CREATE INDEX IF NOT EXISTS idx_r5_flag_idx_date_start ON r5_flag_idx (scope, "date_start");
 CREATE INDEX IF NOT EXISTS idx_r5_flag_idx_encounter_id ON r5_flag_idx (scope, "encounter_id");
 CREATE INDEX IF NOT EXISTS idx_r5_flag_idx_patient_id ON r5_flag_idx (scope, "patient_id");
+CREATE INDEX IF NOT EXISTS idx_r5_flag_idx_status_code ON r5_flag_idx (scope, "status_code");
 CREATE INDEX IF NOT EXISTS idx_r5_flag_idx_subject_id ON r5_flag_idx (scope, "subject_id");
+CREATE TABLE IF NOT EXISTS r5_genomicstudy_idx (
+    res_key BIGINT PRIMARY KEY,
+    scope   BIGINT NOT NULL
+);
+ALTER TABLE r5_genomicstudy_idx ADD COLUMN IF NOT EXISTS "patient_id" TEXT;
+ALTER TABLE r5_genomicstudy_idx ADD COLUMN IF NOT EXISTS "patient_type" TEXT;
+ALTER TABLE r5_genomicstudy_idx ADD COLUMN IF NOT EXISTS "patient_uri" TEXT;
+ALTER TABLE r5_genomicstudy_idx ADD COLUMN IF NOT EXISTS "status_code" TEXT;
+ALTER TABLE r5_genomicstudy_idx ADD COLUMN IF NOT EXISTS "status_system" TEXT;
+ALTER TABLE r5_genomicstudy_idx ADD COLUMN IF NOT EXISTS "subject_id" TEXT;
+ALTER TABLE r5_genomicstudy_idx ADD COLUMN IF NOT EXISTS "subject_type" TEXT;
+ALTER TABLE r5_genomicstudy_idx ADD COLUMN IF NOT EXISTS "subject_uri" TEXT;
+CREATE INDEX IF NOT EXISTS idx_r5_genomicstudy_idx_patient_id ON r5_genomicstudy_idx (scope, "patient_id");
+CREATE INDEX IF NOT EXISTS idx_r5_genomicstudy_idx_status_code ON r5_genomicstudy_idx (scope, "status_code");
+CREATE INDEX IF NOT EXISTS idx_r5_genomicstudy_idx_subject_id ON r5_genomicstudy_idx (scope, "subject_id");
 CREATE TABLE IF NOT EXISTS r5_goal_idx (
     res_key BIGINT PRIMARY KEY,
     scope   BIGINT NOT NULL
@@ -1028,9 +1752,30 @@ CREATE TABLE IF NOT EXISTS r5_graphdefinition_idx (
     res_key BIGINT PRIMARY KEY,
     scope   BIGINT NOT NULL
 );
+ALTER TABLE r5_graphdefinition_idx ADD COLUMN IF NOT EXISTS "date_end" BIGINT;
+ALTER TABLE r5_graphdefinition_idx ADD COLUMN IF NOT EXISTS "date_start" BIGINT;
+ALTER TABLE r5_graphdefinition_idx ADD COLUMN IF NOT EXISTS "description" TEXT;
+ALTER TABLE r5_graphdefinition_idx ADD COLUMN IF NOT EXISTS "name" TEXT;
+ALTER TABLE r5_graphdefinition_idx ADD COLUMN IF NOT EXISTS "publisher" TEXT;
 ALTER TABLE r5_graphdefinition_idx ADD COLUMN IF NOT EXISTS "start_code" TEXT;
 ALTER TABLE r5_graphdefinition_idx ADD COLUMN IF NOT EXISTS "start_system" TEXT;
+ALTER TABLE r5_graphdefinition_idx ADD COLUMN IF NOT EXISTS "status_code" TEXT;
+ALTER TABLE r5_graphdefinition_idx ADD COLUMN IF NOT EXISTS "status_system" TEXT;
+ALTER TABLE r5_graphdefinition_idx ADD COLUMN IF NOT EXISTS "url" TEXT;
+ALTER TABLE r5_graphdefinition_idx ADD COLUMN IF NOT EXISTS "version_code" TEXT;
+ALTER TABLE r5_graphdefinition_idx ADD COLUMN IF NOT EXISTS "version_system" TEXT;
+CREATE INDEX IF NOT EXISTS idx_r5_graphdefinition_idx_date_end ON r5_graphdefinition_idx (scope, "date_end" DESC NULLS LAST);
+CREATE INDEX IF NOT EXISTS idx_r5_graphdefinition_idx_date_start ON r5_graphdefinition_idx (scope, "date_start");
+CREATE INDEX IF NOT EXISTS idx_r5_graphdefinition_idx_description_prefix ON r5_graphdefinition_idx (scope, LOWER(LEFT("description", 512)) text_pattern_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_graphdefinition_idx_description_ct ON r5_graphdefinition_idx USING GIN (scope, LOWER("description") gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_graphdefinition_idx_name_prefix ON r5_graphdefinition_idx (scope, LOWER(LEFT("name", 512)) text_pattern_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_graphdefinition_idx_name_ct ON r5_graphdefinition_idx USING GIN (scope, LOWER("name") gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_graphdefinition_idx_publisher_prefix ON r5_graphdefinition_idx (scope, LOWER(LEFT("publisher", 512)) text_pattern_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_graphdefinition_idx_publisher_ct ON r5_graphdefinition_idx USING GIN (scope, LOWER("publisher") gin_trgm_ops);
 CREATE INDEX IF NOT EXISTS idx_r5_graphdefinition_idx_start_code ON r5_graphdefinition_idx (scope, "start_code");
+CREATE INDEX IF NOT EXISTS idx_r5_graphdefinition_idx_status_code ON r5_graphdefinition_idx (scope, "status_code");
+CREATE INDEX IF NOT EXISTS idx_r5_graphdefinition_idx_url ON r5_graphdefinition_idx (scope, "url");
+CREATE INDEX IF NOT EXISTS idx_r5_graphdefinition_idx_version_code ON r5_graphdefinition_idx (scope, "version_code");
 CREATE TABLE IF NOT EXISTS r5_group_idx (
     res_key BIGINT PRIMARY KEY,
     scope   BIGINT NOT NULL
@@ -1038,20 +1783,33 @@ CREATE TABLE IF NOT EXISTS r5_group_idx (
 ALTER TABLE r5_group_idx ADD COLUMN IF NOT EXISTS "managing_entity_id" TEXT;
 ALTER TABLE r5_group_idx ADD COLUMN IF NOT EXISTS "managing_entity_type" TEXT;
 ALTER TABLE r5_group_idx ADD COLUMN IF NOT EXISTS "managing_entity_uri" TEXT;
+ALTER TABLE r5_group_idx ADD COLUMN IF NOT EXISTS "membership_code" TEXT;
+ALTER TABLE r5_group_idx ADD COLUMN IF NOT EXISTS "membership_system" TEXT;
+ALTER TABLE r5_group_idx ADD COLUMN IF NOT EXISTS "name" TEXT;
 ALTER TABLE r5_group_idx ADD COLUMN IF NOT EXISTS "type_code" TEXT;
 ALTER TABLE r5_group_idx ADD COLUMN IF NOT EXISTS "type_system" TEXT;
 CREATE INDEX IF NOT EXISTS idx_r5_group_idx_managing_entity_id ON r5_group_idx (scope, "managing_entity_id");
+CREATE INDEX IF NOT EXISTS idx_r5_group_idx_membership_code ON r5_group_idx (scope, "membership_code");
+CREATE INDEX IF NOT EXISTS idx_r5_group_idx_name_prefix ON r5_group_idx (scope, LOWER(LEFT("name", 512)) text_pattern_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_group_idx_name_ct ON r5_group_idx USING GIN (scope, LOWER("name") gin_trgm_ops);
 CREATE INDEX IF NOT EXISTS idx_r5_group_idx_type_code ON r5_group_idx (scope, "type_code");
 CREATE TABLE IF NOT EXISTS r5_guidanceresponse_idx (
     res_key BIGINT PRIMARY KEY,
     scope   BIGINT NOT NULL
 );
+ALTER TABLE r5_guidanceresponse_idx ADD COLUMN IF NOT EXISTS "patient_id" TEXT;
+ALTER TABLE r5_guidanceresponse_idx ADD COLUMN IF NOT EXISTS "patient_type" TEXT;
+ALTER TABLE r5_guidanceresponse_idx ADD COLUMN IF NOT EXISTS "patient_uri" TEXT;
 ALTER TABLE r5_guidanceresponse_idx ADD COLUMN IF NOT EXISTS "request_code" TEXT;
 ALTER TABLE r5_guidanceresponse_idx ADD COLUMN IF NOT EXISTS "request_system" TEXT;
+ALTER TABLE r5_guidanceresponse_idx ADD COLUMN IF NOT EXISTS "status_code" TEXT;
+ALTER TABLE r5_guidanceresponse_idx ADD COLUMN IF NOT EXISTS "status_system" TEXT;
 ALTER TABLE r5_guidanceresponse_idx ADD COLUMN IF NOT EXISTS "subject_id" TEXT;
 ALTER TABLE r5_guidanceresponse_idx ADD COLUMN IF NOT EXISTS "subject_type" TEXT;
 ALTER TABLE r5_guidanceresponse_idx ADD COLUMN IF NOT EXISTS "subject_uri" TEXT;
+CREATE INDEX IF NOT EXISTS idx_r5_guidanceresponse_idx_patient_id ON r5_guidanceresponse_idx (scope, "patient_id");
 CREATE INDEX IF NOT EXISTS idx_r5_guidanceresponse_idx_request_code ON r5_guidanceresponse_idx (scope, "request_code");
+CREATE INDEX IF NOT EXISTS idx_r5_guidanceresponse_idx_status_code ON r5_guidanceresponse_idx (scope, "status_code");
 CREATE INDEX IF NOT EXISTS idx_r5_guidanceresponse_idx_subject_id ON r5_guidanceresponse_idx (scope, "subject_id");
 CREATE TABLE IF NOT EXISTS r5_healthcareservice_idx (
     res_key BIGINT PRIMARY KEY,
@@ -1080,10 +1838,42 @@ CREATE INDEX IF NOT EXISTS idx_r5_identityprovider_idx_accesstype_code ON r5_ide
 CREATE INDEX IF NOT EXISTS idx_r5_identityprovider_idx_name_prefix ON r5_identityprovider_idx (scope, LOWER(LEFT("name", 512)) text_pattern_ops);
 CREATE INDEX IF NOT EXISTS idx_r5_identityprovider_idx_name_ct ON r5_identityprovider_idx USING GIN (scope, LOWER("name") gin_trgm_ops);
 CREATE INDEX IF NOT EXISTS idx_r5_identityprovider_idx_status_code ON r5_identityprovider_idx (scope, "status_code");
+CREATE TABLE IF NOT EXISTS r5_imagingselection_idx (
+    res_key BIGINT PRIMARY KEY,
+    scope   BIGINT NOT NULL
+);
+ALTER TABLE r5_imagingselection_idx ADD COLUMN IF NOT EXISTS "body_structure_id" TEXT;
+ALTER TABLE r5_imagingselection_idx ADD COLUMN IF NOT EXISTS "body_structure_type" TEXT;
+ALTER TABLE r5_imagingselection_idx ADD COLUMN IF NOT EXISTS "body_structure_uri" TEXT;
+ALTER TABLE r5_imagingselection_idx ADD COLUMN IF NOT EXISTS "code_code" TEXT;
+ALTER TABLE r5_imagingselection_idx ADD COLUMN IF NOT EXISTS "code_system" TEXT;
+ALTER TABLE r5_imagingselection_idx ADD COLUMN IF NOT EXISTS "issued_end" BIGINT;
+ALTER TABLE r5_imagingselection_idx ADD COLUMN IF NOT EXISTS "issued_start" BIGINT;
+ALTER TABLE r5_imagingselection_idx ADD COLUMN IF NOT EXISTS "patient_id" TEXT;
+ALTER TABLE r5_imagingselection_idx ADD COLUMN IF NOT EXISTS "patient_type" TEXT;
+ALTER TABLE r5_imagingselection_idx ADD COLUMN IF NOT EXISTS "patient_uri" TEXT;
+ALTER TABLE r5_imagingselection_idx ADD COLUMN IF NOT EXISTS "status_code" TEXT;
+ALTER TABLE r5_imagingselection_idx ADD COLUMN IF NOT EXISTS "status_system" TEXT;
+ALTER TABLE r5_imagingselection_idx ADD COLUMN IF NOT EXISTS "study_uid_code" TEXT;
+ALTER TABLE r5_imagingselection_idx ADD COLUMN IF NOT EXISTS "study_uid_system" TEXT;
+ALTER TABLE r5_imagingselection_idx ADD COLUMN IF NOT EXISTS "subject_id" TEXT;
+ALTER TABLE r5_imagingselection_idx ADD COLUMN IF NOT EXISTS "subject_type" TEXT;
+ALTER TABLE r5_imagingselection_idx ADD COLUMN IF NOT EXISTS "subject_uri" TEXT;
+CREATE INDEX IF NOT EXISTS idx_r5_imagingselection_idx_body_structure_id ON r5_imagingselection_idx (scope, "body_structure_id");
+CREATE INDEX IF NOT EXISTS idx_r5_imagingselection_idx_code_code ON r5_imagingselection_idx (scope, "code_code");
+CREATE INDEX IF NOT EXISTS idx_r5_imagingselection_idx_issued_end ON r5_imagingselection_idx (scope, "issued_end" DESC NULLS LAST);
+CREATE INDEX IF NOT EXISTS idx_r5_imagingselection_idx_issued_start ON r5_imagingselection_idx (scope, "issued_start");
+CREATE INDEX IF NOT EXISTS idx_r5_imagingselection_idx_patient_id ON r5_imagingselection_idx (scope, "patient_id");
+CREATE INDEX IF NOT EXISTS idx_r5_imagingselection_idx_status_code ON r5_imagingselection_idx (scope, "status_code");
+CREATE INDEX IF NOT EXISTS idx_r5_imagingselection_idx_study_uid_code ON r5_imagingselection_idx (scope, "study_uid_code");
+CREATE INDEX IF NOT EXISTS idx_r5_imagingselection_idx_subject_id ON r5_imagingselection_idx (scope, "subject_id");
 CREATE TABLE IF NOT EXISTS r5_imagingstudy_idx (
     res_key BIGINT PRIMARY KEY,
     scope   BIGINT NOT NULL
 );
+ALTER TABLE r5_imagingstudy_idx ADD COLUMN IF NOT EXISTS "encounter_id" TEXT;
+ALTER TABLE r5_imagingstudy_idx ADD COLUMN IF NOT EXISTS "encounter_type" TEXT;
+ALTER TABLE r5_imagingstudy_idx ADD COLUMN IF NOT EXISTS "encounter_uri" TEXT;
 ALTER TABLE r5_imagingstudy_idx ADD COLUMN IF NOT EXISTS "patient_id" TEXT;
 ALTER TABLE r5_imagingstudy_idx ADD COLUMN IF NOT EXISTS "patient_type" TEXT;
 ALTER TABLE r5_imagingstudy_idx ADD COLUMN IF NOT EXISTS "patient_uri" TEXT;
@@ -1097,6 +1887,7 @@ ALTER TABLE r5_imagingstudy_idx ADD COLUMN IF NOT EXISTS "status_system" TEXT;
 ALTER TABLE r5_imagingstudy_idx ADD COLUMN IF NOT EXISTS "subject_id" TEXT;
 ALTER TABLE r5_imagingstudy_idx ADD COLUMN IF NOT EXISTS "subject_type" TEXT;
 ALTER TABLE r5_imagingstudy_idx ADD COLUMN IF NOT EXISTS "subject_uri" TEXT;
+CREATE INDEX IF NOT EXISTS idx_r5_imagingstudy_idx_encounter_id ON r5_imagingstudy_idx (scope, "encounter_id");
 CREATE INDEX IF NOT EXISTS idx_r5_imagingstudy_idx_patient_id ON r5_imagingstudy_idx (scope, "patient_id");
 CREATE INDEX IF NOT EXISTS idx_r5_imagingstudy_idx_referrer_id ON r5_imagingstudy_idx (scope, "referrer_id");
 CREATE INDEX IF NOT EXISTS idx_r5_imagingstudy_idx_started_end ON r5_imagingstudy_idx (scope, "started_end" DESC NULLS LAST);
@@ -1133,20 +1924,82 @@ CREATE TABLE IF NOT EXISTS r5_immunizationevaluation_idx (
     res_key BIGINT PRIMARY KEY,
     scope   BIGINT NOT NULL
 );
+ALTER TABLE r5_immunizationevaluation_idx ADD COLUMN IF NOT EXISTS "date_end" BIGINT;
+ALTER TABLE r5_immunizationevaluation_idx ADD COLUMN IF NOT EXISTS "date_start" BIGINT;
 ALTER TABLE r5_immunizationevaluation_idx ADD COLUMN IF NOT EXISTS "immunization_event_id" TEXT;
 ALTER TABLE r5_immunizationevaluation_idx ADD COLUMN IF NOT EXISTS "immunization_event_type" TEXT;
 ALTER TABLE r5_immunizationevaluation_idx ADD COLUMN IF NOT EXISTS "immunization_event_uri" TEXT;
+ALTER TABLE r5_immunizationevaluation_idx ADD COLUMN IF NOT EXISTS "patient_id" TEXT;
+ALTER TABLE r5_immunizationevaluation_idx ADD COLUMN IF NOT EXISTS "patient_type" TEXT;
+ALTER TABLE r5_immunizationevaluation_idx ADD COLUMN IF NOT EXISTS "patient_uri" TEXT;
 ALTER TABLE r5_immunizationevaluation_idx ADD COLUMN IF NOT EXISTS "status_code" TEXT;
 ALTER TABLE r5_immunizationevaluation_idx ADD COLUMN IF NOT EXISTS "status_system" TEXT;
+CREATE INDEX IF NOT EXISTS idx_r5_immunizationevaluation_idx_date_end ON r5_immunizationevaluation_idx (scope, "date_end" DESC NULLS LAST);
+CREATE INDEX IF NOT EXISTS idx_r5_immunizationevaluation_idx_date_start ON r5_immunizationevaluation_idx (scope, "date_start");
 CREATE INDEX IF NOT EXISTS idx_r5_immunizationevaluation_idx_immunization_event_id ON r5_immunizationevaluation_idx (scope, "immunization_event_id");
+CREATE INDEX IF NOT EXISTS idx_r5_immunizationevaluation_idx_patient_id ON r5_immunizationevaluation_idx (scope, "patient_id");
 CREATE INDEX IF NOT EXISTS idx_r5_immunizationevaluation_idx_status_code ON r5_immunizationevaluation_idx (scope, "status_code");
+CREATE TABLE IF NOT EXISTS r5_immunizationrecommendation_idx (
+    res_key BIGINT PRIMARY KEY,
+    scope   BIGINT NOT NULL
+);
+ALTER TABLE r5_immunizationrecommendation_idx ADD COLUMN IF NOT EXISTS "date_end" BIGINT;
+ALTER TABLE r5_immunizationrecommendation_idx ADD COLUMN IF NOT EXISTS "date_start" BIGINT;
+ALTER TABLE r5_immunizationrecommendation_idx ADD COLUMN IF NOT EXISTS "patient_id" TEXT;
+ALTER TABLE r5_immunizationrecommendation_idx ADD COLUMN IF NOT EXISTS "patient_type" TEXT;
+ALTER TABLE r5_immunizationrecommendation_idx ADD COLUMN IF NOT EXISTS "patient_uri" TEXT;
+CREATE INDEX IF NOT EXISTS idx_r5_immunizationrecommendation_idx_date_end ON r5_immunizationrecommendation_idx (scope, "date_end" DESC NULLS LAST);
+CREATE INDEX IF NOT EXISTS idx_r5_immunizationrecommendation_idx_date_start ON r5_immunizationrecommendation_idx (scope, "date_start");
+CREATE INDEX IF NOT EXISTS idx_r5_immunizationrecommendation_idx_patient_id ON r5_immunizationrecommendation_idx (scope, "patient_id");
 CREATE TABLE IF NOT EXISTS r5_implementationguide_idx (
     res_key BIGINT PRIMARY KEY,
     scope   BIGINT NOT NULL
 );
+ALTER TABLE r5_implementationguide_idx ADD COLUMN IF NOT EXISTS "date_end" BIGINT;
+ALTER TABLE r5_implementationguide_idx ADD COLUMN IF NOT EXISTS "date_start" BIGINT;
+ALTER TABLE r5_implementationguide_idx ADD COLUMN IF NOT EXISTS "description" TEXT;
 ALTER TABLE r5_implementationguide_idx ADD COLUMN IF NOT EXISTS "experimental_code" TEXT;
 ALTER TABLE r5_implementationguide_idx ADD COLUMN IF NOT EXISTS "experimental_system" TEXT;
+ALTER TABLE r5_implementationguide_idx ADD COLUMN IF NOT EXISTS "name" TEXT;
+ALTER TABLE r5_implementationguide_idx ADD COLUMN IF NOT EXISTS "publisher" TEXT;
+ALTER TABLE r5_implementationguide_idx ADD COLUMN IF NOT EXISTS "status_code" TEXT;
+ALTER TABLE r5_implementationguide_idx ADD COLUMN IF NOT EXISTS "status_system" TEXT;
+ALTER TABLE r5_implementationguide_idx ADD COLUMN IF NOT EXISTS "title" TEXT;
+ALTER TABLE r5_implementationguide_idx ADD COLUMN IF NOT EXISTS "url" TEXT;
+ALTER TABLE r5_implementationguide_idx ADD COLUMN IF NOT EXISTS "version_code" TEXT;
+ALTER TABLE r5_implementationguide_idx ADD COLUMN IF NOT EXISTS "version_system" TEXT;
+CREATE INDEX IF NOT EXISTS idx_r5_implementationguide_idx_date_end ON r5_implementationguide_idx (scope, "date_end" DESC NULLS LAST);
+CREATE INDEX IF NOT EXISTS idx_r5_implementationguide_idx_date_start ON r5_implementationguide_idx (scope, "date_start");
+CREATE INDEX IF NOT EXISTS idx_r5_implementationguide_idx_description_prefix ON r5_implementationguide_idx (scope, LOWER(LEFT("description", 512)) text_pattern_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_implementationguide_idx_description_ct ON r5_implementationguide_idx USING GIN (scope, LOWER("description") gin_trgm_ops);
 CREATE INDEX IF NOT EXISTS idx_r5_implementationguide_idx_experimental_code ON r5_implementationguide_idx (scope, "experimental_code");
+CREATE INDEX IF NOT EXISTS idx_r5_implementationguide_idx_name_prefix ON r5_implementationguide_idx (scope, LOWER(LEFT("name", 512)) text_pattern_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_implementationguide_idx_name_ct ON r5_implementationguide_idx USING GIN (scope, LOWER("name") gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_implementationguide_idx_publisher_prefix ON r5_implementationguide_idx (scope, LOWER(LEFT("publisher", 512)) text_pattern_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_implementationguide_idx_publisher_ct ON r5_implementationguide_idx USING GIN (scope, LOWER("publisher") gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_implementationguide_idx_status_code ON r5_implementationguide_idx (scope, "status_code");
+CREATE INDEX IF NOT EXISTS idx_r5_implementationguide_idx_title_prefix ON r5_implementationguide_idx (scope, LOWER(LEFT("title", 512)) text_pattern_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_implementationguide_idx_title_ct ON r5_implementationguide_idx USING GIN (scope, LOWER("title") gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_implementationguide_idx_url ON r5_implementationguide_idx (scope, "url");
+CREATE INDEX IF NOT EXISTS idx_r5_implementationguide_idx_version_code ON r5_implementationguide_idx (scope, "version_code");
+CREATE TABLE IF NOT EXISTS r5_ingredient_idx (
+    res_key BIGINT PRIMARY KEY,
+    scope   BIGINT NOT NULL
+);
+ALTER TABLE r5_ingredient_idx ADD COLUMN IF NOT EXISTS "identifier_code" TEXT;
+ALTER TABLE r5_ingredient_idx ADD COLUMN IF NOT EXISTS "identifier_system" TEXT;
+ALTER TABLE r5_ingredient_idx ADD COLUMN IF NOT EXISTS "status_code" TEXT;
+ALTER TABLE r5_ingredient_idx ADD COLUMN IF NOT EXISTS "status_system" TEXT;
+ALTER TABLE r5_ingredient_idx ADD COLUMN IF NOT EXISTS "substance_definition_id" TEXT;
+ALTER TABLE r5_ingredient_idx ADD COLUMN IF NOT EXISTS "substance_definition_type" TEXT;
+ALTER TABLE r5_ingredient_idx ADD COLUMN IF NOT EXISTS "substance_definition_uri" TEXT;
+ALTER TABLE r5_ingredient_idx ADD COLUMN IF NOT EXISTS "substance_id" TEXT;
+ALTER TABLE r5_ingredient_idx ADD COLUMN IF NOT EXISTS "substance_type" TEXT;
+ALTER TABLE r5_ingredient_idx ADD COLUMN IF NOT EXISTS "substance_uri" TEXT;
+CREATE INDEX IF NOT EXISTS idx_r5_ingredient_idx_identifier_code ON r5_ingredient_idx (scope, "identifier_code");
+CREATE INDEX IF NOT EXISTS idx_r5_ingredient_idx_status_code ON r5_ingredient_idx (scope, "status_code");
+CREATE INDEX IF NOT EXISTS idx_r5_ingredient_idx_substance_definition_id ON r5_ingredient_idx (scope, "substance_definition_id");
+CREATE INDEX IF NOT EXISTS idx_r5_ingredient_idx_substance_id ON r5_ingredient_idx (scope, "substance_id");
 CREATE TABLE IF NOT EXISTS r5_insuranceplan_idx (
     res_key BIGINT PRIMARY KEY,
     scope   BIGINT NOT NULL
@@ -1165,6 +2018,24 @@ CREATE INDEX IF NOT EXISTS idx_r5_insuranceplan_idx_owned_by_id ON r5_insurancep
 CREATE INDEX IF NOT EXISTS idx_r5_insuranceplan_idx_phonetic_prefix ON r5_insuranceplan_idx (scope, LOWER(LEFT("phonetic", 512)) text_pattern_ops);
 CREATE INDEX IF NOT EXISTS idx_r5_insuranceplan_idx_phonetic_ct ON r5_insuranceplan_idx USING GIN (scope, LOWER("phonetic") gin_trgm_ops);
 CREATE INDEX IF NOT EXISTS idx_r5_insuranceplan_idx_status_code ON r5_insuranceplan_idx (scope, "status_code");
+CREATE TABLE IF NOT EXISTS r5_inventoryitem_idx (
+    res_key BIGINT PRIMARY KEY,
+    scope   BIGINT NOT NULL
+);
+ALTER TABLE r5_inventoryitem_idx ADD COLUMN IF NOT EXISTS "status_code" TEXT;
+ALTER TABLE r5_inventoryitem_idx ADD COLUMN IF NOT EXISTS "status_system" TEXT;
+ALTER TABLE r5_inventoryitem_idx ADD COLUMN IF NOT EXISTS "subject_id" TEXT;
+ALTER TABLE r5_inventoryitem_idx ADD COLUMN IF NOT EXISTS "subject_type" TEXT;
+ALTER TABLE r5_inventoryitem_idx ADD COLUMN IF NOT EXISTS "subject_uri" TEXT;
+CREATE INDEX IF NOT EXISTS idx_r5_inventoryitem_idx_status_code ON r5_inventoryitem_idx (scope, "status_code");
+CREATE INDEX IF NOT EXISTS idx_r5_inventoryitem_idx_subject_id ON r5_inventoryitem_idx (scope, "subject_id");
+CREATE TABLE IF NOT EXISTS r5_inventoryreport_idx (
+    res_key BIGINT PRIMARY KEY,
+    scope   BIGINT NOT NULL
+);
+ALTER TABLE r5_inventoryreport_idx ADD COLUMN IF NOT EXISTS "status_code" TEXT;
+ALTER TABLE r5_inventoryreport_idx ADD COLUMN IF NOT EXISTS "status_system" TEXT;
+CREATE INDEX IF NOT EXISTS idx_r5_inventoryreport_idx_status_code ON r5_inventoryreport_idx (scope, "status_code");
 CREATE TABLE IF NOT EXISTS r5_invoice_idx (
     res_key BIGINT PRIMARY KEY,
     scope   BIGINT NOT NULL
@@ -1172,9 +2043,14 @@ CREATE TABLE IF NOT EXISTS r5_invoice_idx (
 ALTER TABLE r5_invoice_idx ADD COLUMN IF NOT EXISTS "account_id" TEXT;
 ALTER TABLE r5_invoice_idx ADD COLUMN IF NOT EXISTS "account_type" TEXT;
 ALTER TABLE r5_invoice_idx ADD COLUMN IF NOT EXISTS "account_uri" TEXT;
+ALTER TABLE r5_invoice_idx ADD COLUMN IF NOT EXISTS "date_end" BIGINT;
+ALTER TABLE r5_invoice_idx ADD COLUMN IF NOT EXISTS "date_start" BIGINT;
 ALTER TABLE r5_invoice_idx ADD COLUMN IF NOT EXISTS "issuer_id" TEXT;
 ALTER TABLE r5_invoice_idx ADD COLUMN IF NOT EXISTS "issuer_type" TEXT;
 ALTER TABLE r5_invoice_idx ADD COLUMN IF NOT EXISTS "issuer_uri" TEXT;
+ALTER TABLE r5_invoice_idx ADD COLUMN IF NOT EXISTS "patient_id" TEXT;
+ALTER TABLE r5_invoice_idx ADD COLUMN IF NOT EXISTS "patient_type" TEXT;
+ALTER TABLE r5_invoice_idx ADD COLUMN IF NOT EXISTS "patient_uri" TEXT;
 ALTER TABLE r5_invoice_idx ADD COLUMN IF NOT EXISTS "recipient_id" TEXT;
 ALTER TABLE r5_invoice_idx ADD COLUMN IF NOT EXISTS "recipient_type" TEXT;
 ALTER TABLE r5_invoice_idx ADD COLUMN IF NOT EXISTS "recipient_uri" TEXT;
@@ -1192,7 +2068,10 @@ ALTER TABLE r5_invoice_idx ADD COLUMN IF NOT EXISTS "totalnet_end" DOUBLE PRECIS
 ALTER TABLE r5_invoice_idx ADD COLUMN IF NOT EXISTS "totalnet_start" DOUBLE PRECISION;
 ALTER TABLE r5_invoice_idx ADD COLUMN IF NOT EXISTS "totalnet_system" TEXT;
 CREATE INDEX IF NOT EXISTS idx_r5_invoice_idx_account_id ON r5_invoice_idx (scope, "account_id");
+CREATE INDEX IF NOT EXISTS idx_r5_invoice_idx_date_end ON r5_invoice_idx (scope, "date_end" DESC NULLS LAST);
+CREATE INDEX IF NOT EXISTS idx_r5_invoice_idx_date_start ON r5_invoice_idx (scope, "date_start");
 CREATE INDEX IF NOT EXISTS idx_r5_invoice_idx_issuer_id ON r5_invoice_idx (scope, "issuer_id");
+CREATE INDEX IF NOT EXISTS idx_r5_invoice_idx_patient_id ON r5_invoice_idx (scope, "patient_id");
 CREATE INDEX IF NOT EXISTS idx_r5_invoice_idx_recipient_id ON r5_invoice_idx (scope, "recipient_id");
 CREATE INDEX IF NOT EXISTS idx_r5_invoice_idx_status_code ON r5_invoice_idx (scope, "status_code");
 CREATE INDEX IF NOT EXISTS idx_r5_invoice_idx_subject_id ON r5_invoice_idx (scope, "subject_id");
@@ -1200,6 +2079,38 @@ CREATE INDEX IF NOT EXISTS idx_r5_invoice_idx_totalgross_end ON r5_invoice_idx (
 CREATE INDEX IF NOT EXISTS idx_r5_invoice_idx_totalgross_start ON r5_invoice_idx (scope, "totalgross_start");
 CREATE INDEX IF NOT EXISTS idx_r5_invoice_idx_totalnet_end ON r5_invoice_idx (scope, "totalnet_end");
 CREATE INDEX IF NOT EXISTS idx_r5_invoice_idx_totalnet_start ON r5_invoice_idx (scope, "totalnet_start");
+CREATE TABLE IF NOT EXISTS r5_library_idx (
+    res_key BIGINT PRIMARY KEY,
+    scope   BIGINT NOT NULL
+);
+ALTER TABLE r5_library_idx ADD COLUMN IF NOT EXISTS "date_end" BIGINT;
+ALTER TABLE r5_library_idx ADD COLUMN IF NOT EXISTS "date_start" BIGINT;
+ALTER TABLE r5_library_idx ADD COLUMN IF NOT EXISTS "description" TEXT;
+ALTER TABLE r5_library_idx ADD COLUMN IF NOT EXISTS "effective_end" BIGINT;
+ALTER TABLE r5_library_idx ADD COLUMN IF NOT EXISTS "effective_start" BIGINT;
+ALTER TABLE r5_library_idx ADD COLUMN IF NOT EXISTS "name" TEXT;
+ALTER TABLE r5_library_idx ADD COLUMN IF NOT EXISTS "publisher" TEXT;
+ALTER TABLE r5_library_idx ADD COLUMN IF NOT EXISTS "status_code" TEXT;
+ALTER TABLE r5_library_idx ADD COLUMN IF NOT EXISTS "status_system" TEXT;
+ALTER TABLE r5_library_idx ADD COLUMN IF NOT EXISTS "title" TEXT;
+ALTER TABLE r5_library_idx ADD COLUMN IF NOT EXISTS "url" TEXT;
+ALTER TABLE r5_library_idx ADD COLUMN IF NOT EXISTS "version_code" TEXT;
+ALTER TABLE r5_library_idx ADD COLUMN IF NOT EXISTS "version_system" TEXT;
+CREATE INDEX IF NOT EXISTS idx_r5_library_idx_date_end ON r5_library_idx (scope, "date_end" DESC NULLS LAST);
+CREATE INDEX IF NOT EXISTS idx_r5_library_idx_date_start ON r5_library_idx (scope, "date_start");
+CREATE INDEX IF NOT EXISTS idx_r5_library_idx_description_prefix ON r5_library_idx (scope, LOWER(LEFT("description", 512)) text_pattern_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_library_idx_description_ct ON r5_library_idx USING GIN (scope, LOWER("description") gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_library_idx_effective_end ON r5_library_idx (scope, "effective_end" DESC NULLS LAST);
+CREATE INDEX IF NOT EXISTS idx_r5_library_idx_effective_start ON r5_library_idx (scope, "effective_start");
+CREATE INDEX IF NOT EXISTS idx_r5_library_idx_name_prefix ON r5_library_idx (scope, LOWER(LEFT("name", 512)) text_pattern_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_library_idx_name_ct ON r5_library_idx USING GIN (scope, LOWER("name") gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_library_idx_publisher_prefix ON r5_library_idx (scope, LOWER(LEFT("publisher", 512)) text_pattern_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_library_idx_publisher_ct ON r5_library_idx USING GIN (scope, LOWER("publisher") gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_library_idx_status_code ON r5_library_idx (scope, "status_code");
+CREATE INDEX IF NOT EXISTS idx_r5_library_idx_title_prefix ON r5_library_idx (scope, LOWER(LEFT("title", 512)) text_pattern_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_library_idx_title_ct ON r5_library_idx USING GIN (scope, LOWER("title") gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_library_idx_url ON r5_library_idx (scope, "url");
+CREATE INDEX IF NOT EXISTS idx_r5_library_idx_version_code ON r5_library_idx (scope, "version_code");
 CREATE TABLE IF NOT EXISTS r5_linkage_idx (
     res_key BIGINT PRIMARY KEY,
     scope   BIGINT NOT NULL
@@ -1217,25 +2128,17 @@ ALTER TABLE r5_list_idx ADD COLUMN IF NOT EXISTS "date_start" BIGINT;
 ALTER TABLE r5_list_idx ADD COLUMN IF NOT EXISTS "encounter_id" TEXT;
 ALTER TABLE r5_list_idx ADD COLUMN IF NOT EXISTS "encounter_type" TEXT;
 ALTER TABLE r5_list_idx ADD COLUMN IF NOT EXISTS "encounter_uri" TEXT;
-ALTER TABLE r5_list_idx ADD COLUMN IF NOT EXISTS "patient_id" TEXT;
-ALTER TABLE r5_list_idx ADD COLUMN IF NOT EXISTS "patient_type" TEXT;
-ALTER TABLE r5_list_idx ADD COLUMN IF NOT EXISTS "patient_uri" TEXT;
 ALTER TABLE r5_list_idx ADD COLUMN IF NOT EXISTS "source_id" TEXT;
 ALTER TABLE r5_list_idx ADD COLUMN IF NOT EXISTS "source_type" TEXT;
 ALTER TABLE r5_list_idx ADD COLUMN IF NOT EXISTS "source_uri" TEXT;
 ALTER TABLE r5_list_idx ADD COLUMN IF NOT EXISTS "status_code" TEXT;
 ALTER TABLE r5_list_idx ADD COLUMN IF NOT EXISTS "status_system" TEXT;
-ALTER TABLE r5_list_idx ADD COLUMN IF NOT EXISTS "subject_id" TEXT;
-ALTER TABLE r5_list_idx ADD COLUMN IF NOT EXISTS "subject_type" TEXT;
-ALTER TABLE r5_list_idx ADD COLUMN IF NOT EXISTS "subject_uri" TEXT;
 ALTER TABLE r5_list_idx ADD COLUMN IF NOT EXISTS "title" TEXT;
 CREATE INDEX IF NOT EXISTS idx_r5_list_idx_date_end ON r5_list_idx (scope, "date_end" DESC NULLS LAST);
 CREATE INDEX IF NOT EXISTS idx_r5_list_idx_date_start ON r5_list_idx (scope, "date_start");
 CREATE INDEX IF NOT EXISTS idx_r5_list_idx_encounter_id ON r5_list_idx (scope, "encounter_id");
-CREATE INDEX IF NOT EXISTS idx_r5_list_idx_patient_id ON r5_list_idx (scope, "patient_id");
 CREATE INDEX IF NOT EXISTS idx_r5_list_idx_source_id ON r5_list_idx (scope, "source_id");
 CREATE INDEX IF NOT EXISTS idx_r5_list_idx_status_code ON r5_list_idx (scope, "status_code");
-CREATE INDEX IF NOT EXISTS idx_r5_list_idx_subject_id ON r5_list_idx (scope, "subject_id");
 CREATE INDEX IF NOT EXISTS idx_r5_list_idx_title_prefix ON r5_list_idx (scope, LOWER(LEFT("title", 512)) text_pattern_ops);
 CREATE INDEX IF NOT EXISTS idx_r5_list_idx_title_ct ON r5_list_idx USING GIN (scope, LOWER("title") gin_trgm_ops);
 CREATE TABLE IF NOT EXISTS r5_location_idx (
@@ -1271,13 +2174,63 @@ CREATE INDEX IF NOT EXISTS idx_r5_location_idx_operational_status_code ON r5_loc
 CREATE INDEX IF NOT EXISTS idx_r5_location_idx_organization_id ON r5_location_idx (scope, "organization_id");
 CREATE INDEX IF NOT EXISTS idx_r5_location_idx_partof_id ON r5_location_idx (scope, "partof_id");
 CREATE INDEX IF NOT EXISTS idx_r5_location_idx_status_code ON r5_location_idx (scope, "status_code");
+CREATE TABLE IF NOT EXISTS r5_manufactureditemdefinition_idx (
+    res_key BIGINT PRIMARY KEY,
+    scope   BIGINT NOT NULL
+);
+ALTER TABLE r5_manufactureditemdefinition_idx ADD COLUMN IF NOT EXISTS "name_code" TEXT;
+ALTER TABLE r5_manufactureditemdefinition_idx ADD COLUMN IF NOT EXISTS "name_system" TEXT;
+ALTER TABLE r5_manufactureditemdefinition_idx ADD COLUMN IF NOT EXISTS "status_code" TEXT;
+ALTER TABLE r5_manufactureditemdefinition_idx ADD COLUMN IF NOT EXISTS "status_system" TEXT;
+CREATE INDEX IF NOT EXISTS idx_r5_manufactureditemdefinition_idx_name_code ON r5_manufactureditemdefinition_idx (scope, "name_code");
+CREATE INDEX IF NOT EXISTS idx_r5_manufactureditemdefinition_idx_status_code ON r5_manufactureditemdefinition_idx (scope, "status_code");
+CREATE TABLE IF NOT EXISTS r5_measure_idx (
+    res_key BIGINT PRIMARY KEY,
+    scope   BIGINT NOT NULL
+);
+ALTER TABLE r5_measure_idx ADD COLUMN IF NOT EXISTS "date_end" BIGINT;
+ALTER TABLE r5_measure_idx ADD COLUMN IF NOT EXISTS "date_start" BIGINT;
+ALTER TABLE r5_measure_idx ADD COLUMN IF NOT EXISTS "description" TEXT;
+ALTER TABLE r5_measure_idx ADD COLUMN IF NOT EXISTS "effective_end" BIGINT;
+ALTER TABLE r5_measure_idx ADD COLUMN IF NOT EXISTS "effective_start" BIGINT;
+ALTER TABLE r5_measure_idx ADD COLUMN IF NOT EXISTS "name" TEXT;
+ALTER TABLE r5_measure_idx ADD COLUMN IF NOT EXISTS "publisher" TEXT;
+ALTER TABLE r5_measure_idx ADD COLUMN IF NOT EXISTS "status_code" TEXT;
+ALTER TABLE r5_measure_idx ADD COLUMN IF NOT EXISTS "status_system" TEXT;
+ALTER TABLE r5_measure_idx ADD COLUMN IF NOT EXISTS "title" TEXT;
+ALTER TABLE r5_measure_idx ADD COLUMN IF NOT EXISTS "url" TEXT;
+ALTER TABLE r5_measure_idx ADD COLUMN IF NOT EXISTS "version_code" TEXT;
+ALTER TABLE r5_measure_idx ADD COLUMN IF NOT EXISTS "version_system" TEXT;
+CREATE INDEX IF NOT EXISTS idx_r5_measure_idx_date_end ON r5_measure_idx (scope, "date_end" DESC NULLS LAST);
+CREATE INDEX IF NOT EXISTS idx_r5_measure_idx_date_start ON r5_measure_idx (scope, "date_start");
+CREATE INDEX IF NOT EXISTS idx_r5_measure_idx_description_prefix ON r5_measure_idx (scope, LOWER(LEFT("description", 512)) text_pattern_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_measure_idx_description_ct ON r5_measure_idx USING GIN (scope, LOWER("description") gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_measure_idx_effective_end ON r5_measure_idx (scope, "effective_end" DESC NULLS LAST);
+CREATE INDEX IF NOT EXISTS idx_r5_measure_idx_effective_start ON r5_measure_idx (scope, "effective_start");
+CREATE INDEX IF NOT EXISTS idx_r5_measure_idx_name_prefix ON r5_measure_idx (scope, LOWER(LEFT("name", 512)) text_pattern_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_measure_idx_name_ct ON r5_measure_idx USING GIN (scope, LOWER("name") gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_measure_idx_publisher_prefix ON r5_measure_idx (scope, LOWER(LEFT("publisher", 512)) text_pattern_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_measure_idx_publisher_ct ON r5_measure_idx USING GIN (scope, LOWER("publisher") gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_measure_idx_status_code ON r5_measure_idx (scope, "status_code");
+CREATE INDEX IF NOT EXISTS idx_r5_measure_idx_title_prefix ON r5_measure_idx (scope, LOWER(LEFT("title", 512)) text_pattern_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_measure_idx_title_ct ON r5_measure_idx USING GIN (scope, LOWER("title") gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_measure_idx_url ON r5_measure_idx (scope, "url");
+CREATE INDEX IF NOT EXISTS idx_r5_measure_idx_version_code ON r5_measure_idx (scope, "version_code");
 CREATE TABLE IF NOT EXISTS r5_measurereport_idx (
     res_key BIGINT PRIMARY KEY,
     scope   BIGINT NOT NULL
 );
+ALTER TABLE r5_measurereport_idx ADD COLUMN IF NOT EXISTS "date_end" BIGINT;
+ALTER TABLE r5_measurereport_idx ADD COLUMN IF NOT EXISTS "date_start" BIGINT;
+ALTER TABLE r5_measurereport_idx ADD COLUMN IF NOT EXISTS "location_id" TEXT;
+ALTER TABLE r5_measurereport_idx ADD COLUMN IF NOT EXISTS "location_type" TEXT;
+ALTER TABLE r5_measurereport_idx ADD COLUMN IF NOT EXISTS "location_uri" TEXT;
 ALTER TABLE r5_measurereport_idx ADD COLUMN IF NOT EXISTS "measure_id" TEXT;
 ALTER TABLE r5_measurereport_idx ADD COLUMN IF NOT EXISTS "measure_type" TEXT;
 ALTER TABLE r5_measurereport_idx ADD COLUMN IF NOT EXISTS "measure_uri" TEXT;
+ALTER TABLE r5_measurereport_idx ADD COLUMN IF NOT EXISTS "patient_id" TEXT;
+ALTER TABLE r5_measurereport_idx ADD COLUMN IF NOT EXISTS "patient_type" TEXT;
+ALTER TABLE r5_measurereport_idx ADD COLUMN IF NOT EXISTS "patient_uri" TEXT;
 ALTER TABLE r5_measurereport_idx ADD COLUMN IF NOT EXISTS "period_end" BIGINT;
 ALTER TABLE r5_measurereport_idx ADD COLUMN IF NOT EXISTS "period_start" BIGINT;
 ALTER TABLE r5_measurereport_idx ADD COLUMN IF NOT EXISTS "reporter_id" TEXT;
@@ -1288,7 +2241,11 @@ ALTER TABLE r5_measurereport_idx ADD COLUMN IF NOT EXISTS "status_system" TEXT;
 ALTER TABLE r5_measurereport_idx ADD COLUMN IF NOT EXISTS "subject_id" TEXT;
 ALTER TABLE r5_measurereport_idx ADD COLUMN IF NOT EXISTS "subject_type" TEXT;
 ALTER TABLE r5_measurereport_idx ADD COLUMN IF NOT EXISTS "subject_uri" TEXT;
+CREATE INDEX IF NOT EXISTS idx_r5_measurereport_idx_date_end ON r5_measurereport_idx (scope, "date_end" DESC NULLS LAST);
+CREATE INDEX IF NOT EXISTS idx_r5_measurereport_idx_date_start ON r5_measurereport_idx (scope, "date_start");
+CREATE INDEX IF NOT EXISTS idx_r5_measurereport_idx_location_id ON r5_measurereport_idx (scope, "location_id");
 CREATE INDEX IF NOT EXISTS idx_r5_measurereport_idx_measure_id ON r5_measurereport_idx (scope, "measure_id");
+CREATE INDEX IF NOT EXISTS idx_r5_measurereport_idx_patient_id ON r5_measurereport_idx (scope, "patient_id");
 CREATE INDEX IF NOT EXISTS idx_r5_measurereport_idx_period_end ON r5_measurereport_idx (scope, "period_end" DESC NULLS LAST);
 CREATE INDEX IF NOT EXISTS idx_r5_measurereport_idx_period_start ON r5_measurereport_idx (scope, "period_start");
 CREATE INDEX IF NOT EXISTS idx_r5_measurereport_idx_reporter_id ON r5_measurereport_idx (scope, "reporter_id");
@@ -1302,16 +2259,25 @@ ALTER TABLE r5_medication_idx ADD COLUMN IF NOT EXISTS "expiration_date_end" BIG
 ALTER TABLE r5_medication_idx ADD COLUMN IF NOT EXISTS "expiration_date_start" BIGINT;
 ALTER TABLE r5_medication_idx ADD COLUMN IF NOT EXISTS "lot_number_code" TEXT;
 ALTER TABLE r5_medication_idx ADD COLUMN IF NOT EXISTS "lot_number_system" TEXT;
+ALTER TABLE r5_medication_idx ADD COLUMN IF NOT EXISTS "marketingauthorizationholder_id" TEXT;
+ALTER TABLE r5_medication_idx ADD COLUMN IF NOT EXISTS "marketingauthorizationholder_type" TEXT;
+ALTER TABLE r5_medication_idx ADD COLUMN IF NOT EXISTS "marketingauthorizationholder_uri" TEXT;
 ALTER TABLE r5_medication_idx ADD COLUMN IF NOT EXISTS "status_code" TEXT;
 ALTER TABLE r5_medication_idx ADD COLUMN IF NOT EXISTS "status_system" TEXT;
 CREATE INDEX IF NOT EXISTS idx_r5_medication_idx_expiration_date_end ON r5_medication_idx (scope, "expiration_date_end" DESC NULLS LAST);
 CREATE INDEX IF NOT EXISTS idx_r5_medication_idx_expiration_date_start ON r5_medication_idx (scope, "expiration_date_start");
 CREATE INDEX IF NOT EXISTS idx_r5_medication_idx_lot_number_code ON r5_medication_idx (scope, "lot_number_code");
+CREATE INDEX IF NOT EXISTS idx_r5_medication_idx_marketingauthorizationholder_id ON r5_medication_idx (scope, "marketingauthorizationholder_id");
 CREATE INDEX IF NOT EXISTS idx_r5_medication_idx_status_code ON r5_medication_idx (scope, "status_code");
 CREATE TABLE IF NOT EXISTS r5_medicationadministration_idx (
     res_key BIGINT PRIMARY KEY,
     scope   BIGINT NOT NULL
 );
+ALTER TABLE r5_medicationadministration_idx ADD COLUMN IF NOT EXISTS "date_end" BIGINT;
+ALTER TABLE r5_medicationadministration_idx ADD COLUMN IF NOT EXISTS "date_start" BIGINT;
+ALTER TABLE r5_medicationadministration_idx ADD COLUMN IF NOT EXISTS "encounter_id" TEXT;
+ALTER TABLE r5_medicationadministration_idx ADD COLUMN IF NOT EXISTS "encounter_type" TEXT;
+ALTER TABLE r5_medicationadministration_idx ADD COLUMN IF NOT EXISTS "encounter_uri" TEXT;
 ALTER TABLE r5_medicationadministration_idx ADD COLUMN IF NOT EXISTS "medication_id" TEXT;
 ALTER TABLE r5_medicationadministration_idx ADD COLUMN IF NOT EXISTS "medication_type" TEXT;
 ALTER TABLE r5_medicationadministration_idx ADD COLUMN IF NOT EXISTS "medication_uri" TEXT;
@@ -1326,6 +2292,9 @@ ALTER TABLE r5_medicationadministration_idx ADD COLUMN IF NOT EXISTS "status_sys
 ALTER TABLE r5_medicationadministration_idx ADD COLUMN IF NOT EXISTS "subject_id" TEXT;
 ALTER TABLE r5_medicationadministration_idx ADD COLUMN IF NOT EXISTS "subject_type" TEXT;
 ALTER TABLE r5_medicationadministration_idx ADD COLUMN IF NOT EXISTS "subject_uri" TEXT;
+CREATE INDEX IF NOT EXISTS idx_r5_medicationadministration_idx_date_end ON r5_medicationadministration_idx (scope, "date_end" DESC NULLS LAST);
+CREATE INDEX IF NOT EXISTS idx_r5_medicationadministration_idx_date_start ON r5_medicationadministration_idx (scope, "date_start");
+CREATE INDEX IF NOT EXISTS idx_r5_medicationadministration_idx_encounter_id ON r5_medicationadministration_idx (scope, "encounter_id");
 CREATE INDEX IF NOT EXISTS idx_r5_medicationadministration_idx_medication_id ON r5_medicationadministration_idx (scope, "medication_id");
 CREATE INDEX IF NOT EXISTS idx_r5_medicationadministration_idx_patient_id ON r5_medicationadministration_idx (scope, "patient_id");
 CREATE INDEX IF NOT EXISTS idx_r5_medicationadministration_idx_request_id ON r5_medicationadministration_idx (scope, "request_id");
@@ -1338,12 +2307,23 @@ CREATE TABLE IF NOT EXISTS r5_medicationdispense_idx (
 ALTER TABLE r5_medicationdispense_idx ADD COLUMN IF NOT EXISTS "destination_id" TEXT;
 ALTER TABLE r5_medicationdispense_idx ADD COLUMN IF NOT EXISTS "destination_type" TEXT;
 ALTER TABLE r5_medicationdispense_idx ADD COLUMN IF NOT EXISTS "destination_uri" TEXT;
+ALTER TABLE r5_medicationdispense_idx ADD COLUMN IF NOT EXISTS "encounter_id" TEXT;
+ALTER TABLE r5_medicationdispense_idx ADD COLUMN IF NOT EXISTS "encounter_type" TEXT;
+ALTER TABLE r5_medicationdispense_idx ADD COLUMN IF NOT EXISTS "encounter_uri" TEXT;
+ALTER TABLE r5_medicationdispense_idx ADD COLUMN IF NOT EXISTS "location_id" TEXT;
+ALTER TABLE r5_medicationdispense_idx ADD COLUMN IF NOT EXISTS "location_type" TEXT;
+ALTER TABLE r5_medicationdispense_idx ADD COLUMN IF NOT EXISTS "location_uri" TEXT;
 ALTER TABLE r5_medicationdispense_idx ADD COLUMN IF NOT EXISTS "medication_id" TEXT;
 ALTER TABLE r5_medicationdispense_idx ADD COLUMN IF NOT EXISTS "medication_type" TEXT;
 ALTER TABLE r5_medicationdispense_idx ADD COLUMN IF NOT EXISTS "medication_uri" TEXT;
 ALTER TABLE r5_medicationdispense_idx ADD COLUMN IF NOT EXISTS "patient_id" TEXT;
 ALTER TABLE r5_medicationdispense_idx ADD COLUMN IF NOT EXISTS "patient_type" TEXT;
 ALTER TABLE r5_medicationdispense_idx ADD COLUMN IF NOT EXISTS "patient_uri" TEXT;
+ALTER TABLE r5_medicationdispense_idx ADD COLUMN IF NOT EXISTS "recorded_end" BIGINT;
+ALTER TABLE r5_medicationdispense_idx ADD COLUMN IF NOT EXISTS "recorded_start" BIGINT;
+ALTER TABLE r5_medicationdispense_idx ADD COLUMN IF NOT EXISTS "responsibleparty_id" TEXT;
+ALTER TABLE r5_medicationdispense_idx ADD COLUMN IF NOT EXISTS "responsibleparty_type" TEXT;
+ALTER TABLE r5_medicationdispense_idx ADD COLUMN IF NOT EXISTS "responsibleparty_uri" TEXT;
 ALTER TABLE r5_medicationdispense_idx ADD COLUMN IF NOT EXISTS "status_code" TEXT;
 ALTER TABLE r5_medicationdispense_idx ADD COLUMN IF NOT EXISTS "status_system" TEXT;
 ALTER TABLE r5_medicationdispense_idx ADD COLUMN IF NOT EXISTS "subject_id" TEXT;
@@ -1354,14 +2334,26 @@ ALTER TABLE r5_medicationdispense_idx ADD COLUMN IF NOT EXISTS "whenhandedover_s
 ALTER TABLE r5_medicationdispense_idx ADD COLUMN IF NOT EXISTS "whenprepared_end" BIGINT;
 ALTER TABLE r5_medicationdispense_idx ADD COLUMN IF NOT EXISTS "whenprepared_start" BIGINT;
 CREATE INDEX IF NOT EXISTS idx_r5_medicationdispense_idx_destination_id ON r5_medicationdispense_idx (scope, "destination_id");
+CREATE INDEX IF NOT EXISTS idx_r5_medicationdispense_idx_encounter_id ON r5_medicationdispense_idx (scope, "encounter_id");
+CREATE INDEX IF NOT EXISTS idx_r5_medicationdispense_idx_location_id ON r5_medicationdispense_idx (scope, "location_id");
 CREATE INDEX IF NOT EXISTS idx_r5_medicationdispense_idx_medication_id ON r5_medicationdispense_idx (scope, "medication_id");
 CREATE INDEX IF NOT EXISTS idx_r5_medicationdispense_idx_patient_id ON r5_medicationdispense_idx (scope, "patient_id");
+CREATE INDEX IF NOT EXISTS idx_r5_medicationdispense_idx_recorded_end ON r5_medicationdispense_idx (scope, "recorded_end" DESC NULLS LAST);
+CREATE INDEX IF NOT EXISTS idx_r5_medicationdispense_idx_recorded_start ON r5_medicationdispense_idx (scope, "recorded_start");
+CREATE INDEX IF NOT EXISTS idx_r5_medicationdispense_idx_responsibleparty_id ON r5_medicationdispense_idx (scope, "responsibleparty_id");
 CREATE INDEX IF NOT EXISTS idx_r5_medicationdispense_idx_status_code ON r5_medicationdispense_idx (scope, "status_code");
 CREATE INDEX IF NOT EXISTS idx_r5_medicationdispense_idx_subject_id ON r5_medicationdispense_idx (scope, "subject_id");
 CREATE INDEX IF NOT EXISTS idx_r5_medicationdispense_idx_whenhandedover_end ON r5_medicationdispense_idx (scope, "whenhandedover_end" DESC NULLS LAST);
 CREATE INDEX IF NOT EXISTS idx_r5_medicationdispense_idx_whenhandedover_start ON r5_medicationdispense_idx (scope, "whenhandedover_start");
 CREATE INDEX IF NOT EXISTS idx_r5_medicationdispense_idx_whenprepared_end ON r5_medicationdispense_idx (scope, "whenprepared_end" DESC NULLS LAST);
 CREATE INDEX IF NOT EXISTS idx_r5_medicationdispense_idx_whenprepared_start ON r5_medicationdispense_idx (scope, "whenprepared_start");
+CREATE TABLE IF NOT EXISTS r5_medicationknowledge_idx (
+    res_key BIGINT PRIMARY KEY,
+    scope   BIGINT NOT NULL
+);
+ALTER TABLE r5_medicationknowledge_idx ADD COLUMN IF NOT EXISTS "status_code" TEXT;
+ALTER TABLE r5_medicationknowledge_idx ADD COLUMN IF NOT EXISTS "status_system" TEXT;
+CREATE INDEX IF NOT EXISTS idx_r5_medicationknowledge_idx_status_code ON r5_medicationknowledge_idx (scope, "status_code");
 CREATE TABLE IF NOT EXISTS r5_medicationrequest_idx (
     res_key BIGINT PRIMARY KEY,
     scope   BIGINT NOT NULL
@@ -1371,12 +2363,11 @@ ALTER TABLE r5_medicationrequest_idx ADD COLUMN IF NOT EXISTS "authoredon_start"
 ALTER TABLE r5_medicationrequest_idx ADD COLUMN IF NOT EXISTS "encounter_id" TEXT;
 ALTER TABLE r5_medicationrequest_idx ADD COLUMN IF NOT EXISTS "encounter_type" TEXT;
 ALTER TABLE r5_medicationrequest_idx ADD COLUMN IF NOT EXISTS "encounter_uri" TEXT;
+ALTER TABLE r5_medicationrequest_idx ADD COLUMN IF NOT EXISTS "group_identifier_code" TEXT;
+ALTER TABLE r5_medicationrequest_idx ADD COLUMN IF NOT EXISTS "group_identifier_system" TEXT;
 ALTER TABLE r5_medicationrequest_idx ADD COLUMN IF NOT EXISTS "intended_dispenser_id" TEXT;
 ALTER TABLE r5_medicationrequest_idx ADD COLUMN IF NOT EXISTS "intended_dispenser_type" TEXT;
 ALTER TABLE r5_medicationrequest_idx ADD COLUMN IF NOT EXISTS "intended_dispenser_uri" TEXT;
-ALTER TABLE r5_medicationrequest_idx ADD COLUMN IF NOT EXISTS "intended_performer_id" TEXT;
-ALTER TABLE r5_medicationrequest_idx ADD COLUMN IF NOT EXISTS "intended_performer_type" TEXT;
-ALTER TABLE r5_medicationrequest_idx ADD COLUMN IF NOT EXISTS "intended_performer_uri" TEXT;
 ALTER TABLE r5_medicationrequest_idx ADD COLUMN IF NOT EXISTS "intent_code" TEXT;
 ALTER TABLE r5_medicationrequest_idx ADD COLUMN IF NOT EXISTS "intent_system" TEXT;
 ALTER TABLE r5_medicationrequest_idx ADD COLUMN IF NOT EXISTS "medication_id" TEXT;
@@ -1398,8 +2389,8 @@ ALTER TABLE r5_medicationrequest_idx ADD COLUMN IF NOT EXISTS "subject_uri" TEXT
 CREATE INDEX IF NOT EXISTS idx_r5_medicationrequest_idx_authoredon_end ON r5_medicationrequest_idx (scope, "authoredon_end" DESC NULLS LAST);
 CREATE INDEX IF NOT EXISTS idx_r5_medicationrequest_idx_authoredon_start ON r5_medicationrequest_idx (scope, "authoredon_start");
 CREATE INDEX IF NOT EXISTS idx_r5_medicationrequest_idx_encounter_id ON r5_medicationrequest_idx (scope, "encounter_id");
+CREATE INDEX IF NOT EXISTS idx_r5_medicationrequest_idx_group_identifier_code ON r5_medicationrequest_idx (scope, "group_identifier_code");
 CREATE INDEX IF NOT EXISTS idx_r5_medicationrequest_idx_intended_dispenser_id ON r5_medicationrequest_idx (scope, "intended_dispenser_id");
-CREATE INDEX IF NOT EXISTS idx_r5_medicationrequest_idx_intended_performer_id ON r5_medicationrequest_idx (scope, "intended_performer_id");
 CREATE INDEX IF NOT EXISTS idx_r5_medicationrequest_idx_intent_code ON r5_medicationrequest_idx (scope, "intent_code");
 CREATE INDEX IF NOT EXISTS idx_r5_medicationrequest_idx_medication_id ON r5_medicationrequest_idx (scope, "medication_id");
 CREATE INDEX IF NOT EXISTS idx_r5_medicationrequest_idx_patient_id ON r5_medicationrequest_idx (scope, "patient_id");
@@ -1413,15 +2404,15 @@ CREATE TABLE IF NOT EXISTS r5_medicationstatement_idx (
 );
 ALTER TABLE r5_medicationstatement_idx ADD COLUMN IF NOT EXISTS "effective_end" BIGINT;
 ALTER TABLE r5_medicationstatement_idx ADD COLUMN IF NOT EXISTS "effective_start" BIGINT;
+ALTER TABLE r5_medicationstatement_idx ADD COLUMN IF NOT EXISTS "encounter_id" TEXT;
+ALTER TABLE r5_medicationstatement_idx ADD COLUMN IF NOT EXISTS "encounter_type" TEXT;
+ALTER TABLE r5_medicationstatement_idx ADD COLUMN IF NOT EXISTS "encounter_uri" TEXT;
 ALTER TABLE r5_medicationstatement_idx ADD COLUMN IF NOT EXISTS "medication_id" TEXT;
 ALTER TABLE r5_medicationstatement_idx ADD COLUMN IF NOT EXISTS "medication_type" TEXT;
 ALTER TABLE r5_medicationstatement_idx ADD COLUMN IF NOT EXISTS "medication_uri" TEXT;
 ALTER TABLE r5_medicationstatement_idx ADD COLUMN IF NOT EXISTS "patient_id" TEXT;
 ALTER TABLE r5_medicationstatement_idx ADD COLUMN IF NOT EXISTS "patient_type" TEXT;
 ALTER TABLE r5_medicationstatement_idx ADD COLUMN IF NOT EXISTS "patient_uri" TEXT;
-ALTER TABLE r5_medicationstatement_idx ADD COLUMN IF NOT EXISTS "source_id" TEXT;
-ALTER TABLE r5_medicationstatement_idx ADD COLUMN IF NOT EXISTS "source_type" TEXT;
-ALTER TABLE r5_medicationstatement_idx ADD COLUMN IF NOT EXISTS "source_uri" TEXT;
 ALTER TABLE r5_medicationstatement_idx ADD COLUMN IF NOT EXISTS "status_code" TEXT;
 ALTER TABLE r5_medicationstatement_idx ADD COLUMN IF NOT EXISTS "status_system" TEXT;
 ALTER TABLE r5_medicationstatement_idx ADD COLUMN IF NOT EXISTS "subject_id" TEXT;
@@ -1429,9 +2420,9 @@ ALTER TABLE r5_medicationstatement_idx ADD COLUMN IF NOT EXISTS "subject_type" T
 ALTER TABLE r5_medicationstatement_idx ADD COLUMN IF NOT EXISTS "subject_uri" TEXT;
 CREATE INDEX IF NOT EXISTS idx_r5_medicationstatement_idx_effective_end ON r5_medicationstatement_idx (scope, "effective_end" DESC NULLS LAST);
 CREATE INDEX IF NOT EXISTS idx_r5_medicationstatement_idx_effective_start ON r5_medicationstatement_idx (scope, "effective_start");
+CREATE INDEX IF NOT EXISTS idx_r5_medicationstatement_idx_encounter_id ON r5_medicationstatement_idx (scope, "encounter_id");
 CREATE INDEX IF NOT EXISTS idx_r5_medicationstatement_idx_medication_id ON r5_medicationstatement_idx (scope, "medication_id");
 CREATE INDEX IF NOT EXISTS idx_r5_medicationstatement_idx_patient_id ON r5_medicationstatement_idx (scope, "patient_id");
-CREATE INDEX IF NOT EXISTS idx_r5_medicationstatement_idx_source_id ON r5_medicationstatement_idx (scope, "source_id");
 CREATE INDEX IF NOT EXISTS idx_r5_medicationstatement_idx_status_code ON r5_medicationstatement_idx (scope, "status_code");
 CREATE INDEX IF NOT EXISTS idx_r5_medicationstatement_idx_subject_id ON r5_medicationstatement_idx (scope, "subject_id");
 CREATE TABLE IF NOT EXISTS r5_membership_idx (
@@ -1452,10 +2443,34 @@ CREATE TABLE IF NOT EXISTS r5_messagedefinition_idx (
 );
 ALTER TABLE r5_messagedefinition_idx ADD COLUMN IF NOT EXISTS "category_code" TEXT;
 ALTER TABLE r5_messagedefinition_idx ADD COLUMN IF NOT EXISTS "category_system" TEXT;
+ALTER TABLE r5_messagedefinition_idx ADD COLUMN IF NOT EXISTS "date_end" BIGINT;
+ALTER TABLE r5_messagedefinition_idx ADD COLUMN IF NOT EXISTS "date_start" BIGINT;
+ALTER TABLE r5_messagedefinition_idx ADD COLUMN IF NOT EXISTS "description" TEXT;
 ALTER TABLE r5_messagedefinition_idx ADD COLUMN IF NOT EXISTS "event_code" TEXT;
 ALTER TABLE r5_messagedefinition_idx ADD COLUMN IF NOT EXISTS "event_system" TEXT;
+ALTER TABLE r5_messagedefinition_idx ADD COLUMN IF NOT EXISTS "name" TEXT;
+ALTER TABLE r5_messagedefinition_idx ADD COLUMN IF NOT EXISTS "publisher" TEXT;
+ALTER TABLE r5_messagedefinition_idx ADD COLUMN IF NOT EXISTS "status_code" TEXT;
+ALTER TABLE r5_messagedefinition_idx ADD COLUMN IF NOT EXISTS "status_system" TEXT;
+ALTER TABLE r5_messagedefinition_idx ADD COLUMN IF NOT EXISTS "title" TEXT;
+ALTER TABLE r5_messagedefinition_idx ADD COLUMN IF NOT EXISTS "url" TEXT;
+ALTER TABLE r5_messagedefinition_idx ADD COLUMN IF NOT EXISTS "version_code" TEXT;
+ALTER TABLE r5_messagedefinition_idx ADD COLUMN IF NOT EXISTS "version_system" TEXT;
 CREATE INDEX IF NOT EXISTS idx_r5_messagedefinition_idx_category_code ON r5_messagedefinition_idx (scope, "category_code");
+CREATE INDEX IF NOT EXISTS idx_r5_messagedefinition_idx_date_end ON r5_messagedefinition_idx (scope, "date_end" DESC NULLS LAST);
+CREATE INDEX IF NOT EXISTS idx_r5_messagedefinition_idx_date_start ON r5_messagedefinition_idx (scope, "date_start");
+CREATE INDEX IF NOT EXISTS idx_r5_messagedefinition_idx_description_prefix ON r5_messagedefinition_idx (scope, LOWER(LEFT("description", 512)) text_pattern_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_messagedefinition_idx_description_ct ON r5_messagedefinition_idx USING GIN (scope, LOWER("description") gin_trgm_ops);
 CREATE INDEX IF NOT EXISTS idx_r5_messagedefinition_idx_event_code ON r5_messagedefinition_idx (scope, "event_code");
+CREATE INDEX IF NOT EXISTS idx_r5_messagedefinition_idx_name_prefix ON r5_messagedefinition_idx (scope, LOWER(LEFT("name", 512)) text_pattern_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_messagedefinition_idx_name_ct ON r5_messagedefinition_idx USING GIN (scope, LOWER("name") gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_messagedefinition_idx_publisher_prefix ON r5_messagedefinition_idx (scope, LOWER(LEFT("publisher", 512)) text_pattern_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_messagedefinition_idx_publisher_ct ON r5_messagedefinition_idx USING GIN (scope, LOWER("publisher") gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_messagedefinition_idx_status_code ON r5_messagedefinition_idx (scope, "status_code");
+CREATE INDEX IF NOT EXISTS idx_r5_messagedefinition_idx_title_prefix ON r5_messagedefinition_idx (scope, LOWER(LEFT("title", 512)) text_pattern_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_messagedefinition_idx_title_ct ON r5_messagedefinition_idx USING GIN (scope, LOWER("title") gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_messagedefinition_idx_url ON r5_messagedefinition_idx (scope, "url");
+CREATE INDEX IF NOT EXISTS idx_r5_messagedefinition_idx_version_code ON r5_messagedefinition_idx (scope, "version_code");
 CREATE TABLE IF NOT EXISTS r5_messageheader_idx (
     res_key BIGINT PRIMARY KEY,
     scope   BIGINT NOT NULL
@@ -1484,16 +2499,83 @@ CREATE INDEX IF NOT EXISTS idx_r5_messageheader_idx_responsible_id ON r5_message
 CREATE INDEX IF NOT EXISTS idx_r5_messageheader_idx_sender_id ON r5_messageheader_idx (scope, "sender_id");
 CREATE INDEX IF NOT EXISTS idx_r5_messageheader_idx_source_prefix ON r5_messageheader_idx (scope, LOWER(LEFT("source", 512)) text_pattern_ops);
 CREATE INDEX IF NOT EXISTS idx_r5_messageheader_idx_source_ct ON r5_messageheader_idx USING GIN (scope, LOWER("source") gin_trgm_ops);
+CREATE TABLE IF NOT EXISTS r5_molecularsequence_idx (
+    res_key BIGINT PRIMARY KEY,
+    scope   BIGINT NOT NULL
+);
+ALTER TABLE r5_molecularsequence_idx ADD COLUMN IF NOT EXISTS "patient_id" TEXT;
+ALTER TABLE r5_molecularsequence_idx ADD COLUMN IF NOT EXISTS "patient_type" TEXT;
+ALTER TABLE r5_molecularsequence_idx ADD COLUMN IF NOT EXISTS "patient_uri" TEXT;
+ALTER TABLE r5_molecularsequence_idx ADD COLUMN IF NOT EXISTS "subject_id" TEXT;
+ALTER TABLE r5_molecularsequence_idx ADD COLUMN IF NOT EXISTS "subject_type" TEXT;
+ALTER TABLE r5_molecularsequence_idx ADD COLUMN IF NOT EXISTS "subject_uri" TEXT;
+ALTER TABLE r5_molecularsequence_idx ADD COLUMN IF NOT EXISTS "type_code" TEXT;
+ALTER TABLE r5_molecularsequence_idx ADD COLUMN IF NOT EXISTS "type_system" TEXT;
+CREATE INDEX IF NOT EXISTS idx_r5_molecularsequence_idx_patient_id ON r5_molecularsequence_idx (scope, "patient_id");
+CREATE INDEX IF NOT EXISTS idx_r5_molecularsequence_idx_subject_id ON r5_molecularsequence_idx (scope, "subject_id");
+CREATE INDEX IF NOT EXISTS idx_r5_molecularsequence_idx_type_code ON r5_molecularsequence_idx (scope, "type_code");
 CREATE TABLE IF NOT EXISTS r5_namingsystem_idx (
     res_key BIGINT PRIMARY KEY,
     scope   BIGINT NOT NULL
 );
+ALTER TABLE r5_namingsystem_idx ADD COLUMN IF NOT EXISTS "date_end" BIGINT;
+ALTER TABLE r5_namingsystem_idx ADD COLUMN IF NOT EXISTS "date_start" BIGINT;
+ALTER TABLE r5_namingsystem_idx ADD COLUMN IF NOT EXISTS "description" TEXT;
+ALTER TABLE r5_namingsystem_idx ADD COLUMN IF NOT EXISTS "effective_end" BIGINT;
+ALTER TABLE r5_namingsystem_idx ADD COLUMN IF NOT EXISTS "effective_start" BIGINT;
 ALTER TABLE r5_namingsystem_idx ADD COLUMN IF NOT EXISTS "kind_code" TEXT;
 ALTER TABLE r5_namingsystem_idx ADD COLUMN IF NOT EXISTS "kind_system" TEXT;
+ALTER TABLE r5_namingsystem_idx ADD COLUMN IF NOT EXISTS "name" TEXT;
+ALTER TABLE r5_namingsystem_idx ADD COLUMN IF NOT EXISTS "publisher" TEXT;
 ALTER TABLE r5_namingsystem_idx ADD COLUMN IF NOT EXISTS "responsible" TEXT;
+ALTER TABLE r5_namingsystem_idx ADD COLUMN IF NOT EXISTS "status_code" TEXT;
+ALTER TABLE r5_namingsystem_idx ADD COLUMN IF NOT EXISTS "status_system" TEXT;
+ALTER TABLE r5_namingsystem_idx ADD COLUMN IF NOT EXISTS "url" TEXT;
+ALTER TABLE r5_namingsystem_idx ADD COLUMN IF NOT EXISTS "version_code" TEXT;
+ALTER TABLE r5_namingsystem_idx ADD COLUMN IF NOT EXISTS "version_system" TEXT;
+CREATE INDEX IF NOT EXISTS idx_r5_namingsystem_idx_date_end ON r5_namingsystem_idx (scope, "date_end" DESC NULLS LAST);
+CREATE INDEX IF NOT EXISTS idx_r5_namingsystem_idx_date_start ON r5_namingsystem_idx (scope, "date_start");
+CREATE INDEX IF NOT EXISTS idx_r5_namingsystem_idx_description_prefix ON r5_namingsystem_idx (scope, LOWER(LEFT("description", 512)) text_pattern_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_namingsystem_idx_description_ct ON r5_namingsystem_idx USING GIN (scope, LOWER("description") gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_namingsystem_idx_effective_end ON r5_namingsystem_idx (scope, "effective_end" DESC NULLS LAST);
+CREATE INDEX IF NOT EXISTS idx_r5_namingsystem_idx_effective_start ON r5_namingsystem_idx (scope, "effective_start");
 CREATE INDEX IF NOT EXISTS idx_r5_namingsystem_idx_kind_code ON r5_namingsystem_idx (scope, "kind_code");
+CREATE INDEX IF NOT EXISTS idx_r5_namingsystem_idx_name_prefix ON r5_namingsystem_idx (scope, LOWER(LEFT("name", 512)) text_pattern_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_namingsystem_idx_name_ct ON r5_namingsystem_idx USING GIN (scope, LOWER("name") gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_namingsystem_idx_publisher_prefix ON r5_namingsystem_idx (scope, LOWER(LEFT("publisher", 512)) text_pattern_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_namingsystem_idx_publisher_ct ON r5_namingsystem_idx USING GIN (scope, LOWER("publisher") gin_trgm_ops);
 CREATE INDEX IF NOT EXISTS idx_r5_namingsystem_idx_responsible_prefix ON r5_namingsystem_idx (scope, LOWER(LEFT("responsible", 512)) text_pattern_ops);
 CREATE INDEX IF NOT EXISTS idx_r5_namingsystem_idx_responsible_ct ON r5_namingsystem_idx USING GIN (scope, LOWER("responsible") gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_namingsystem_idx_status_code ON r5_namingsystem_idx (scope, "status_code");
+CREATE INDEX IF NOT EXISTS idx_r5_namingsystem_idx_url ON r5_namingsystem_idx (scope, "url");
+CREATE INDEX IF NOT EXISTS idx_r5_namingsystem_idx_version_code ON r5_namingsystem_idx (scope, "version_code");
+CREATE TABLE IF NOT EXISTS r5_nutritionintake_idx (
+    res_key BIGINT PRIMARY KEY,
+    scope   BIGINT NOT NULL
+);
+ALTER TABLE r5_nutritionintake_idx ADD COLUMN IF NOT EXISTS "date_end" BIGINT;
+ALTER TABLE r5_nutritionintake_idx ADD COLUMN IF NOT EXISTS "date_start" BIGINT;
+ALTER TABLE r5_nutritionintake_idx ADD COLUMN IF NOT EXISTS "encounter_id" TEXT;
+ALTER TABLE r5_nutritionintake_idx ADD COLUMN IF NOT EXISTS "encounter_type" TEXT;
+ALTER TABLE r5_nutritionintake_idx ADD COLUMN IF NOT EXISTS "encounter_uri" TEXT;
+ALTER TABLE r5_nutritionintake_idx ADD COLUMN IF NOT EXISTS "patient_id" TEXT;
+ALTER TABLE r5_nutritionintake_idx ADD COLUMN IF NOT EXISTS "patient_type" TEXT;
+ALTER TABLE r5_nutritionintake_idx ADD COLUMN IF NOT EXISTS "patient_uri" TEXT;
+ALTER TABLE r5_nutritionintake_idx ADD COLUMN IF NOT EXISTS "source_id" TEXT;
+ALTER TABLE r5_nutritionintake_idx ADD COLUMN IF NOT EXISTS "source_type" TEXT;
+ALTER TABLE r5_nutritionintake_idx ADD COLUMN IF NOT EXISTS "source_uri" TEXT;
+ALTER TABLE r5_nutritionintake_idx ADD COLUMN IF NOT EXISTS "status_code" TEXT;
+ALTER TABLE r5_nutritionintake_idx ADD COLUMN IF NOT EXISTS "status_system" TEXT;
+ALTER TABLE r5_nutritionintake_idx ADD COLUMN IF NOT EXISTS "subject_id" TEXT;
+ALTER TABLE r5_nutritionintake_idx ADD COLUMN IF NOT EXISTS "subject_type" TEXT;
+ALTER TABLE r5_nutritionintake_idx ADD COLUMN IF NOT EXISTS "subject_uri" TEXT;
+CREATE INDEX IF NOT EXISTS idx_r5_nutritionintake_idx_date_end ON r5_nutritionintake_idx (scope, "date_end" DESC NULLS LAST);
+CREATE INDEX IF NOT EXISTS idx_r5_nutritionintake_idx_date_start ON r5_nutritionintake_idx (scope, "date_start");
+CREATE INDEX IF NOT EXISTS idx_r5_nutritionintake_idx_encounter_id ON r5_nutritionintake_idx (scope, "encounter_id");
+CREATE INDEX IF NOT EXISTS idx_r5_nutritionintake_idx_patient_id ON r5_nutritionintake_idx (scope, "patient_id");
+CREATE INDEX IF NOT EXISTS idx_r5_nutritionintake_idx_source_id ON r5_nutritionintake_idx (scope, "source_id");
+CREATE INDEX IF NOT EXISTS idx_r5_nutritionintake_idx_status_code ON r5_nutritionintake_idx (scope, "status_code");
+CREATE INDEX IF NOT EXISTS idx_r5_nutritionintake_idx_subject_id ON r5_nutritionintake_idx (scope, "subject_id");
 CREATE TABLE IF NOT EXISTS r5_nutritionorder_idx (
     res_key BIGINT PRIMARY KEY,
     scope   BIGINT NOT NULL
@@ -1503,6 +2585,8 @@ ALTER TABLE r5_nutritionorder_idx ADD COLUMN IF NOT EXISTS "datetime_start" BIGI
 ALTER TABLE r5_nutritionorder_idx ADD COLUMN IF NOT EXISTS "encounter_id" TEXT;
 ALTER TABLE r5_nutritionorder_idx ADD COLUMN IF NOT EXISTS "encounter_type" TEXT;
 ALTER TABLE r5_nutritionorder_idx ADD COLUMN IF NOT EXISTS "encounter_uri" TEXT;
+ALTER TABLE r5_nutritionorder_idx ADD COLUMN IF NOT EXISTS "group_identifier_code" TEXT;
+ALTER TABLE r5_nutritionorder_idx ADD COLUMN IF NOT EXISTS "group_identifier_system" TEXT;
 ALTER TABLE r5_nutritionorder_idx ADD COLUMN IF NOT EXISTS "patient_id" TEXT;
 ALTER TABLE r5_nutritionorder_idx ADD COLUMN IF NOT EXISTS "patient_type" TEXT;
 ALTER TABLE r5_nutritionorder_idx ADD COLUMN IF NOT EXISTS "patient_uri" TEXT;
@@ -1511,12 +2595,17 @@ ALTER TABLE r5_nutritionorder_idx ADD COLUMN IF NOT EXISTS "provider_type" TEXT;
 ALTER TABLE r5_nutritionorder_idx ADD COLUMN IF NOT EXISTS "provider_uri" TEXT;
 ALTER TABLE r5_nutritionorder_idx ADD COLUMN IF NOT EXISTS "status_code" TEXT;
 ALTER TABLE r5_nutritionorder_idx ADD COLUMN IF NOT EXISTS "status_system" TEXT;
+ALTER TABLE r5_nutritionorder_idx ADD COLUMN IF NOT EXISTS "subject_id" TEXT;
+ALTER TABLE r5_nutritionorder_idx ADD COLUMN IF NOT EXISTS "subject_type" TEXT;
+ALTER TABLE r5_nutritionorder_idx ADD COLUMN IF NOT EXISTS "subject_uri" TEXT;
 CREATE INDEX IF NOT EXISTS idx_r5_nutritionorder_idx_datetime_end ON r5_nutritionorder_idx (scope, "datetime_end" DESC NULLS LAST);
 CREATE INDEX IF NOT EXISTS idx_r5_nutritionorder_idx_datetime_start ON r5_nutritionorder_idx (scope, "datetime_start");
 CREATE INDEX IF NOT EXISTS idx_r5_nutritionorder_idx_encounter_id ON r5_nutritionorder_idx (scope, "encounter_id");
+CREATE INDEX IF NOT EXISTS idx_r5_nutritionorder_idx_group_identifier_code ON r5_nutritionorder_idx (scope, "group_identifier_code");
 CREATE INDEX IF NOT EXISTS idx_r5_nutritionorder_idx_patient_id ON r5_nutritionorder_idx (scope, "patient_id");
 CREATE INDEX IF NOT EXISTS idx_r5_nutritionorder_idx_provider_id ON r5_nutritionorder_idx (scope, "provider_id");
 CREATE INDEX IF NOT EXISTS idx_r5_nutritionorder_idx_status_code ON r5_nutritionorder_idx (scope, "status_code");
+CREATE INDEX IF NOT EXISTS idx_r5_nutritionorder_idx_subject_id ON r5_nutritionorder_idx (scope, "subject_id");
 CREATE TABLE IF NOT EXISTS r5_observation_idx (
     res_key BIGINT PRIMARY KEY,
     scope   BIGINT NOT NULL
@@ -1538,22 +2627,46 @@ ALTER TABLE r5_observation_idx ADD COLUMN IF NOT EXISTS "status_system" TEXT;
 ALTER TABLE r5_observation_idx ADD COLUMN IF NOT EXISTS "subject_id" TEXT;
 ALTER TABLE r5_observation_idx ADD COLUMN IF NOT EXISTS "subject_type" TEXT;
 ALTER TABLE r5_observation_idx ADD COLUMN IF NOT EXISTS "subject_uri" TEXT;
+ALTER TABLE r5_observation_idx ADD COLUMN IF NOT EXISTS "value_canonical" TEXT;
 ALTER TABLE r5_observation_idx ADD COLUMN IF NOT EXISTS "value_date_end" BIGINT;
 ALTER TABLE r5_observation_idx ADD COLUMN IF NOT EXISTS "value_date_start" BIGINT;
 ALTER TABLE r5_observation_idx ADD COLUMN IF NOT EXISTS "value_quantity_code" TEXT;
 ALTER TABLE r5_observation_idx ADD COLUMN IF NOT EXISTS "value_quantity_end" DOUBLE PRECISION;
 ALTER TABLE r5_observation_idx ADD COLUMN IF NOT EXISTS "value_quantity_start" DOUBLE PRECISION;
 ALTER TABLE r5_observation_idx ADD COLUMN IF NOT EXISTS "value_quantity_system" TEXT;
+ALTER TABLE r5_observation_idx ADD COLUMN IF NOT EXISTS "value_reference_id" TEXT;
+ALTER TABLE r5_observation_idx ADD COLUMN IF NOT EXISTS "value_reference_type" TEXT;
+ALTER TABLE r5_observation_idx ADD COLUMN IF NOT EXISTS "value_reference_uri" TEXT;
 CREATE INDEX IF NOT EXISTS idx_r5_observation_idx_device_id ON r5_observation_idx (scope, "device_id");
 CREATE INDEX IF NOT EXISTS idx_r5_observation_idx_encounter_id ON r5_observation_idx (scope, "encounter_id");
 CREATE INDEX IF NOT EXISTS idx_r5_observation_idx_patient_id ON r5_observation_idx (scope, "patient_id");
 CREATE INDEX IF NOT EXISTS idx_r5_observation_idx_specimen_id ON r5_observation_idx (scope, "specimen_id");
 CREATE INDEX IF NOT EXISTS idx_r5_observation_idx_status_code ON r5_observation_idx (scope, "status_code");
 CREATE INDEX IF NOT EXISTS idx_r5_observation_idx_subject_id ON r5_observation_idx (scope, "subject_id");
+CREATE INDEX IF NOT EXISTS idx_r5_observation_idx_value_canonical ON r5_observation_idx (scope, "value_canonical");
 CREATE INDEX IF NOT EXISTS idx_r5_observation_idx_value_date_end ON r5_observation_idx (scope, "value_date_end" DESC NULLS LAST);
 CREATE INDEX IF NOT EXISTS idx_r5_observation_idx_value_date_start ON r5_observation_idx (scope, "value_date_start");
 CREATE INDEX IF NOT EXISTS idx_r5_observation_idx_value_quantity_end ON r5_observation_idx (scope, "value_quantity_end");
 CREATE INDEX IF NOT EXISTS idx_r5_observation_idx_value_quantity_start ON r5_observation_idx (scope, "value_quantity_start");
+CREATE INDEX IF NOT EXISTS idx_r5_observation_idx_value_reference_id ON r5_observation_idx (scope, "value_reference_id");
+CREATE TABLE IF NOT EXISTS r5_observationdefinition_idx (
+    res_key BIGINT PRIMARY KEY,
+    scope   BIGINT NOT NULL
+);
+ALTER TABLE r5_observationdefinition_idx ADD COLUMN IF NOT EXISTS "experimental_code" TEXT;
+ALTER TABLE r5_observationdefinition_idx ADD COLUMN IF NOT EXISTS "experimental_system" TEXT;
+ALTER TABLE r5_observationdefinition_idx ADD COLUMN IF NOT EXISTS "identifier_code" TEXT;
+ALTER TABLE r5_observationdefinition_idx ADD COLUMN IF NOT EXISTS "identifier_system" TEXT;
+ALTER TABLE r5_observationdefinition_idx ADD COLUMN IF NOT EXISTS "status_code" TEXT;
+ALTER TABLE r5_observationdefinition_idx ADD COLUMN IF NOT EXISTS "status_system" TEXT;
+ALTER TABLE r5_observationdefinition_idx ADD COLUMN IF NOT EXISTS "title" TEXT;
+ALTER TABLE r5_observationdefinition_idx ADD COLUMN IF NOT EXISTS "url" TEXT;
+CREATE INDEX IF NOT EXISTS idx_r5_observationdefinition_idx_experimental_code ON r5_observationdefinition_idx (scope, "experimental_code");
+CREATE INDEX IF NOT EXISTS idx_r5_observationdefinition_idx_identifier_code ON r5_observationdefinition_idx (scope, "identifier_code");
+CREATE INDEX IF NOT EXISTS idx_r5_observationdefinition_idx_status_code ON r5_observationdefinition_idx (scope, "status_code");
+CREATE INDEX IF NOT EXISTS idx_r5_observationdefinition_idx_title_prefix ON r5_observationdefinition_idx (scope, LOWER(LEFT("title", 512)) text_pattern_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_observationdefinition_idx_title_ct ON r5_observationdefinition_idx USING GIN (scope, LOWER("title") gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_observationdefinition_idx_url ON r5_observationdefinition_idx (scope, "url");
 CREATE TABLE IF NOT EXISTS r5_operationdefinition_idx (
     res_key BIGINT PRIMARY KEY,
     scope   BIGINT NOT NULL
@@ -1563,6 +2676,9 @@ ALTER TABLE r5_operationdefinition_idx ADD COLUMN IF NOT EXISTS "base_type" TEXT
 ALTER TABLE r5_operationdefinition_idx ADD COLUMN IF NOT EXISTS "base_uri" TEXT;
 ALTER TABLE r5_operationdefinition_idx ADD COLUMN IF NOT EXISTS "code_code" TEXT;
 ALTER TABLE r5_operationdefinition_idx ADD COLUMN IF NOT EXISTS "code_system" TEXT;
+ALTER TABLE r5_operationdefinition_idx ADD COLUMN IF NOT EXISTS "date_end" BIGINT;
+ALTER TABLE r5_operationdefinition_idx ADD COLUMN IF NOT EXISTS "date_start" BIGINT;
+ALTER TABLE r5_operationdefinition_idx ADD COLUMN IF NOT EXISTS "description" TEXT;
 ALTER TABLE r5_operationdefinition_idx ADD COLUMN IF NOT EXISTS "input_profile_id" TEXT;
 ALTER TABLE r5_operationdefinition_idx ADD COLUMN IF NOT EXISTS "input_profile_type" TEXT;
 ALTER TABLE r5_operationdefinition_idx ADD COLUMN IF NOT EXISTS "input_profile_uri" TEXT;
@@ -1570,21 +2686,42 @@ ALTER TABLE r5_operationdefinition_idx ADD COLUMN IF NOT EXISTS "instance_code" 
 ALTER TABLE r5_operationdefinition_idx ADD COLUMN IF NOT EXISTS "instance_system" TEXT;
 ALTER TABLE r5_operationdefinition_idx ADD COLUMN IF NOT EXISTS "kind_code" TEXT;
 ALTER TABLE r5_operationdefinition_idx ADD COLUMN IF NOT EXISTS "kind_system" TEXT;
+ALTER TABLE r5_operationdefinition_idx ADD COLUMN IF NOT EXISTS "name" TEXT;
 ALTER TABLE r5_operationdefinition_idx ADD COLUMN IF NOT EXISTS "output_profile_id" TEXT;
 ALTER TABLE r5_operationdefinition_idx ADD COLUMN IF NOT EXISTS "output_profile_type" TEXT;
 ALTER TABLE r5_operationdefinition_idx ADD COLUMN IF NOT EXISTS "output_profile_uri" TEXT;
+ALTER TABLE r5_operationdefinition_idx ADD COLUMN IF NOT EXISTS "publisher" TEXT;
+ALTER TABLE r5_operationdefinition_idx ADD COLUMN IF NOT EXISTS "status_code" TEXT;
+ALTER TABLE r5_operationdefinition_idx ADD COLUMN IF NOT EXISTS "status_system" TEXT;
 ALTER TABLE r5_operationdefinition_idx ADD COLUMN IF NOT EXISTS "system_code" TEXT;
 ALTER TABLE r5_operationdefinition_idx ADD COLUMN IF NOT EXISTS "system_system" TEXT;
+ALTER TABLE r5_operationdefinition_idx ADD COLUMN IF NOT EXISTS "title" TEXT;
 ALTER TABLE r5_operationdefinition_idx ADD COLUMN IF NOT EXISTS "type_code" TEXT;
 ALTER TABLE r5_operationdefinition_idx ADD COLUMN IF NOT EXISTS "type_system" TEXT;
+ALTER TABLE r5_operationdefinition_idx ADD COLUMN IF NOT EXISTS "url" TEXT;
+ALTER TABLE r5_operationdefinition_idx ADD COLUMN IF NOT EXISTS "version_code" TEXT;
+ALTER TABLE r5_operationdefinition_idx ADD COLUMN IF NOT EXISTS "version_system" TEXT;
 CREATE INDEX IF NOT EXISTS idx_r5_operationdefinition_idx_base_id ON r5_operationdefinition_idx (scope, "base_id");
 CREATE INDEX IF NOT EXISTS idx_r5_operationdefinition_idx_code_code ON r5_operationdefinition_idx (scope, "code_code");
+CREATE INDEX IF NOT EXISTS idx_r5_operationdefinition_idx_date_end ON r5_operationdefinition_idx (scope, "date_end" DESC NULLS LAST);
+CREATE INDEX IF NOT EXISTS idx_r5_operationdefinition_idx_date_start ON r5_operationdefinition_idx (scope, "date_start");
+CREATE INDEX IF NOT EXISTS idx_r5_operationdefinition_idx_description_prefix ON r5_operationdefinition_idx (scope, LOWER(LEFT("description", 512)) text_pattern_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_operationdefinition_idx_description_ct ON r5_operationdefinition_idx USING GIN (scope, LOWER("description") gin_trgm_ops);
 CREATE INDEX IF NOT EXISTS idx_r5_operationdefinition_idx_input_profile_id ON r5_operationdefinition_idx (scope, "input_profile_id");
 CREATE INDEX IF NOT EXISTS idx_r5_operationdefinition_idx_instance_code ON r5_operationdefinition_idx (scope, "instance_code");
 CREATE INDEX IF NOT EXISTS idx_r5_operationdefinition_idx_kind_code ON r5_operationdefinition_idx (scope, "kind_code");
+CREATE INDEX IF NOT EXISTS idx_r5_operationdefinition_idx_name_prefix ON r5_operationdefinition_idx (scope, LOWER(LEFT("name", 512)) text_pattern_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_operationdefinition_idx_name_ct ON r5_operationdefinition_idx USING GIN (scope, LOWER("name") gin_trgm_ops);
 CREATE INDEX IF NOT EXISTS idx_r5_operationdefinition_idx_output_profile_id ON r5_operationdefinition_idx (scope, "output_profile_id");
+CREATE INDEX IF NOT EXISTS idx_r5_operationdefinition_idx_publisher_prefix ON r5_operationdefinition_idx (scope, LOWER(LEFT("publisher", 512)) text_pattern_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_operationdefinition_idx_publisher_ct ON r5_operationdefinition_idx USING GIN (scope, LOWER("publisher") gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_operationdefinition_idx_status_code ON r5_operationdefinition_idx (scope, "status_code");
 CREATE INDEX IF NOT EXISTS idx_r5_operationdefinition_idx_system_code ON r5_operationdefinition_idx (scope, "system_code");
+CREATE INDEX IF NOT EXISTS idx_r5_operationdefinition_idx_title_prefix ON r5_operationdefinition_idx (scope, LOWER(LEFT("title", 512)) text_pattern_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_operationdefinition_idx_title_ct ON r5_operationdefinition_idx USING GIN (scope, LOWER("title") gin_trgm_ops);
 CREATE INDEX IF NOT EXISTS idx_r5_operationdefinition_idx_type_code ON r5_operationdefinition_idx (scope, "type_code");
+CREATE INDEX IF NOT EXISTS idx_r5_operationdefinition_idx_url ON r5_operationdefinition_idx (scope, "url");
+CREATE INDEX IF NOT EXISTS idx_r5_operationdefinition_idx_version_code ON r5_operationdefinition_idx (scope, "version_code");
 CREATE TABLE IF NOT EXISTS r5_organization_idx (
     res_key BIGINT PRIMARY KEY,
     scope   BIGINT NOT NULL
@@ -1618,6 +2755,13 @@ CREATE INDEX IF NOT EXISTS idx_r5_organizationaffiliation_idx_date_end ON r5_org
 CREATE INDEX IF NOT EXISTS idx_r5_organizationaffiliation_idx_date_start ON r5_organizationaffiliation_idx (scope, "date_start");
 CREATE INDEX IF NOT EXISTS idx_r5_organizationaffiliation_idx_participating_organization_i ON r5_organizationaffiliation_idx (scope, "participating_organization_id");
 CREATE INDEX IF NOT EXISTS idx_r5_organizationaffiliation_idx_primary_organization_id ON r5_organizationaffiliation_idx (scope, "primary_organization_id");
+CREATE TABLE IF NOT EXISTS r5_packagedproductdefinition_idx (
+    res_key BIGINT PRIMARY KEY,
+    scope   BIGINT NOT NULL
+);
+ALTER TABLE r5_packagedproductdefinition_idx ADD COLUMN IF NOT EXISTS "name_code" TEXT;
+ALTER TABLE r5_packagedproductdefinition_idx ADD COLUMN IF NOT EXISTS "name_system" TEXT;
+CREATE INDEX IF NOT EXISTS idx_r5_packagedproductdefinition_idx_name_code ON r5_packagedproductdefinition_idx (scope, "name_code");
 CREATE TABLE IF NOT EXISTS r5_patient_idx (
     res_key BIGINT PRIMARY KEY,
     scope   BIGINT NOT NULL
@@ -1646,6 +2790,9 @@ CREATE TABLE IF NOT EXISTS r5_paymentnotice_idx (
 );
 ALTER TABLE r5_paymentnotice_idx ADD COLUMN IF NOT EXISTS "created_end" BIGINT;
 ALTER TABLE r5_paymentnotice_idx ADD COLUMN IF NOT EXISTS "created_start" BIGINT;
+ALTER TABLE r5_paymentnotice_idx ADD COLUMN IF NOT EXISTS "reporter_id" TEXT;
+ALTER TABLE r5_paymentnotice_idx ADD COLUMN IF NOT EXISTS "reporter_type" TEXT;
+ALTER TABLE r5_paymentnotice_idx ADD COLUMN IF NOT EXISTS "reporter_uri" TEXT;
 ALTER TABLE r5_paymentnotice_idx ADD COLUMN IF NOT EXISTS "request_id" TEXT;
 ALTER TABLE r5_paymentnotice_idx ADD COLUMN IF NOT EXISTS "request_type" TEXT;
 ALTER TABLE r5_paymentnotice_idx ADD COLUMN IF NOT EXISTS "request_uri" TEXT;
@@ -1656,6 +2803,7 @@ ALTER TABLE r5_paymentnotice_idx ADD COLUMN IF NOT EXISTS "status_code" TEXT;
 ALTER TABLE r5_paymentnotice_idx ADD COLUMN IF NOT EXISTS "status_system" TEXT;
 CREATE INDEX IF NOT EXISTS idx_r5_paymentnotice_idx_created_end ON r5_paymentnotice_idx (scope, "created_end" DESC NULLS LAST);
 CREATE INDEX IF NOT EXISTS idx_r5_paymentnotice_idx_created_start ON r5_paymentnotice_idx (scope, "created_start");
+CREATE INDEX IF NOT EXISTS idx_r5_paymentnotice_idx_reporter_id ON r5_paymentnotice_idx (scope, "reporter_id");
 CREATE INDEX IF NOT EXISTS idx_r5_paymentnotice_idx_request_id ON r5_paymentnotice_idx (scope, "request_id");
 CREATE INDEX IF NOT EXISTS idx_r5_paymentnotice_idx_response_id ON r5_paymentnotice_idx (scope, "response_id");
 CREATE INDEX IF NOT EXISTS idx_r5_paymentnotice_idx_status_code ON r5_paymentnotice_idx (scope, "status_code");
@@ -1688,12 +2836,21 @@ CREATE INDEX IF NOT EXISTS idx_r5_paymentreconciliation_idx_payment_issuer_id ON
 CREATE INDEX IF NOT EXISTS idx_r5_paymentreconciliation_idx_request_id ON r5_paymentreconciliation_idx (scope, "request_id");
 CREATE INDEX IF NOT EXISTS idx_r5_paymentreconciliation_idx_requestor_id ON r5_paymentreconciliation_idx (scope, "requestor_id");
 CREATE INDEX IF NOT EXISTS idx_r5_paymentreconciliation_idx_status_code ON r5_paymentreconciliation_idx (scope, "status_code");
+CREATE TABLE IF NOT EXISTS r5_permission_idx (
+    res_key BIGINT PRIMARY KEY,
+    scope   BIGINT NOT NULL
+);
+ALTER TABLE r5_permission_idx ADD COLUMN IF NOT EXISTS "status_code" TEXT;
+ALTER TABLE r5_permission_idx ADD COLUMN IF NOT EXISTS "status_system" TEXT;
+CREATE INDEX IF NOT EXISTS idx_r5_permission_idx_status_code ON r5_permission_idx (scope, "status_code");
 CREATE TABLE IF NOT EXISTS r5_person_idx (
     res_key BIGINT PRIMARY KEY,
     scope   BIGINT NOT NULL
 );
 ALTER TABLE r5_person_idx ADD COLUMN IF NOT EXISTS "birthdate_end" BIGINT;
 ALTER TABLE r5_person_idx ADD COLUMN IF NOT EXISTS "birthdate_start" BIGINT;
+ALTER TABLE r5_person_idx ADD COLUMN IF NOT EXISTS "death_date_end" BIGINT;
+ALTER TABLE r5_person_idx ADD COLUMN IF NOT EXISTS "death_date_start" BIGINT;
 ALTER TABLE r5_person_idx ADD COLUMN IF NOT EXISTS "gender_code" TEXT;
 ALTER TABLE r5_person_idx ADD COLUMN IF NOT EXISTS "gender_system" TEXT;
 ALTER TABLE r5_person_idx ADD COLUMN IF NOT EXISTS "organization_id" TEXT;
@@ -1701,17 +2858,55 @@ ALTER TABLE r5_person_idx ADD COLUMN IF NOT EXISTS "organization_type" TEXT;
 ALTER TABLE r5_person_idx ADD COLUMN IF NOT EXISTS "organization_uri" TEXT;
 CREATE INDEX IF NOT EXISTS idx_r5_person_idx_birthdate_end ON r5_person_idx (scope, "birthdate_end" DESC NULLS LAST);
 CREATE INDEX IF NOT EXISTS idx_r5_person_idx_birthdate_start ON r5_person_idx (scope, "birthdate_start");
+CREATE INDEX IF NOT EXISTS idx_r5_person_idx_death_date_end ON r5_person_idx (scope, "death_date_end" DESC NULLS LAST);
+CREATE INDEX IF NOT EXISTS idx_r5_person_idx_death_date_start ON r5_person_idx (scope, "death_date_start");
 CREATE INDEX IF NOT EXISTS idx_r5_person_idx_gender_code ON r5_person_idx (scope, "gender_code");
 CREATE INDEX IF NOT EXISTS idx_r5_person_idx_organization_id ON r5_person_idx (scope, "organization_id");
+CREATE TABLE IF NOT EXISTS r5_plandefinition_idx (
+    res_key BIGINT PRIMARY KEY,
+    scope   BIGINT NOT NULL
+);
+ALTER TABLE r5_plandefinition_idx ADD COLUMN IF NOT EXISTS "date_end" BIGINT;
+ALTER TABLE r5_plandefinition_idx ADD COLUMN IF NOT EXISTS "date_start" BIGINT;
+ALTER TABLE r5_plandefinition_idx ADD COLUMN IF NOT EXISTS "description" TEXT;
+ALTER TABLE r5_plandefinition_idx ADD COLUMN IF NOT EXISTS "effective_end" BIGINT;
+ALTER TABLE r5_plandefinition_idx ADD COLUMN IF NOT EXISTS "effective_start" BIGINT;
+ALTER TABLE r5_plandefinition_idx ADD COLUMN IF NOT EXISTS "name" TEXT;
+ALTER TABLE r5_plandefinition_idx ADD COLUMN IF NOT EXISTS "publisher" TEXT;
+ALTER TABLE r5_plandefinition_idx ADD COLUMN IF NOT EXISTS "status_code" TEXT;
+ALTER TABLE r5_plandefinition_idx ADD COLUMN IF NOT EXISTS "status_system" TEXT;
+ALTER TABLE r5_plandefinition_idx ADD COLUMN IF NOT EXISTS "title" TEXT;
+ALTER TABLE r5_plandefinition_idx ADD COLUMN IF NOT EXISTS "url" TEXT;
+ALTER TABLE r5_plandefinition_idx ADD COLUMN IF NOT EXISTS "version_code" TEXT;
+ALTER TABLE r5_plandefinition_idx ADD COLUMN IF NOT EXISTS "version_system" TEXT;
+CREATE INDEX IF NOT EXISTS idx_r5_plandefinition_idx_date_end ON r5_plandefinition_idx (scope, "date_end" DESC NULLS LAST);
+CREATE INDEX IF NOT EXISTS idx_r5_plandefinition_idx_date_start ON r5_plandefinition_idx (scope, "date_start");
+CREATE INDEX IF NOT EXISTS idx_r5_plandefinition_idx_description_prefix ON r5_plandefinition_idx (scope, LOWER(LEFT("description", 512)) text_pattern_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_plandefinition_idx_description_ct ON r5_plandefinition_idx USING GIN (scope, LOWER("description") gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_plandefinition_idx_effective_end ON r5_plandefinition_idx (scope, "effective_end" DESC NULLS LAST);
+CREATE INDEX IF NOT EXISTS idx_r5_plandefinition_idx_effective_start ON r5_plandefinition_idx (scope, "effective_start");
+CREATE INDEX IF NOT EXISTS idx_r5_plandefinition_idx_name_prefix ON r5_plandefinition_idx (scope, LOWER(LEFT("name", 512)) text_pattern_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_plandefinition_idx_name_ct ON r5_plandefinition_idx USING GIN (scope, LOWER("name") gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_plandefinition_idx_publisher_prefix ON r5_plandefinition_idx (scope, LOWER(LEFT("publisher", 512)) text_pattern_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_plandefinition_idx_publisher_ct ON r5_plandefinition_idx USING GIN (scope, LOWER("publisher") gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_plandefinition_idx_status_code ON r5_plandefinition_idx (scope, "status_code");
+CREATE INDEX IF NOT EXISTS idx_r5_plandefinition_idx_title_prefix ON r5_plandefinition_idx (scope, LOWER(LEFT("title", 512)) text_pattern_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_plandefinition_idx_title_ct ON r5_plandefinition_idx USING GIN (scope, LOWER("title") gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_plandefinition_idx_url ON r5_plandefinition_idx (scope, "url");
+CREATE INDEX IF NOT EXISTS idx_r5_plandefinition_idx_version_code ON r5_plandefinition_idx (scope, "version_code");
 CREATE TABLE IF NOT EXISTS r5_practitioner_idx (
     res_key BIGINT PRIMARY KEY,
     scope   BIGINT NOT NULL
 );
 ALTER TABLE r5_practitioner_idx ADD COLUMN IF NOT EXISTS "active_code" TEXT;
 ALTER TABLE r5_practitioner_idx ADD COLUMN IF NOT EXISTS "active_system" TEXT;
+ALTER TABLE r5_practitioner_idx ADD COLUMN IF NOT EXISTS "death_date_end" BIGINT;
+ALTER TABLE r5_practitioner_idx ADD COLUMN IF NOT EXISTS "death_date_start" BIGINT;
 ALTER TABLE r5_practitioner_idx ADD COLUMN IF NOT EXISTS "gender_code" TEXT;
 ALTER TABLE r5_practitioner_idx ADD COLUMN IF NOT EXISTS "gender_system" TEXT;
 CREATE INDEX IF NOT EXISTS idx_r5_practitioner_idx_active_code ON r5_practitioner_idx (scope, "active_code");
+CREATE INDEX IF NOT EXISTS idx_r5_practitioner_idx_death_date_end ON r5_practitioner_idx (scope, "death_date_end" DESC NULLS LAST);
+CREATE INDEX IF NOT EXISTS idx_r5_practitioner_idx_death_date_start ON r5_practitioner_idx (scope, "death_date_start");
 CREATE INDEX IF NOT EXISTS idx_r5_practitioner_idx_gender_code ON r5_practitioner_idx (scope, "gender_code");
 CREATE TABLE IF NOT EXISTS r5_practitionerrole_idx (
     res_key BIGINT PRIMARY KEY,
@@ -1736,8 +2931,6 @@ CREATE TABLE IF NOT EXISTS r5_procedure_idx (
     res_key BIGINT PRIMARY KEY,
     scope   BIGINT NOT NULL
 );
-ALTER TABLE r5_procedure_idx ADD COLUMN IF NOT EXISTS "date_end" BIGINT;
-ALTER TABLE r5_procedure_idx ADD COLUMN IF NOT EXISTS "date_start" BIGINT;
 ALTER TABLE r5_procedure_idx ADD COLUMN IF NOT EXISTS "encounter_id" TEXT;
 ALTER TABLE r5_procedure_idx ADD COLUMN IF NOT EXISTS "encounter_type" TEXT;
 ALTER TABLE r5_procedure_idx ADD COLUMN IF NOT EXISTS "encounter_uri" TEXT;
@@ -1752,8 +2945,6 @@ ALTER TABLE r5_procedure_idx ADD COLUMN IF NOT EXISTS "status_system" TEXT;
 ALTER TABLE r5_procedure_idx ADD COLUMN IF NOT EXISTS "subject_id" TEXT;
 ALTER TABLE r5_procedure_idx ADD COLUMN IF NOT EXISTS "subject_type" TEXT;
 ALTER TABLE r5_procedure_idx ADD COLUMN IF NOT EXISTS "subject_uri" TEXT;
-CREATE INDEX IF NOT EXISTS idx_r5_procedure_idx_date_end ON r5_procedure_idx (scope, "date_end" DESC NULLS LAST);
-CREATE INDEX IF NOT EXISTS idx_r5_procedure_idx_date_start ON r5_procedure_idx (scope, "date_start");
 CREATE INDEX IF NOT EXISTS idx_r5_procedure_idx_encounter_id ON r5_procedure_idx (scope, "encounter_id");
 CREATE INDEX IF NOT EXISTS idx_r5_procedure_idx_location_id ON r5_procedure_idx (scope, "location_id");
 CREATE INDEX IF NOT EXISTS idx_r5_procedure_idx_patient_id ON r5_procedure_idx (scope, "patient_id");
@@ -1763,18 +2954,58 @@ CREATE TABLE IF NOT EXISTS r5_provenance_idx (
     res_key BIGINT PRIMARY KEY,
     scope   BIGINT NOT NULL
 );
+ALTER TABLE r5_provenance_idx ADD COLUMN IF NOT EXISTS "encounter_id" TEXT;
+ALTER TABLE r5_provenance_idx ADD COLUMN IF NOT EXISTS "encounter_type" TEXT;
+ALTER TABLE r5_provenance_idx ADD COLUMN IF NOT EXISTS "encounter_uri" TEXT;
 ALTER TABLE r5_provenance_idx ADD COLUMN IF NOT EXISTS "location_id" TEXT;
 ALTER TABLE r5_provenance_idx ADD COLUMN IF NOT EXISTS "location_type" TEXT;
 ALTER TABLE r5_provenance_idx ADD COLUMN IF NOT EXISTS "location_uri" TEXT;
+ALTER TABLE r5_provenance_idx ADD COLUMN IF NOT EXISTS "patient_id" TEXT;
+ALTER TABLE r5_provenance_idx ADD COLUMN IF NOT EXISTS "patient_type" TEXT;
+ALTER TABLE r5_provenance_idx ADD COLUMN IF NOT EXISTS "patient_uri" TEXT;
 ALTER TABLE r5_provenance_idx ADD COLUMN IF NOT EXISTS "recorded_end" BIGINT;
 ALTER TABLE r5_provenance_idx ADD COLUMN IF NOT EXISTS "recorded_start" BIGINT;
 ALTER TABLE r5_provenance_idx ADD COLUMN IF NOT EXISTS "when_end" BIGINT;
 ALTER TABLE r5_provenance_idx ADD COLUMN IF NOT EXISTS "when_start" BIGINT;
+CREATE INDEX IF NOT EXISTS idx_r5_provenance_idx_encounter_id ON r5_provenance_idx (scope, "encounter_id");
 CREATE INDEX IF NOT EXISTS idx_r5_provenance_idx_location_id ON r5_provenance_idx (scope, "location_id");
+CREATE INDEX IF NOT EXISTS idx_r5_provenance_idx_patient_id ON r5_provenance_idx (scope, "patient_id");
 CREATE INDEX IF NOT EXISTS idx_r5_provenance_idx_recorded_end ON r5_provenance_idx (scope, "recorded_end" DESC NULLS LAST);
 CREATE INDEX IF NOT EXISTS idx_r5_provenance_idx_recorded_start ON r5_provenance_idx (scope, "recorded_start");
 CREATE INDEX IF NOT EXISTS idx_r5_provenance_idx_when_end ON r5_provenance_idx (scope, "when_end" DESC NULLS LAST);
 CREATE INDEX IF NOT EXISTS idx_r5_provenance_idx_when_start ON r5_provenance_idx (scope, "when_start");
+CREATE TABLE IF NOT EXISTS r5_questionnaire_idx (
+    res_key BIGINT PRIMARY KEY,
+    scope   BIGINT NOT NULL
+);
+ALTER TABLE r5_questionnaire_idx ADD COLUMN IF NOT EXISTS "date_end" BIGINT;
+ALTER TABLE r5_questionnaire_idx ADD COLUMN IF NOT EXISTS "date_start" BIGINT;
+ALTER TABLE r5_questionnaire_idx ADD COLUMN IF NOT EXISTS "description" TEXT;
+ALTER TABLE r5_questionnaire_idx ADD COLUMN IF NOT EXISTS "effective_end" BIGINT;
+ALTER TABLE r5_questionnaire_idx ADD COLUMN IF NOT EXISTS "effective_start" BIGINT;
+ALTER TABLE r5_questionnaire_idx ADD COLUMN IF NOT EXISTS "name" TEXT;
+ALTER TABLE r5_questionnaire_idx ADD COLUMN IF NOT EXISTS "publisher" TEXT;
+ALTER TABLE r5_questionnaire_idx ADD COLUMN IF NOT EXISTS "status_code" TEXT;
+ALTER TABLE r5_questionnaire_idx ADD COLUMN IF NOT EXISTS "status_system" TEXT;
+ALTER TABLE r5_questionnaire_idx ADD COLUMN IF NOT EXISTS "title" TEXT;
+ALTER TABLE r5_questionnaire_idx ADD COLUMN IF NOT EXISTS "url" TEXT;
+ALTER TABLE r5_questionnaire_idx ADD COLUMN IF NOT EXISTS "version_code" TEXT;
+ALTER TABLE r5_questionnaire_idx ADD COLUMN IF NOT EXISTS "version_system" TEXT;
+CREATE INDEX IF NOT EXISTS idx_r5_questionnaire_idx_date_end ON r5_questionnaire_idx (scope, "date_end" DESC NULLS LAST);
+CREATE INDEX IF NOT EXISTS idx_r5_questionnaire_idx_date_start ON r5_questionnaire_idx (scope, "date_start");
+CREATE INDEX IF NOT EXISTS idx_r5_questionnaire_idx_description_prefix ON r5_questionnaire_idx (scope, LOWER(LEFT("description", 512)) text_pattern_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_questionnaire_idx_description_ct ON r5_questionnaire_idx USING GIN (scope, LOWER("description") gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_questionnaire_idx_effective_end ON r5_questionnaire_idx (scope, "effective_end" DESC NULLS LAST);
+CREATE INDEX IF NOT EXISTS idx_r5_questionnaire_idx_effective_start ON r5_questionnaire_idx (scope, "effective_start");
+CREATE INDEX IF NOT EXISTS idx_r5_questionnaire_idx_name_prefix ON r5_questionnaire_idx (scope, LOWER(LEFT("name", 512)) text_pattern_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_questionnaire_idx_name_ct ON r5_questionnaire_idx USING GIN (scope, LOWER("name") gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_questionnaire_idx_publisher_prefix ON r5_questionnaire_idx (scope, LOWER(LEFT("publisher", 512)) text_pattern_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_questionnaire_idx_publisher_ct ON r5_questionnaire_idx USING GIN (scope, LOWER("publisher") gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_questionnaire_idx_status_code ON r5_questionnaire_idx (scope, "status_code");
+CREATE INDEX IF NOT EXISTS idx_r5_questionnaire_idx_title_prefix ON r5_questionnaire_idx (scope, LOWER(LEFT("title", 512)) text_pattern_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_questionnaire_idx_title_ct ON r5_questionnaire_idx USING GIN (scope, LOWER("title") gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_questionnaire_idx_url ON r5_questionnaire_idx (scope, "url");
+CREATE INDEX IF NOT EXISTS idx_r5_questionnaire_idx_version_code ON r5_questionnaire_idx (scope, "version_code");
 CREATE TABLE IF NOT EXISTS r5_questionnaireresponse_idx (
     res_key BIGINT PRIMARY KEY,
     scope   BIGINT NOT NULL
@@ -1784,6 +3015,12 @@ ALTER TABLE r5_questionnaireresponse_idx ADD COLUMN IF NOT EXISTS "author_type" 
 ALTER TABLE r5_questionnaireresponse_idx ADD COLUMN IF NOT EXISTS "author_uri" TEXT;
 ALTER TABLE r5_questionnaireresponse_idx ADD COLUMN IF NOT EXISTS "authored_end" BIGINT;
 ALTER TABLE r5_questionnaireresponse_idx ADD COLUMN IF NOT EXISTS "authored_start" BIGINT;
+ALTER TABLE r5_questionnaireresponse_idx ADD COLUMN IF NOT EXISTS "encounter_id" TEXT;
+ALTER TABLE r5_questionnaireresponse_idx ADD COLUMN IF NOT EXISTS "encounter_type" TEXT;
+ALTER TABLE r5_questionnaireresponse_idx ADD COLUMN IF NOT EXISTS "encounter_uri" TEXT;
+ALTER TABLE r5_questionnaireresponse_idx ADD COLUMN IF NOT EXISTS "patient_id" TEXT;
+ALTER TABLE r5_questionnaireresponse_idx ADD COLUMN IF NOT EXISTS "patient_type" TEXT;
+ALTER TABLE r5_questionnaireresponse_idx ADD COLUMN IF NOT EXISTS "patient_uri" TEXT;
 ALTER TABLE r5_questionnaireresponse_idx ADD COLUMN IF NOT EXISTS "questionnaire_id" TEXT;
 ALTER TABLE r5_questionnaireresponse_idx ADD COLUMN IF NOT EXISTS "questionnaire_type" TEXT;
 ALTER TABLE r5_questionnaireresponse_idx ADD COLUMN IF NOT EXISTS "questionnaire_uri" TEXT;
@@ -1798,10 +3035,23 @@ ALTER TABLE r5_questionnaireresponse_idx ADD COLUMN IF NOT EXISTS "subject_uri" 
 CREATE INDEX IF NOT EXISTS idx_r5_questionnaireresponse_idx_author_id ON r5_questionnaireresponse_idx (scope, "author_id");
 CREATE INDEX IF NOT EXISTS idx_r5_questionnaireresponse_idx_authored_end ON r5_questionnaireresponse_idx (scope, "authored_end" DESC NULLS LAST);
 CREATE INDEX IF NOT EXISTS idx_r5_questionnaireresponse_idx_authored_start ON r5_questionnaireresponse_idx (scope, "authored_start");
+CREATE INDEX IF NOT EXISTS idx_r5_questionnaireresponse_idx_encounter_id ON r5_questionnaireresponse_idx (scope, "encounter_id");
+CREATE INDEX IF NOT EXISTS idx_r5_questionnaireresponse_idx_patient_id ON r5_questionnaireresponse_idx (scope, "patient_id");
 CREATE INDEX IF NOT EXISTS idx_r5_questionnaireresponse_idx_questionnaire_id ON r5_questionnaireresponse_idx (scope, "questionnaire_id");
 CREATE INDEX IF NOT EXISTS idx_r5_questionnaireresponse_idx_source_id ON r5_questionnaireresponse_idx (scope, "source_id");
 CREATE INDEX IF NOT EXISTS idx_r5_questionnaireresponse_idx_status_code ON r5_questionnaireresponse_idx (scope, "status_code");
 CREATE INDEX IF NOT EXISTS idx_r5_questionnaireresponse_idx_subject_id ON r5_questionnaireresponse_idx (scope, "subject_id");
+CREATE TABLE IF NOT EXISTS r5_regulatedauthorization_idx (
+    res_key BIGINT PRIMARY KEY,
+    scope   BIGINT NOT NULL
+);
+ALTER TABLE r5_regulatedauthorization_idx ADD COLUMN IF NOT EXISTS "case_code" TEXT;
+ALTER TABLE r5_regulatedauthorization_idx ADD COLUMN IF NOT EXISTS "case_system" TEXT;
+ALTER TABLE r5_regulatedauthorization_idx ADD COLUMN IF NOT EXISTS "holder_id" TEXT;
+ALTER TABLE r5_regulatedauthorization_idx ADD COLUMN IF NOT EXISTS "holder_type" TEXT;
+ALTER TABLE r5_regulatedauthorization_idx ADD COLUMN IF NOT EXISTS "holder_uri" TEXT;
+CREATE INDEX IF NOT EXISTS idx_r5_regulatedauthorization_idx_case_code ON r5_regulatedauthorization_idx (scope, "case_code");
+CREATE INDEX IF NOT EXISTS idx_r5_regulatedauthorization_idx_holder_id ON r5_regulatedauthorization_idx (scope, "holder_id");
 CREATE TABLE IF NOT EXISTS r5_relatedperson_idx (
     res_key BIGINT PRIMARY KEY,
     scope   BIGINT NOT NULL
@@ -1812,21 +3062,103 @@ ALTER TABLE r5_relatedperson_idx ADD COLUMN IF NOT EXISTS "birthdate_end" BIGINT
 ALTER TABLE r5_relatedperson_idx ADD COLUMN IF NOT EXISTS "birthdate_start" BIGINT;
 ALTER TABLE r5_relatedperson_idx ADD COLUMN IF NOT EXISTS "gender_code" TEXT;
 ALTER TABLE r5_relatedperson_idx ADD COLUMN IF NOT EXISTS "gender_system" TEXT;
+ALTER TABLE r5_relatedperson_idx ADD COLUMN IF NOT EXISTS "patient_id" TEXT;
+ALTER TABLE r5_relatedperson_idx ADD COLUMN IF NOT EXISTS "patient_type" TEXT;
+ALTER TABLE r5_relatedperson_idx ADD COLUMN IF NOT EXISTS "patient_uri" TEXT;
 CREATE INDEX IF NOT EXISTS idx_r5_relatedperson_idx_active_code ON r5_relatedperson_idx (scope, "active_code");
 CREATE INDEX IF NOT EXISTS idx_r5_relatedperson_idx_birthdate_end ON r5_relatedperson_idx (scope, "birthdate_end" DESC NULLS LAST);
 CREATE INDEX IF NOT EXISTS idx_r5_relatedperson_idx_birthdate_start ON r5_relatedperson_idx (scope, "birthdate_start");
 CREATE INDEX IF NOT EXISTS idx_r5_relatedperson_idx_gender_code ON r5_relatedperson_idx (scope, "gender_code");
+CREATE INDEX IF NOT EXISTS idx_r5_relatedperson_idx_patient_id ON r5_relatedperson_idx (scope, "patient_id");
+CREATE TABLE IF NOT EXISTS r5_requestorchestration_idx (
+    res_key BIGINT PRIMARY KEY,
+    scope   BIGINT NOT NULL
+);
+ALTER TABLE r5_requestorchestration_idx ADD COLUMN IF NOT EXISTS "author_id" TEXT;
+ALTER TABLE r5_requestorchestration_idx ADD COLUMN IF NOT EXISTS "author_type" TEXT;
+ALTER TABLE r5_requestorchestration_idx ADD COLUMN IF NOT EXISTS "author_uri" TEXT;
+ALTER TABLE r5_requestorchestration_idx ADD COLUMN IF NOT EXISTS "authored_end" BIGINT;
+ALTER TABLE r5_requestorchestration_idx ADD COLUMN IF NOT EXISTS "authored_start" BIGINT;
+ALTER TABLE r5_requestorchestration_idx ADD COLUMN IF NOT EXISTS "encounter_id" TEXT;
+ALTER TABLE r5_requestorchestration_idx ADD COLUMN IF NOT EXISTS "encounter_type" TEXT;
+ALTER TABLE r5_requestorchestration_idx ADD COLUMN IF NOT EXISTS "encounter_uri" TEXT;
+ALTER TABLE r5_requestorchestration_idx ADD COLUMN IF NOT EXISTS "group_identifier_code" TEXT;
+ALTER TABLE r5_requestorchestration_idx ADD COLUMN IF NOT EXISTS "group_identifier_system" TEXT;
+ALTER TABLE r5_requestorchestration_idx ADD COLUMN IF NOT EXISTS "intent_code" TEXT;
+ALTER TABLE r5_requestorchestration_idx ADD COLUMN IF NOT EXISTS "intent_system" TEXT;
+ALTER TABLE r5_requestorchestration_idx ADD COLUMN IF NOT EXISTS "patient_id" TEXT;
+ALTER TABLE r5_requestorchestration_idx ADD COLUMN IF NOT EXISTS "patient_type" TEXT;
+ALTER TABLE r5_requestorchestration_idx ADD COLUMN IF NOT EXISTS "patient_uri" TEXT;
+ALTER TABLE r5_requestorchestration_idx ADD COLUMN IF NOT EXISTS "priority_code" TEXT;
+ALTER TABLE r5_requestorchestration_idx ADD COLUMN IF NOT EXISTS "priority_system" TEXT;
+ALTER TABLE r5_requestorchestration_idx ADD COLUMN IF NOT EXISTS "status_code" TEXT;
+ALTER TABLE r5_requestorchestration_idx ADD COLUMN IF NOT EXISTS "status_system" TEXT;
+ALTER TABLE r5_requestorchestration_idx ADD COLUMN IF NOT EXISTS "subject_id" TEXT;
+ALTER TABLE r5_requestorchestration_idx ADD COLUMN IF NOT EXISTS "subject_type" TEXT;
+ALTER TABLE r5_requestorchestration_idx ADD COLUMN IF NOT EXISTS "subject_uri" TEXT;
+CREATE INDEX IF NOT EXISTS idx_r5_requestorchestration_idx_author_id ON r5_requestorchestration_idx (scope, "author_id");
+CREATE INDEX IF NOT EXISTS idx_r5_requestorchestration_idx_authored_end ON r5_requestorchestration_idx (scope, "authored_end" DESC NULLS LAST);
+CREATE INDEX IF NOT EXISTS idx_r5_requestorchestration_idx_authored_start ON r5_requestorchestration_idx (scope, "authored_start");
+CREATE INDEX IF NOT EXISTS idx_r5_requestorchestration_idx_encounter_id ON r5_requestorchestration_idx (scope, "encounter_id");
+CREATE INDEX IF NOT EXISTS idx_r5_requestorchestration_idx_group_identifier_code ON r5_requestorchestration_idx (scope, "group_identifier_code");
+CREATE INDEX IF NOT EXISTS idx_r5_requestorchestration_idx_intent_code ON r5_requestorchestration_idx (scope, "intent_code");
+CREATE INDEX IF NOT EXISTS idx_r5_requestorchestration_idx_patient_id ON r5_requestorchestration_idx (scope, "patient_id");
+CREATE INDEX IF NOT EXISTS idx_r5_requestorchestration_idx_priority_code ON r5_requestorchestration_idx (scope, "priority_code");
+CREATE INDEX IF NOT EXISTS idx_r5_requestorchestration_idx_status_code ON r5_requestorchestration_idx (scope, "status_code");
+CREATE INDEX IF NOT EXISTS idx_r5_requestorchestration_idx_subject_id ON r5_requestorchestration_idx (scope, "subject_id");
+CREATE TABLE IF NOT EXISTS r5_requirements_idx (
+    res_key BIGINT PRIMARY KEY,
+    scope   BIGINT NOT NULL
+);
+ALTER TABLE r5_requirements_idx ADD COLUMN IF NOT EXISTS "date_end" BIGINT;
+ALTER TABLE r5_requirements_idx ADD COLUMN IF NOT EXISTS "date_start" BIGINT;
+ALTER TABLE r5_requirements_idx ADD COLUMN IF NOT EXISTS "description" TEXT;
+ALTER TABLE r5_requirements_idx ADD COLUMN IF NOT EXISTS "name" TEXT;
+ALTER TABLE r5_requirements_idx ADD COLUMN IF NOT EXISTS "publisher" TEXT;
+ALTER TABLE r5_requirements_idx ADD COLUMN IF NOT EXISTS "status_code" TEXT;
+ALTER TABLE r5_requirements_idx ADD COLUMN IF NOT EXISTS "status_system" TEXT;
+ALTER TABLE r5_requirements_idx ADD COLUMN IF NOT EXISTS "title" TEXT;
+ALTER TABLE r5_requirements_idx ADD COLUMN IF NOT EXISTS "url" TEXT;
+ALTER TABLE r5_requirements_idx ADD COLUMN IF NOT EXISTS "version_code" TEXT;
+ALTER TABLE r5_requirements_idx ADD COLUMN IF NOT EXISTS "version_system" TEXT;
+CREATE INDEX IF NOT EXISTS idx_r5_requirements_idx_date_end ON r5_requirements_idx (scope, "date_end" DESC NULLS LAST);
+CREATE INDEX IF NOT EXISTS idx_r5_requirements_idx_date_start ON r5_requirements_idx (scope, "date_start");
+CREATE INDEX IF NOT EXISTS idx_r5_requirements_idx_description_prefix ON r5_requirements_idx (scope, LOWER(LEFT("description", 512)) text_pattern_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_requirements_idx_description_ct ON r5_requirements_idx USING GIN (scope, LOWER("description") gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_requirements_idx_name_prefix ON r5_requirements_idx (scope, LOWER(LEFT("name", 512)) text_pattern_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_requirements_idx_name_ct ON r5_requirements_idx USING GIN (scope, LOWER("name") gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_requirements_idx_publisher_prefix ON r5_requirements_idx (scope, LOWER(LEFT("publisher", 512)) text_pattern_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_requirements_idx_publisher_ct ON r5_requirements_idx USING GIN (scope, LOWER("publisher") gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_requirements_idx_status_code ON r5_requirements_idx (scope, "status_code");
+CREATE INDEX IF NOT EXISTS idx_r5_requirements_idx_title_prefix ON r5_requirements_idx (scope, LOWER(LEFT("title", 512)) text_pattern_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_requirements_idx_title_ct ON r5_requirements_idx USING GIN (scope, LOWER("title") gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_requirements_idx_url ON r5_requirements_idx (scope, "url");
+CREATE INDEX IF NOT EXISTS idx_r5_requirements_idx_version_code ON r5_requirements_idx (scope, "version_code");
 CREATE TABLE IF NOT EXISTS r5_researchstudy_idx (
     res_key BIGINT PRIMARY KEY,
     scope   BIGINT NOT NULL
 );
 ALTER TABLE r5_researchstudy_idx ADD COLUMN IF NOT EXISTS "date_end" BIGINT;
 ALTER TABLE r5_researchstudy_idx ADD COLUMN IF NOT EXISTS "date_start" BIGINT;
+ALTER TABLE r5_researchstudy_idx ADD COLUMN IF NOT EXISTS "description" TEXT;
+ALTER TABLE r5_researchstudy_idx ADD COLUMN IF NOT EXISTS "eligibility_id" TEXT;
+ALTER TABLE r5_researchstudy_idx ADD COLUMN IF NOT EXISTS "eligibility_type" TEXT;
+ALTER TABLE r5_researchstudy_idx ADD COLUMN IF NOT EXISTS "eligibility_uri" TEXT;
+ALTER TABLE r5_researchstudy_idx ADD COLUMN IF NOT EXISTS "name" TEXT;
+ALTER TABLE r5_researchstudy_idx ADD COLUMN IF NOT EXISTS "recruitment_actual" DOUBLE PRECISION;
+ALTER TABLE r5_researchstudy_idx ADD COLUMN IF NOT EXISTS "recruitment_target" DOUBLE PRECISION;
 ALTER TABLE r5_researchstudy_idx ADD COLUMN IF NOT EXISTS "status_code" TEXT;
 ALTER TABLE r5_researchstudy_idx ADD COLUMN IF NOT EXISTS "status_system" TEXT;
 ALTER TABLE r5_researchstudy_idx ADD COLUMN IF NOT EXISTS "title" TEXT;
 CREATE INDEX IF NOT EXISTS idx_r5_researchstudy_idx_date_end ON r5_researchstudy_idx (scope, "date_end" DESC NULLS LAST);
 CREATE INDEX IF NOT EXISTS idx_r5_researchstudy_idx_date_start ON r5_researchstudy_idx (scope, "date_start");
+CREATE INDEX IF NOT EXISTS idx_r5_researchstudy_idx_description_prefix ON r5_researchstudy_idx (scope, LOWER(LEFT("description", 512)) text_pattern_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_researchstudy_idx_description_ct ON r5_researchstudy_idx USING GIN (scope, LOWER("description") gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_researchstudy_idx_eligibility_id ON r5_researchstudy_idx (scope, "eligibility_id");
+CREATE INDEX IF NOT EXISTS idx_r5_researchstudy_idx_name_prefix ON r5_researchstudy_idx (scope, LOWER(LEFT("name", 512)) text_pattern_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_researchstudy_idx_name_ct ON r5_researchstudy_idx USING GIN (scope, LOWER("name") gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_researchstudy_idx_recruitment_actual ON r5_researchstudy_idx (scope, "recruitment_actual");
+CREATE INDEX IF NOT EXISTS idx_r5_researchstudy_idx_recruitment_target ON r5_researchstudy_idx (scope, "recruitment_target");
 CREATE INDEX IF NOT EXISTS idx_r5_researchstudy_idx_status_code ON r5_researchstudy_idx (scope, "status_code");
 CREATE INDEX IF NOT EXISTS idx_r5_researchstudy_idx_title_prefix ON r5_researchstudy_idx (scope, LOWER(LEFT("title", 512)) text_pattern_ops);
 CREATE INDEX IF NOT EXISTS idx_r5_researchstudy_idx_title_ct ON r5_researchstudy_idx USING GIN (scope, LOWER("title") gin_trgm_ops);
@@ -1834,13 +3166,25 @@ CREATE TABLE IF NOT EXISTS r5_researchsubject_idx (
     res_key BIGINT PRIMARY KEY,
     scope   BIGINT NOT NULL
 );
+ALTER TABLE r5_researchsubject_idx ADD COLUMN IF NOT EXISTS "date_end" BIGINT;
+ALTER TABLE r5_researchsubject_idx ADD COLUMN IF NOT EXISTS "date_start" BIGINT;
+ALTER TABLE r5_researchsubject_idx ADD COLUMN IF NOT EXISTS "patient_id" TEXT;
+ALTER TABLE r5_researchsubject_idx ADD COLUMN IF NOT EXISTS "patient_type" TEXT;
+ALTER TABLE r5_researchsubject_idx ADD COLUMN IF NOT EXISTS "patient_uri" TEXT;
 ALTER TABLE r5_researchsubject_idx ADD COLUMN IF NOT EXISTS "status_code" TEXT;
 ALTER TABLE r5_researchsubject_idx ADD COLUMN IF NOT EXISTS "status_system" TEXT;
 ALTER TABLE r5_researchsubject_idx ADD COLUMN IF NOT EXISTS "study_id" TEXT;
 ALTER TABLE r5_researchsubject_idx ADD COLUMN IF NOT EXISTS "study_type" TEXT;
 ALTER TABLE r5_researchsubject_idx ADD COLUMN IF NOT EXISTS "study_uri" TEXT;
+ALTER TABLE r5_researchsubject_idx ADD COLUMN IF NOT EXISTS "subject_id" TEXT;
+ALTER TABLE r5_researchsubject_idx ADD COLUMN IF NOT EXISTS "subject_type" TEXT;
+ALTER TABLE r5_researchsubject_idx ADD COLUMN IF NOT EXISTS "subject_uri" TEXT;
+CREATE INDEX IF NOT EXISTS idx_r5_researchsubject_idx_date_end ON r5_researchsubject_idx (scope, "date_end" DESC NULLS LAST);
+CREATE INDEX IF NOT EXISTS idx_r5_researchsubject_idx_date_start ON r5_researchsubject_idx (scope, "date_start");
+CREATE INDEX IF NOT EXISTS idx_r5_researchsubject_idx_patient_id ON r5_researchsubject_idx (scope, "patient_id");
 CREATE INDEX IF NOT EXISTS idx_r5_researchsubject_idx_status_code ON r5_researchsubject_idx (scope, "status_code");
 CREATE INDEX IF NOT EXISTS idx_r5_researchsubject_idx_study_id ON r5_researchsubject_idx (scope, "study_id");
+CREATE INDEX IF NOT EXISTS idx_r5_researchsubject_idx_subject_id ON r5_researchsubject_idx (scope, "subject_id");
 CREATE TABLE IF NOT EXISTS r5_riskassessment_idx (
     res_key BIGINT PRIMARY KEY,
     scope   BIGINT NOT NULL
@@ -1877,29 +3221,59 @@ ALTER TABLE r5_schedule_idx ADD COLUMN IF NOT EXISTS "active_code" TEXT;
 ALTER TABLE r5_schedule_idx ADD COLUMN IF NOT EXISTS "active_system" TEXT;
 ALTER TABLE r5_schedule_idx ADD COLUMN IF NOT EXISTS "date_end" BIGINT;
 ALTER TABLE r5_schedule_idx ADD COLUMN IF NOT EXISTS "date_start" BIGINT;
+ALTER TABLE r5_schedule_idx ADD COLUMN IF NOT EXISTS "name" TEXT;
 CREATE INDEX IF NOT EXISTS idx_r5_schedule_idx_active_code ON r5_schedule_idx (scope, "active_code");
 CREATE INDEX IF NOT EXISTS idx_r5_schedule_idx_date_end ON r5_schedule_idx (scope, "date_end" DESC NULLS LAST);
 CREATE INDEX IF NOT EXISTS idx_r5_schedule_idx_date_start ON r5_schedule_idx (scope, "date_start");
+CREATE INDEX IF NOT EXISTS idx_r5_schedule_idx_name_prefix ON r5_schedule_idx (scope, LOWER(LEFT("name", 512)) text_pattern_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_schedule_idx_name_ct ON r5_schedule_idx USING GIN (scope, LOWER("name") gin_trgm_ops);
 CREATE TABLE IF NOT EXISTS r5_searchparameter_idx (
     res_key BIGINT PRIMARY KEY,
     scope   BIGINT NOT NULL
 );
 ALTER TABLE r5_searchparameter_idx ADD COLUMN IF NOT EXISTS "code_code" TEXT;
 ALTER TABLE r5_searchparameter_idx ADD COLUMN IF NOT EXISTS "code_system" TEXT;
+ALTER TABLE r5_searchparameter_idx ADD COLUMN IF NOT EXISTS "date_end" BIGINT;
+ALTER TABLE r5_searchparameter_idx ADD COLUMN IF NOT EXISTS "date_start" BIGINT;
 ALTER TABLE r5_searchparameter_idx ADD COLUMN IF NOT EXISTS "derived_from_id" TEXT;
 ALTER TABLE r5_searchparameter_idx ADD COLUMN IF NOT EXISTS "derived_from_type" TEXT;
 ALTER TABLE r5_searchparameter_idx ADD COLUMN IF NOT EXISTS "derived_from_uri" TEXT;
+ALTER TABLE r5_searchparameter_idx ADD COLUMN IF NOT EXISTS "description" TEXT;
+ALTER TABLE r5_searchparameter_idx ADD COLUMN IF NOT EXISTS "name" TEXT;
+ALTER TABLE r5_searchparameter_idx ADD COLUMN IF NOT EXISTS "publisher" TEXT;
+ALTER TABLE r5_searchparameter_idx ADD COLUMN IF NOT EXISTS "status_code" TEXT;
+ALTER TABLE r5_searchparameter_idx ADD COLUMN IF NOT EXISTS "status_system" TEXT;
 ALTER TABLE r5_searchparameter_idx ADD COLUMN IF NOT EXISTS "type_code" TEXT;
 ALTER TABLE r5_searchparameter_idx ADD COLUMN IF NOT EXISTS "type_system" TEXT;
+ALTER TABLE r5_searchparameter_idx ADD COLUMN IF NOT EXISTS "url" TEXT;
+ALTER TABLE r5_searchparameter_idx ADD COLUMN IF NOT EXISTS "version_code" TEXT;
+ALTER TABLE r5_searchparameter_idx ADD COLUMN IF NOT EXISTS "version_system" TEXT;
 CREATE INDEX IF NOT EXISTS idx_r5_searchparameter_idx_code_code ON r5_searchparameter_idx (scope, "code_code");
+CREATE INDEX IF NOT EXISTS idx_r5_searchparameter_idx_date_end ON r5_searchparameter_idx (scope, "date_end" DESC NULLS LAST);
+CREATE INDEX IF NOT EXISTS idx_r5_searchparameter_idx_date_start ON r5_searchparameter_idx (scope, "date_start");
 CREATE INDEX IF NOT EXISTS idx_r5_searchparameter_idx_derived_from_id ON r5_searchparameter_idx (scope, "derived_from_id");
+CREATE INDEX IF NOT EXISTS idx_r5_searchparameter_idx_description_prefix ON r5_searchparameter_idx (scope, LOWER(LEFT("description", 512)) text_pattern_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_searchparameter_idx_description_ct ON r5_searchparameter_idx USING GIN (scope, LOWER("description") gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_searchparameter_idx_name_prefix ON r5_searchparameter_idx (scope, LOWER(LEFT("name", 512)) text_pattern_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_searchparameter_idx_name_ct ON r5_searchparameter_idx USING GIN (scope, LOWER("name") gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_searchparameter_idx_publisher_prefix ON r5_searchparameter_idx (scope, LOWER(LEFT("publisher", 512)) text_pattern_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_searchparameter_idx_publisher_ct ON r5_searchparameter_idx USING GIN (scope, LOWER("publisher") gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_searchparameter_idx_status_code ON r5_searchparameter_idx (scope, "status_code");
 CREATE INDEX IF NOT EXISTS idx_r5_searchparameter_idx_type_code ON r5_searchparameter_idx (scope, "type_code");
+CREATE INDEX IF NOT EXISTS idx_r5_searchparameter_idx_url ON r5_searchparameter_idx (scope, "url");
+CREATE INDEX IF NOT EXISTS idx_r5_searchparameter_idx_version_code ON r5_searchparameter_idx (scope, "version_code");
 CREATE TABLE IF NOT EXISTS r5_servicerequest_idx (
     res_key BIGINT PRIMARY KEY,
     scope   BIGINT NOT NULL
 );
 ALTER TABLE r5_servicerequest_idx ADD COLUMN IF NOT EXISTS "authored_end" BIGINT;
 ALTER TABLE r5_servicerequest_idx ADD COLUMN IF NOT EXISTS "authored_start" BIGINT;
+ALTER TABLE r5_servicerequest_idx ADD COLUMN IF NOT EXISTS "body_structure_id" TEXT;
+ALTER TABLE r5_servicerequest_idx ADD COLUMN IF NOT EXISTS "body_structure_type" TEXT;
+ALTER TABLE r5_servicerequest_idx ADD COLUMN IF NOT EXISTS "body_structure_uri" TEXT;
+ALTER TABLE r5_servicerequest_idx ADD COLUMN IF NOT EXISTS "code_reference_id" TEXT;
+ALTER TABLE r5_servicerequest_idx ADD COLUMN IF NOT EXISTS "code_reference_type" TEXT;
+ALTER TABLE r5_servicerequest_idx ADD COLUMN IF NOT EXISTS "code_reference_uri" TEXT;
 ALTER TABLE r5_servicerequest_idx ADD COLUMN IF NOT EXISTS "encounter_id" TEXT;
 ALTER TABLE r5_servicerequest_idx ADD COLUMN IF NOT EXISTS "encounter_type" TEXT;
 ALTER TABLE r5_servicerequest_idx ADD COLUMN IF NOT EXISTS "encounter_uri" TEXT;
@@ -1922,6 +3296,8 @@ ALTER TABLE r5_servicerequest_idx ADD COLUMN IF NOT EXISTS "subject_type" TEXT;
 ALTER TABLE r5_servicerequest_idx ADD COLUMN IF NOT EXISTS "subject_uri" TEXT;
 CREATE INDEX IF NOT EXISTS idx_r5_servicerequest_idx_authored_end ON r5_servicerequest_idx (scope, "authored_end" DESC NULLS LAST);
 CREATE INDEX IF NOT EXISTS idx_r5_servicerequest_idx_authored_start ON r5_servicerequest_idx (scope, "authored_start");
+CREATE INDEX IF NOT EXISTS idx_r5_servicerequest_idx_body_structure_id ON r5_servicerequest_idx (scope, "body_structure_id");
+CREATE INDEX IF NOT EXISTS idx_r5_servicerequest_idx_code_reference_id ON r5_servicerequest_idx (scope, "code_reference_id");
 CREATE INDEX IF NOT EXISTS idx_r5_servicerequest_idx_encounter_id ON r5_servicerequest_idx (scope, "encounter_id");
 CREATE INDEX IF NOT EXISTS idx_r5_servicerequest_idx_intent_code ON r5_servicerequest_idx (scope, "intent_code");
 CREATE INDEX IF NOT EXISTS idx_r5_servicerequest_idx_patient_id ON r5_servicerequest_idx (scope, "patient_id");
@@ -1951,22 +3327,52 @@ CREATE TABLE IF NOT EXISTS r5_specimen_idx (
 );
 ALTER TABLE r5_specimen_idx ADD COLUMN IF NOT EXISTS "accession_code" TEXT;
 ALTER TABLE r5_specimen_idx ADD COLUMN IF NOT EXISTS "accession_system" TEXT;
+ALTER TABLE r5_specimen_idx ADD COLUMN IF NOT EXISTS "bodysite_id" TEXT;
+ALTER TABLE r5_specimen_idx ADD COLUMN IF NOT EXISTS "bodysite_type" TEXT;
+ALTER TABLE r5_specimen_idx ADD COLUMN IF NOT EXISTS "bodysite_uri" TEXT;
 ALTER TABLE r5_specimen_idx ADD COLUMN IF NOT EXISTS "collected_end" BIGINT;
 ALTER TABLE r5_specimen_idx ADD COLUMN IF NOT EXISTS "collected_start" BIGINT;
 ALTER TABLE r5_specimen_idx ADD COLUMN IF NOT EXISTS "collector_id" TEXT;
 ALTER TABLE r5_specimen_idx ADD COLUMN IF NOT EXISTS "collector_type" TEXT;
 ALTER TABLE r5_specimen_idx ADD COLUMN IF NOT EXISTS "collector_uri" TEXT;
+ALTER TABLE r5_specimen_idx ADD COLUMN IF NOT EXISTS "patient_id" TEXT;
+ALTER TABLE r5_specimen_idx ADD COLUMN IF NOT EXISTS "patient_type" TEXT;
+ALTER TABLE r5_specimen_idx ADD COLUMN IF NOT EXISTS "patient_uri" TEXT;
+ALTER TABLE r5_specimen_idx ADD COLUMN IF NOT EXISTS "procedure_id" TEXT;
+ALTER TABLE r5_specimen_idx ADD COLUMN IF NOT EXISTS "procedure_type" TEXT;
+ALTER TABLE r5_specimen_idx ADD COLUMN IF NOT EXISTS "procedure_uri" TEXT;
 ALTER TABLE r5_specimen_idx ADD COLUMN IF NOT EXISTS "status_code" TEXT;
 ALTER TABLE r5_specimen_idx ADD COLUMN IF NOT EXISTS "status_system" TEXT;
 ALTER TABLE r5_specimen_idx ADD COLUMN IF NOT EXISTS "subject_id" TEXT;
 ALTER TABLE r5_specimen_idx ADD COLUMN IF NOT EXISTS "subject_type" TEXT;
 ALTER TABLE r5_specimen_idx ADD COLUMN IF NOT EXISTS "subject_uri" TEXT;
 CREATE INDEX IF NOT EXISTS idx_r5_specimen_idx_accession_code ON r5_specimen_idx (scope, "accession_code");
+CREATE INDEX IF NOT EXISTS idx_r5_specimen_idx_bodysite_id ON r5_specimen_idx (scope, "bodysite_id");
 CREATE INDEX IF NOT EXISTS idx_r5_specimen_idx_collected_end ON r5_specimen_idx (scope, "collected_end" DESC NULLS LAST);
 CREATE INDEX IF NOT EXISTS idx_r5_specimen_idx_collected_start ON r5_specimen_idx (scope, "collected_start");
 CREATE INDEX IF NOT EXISTS idx_r5_specimen_idx_collector_id ON r5_specimen_idx (scope, "collector_id");
+CREATE INDEX IF NOT EXISTS idx_r5_specimen_idx_patient_id ON r5_specimen_idx (scope, "patient_id");
+CREATE INDEX IF NOT EXISTS idx_r5_specimen_idx_procedure_id ON r5_specimen_idx (scope, "procedure_id");
 CREATE INDEX IF NOT EXISTS idx_r5_specimen_idx_status_code ON r5_specimen_idx (scope, "status_code");
 CREATE INDEX IF NOT EXISTS idx_r5_specimen_idx_subject_id ON r5_specimen_idx (scope, "subject_id");
+CREATE TABLE IF NOT EXISTS r5_specimendefinition_idx (
+    res_key BIGINT PRIMARY KEY,
+    scope   BIGINT NOT NULL
+);
+ALTER TABLE r5_specimendefinition_idx ADD COLUMN IF NOT EXISTS "experimental_code" TEXT;
+ALTER TABLE r5_specimendefinition_idx ADD COLUMN IF NOT EXISTS "experimental_system" TEXT;
+ALTER TABLE r5_specimendefinition_idx ADD COLUMN IF NOT EXISTS "identifier_code" TEXT;
+ALTER TABLE r5_specimendefinition_idx ADD COLUMN IF NOT EXISTS "identifier_system" TEXT;
+ALTER TABLE r5_specimendefinition_idx ADD COLUMN IF NOT EXISTS "status_code" TEXT;
+ALTER TABLE r5_specimendefinition_idx ADD COLUMN IF NOT EXISTS "status_system" TEXT;
+ALTER TABLE r5_specimendefinition_idx ADD COLUMN IF NOT EXISTS "title" TEXT;
+ALTER TABLE r5_specimendefinition_idx ADD COLUMN IF NOT EXISTS "url" TEXT;
+CREATE INDEX IF NOT EXISTS idx_r5_specimendefinition_idx_experimental_code ON r5_specimendefinition_idx (scope, "experimental_code");
+CREATE INDEX IF NOT EXISTS idx_r5_specimendefinition_idx_identifier_code ON r5_specimendefinition_idx (scope, "identifier_code");
+CREATE INDEX IF NOT EXISTS idx_r5_specimendefinition_idx_status_code ON r5_specimendefinition_idx (scope, "status_code");
+CREATE INDEX IF NOT EXISTS idx_r5_specimendefinition_idx_title_prefix ON r5_specimendefinition_idx (scope, LOWER(LEFT("title", 512)) text_pattern_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_specimendefinition_idx_title_ct ON r5_specimendefinition_idx USING GIN (scope, LOWER("title") gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_specimendefinition_idx_url ON r5_specimendefinition_idx (scope, "url");
 CREATE TABLE IF NOT EXISTS r5_structuredefinition_idx (
     res_key BIGINT PRIMARY KEY,
     scope   BIGINT NOT NULL
@@ -1976,40 +3382,141 @@ ALTER TABLE r5_structuredefinition_idx ADD COLUMN IF NOT EXISTS "abstract_system
 ALTER TABLE r5_structuredefinition_idx ADD COLUMN IF NOT EXISTS "base_id" TEXT;
 ALTER TABLE r5_structuredefinition_idx ADD COLUMN IF NOT EXISTS "base_type" TEXT;
 ALTER TABLE r5_structuredefinition_idx ADD COLUMN IF NOT EXISTS "base_uri" TEXT;
+ALTER TABLE r5_structuredefinition_idx ADD COLUMN IF NOT EXISTS "date_end" BIGINT;
+ALTER TABLE r5_structuredefinition_idx ADD COLUMN IF NOT EXISTS "date_start" BIGINT;
 ALTER TABLE r5_structuredefinition_idx ADD COLUMN IF NOT EXISTS "derivation_code" TEXT;
 ALTER TABLE r5_structuredefinition_idx ADD COLUMN IF NOT EXISTS "derivation_system" TEXT;
+ALTER TABLE r5_structuredefinition_idx ADD COLUMN IF NOT EXISTS "description" TEXT;
 ALTER TABLE r5_structuredefinition_idx ADD COLUMN IF NOT EXISTS "experimental_code" TEXT;
 ALTER TABLE r5_structuredefinition_idx ADD COLUMN IF NOT EXISTS "experimental_system" TEXT;
 ALTER TABLE r5_structuredefinition_idx ADD COLUMN IF NOT EXISTS "kind_code" TEXT;
 ALTER TABLE r5_structuredefinition_idx ADD COLUMN IF NOT EXISTS "kind_system" TEXT;
+ALTER TABLE r5_structuredefinition_idx ADD COLUMN IF NOT EXISTS "name" TEXT;
+ALTER TABLE r5_structuredefinition_idx ADD COLUMN IF NOT EXISTS "publisher" TEXT;
+ALTER TABLE r5_structuredefinition_idx ADD COLUMN IF NOT EXISTS "status_code" TEXT;
+ALTER TABLE r5_structuredefinition_idx ADD COLUMN IF NOT EXISTS "status_system" TEXT;
+ALTER TABLE r5_structuredefinition_idx ADD COLUMN IF NOT EXISTS "title" TEXT;
 ALTER TABLE r5_structuredefinition_idx ADD COLUMN IF NOT EXISTS "type" TEXT;
+ALTER TABLE r5_structuredefinition_idx ADD COLUMN IF NOT EXISTS "url" TEXT;
+ALTER TABLE r5_structuredefinition_idx ADD COLUMN IF NOT EXISTS "version_code" TEXT;
+ALTER TABLE r5_structuredefinition_idx ADD COLUMN IF NOT EXISTS "version_system" TEXT;
 CREATE INDEX IF NOT EXISTS idx_r5_structuredefinition_idx_abstract_code ON r5_structuredefinition_idx (scope, "abstract_code");
 CREATE INDEX IF NOT EXISTS idx_r5_structuredefinition_idx_base_id ON r5_structuredefinition_idx (scope, "base_id");
+CREATE INDEX IF NOT EXISTS idx_r5_structuredefinition_idx_date_end ON r5_structuredefinition_idx (scope, "date_end" DESC NULLS LAST);
+CREATE INDEX IF NOT EXISTS idx_r5_structuredefinition_idx_date_start ON r5_structuredefinition_idx (scope, "date_start");
 CREATE INDEX IF NOT EXISTS idx_r5_structuredefinition_idx_derivation_code ON r5_structuredefinition_idx (scope, "derivation_code");
+CREATE INDEX IF NOT EXISTS idx_r5_structuredefinition_idx_description_prefix ON r5_structuredefinition_idx (scope, LOWER(LEFT("description", 512)) text_pattern_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_structuredefinition_idx_description_ct ON r5_structuredefinition_idx USING GIN (scope, LOWER("description") gin_trgm_ops);
 CREATE INDEX IF NOT EXISTS idx_r5_structuredefinition_idx_experimental_code ON r5_structuredefinition_idx (scope, "experimental_code");
 CREATE INDEX IF NOT EXISTS idx_r5_structuredefinition_idx_kind_code ON r5_structuredefinition_idx (scope, "kind_code");
+CREATE INDEX IF NOT EXISTS idx_r5_structuredefinition_idx_name_prefix ON r5_structuredefinition_idx (scope, LOWER(LEFT("name", 512)) text_pattern_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_structuredefinition_idx_name_ct ON r5_structuredefinition_idx USING GIN (scope, LOWER("name") gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_structuredefinition_idx_publisher_prefix ON r5_structuredefinition_idx (scope, LOWER(LEFT("publisher", 512)) text_pattern_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_structuredefinition_idx_publisher_ct ON r5_structuredefinition_idx USING GIN (scope, LOWER("publisher") gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_structuredefinition_idx_status_code ON r5_structuredefinition_idx (scope, "status_code");
+CREATE INDEX IF NOT EXISTS idx_r5_structuredefinition_idx_title_prefix ON r5_structuredefinition_idx (scope, LOWER(LEFT("title", 512)) text_pattern_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_structuredefinition_idx_title_ct ON r5_structuredefinition_idx USING GIN (scope, LOWER("title") gin_trgm_ops);
 CREATE INDEX IF NOT EXISTS idx_r5_structuredefinition_idx_type ON r5_structuredefinition_idx (scope, "type");
+CREATE INDEX IF NOT EXISTS idx_r5_structuredefinition_idx_url ON r5_structuredefinition_idx (scope, "url");
+CREATE INDEX IF NOT EXISTS idx_r5_structuredefinition_idx_version_code ON r5_structuredefinition_idx (scope, "version_code");
+CREATE TABLE IF NOT EXISTS r5_structuremap_idx (
+    res_key BIGINT PRIMARY KEY,
+    scope   BIGINT NOT NULL
+);
+ALTER TABLE r5_structuremap_idx ADD COLUMN IF NOT EXISTS "date_end" BIGINT;
+ALTER TABLE r5_structuremap_idx ADD COLUMN IF NOT EXISTS "date_start" BIGINT;
+ALTER TABLE r5_structuremap_idx ADD COLUMN IF NOT EXISTS "description" TEXT;
+ALTER TABLE r5_structuremap_idx ADD COLUMN IF NOT EXISTS "name" TEXT;
+ALTER TABLE r5_structuremap_idx ADD COLUMN IF NOT EXISTS "publisher" TEXT;
+ALTER TABLE r5_structuremap_idx ADD COLUMN IF NOT EXISTS "status_code" TEXT;
+ALTER TABLE r5_structuremap_idx ADD COLUMN IF NOT EXISTS "status_system" TEXT;
+ALTER TABLE r5_structuremap_idx ADD COLUMN IF NOT EXISTS "title" TEXT;
+ALTER TABLE r5_structuremap_idx ADD COLUMN IF NOT EXISTS "url" TEXT;
+ALTER TABLE r5_structuremap_idx ADD COLUMN IF NOT EXISTS "version_code" TEXT;
+ALTER TABLE r5_structuremap_idx ADD COLUMN IF NOT EXISTS "version_system" TEXT;
+CREATE INDEX IF NOT EXISTS idx_r5_structuremap_idx_date_end ON r5_structuremap_idx (scope, "date_end" DESC NULLS LAST);
+CREATE INDEX IF NOT EXISTS idx_r5_structuremap_idx_date_start ON r5_structuremap_idx (scope, "date_start");
+CREATE INDEX IF NOT EXISTS idx_r5_structuremap_idx_description_prefix ON r5_structuremap_idx (scope, LOWER(LEFT("description", 512)) text_pattern_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_structuremap_idx_description_ct ON r5_structuremap_idx USING GIN (scope, LOWER("description") gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_structuremap_idx_name_prefix ON r5_structuremap_idx (scope, LOWER(LEFT("name", 512)) text_pattern_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_structuremap_idx_name_ct ON r5_structuremap_idx USING GIN (scope, LOWER("name") gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_structuremap_idx_publisher_prefix ON r5_structuremap_idx (scope, LOWER(LEFT("publisher", 512)) text_pattern_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_structuremap_idx_publisher_ct ON r5_structuremap_idx USING GIN (scope, LOWER("publisher") gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_structuremap_idx_status_code ON r5_structuremap_idx (scope, "status_code");
+CREATE INDEX IF NOT EXISTS idx_r5_structuremap_idx_title_prefix ON r5_structuremap_idx (scope, LOWER(LEFT("title", 512)) text_pattern_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_structuremap_idx_title_ct ON r5_structuremap_idx USING GIN (scope, LOWER("title") gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_structuremap_idx_url ON r5_structuremap_idx (scope, "url");
+CREATE INDEX IF NOT EXISTS idx_r5_structuremap_idx_version_code ON r5_structuremap_idx (scope, "version_code");
 CREATE TABLE IF NOT EXISTS r5_subscription_idx (
     res_key BIGINT PRIMARY KEY,
     scope   BIGINT NOT NULL
 );
+ALTER TABLE r5_subscription_idx ADD COLUMN IF NOT EXISTS "content_level_code" TEXT;
+ALTER TABLE r5_subscription_idx ADD COLUMN IF NOT EXISTS "content_level_system" TEXT;
+ALTER TABLE r5_subscription_idx ADD COLUMN IF NOT EXISTS "name" TEXT;
+ALTER TABLE r5_subscription_idx ADD COLUMN IF NOT EXISTS "owner_id" TEXT;
+ALTER TABLE r5_subscription_idx ADD COLUMN IF NOT EXISTS "owner_type" TEXT;
+ALTER TABLE r5_subscription_idx ADD COLUMN IF NOT EXISTS "owner_uri" TEXT;
 ALTER TABLE r5_subscription_idx ADD COLUMN IF NOT EXISTS "payload_code" TEXT;
 ALTER TABLE r5_subscription_idx ADD COLUMN IF NOT EXISTS "payload_system" TEXT;
 ALTER TABLE r5_subscription_idx ADD COLUMN IF NOT EXISTS "status_code" TEXT;
 ALTER TABLE r5_subscription_idx ADD COLUMN IF NOT EXISTS "status_system" TEXT;
+ALTER TABLE r5_subscription_idx ADD COLUMN IF NOT EXISTS "topic" TEXT;
 ALTER TABLE r5_subscription_idx ADD COLUMN IF NOT EXISTS "type_code" TEXT;
 ALTER TABLE r5_subscription_idx ADD COLUMN IF NOT EXISTS "type_system" TEXT;
 ALTER TABLE r5_subscription_idx ADD COLUMN IF NOT EXISTS "url" TEXT;
+CREATE INDEX IF NOT EXISTS idx_r5_subscription_idx_content_level_code ON r5_subscription_idx (scope, "content_level_code");
+CREATE INDEX IF NOT EXISTS idx_r5_subscription_idx_name_prefix ON r5_subscription_idx (scope, LOWER(LEFT("name", 512)) text_pattern_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_subscription_idx_name_ct ON r5_subscription_idx USING GIN (scope, LOWER("name") gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_subscription_idx_owner_id ON r5_subscription_idx (scope, "owner_id");
 CREATE INDEX IF NOT EXISTS idx_r5_subscription_idx_payload_code ON r5_subscription_idx (scope, "payload_code");
 CREATE INDEX IF NOT EXISTS idx_r5_subscription_idx_status_code ON r5_subscription_idx (scope, "status_code");
+CREATE INDEX IF NOT EXISTS idx_r5_subscription_idx_topic ON r5_subscription_idx (scope, "topic");
 CREATE INDEX IF NOT EXISTS idx_r5_subscription_idx_type_code ON r5_subscription_idx (scope, "type_code");
 CREATE INDEX IF NOT EXISTS idx_r5_subscription_idx_url ON r5_subscription_idx (scope, "url");
+CREATE TABLE IF NOT EXISTS r5_subscriptiontopic_idx (
+    res_key BIGINT PRIMARY KEY,
+    scope   BIGINT NOT NULL
+);
+ALTER TABLE r5_subscriptiontopic_idx ADD COLUMN IF NOT EXISTS "date_end" BIGINT;
+ALTER TABLE r5_subscriptiontopic_idx ADD COLUMN IF NOT EXISTS "date_start" BIGINT;
+ALTER TABLE r5_subscriptiontopic_idx ADD COLUMN IF NOT EXISTS "effective_end" BIGINT;
+ALTER TABLE r5_subscriptiontopic_idx ADD COLUMN IF NOT EXISTS "effective_start" BIGINT;
+ALTER TABLE r5_subscriptiontopic_idx ADD COLUMN IF NOT EXISTS "status_code" TEXT;
+ALTER TABLE r5_subscriptiontopic_idx ADD COLUMN IF NOT EXISTS "status_system" TEXT;
+ALTER TABLE r5_subscriptiontopic_idx ADD COLUMN IF NOT EXISTS "title" TEXT;
+ALTER TABLE r5_subscriptiontopic_idx ADD COLUMN IF NOT EXISTS "url" TEXT;
+ALTER TABLE r5_subscriptiontopic_idx ADD COLUMN IF NOT EXISTS "version_code" TEXT;
+ALTER TABLE r5_subscriptiontopic_idx ADD COLUMN IF NOT EXISTS "version_system" TEXT;
+CREATE INDEX IF NOT EXISTS idx_r5_subscriptiontopic_idx_date_end ON r5_subscriptiontopic_idx (scope, "date_end" DESC NULLS LAST);
+CREATE INDEX IF NOT EXISTS idx_r5_subscriptiontopic_idx_date_start ON r5_subscriptiontopic_idx (scope, "date_start");
+CREATE INDEX IF NOT EXISTS idx_r5_subscriptiontopic_idx_effective_end ON r5_subscriptiontopic_idx (scope, "effective_end" DESC NULLS LAST);
+CREATE INDEX IF NOT EXISTS idx_r5_subscriptiontopic_idx_effective_start ON r5_subscriptiontopic_idx (scope, "effective_start");
+CREATE INDEX IF NOT EXISTS idx_r5_subscriptiontopic_idx_status_code ON r5_subscriptiontopic_idx (scope, "status_code");
+CREATE INDEX IF NOT EXISTS idx_r5_subscriptiontopic_idx_title_prefix ON r5_subscriptiontopic_idx (scope, LOWER(LEFT("title", 512)) text_pattern_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_subscriptiontopic_idx_title_ct ON r5_subscriptiontopic_idx USING GIN (scope, LOWER("title") gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_subscriptiontopic_idx_url ON r5_subscriptiontopic_idx (scope, "url");
+CREATE INDEX IF NOT EXISTS idx_r5_subscriptiontopic_idx_version_code ON r5_subscriptiontopic_idx (scope, "version_code");
 CREATE TABLE IF NOT EXISTS r5_substance_idx (
     res_key BIGINT PRIMARY KEY,
     scope   BIGINT NOT NULL
 );
+ALTER TABLE r5_substance_idx ADD COLUMN IF NOT EXISTS "code_reference_id" TEXT;
+ALTER TABLE r5_substance_idx ADD COLUMN IF NOT EXISTS "code_reference_type" TEXT;
+ALTER TABLE r5_substance_idx ADD COLUMN IF NOT EXISTS "code_reference_uri" TEXT;
+ALTER TABLE r5_substance_idx ADD COLUMN IF NOT EXISTS "expiry_end" BIGINT;
+ALTER TABLE r5_substance_idx ADD COLUMN IF NOT EXISTS "expiry_start" BIGINT;
+ALTER TABLE r5_substance_idx ADD COLUMN IF NOT EXISTS "quantity_code" TEXT;
+ALTER TABLE r5_substance_idx ADD COLUMN IF NOT EXISTS "quantity_end" DOUBLE PRECISION;
+ALTER TABLE r5_substance_idx ADD COLUMN IF NOT EXISTS "quantity_start" DOUBLE PRECISION;
+ALTER TABLE r5_substance_idx ADD COLUMN IF NOT EXISTS "quantity_system" TEXT;
 ALTER TABLE r5_substance_idx ADD COLUMN IF NOT EXISTS "status_code" TEXT;
 ALTER TABLE r5_substance_idx ADD COLUMN IF NOT EXISTS "status_system" TEXT;
+CREATE INDEX IF NOT EXISTS idx_r5_substance_idx_code_reference_id ON r5_substance_idx (scope, "code_reference_id");
+CREATE INDEX IF NOT EXISTS idx_r5_substance_idx_expiry_end ON r5_substance_idx (scope, "expiry_end" DESC NULLS LAST);
+CREATE INDEX IF NOT EXISTS idx_r5_substance_idx_expiry_start ON r5_substance_idx (scope, "expiry_start");
+CREATE INDEX IF NOT EXISTS idx_r5_substance_idx_quantity_end ON r5_substance_idx (scope, "quantity_end");
+CREATE INDEX IF NOT EXISTS idx_r5_substance_idx_quantity_start ON r5_substance_idx (scope, "quantity_start");
 CREATE INDEX IF NOT EXISTS idx_r5_substance_idx_status_code ON r5_substance_idx (scope, "status_code");
 CREATE TABLE IF NOT EXISTS r5_supplydelivery_idx (
     res_key BIGINT PRIMARY KEY,
@@ -2032,6 +3539,9 @@ CREATE TABLE IF NOT EXISTS r5_supplyrequest_idx (
 );
 ALTER TABLE r5_supplyrequest_idx ADD COLUMN IF NOT EXISTS "date_end" BIGINT;
 ALTER TABLE r5_supplyrequest_idx ADD COLUMN IF NOT EXISTS "date_start" BIGINT;
+ALTER TABLE r5_supplyrequest_idx ADD COLUMN IF NOT EXISTS "patient_id" TEXT;
+ALTER TABLE r5_supplyrequest_idx ADD COLUMN IF NOT EXISTS "patient_type" TEXT;
+ALTER TABLE r5_supplyrequest_idx ADD COLUMN IF NOT EXISTS "patient_uri" TEXT;
 ALTER TABLE r5_supplyrequest_idx ADD COLUMN IF NOT EXISTS "requester_id" TEXT;
 ALTER TABLE r5_supplyrequest_idx ADD COLUMN IF NOT EXISTS "requester_type" TEXT;
 ALTER TABLE r5_supplyrequest_idx ADD COLUMN IF NOT EXISTS "requester_uri" TEXT;
@@ -2042,6 +3552,7 @@ ALTER TABLE r5_supplyrequest_idx ADD COLUMN IF NOT EXISTS "subject_type" TEXT;
 ALTER TABLE r5_supplyrequest_idx ADD COLUMN IF NOT EXISTS "subject_uri" TEXT;
 CREATE INDEX IF NOT EXISTS idx_r5_supplyrequest_idx_date_end ON r5_supplyrequest_idx (scope, "date_end" DESC NULLS LAST);
 CREATE INDEX IF NOT EXISTS idx_r5_supplyrequest_idx_date_start ON r5_supplyrequest_idx (scope, "date_start");
+CREATE INDEX IF NOT EXISTS idx_r5_supplyrequest_idx_patient_id ON r5_supplyrequest_idx (scope, "patient_id");
 CREATE INDEX IF NOT EXISTS idx_r5_supplyrequest_idx_requester_id ON r5_supplyrequest_idx (scope, "requester_id");
 CREATE INDEX IF NOT EXISTS idx_r5_supplyrequest_idx_status_code ON r5_supplyrequest_idx (scope, "status_code");
 CREATE INDEX IF NOT EXISTS idx_r5_supplyrequest_idx_subject_id ON r5_supplyrequest_idx (scope, "subject_id");
@@ -2051,6 +3562,9 @@ CREATE TABLE IF NOT EXISTS r5_task_idx (
 );
 ALTER TABLE r5_task_idx ADD COLUMN IF NOT EXISTS "authored_on_end" BIGINT;
 ALTER TABLE r5_task_idx ADD COLUMN IF NOT EXISTS "authored_on_start" BIGINT;
+ALTER TABLE r5_task_idx ADD COLUMN IF NOT EXISTS "encounter_id" TEXT;
+ALTER TABLE r5_task_idx ADD COLUMN IF NOT EXISTS "encounter_type" TEXT;
+ALTER TABLE r5_task_idx ADD COLUMN IF NOT EXISTS "encounter_uri" TEXT;
 ALTER TABLE r5_task_idx ADD COLUMN IF NOT EXISTS "focus_id" TEXT;
 ALTER TABLE r5_task_idx ADD COLUMN IF NOT EXISTS "focus_type" TEXT;
 ALTER TABLE r5_task_idx ADD COLUMN IF NOT EXISTS "focus_uri" TEXT;
@@ -2063,6 +3577,9 @@ ALTER TABLE r5_task_idx ADD COLUMN IF NOT EXISTS "modified_start" BIGINT;
 ALTER TABLE r5_task_idx ADD COLUMN IF NOT EXISTS "owner_id" TEXT;
 ALTER TABLE r5_task_idx ADD COLUMN IF NOT EXISTS "owner_type" TEXT;
 ALTER TABLE r5_task_idx ADD COLUMN IF NOT EXISTS "owner_uri" TEXT;
+ALTER TABLE r5_task_idx ADD COLUMN IF NOT EXISTS "patient_id" TEXT;
+ALTER TABLE r5_task_idx ADD COLUMN IF NOT EXISTS "patient_type" TEXT;
+ALTER TABLE r5_task_idx ADD COLUMN IF NOT EXISTS "patient_uri" TEXT;
 ALTER TABLE r5_task_idx ADD COLUMN IF NOT EXISTS "period_end" BIGINT;
 ALTER TABLE r5_task_idx ADD COLUMN IF NOT EXISTS "period_start" BIGINT;
 ALTER TABLE r5_task_idx ADD COLUMN IF NOT EXISTS "priority_code" TEXT;
@@ -2077,18 +3594,57 @@ ALTER TABLE r5_task_idx ADD COLUMN IF NOT EXISTS "subject_type" TEXT;
 ALTER TABLE r5_task_idx ADD COLUMN IF NOT EXISTS "subject_uri" TEXT;
 CREATE INDEX IF NOT EXISTS idx_r5_task_idx_authored_on_end ON r5_task_idx (scope, "authored_on_end" DESC NULLS LAST);
 CREATE INDEX IF NOT EXISTS idx_r5_task_idx_authored_on_start ON r5_task_idx (scope, "authored_on_start");
+CREATE INDEX IF NOT EXISTS idx_r5_task_idx_encounter_id ON r5_task_idx (scope, "encounter_id");
 CREATE INDEX IF NOT EXISTS idx_r5_task_idx_focus_id ON r5_task_idx (scope, "focus_id");
 CREATE INDEX IF NOT EXISTS idx_r5_task_idx_group_identifier_code ON r5_task_idx (scope, "group_identifier_code");
 CREATE INDEX IF NOT EXISTS idx_r5_task_idx_intent_code ON r5_task_idx (scope, "intent_code");
 CREATE INDEX IF NOT EXISTS idx_r5_task_idx_modified_end ON r5_task_idx (scope, "modified_end" DESC NULLS LAST);
 CREATE INDEX IF NOT EXISTS idx_r5_task_idx_modified_start ON r5_task_idx (scope, "modified_start");
 CREATE INDEX IF NOT EXISTS idx_r5_task_idx_owner_id ON r5_task_idx (scope, "owner_id");
+CREATE INDEX IF NOT EXISTS idx_r5_task_idx_patient_id ON r5_task_idx (scope, "patient_id");
 CREATE INDEX IF NOT EXISTS idx_r5_task_idx_period_end ON r5_task_idx (scope, "period_end" DESC NULLS LAST);
 CREATE INDEX IF NOT EXISTS idx_r5_task_idx_period_start ON r5_task_idx (scope, "period_start");
 CREATE INDEX IF NOT EXISTS idx_r5_task_idx_priority_code ON r5_task_idx (scope, "priority_code");
 CREATE INDEX IF NOT EXISTS idx_r5_task_idx_requester_id ON r5_task_idx (scope, "requester_id");
 CREATE INDEX IF NOT EXISTS idx_r5_task_idx_status_code ON r5_task_idx (scope, "status_code");
 CREATE INDEX IF NOT EXISTS idx_r5_task_idx_subject_id ON r5_task_idx (scope, "subject_id");
+CREATE TABLE IF NOT EXISTS r5_terminologycapabilities_idx (
+    res_key BIGINT PRIMARY KEY,
+    scope   BIGINT NOT NULL
+);
+ALTER TABLE r5_terminologycapabilities_idx ADD COLUMN IF NOT EXISTS "date_end" BIGINT;
+ALTER TABLE r5_terminologycapabilities_idx ADD COLUMN IF NOT EXISTS "date_start" BIGINT;
+ALTER TABLE r5_terminologycapabilities_idx ADD COLUMN IF NOT EXISTS "description" TEXT;
+ALTER TABLE r5_terminologycapabilities_idx ADD COLUMN IF NOT EXISTS "name" TEXT;
+ALTER TABLE r5_terminologycapabilities_idx ADD COLUMN IF NOT EXISTS "publisher" TEXT;
+ALTER TABLE r5_terminologycapabilities_idx ADD COLUMN IF NOT EXISTS "status_code" TEXT;
+ALTER TABLE r5_terminologycapabilities_idx ADD COLUMN IF NOT EXISTS "status_system" TEXT;
+ALTER TABLE r5_terminologycapabilities_idx ADD COLUMN IF NOT EXISTS "title" TEXT;
+ALTER TABLE r5_terminologycapabilities_idx ADD COLUMN IF NOT EXISTS "url" TEXT;
+ALTER TABLE r5_terminologycapabilities_idx ADD COLUMN IF NOT EXISTS "version_code" TEXT;
+ALTER TABLE r5_terminologycapabilities_idx ADD COLUMN IF NOT EXISTS "version_system" TEXT;
+CREATE INDEX IF NOT EXISTS idx_r5_terminologycapabilities_idx_date_end ON r5_terminologycapabilities_idx (scope, "date_end" DESC NULLS LAST);
+CREATE INDEX IF NOT EXISTS idx_r5_terminologycapabilities_idx_date_start ON r5_terminologycapabilities_idx (scope, "date_start");
+CREATE INDEX IF NOT EXISTS idx_r5_terminologycapabilities_idx_description_prefix ON r5_terminologycapabilities_idx (scope, LOWER(LEFT("description", 512)) text_pattern_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_terminologycapabilities_idx_description_ct ON r5_terminologycapabilities_idx USING GIN (scope, LOWER("description") gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_terminologycapabilities_idx_name_prefix ON r5_terminologycapabilities_idx (scope, LOWER(LEFT("name", 512)) text_pattern_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_terminologycapabilities_idx_name_ct ON r5_terminologycapabilities_idx USING GIN (scope, LOWER("name") gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_terminologycapabilities_idx_publisher_prefix ON r5_terminologycapabilities_idx (scope, LOWER(LEFT("publisher", 512)) text_pattern_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_terminologycapabilities_idx_publisher_ct ON r5_terminologycapabilities_idx USING GIN (scope, LOWER("publisher") gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_terminologycapabilities_idx_status_code ON r5_terminologycapabilities_idx (scope, "status_code");
+CREATE INDEX IF NOT EXISTS idx_r5_terminologycapabilities_idx_title_prefix ON r5_terminologycapabilities_idx (scope, LOWER(LEFT("title", 512)) text_pattern_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_terminologycapabilities_idx_title_ct ON r5_terminologycapabilities_idx USING GIN (scope, LOWER("title") gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_terminologycapabilities_idx_url ON r5_terminologycapabilities_idx (scope, "url");
+CREATE INDEX IF NOT EXISTS idx_r5_terminologycapabilities_idx_version_code ON r5_terminologycapabilities_idx (scope, "version_code");
+CREATE TABLE IF NOT EXISTS r5_testplan_idx (
+    res_key BIGINT PRIMARY KEY,
+    scope   BIGINT NOT NULL
+);
+ALTER TABLE r5_testplan_idx ADD COLUMN IF NOT EXISTS "status_code" TEXT;
+ALTER TABLE r5_testplan_idx ADD COLUMN IF NOT EXISTS "status_system" TEXT;
+ALTER TABLE r5_testplan_idx ADD COLUMN IF NOT EXISTS "url" TEXT;
+CREATE INDEX IF NOT EXISTS idx_r5_testplan_idx_status_code ON r5_testplan_idx (scope, "status_code");
+CREATE INDEX IF NOT EXISTS idx_r5_testplan_idx_url ON r5_testplan_idx (scope, "url");
 CREATE TABLE IF NOT EXISTS r5_testreport_idx (
     res_key BIGINT PRIMARY KEY,
     scope   BIGINT NOT NULL
@@ -2099,6 +3655,8 @@ ALTER TABLE r5_testreport_idx ADD COLUMN IF NOT EXISTS "issued_end" BIGINT;
 ALTER TABLE r5_testreport_idx ADD COLUMN IF NOT EXISTS "issued_start" BIGINT;
 ALTER TABLE r5_testreport_idx ADD COLUMN IF NOT EXISTS "result_code" TEXT;
 ALTER TABLE r5_testreport_idx ADD COLUMN IF NOT EXISTS "result_system" TEXT;
+ALTER TABLE r5_testreport_idx ADD COLUMN IF NOT EXISTS "status_code" TEXT;
+ALTER TABLE r5_testreport_idx ADD COLUMN IF NOT EXISTS "status_system" TEXT;
 ALTER TABLE r5_testreport_idx ADD COLUMN IF NOT EXISTS "tester" TEXT;
 ALTER TABLE r5_testreport_idx ADD COLUMN IF NOT EXISTS "testscript_id" TEXT;
 ALTER TABLE r5_testreport_idx ADD COLUMN IF NOT EXISTS "testscript_type" TEXT;
@@ -2107,9 +3665,45 @@ CREATE INDEX IF NOT EXISTS idx_r5_testreport_idx_identifier_code ON r5_testrepor
 CREATE INDEX IF NOT EXISTS idx_r5_testreport_idx_issued_end ON r5_testreport_idx (scope, "issued_end" DESC NULLS LAST);
 CREATE INDEX IF NOT EXISTS idx_r5_testreport_idx_issued_start ON r5_testreport_idx (scope, "issued_start");
 CREATE INDEX IF NOT EXISTS idx_r5_testreport_idx_result_code ON r5_testreport_idx (scope, "result_code");
+CREATE INDEX IF NOT EXISTS idx_r5_testreport_idx_status_code ON r5_testreport_idx (scope, "status_code");
 CREATE INDEX IF NOT EXISTS idx_r5_testreport_idx_tester_prefix ON r5_testreport_idx (scope, LOWER(LEFT("tester", 512)) text_pattern_ops);
 CREATE INDEX IF NOT EXISTS idx_r5_testreport_idx_tester_ct ON r5_testreport_idx USING GIN (scope, LOWER("tester") gin_trgm_ops);
 CREATE INDEX IF NOT EXISTS idx_r5_testreport_idx_testscript_id ON r5_testreport_idx (scope, "testscript_id");
+CREATE TABLE IF NOT EXISTS r5_testscript_idx (
+    res_key BIGINT PRIMARY KEY,
+    scope   BIGINT NOT NULL
+);
+ALTER TABLE r5_testscript_idx ADD COLUMN IF NOT EXISTS "date_end" BIGINT;
+ALTER TABLE r5_testscript_idx ADD COLUMN IF NOT EXISTS "date_start" BIGINT;
+ALTER TABLE r5_testscript_idx ADD COLUMN IF NOT EXISTS "description" TEXT;
+ALTER TABLE r5_testscript_idx ADD COLUMN IF NOT EXISTS "name" TEXT;
+ALTER TABLE r5_testscript_idx ADD COLUMN IF NOT EXISTS "publisher" TEXT;
+ALTER TABLE r5_testscript_idx ADD COLUMN IF NOT EXISTS "status_code" TEXT;
+ALTER TABLE r5_testscript_idx ADD COLUMN IF NOT EXISTS "status_system" TEXT;
+ALTER TABLE r5_testscript_idx ADD COLUMN IF NOT EXISTS "title" TEXT;
+ALTER TABLE r5_testscript_idx ADD COLUMN IF NOT EXISTS "url" TEXT;
+ALTER TABLE r5_testscript_idx ADD COLUMN IF NOT EXISTS "version_code" TEXT;
+ALTER TABLE r5_testscript_idx ADD COLUMN IF NOT EXISTS "version_system" TEXT;
+CREATE INDEX IF NOT EXISTS idx_r5_testscript_idx_date_end ON r5_testscript_idx (scope, "date_end" DESC NULLS LAST);
+CREATE INDEX IF NOT EXISTS idx_r5_testscript_idx_date_start ON r5_testscript_idx (scope, "date_start");
+CREATE INDEX IF NOT EXISTS idx_r5_testscript_idx_description_prefix ON r5_testscript_idx (scope, LOWER(LEFT("description", 512)) text_pattern_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_testscript_idx_description_ct ON r5_testscript_idx USING GIN (scope, LOWER("description") gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_testscript_idx_name_prefix ON r5_testscript_idx (scope, LOWER(LEFT("name", 512)) text_pattern_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_testscript_idx_name_ct ON r5_testscript_idx USING GIN (scope, LOWER("name") gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_testscript_idx_publisher_prefix ON r5_testscript_idx (scope, LOWER(LEFT("publisher", 512)) text_pattern_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_testscript_idx_publisher_ct ON r5_testscript_idx USING GIN (scope, LOWER("publisher") gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_testscript_idx_status_code ON r5_testscript_idx (scope, "status_code");
+CREATE INDEX IF NOT EXISTS idx_r5_testscript_idx_title_prefix ON r5_testscript_idx (scope, LOWER(LEFT("title", 512)) text_pattern_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_testscript_idx_title_ct ON r5_testscript_idx USING GIN (scope, LOWER("title") gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_testscript_idx_url ON r5_testscript_idx (scope, "url");
+CREATE INDEX IF NOT EXISTS idx_r5_testscript_idx_version_code ON r5_testscript_idx (scope, "version_code");
+CREATE TABLE IF NOT EXISTS r5_transport_idx (
+    res_key BIGINT PRIMARY KEY,
+    scope   BIGINT NOT NULL
+);
+ALTER TABLE r5_transport_idx ADD COLUMN IF NOT EXISTS "status_code" TEXT;
+ALTER TABLE r5_transport_idx ADD COLUMN IF NOT EXISTS "status_system" TEXT;
+CREATE INDEX IF NOT EXISTS idx_r5_transport_idx_status_code ON r5_transport_idx (scope, "status_code");
 CREATE TABLE IF NOT EXISTS r5_user_idx (
     res_key BIGINT PRIMARY KEY,
     scope   BIGINT NOT NULL
@@ -2131,8 +3725,55 @@ CREATE TABLE IF NOT EXISTS r5_valueset_idx (
     res_key BIGINT PRIMARY KEY,
     scope   BIGINT NOT NULL
 );
+ALTER TABLE r5_valueset_idx ADD COLUMN IF NOT EXISTS "date_end" BIGINT;
+ALTER TABLE r5_valueset_idx ADD COLUMN IF NOT EXISTS "date_start" BIGINT;
+ALTER TABLE r5_valueset_idx ADD COLUMN IF NOT EXISTS "description" TEXT;
+ALTER TABLE r5_valueset_idx ADD COLUMN IF NOT EXISTS "effective_end" BIGINT;
+ALTER TABLE r5_valueset_idx ADD COLUMN IF NOT EXISTS "effective_start" BIGINT;
 ALTER TABLE r5_valueset_idx ADD COLUMN IF NOT EXISTS "expansion" TEXT;
+ALTER TABLE r5_valueset_idx ADD COLUMN IF NOT EXISTS "name" TEXT;
+ALTER TABLE r5_valueset_idx ADD COLUMN IF NOT EXISTS "publisher" TEXT;
+ALTER TABLE r5_valueset_idx ADD COLUMN IF NOT EXISTS "status_code" TEXT;
+ALTER TABLE r5_valueset_idx ADD COLUMN IF NOT EXISTS "status_system" TEXT;
+ALTER TABLE r5_valueset_idx ADD COLUMN IF NOT EXISTS "title" TEXT;
+ALTER TABLE r5_valueset_idx ADD COLUMN IF NOT EXISTS "url" TEXT;
+ALTER TABLE r5_valueset_idx ADD COLUMN IF NOT EXISTS "version_code" TEXT;
+ALTER TABLE r5_valueset_idx ADD COLUMN IF NOT EXISTS "version_system" TEXT;
+CREATE INDEX IF NOT EXISTS idx_r5_valueset_idx_date_end ON r5_valueset_idx (scope, "date_end" DESC NULLS LAST);
+CREATE INDEX IF NOT EXISTS idx_r5_valueset_idx_date_start ON r5_valueset_idx (scope, "date_start");
+CREATE INDEX IF NOT EXISTS idx_r5_valueset_idx_description_prefix ON r5_valueset_idx (scope, LOWER(LEFT("description", 512)) text_pattern_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_valueset_idx_description_ct ON r5_valueset_idx USING GIN (scope, LOWER("description") gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_valueset_idx_effective_end ON r5_valueset_idx (scope, "effective_end" DESC NULLS LAST);
+CREATE INDEX IF NOT EXISTS idx_r5_valueset_idx_effective_start ON r5_valueset_idx (scope, "effective_start");
 CREATE INDEX IF NOT EXISTS idx_r5_valueset_idx_expansion ON r5_valueset_idx (scope, "expansion");
+CREATE INDEX IF NOT EXISTS idx_r5_valueset_idx_name_prefix ON r5_valueset_idx (scope, LOWER(LEFT("name", 512)) text_pattern_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_valueset_idx_name_ct ON r5_valueset_idx USING GIN (scope, LOWER("name") gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_valueset_idx_publisher_prefix ON r5_valueset_idx (scope, LOWER(LEFT("publisher", 512)) text_pattern_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_valueset_idx_publisher_ct ON r5_valueset_idx USING GIN (scope, LOWER("publisher") gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_valueset_idx_status_code ON r5_valueset_idx (scope, "status_code");
+CREATE INDEX IF NOT EXISTS idx_r5_valueset_idx_title_prefix ON r5_valueset_idx (scope, LOWER(LEFT("title", 512)) text_pattern_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_valueset_idx_title_ct ON r5_valueset_idx USING GIN (scope, LOWER("title") gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_r5_valueset_idx_url ON r5_valueset_idx (scope, "url");
+CREATE INDEX IF NOT EXISTS idx_r5_valueset_idx_version_code ON r5_valueset_idx (scope, "version_code");
+CREATE TABLE IF NOT EXISTS r5_verificationresult_idx (
+    res_key BIGINT PRIMARY KEY,
+    scope   BIGINT NOT NULL
+);
+ALTER TABLE r5_verificationresult_idx ADD COLUMN IF NOT EXISTS "attestation_onbehalfof_id" TEXT;
+ALTER TABLE r5_verificationresult_idx ADD COLUMN IF NOT EXISTS "attestation_onbehalfof_type" TEXT;
+ALTER TABLE r5_verificationresult_idx ADD COLUMN IF NOT EXISTS "attestation_onbehalfof_uri" TEXT;
+ALTER TABLE r5_verificationresult_idx ADD COLUMN IF NOT EXISTS "attestation_who_id" TEXT;
+ALTER TABLE r5_verificationresult_idx ADD COLUMN IF NOT EXISTS "attestation_who_type" TEXT;
+ALTER TABLE r5_verificationresult_idx ADD COLUMN IF NOT EXISTS "attestation_who_uri" TEXT;
+ALTER TABLE r5_verificationresult_idx ADD COLUMN IF NOT EXISTS "status_code" TEXT;
+ALTER TABLE r5_verificationresult_idx ADD COLUMN IF NOT EXISTS "status_date_end" BIGINT;
+ALTER TABLE r5_verificationresult_idx ADD COLUMN IF NOT EXISTS "status_date_start" BIGINT;
+ALTER TABLE r5_verificationresult_idx ADD COLUMN IF NOT EXISTS "status_system" TEXT;
+CREATE INDEX IF NOT EXISTS idx_r5_verificationresult_idx_attestation_onbehalfof_id ON r5_verificationresult_idx (scope, "attestation_onbehalfof_id");
+CREATE INDEX IF NOT EXISTS idx_r5_verificationresult_idx_attestation_who_id ON r5_verificationresult_idx (scope, "attestation_who_id");
+CREATE INDEX IF NOT EXISTS idx_r5_verificationresult_idx_status_code ON r5_verificationresult_idx (scope, "status_code");
+CREATE INDEX IF NOT EXISTS idx_r5_verificationresult_idx_status_date_end ON r5_verificationresult_idx (scope, "status_date_end" DESC NULLS LAST);
+CREATE INDEX IF NOT EXISTS idx_r5_verificationresult_idx_status_date_start ON r5_verificationresult_idx (scope, "status_date_start");
 CREATE TABLE IF NOT EXISTS r5_visionprescription_idx (
     res_key BIGINT PRIMARY KEY,
     scope   BIGINT NOT NULL

@@ -512,18 +512,27 @@ fn build_table_schema(
 /// the anchor's columns for the resource-level ones.
 #[must_use]
 pub fn generate_schemas(release: FHIRRelease, parameters: &[ResolvedParameter]) -> SchemaRegistry {
-    // (base, code, columns) for every base where the parameter is singular.
-    // Checked per base: a parameter can repeat on one type but not another.
-    let placements = parameters
+    // In URL order, not the caller's (a map's): the first parameter to claim a
+    // code or a column keeps it, so the tables must not depend on that order.
+    let mut singular: Vec<_> = parameters
         .iter()
         .filter_map(|parameter| Some((parameter, singular_columns(parameter)?)))
+        .collect();
+    singular.sort_by_key(|(_, (_, url, _))| *url);
+
+    // (base, code, columns) for every base where the parameter is singular.
+    // Checked per base: a parameter can repeat on one type but not another.
+    let placements = singular
+        .into_iter()
         .flat_map(|(parameter, (code, url, columns))| {
             parameter
                 .search_parameter
                 .base
                 .iter()
                 .copied()
-                .filter(move |base| search_parameter_cardinality::is_single_valued(url, base))
+                .filter(move |base| {
+                    search_parameter_cardinality::is_single_valued(release, url, base)
+                })
                 // `_id` is the anchor's own key, added below.
                 .filter(move |base| !(code == RESOURCE_ID_CODE && UNIVERSAL_BASES.contains(base)))
                 .map(move |base| (base, code, columns.clone()))
@@ -599,6 +608,32 @@ mod tests {
 
     fn column<'a>(schema: &'a ResourceTypeSchema, name: &str) -> Option<&'a ColumnDef> {
         schema.columns.iter().find(|c| c.name == name)
+    }
+
+    // R5's ConceptMap has `target-scope`, a reference (`target_scope_type`,
+    // `_id`, `_uri`), and `target-scope-uri`, a uri (`target_scope_uri`): only
+    // one gets columns, and it must be the same one in every process.
+    #[cfg(feature = "r5")]
+    #[test]
+    fn a_column_clash_is_settled_whatever_the_parameters_order() {
+        let mut parameters = crate::memory::system_parameters(FHIRRelease::R5).all_parameters();
+        let columns = |parameters: &[ResolvedParameter]| {
+            let registry = generate_schemas(FHIRRelease::R5, parameters);
+            let mut codes: Vec<String> = schema(&registry, "ConceptMap")
+                .parameters
+                .keys()
+                .cloned()
+                .collect();
+            codes.sort();
+            codes
+        };
+
+        let forward = columns(&parameters);
+        parameters.reverse();
+
+        assert_eq!(forward, columns(&parameters));
+        assert!(forward.contains(&"target-scope".to_string()));
+        assert!(!forward.contains(&"target-scope-uri".to_string()));
     }
 
     #[test]
