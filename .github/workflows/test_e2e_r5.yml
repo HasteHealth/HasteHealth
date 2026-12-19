@@ -1,21 +1,15 @@
 name: <Test> R5 TestScripts
 
-# The suites that need an R5 project. A tenant's `system` project is R4, so
-# the job creates an R5 project in it first.
+# Runs backend/testscripts/core/r5 (CRUD + a search test for every search
+# parameter of every R5 resource type but the composite ones, which are not
+# supported yet) on an R5 project, against both search backends, and
+# backend/testscripts/core/r5-postgres-only against Postgres. A tenant's
+# `system` project is R4, so the job creates an R5 project in it first.
 #
-#   testscripts/core/r5           CRUD + a search test for every search
-#                                 parameter of every R5 resource type but
-#                                 the composite ones (not supported yet)
-#   testscripts/cross-release/r4  an R4 project (`system`) refuses R5's
-#                                 resource types and elements
-#   testscripts/cross-release/r5  the R5 project refuses R4's
-#
-# The TestScripts under a suite's known-failures/ hold what the server gets
-# wrong today (the suite's README.md explains each cause). They run with
+# The TestScripts under known-failures/ hold what the server gets wrong today
+# (the suite's README.md explains each cause). They run with
 # `--allow-failure`: their TestReports stay `fail`, marked as expected, and
 # they don't fail the job.
-#
-# Postgres only: the suites have not been run against Elasticsearch yet.
 #
 # Called by test_e2e.yml, which builds the binary this downloads with the `r5`
 # feature (`build-r5`).
@@ -29,6 +23,10 @@ jobs:
   r5:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        search-backend: [elasticsearch, postgres]
     env:
       HASTE_CERTIFICATION_DIR: certifications
       HASTE_ADMIN_APP_REDIRECT_URI: http://*.localhost:3001
@@ -37,12 +35,25 @@ jobs:
       HASTE_FHIR.versions: "[r4, r5]"
       HASTE_REPO.backend: postgres
       HASTE_REPO.database_url: postgresql://postgres:postgres@localhost:5432/haste_health
-      HASTE_SEARCH.backend: postgres
-      HASTE_SEARCH.database_url: postgresql://postgres:postgres@localhost:5432/haste_health_search
-      HASTE_SEARCH.max_connections: 20
       RUST_LOG: none
 
     services:
+      elasticsearch:
+        image: docker.elastic.co/elasticsearch/elasticsearch:9.2.4
+        ports:
+          - 9200:9200
+        env:
+          ELASTIC_PASSWORD: elastic
+          discovery.type: single-node
+          xpack.security.enabled: true
+          xpack.security.http.ssl.enabled: false
+          xpack.license.self_generated.type: trial
+          xpack.ml.use_auto_machine_memory_percent: true
+          ES_JAVA_OPTS: -Xms128m -Xmx2g
+          cluster.routing.allocation.disk.watermark.low: 1gb
+          cluster.routing.allocation.disk.watermark.high: 1gb
+          cluster.routing.allocation.disk.watermark.flood_stage: 1gb
+
       postgres:
         # Google's mirror of Docker Hub, which rate-limits anonymous pulls from runners.
         image: mirror.gcr.io/library/postgres:18.1
@@ -72,13 +83,41 @@ jobs:
 
       # The postgres search backend indexes into its own database, apart from
       # the repo's.
-      - name: Create search database
+      - name: Create search database (Postgres backend)
+        if: matrix.search-backend == 'postgres'
         run: PGPASSWORD=postgres psql -h localhost -U postgres -c "CREATE DATABASE haste_health_search;"
+
+      - name: Configure search backend (Elasticsearch)
+        if: matrix.search-backend == 'elasticsearch'
+        run: |
+          echo "HASTE_SEARCH.backend=elasticsearch" >> "$GITHUB_ENV"
+          echo "HASTE_SEARCH.url=http://localhost:9200" >> "$GITHUB_ENV"
+          echo "HASTE_SEARCH.username=elastic" >> "$GITHUB_ENV"
+          echo "HASTE_SEARCH.password=elastic" >> "$GITHUB_ENV"
+
+      - name: Configure search backend (Postgres)
+        if: matrix.search-backend == 'postgres'
+        run: |
+          echo "HASTE_SEARCH.backend=postgres" >> "$GITHUB_ENV"
+          echo "HASTE_SEARCH.database_url=postgresql://postgres:postgres@localhost:5432/haste_health_search" >> "$GITHUB_ENV"
+          echo "HASTE_SEARCH.max_connections=20" >> "$GITHUB_ENV"
+
+      - name: Wait for Elasticsearch
+        if: matrix.search-backend == 'elasticsearch'
+        run: |
+          for i in {1..60}; do
+            curl --silent --fail -u elastic:elastic http://localhost:9200 > /dev/null && exit 0
+            sleep 2
+          done
+          echo "Elasticsearch did not become ready" >&2
+          exit 1
 
       - name: Run migrations
         run: ./target/debug/haste-health admin migrate search && ./target/debug/haste-health admin migrate repo
         working-directory: ./backend
 
+      # One worker per repo database: the indexing position is per tenant, not
+      # per backend, so a second worker would take half the resources.
       - name: Start server and worker
         run: |
           ./target/debug/haste-health server start > server.log 2>&1 &
@@ -131,26 +170,19 @@ jobs:
       # `--index-wait-ms` (in the script) is a ceiling, not a delay: each search
       # waits only until the latest write is indexed.
       - name: Run R5 core TestScripts
-        run: bash ../.github/scripts/run_testscripts.sh testscripts/core/r5 r5-postgres.json
+        id: core
+        run: bash ../.github/scripts/run_testscripts.sh testscripts/core/r5 r5-${{ matrix.search-backend }}.json
         working-directory: ./backend
         env:
           RUST_LOG: info
 
-      # A TestScript is read as the release of the profile's project, so each
-      # set runs under its own profile. `!cancelled()`: a failure above does
-      # not hide these.
-      - name: Run cross-release TestScripts on the R5 project
-        if: ${{ !cancelled() }}
-        run: bash ../.github/scripts/run_testscripts.sh testscripts/cross-release/r5 cross-release-r5-postgres.json
-        working-directory: ./backend
-        env:
-          RUST_LOG: info
-
-      - name: Run cross-release TestScripts on the R4 project
-        if: ${{ !cancelled() }}
-        run: |
-          ./target/debug/haste-health profile use testing
-          bash ../.github/scripts/run_testscripts.sh testscripts/cross-release/r4 cross-release-r4-postgres.json
+      # Search parameters only the Postgres search backend implements
+      # (`_list`). Each TestScript here is marked with the
+      # testscript-search-backend extension. Runs when the suite above ran,
+      # whether it passed or failed, so a failure there does not hide this.
+      - name: Run Postgres-only R5 core TestScripts
+        if: ${{ matrix.search-backend == 'postgres' && (success() || steps.core.conclusion == 'failure') }}
+        run: bash ../.github/scripts/run_testscripts.sh testscripts/core/r5-postgres-only r5-postgres-only.json
         working-directory: ./backend
         env:
           RUST_LOG: info
@@ -159,18 +191,17 @@ jobs:
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: r5-testreports-postgres
+          name: r5-testreports-${{ matrix.search-backend }}
           path: |
-            backend/r5-postgres.json
-            backend/cross-release-r5-postgres.json
-            backend/cross-release-r4-postgres.json
+            backend/r5-${{ matrix.search-backend }}.json
+            backend/r5-postgres-only.json
           if-no-files-found: ignore
 
       - name: Upload server logs
         if: failure()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: r5-logs-postgres
+          name: r5-logs-${{ matrix.search-backend }}
           path: |
             backend/server.log
             backend/worker.log

@@ -1,9 +1,9 @@
 # Core R5 TestScripts
 
 One TestScript per FHIR R5 resource type (158), one per Haste Health type an R5 project serves (8),
-and `Resource.testscript.json` for the search parameters every resource has: 167 here, and 32 more
-under `known-failures/`. They are R5 TestScripts and run against an R5 project; the R4 ones are
-in `../base`.
+and `Resource.testscript.json` for the search parameters every resource has: 167 here, 32 more
+under `known-failures/`, and one in `../r5-postgres-only`. They are R5 TestScripts and run against
+an R5 project, on both search backends; the R4 ones are in `../base`.
 
 Each type's script creates, reads, patches, updates and deletes one resource, then has one test
 for each search parameter R5 defines for the type, except the composite ones, which Haste Health
@@ -17,14 +17,21 @@ deletes by it.
 |---|---|
 | (type, search parameter) pairs tested | 1,909 |
 | of them, known to fail | 81 |
+| of them, tested on the Postgres search backend only | 1 (`_list`) |
 | pairs with no test | 94, 84 of them composite |
 
-Run them as CI does (`.github/workflows/test_e2e_r5.yml`): a server with `r5` in `[fhir] versions`,
-an R5 project, a CLI profile created with `--fhir-version r5`, then from `backend/`
+Postgres and Elasticsearch pass and fail the same tests.
+
+Run them as CI does (`.github/workflows/test_e2e_r5.yml`, once for each search backend): a server
+with `r5` in `[fhir] versions`, an R5 project, a CLI profile created with `--fhir-version r5`, then
+from `backend/`
 
 ```
 bash ../.github/scripts/run_testscripts.sh testscripts/core/r5 r5.json
+bash ../.github/scripts/run_testscripts.sh testscripts/core/r5-postgres-only r5-postgres-only.json
 ```
+
+The second line is for a server whose search backend is Postgres.
 
 Haste Health's IdentityProvider, Membership, Project and User have no script here: they live in a
 tenant's `system` project, which is R4.
@@ -44,6 +51,13 @@ fixed its tests belong back in the types' own scripts; the run warns when a list
 | `_has` (reverse chaining) | 1 | 400 `Invalid query parameter` |
 | `_text` | 1 | 200 with no match: the narrative is not indexed |
 | `_in` | 1 | 200 with no match: membership of a Group is not resolved |
+
+## One search backend only
+
+`_list` is searched by the Postgres backend only: Elasticsearch answers 501 `Unsupported parameter`.
+Its test is in `../r5-postgres-only/Resource.testscript.json`, which carries the
+`testscript-search-backend` extension and which CI runs on the Postgres backend alone, as it does
+`testscripts/postgres-only` for R4.
 
 ## Parameters with no test
 

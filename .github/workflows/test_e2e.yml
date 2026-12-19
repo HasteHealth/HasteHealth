@@ -6,9 +6,10 @@ name: <Test> E2E
 #   test_e2e_base.yml              base, Postgres-only and R4 backport TestScripts
 #   test_e2e_access_control.yml    access control TestScripts
 #   test_e2e_core_testscripts.yml  CRUD + search coverage for every R4 resource type
-#   test_e2e_r5.yml                the same for every R5 resource type, on an R5 project, and
-#                                  that an R4 and an R5 project refuse each other's resources
+#   test_e2e_r5.yml                the same for every R5 resource type, on an R5 project
 #                                  (its binary is `build-r5`'s, built with the `r5` feature)
+#   test_e2e_cross_release.yml     an R4 and an R5 project refuse each other's resource types
+#                                  and elements (the `build-r5` binary too)
 #   test_e2e_us_core.yml           US Core 9.0.0 TestScripts: IG examples and versioned profile conformance
 #   test_e2e_us_core_7.yml         US Core 7.0.0 TestScripts, the version ONC (g)(10) certifies against
 #   test_e2e_hl7v2.yml             HL7v2 ingest over MLLP
@@ -123,6 +124,10 @@ jobs:
   r5:
     needs: build-r5
     uses: ./.github/workflows/test_e2e_r5.yml
+
+  cross-release:
+    needs: build-r5
+    uses: ./.github/workflows/test_e2e_cross_release.yml
 
   us-core:
     needs: build

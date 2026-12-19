@@ -21,8 +21,8 @@ answered 400, that the OperationOutcome names the element (so the refusal is abo
 something else in the request), and, at the end of the script, that the resource is still the
 version that was created.
 
-Run them as CI does (`.github/workflows/test_e2e_r5.yml`), from `backend/`, with a CLI profile of
-the project's release active:
+Run them as CI does (`.github/workflows/test_e2e_cross_release.yml`, once for each search backend),
+from `backend/`, with a CLI profile of the project's release active:
 
 ```
 bash ../.github/scripts/run_testscripts.sh testscripts/cross-release/r4 cross-release-r4.json

@@ -95,57 +95,6 @@
         },
         {
             "resourceType": "Patient",
-            "id": "core-resource-list-a",
-            "meta": {
-                "tag": [
-                    {
-                        "code": "core-resource-test"
-                    },
-                    {
-                        "code": "scope-_list"
-                    }
-                ]
-            }
-        },
-        {
-            "resourceType": "Patient",
-            "id": "core-resource-list-b",
-            "meta": {
-                "tag": [
-                    {
-                        "code": "core-resource-test"
-                    },
-                    {
-                        "code": "scope-_list"
-                    }
-                ]
-            }
-        },
-        {
-            "resourceType": "List",
-            "id": "core-resource-list-list",
-            "status": "current",
-            "mode": "working",
-            "entry": [
-                {
-                    "item": {
-                        "reference": "Patient/core-resource-list-a"
-                    }
-                }
-            ],
-            "meta": {
-                "tag": [
-                    {
-                        "code": "core-resource-test"
-                    },
-                    {
-                        "code": "scope-_list"
-                    }
-                ]
-            }
-        },
-        {
-            "resourceType": "Patient",
             "id": "core-resource-profile-a",
             "meta": {
                 "tag": [
@@ -371,30 +320,6 @@
             "id": "fixture-core-resource-lastupdated-a",
             "resource": {
                 "reference": "#core-resource-lastupdated-a"
-            },
-            "autocreate": false,
-            "autodelete": false
-        },
-        {
-            "id": "fixture-core-resource-list-a",
-            "resource": {
-                "reference": "#core-resource-list-a"
-            },
-            "autocreate": false,
-            "autodelete": false
-        },
-        {
-            "id": "fixture-core-resource-list-b",
-            "resource": {
-                "reference": "#core-resource-list-b"
-            },
-            "autocreate": false,
-            "autodelete": false
-        },
-        {
-            "id": "fixture-core-resource-list-list",
-            "resource": {
-                "reference": "#core-resource-list-list"
             },
             "autocreate": false,
             "autodelete": false
@@ -1410,176 +1335,7 @@
             ]
         },
         {
-            "id": "04-search-_list",
-            "name": "Search Patient by _list (special)",
-            "action": [
-                {
-                    "operation": {
-                        "type": {
-                            "system": "http://hl7.org/fhir/restful-interaction",
-                            "code": "update"
-                        },
-                        "encodeRequestUrl": false,
-                        "extension": [
-                            {
-                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
-                                "extension": [
-                                    {
-                                        "url": "group",
-                                        "valueCode": "search"
-                                    },
-                                    {
-                                        "url": "searchParameterUrl",
-                                        "valueUri": "http://hl7.org/fhir/SearchParameter/Resource-list"
-                                    },
-                                    {
-                                        "url": "searchParameterCode",
-                                        "valueCode": "_list"
-                                    }
-                                ]
-                            }
-                        ],
-                        "resource": "Patient",
-                        "targetId": "fixture-core-resource-list-a",
-                        "sourceId": "fixture-core-resource-list-a",
-                        "responseId": "core-resource-list-a-response"
-                    }
-                },
-                {
-                    "operation": {
-                        "type": {
-                            "system": "http://hl7.org/fhir/restful-interaction",
-                            "code": "update"
-                        },
-                        "encodeRequestUrl": false,
-                        "extension": [
-                            {
-                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
-                                "extension": [
-                                    {
-                                        "url": "group",
-                                        "valueCode": "search"
-                                    },
-                                    {
-                                        "url": "searchParameterUrl",
-                                        "valueUri": "http://hl7.org/fhir/SearchParameter/Resource-list"
-                                    },
-                                    {
-                                        "url": "searchParameterCode",
-                                        "valueCode": "_list"
-                                    }
-                                ]
-                            }
-                        ],
-                        "resource": "Patient",
-                        "targetId": "fixture-core-resource-list-b",
-                        "sourceId": "fixture-core-resource-list-b",
-                        "responseId": "core-resource-list-b-response"
-                    }
-                },
-                {
-                    "operation": {
-                        "type": {
-                            "system": "http://hl7.org/fhir/restful-interaction",
-                            "code": "update"
-                        },
-                        "encodeRequestUrl": false,
-                        "extension": [
-                            {
-                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
-                                "extension": [
-                                    {
-                                        "url": "group",
-                                        "valueCode": "search"
-                                    },
-                                    {
-                                        "url": "searchParameterUrl",
-                                        "valueUri": "http://hl7.org/fhir/SearchParameter/Resource-list"
-                                    },
-                                    {
-                                        "url": "searchParameterCode",
-                                        "valueCode": "_list"
-                                    }
-                                ]
-                            }
-                        ],
-                        "resource": "List",
-                        "targetId": "fixture-core-resource-list-list",
-                        "sourceId": "fixture-core-resource-list-list",
-                        "responseId": "core-resource-list-list-response"
-                    }
-                },
-                {
-                    "operation": {
-                        "type": {
-                            "system": "http://hl7.org/fhir/restful-interaction",
-                            "code": "search"
-                        },
-                        "encodeRequestUrl": false,
-                        "extension": [
-                            {
-                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
-                                "extension": [
-                                    {
-                                        "url": "group",
-                                        "valueCode": "search"
-                                    },
-                                    {
-                                        "url": "searchParameterUrl",
-                                        "valueUri": "http://hl7.org/fhir/SearchParameter/Resource-list"
-                                    },
-                                    {
-                                        "url": "searchParameterCode",
-                                        "valueCode": "_list"
-                                    },
-                                    {
-                                        "url": "variant",
-                                        "valueCode": "default"
-                                    }
-                                ]
-                            }
-                        ],
-                        "resource": "Patient",
-                        "params": "_list=core-resource-list-list&_tag=core-resource-test&_tag=scope-_list"
-                    }
-                },
-                {
-                    "assert": {
-                        "expression": "Bundle.entry.count()",
-                        "stopTestOnFail": false,
-                        "warningOnly": false,
-                        "label": "_list-default",
-                        "operator": "equals",
-                        "value": "1",
-                        "extension": [
-                            {
-                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
-                                "extension": [
-                                    {
-                                        "url": "group",
-                                        "valueCode": "search"
-                                    },
-                                    {
-                                        "url": "searchParameterUrl",
-                                        "valueUri": "http://hl7.org/fhir/SearchParameter/Resource-list"
-                                    },
-                                    {
-                                        "url": "searchParameterCode",
-                                        "valueCode": "_list"
-                                    },
-                                    {
-                                        "url": "variant",
-                                        "valueCode": "default"
-                                    }
-                                ]
-                            }
-                        ]
-                    }
-                }
-            ]
-        },
-        {
-            "id": "05-search-_profile",
+            "id": "04-search-_profile",
             "name": "Search Patient by _profile (reference)",
             "action": [
                 {
@@ -1783,7 +1539,7 @@
             ]
         },
         {
-            "id": "06-search-_security",
+            "id": "05-search-_security",
             "name": "Search Patient by _security (token)",
             "action": [
                 {
@@ -2394,7 +2150,7 @@
             ]
         },
         {
-            "id": "07-search-_source",
+            "id": "06-search-_source",
             "name": "Search Patient by _source (uri)",
             "action": [
                 {
@@ -2647,7 +2403,7 @@
             ]
         },
         {
-            "id": "08-search-_tag",
+            "id": "07-search-_tag",
             "name": "Search Patient by _tag (token)",
             "action": [
                 {
@@ -2985,7 +2741,7 @@
             ]
         },
         {
-            "id": "09-search-_type",
+            "id": "08-search-_type",
             "name": "Search Patient by _type (token)",
             "action": [
                 {
@@ -3210,18 +2966,6 @@
                     "resource": "Basic",
                     "params": "_tag=core-resource-test",
                     "description": "Delete Basic resources created in test.",
-                    "encodeRequestUrl": false
-                }
-            },
-            {
-                "operation": {
-                    "type": {
-                        "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
-                        "code": "deleteCondMultiple"
-                    },
-                    "resource": "List",
-                    "params": "_tag=core-resource-test",
-                    "description": "Delete List resources created in test.",
                     "encodeRequestUrl": false
                 }
             }
