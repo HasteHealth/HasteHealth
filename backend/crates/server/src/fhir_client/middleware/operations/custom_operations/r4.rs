@@ -3,10 +3,7 @@
 //! Each runs for a project of R4 alone, as its definition is R4's. What each
 //! does is release-neutral, in the module it names.
 
-use super::{
-    patient_everything::{self, Everything},
-    terminology::{instance_id, value_set_of},
-};
+use super::terminology::{instance_id, value_set_of};
 use crate::fhir_client::{
     middleware::{Backend, operations::ServerOperationContext},
     resolver::ServerCTXResolver,
@@ -90,32 +87,4 @@ pub fn valueset_validate_code_op<B: Backend>() -> OperationExecutor<
     )
 }
 
-/// `Patient/{id}/$everything`.
-pub fn patient_everything<B: Backend>()
--> OperationExecutor<ServerOperationContext<B>, PatientEverything::Input, PatientEverything::Output>
-{
-    OperationExecutor::new(
-        &PatientEverything::OPERATION_DEFINITION,
-        Box::new(
-            |context: ServerOperationContext<B>,
-             _tenant: TenantId,
-             _project: ProjectId,
-             request: &InvocationRequest,
-             input: PatientEverything::Input| {
-                // Resolved before the future so it does not borrow `request`.
-                let patient_id = patient_everything::instance_id(request);
-                Box::pin(async move {
-                    let input = Everything {
-                        start: input.start,
-                        end: input.end,
-                        since: input.since,
-                        type_: input.type_,
-                        count: input.count,
-                    };
-                    let return_ = patient_everything::answer(context, patient_id, input).await?;
-                    Ok(PatientEverything::Output { return_ })
-                })
-            },
-        ),
-    )
-}
+super::patient_everything::executor!(PatientEverything);

@@ -275,35 +275,55 @@ fn unwrap_bundle(value: Value) -> Vec<Value> {
 /// generated `ResourceType` accepts: a resource's `type` and, where it differs,
 /// its `id`.
 #[derive(Debug, Clone, Default)]
-pub struct ResourceTypes(BTreeSet<String>);
+pub struct ResourceTypes {
+    names: BTreeSet<String>,
+    /// The abstract resource types (`DomainResource`, R5's `CanonicalResource`):
+    /// what a resource of any of several types is.
+    abstract_: BTreeSet<String>,
+}
 
 impl ResourceTypes {
     #[must_use]
     pub fn new(definitions: &[StructureDefinition]) -> Self {
-        Self(
-            definitions
+        Self {
+            names: definitions
                 .iter()
                 .filter(|sd| sd.is_generated_resource())
                 .flat_map(|sd| [sd.type_.clone(), sd.id.clone()])
                 .flatten()
                 .collect(),
-        )
+            abstract_: definitions
+                .iter()
+                .filter(|sd| sd.is_abstract_resource())
+                .filter_map(|sd| sd.type_.clone())
+                .collect(),
+        }
     }
 
     #[must_use]
     pub fn contains(&self, name: &str) -> bool {
-        self.0.contains(name)
+        self.names.contains(name)
+    }
+
+    /// Whether `name` is an abstract resource type, which no resource is of
+    /// alone.
+    #[must_use]
+    pub fn is_abstract(&self, name: &str) -> bool {
+        self.abstract_.contains(name)
     }
 
     #[must_use]
     pub fn is_empty(&self) -> bool {
-        self.0.is_empty()
+        self.names.is_empty()
     }
 }
 
 impl<S: Into<String>> FromIterator<S> for ResourceTypes {
     fn from_iter<I: IntoIterator<Item = S>>(names: I) -> Self {
-        Self(names.into_iter().map(Into::into).collect())
+        Self {
+            names: names.into_iter().map(Into::into).collect(),
+            abstract_: BTreeSet::new(),
+        }
     }
 }
 
@@ -325,6 +345,15 @@ impl StructureDefinition {
     #[must_use]
     pub fn is_generated_resource(&self) -> bool {
         self.kind.as_deref() == Some("resource") && self.is_generated()
+    }
+
+    /// Whether the definition is an abstract resource type's, such as
+    /// `DomainResource`: one the generated `Resource` has no variant of.
+    #[must_use]
+    pub fn is_abstract_resource(&self) -> bool {
+        self.kind.as_deref() == Some("resource")
+            && self.abstract_ == Some(true)
+            && matches!(self.derivation.as_deref(), None | Some("specialization"))
     }
 }
 

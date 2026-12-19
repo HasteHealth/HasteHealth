@@ -77,6 +77,48 @@ pub(super) async fn answer<B: Backend>(
     })
 }
 
+/// A release's `patient_everything` executor, written once: each release's
+/// generated `PatientEverything` (`$operation`) has the same parameters.
+macro_rules! executor {
+    ($operation:ident) => {
+        /// `Patient/{id}/$everything`.
+        pub fn patient_everything<B: $crate::fhir_client::middleware::Backend>()
+        -> haste_fhir_ops::OperationExecutor<
+            $crate::fhir_client::middleware::operations::ServerOperationContext<B>,
+            $operation::Input,
+            $operation::Output,
+        > {
+            haste_fhir_ops::OperationExecutor::new(
+                &$operation::OPERATION_DEFINITION,
+                Box::new(
+                    |context: $crate::fhir_client::middleware::operations::ServerOperationContext<B>,
+                     _tenant: haste_jwt::TenantId,
+                     _project: haste_jwt::ProjectId,
+                     request: &haste_fhir_client::request::InvocationRequest,
+                     input: $operation::Input| {
+                        // Resolved before the future so it does not borrow `request`.
+                        let patient_id = super::patient_everything::instance_id(request);
+                        Box::pin(async move {
+                            let input = super::patient_everything::Everything {
+                                start: input.start,
+                                end: input.end,
+                                since: input.since,
+                                type_: input.type_,
+                                count: input.count,
+                            };
+                            let return_ =
+                                super::patient_everything::answer(context, patient_id, input)
+                                    .await?;
+                            Ok($operation::Output { return_ })
+                        })
+                    },
+                ),
+            )
+        }
+    };
+}
+pub(super) use executor;
+
 /// `$everything` is instance-level: without an id there is no compartment to
 /// gather.
 pub(super) fn instance_id(request: &InvocationRequest) -> Result<String, OperationOutcomeError> {

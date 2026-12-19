@@ -7,7 +7,7 @@
 //! `haste_fhir_model::ParameterValue`. The expansion names no release: what is
 //! a release's own is the value type's.
 
-use proc_macro2::{Ident, TokenStream};
+use proc_macro2::{Ident, Span, TokenStream};
 use quote::{ToTokens, format_ident, quote};
 use syn::{
     Attribute, Data, DataStruct, DeriveInput, Expr, Field, Fields, Lit, Meta, PathArguments,
@@ -39,6 +39,17 @@ fn get_parameter_name(field: &Field) -> String {
     } else {
         field.ident.as_ref().unwrap().to_string()
     }
+}
+
+/// The derives' own list of parameters, and the one being read. Of the
+/// macro's own hygiene, so a field of the same name (R5's `$evaluate-measure`
+/// takes `parameters`) cannot shadow them.
+fn parameters_ident() -> Ident {
+    Ident::new("parameters", Span::mixed_site())
+}
+
+fn parameter_ident() -> Ident {
+    Ident::new("param", Span::mixed_site())
 }
 
 fn is_nested_parameter(attrs: &[Attribute]) -> bool {
@@ -156,7 +167,7 @@ pub fn haste_to_parameters(input: proc_macro::TokenStream) -> proc_macro::TokenS
 }
 
 fn derive_to_parameters(struct_name: &Ident, data: &DataStruct) -> TokenStream {
-    let parameters_name = format_ident!("parameters");
+    let parameters_name = parameters_ident();
     let var_name = format_ident!("s");
 
     let to_parameters = match data
@@ -225,8 +236,9 @@ fn generate_parameter_push(field: &Field, value: &Ident) -> proc_macro2::TokenSt
         quote! { value: Some(haste_fhir_model::ParameterValue::into_value(#value)), }
     };
 
+    let parameters = parameters_ident();
     quote! {
-        parameters.push(haste_fhir_model::ParametersParameter {
+        #parameters.push(haste_fhir_model::ParametersParameter {
             name: Box::new(haste_fhir_model::types::FHIRString {
                 value: Some(#parameter_name.to_string()),
                 ..Default::default()
@@ -256,8 +268,8 @@ pub fn haste_from_parameters(input: proc_macro::TokenStream) -> proc_macro::Toke
 }
 
 fn derive_from_parameters(struct_name: &Ident, data: &DataStruct) -> proc_macro2::TokenStream {
-    let parameters_name = format_ident!("parameters");
-    let current_parameter = format_ident!("param");
+    let parameters_name = parameters_ident();
+    let current_parameter = parameter_ident();
 
     let declare_fields = match data
         .fields
@@ -375,7 +387,7 @@ fn generate_parameter_match_arm(field: &Field) -> syn::Result<proc_macro2::Token
 fn generate_value_extraction(field: &Field) -> proc_macro2::TokenStream {
     let value_type = field_inner_type(field);
     let expected_parameter_name = get_parameter_name(field);
-    let current_parameter = format_ident!("param");
+    let current_parameter = parameter_ident();
     let wrong_type = quote! {
         Err(haste_fhir_operation_error::OperationOutcomeError::error(
             haste_fhir_model::terminology::IssueType::invalid(),

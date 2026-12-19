@@ -42,7 +42,8 @@ fn get_name(op_def: &OperationDefinition) -> String {
 }
 
 fn field_kind(type_: &str, target: &Target, resource_types: &ResourceTypes) -> FieldKind {
-    if type_ == ANY_RESOURCE || type_ == "Resource" {
+    // An abstract type (R5's `CanonicalResource`) names no one type to check.
+    if type_ == ANY_RESOURCE || type_ == "Resource" || resource_types.is_abstract(type_) {
         FieldKind::Resource(None)
     } else if resource_types.contains(type_) {
         FieldKind::Resource(Some(type_.to_string()))
@@ -78,9 +79,13 @@ fn create_field_value(type_ident: &Ident, is_array: bool, required: bool) -> Tok
     }
 }
 
+/// Whether the output is one resource, named `return`, which is answered as
+/// itself. Several (R5's `$evaluate-measure` returns Bundles) are answered as
+/// parameters.
 fn is_resource_return(parameters: &[&OperationParameter], resource_types: &ResourceTypes) -> bool {
     parameters.len() == 1
         && parameters[0].name.as_deref() == Some("return")
+        && parameters[0].max.as_deref() == Some("1")
         && parameters[0]
             .type_
             .as_deref()
@@ -169,7 +174,9 @@ fn generate_parameter_type(
 fn process_field_names(p: &OperationParameter) -> (Ident, TokenStream) {
     let initial_name = p.name.as_deref().expect("Parameter must have a name");
 
-    let replaced_name = initial_name.replace('-', "_");
+    // `-` and `.` cannot be in an identifier; R5's NamingSystem `$translate-id`
+    // names outputs `targetIdentifier.period`.
+    let replaced_name = initial_name.replace(['-', '.'], "_");
 
     // A leading `_` is a FHIR naming convention and is not meaningful to the
     // generated Rust field name. Preserve the original FHIR name through
@@ -204,7 +211,7 @@ fn format_nested_name(parent_name: &str, parameter: &OperationParameter) -> Stri
         .as_deref()
         .expect("Parameter must have a name");
 
-    let formatted_name = initial_name.replace('-', "_");
+    let formatted_name = initial_name.replace(['-', '.'], "_");
 
     let capitalized_parts = formatted_name
         .split('_')
@@ -515,4 +522,57 @@ pub fn generate_operation_definitions(
     });
 
     Ok(generated_code.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::definitions::StructureDefinition;
+    use serde_json::json;
+
+    fn parameter(value: serde_json::Value) -> OperationParameter {
+        serde_json::from_value(value).unwrap()
+    }
+
+    #[test]
+    fn a_dotted_name_is_an_identifier_that_keeps_its_name() {
+        let (ident, rename) =
+            process_field_names(&parameter(json!({"name": "targetIdentifier.period"})));
+        assert_eq!(ident, "targetIdentifier_period");
+        assert!(rename.to_string().contains("\"targetIdentifier.period\""));
+    }
+
+    #[test]
+    fn an_abstract_resource_type_is_any_resource() {
+        let definitions: Vec<StructureDefinition> = serde_json::from_value(json!([
+            {"id": "CanonicalResource", "type": "CanonicalResource", "kind": "resource",
+             "abstract": true, "derivation": "specialization"},
+            {"id": "Patient", "type": "Patient", "kind": "resource", "abstract": false,
+             "derivation": "specialization"},
+        ]))
+        .unwrap();
+        let resource_types = ResourceTypes::new(&definitions);
+        assert!(!resource_types.contains("CanonicalResource"));
+        let target = Target::Release("r5");
+        assert!(matches!(
+            field_kind("CanonicalResource", &target, &resource_types),
+            FieldKind::Resource(None)
+        ));
+        assert!(matches!(
+            field_kind("Patient", &target, &resource_types),
+            FieldKind::Resource(Some(declared)) if declared == "Patient"
+        ));
+    }
+
+    #[test]
+    fn only_one_returned_resource_is_answered_as_itself() {
+        let resource_types: ResourceTypes = ["Bundle"].into_iter().collect();
+        let returned = |max: &str| {
+            parameter(
+                json!({"name": "return", "use": "out", "min": 0, "max": max, "type": "Bundle"}),
+            )
+        };
+        assert!(is_resource_return(&[&returned("1")], &resource_types));
+        assert!(!is_resource_return(&[&returned("*")], &resource_types));
+    }
 }
