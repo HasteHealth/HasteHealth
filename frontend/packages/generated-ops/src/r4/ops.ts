@@ -8,7 +8,7 @@ export namespace HasteHealthDeployOperation {
   };
   export type Output = fhirTypes.OperationOutcome;
   export type IOp = IOperation<Input, Output>;
-  export const Op: IOp = new Operation<Input, Output>({
+  export const Op: IOp = new Operation<Input, Output>("4.0", {
     resourceType: "OperationDefinition",
     id: "haste-health-deploy-operation",
     url: "https://haste.health/OperationDefinition/deploy-operation",
@@ -52,7 +52,7 @@ export namespace HasteHealthEncrypt {
   export type Input = { value: fhirTypes.string };
   export type Output = { encryptedValue: fhirTypes.string };
   export type IOp = IOperation<Input, Output>;
-  export const Op: IOp = new Operation<Input, Output>({
+  export const Op: IOp = new Operation<Input, Output>("4.0", {
     resourceType: "OperationDefinition",
     id: "haste-health-encrypt",
     url: "https://haste.health/OperationDefinition/encrypt",
@@ -95,7 +95,7 @@ export namespace HasteHealthInviteUser {
   };
   export type Output = fhirTypes.OperationOutcome;
   export type IOp = IOperation<Input, Output>;
-  export const Op: IOp = new Operation<Input, Output>({
+  export const Op: IOp = new Operation<Input, Output>("4.0", {
     resourceType: "OperationDefinition",
     id: "haste-health-invite-user",
     url: "https://haste.health/OperationDefinition/invite-user",
@@ -151,7 +151,7 @@ export namespace HasteHealthMessagePost {
   export type Input = { input: fhirTypes.Resource };
   export type Output = fhirTypes.OperationOutcome;
   export type IOp = IOperation<Input, Output>;
-  export const Op: IOp = new Operation<Input, Output>({
+  export const Op: IOp = new Operation<Input, Output>("4.0", {
     resourceType: "OperationDefinition",
     id: "haste-health-message-post",
     url: "https://haste.health/OperationDefinition/message-post",
@@ -197,7 +197,7 @@ export namespace HasteHealthPasswordReset {
   };
   export type Output = fhirTypes.OperationOutcome;
   export type IOp = IOperation<Input, Output>;
-  export const Op: IOp = new Operation<Input, Output>({
+  export const Op: IOp = new Operation<Input, Output>("4.0", {
     resourceType: "OperationDefinition",
     id: "haste-health-password-reset",
     url: "https://haste.health/OperationDefinition/password-reset",
@@ -270,7 +270,7 @@ export namespace HasteHealthUsageStatistics {
     }>;
   };
   export type IOp = IOperation<Input, Output>;
-  export const Op: IOp = new Operation<Input, Output>({
+  export const Op: IOp = new Operation<Input, Output>("4.0", {
     resourceType: "OperationDefinition",
     id: "haste-health-usage-statistics",
     url: "https://haste.health/OperationDefinition/usage-statistics",
@@ -342,7 +342,7 @@ export namespace ProjectInformation {
   export type Input = Record<string, never>;
   export type Output = { project: fhirTypes.Project };
   export type IOp = IOperation<Input, Output>;
-  export const Op: IOp = new Operation<Input, Output>({
+  export const Op: IOp = new Operation<Input, Output>("4.0", {
     resourceType: "OperationDefinition",
     id: "project-information",
     url: "https://haste.health/OperationDefinition/project-information",
@@ -373,7 +373,7 @@ export namespace TenantInformation {
   export type Input = Record<string, never>;
   export type Output = { id: fhirTypes.string; subscription: fhirTypes.code };
   export type IOp = IOperation<Input, Output>;
-  export const Op: IOp = new Operation<Input, Output>({
+  export const Op: IOp = new Operation<Input, Output>("4.0", {
     resourceType: "OperationDefinition",
     id: "tenant-information",
     url: "https://haste.health/OperationDefinition/tenant-information",
@@ -420,7 +420,7 @@ export namespace TenantEndpointInformation {
     "mcp-endpoint": fhirTypes.uri;
   };
   export type IOp = IOperation<Input, Output>;
-  export const Op: IOp = new Operation<Input, Output>({
+  export const Op: IOp = new Operation<Input, Output>("4.0", {
     resourceType: "OperationDefinition",
     id: "tenant-endpoint-information",
     url: "https://haste.health/OperationDefinition/tenant-endpoint-information",
@@ -504,7 +504,7 @@ export namespace HasteHealthEvaluatePolicy {
   };
   export type Output = fhirTypes.OperationOutcome;
   export type IOp = IOperation<Input, Output>;
-  export const Op: IOp = new Operation<Input, Output>({
+  export const Op: IOp = new Operation<Input, Output>("4.0", {
     resourceType: "OperationDefinition",
     id: "haste-health-evaluate-policy",
     url: "https://haste.health/OperationDefinition/evaluate-policy",
@@ -574,7 +574,7 @@ export namespace Hl7v2Parse {
   export type Input = { hl7v2: fhirTypes.string };
   export type Output = { hl7v2: fhirTypes.HL7V2 };
   export type IOp = IOperation<Input, Output>;
-  export const Op: IOp = new Operation<Input, Output>({
+  export const Op: IOp = new Operation<Input, Output>("4.0", {
     resourceType: "OperationDefinition",
     id: "hl7v2-parse",
     url: "https://haste.health/OperationDefinition/hl7v2-parse",
@@ -615,7 +615,7 @@ export namespace HasteHealthIdpRegistrationInfo {
     information?: Array<{ name: fhirTypes.string; value: fhirTypes.string }>;
   };
   export type IOp = IOperation<Input, Output>;
-  export const Op: IOp = new Operation<Input, Output>({
+  export const Op: IOp = new Operation<Input, Output>("4.0", {
     resourceType: "OperationDefinition",
     id: "haste-health-idp-registration-info",
     url: "https://haste.health/OperationDefinition/identity-provider-registration-info",
@@ -678,7 +678,7 @@ export namespace HasteHealthImplementationguideInstall {
     outcome?: fhirTypes.OperationOutcome;
   };
   export type IOp = IOperation<Input, Output>;
-  export const Op: IOp = new Operation<Input, Output>({
+  export const Op: IOp = new Operation<Input, Output>("4.0", {
     resourceType: "OperationDefinition",
     id: "haste-health-implementationguide-install",
     url: "https://haste.health/OperationDefinition/implementationguide-install",
@@ -809,7 +809,7 @@ export namespace HasteHealthImplementationguideUninstall {
   export type Input = { name: fhirTypes.string; version?: fhirTypes.string };
   export type Output = fhirTypes.OperationOutcome;
   export type IOp = IOperation<Input, Output>;
-  export const Op: IOp = new Operation<Input, Output>({
+  export const Op: IOp = new Operation<Input, Output>("4.0", {
     resourceType: "OperationDefinition",
     id: "haste-health-implementationguide-uninstall",
     url: "https://haste.health/OperationDefinition/implementationguide-uninstall",
@@ -873,7 +873,7 @@ export namespace HasteHealthIndexingErrors {
     }>;
   };
   export type IOp = IOperation<Input, Output>;
-  export const Op: IOp = new Operation<Input, Output>({
+  export const Op: IOp = new Operation<Input, Output>("4.0", {
     resourceType: "OperationDefinition",
     id: "haste-health-indexing-errors",
     url: "https://haste.health/OperationDefinition/indexing-errors",
@@ -1002,7 +1002,7 @@ export namespace HasteHealthDeleteRefreshToken {
   };
   export type Output = fhirTypes.OperationOutcome;
   export type IOp = IOperation<Input, Output>;
-  export const Op: IOp = new Operation<Input, Output>({
+  export const Op: IOp = new Operation<Input, Output>("4.0", {
     resourceType: "OperationDefinition",
     id: "haste-health-delete-refresh-token",
     url: "https://haste.health/OperationDefinition/delete-refresh-tokens",
@@ -1056,7 +1056,7 @@ export namespace HasteHealthListRefreshTokens {
     }>;
   };
   export type IOp = IOperation<Input, Output>;
-  export const Op: IOp = new Operation<Input, Output>({
+  export const Op: IOp = new Operation<Input, Output>("4.0", {
     resourceType: "OperationDefinition",
     id: "haste-health-list-refresh-tokens",
     url: "https://haste-health.app/OperationDefinition/list-refresh-tokens",
@@ -1112,7 +1112,7 @@ export namespace HasteHealthDeleteScope {
   export type Input = { client_id: fhirTypes.id };
   export type Output = fhirTypes.OperationOutcome;
   export type IOp = IOperation<Input, Output>;
-  export const Op: IOp = new Operation<Input, Output>({
+  export const Op: IOp = new Operation<Input, Output>("4.0", {
     resourceType: "OperationDefinition",
     id: "haste-health-delete-scope",
     url: "https://haste.health/OperationDefinition/delete-scopes",
@@ -1158,7 +1158,7 @@ export namespace HasteHealthListScopes {
     }>;
   };
   export type IOp = IOperation<Input, Output>;
-  export const Op: IOp = new Operation<Input, Output>({
+  export const Op: IOp = new Operation<Input, Output>("4.0", {
     resourceType: "OperationDefinition",
     id: "haste-health-list-scopes",
     url: "https://haste.health/OperationDefinition/list-scopes",
@@ -1221,7 +1221,7 @@ export namespace HasteHealthSmartLaunch {
     url: fhirTypes.uri;
   };
   export type IOp = IOperation<Input, Output>;
-  export const Op: IOp = new Operation<Input, Output>({
+  export const Op: IOp = new Operation<Input, Output>("4.0", {
     resourceType: "OperationDefinition",
     id: "haste-health-smart-launch",
     url: "https://haste.health/OperationDefinition/smart-launch",
@@ -1293,7 +1293,7 @@ export namespace HasteHealthTenantCustomization {
   export type Input = { name?: fhirTypes.string; logo?: fhirTypes.Binary };
   export type Output = Record<string, never>;
   export type IOp = IOperation<Input, Output>;
-  export const Op: IOp = new Operation<Input, Output>({
+  export const Op: IOp = new Operation<Input, Output>("4.0", {
     resourceType: "OperationDefinition",
     id: "haste-health-tenant-customization",
     url: "https://haste.health/OperationDefinition/tenant-customization",
@@ -1336,7 +1336,7 @@ export namespace HasteHealthTenantBranding {
   export type Input = Record<string, never>;
   export type Output = { name?: fhirTypes.string; logo?: fhirTypes.Binary };
   export type IOp = IOperation<Input, Output>;
-  export const Op: IOp = new Operation<Input, Output>({
+  export const Op: IOp = new Operation<Input, Output>("4.0", {
     resourceType: "OperationDefinition",
     id: "haste-health-tenant-branding",
     url: "https://haste.health/OperationDefinition/tenant-branding",
@@ -1387,7 +1387,7 @@ export namespace ViewDefinitionRun {
   };
   export type Output = fhirTypes.Binary;
   export type IOp = IOperation<Input, Output>;
-  export const Op: IOp = new Operation<Input, Output>({
+  export const Op: IOp = new Operation<Input, Output>("4.0", {
     resourceType: "OperationDefinition",
     id: "ViewDefinitionRun",
     text: {
@@ -1544,7 +1544,7 @@ export namespace ActivityDefinitionApply {
   };
   export type Output = fhirTypes.Resource;
   export type IOp = IOperation<Input, Output>;
-  export const Op: IOp = new Operation<Input, Output>({
+  export const Op: IOp = new Operation<Input, Output>("4.0", {
     resourceType: "OperationDefinition",
     id: "ActivityDefinition-apply",
     meta: { lastUpdated: "2019-11-01T09:29:23.356+11:00" },
@@ -1693,7 +1693,7 @@ export namespace ActivityDefinitionDataRequirements {
   export type Input = Record<string, never>;
   export type Output = fhirTypes.Library;
   export type IOp = IOperation<Input, Output>;
-  export const Op: IOp = new Operation<Input, Output>({
+  export const Op: IOp = new Operation<Input, Output>("4.0", {
     resourceType: "OperationDefinition",
     id: "ActivityDefinition-data-requirements",
     meta: { lastUpdated: "2019-11-01T09:29:23.356+11:00" },
@@ -1760,7 +1760,7 @@ export namespace CapabilityStatementConforms {
     intersection?: fhirTypes.CapabilityStatement;
   };
   export type IOp = IOperation<Input, Output>;
-  export const Op: IOp = new Operation<Input, Output>({
+  export const Op: IOp = new Operation<Input, Output>("4.0", {
     resourceType: "OperationDefinition",
     id: "CapabilityStatement-conforms",
     meta: { lastUpdated: "2019-11-01T09:29:23.356+11:00" },
@@ -1867,7 +1867,7 @@ export namespace CapabilityStatementImplements {
   };
   export type Output = fhirTypes.OperationOutcome;
   export type IOp = IOperation<Input, Output>;
-  export const Op: IOp = new Operation<Input, Output>({
+  export const Op: IOp = new Operation<Input, Output>("4.0", {
     resourceType: "OperationDefinition",
     id: "CapabilityStatement-implements",
     meta: { lastUpdated: "2019-11-01T09:29:23.356+11:00" },
@@ -1954,7 +1954,7 @@ export namespace CapabilityStatementSubset {
   };
   export type Output = fhirTypes.CapabilityStatement;
   export type IOp = IOperation<Input, Output>;
-  export const Op: IOp = new Operation<Input, Output>({
+  export const Op: IOp = new Operation<Input, Output>("4.0", {
     resourceType: "OperationDefinition",
     id: "CapabilityStatement-subset",
     meta: { lastUpdated: "2019-11-01T09:29:23.356+11:00" },
@@ -2032,7 +2032,7 @@ export namespace CapabilityStatementVersions {
     default: fhirTypes.code;
   };
   export type IOp = IOperation<Input, Output>;
-  export const Op: IOp = new Operation<Input, Output>({
+  export const Op: IOp = new Operation<Input, Output>("4.0", {
     resourceType: "OperationDefinition",
     id: "CapabilityStatement-versions",
     meta: { lastUpdated: "2019-11-01T09:29:23.356+11:00" },
@@ -2101,7 +2101,7 @@ export namespace ChargeItemDefinitionApply {
   };
   export type Output = fhirTypes.Resource;
   export type IOp = IOperation<Input, Output>;
-  export const Op: IOp = new Operation<Input, Output>({
+  export const Op: IOp = new Operation<Input, Output>("4.0", {
     resourceType: "OperationDefinition",
     id: "ChargeItemDefinition-apply",
     meta: { lastUpdated: "2019-11-01T09:29:23.356+11:00" },
@@ -2179,7 +2179,7 @@ export namespace ClaimSubmit {
   export type Input = { resource: fhirTypes.Resource };
   export type Output = fhirTypes.Resource;
   export type IOp = IOperation<Input, Output>;
-  export const Op: IOp = new Operation<Input, Output>({
+  export const Op: IOp = new Operation<Input, Output>("4.0", {
     resourceType: "OperationDefinition",
     id: "Claim-submit",
     meta: { lastUpdated: "2019-11-01T09:29:23.356+11:00" },
@@ -2265,7 +2265,7 @@ export namespace CodeSystemFindMatches {
     }>;
   };
   export type IOp = IOperation<Input, Output>;
-  export const Op: IOp = new Operation<Input, Output>({
+  export const Op: IOp = new Operation<Input, Output>("4.0", {
     resourceType: "OperationDefinition",
     id: "CodeSystem-find-matches",
     meta: { lastUpdated: "2019-11-01T09:29:23.356+11:00" },
@@ -2611,7 +2611,7 @@ export namespace CodeSystemLookup {
     }>;
   };
   export type IOp = IOperation<Input, Output>;
-  export const Op: IOp = new Operation<Input, Output>({
+  export const Op: IOp = new Operation<Input, Output>("4.0", {
     resourceType: "OperationDefinition",
     id: "CodeSystem-lookup",
     meta: { lastUpdated: "2019-11-01T09:29:23.356+11:00" },
@@ -2921,7 +2921,7 @@ export namespace CodeSystemSubsumes {
   };
   export type Output = { outcome: fhirTypes.code };
   export type IOp = IOperation<Input, Output>;
-  export const Op: IOp = new Operation<Input, Output>({
+  export const Op: IOp = new Operation<Input, Output>("4.0", {
     resourceType: "OperationDefinition",
     id: "CodeSystem-subsumes",
     meta: { lastUpdated: "2019-11-01T09:29:23.356+11:00" },
@@ -3056,7 +3056,7 @@ export namespace CodeSystemValidateCode {
     display?: fhirTypes.string;
   };
   export type IOp = IOperation<Input, Output>;
-  export const Op: IOp = new Operation<Input, Output>({
+  export const Op: IOp = new Operation<Input, Output>("4.0", {
     resourceType: "OperationDefinition",
     id: "CodeSystem-validate-code",
     meta: { lastUpdated: "2019-11-01T09:29:23.356+11:00" },
@@ -3227,7 +3227,7 @@ export namespace CompositionDocument {
   };
   export type Output = Record<string, never>;
   export type IOp = IOperation<Input, Output>;
-  export const Op: IOp = new Operation<Input, Output>({
+  export const Op: IOp = new Operation<Input, Output>("4.0", {
     resourceType: "OperationDefinition",
     id: "Composition-document",
     meta: { lastUpdated: "2019-11-01T09:29:23.356+11:00" },
@@ -3308,7 +3308,7 @@ export namespace ConceptMapClosure {
   };
   export type Output = fhirTypes.ConceptMap;
   export type IOp = IOperation<Input, Output>;
-  export const Op: IOp = new Operation<Input, Output>({
+  export const Op: IOp = new Operation<Input, Output>("4.0", {
     resourceType: "OperationDefinition",
     id: "ConceptMap-closure",
     meta: { lastUpdated: "2019-11-01T09:29:23.356+11:00" },
@@ -3417,7 +3417,7 @@ export namespace ConceptMapTranslate {
     }>;
   };
   export type IOp = IOperation<Input, Output>;
-  export const Op: IOp = new Operation<Input, Output>({
+  export const Op: IOp = new Operation<Input, Output>("4.0", {
     resourceType: "OperationDefinition",
     id: "ConceptMap-translate",
     meta: { lastUpdated: "2019-11-01T09:29:23.356+11:00" },
@@ -3678,7 +3678,7 @@ export namespace CoverageEligibilityRequestSubmit {
   export type Input = { resource: fhirTypes.Resource };
   export type Output = fhirTypes.Resource;
   export type IOp = IOperation<Input, Output>;
-  export const Op: IOp = new Operation<Input, Output>({
+  export const Op: IOp = new Operation<Input, Output>("4.0", {
     resourceType: "OperationDefinition",
     id: "CoverageEligibilityRequest-submit",
     meta: { lastUpdated: "2019-11-01T09:29:23.356+11:00" },
@@ -3748,7 +3748,7 @@ export namespace EncounterEverything {
   };
   export type Output = fhirTypes.Bundle;
   export type IOp = IOperation<Input, Output>;
-  export const Op: IOp = new Operation<Input, Output>({
+  export const Op: IOp = new Operation<Input, Output>("4.0", {
     resourceType: "OperationDefinition",
     id: "Encounter-everything",
     meta: { lastUpdated: "2019-11-01T09:29:23.356+11:00" },
@@ -3839,7 +3839,7 @@ export namespace GroupEverything {
   };
   export type Output = fhirTypes.Bundle;
   export type IOp = IOperation<Input, Output>;
-  export const Op: IOp = new Operation<Input, Output>({
+  export const Op: IOp = new Operation<Input, Output>("4.0", {
     resourceType: "OperationDefinition",
     id: "Group-everything",
     meta: { lastUpdated: "2019-11-01T09:29:23.356+11:00" },
@@ -3942,7 +3942,7 @@ export namespace LibraryDataRequirements {
   export type Input = { target?: fhirTypes.string };
   export type Output = fhirTypes.Library;
   export type IOp = IOperation<Input, Output>;
-  export const Op: IOp = new Operation<Input, Output>({
+  export const Op: IOp = new Operation<Input, Output>("4.0", {
     resourceType: "OperationDefinition",
     id: "Library-data-requirements",
     meta: { lastUpdated: "2019-11-01T09:29:23.356+11:00" },
@@ -4008,7 +4008,7 @@ export namespace ListFind {
   export type Input = { patient: fhirTypes.id; name: fhirTypes.code };
   export type Output = Record<string, never>;
   export type IOp = IOperation<Input, Output>;
-  export const Op: IOp = new Operation<Input, Output>({
+  export const Op: IOp = new Operation<Input, Output>("4.0", {
     resourceType: "OperationDefinition",
     id: "List-find",
     meta: { lastUpdated: "2019-11-01T09:29:23.356+11:00" },
@@ -4080,7 +4080,7 @@ export namespace MeasureCareGaps {
   };
   export type Output = fhirTypes.Bundle;
   export type IOp = IOperation<Input, Output>;
-  export const Op: IOp = new Operation<Input, Output>({
+  export const Op: IOp = new Operation<Input, Output>("4.0", {
     resourceType: "OperationDefinition",
     id: "Measure-care-gaps",
     meta: { lastUpdated: "2019-11-01T09:29:23.356+11:00" },
@@ -4186,7 +4186,7 @@ export namespace MeasureCollectData {
     resource?: Array<fhirTypes.Resource>;
   };
   export type IOp = IOperation<Input, Output>;
-  export const Op: IOp = new Operation<Input, Output>({
+  export const Op: IOp = new Operation<Input, Output>("4.0", {
     resourceType: "OperationDefinition",
     id: "Measure-collect-data",
     meta: { lastUpdated: "2019-11-01T09:29:23.356+11:00" },
@@ -4314,7 +4314,7 @@ export namespace MeasureDataRequirements {
   };
   export type Output = fhirTypes.Library;
   export type IOp = IOperation<Input, Output>;
-  export const Op: IOp = new Operation<Input, Output>({
+  export const Op: IOp = new Operation<Input, Output>("4.0", {
     resourceType: "OperationDefinition",
     id: "Measure-data-requirements",
     meta: { lastUpdated: "2019-11-01T09:29:23.356+11:00" },
@@ -4399,7 +4399,7 @@ export namespace MeasureEvaluateMeasure {
   };
   export type Output = fhirTypes.MeasureReport;
   export type IOp = IOperation<Input, Output>;
-  export const Op: IOp = new Operation<Input, Output>({
+  export const Op: IOp = new Operation<Input, Output>("4.0", {
     resourceType: "OperationDefinition",
     id: "Measure-evaluate-measure",
     meta: { lastUpdated: "2019-11-01T09:29:23.356+11:00" },
@@ -4527,7 +4527,7 @@ export namespace MeasureSubmitData {
   };
   export type Output = Record<string, never>;
   export type IOp = IOperation<Input, Output>;
-  export const Op: IOp = new Operation<Input, Output>({
+  export const Op: IOp = new Operation<Input, Output>("4.0", {
     resourceType: "OperationDefinition",
     id: "Measure-submit-data",
     meta: { lastUpdated: "2019-11-01T09:29:23.356+11:00" },
@@ -4597,7 +4597,7 @@ export namespace MedicinalProductEverything {
   };
   export type Output = fhirTypes.Bundle;
   export type IOp = IOperation<Input, Output>;
-  export const Op: IOp = new Operation<Input, Output>({
+  export const Op: IOp = new Operation<Input, Output>("4.0", {
     resourceType: "OperationDefinition",
     id: "MedicinalProduct-everything",
     meta: { lastUpdated: "2019-11-01T09:29:23.356+11:00" },
@@ -4677,7 +4677,7 @@ export namespace MessageHeaderProcessMessage {
   };
   export type Output = fhirTypes.Bundle;
   export type IOp = IOperation<Input, Output>;
-  export const Op: IOp = new Operation<Input, Output>({
+  export const Op: IOp = new Operation<Input, Output>("4.0", {
     resourceType: "OperationDefinition",
     id: "MessageHeader-process-message",
     meta: { lastUpdated: "2019-11-01T09:29:23.356+11:00" },
@@ -4763,7 +4763,7 @@ export namespace NamingSystemPreferredId {
   export type Input = { id: fhirTypes.string; type: fhirTypes.code };
   export type Output = { result: fhirTypes.string };
   export type IOp = IOperation<Input, Output>;
-  export const Op: IOp = new Operation<Input, Output>({
+  export const Op: IOp = new Operation<Input, Output>("4.0", {
     resourceType: "OperationDefinition",
     id: "NamingSystem-preferred-id",
     meta: { lastUpdated: "2019-11-01T09:29:23.356+11:00" },
@@ -4842,7 +4842,7 @@ export namespace ObservationLastn {
   export type Input = { max?: fhirTypes.positiveInt };
   export type Output = fhirTypes.Bundle;
   export type IOp = IOperation<Input, Output>;
-  export const Op: IOp = new Operation<Input, Output>({
+  export const Op: IOp = new Operation<Input, Output>("4.0", {
     resourceType: "OperationDefinition",
     id: "Observation-lastn",
     meta: { lastUpdated: "2019-11-01T09:29:23.356+11:00" },
@@ -4923,7 +4923,7 @@ export namespace ObservationStats {
     source?: Array<fhirTypes.Observation>;
   };
   export type IOp = IOperation<Input, Output>;
-  export const Op: IOp = new Operation<Input, Output>({
+  export const Op: IOp = new Operation<Input, Output>("4.0", {
     resourceType: "OperationDefinition",
     id: "Observation-stats",
     meta: { lastUpdated: "2019-11-01T09:29:23.356+11:00" },
@@ -5077,7 +5077,7 @@ export namespace PatientEverything {
   };
   export type Output = fhirTypes.Bundle;
   export type IOp = IOperation<Input, Output>;
-  export const Op: IOp = new Operation<Input, Output>({
+  export const Op: IOp = new Operation<Input, Output>("4.0", {
     resourceType: "OperationDefinition",
     id: "Patient-everything",
     meta: { lastUpdated: "2019-11-01T09:29:23.356+11:00" },
@@ -5184,7 +5184,7 @@ export namespace PatientMatch {
   };
   export type Output = fhirTypes.Bundle;
   export type IOp = IOperation<Input, Output>;
-  export const Op: IOp = new Operation<Input, Output>({
+  export const Op: IOp = new Operation<Input, Output>("4.0", {
     resourceType: "OperationDefinition",
     id: "Patient-match",
     meta: { lastUpdated: "2019-11-01T09:29:23.356+11:00" },
@@ -5281,7 +5281,7 @@ export namespace PlanDefinitionApply {
   };
   export type Output = fhirTypes.CarePlan;
   export type IOp = IOperation<Input, Output>;
-  export const Op: IOp = new Operation<Input, Output>({
+  export const Op: IOp = new Operation<Input, Output>("4.0", {
     resourceType: "OperationDefinition",
     id: "PlanDefinition-apply",
     meta: { lastUpdated: "2019-11-01T09:29:23.356+11:00" },
@@ -5430,7 +5430,7 @@ export namespace PlanDefinitionDataRequirements {
   export type Input = Record<string, never>;
   export type Output = fhirTypes.Library;
   export type IOp = IOperation<Input, Output>;
-  export const Op: IOp = new Operation<Input, Output>({
+  export const Op: IOp = new Operation<Input, Output>("4.0", {
     resourceType: "OperationDefinition",
     id: "PlanDefinition-data-requirements",
     meta: { lastUpdated: "2019-11-01T09:29:23.356+11:00" },
@@ -5489,7 +5489,7 @@ export namespace ResourceConvert {
   export type Input = { input: fhirTypes.Resource };
   export type Output = { output: fhirTypes.Resource };
   export type IOp = IOperation<Input, Output>;
-  export const Op: IOp = new Operation<Input, Output>({
+  export const Op: IOp = new Operation<Input, Output>("4.0", {
     resourceType: "OperationDefinition",
     id: "Resource-convert",
     meta: { lastUpdated: "2019-11-01T09:29:23.356+11:00" },
@@ -5555,7 +5555,7 @@ export namespace ResourceGraph {
   export type Input = { graph: fhirTypes.uri };
   export type Output = { result: fhirTypes.Bundle };
   export type IOp = IOperation<Input, Output>;
-  export const Op: IOp = new Operation<Input, Output>({
+  export const Op: IOp = new Operation<Input, Output>("4.0", {
     resourceType: "OperationDefinition",
     id: "Resource-graph",
     meta: { lastUpdated: "2019-11-01T09:29:23.356+11:00" },
@@ -5621,7 +5621,7 @@ export namespace ResourceGraphql {
   export type Input = { query: fhirTypes.string };
   export type Output = { result: fhirTypes.Binary };
   export type IOp = IOperation<Input, Output>;
-  export const Op: IOp = new Operation<Input, Output>({
+  export const Op: IOp = new Operation<Input, Output>("4.0", {
     resourceType: "OperationDefinition",
     id: "Resource-graphql",
     meta: { lastUpdated: "2019-11-01T09:29:23.356+11:00" },
@@ -5679,7 +5679,7 @@ export namespace ResourceMeta {
   export type Input = Record<string, never>;
   export type Output = { return: fhirTypes.Meta };
   export type IOp = IOperation<Input, Output>;
-  export const Op: IOp = new Operation<Input, Output>({
+  export const Op: IOp = new Operation<Input, Output>("4.0", {
     resourceType: "OperationDefinition",
     id: "Resource-meta",
     meta: { lastUpdated: "2019-11-01T09:29:23.356+11:00" },
@@ -5737,7 +5737,7 @@ export namespace ResourceMetaAdd {
   export type Input = { meta: fhirTypes.Meta };
   export type Output = { return: fhirTypes.Meta };
   export type IOp = IOperation<Input, Output>;
-  export const Op: IOp = new Operation<Input, Output>({
+  export const Op: IOp = new Operation<Input, Output>("4.0", {
     resourceType: "OperationDefinition",
     id: "Resource-meta-add",
     meta: { lastUpdated: "2019-11-01T09:29:23.356+11:00" },
@@ -5802,7 +5802,7 @@ export namespace ResourceMetaDelete {
   export type Input = { meta: fhirTypes.Meta };
   export type Output = { return: fhirTypes.Meta };
   export type IOp = IOperation<Input, Output>;
-  export const Op: IOp = new Operation<Input, Output>({
+  export const Op: IOp = new Operation<Input, Output>("4.0", {
     resourceType: "OperationDefinition",
     id: "Resource-meta-delete",
     meta: { lastUpdated: "2019-11-01T09:29:23.356+11:00" },
@@ -5871,7 +5871,7 @@ export namespace ResourceValidate {
   };
   export type Output = fhirTypes.OperationOutcome;
   export type IOp = IOperation<Input, Output>;
-  export const Op: IOp = new Operation<Input, Output>({
+  export const Op: IOp = new Operation<Input, Output>("4.0", {
     resourceType: "OperationDefinition",
     id: "Resource-validate",
     meta: { lastUpdated: "2019-11-01T09:29:23.356+11:00" },
@@ -5969,7 +5969,7 @@ export namespace StructureDefinitionQuestionnaire {
   };
   export type Output = fhirTypes.Questionnaire;
   export type IOp = IOperation<Input, Output>;
-  export const Op: IOp = new Operation<Input, Output>({
+  export const Op: IOp = new Operation<Input, Output>("4.0", {
     resourceType: "OperationDefinition",
     id: "StructureDefinition-questionnaire",
     meta: { lastUpdated: "2019-11-01T09:29:23.356+11:00" },
@@ -6074,7 +6074,7 @@ export namespace StructureDefinitionSnapshot {
   };
   export type Output = fhirTypes.StructureDefinition;
   export type IOp = IOperation<Input, Output>;
-  export const Op: IOp = new Operation<Input, Output>({
+  export const Op: IOp = new Operation<Input, Output>("4.0", {
     resourceType: "OperationDefinition",
     id: "StructureDefinition-snapshot",
     meta: { lastUpdated: "2019-11-01T09:29:23.356+11:00" },
@@ -6149,7 +6149,7 @@ export namespace StructureMapTransform {
   export type Input = { source?: fhirTypes.uri; content: fhirTypes.Resource };
   export type Output = fhirTypes.Resource;
   export type IOp = IOperation<Input, Output>;
-  export const Op: IOp = new Operation<Input, Output>({
+  export const Op: IOp = new Operation<Input, Output>("4.0", {
     resourceType: "OperationDefinition",
     id: "StructureMap-transform",
     meta: { lastUpdated: "2019-11-01T09:29:23.356+11:00" },
@@ -6246,7 +6246,7 @@ export namespace ValueSetExpand {
   };
   export type Output = fhirTypes.ValueSet;
   export type IOp = IOperation<Input, Output>;
-  export const Op: IOp = new Operation<Input, Output>({
+  export const Op: IOp = new Operation<Input, Output>("4.0", {
     resourceType: "OperationDefinition",
     id: "ValueSet-expand",
     meta: { lastUpdated: "2019-11-01T09:29:23.356+11:00" },
@@ -6516,7 +6516,7 @@ export namespace ValueSetValidateCode {
     display?: fhirTypes.string;
   };
   export type IOp = IOperation<Input, Output>;
-  export const Op: IOp = new Operation<Input, Output>({
+  export const Op: IOp = new Operation<Input, Output>("4.0", {
     resourceType: "OperationDefinition",
     id: "ValueSet-validate-code",
     meta: { lastUpdated: "2019-11-01T09:29:23.356+11:00" },

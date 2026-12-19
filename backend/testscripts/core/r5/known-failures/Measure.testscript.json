@@ -1,0 +1,916 @@
+{
+    "id": "core-r5-measure-known-failures",
+    "url": "https://haste.health/fhir/TestScript/core-r5-measure-known-failures",
+    "title": "Core R5 Measure TestScript: known failures",
+    "name": "Core R5 Measure TestScript: known failures",
+    "status": "active",
+    "description": "Search parameters of the R5 Measure resource that fail today. A reference search parameter over a canonical element cannot be searched by the canonical URL: the search is refused with 400 \"Invalid parameter value\". `:missing` works and is tested in the type's own script.",
+    "resourceType": "TestScript",
+    "contained": [
+        {
+            "status": "draft",
+            "relatedArtifact": [
+                {
+                    "type": "composed-of",
+                    "resource": "http://example.org/fhir/composedof"
+                }
+            ],
+            "id": "measure-composed-of-match-1",
+            "resourceType": "Measure",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "core-measure-known-test"
+                    },
+                    {
+                        "code": "known-scope-composed-of"
+                    }
+                ]
+            }
+        },
+        {
+            "status": "draft",
+            "relatedArtifact": [
+                {
+                    "type": "composed-of",
+                    "resource": "http://example.org/fhir/composedof-other"
+                }
+            ],
+            "id": "measure-composed-of-other-2",
+            "resourceType": "Measure",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "core-measure-known-test"
+                    },
+                    {
+                        "code": "known-scope-composed-of"
+                    }
+                ]
+            }
+        },
+        {
+            "status": "draft",
+            "relatedArtifact": [
+                {
+                    "type": "depends-on",
+                    "resource": "http://example.org/fhir/dependson"
+                }
+            ],
+            "id": "measure-depends-on-match-3",
+            "resourceType": "Measure",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "core-measure-known-test"
+                    },
+                    {
+                        "code": "known-scope-depends-on"
+                    }
+                ]
+            }
+        },
+        {
+            "status": "draft",
+            "relatedArtifact": [
+                {
+                    "type": "depends-on",
+                    "resource": "http://example.org/fhir/dependson-other"
+                }
+            ],
+            "id": "measure-depends-on-other-4",
+            "resourceType": "Measure",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "core-measure-known-test"
+                    },
+                    {
+                        "code": "known-scope-depends-on"
+                    }
+                ]
+            }
+        },
+        {
+            "status": "draft",
+            "relatedArtifact": [
+                {
+                    "type": "derived-from",
+                    "resource": "http://example.org/fhir/derivedfrom"
+                }
+            ],
+            "id": "measure-derived-from-match-5",
+            "resourceType": "Measure",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "core-measure-known-test"
+                    },
+                    {
+                        "code": "known-scope-derived-from"
+                    }
+                ]
+            }
+        },
+        {
+            "status": "draft",
+            "relatedArtifact": [
+                {
+                    "type": "derived-from",
+                    "resource": "http://example.org/fhir/derivedfrom-other"
+                }
+            ],
+            "id": "measure-derived-from-other-6",
+            "resourceType": "Measure",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "core-measure-known-test"
+                    },
+                    {
+                        "code": "known-scope-derived-from"
+                    }
+                ]
+            }
+        },
+        {
+            "status": "draft",
+            "relatedArtifact": [
+                {
+                    "type": "predecessor",
+                    "resource": "http://example.org/fhir/predecessor"
+                }
+            ],
+            "id": "measure-predecessor-match-7",
+            "resourceType": "Measure",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "core-measure-known-test"
+                    },
+                    {
+                        "code": "known-scope-predecessor"
+                    }
+                ]
+            }
+        },
+        {
+            "status": "draft",
+            "relatedArtifact": [
+                {
+                    "type": "predecessor",
+                    "resource": "http://example.org/fhir/predecessor-other"
+                }
+            ],
+            "id": "measure-predecessor-other-8",
+            "resourceType": "Measure",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "core-measure-known-test"
+                    },
+                    {
+                        "code": "known-scope-predecessor"
+                    }
+                ]
+            }
+        },
+        {
+            "status": "draft",
+            "relatedArtifact": [
+                {
+                    "type": "successor",
+                    "resource": "http://example.org/fhir/successor"
+                }
+            ],
+            "id": "measure-successor-match-9",
+            "resourceType": "Measure",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "core-measure-known-test"
+                    },
+                    {
+                        "code": "known-scope-successor"
+                    }
+                ]
+            }
+        },
+        {
+            "status": "draft",
+            "relatedArtifact": [
+                {
+                    "type": "successor",
+                    "resource": "http://example.org/fhir/successor-other"
+                }
+            ],
+            "id": "measure-successor-other-10",
+            "resourceType": "Measure",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "core-measure-known-test"
+                    },
+                    {
+                        "code": "known-scope-successor"
+                    }
+                ]
+            }
+        }
+    ],
+    "fixture": [
+        {
+            "id": "fixture-measure-composed-of-match-1",
+            "resource": {
+                "reference": "#measure-composed-of-match-1"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-measure-composed-of-other-2",
+            "resource": {
+                "reference": "#measure-composed-of-other-2"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-measure-depends-on-match-3",
+            "resource": {
+                "reference": "#measure-depends-on-match-3"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-measure-depends-on-other-4",
+            "resource": {
+                "reference": "#measure-depends-on-other-4"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-measure-derived-from-match-5",
+            "resource": {
+                "reference": "#measure-derived-from-match-5"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-measure-derived-from-other-6",
+            "resource": {
+                "reference": "#measure-derived-from-other-6"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-measure-predecessor-match-7",
+            "resource": {
+                "reference": "#measure-predecessor-match-7"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-measure-predecessor-other-8",
+            "resource": {
+                "reference": "#measure-predecessor-other-8"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-measure-successor-match-9",
+            "resource": {
+                "reference": "#measure-successor-match-9"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-measure-successor-other-10",
+            "resource": {
+                "reference": "#measure-successor-other-10"
+            },
+            "autocreate": false,
+            "autodelete": false
+        }
+    ],
+    "test": [
+        {
+            "id": "01-search-composed-of",
+            "name": "Search Measure by composed-of (reference)",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "create"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "create"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "Measure",
+                        "sourceId": "fixture-measure-composed-of-match-1",
+                        "responseId": "composed-of-response"
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "create"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "create"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "Measure",
+                        "sourceId": "fixture-measure-composed-of-other-2",
+                        "responseId": "composed-of-other-response"
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "search"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "search"
+                                    },
+                                    {
+                                        "url": "searchParameterUrl",
+                                        "valueUri": "http://hl7.org/fhir/SearchParameter/MetadataResource-composed-of"
+                                    },
+                                    {
+                                        "url": "searchParameterCode",
+                                        "valueCode": "composed-of"
+                                    },
+                                    {
+                                        "url": "variant",
+                                        "valueCode": "url"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "Measure",
+                        "params": "composed-of=http://example.org/fhir/composedof&_tag=core-measure-known-test&_tag=known-scope-composed-of"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "Bundle.entry.count()",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "composed-of-url",
+                        "operator": "equals",
+                        "value": "1",
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "search"
+                                    },
+                                    {
+                                        "url": "searchParameterUrl",
+                                        "valueUri": "http://hl7.org/fhir/SearchParameter/MetadataResource-composed-of"
+                                    },
+                                    {
+                                        "url": "searchParameterCode",
+                                        "valueCode": "composed-of"
+                                    },
+                                    {
+                                        "url": "variant",
+                                        "valueCode": "url"
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                }
+            ]
+        },
+        {
+            "id": "02-search-depends-on",
+            "name": "Search Measure by depends-on (reference)",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "create"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "create"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "Measure",
+                        "sourceId": "fixture-measure-depends-on-match-3",
+                        "responseId": "depends-on-response"
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "create"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "create"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "Measure",
+                        "sourceId": "fixture-measure-depends-on-other-4",
+                        "responseId": "depends-on-other-response"
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "search"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "search"
+                                    },
+                                    {
+                                        "url": "searchParameterUrl",
+                                        "valueUri": "http://hl7.org/fhir/SearchParameter/MetadataResource-depends-on"
+                                    },
+                                    {
+                                        "url": "searchParameterCode",
+                                        "valueCode": "depends-on"
+                                    },
+                                    {
+                                        "url": "variant",
+                                        "valueCode": "url"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "Measure",
+                        "params": "depends-on=http://example.org/fhir/dependson&_tag=core-measure-known-test&_tag=known-scope-depends-on"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "Bundle.entry.count()",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "depends-on-url",
+                        "operator": "equals",
+                        "value": "1",
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "search"
+                                    },
+                                    {
+                                        "url": "searchParameterUrl",
+                                        "valueUri": "http://hl7.org/fhir/SearchParameter/MetadataResource-depends-on"
+                                    },
+                                    {
+                                        "url": "searchParameterCode",
+                                        "valueCode": "depends-on"
+                                    },
+                                    {
+                                        "url": "variant",
+                                        "valueCode": "url"
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                }
+            ]
+        },
+        {
+            "id": "03-search-derived-from",
+            "name": "Search Measure by derived-from (reference)",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "create"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "create"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "Measure",
+                        "sourceId": "fixture-measure-derived-from-match-5",
+                        "responseId": "derived-from-response"
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "create"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "create"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "Measure",
+                        "sourceId": "fixture-measure-derived-from-other-6",
+                        "responseId": "derived-from-other-response"
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "search"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "search"
+                                    },
+                                    {
+                                        "url": "searchParameterUrl",
+                                        "valueUri": "http://hl7.org/fhir/SearchParameter/MetadataResource-derived-from"
+                                    },
+                                    {
+                                        "url": "searchParameterCode",
+                                        "valueCode": "derived-from"
+                                    },
+                                    {
+                                        "url": "variant",
+                                        "valueCode": "url"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "Measure",
+                        "params": "derived-from=http://example.org/fhir/derivedfrom&_tag=core-measure-known-test&_tag=known-scope-derived-from"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "Bundle.entry.count()",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "derived-from-url",
+                        "operator": "equals",
+                        "value": "1",
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "search"
+                                    },
+                                    {
+                                        "url": "searchParameterUrl",
+                                        "valueUri": "http://hl7.org/fhir/SearchParameter/MetadataResource-derived-from"
+                                    },
+                                    {
+                                        "url": "searchParameterCode",
+                                        "valueCode": "derived-from"
+                                    },
+                                    {
+                                        "url": "variant",
+                                        "valueCode": "url"
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                }
+            ]
+        },
+        {
+            "id": "04-search-predecessor",
+            "name": "Search Measure by predecessor (reference)",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "create"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "create"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "Measure",
+                        "sourceId": "fixture-measure-predecessor-match-7",
+                        "responseId": "predecessor-response"
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "create"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "create"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "Measure",
+                        "sourceId": "fixture-measure-predecessor-other-8",
+                        "responseId": "predecessor-other-response"
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "search"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "search"
+                                    },
+                                    {
+                                        "url": "searchParameterUrl",
+                                        "valueUri": "http://hl7.org/fhir/SearchParameter/MetadataResource-predecessor"
+                                    },
+                                    {
+                                        "url": "searchParameterCode",
+                                        "valueCode": "predecessor"
+                                    },
+                                    {
+                                        "url": "variant",
+                                        "valueCode": "url"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "Measure",
+                        "params": "predecessor=http://example.org/fhir/predecessor&_tag=core-measure-known-test&_tag=known-scope-predecessor"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "Bundle.entry.count()",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "predecessor-url",
+                        "operator": "equals",
+                        "value": "1",
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "search"
+                                    },
+                                    {
+                                        "url": "searchParameterUrl",
+                                        "valueUri": "http://hl7.org/fhir/SearchParameter/MetadataResource-predecessor"
+                                    },
+                                    {
+                                        "url": "searchParameterCode",
+                                        "valueCode": "predecessor"
+                                    },
+                                    {
+                                        "url": "variant",
+                                        "valueCode": "url"
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                }
+            ]
+        },
+        {
+            "id": "05-search-successor",
+            "name": "Search Measure by successor (reference)",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "create"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "create"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "Measure",
+                        "sourceId": "fixture-measure-successor-match-9",
+                        "responseId": "successor-response"
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "create"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "create"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "Measure",
+                        "sourceId": "fixture-measure-successor-other-10",
+                        "responseId": "successor-other-response"
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "search"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "search"
+                                    },
+                                    {
+                                        "url": "searchParameterUrl",
+                                        "valueUri": "http://hl7.org/fhir/SearchParameter/MetadataResource-successor"
+                                    },
+                                    {
+                                        "url": "searchParameterCode",
+                                        "valueCode": "successor"
+                                    },
+                                    {
+                                        "url": "variant",
+                                        "valueCode": "url"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "Measure",
+                        "params": "successor=http://example.org/fhir/successor&_tag=core-measure-known-test&_tag=known-scope-successor"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "Bundle.entry.count()",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "successor-url",
+                        "operator": "equals",
+                        "value": "1",
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "search"
+                                    },
+                                    {
+                                        "url": "searchParameterUrl",
+                                        "valueUri": "http://hl7.org/fhir/SearchParameter/MetadataResource-successor"
+                                    },
+                                    {
+                                        "url": "searchParameterCode",
+                                        "valueCode": "successor"
+                                    },
+                                    {
+                                        "url": "variant",
+                                        "valueCode": "url"
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                }
+            ]
+        }
+    ],
+    "teardown": {
+        "action": [
+            {
+                "operation": {
+                    "type": {
+                        "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                        "code": "deleteCondMultiple"
+                    },
+                    "resource": "Measure",
+                    "params": "_tag=core-measure-known-test",
+                    "description": "Delete Measure resources created in test.",
+                    "encodeRequestUrl": false
+                }
+            }
+        ]
+    }
+}

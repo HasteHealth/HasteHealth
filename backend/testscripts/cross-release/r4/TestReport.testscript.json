@@ -1,0 +1,190 @@
+{
+    "id": "cross-release-r4-testreport",
+    "url": "https://haste.health/fhir/TestScript/cross-release-r4-testreport",
+    "title": "R4 refuses R5's TestReport elements",
+    "name": "R4 refuses R5's TestReport elements",
+    "status": "active",
+    "description": "Every element only R5's TestReport has is refused by a R4 project: each is added by a JSON Patch to a TestReport the project accepted, and the patch is refused.",
+    "resourceType": "TestScript",
+    "contained": [
+        {
+            "status": "completed",
+            "testScript": {
+                "reference": "TestScript/example"
+            },
+            "result": "pass",
+            "id": "testreport-accepted-1",
+            "resourceType": "TestReport",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "cross-release-r4-testreport-test"
+                    }
+                ]
+            }
+        },
+        {
+            "id": "patch-1",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL3NldHVwIiwgInZhbHVlIjogeyJhY3Rpb24iOiBbeyJhc3NlcnQiOiB7InJlc3VsdCI6ICJwYXNzIiwgInJlcXVpcmVtZW50IjogW3siaWQiOiAiZXhhbXBsZSJ9XX19XX19XQ=="
+        }
+    ],
+    "fixture": [
+        {
+            "id": "fixture-testreport-accepted-1",
+            "resource": {
+                "reference": "#testreport-accepted-1"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-1",
+            "resource": {
+                "reference": "#patch-1"
+            },
+            "autocreate": false,
+            "autodelete": false
+        }
+    ],
+    "test": [
+        {
+            "id": "01-create-testreport",
+            "name": "An R4 TestReport is accepted",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "create"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "create"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "TestReport",
+                        "sourceId": "fixture-testreport-accepted-1",
+                        "responseId": "testreport-accepted-1-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "resource": "TestReport",
+                        "direction": "response",
+                        "warningOnly": false,
+                        "label": "testreport-accepted-1-created"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "02-refuse-1",
+            "name": "TestReport.setup.action.assert.requirement (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "TestReport",
+                        "targetId": "testreport-accepted-1-response",
+                        "sourceId": "fixture-patch-1",
+                        "responseId": "patch-1-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "patch-1-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]requirement[^A-Za-z0-9].*')",
+                        "warningOnly": false,
+                        "label": "patch-1-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "03-unchanged-testreport",
+            "name": "The TestReport is as it was created",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "read"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "read"
+                                    }
+                                ]
+                            }
+                        ],
+                        "targetId": "testreport-accepted-1-response",
+                        "responseId": "testreport-accepted-1-response-read"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "TestReport.meta.versionId",
+                        "warningOnly": false,
+                        "label": "testreport-accepted-1-response-unchanged",
+                        "operator": "equals",
+                        "compareToSourceId": "testreport-accepted-1-response",
+                        "compareToSourceExpression": "TestReport.meta.versionId"
+                    }
+                }
+            ]
+        }
+    ],
+    "teardown": {
+        "action": [
+            {
+                "operation": {
+                    "type": {
+                        "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                        "code": "deleteCondMultiple"
+                    },
+                    "resource": "TestReport",
+                    "params": "_tag=cross-release-r4-testreport-test",
+                    "description": "Delete TestReport resources created in test.",
+                    "encodeRequestUrl": false
+                }
+            }
+        ]
+    }
+}

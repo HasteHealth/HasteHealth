@@ -13,7 +13,7 @@
   "scripts": {
     "build": "tsc",
     "test": "pnpm node --experimental-vm-modules $(pnpm bin jest)",
-    "generate": "pnpm node ../cli/lib/hastehealth.js generate operations --output=./src/r4 && pnpm prettier --write ./src/r4/**/*.ts",
+    "generate": "pnpm node ../cli/lib/hastehealth.js generate operations --output=./src && pnpm prettier --write \"./src/*/ops.ts\"",
     "prepublishOnly": "pnpm build"
   },
   "dependencies": {
@@ -21,13 +21,16 @@
   },
   "exports": {
     "./lib/r4/ops": "./lib/r4/ops.js",
-    "./r4": "./lib/r4/ops.js"
+    "./r4": "./lib/r4/ops.js",
+    "./lib/r5/ops": "./lib/r5/ops.js",
+    "./r5": "./lib/r5/ops.js"
   },
   "devDependencies": {
     "@haste-health/artifacts": "workspace:^",
     "@haste-health/fhir-types": "workspace:^",
     "@haste-health/haste-health.fhir.r4.core": "workspace:^",
     "@haste-health/hl7.fhir.r4.core": "workspace:^",
+    "@haste-health/hl7.fhir.r5.core": "workspace:^",
     "@jest/globals": "^30.5.2",
     "jest": "^30.5.2",
     "prettier": "^3.10.2",

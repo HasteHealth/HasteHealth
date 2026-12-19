@@ -1,0 +1,407 @@
+{
+    "id": "core-r5-searchparameter-known-failures",
+    "url": "https://haste.health/fhir/TestScript/core-r5-searchparameter-known-failures",
+    "title": "Core R5 SearchParameter TestScript: known failures",
+    "name": "Core R5 SearchParameter TestScript: known failures",
+    "status": "active",
+    "description": "Search parameters of the R5 SearchParameter resource that fail today. A reference search parameter over a canonical element cannot be searched by the canonical URL: the search is refused with 400 \"Invalid parameter value\". `:missing` works and is tested in the type's own script.",
+    "resourceType": "TestScript",
+    "contained": [
+        {
+            "url": "http://example.org/fhir/example",
+            "name": "example",
+            "status": "draft",
+            "description": "example",
+            "code": "example",
+            "base": [
+                "Account"
+            ],
+            "type": "number",
+            "component": [
+                {
+                    "definition": "http://example.org/fhir/component",
+                    "expression": "example"
+                }
+            ],
+            "id": "searchparameter-component-match-1",
+            "resourceType": "SearchParameter",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "core-searchparameter-known-test"
+                    },
+                    {
+                        "code": "known-scope-component"
+                    }
+                ]
+            }
+        },
+        {
+            "url": "http://example.org/fhir/example",
+            "name": "example",
+            "status": "draft",
+            "description": "example",
+            "code": "example",
+            "base": [
+                "Account"
+            ],
+            "type": "number",
+            "component": [
+                {
+                    "definition": "http://example.org/fhir/component-other",
+                    "expression": "example"
+                }
+            ],
+            "id": "searchparameter-component-other-2",
+            "resourceType": "SearchParameter",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "core-searchparameter-known-test"
+                    },
+                    {
+                        "code": "known-scope-component"
+                    }
+                ]
+            }
+        },
+        {
+            "url": "http://example.org/fhir/example",
+            "name": "example",
+            "status": "draft",
+            "description": "example",
+            "code": "example",
+            "base": [
+                "Account"
+            ],
+            "type": "number",
+            "derivedFrom": "http://example.org/fhir/derivedfrom",
+            "id": "searchparameter-derived-from-match-3",
+            "resourceType": "SearchParameter",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "core-searchparameter-known-test"
+                    },
+                    {
+                        "code": "known-scope-derived-from"
+                    }
+                ]
+            }
+        },
+        {
+            "url": "http://example.org/fhir/example",
+            "name": "example",
+            "status": "draft",
+            "description": "example",
+            "code": "example",
+            "base": [
+                "Account"
+            ],
+            "type": "number",
+            "derivedFrom": "http://example.org/fhir/derivedfrom-other",
+            "id": "searchparameter-derived-from-other-4",
+            "resourceType": "SearchParameter",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "core-searchparameter-known-test"
+                    },
+                    {
+                        "code": "known-scope-derived-from"
+                    }
+                ]
+            }
+        }
+    ],
+    "fixture": [
+        {
+            "id": "fixture-searchparameter-component-match-1",
+            "resource": {
+                "reference": "#searchparameter-component-match-1"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-searchparameter-component-other-2",
+            "resource": {
+                "reference": "#searchparameter-component-other-2"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-searchparameter-derived-from-match-3",
+            "resource": {
+                "reference": "#searchparameter-derived-from-match-3"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-searchparameter-derived-from-other-4",
+            "resource": {
+                "reference": "#searchparameter-derived-from-other-4"
+            },
+            "autocreate": false,
+            "autodelete": false
+        }
+    ],
+    "test": [
+        {
+            "id": "01-search-component",
+            "name": "Search SearchParameter by component (reference)",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "create"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "create"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "SearchParameter",
+                        "sourceId": "fixture-searchparameter-component-match-1",
+                        "responseId": "component-response"
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "create"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "create"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "SearchParameter",
+                        "sourceId": "fixture-searchparameter-component-other-2",
+                        "responseId": "component-other-response"
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "search"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "search"
+                                    },
+                                    {
+                                        "url": "searchParameterUrl",
+                                        "valueUri": "http://hl7.org/fhir/SearchParameter/SearchParameter-component"
+                                    },
+                                    {
+                                        "url": "searchParameterCode",
+                                        "valueCode": "component"
+                                    },
+                                    {
+                                        "url": "variant",
+                                        "valueCode": "url"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "SearchParameter",
+                        "params": "component=http://example.org/fhir/component&_tag=core-searchparameter-known-test&_tag=known-scope-component"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "Bundle.entry.count()",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "component-url",
+                        "operator": "equals",
+                        "value": "1",
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "search"
+                                    },
+                                    {
+                                        "url": "searchParameterUrl",
+                                        "valueUri": "http://hl7.org/fhir/SearchParameter/SearchParameter-component"
+                                    },
+                                    {
+                                        "url": "searchParameterCode",
+                                        "valueCode": "component"
+                                    },
+                                    {
+                                        "url": "variant",
+                                        "valueCode": "url"
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                }
+            ]
+        },
+        {
+            "id": "02-search-derived-from",
+            "name": "Search SearchParameter by derived-from (reference)",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "create"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "create"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "SearchParameter",
+                        "sourceId": "fixture-searchparameter-derived-from-match-3",
+                        "responseId": "derived-from-response"
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "create"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "create"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "SearchParameter",
+                        "sourceId": "fixture-searchparameter-derived-from-other-4",
+                        "responseId": "derived-from-other-response"
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "search"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "search"
+                                    },
+                                    {
+                                        "url": "searchParameterUrl",
+                                        "valueUri": "http://hl7.org/fhir/SearchParameter/SearchParameter-derived-from"
+                                    },
+                                    {
+                                        "url": "searchParameterCode",
+                                        "valueCode": "derived-from"
+                                    },
+                                    {
+                                        "url": "variant",
+                                        "valueCode": "url"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "SearchParameter",
+                        "params": "derived-from=http://example.org/fhir/derivedfrom&_tag=core-searchparameter-known-test&_tag=known-scope-derived-from"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "Bundle.entry.count()",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "derived-from-url",
+                        "operator": "equals",
+                        "value": "1",
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "search"
+                                    },
+                                    {
+                                        "url": "searchParameterUrl",
+                                        "valueUri": "http://hl7.org/fhir/SearchParameter/SearchParameter-derived-from"
+                                    },
+                                    {
+                                        "url": "searchParameterCode",
+                                        "valueCode": "derived-from"
+                                    },
+                                    {
+                                        "url": "variant",
+                                        "valueCode": "url"
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                }
+            ]
+        }
+    ],
+    "teardown": {
+        "action": [
+            {
+                "operation": {
+                    "type": {
+                        "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                        "code": "deleteCondMultiple"
+                    },
+                    "resource": "SearchParameter",
+                    "params": "_tag=core-searchparameter-known-test",
+                    "description": "Delete SearchParameter resources created in test.",
+                    "encodeRequestUrl": false
+                }
+            }
+        ]
+    }
+}

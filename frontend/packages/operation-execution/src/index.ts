@@ -1,34 +1,54 @@
 import { descend, typedPointer } from "@haste-health/fhir-pointer";
-import { resourceTypes } from "@haste-health/fhir-types/r4/sets";
 import {
-  OperationDefinition,
-  OperationDefinitionParameter,
   OperationOutcomeIssue,
-  Parameters,
-  Resource,
   code,
   uri,
 } from "@haste-health/fhir-types/r4/types";
-import { R4, ResourceType } from "@haste-health/fhir-types/versions";
+import {
+  AllResourceTypes,
+  FHIR_VERSION,
+  Resource,
+} from "@haste-health/fhir-types/versions";
 import validate from "@haste-health/fhir-validation";
 import type { ValidationCTX } from "@haste-health/fhir-validation/types";
+import { isResourceType } from "@haste-health/meta-value/utilities";
 import {
   OperationError,
   issueError,
   outcomeError,
 } from "@haste-health/operation-outcomes";
 
-type ParameterDefinitions = NonNullable<OperationDefinition["parameter"]>;
+/** An OperationDefinition and a Parameters, of any FHIR version. */
+type OperationDefinition = Resource<FHIR_VERSION, "OperationDefinition">;
+type Parameters = Resource<FHIR_VERSION, "Parameters">;
+
+type ParameterDefinition = NonNullable<
+  OperationDefinition["parameter"]
+>[number];
+type ParameterDefinitions = ParameterDefinition[];
+type Parameter = NonNullable<Parameters["parameter"]>[number];
+
+/** Whether a parameter of this type holds a resource of the version. */
+function holdsResource(
+  fhirVersion: FHIR_VERSION,
+  type: string | undefined
+): boolean {
+  return (
+    type === "Any" ||
+    (type !== undefined && isResourceType(fhirVersion, type as uri))
+  );
+}
 
 function capitalize(string: string) {
   return string.charAt(0).toUpperCase() + string.slice(1);
 }
 
 export function mapToParameter(
-  definition: NonNullable<ParameterDefinitions[number]>,
+  fhirVersion: FHIR_VERSION,
+  definition: ParameterDefinition,
   use: "out" | "in",
   valueMap: any
-): NonNullable<Parameters["parameter"]> {
+): Parameter[] {
   const isArray = definition.max !== "1";
   let value = valueMap[definition.name];
   if (value === undefined || value === null) return [];
@@ -36,12 +56,12 @@ export function mapToParameter(
   if (!isArray) value = [value];
   if (isArray && !Array.isArray(value)) value = [value];
 
-  const params: NonNullable<Parameters["parameter"]> = value.map(
-    (value: any): NonNullable<Parameters["parameter"]>[number] => {
+  const params: Parameter[] = value.map(
+    (value: any): Parameter => {
       if (definition.type) {
         if (definition.type === "Type")
           throw new Error("Cannot process 'Type'");
-        if (definition.type === "Any" || resourceTypes.has(definition.type)) {
+        if (holdsResource(fhirVersion, definition.type)) {
           return { name: definition.name, resource: value };
         }
         const fieldName = `value${capitalize(definition.type || "")}`;
@@ -62,10 +82,10 @@ export function mapToParameter(
         name: definition.name,
         part: definition.part
           .map((partDefinition) => {
-            return mapToParameter(partDefinition, use, value);
+            return mapToParameter(fhirVersion, partDefinition, use, value);
           })
           .flat(),
-      };
+      } as Parameter;
     }
   );
 
@@ -73,26 +93,33 @@ export function mapToParameter(
 }
 
 export function toParametersResource(
+  fhirVersion: FHIR_VERSION,
   operationDefinition: OperationDefinition,
   use: "out" | "in",
   value: Record<string, unknown>
 ): Parameters {
-  const definitions =
-    operationDefinition.parameter?.filter((param) => param.use === use) || [];
-  const parameters: Parameters = {
+  const definitions = parameterDefinitions(operationDefinition, use);
+  return {
     resourceType: "Parameters",
     parameter: definitions
-      .map((definition) => mapToParameter(definition, use, value))
+      .map((definition) => mapToParameter(fhirVersion, definition, use, value))
       .flat(),
-  };
+  } as Parameters;
+}
 
-  return parameters;
+function parameterDefinitions(
+  operationDefinition: OperationDefinition,
+  use: "out" | "in"
+): ParameterDefinitions {
+  return (operationDefinition.parameter ?? []).filter(
+    (param: ParameterDefinition) => param.use === use
+  );
 }
 
 function validateNoExtraFields(
   definitions: ParameterDefinitions,
   use: "out" | "in",
-  parameters: NonNullable<Parameters["parameter"]>
+  parameters: Parameter[]
 ) {
   const definitionNames = new Set(
     definitions
@@ -110,9 +137,10 @@ function validateNoExtraFields(
 }
 
 function parseParameter(
-  definition: ParameterDefinitions[number],
+  fhirVersion: FHIR_VERSION,
+  definition: ParameterDefinition,
   use: "out" | "in",
-  parameters: NonNullable<Parameters["parameter"]>
+  parameters: Parameter[]
 ) {
   const isRequired = definition.min > 1;
   const isArray = definition.max !== "1";
@@ -120,10 +148,7 @@ function parseParameter(
   const parsedParameters = parameters
     .map((param) => {
       if (definition.type || definition.searchType) {
-        if (
-          definition.type === "Any" ||
-          resourceTypes.has(definition.type || "")
-        ) {
+        if (holdsResource(fhirVersion, definition.type)) {
           return param.resource;
         } else {
           if (!definition.type) {
@@ -156,6 +181,7 @@ function parseParameter(
         return (definition.part || []).reduce(
           (acc: Record<string, unknown>, paramDefinition) => {
             const parsedParam = parseParameter(
+              fhirVersion,
               paramDefinition,
               use,
               (param.part || []).filter(
@@ -192,20 +218,21 @@ function parseParameter(
 }
 
 export function parseParameters(
+  fhirVersion: FHIR_VERSION,
   operationDefinition: OperationDefinition,
   use: "out" | "in",
   parameters: Parameters
 ) {
-  const paramDefinitions =
-    operationDefinition.parameter?.filter((param) => param.use === use) || [];
-  validateNoExtraFields(paramDefinitions, use, parameters.parameter || []);
+  const paramDefinitions = parameterDefinitions(operationDefinition, use);
+  const given: Parameter[] = parameters.parameter ?? [];
+  validateNoExtraFields(paramDefinitions, use, given);
   const parametersParsed: Record<string, unknown> = paramDefinitions.reduce(
     (parametersParsed: Record<string, unknown>, parameterDefinition) => {
-      const curParameters =
-        parameters.parameter?.filter(
-          (param) => param.name === parameterDefinition.name
-        ) || [];
+      const curParameters = given.filter(
+        (param) => param.name === parameterDefinition.name
+      );
       const parsedParam = parseParameter(
+        fhirVersion,
         parameterDefinition,
         use,
         curParameters
@@ -235,7 +262,7 @@ function isRecord(input: unknown): input is Record<string, unknown> {
 }
 
 function validateRequired(
-  definitions: NonNullable<OperationDefinition["parameter"]>,
+  definitions: ParameterDefinitions,
   value: Record<string, unknown>
 ): OperationOutcomeIssue[] {
   return definitions
@@ -243,7 +270,7 @@ function validateRequired(
     .reduce(
       (
         issues: OperationOutcomeIssue[],
-        definition: OperationDefinitionParameter
+        definition: ParameterDefinition
       ) => {
         if (!(definition.name in value))
           return [
@@ -261,7 +288,7 @@ function validateRequired(
 }
 
 function validateCardinalities(
-  definition: NonNullable<OperationDefinition["parameter"]>[number],
+  definition: ParameterDefinition,
   value: unknown[]
 ) {
   if (definition.min > value.length)
@@ -283,7 +310,7 @@ function validateCardinalities(
 
 async function validateParameter<Use extends "in" | "out">(
   ctx: ValidationCTX,
-  paramDefinition: NonNullable<OperationDefinition["parameter"]>[number],
+  paramDefinition: ParameterDefinition,
   use: Use,
   value: any
 ): Promise<OperationOutcomeIssue[]> {
@@ -354,9 +381,7 @@ async function validateParameters<T extends IOperation<unknown, unknown>>(
   value: unknown
 ): Promise<OperationOutcomeIssue[]> {
   let issues: OperationOutcomeIssue[] = [];
-  const definitions = (op.operationDefinition.parameter || []).filter(
-    (p) => p.use === (use as code)
-  );
+  const definitions = parameterDefinitions(op.operationDefinition, use);
   const parameterName = use === "in" ? "input" : "output";
 
   if (!isRecord(value))
@@ -399,6 +424,8 @@ export interface OpCTX extends ValidationCTX {
 
 export interface IOperation<I, O> {
   code: code;
+  /** The FHIR version the operation is defined in: its definition, input and output are that version's. */
+  fhirVersion: FHIR_VERSION;
   get operationDefinition(): OperationDefinition;
   parseToObject<Use extends "in" | "out">(
     use: Use,
@@ -415,15 +442,17 @@ export interface IOperation<I, O> {
   ): Promise<OperationOutcomeIssue[]>;
 }
 
-function isStrictlyReturn(op: OperationDefinition): boolean {
-  const outputParameters = op.parameter?.filter((p) => p.use === "out") || [];
+function isStrictlyReturn(
+  fhirVersion: FHIR_VERSION,
+  op: OperationDefinition
+): boolean {
+  const outputParameters = parameterDefinitions(op, "out");
   if (outputParameters.length === 1) {
     return (
       outputParameters[0].name === "return" &&
       outputParameters[0].max === "1" &&
       outputParameters[0].min === 1 &&
-      (outputParameters[0].type === "Any" ||
-        resourceTypes.has(outputParameters[0].type || ""))
+      holdsResource(fhirVersion, outputParameters[0].type)
     );
   }
   return false;
@@ -434,13 +463,13 @@ function isStrictlyReturn(op: OperationDefinition): boolean {
  */
 function singleResource(
   op: OperationDefinition,
-  type: ResourceType<R4>
-): code | undefined {
-  const foundName = op.parameter?.filter(
-    (p) =>
+  type: AllResourceTypes
+): string | undefined {
+  const foundName = (op.parameter ?? []).filter(
+    (p: ParameterDefinition) =>
       p.type === type || p.type === "Resource" || p.type === "DomainResource"
   );
-  if (foundName?.length !== 1) return undefined;
+  if (foundName.length !== 1) return undefined;
   return foundName[0].name;
 }
 
@@ -452,9 +481,14 @@ export type OPMetadata<O> = O extends IOperation<infer Input, infer Output>
 
 export class Operation<I, O> implements IOperation<I, O> {
   private readonly _operationDefinition: OperationDefinition;
+  readonly fhirVersion: FHIR_VERSION;
   code: code;
-  constructor(operationDefinition: OperationDefinition) {
-    this.code = operationDefinition.code;
+  constructor(
+    fhirVersion: FHIR_VERSION,
+    operationDefinition: OperationDefinition
+  ) {
+    this.fhirVersion = fhirVersion;
+    this.code = operationDefinition.code as code;
     this._operationDefinition = operationDefinition;
   }
   get operationDefinition(): OperationDefinition {
@@ -462,13 +496,13 @@ export class Operation<I, O> implements IOperation<I, O> {
   }
   parseToObject<Use extends "in" | "out">(
     use: Use,
-    passedInInput: Parameters | Resource
+    passedInInput: Resource<FHIR_VERSION, AllResourceTypes>
   ): InputOutput<I, O>[Use] {
     let input = passedInInput;
     if (
       use === "out" &&
       !isParameters(input) &&
-      isStrictlyReturn(this.operationDefinition)
+      isStrictlyReturn(this.fhirVersion, this.operationDefinition)
     ) {
       return input as InputOutput<I, O>[Use];
     }
@@ -476,7 +510,7 @@ export class Operation<I, O> implements IOperation<I, O> {
     if (
       use === "in" &&
       input.resourceType !== "Parameters" &&
-      resourceTypes.has(input.resourceType)
+      isResourceType(this.fhirVersion, input.resourceType as uri)
     ) {
       const fieldName = singleResource(
         this.operationDefinition,
@@ -496,7 +530,12 @@ export class Operation<I, O> implements IOperation<I, O> {
       );
     }
 
-    const output = parseParameters(this._operationDefinition, use, input);
+    const output = parseParameters(
+      this.fhirVersion,
+      this._operationDefinition,
+      use,
+      input
+    );
     return output as InputOutput<I, O>[Use];
   }
 
@@ -504,11 +543,12 @@ export class Operation<I, O> implements IOperation<I, O> {
     if (
       use === "out" &&
       !isParameters(input) &&
-      isStrictlyReturn(this.operationDefinition)
+      isStrictlyReturn(this.fhirVersion, this.operationDefinition)
     ) {
       return input;
     }
     return toParametersResource(
+      this.fhirVersion,
       this._operationDefinition,
       use,
       input as Record<string, unknown>
@@ -519,10 +559,13 @@ export class Operation<I, O> implements IOperation<I, O> {
     use: Use,
     value: unknown
   ): Promise<OperationOutcomeIssue[]> {
-    if (isStrictlyReturn(this.operationDefinition) && use === "out") {
+    if (
+      isStrictlyReturn(this.fhirVersion, this.operationDefinition) &&
+      use === "out"
+    ) {
       const type =
-        this.operationDefinition.parameter?.find((p) => p.use === "out")
-          ?.type || "Resource";
+        parameterDefinitions(this.operationDefinition, "out")[0]?.type ||
+        "Resource";
 
       const fhirtype = type === "Any" ? "Resource" : type;
 

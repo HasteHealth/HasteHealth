@@ -2484,7 +2484,6 @@
       "Reference",
       "Timing",
       "ContactDetail",
-      "Contributor",
       "UsageContext",
       "Meta"
     ],
@@ -2494,6 +2493,7 @@
         "Attachment",
         "SampledData",
         "Signature",
+        "Contributor",
         "DataRequirement",
         "Expression",
         "ParameterDefinition",

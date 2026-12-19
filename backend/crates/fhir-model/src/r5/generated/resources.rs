@@ -58641,7 +58641,6 @@ impl ParametersParameterValueTypeChoice {
             crate::shared::generated::types::ExtensionValueTypeChoice::ContactDetail(value) => {
                 Some(Self::ContactDetail(value))
             }
-            crate::shared::generated::types::ExtensionValueTypeChoice::Contributor(_) => None,
             crate::shared::generated::types::ExtensionValueTypeChoice::UsageContext(value) => {
                 Some(Self::UsageContext(value))
             }

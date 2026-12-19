@@ -1,0 +1,208 @@
+{
+    "id": "core-r5-procedure-known-failures",
+    "url": "https://haste.health/fhir/TestScript/core-r5-procedure-known-failures",
+    "title": "Core R5 Procedure TestScript: known failures",
+    "name": "Core R5 Procedure TestScript: known failures",
+    "status": "active",
+    "description": "Search parameters of the R5 Procedure resource that fail today. A reference search parameter over a canonical element cannot be searched by the canonical URL: the search is refused with 400 \"Invalid parameter value\". `:missing` works and is tested in the type's own script.",
+    "resourceType": "TestScript",
+    "contained": [
+        {
+            "status": "preparation",
+            "subject": {
+                "reference": "Patient/example"
+            },
+            "instantiatesCanonical": [
+                "http://example.org/fhir/instantiatescanonical"
+            ],
+            "id": "procedure-instantiates-canonical-match-1",
+            "resourceType": "Procedure",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "core-procedure-known-test"
+                    },
+                    {
+                        "code": "known-scope-instantiates-canonical"
+                    }
+                ]
+            }
+        },
+        {
+            "status": "preparation",
+            "subject": {
+                "reference": "Patient/example"
+            },
+            "instantiatesCanonical": [
+                "http://example.org/fhir/instantiatescanonical-other"
+            ],
+            "id": "procedure-instantiates-canonical-other-2",
+            "resourceType": "Procedure",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "core-procedure-known-test"
+                    },
+                    {
+                        "code": "known-scope-instantiates-canonical"
+                    }
+                ]
+            }
+        }
+    ],
+    "fixture": [
+        {
+            "id": "fixture-procedure-instantiates-canonical-match-1",
+            "resource": {
+                "reference": "#procedure-instantiates-canonical-match-1"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-procedure-instantiates-canonical-other-2",
+            "resource": {
+                "reference": "#procedure-instantiates-canonical-other-2"
+            },
+            "autocreate": false,
+            "autodelete": false
+        }
+    ],
+    "test": [
+        {
+            "id": "01-search-instantiates-canonical",
+            "name": "Search Procedure by instantiates-canonical (reference)",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "create"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "create"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "Procedure",
+                        "sourceId": "fixture-procedure-instantiates-canonical-match-1",
+                        "responseId": "instantiates-canonical-response"
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "create"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "create"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "Procedure",
+                        "sourceId": "fixture-procedure-instantiates-canonical-other-2",
+                        "responseId": "instantiates-canonical-other-response"
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "search"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "search"
+                                    },
+                                    {
+                                        "url": "searchParameterUrl",
+                                        "valueUri": "http://hl7.org/fhir/SearchParameter/Procedure-instantiates-canonical"
+                                    },
+                                    {
+                                        "url": "searchParameterCode",
+                                        "valueCode": "instantiates-canonical"
+                                    },
+                                    {
+                                        "url": "variant",
+                                        "valueCode": "url"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "Procedure",
+                        "params": "instantiates-canonical=http://example.org/fhir/instantiatescanonical&_tag=core-procedure-known-test&_tag=known-scope-instantiates-canonical"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "Bundle.entry.count()",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "instantiates-canonical-url",
+                        "operator": "equals",
+                        "value": "1",
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "search"
+                                    },
+                                    {
+                                        "url": "searchParameterUrl",
+                                        "valueUri": "http://hl7.org/fhir/SearchParameter/Procedure-instantiates-canonical"
+                                    },
+                                    {
+                                        "url": "searchParameterCode",
+                                        "valueCode": "instantiates-canonical"
+                                    },
+                                    {
+                                        "url": "variant",
+                                        "valueCode": "url"
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                }
+            ]
+        }
+    ],
+    "teardown": {
+        "action": [
+            {
+                "operation": {
+                    "type": {
+                        "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                        "code": "deleteCondMultiple"
+                    },
+                    "resource": "Procedure",
+                    "params": "_tag=core-procedure-known-test",
+                    "description": "Delete Procedure resources created in test.",
+                    "encodeRequestUrl": false
+                }
+            }
+        ]
+    }
+}

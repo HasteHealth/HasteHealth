@@ -1,0 +1,405 @@
+{
+    "id": "core-r5-structuredefinition-known-failures",
+    "url": "https://haste.health/fhir/TestScript/core-r5-structuredefinition-known-failures",
+    "title": "Core R5 StructureDefinition TestScript: known failures",
+    "name": "Core R5 StructureDefinition TestScript: known failures",
+    "status": "active",
+    "description": "Search parameters of the R5 StructureDefinition resource that fail today. A reference search parameter over a canonical element cannot be searched by the canonical URL: the search is refused with 400 \"Invalid parameter value\". `:missing` works and is tested in the type's own script.",
+    "resourceType": "TestScript",
+    "contained": [
+        {
+            "url": "http://example.org/fhir/example",
+            "name": "example",
+            "status": "draft",
+            "kind": "primitive-type",
+            "abstract": true,
+            "type": "http://example.org/fhir/example",
+            "baseDefinition": "http://example.org/fhir/base",
+            "id": "structuredefinition-base-match-1",
+            "resourceType": "StructureDefinition",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "core-structuredefinition-known-test"
+                    },
+                    {
+                        "code": "known-scope-base"
+                    }
+                ]
+            }
+        },
+        {
+            "url": "http://example.org/fhir/example",
+            "name": "example",
+            "status": "draft",
+            "kind": "primitive-type",
+            "abstract": true,
+            "type": "http://example.org/fhir/example",
+            "baseDefinition": "http://example.org/fhir/base-other",
+            "id": "structuredefinition-base-other-2",
+            "resourceType": "StructureDefinition",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "core-structuredefinition-known-test"
+                    },
+                    {
+                        "code": "known-scope-base"
+                    }
+                ]
+            }
+        },
+        {
+            "url": "http://example.org/fhir/example",
+            "name": "example",
+            "status": "draft",
+            "kind": "primitive-type",
+            "abstract": true,
+            "type": "http://example.org/fhir/example",
+            "snapshot": {
+                "element": [
+                    {
+                        "path": "example",
+                        "binding": {
+                            "strength": "required",
+                            "valueSet": "http://example.org/fhir/valueset"
+                        }
+                    }
+                ]
+            },
+            "id": "structuredefinition-valueset-match-3",
+            "resourceType": "StructureDefinition",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "core-structuredefinition-known-test"
+                    },
+                    {
+                        "code": "known-scope-valueset"
+                    }
+                ]
+            }
+        },
+        {
+            "url": "http://example.org/fhir/example",
+            "name": "example",
+            "status": "draft",
+            "kind": "primitive-type",
+            "abstract": true,
+            "type": "http://example.org/fhir/example",
+            "snapshot": {
+                "element": [
+                    {
+                        "path": "example",
+                        "binding": {
+                            "strength": "required",
+                            "valueSet": "http://example.org/fhir/valueset-other"
+                        }
+                    }
+                ]
+            },
+            "id": "structuredefinition-valueset-other-4",
+            "resourceType": "StructureDefinition",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "core-structuredefinition-known-test"
+                    },
+                    {
+                        "code": "known-scope-valueset"
+                    }
+                ]
+            }
+        }
+    ],
+    "fixture": [
+        {
+            "id": "fixture-structuredefinition-base-match-1",
+            "resource": {
+                "reference": "#structuredefinition-base-match-1"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-structuredefinition-base-other-2",
+            "resource": {
+                "reference": "#structuredefinition-base-other-2"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-structuredefinition-valueset-match-3",
+            "resource": {
+                "reference": "#structuredefinition-valueset-match-3"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-structuredefinition-valueset-other-4",
+            "resource": {
+                "reference": "#structuredefinition-valueset-other-4"
+            },
+            "autocreate": false,
+            "autodelete": false
+        }
+    ],
+    "test": [
+        {
+            "id": "01-search-base",
+            "name": "Search StructureDefinition by base (reference)",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "create"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "create"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "StructureDefinition",
+                        "sourceId": "fixture-structuredefinition-base-match-1",
+                        "responseId": "base-response"
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "create"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "create"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "StructureDefinition",
+                        "sourceId": "fixture-structuredefinition-base-other-2",
+                        "responseId": "base-other-response"
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "search"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "search"
+                                    },
+                                    {
+                                        "url": "searchParameterUrl",
+                                        "valueUri": "http://hl7.org/fhir/SearchParameter/StructureDefinition-base"
+                                    },
+                                    {
+                                        "url": "searchParameterCode",
+                                        "valueCode": "base"
+                                    },
+                                    {
+                                        "url": "variant",
+                                        "valueCode": "url"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "StructureDefinition",
+                        "params": "base=http://example.org/fhir/base&_tag=core-structuredefinition-known-test&_tag=known-scope-base"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "Bundle.entry.count()",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "base-url",
+                        "operator": "equals",
+                        "value": "1",
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "search"
+                                    },
+                                    {
+                                        "url": "searchParameterUrl",
+                                        "valueUri": "http://hl7.org/fhir/SearchParameter/StructureDefinition-base"
+                                    },
+                                    {
+                                        "url": "searchParameterCode",
+                                        "valueCode": "base"
+                                    },
+                                    {
+                                        "url": "variant",
+                                        "valueCode": "url"
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                }
+            ]
+        },
+        {
+            "id": "02-search-valueset",
+            "name": "Search StructureDefinition by valueset (reference)",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "create"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "create"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "StructureDefinition",
+                        "sourceId": "fixture-structuredefinition-valueset-match-3",
+                        "responseId": "valueset-response"
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "create"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "create"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "StructureDefinition",
+                        "sourceId": "fixture-structuredefinition-valueset-other-4",
+                        "responseId": "valueset-other-response"
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "search"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "search"
+                                    },
+                                    {
+                                        "url": "searchParameterUrl",
+                                        "valueUri": "http://hl7.org/fhir/SearchParameter/StructureDefinition-valueset"
+                                    },
+                                    {
+                                        "url": "searchParameterCode",
+                                        "valueCode": "valueset"
+                                    },
+                                    {
+                                        "url": "variant",
+                                        "valueCode": "url"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "StructureDefinition",
+                        "params": "valueset=http://example.org/fhir/valueset&_tag=core-structuredefinition-known-test&_tag=known-scope-valueset"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "Bundle.entry.count()",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "valueset-url",
+                        "operator": "equals",
+                        "value": "1",
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "search"
+                                    },
+                                    {
+                                        "url": "searchParameterUrl",
+                                        "valueUri": "http://hl7.org/fhir/SearchParameter/StructureDefinition-valueset"
+                                    },
+                                    {
+                                        "url": "searchParameterCode",
+                                        "valueCode": "valueset"
+                                    },
+                                    {
+                                        "url": "variant",
+                                        "valueCode": "url"
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                }
+            ]
+        }
+    ],
+    "teardown": {
+        "action": [
+            {
+                "operation": {
+                    "type": {
+                        "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                        "code": "deleteCondMultiple"
+                    },
+                    "resource": "StructureDefinition",
+                    "params": "_tag=core-structuredefinition-known-test",
+                    "description": "Delete StructureDefinition resources created in test.",
+                    "encodeRequestUrl": false
+                }
+            }
+        ]
+    }
+}
