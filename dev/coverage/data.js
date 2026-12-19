@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797652134215,
+  "lastUpdate": 1797655369614,
   "repoUrl": "https://github.com/HasteHealth/HasteHealth",
   "entries": {
     "Coverage": [
@@ -4260,6 +4260,36 @@ window.BENCHMARK_DATA = {
             "value": 55.1,
             "unit": "%",
             "extra": "46510 of 84336 lines"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "ralph@haste.health",
+            "name": "RP",
+            "username": "confused-moniker"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "b735afca998cc06b91172aac9b7739391a2dbc61",
+          "message": "An R5 project expands value sets and validates codes (#1737)",
+          "timestamp": "2026-12-18T22:28:56-06:00",
+          "tree_id": "2b06b9780d65fea31396e959eaa01fd54a7c4672",
+          "url": "https://github.com/HasteHealth/HasteHealth/commit/b735afca998cc06b91172aac9b7739391a2dbc61"
+        },
+        "date": 1797655368058,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "Unit test line coverage",
+            "value": 55.1,
+            "unit": "%",
+            "extra": "46505 of 84358 lines"
           }
         ]
       }
