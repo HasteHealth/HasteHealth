@@ -6,6 +6,111 @@ use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_terminology::ValueSetSource;
 use std::sync::Arc;
 
+/// A release's `valueset_expand_op` and `valueset_validate_code_op`, written
+/// once: each release's generated `$expand` and `$validate-code` read the same
+/// parameters. The outputs `$validate-code` adds in that release, which none
+/// fills, are named in braces.
+macro_rules! executors {
+    ($expand:ident, $validate_code:ident { $($unfilled:ident),* }) => {
+        /// `ValueSet/$expand`.
+        pub fn valueset_expand_op<B: $crate::fhir_client::middleware::Backend>()
+        -> haste_fhir_ops::OperationExecutor<
+            $crate::fhir_client::middleware::operations::ServerOperationContext<B>,
+            $expand::Input,
+            $expand::Output,
+        > {
+            use haste_fhir_terminology::FHIRTerminology;
+            haste_fhir_ops::OperationExecutor::new(
+                &$expand::OPERATION_DEFINITION,
+                Box::new(
+                    |context: $crate::fhir_client::middleware::operations::ServerOperationContext<B>,
+                     _tenant: haste_jwt::TenantId,
+                     _project: haste_jwt::ProjectId,
+                     request: &haste_fhir_client::request::InvocationRequest,
+                     input: $expand::Input| {
+                        // Resolved before the future so it does not borrow `request`.
+                        let id = super::terminology::instance_id(request);
+                        Box::pin(async move {
+                            let value_set = super::terminology::value_set_of(
+                                context.ctx.clone(),
+                                id,
+                                input.valueSet,
+                                input.url,
+                            )
+                            .await?;
+                            let return_ = context
+                                .state
+                                .terminology
+                                .expand(
+                                    $crate::fhir_client::resolver::ServerCTXResolver::new(
+                                        context.ctx,
+                                    ),
+                                    value_set,
+                                )
+                                .await?;
+
+                            Ok($expand::Output { return_ })
+                        })
+                    },
+                ),
+            )
+        }
+
+        /// `ValueSet/$validate-code`.
+        pub fn valueset_validate_code_op<B: $crate::fhir_client::middleware::Backend>()
+        -> haste_fhir_ops::OperationExecutor<
+            $crate::fhir_client::middleware::operations::ServerOperationContext<B>,
+            $validate_code::Input,
+            $validate_code::Output,
+        > {
+            use haste_fhir_terminology::FHIRTerminology;
+            haste_fhir_ops::OperationExecutor::new(
+                &$validate_code::OPERATION_DEFINITION,
+                Box::new(
+                    |context: $crate::fhir_client::middleware::operations::ServerOperationContext<B>,
+                     _tenant: haste_jwt::TenantId,
+                     _project: haste_jwt::ProjectId,
+                     request: &haste_fhir_client::request::InvocationRequest,
+                     input: $validate_code::Input| {
+                        // Resolved before the future so it does not borrow `request`.
+                        let id = super::terminology::instance_id(request);
+                        Box::pin(async move {
+                            let value_set = super::terminology::value_set_of(
+                                context.ctx.clone(),
+                                id,
+                                input.valueSet,
+                                input.url,
+                            )
+                            .await?;
+                            let resolver =
+                                $crate::fhir_client::resolver::ServerCTXResolver::new(context.ctx);
+                            let validation = context
+                                .state
+                                .terminology
+                                .validate(resolver, value_set, input.code)
+                                .await?;
+
+                            Ok($validate_code::Output {
+                                result: haste_fhir_model::types::FHIRBoolean {
+                                    value: Some(validation.result),
+                                    ..Default::default()
+                                },
+                                display: None,
+                                message: Some(haste_fhir_model::types::FHIRString {
+                                    value: Some(validation.message),
+                                    ..Default::default()
+                                }),
+                                $($unfilled: None,)*
+                            })
+                        })
+                    },
+                ),
+            )
+        }
+    };
+}
+pub(super) use executors;
+
 /// The id of the ValueSet an instance-level invocation (`ValueSet/{id}/$op`)
 /// targets. Type and system level invocations name the ValueSet in their
 /// parameters instead.
