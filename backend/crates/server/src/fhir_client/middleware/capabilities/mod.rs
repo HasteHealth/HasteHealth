@@ -1,13 +1,14 @@
 //! The capabilities interaction: the project's CapabilityStatement. What it
 //! says is gathered once, as a [`Statement`], from definitions of any
 //! release, and built into the CapabilityStatement of the project's release.
+//! Each release's statement, its `rest` and its resources are its own structs,
+//! built by one macro, `capability_statement!`; what they hold is shared.
 
 use crate::{
     definitions::{get_all_operation_definitions, get_all_sds, search_all},
     fhir_client::{
         ClientState, ServerCTX,
         middleware::{Backend, Handler, Output},
-        utilities::no_model,
     },
 };
 use haste_fhir_client::{
@@ -16,7 +17,16 @@ use haste_fhir_client::{
 };
 use haste_fhir_model::{
     AnyResourceType, FHIRRelease, Resource,
-    terminology::{IssueType, StructureDefinitionKind},
+    shared::generated::resources::{
+        CapabilityStatementRestInteraction, CapabilityStatementRestResourceInteraction,
+        CapabilityStatementRestResourceOperation, CapabilityStatementRestResourceSearchParam,
+        CapabilityStatementRestSecurity,
+    },
+    terminology::{
+        BoundCode, FHIRVersion, IssueType, StructureDefinitionKind, SystemRestfulInteraction,
+        TypeRestfulInteraction, ValueSetDef,
+    },
+    types::{FHIRBoolean, FHIRCanonical, FHIRMarkdown, FHIRString},
     views::{OperationDefinitionView, SearchParameterView},
 };
 use haste_fhir_operation_error::OperationOutcomeError;
@@ -30,6 +40,8 @@ use std::time::Duration;
 use tracing::instrument;
 
 mod r4;
+#[cfg(feature = "r5")]
+mod r5;
 
 /// How long a generated statement is served before profiles and search
 /// parameters loaded since are picked up.
@@ -80,11 +92,207 @@ struct Statement<'a> {
     system_operations: Vec<OperationEntry<'a>>,
 }
 
+fn canonical(value: &str) -> FHIRCanonical {
+    FHIRCanonical {
+        value: Some(value.to_string()),
+        ..Default::default()
+    }
+}
+
+/// `release`'s version, as its statement's `fhirVersion`. Named, not read
+/// from [`FHIRRelease::version`]: `BoundCode::new` refuses a code a later
+/// release added, such as `5.0.0`.
+fn fhir_version(release: FHIRRelease) -> BoundCode<FHIRVersion> {
+    match release {
+        FHIRRelease::R4 => FHIRVersion::v401(),
+        FHIRRelease::R5 => FHIRVersion::v500(),
+    }
+}
+
+/// `type_` as a code of `V`, the release's value set of resource types.
+fn resource_type<V: ValueSetDef>(type_: &str) -> Result<BoundCode<V>, OperationOutcomeError> {
+    BoundCode::new(type_).ok_or_else(|| {
+        OperationOutcomeError::error(
+            IssueType::invalid(),
+            format!("Failed to parse resource type in capabilities generation: '{type_}'"),
+        )
+    })
+}
+
+/// `name` is the code clients invoke it by (`$expand`), and `definition` points at
+/// the `OperationDefinition` carrying its parameters.
+fn operation(operation: &OperationEntry) -> CapabilityStatementRestResourceOperation {
+    CapabilityStatementRestResourceOperation {
+        name: Box::new(FHIRString {
+            value: Some(operation.code.to_string()),
+            ..Default::default()
+        }),
+        definition: Box::new(FHIRCanonical {
+            value: operation.definition.map(str::to_string),
+            ..Default::default()
+        }),
+        documentation: operation.documentation.map(|documentation| {
+            Box::new(FHIRMarkdown {
+                value: Some(documentation.to_string()),
+                ..Default::default()
+            })
+        }),
+        ..Default::default()
+    }
+}
+
+fn search_param(sp: &SearchParameterView) -> CapabilityStatementRestResourceSearchParam {
+    CapabilityStatementRestResourceSearchParam {
+        name: Box::new(FHIRString {
+            value: sp.code.value.clone(),
+            ..Default::default()
+        }),
+        definition: sp.url.value.as_deref().map(|url| Box::new(canonical(url))),
+        type_: sp.type_.clone(),
+        documentation: Some(sp.description.clone()),
+        ..Default::default()
+    }
+}
+
+/// The interactions every resource type supports.
+fn type_interactions() -> Vec<CapabilityStatementRestResourceInteraction> {
+    [
+        TypeRestfulInteraction::read(),
+        TypeRestfulInteraction::vread(),
+        TypeRestfulInteraction::update(),
+        TypeRestfulInteraction::patch(),
+        TypeRestfulInteraction::delete(),
+        TypeRestfulInteraction::search_type(),
+        TypeRestfulInteraction::create(),
+        TypeRestfulInteraction::history_instance(),
+        TypeRestfulInteraction::history_type(),
+    ]
+    .into_iter()
+    .map(|code| CapabilityStatementRestResourceInteraction {
+        code,
+        ..Default::default()
+    })
+    .collect()
+}
+
+/// Interactions on the base URL itself; each resource type lists its own.
+fn system_interactions() -> Vec<CapabilityStatementRestInteraction> {
+    [
+        SystemRestfulInteraction::transaction(),
+        SystemRestfulInteraction::batch(),
+        SystemRestfulInteraction::search_system(),
+        SystemRestfulInteraction::history_system(),
+    ]
+    .into_iter()
+    .map(|code| CapabilityStatementRestInteraction {
+        code,
+        ..Default::default()
+    })
+    .collect()
+}
+
+fn security() -> CapabilityStatementRestSecurity {
+    CapabilityStatementRestSecurity {
+        cors: Some(Box::new(FHIRBoolean {
+            value: Some(true),
+            ..Default::default()
+        })),
+        ..Default::default()
+    }
+}
+
+/// A release's `capability_statement`, written once: each release names the
+/// elements alike. `$r` is the release's generated resources and `$release`
+/// its `FHIRRelease` and `Resource` variant.
+macro_rules! capability_statement {
+    ($r:ident, $release:ident) => {
+        /// The `CapabilityStatement` saying `statement`.
+        pub(super) fn capability_statement(
+            statement: &super::Statement,
+        ) -> Result<haste_fhir_model::Resource, haste_fhir_operation_error::OperationOutcomeError> {
+            use super::{
+                canonical, fhir_version, operation, resource_type, search_param, security,
+                system_interactions, type_interactions,
+            };
+            use haste_fhir_model::{
+                FHIRRelease, Resource,
+                datetime::DateTime,
+                terminology::{
+                    CapabilityStatementKind, PublicationStatus, RestfulCapabilityMode,
+                    VersioningPolicy,
+                },
+                types::{FHIRCanonical, FHIRCode, FHIRDateTime},
+            };
+            use haste_fhir_operation_error::OperationOutcomeError;
+
+            let resource = |entry: &super::ResourceEntry| -> Result<_, OperationOutcomeError> {
+                Ok($r::CapabilityStatementRestResource {
+                    type_: resource_type(entry.type_)?,
+                    profile: Some(Box::new(FHIRCanonical {
+                        value: entry.profile.map(str::to_string),
+                        ..Default::default()
+                    })),
+                    supportedProfile: entry.supported_profiles.map(|profiles| {
+                        profiles.iter().map(|profile| canonical(profile)).collect()
+                    }),
+                    searchParam: Some(
+                        entry
+                            .search_parameters
+                            .iter()
+                            .copied()
+                            .map(search_param)
+                            .collect(),
+                    ),
+                    interaction: Some(type_interactions()),
+                    versioning: Some(VersioningPolicy::versioned()),
+                    operation: Some(entry.operations.iter().map(operation).collect()),
+                    ..Default::default()
+                })
+            };
+
+            Ok(Resource::$release($r::Resource::CapabilityStatement(
+                $r::CapabilityStatement {
+                    status: PublicationStatus::active(),
+                    kind: CapabilityStatementKind::capability(),
+                    date: Box::new(FHIRDateTime {
+                        value: Some(DateTime::Year(2025)),
+                        ..Default::default()
+                    }),
+                    format: vec![FHIRCode {
+                        value: Some("application/fhir+json".to_string()),
+                        ..Default::default()
+                    }],
+                    fhirVersion: fhir_version(FHIRRelease::$release),
+                    rest: Some(vec![$r::CapabilityStatementRest {
+                        mode: RestfulCapabilityMode::server(),
+                        security: Some(security()),
+                        resource: Some(statement.resources.iter().map(resource).collect::<Result<
+                            Vec<_>,
+                            _,
+                        >>(
+                        )?),
+                        interaction: Some(system_interactions()),
+                        operation: Some(
+                            statement.system_operations.iter().map(operation).collect(),
+                        ),
+                        ..Default::default()
+                    }]),
+                    ..Default::default()
+                },
+            )))
+        }
+    };
+}
+use capability_statement;
+
 /// The CapabilityStatement of `release` saying `statement`.
 fn build(release: FHIRRelease, statement: &Statement) -> Result<Resource, OperationOutcomeError> {
     match release {
         FHIRRelease::R4 => r4::capability_statement(statement),
-        FHIRRelease::R5 => Err(no_model(release)),
+        #[cfg(feature = "r5")]
+        FHIRRelease::R5 => r5::capability_statement(statement),
+        #[cfg(not(feature = "r5"))]
+        FHIRRelease::R5 => Err(crate::fhir_client::utilities::no_model(release)),
     }
 }
 
@@ -271,31 +479,90 @@ mod tests {
         }));
     }
 
+    /// A statement of one Patient, its `birthdate` parameter and `extra`.
+    fn statement_of(release: FHIRRelease, extra: &str) -> Statement<'_> {
+        let entry = |type_| ResourceEntry {
+            type_,
+            profile: None,
+            supported_profiles: None,
+            search_parameters: system_parameters_by_code(release)
+                .iter()
+                .copied()
+                .filter(|sp| {
+                    sp.code.value.as_deref() == Some("birthdate") && sp.base.contains(&type_)
+                })
+                .collect(),
+            operations: vec![],
+        };
+        Statement {
+            resources: vec![entry("Patient"), entry(extra)],
+            system_operations: vec![],
+        }
+    }
+
     #[test]
     fn a_statement_is_built_as_the_release() {
-        let statement = Statement {
-            resources: vec![ResourceEntry {
-                type_: "Patient",
-                profile: Some("http://hl7.org/fhir/StructureDefinition/Patient"),
-                supported_profiles: None,
-                search_parameters: system_parameters_by_code(FHIRRelease::R4)
-                    .iter()
-                    .copied()
-                    .filter(|sp| sp.code.value.as_deref() == Some("birthdate"))
-                    .take(1)
-                    .collect(),
-                operations: vec![],
-            }],
-            system_operations: vec![],
-        };
-
-        let built = build(FHIRRelease::R4, &statement).unwrap();
+        let built = build(
+            FHIRRelease::R4,
+            &statement_of(FHIRRelease::R4, "Membership"),
+        )
+        .unwrap();
         assert_eq!(built.release(), FHIRRelease::R4);
         let resources = built.as_capability_statement().unwrap().resources();
-        assert_eq!(resources.len(), 1);
-        assert_eq!(resources[0].type_, Some("Patient"));
+        assert_eq!(
+            resources.iter().map(|r| r.type_).collect::<Vec<_>>(),
+            [Some("Patient"), Some("Membership")]
+        );
         assert_eq!(resources[0].search_params.map(<[_]>::len), Some(1));
 
-        assert!(build(FHIRRelease::R5, &statement).is_err());
+        // A type of another release only is not one of R4's.
+        assert!(
+            build(
+                FHIRRelease::R4,
+                &statement_of(FHIRRelease::R4, "ActorDefinition")
+            )
+            .is_err()
+        );
+    }
+
+    #[test]
+    fn a_statement_names_its_releases_version() {
+        for release in [FHIRRelease::R4, FHIRRelease::R5] {
+            assert_eq!(fhir_version(release).as_str(), Some(release.version()));
+        }
+    }
+
+    #[cfg(feature = "r5")]
+    #[test]
+    fn an_r5_statement_is_r5s() {
+        use haste_fhir_model::r5::generated::resources as r5;
+
+        let built = build(
+            FHIRRelease::R5,
+            &statement_of(FHIRRelease::R5, "ActorDefinition"),
+        )
+        .unwrap();
+        let Resource::R5(r5::Resource::CapabilityStatement(statement)) = &built else {
+            panic!("not R5's CapabilityStatement: {:?}", built.resource_type());
+        };
+        assert_eq!(statement.fhirVersion.as_str(), Some("5.0.0"));
+        let resources = built.as_capability_statement().unwrap().resources();
+        assert_eq!(
+            resources.iter().map(|r| r.type_).collect::<Vec<_>>(),
+            [Some("Patient"), Some("ActorDefinition")]
+        );
+        assert_eq!(resources[0].search_params.map(<[_]>::len), Some(1));
+    }
+
+    #[cfg(not(feature = "r5"))]
+    #[test]
+    fn a_build_without_r5s_model_has_no_r5_statement() {
+        assert!(
+            build(
+                FHIRRelease::R5,
+                &statement_of(FHIRRelease::R4, "Membership")
+            )
+            .is_err()
+        );
     }
 }
