@@ -271,6 +271,20 @@ impl<VS: ValueSetDef> BoundCode<VS> {
     pub fn added_in(&self) -> Option<FHIRRelease> {
         self.added_in_release().and_then(FHIRRelease::from_number)
     }
+    #[doc = r" The code `s` of `release`: one every release has, or"]
+    #[doc = r" one a release up to `release` added."]
+    #[must_use]
+    pub fn parse(release: FHIRRelease, s: &str) -> Option<Self> {
+        Self::new(s).or_else(|| {
+            let oldest = VS::CODES.len() - VS::ADDED.len();
+            VS::CODES[oldest..]
+                .binary_search(&s)
+                .ok()
+                .filter(|&added| VS::ADDED[added] <= release as u8)
+                .and_then(|added| u16::try_from(oldest + added).ok())
+                .map(Self::from_index)
+        })
+    }
 }
 #[doc = "`http://hl7.org/fhir/ValueSet/FHIR-version`"]
 pub struct FHIRVersion;

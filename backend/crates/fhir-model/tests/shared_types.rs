@@ -115,6 +115,24 @@ fn a_code_a_later_release_added_is_read_in_that_release_only() {
     assert_eq!(EventTiming::imd().added_in(), Some(FHIRRelease::R5));
 }
 
+/// A code is parsed as a release's when the release is known: one a later
+/// release added is that release's and every newer one's, not an older one's.
+#[test]
+fn a_code_is_parsed_as_a_releases() {
+    assert_eq!(
+        BoundCode::<QuantityComparator>::parse(FHIRRelease::R5, "ad").and_then(|c| c.added_in()),
+        Some(FHIRRelease::R5)
+    );
+    assert!(BoundCode::<QuantityComparator>::parse(FHIRRelease::R4, "ad").is_none());
+    for release in [FHIRRelease::R4, FHIRRelease::R5] {
+        assert_eq!(
+            BoundCode::<QuantityComparator>::parse(release, "<=").and_then(|c| c.as_str()),
+            Some("<=")
+        );
+        assert!(BoundCode::<QuantityComparator>::parse(release, "nope").is_none());
+    }
+}
+
 /// A value set only a resource binds is shared too. `IssueType` gains
 /// `success` and `limited-filter` in R5.
 #[test]

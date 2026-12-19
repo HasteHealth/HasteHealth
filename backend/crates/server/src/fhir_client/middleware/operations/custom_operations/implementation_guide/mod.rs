@@ -17,7 +17,7 @@ use crate::{
     config::PackagesConfig,
     fhir_client::{
         middleware::{Backend, operations::ServerOperationContext},
-        no_model, resolver,
+        resolver,
     },
 };
 use base64::{Engine as _, engine::general_purpose::STANDARD};
@@ -48,6 +48,140 @@ use std::{
 use tokio::sync::{Semaphore, SemaphorePermit};
 
 mod r4;
+#[cfg(feature = "r5")]
+mod r5;
+
+/// A release's `package_record`, written once: `$r` is the release's
+/// generated resources, which define the `definition` and
+/// `definition_resource` the record's resources are listed with.
+macro_rules! release_package_record {
+    ($r:ident, $release:ident) => {
+        /// The `ImplementationGuide` recording an installed package: the
+        /// package's own `ImplementationGuide` when it ships one, otherwise one
+        /// made from its package.json, listing the resources installed.
+        pub(super) fn package_record(
+            manifest: &haste_fhir_package::Manifest,
+            own_guide: Option<haste_fhir_model::Resource>,
+            written: &[(super::Key, bool)],
+            canonicals: &std::collections::HashMap<String, String>,
+        ) -> haste_fhir_model::Resource {
+            use super::{fhir_string, package_coding, record_id};
+            use haste_fhir_model::{
+                FHIRRelease, Resource,
+                terminology::{BoundCode, PublicationStatus},
+                types::{FHIRCanonical, FHIRId, FHIRMarkdown, FHIRUri, Meta, Reference},
+            };
+            let release = FHIRRelease::$release;
+
+            let own_guide = match own_guide {
+                Some(Resource::$release($r::Resource::ImplementationGuide(guide))) => Some(guide),
+                _ => None,
+            };
+            let mut record = own_guide.unwrap_or_else(|| $r::ImplementationGuide {
+                url: Box::new(FHIRUri {
+                    value: Some(match &manifest.canonical {
+                        Some(canonical) => format!(
+                            "{}/ImplementationGuide/{}",
+                            canonical.trim_end_matches('/'),
+                            manifest.name
+                        ),
+                        None => format!("urn:fhir-package:{}", manifest.name),
+                    }),
+                    ..Default::default()
+                }),
+                name: fhir_string(
+                    manifest
+                        .name
+                        .chars()
+                        .map(|c| if c.is_ascii_alphanumeric() { c } else { '_' })
+                        .collect::<String>(),
+                ),
+                status: PublicationStatus::active(),
+                dependsOn: Some(
+                    manifest
+                        .dependencies
+                        .iter()
+                        .filter_map(|(name, version)| {
+                            Some($r::ImplementationGuideDependsOn {
+                                uri: Box::new(FHIRCanonical {
+                                    value: Some(canonicals.get(name)?.clone()),
+                                    ..Default::default()
+                                }),
+                                packageId: Some(Box::new(FHIRId {
+                                    value: Some(name.clone()),
+                                    ..Default::default()
+                                })),
+                                version: Some(fhir_string(version.clone())),
+                                ..Default::default()
+                            })
+                        })
+                        .collect::<Vec<_>>(),
+                )
+                .filter(|depends_on| !depends_on.is_empty()),
+                ..Default::default()
+            });
+
+            record.id = Some(record_id(&manifest.name));
+            record.meta = Some(Box::new(Meta {
+                tag: Some(vec![package_coding(manifest)]),
+                ..Default::default()
+            }));
+            record.text = None;
+            record.manifest = None;
+            record.packageId = Box::new(FHIRId {
+                value: Some(manifest.name.clone()),
+                ..Default::default()
+            });
+            record.version = Some(fhir_string(manifest.version.clone()));
+            if record.title.is_none() {
+                record.title = manifest.title.clone().map(fhir_string);
+            }
+            if record.description.is_none() {
+                record.description = manifest.description.clone().map(|description| {
+                    Box::new(FHIRMarkdown {
+                        value: Some(description),
+                        ..Default::default()
+                    })
+                });
+            }
+            if record.fhirVersion.is_empty() {
+                record.fhirVersion = manifest
+                    .fhir_versions
+                    .iter()
+                    .filter_map(|version| BoundCode::parse(release, version))
+                    .collect();
+            }
+            if record.fhirVersion.is_empty() {
+                record.fhirVersion = BoundCode::parse(release, release.version())
+                    .into_iter()
+                    .collect();
+            }
+            record.definition = if written.is_empty() {
+                None
+            } else {
+                Some(definition(
+                    written
+                        .iter()
+                        .map(|((resource_type, id), example)| {
+                            definition_resource(
+                                Box::new(Reference {
+                                    reference: Some(fhir_string(format!(
+                                        "{}/{id}",
+                                        resource_type.as_ref()
+                                    ))),
+                                    ..Default::default()
+                                }),
+                                *example,
+                            )
+                        })
+                        .collect(),
+                ))
+            };
+            Resource::from($r::Resource::ImplementationGuide(record))
+        }
+    };
+}
+use release_package_record;
 
 /// The `meta.tag` system marking a resource as installed from a package.
 pub const PACKAGE_TAG_SYSTEM: &str = "https://haste.health/fhir/CodeSystem/fhir-package";
@@ -925,7 +1059,7 @@ fn parse_file(
     let foreign_version = match &head.fhir_version {
         Some(serde_json::Value::String(version))
             if resource_type == AnyResourceType::StructureDefinition
-                && BoundCode::<FHIRVersion>::new(version).is_none() =>
+                && BoundCode::<FHIRVersion>::parse(release, version).is_none() =>
         {
             Some(version.clone())
         }
@@ -985,7 +1119,10 @@ fn package_record(
 ) -> Result<Resource, OperationOutcomeError> {
     match release {
         FHIRRelease::R4 => Ok(r4::package_record(manifest, own_guide, written, canonicals)),
-        FHIRRelease::R5 => Err(no_model(release)),
+        #[cfg(feature = "r5")]
+        FHIRRelease::R5 => Ok(r5::package_record(manifest, own_guide, written, canonicals)),
+        #[cfg(not(feature = "r5"))]
+        FHIRRelease::R5 => Err(crate::fhir_client::no_model(release)),
     }
 }
 
@@ -1464,5 +1601,63 @@ mod tests {
             written.into_iter().map(|(key, _)| key).collect::<Vec<_>>()
         );
         assert!(package_record(release, &manifest(&[]), None, &[], &HashMap::new()).is_ok());
+    }
+
+    /// R5's record is R5's, names the versions R5 has, and lists what it
+    /// installed as R4's does.
+    #[cfg(feature = "r5")]
+    #[test]
+    fn an_r5_record_is_r5s() {
+        use haste_fhir_model::r5::generated::resources as r5;
+        let written = vec![
+            ((AnyResourceType::ActorDefinition, "a".to_string()), false),
+            ((AnyResourceType::Patient, "b".to_string()), true),
+        ];
+        let release = FHIRRelease::R5;
+        let record = package_record(
+            release,
+            &manifest(&["5.0.0", "4.0.1"]),
+            None,
+            &written,
+            &HashMap::new(),
+        )
+        .unwrap();
+
+        let Resource::R5(r5::Resource::ImplementationGuide(guide)) = &record else {
+            panic!("not R5's ImplementationGuide: {record:?}");
+        };
+        assert_eq!(
+            guide
+                .fhirVersion
+                .iter()
+                .map(BoundCode::as_str)
+                .collect::<Vec<_>>(),
+            [Some("5.0.0"), Some("4.0.1")]
+        );
+        let examples = guide
+            .definition
+            .iter()
+            .flat_map(|definition| definition.resource.iter().flatten())
+            .map(|resource| resource.isExample.as_ref().and_then(|e| e.value))
+            .collect::<Vec<_>>();
+        assert_eq!(examples, [Some(false), Some(true)]);
+        assert_eq!(
+            record_resources(release, &record),
+            written.into_iter().map(|(key, _)| key).collect::<Vec<_>>()
+        );
+
+        // A package naming no version is recorded as the release's.
+        let unnamed = package_record(release, &manifest(&[]), None, &[], &HashMap::new()).unwrap();
+        let Resource::R5(r5::Resource::ImplementationGuide(unnamed)) = unnamed else {
+            panic!("not R5's ImplementationGuide");
+        };
+        assert_eq!(
+            unnamed
+                .fhirVersion
+                .iter()
+                .map(BoundCode::as_str)
+                .collect::<Vec<_>>(),
+            [Some("5.0.0")]
+        );
     }
 }
