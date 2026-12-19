@@ -2464,6 +2464,7 @@ version = "0.132.1"
 dependencies = [
  "chrono",
  "criterion",
+ "haste-fhir-model",
  "haste-fhir-serialization-json",
  "haste-reflect",
  "proptest",

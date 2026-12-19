@@ -40,6 +40,12 @@ jobs:
       - name: Check R4's own code stays in r4 modules
         run: bash .github/scripts/r4_modules.sh
 
+      # haste-fhir-model builds no test harness of its own (its Cargo.toml says
+      # why), so a unit test under its src/ would never run.
+      - name: Check the model's tests are under tests/
+        run: |
+          ! grep -rnE '#\[(cfg\(test\)|test\]|[a-z_]+::test)' backend/crates/fhir-model/src
+
       - name: Run rustfmt
         working-directory: ./backend
         run: cargo fmt --all -- --check --verbose
@@ -163,7 +169,7 @@ jobs:
   # cardinality and operations, built with them, and the search migrations,
   # which must create R5's tables as well. A job of its own: with these features
   # Cargo reuses none of unit-tests' build, and haste-migrations builds the
-  # server, so both builds in one target directory filled the runner's disk.
+  # server, so this is a second build of nearly the whole workspace.
   unit-tests-r5:
     services:
       postgres:
