@@ -418,8 +418,8 @@ async fn convert_write(
     let type_row = schema.map(|schema| column_slots(schema, &index.system_entries));
     let anchor_row = column_slots(anchor, &index.system_entries);
 
-    // A singular value with no column (name clash, or no type table) goes to
-    // the shared tables, keyed by URL.
+    // A singular value with no column (a composite or special parameter, or a
+    // type with no table) goes to the shared tables, keyed by URL.
     let has_column = |code: &str| {
         anchor.parameters.contains_key(code)
             || schema.is_some_and(|schema| schema.parameters.contains_key(code))
