@@ -46,7 +46,7 @@
     "test": [
         {
             "id": "01-create-substancereferenceinformation",
-            "name": "A R5 SubstanceReferenceInformation is accepted",
+            "name": "An R5 SubstanceReferenceInformation is accepted",
             "action": [
                 {
                     "operation": {

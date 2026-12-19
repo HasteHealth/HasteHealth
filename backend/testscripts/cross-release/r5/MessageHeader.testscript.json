@@ -95,7 +95,7 @@
     "test": [
         {
             "id": "01-create-messageheader",
-            "name": "A R5 MessageHeader is accepted",
+            "name": "An R5 MessageHeader is accepted",
             "action": [
                 {
                     "operation": {

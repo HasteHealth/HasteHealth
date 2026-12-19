@@ -48,7 +48,7 @@
     "test": [
         {
             "id": "01-create-group",
-            "name": "A R5 Group is accepted",
+            "name": "An R5 Group is accepted",
             "action": [
                 {
                     "operation": {

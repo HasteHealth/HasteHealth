@@ -94,7 +94,7 @@
     "test": [
         {
             "id": "01-create-appointment",
-            "name": "A R5 Appointment is accepted",
+            "name": "An R5 Appointment is accepted",
             "action": [
                 {
                     "operation": {

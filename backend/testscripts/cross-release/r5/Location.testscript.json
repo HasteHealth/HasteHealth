@@ -74,7 +74,7 @@
     "test": [
         {
             "id": "01-create-location",
-            "name": "A R5 Location is accepted",
+            "name": "An R5 Location is accepted",
             "action": [
                 {
                     "operation": {

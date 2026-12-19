@@ -51,7 +51,7 @@
     "test": [
         {
             "id": "01-create-testreport",
-            "name": "A R4 TestReport is accepted",
+            "name": "An R4 TestReport is accepted",
             "action": [
                 {
                     "operation": {

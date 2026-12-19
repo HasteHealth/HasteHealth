@@ -104,7 +104,7 @@
     "test": [
         {
             "id": "01-create-task",
-            "name": "A R5 Task is accepted",
+            "name": "An R5 Task is accepted",
             "action": [
                 {
                     "operation": {

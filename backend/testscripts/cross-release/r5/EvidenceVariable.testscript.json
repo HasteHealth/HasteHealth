@@ -215,7 +215,7 @@
     "test": [
         {
             "id": "01-create-evidencevariable",
-            "name": "A R5 EvidenceVariable is accepted",
+            "name": "An R5 EvidenceVariable is accepted",
             "action": [
                 {
                     "operation": {

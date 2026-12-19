@@ -78,7 +78,7 @@
     "test": [
         {
             "id": "01-create-imagingstudy",
-            "name": "A R4 ImagingStudy is accepted",
+            "name": "An R4 ImagingStudy is accepted",
             "action": [
                 {
                     "operation": {

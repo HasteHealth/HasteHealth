@@ -774,7 +774,7 @@
     "test": [
         {
             "id": "01-create-structuremap",
-            "name": "A R5 StructureMap is accepted",
+            "name": "An R5 StructureMap is accepted",
             "action": [
                 {
                     "operation": {

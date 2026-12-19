@@ -62,7 +62,7 @@
     "test": [
         {
             "id": "01-create-guidanceresponse",
-            "name": "A R5 GuidanceResponse is accepted",
+            "name": "An R5 GuidanceResponse is accepted",
             "action": [
                 {
                     "operation": {

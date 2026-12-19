@@ -3,7 +3,3 @@
 # script passes. CI runs these with `--allow-failure`: their TestReports stay `fail`, marked as
 # expected, and they don't fail the job. One TestScript id per line; the run warns when a listed
 # one passes. `#` starts a comment.
-
-# An R5 project accepts an extension (or any other open value) of type Contributor. R5 still
-# defines the data type and no longer lists it among the types an open value can be, as R4 does.
-cross-release-r5-datatypes-known-failures  # Extension.valueContributor

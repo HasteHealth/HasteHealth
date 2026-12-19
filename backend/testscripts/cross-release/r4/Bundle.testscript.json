@@ -47,7 +47,7 @@
     "test": [
         {
             "id": "01-create-bundle",
-            "name": "A R4 Bundle is accepted",
+            "name": "An R4 Bundle is accepted",
             "action": [
                 {
                     "operation": {

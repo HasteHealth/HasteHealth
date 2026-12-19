@@ -134,7 +134,7 @@
     "test": [
         {
             "id": "01-create-medicationdispense",
-            "name": "A R4 MedicationDispense is accepted",
+            "name": "An R4 MedicationDispense is accepted",
             "action": [
                 {
                     "operation": {

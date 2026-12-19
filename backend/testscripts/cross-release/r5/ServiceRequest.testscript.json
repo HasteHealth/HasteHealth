@@ -93,7 +93,7 @@
     "test": [
         {
             "id": "01-create-servicerequest",
-            "name": "A R5 ServiceRequest is accepted",
+            "name": "An R5 ServiceRequest is accepted",
             "action": [
                 {
                     "operation": {

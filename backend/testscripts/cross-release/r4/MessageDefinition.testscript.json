@@ -80,7 +80,7 @@
     "test": [
         {
             "id": "01-create-messagedefinition",
-            "name": "A R4 MessageDefinition is accepted",
+            "name": "An R4 MessageDefinition is accepted",
             "action": [
                 {
                     "operation": {

@@ -216,7 +216,7 @@
     "test": [
         {
             "id": "01-create-codesystem",
-            "name": "A R4 CodeSystem is accepted",
+            "name": "An R4 CodeSystem is accepted",
             "action": [
                 {
                     "operation": {

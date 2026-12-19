@@ -101,7 +101,7 @@
     "test": [
         {
             "id": "01-create-immunizationevaluation",
-            "name": "A R5 ImmunizationEvaluation is accepted",
+            "name": "An R5 ImmunizationEvaluation is accepted",
             "action": [
                 {
                     "operation": {

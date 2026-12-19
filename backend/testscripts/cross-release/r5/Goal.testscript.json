@@ -81,7 +81,7 @@
     "test": [
         {
             "id": "01-create-goal",
-            "name": "A R5 Goal is accepted",
+            "name": "An R5 Goal is accepted",
             "action": [
                 {
                     "operation": {

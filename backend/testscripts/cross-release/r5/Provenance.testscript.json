@@ -58,7 +58,7 @@
     "test": [
         {
             "id": "01-create-provenance",
-            "name": "A R5 Provenance is accepted",
+            "name": "An R5 Provenance is accepted",
             "action": [
                 {
                     "operation": {

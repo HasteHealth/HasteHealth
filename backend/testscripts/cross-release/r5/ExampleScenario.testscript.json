@@ -187,7 +187,7 @@
     "test": [
         {
             "id": "01-create-examplescenario",
-            "name": "A R5 ExampleScenario is accepted",
+            "name": "An R5 ExampleScenario is accepted",
             "action": [
                 {
                     "operation": {

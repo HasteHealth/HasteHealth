@@ -67,7 +67,7 @@
     "test": [
         {
             "id": "01-create-familymemberhistory",
-            "name": "A R5 FamilyMemberHistory is accepted",
+            "name": "An R5 FamilyMemberHistory is accepted",
             "action": [
                 {
                     "operation": {

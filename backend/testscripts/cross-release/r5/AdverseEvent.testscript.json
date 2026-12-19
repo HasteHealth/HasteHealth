@@ -191,7 +191,7 @@
     "test": [
         {
             "id": "01-create-adverseevent",
-            "name": "A R5 AdverseEvent is accepted",
+            "name": "An R5 AdverseEvent is accepted",
             "action": [
                 {
                     "operation": {

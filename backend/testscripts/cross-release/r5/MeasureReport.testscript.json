@@ -93,7 +93,7 @@
     "test": [
         {
             "id": "01-create-measurereport",
-            "name": "A R5 MeasureReport is accepted",
+            "name": "An R5 MeasureReport is accepted",
             "action": [
                 {
                     "operation": {

@@ -220,7 +220,7 @@
     "test": [
         {
             "id": "01-create-subscription",
-            "name": "A R4 Subscription is accepted",
+            "name": "An R4 Subscription is accepted",
             "action": [
                 {
                     "operation": {

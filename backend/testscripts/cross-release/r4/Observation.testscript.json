@@ -162,7 +162,7 @@
     "test": [
         {
             "id": "01-create-observation",
-            "name": "A R4 Observation is accepted",
+            "name": "An R4 Observation is accepted",
             "action": [
                 {
                     "operation": {

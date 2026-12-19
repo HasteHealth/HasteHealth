@@ -189,7 +189,7 @@
     "test": [
         {
             "id": "01-create-graphdefinition",
-            "name": "A R4 GraphDefinition is accepted",
+            "name": "An R4 GraphDefinition is accepted",
             "action": [
                 {
                     "operation": {

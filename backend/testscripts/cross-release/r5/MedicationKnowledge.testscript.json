@@ -214,7 +214,7 @@
     "test": [
         {
             "id": "01-create-medicationknowledge",
-            "name": "A R5 MedicationKnowledge is accepted",
+            "name": "An R5 MedicationKnowledge is accepted",
             "action": [
                 {
                     "operation": {

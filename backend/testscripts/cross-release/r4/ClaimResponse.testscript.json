@@ -451,7 +451,7 @@
     "test": [
         {
             "id": "01-create-claimresponse",
-            "name": "A R4 ClaimResponse is accepted",
+            "name": "An R4 ClaimResponse is accepted",
             "action": [
                 {
                     "operation": {

@@ -103,7 +103,7 @@
     "test": [
         {
             "id": "01-create-invoice",
-            "name": "A R4 Invoice is accepted",
+            "name": "An R4 Invoice is accepted",
             "action": [
                 {
                     "operation": {

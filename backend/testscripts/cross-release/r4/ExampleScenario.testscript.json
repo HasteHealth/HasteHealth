@@ -341,7 +341,7 @@
     "test": [
         {
             "id": "01-create-examplescenario",
-            "name": "A R4 ExampleScenario is accepted",
+            "name": "An R4 ExampleScenario is accepted",
             "action": [
                 {
                     "operation": {

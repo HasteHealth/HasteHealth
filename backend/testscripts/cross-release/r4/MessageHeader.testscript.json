@@ -109,7 +109,7 @@
     "test": [
         {
             "id": "01-create-messageheader",
-            "name": "A R4 MessageHeader is accepted",
+            "name": "An R4 MessageHeader is accepted",
             "action": [
                 {
                     "operation": {

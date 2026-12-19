@@ -144,7 +144,7 @@
     "test": [
         {
             "id": "01-create-specimen",
-            "name": "A R4 Specimen is accepted",
+            "name": "An R4 Specimen is accepted",
             "action": [
                 {
                     "operation": {

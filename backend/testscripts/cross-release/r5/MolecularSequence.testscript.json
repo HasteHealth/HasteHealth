@@ -186,7 +186,7 @@
     "test": [
         {
             "id": "01-create-molecularsequence",
-            "name": "A R5 MolecularSequence is accepted",
+            "name": "An R5 MolecularSequence is accepted",
             "action": [
                 {
                     "operation": {

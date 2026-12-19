@@ -113,7 +113,7 @@
     "test": [
         {
             "id": "01-create-composition",
-            "name": "A R4 Composition is accepted",
+            "name": "An R4 Composition is accepted",
             "action": [
                 {
                     "operation": {

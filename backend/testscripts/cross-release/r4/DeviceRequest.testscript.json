@@ -137,7 +137,7 @@
     "test": [
         {
             "id": "01-create-devicerequest",
-            "name": "A R4 DeviceRequest is accepted",
+            "name": "An R4 DeviceRequest is accepted",
             "action": [
                 {
                     "operation": {

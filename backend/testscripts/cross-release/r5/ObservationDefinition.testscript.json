@@ -120,7 +120,7 @@
     "test": [
         {
             "id": "01-create-observationdefinition",
-            "name": "A R5 ObservationDefinition is accepted",
+            "name": "An R5 ObservationDefinition is accepted",
             "action": [
                 {
                     "operation": {

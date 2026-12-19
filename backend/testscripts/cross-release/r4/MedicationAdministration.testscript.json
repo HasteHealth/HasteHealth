@@ -180,7 +180,7 @@
     "test": [
         {
             "id": "01-create-medicationadministration",
-            "name": "A R4 MedicationAdministration is accepted",
+            "name": "An R4 MedicationAdministration is accepted",
             "action": [
                 {
                     "operation": {

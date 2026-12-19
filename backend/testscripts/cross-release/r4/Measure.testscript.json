@@ -383,7 +383,7 @@
     "test": [
         {
             "id": "01-create-measure",
-            "name": "A R4 Measure is accepted",
+            "name": "An R4 Measure is accepted",
             "action": [
                 {
                     "operation": {

@@ -190,7 +190,7 @@
     "test": [
         {
             "id": "01-create-procedure",
-            "name": "A R5 Procedure is accepted",
+            "name": "An R5 Procedure is accepted",
             "action": [
                 {
                     "operation": {

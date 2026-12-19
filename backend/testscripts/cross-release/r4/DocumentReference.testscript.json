@@ -181,7 +181,7 @@
     "test": [
         {
             "id": "01-create-documentreference",
-            "name": "A R4 DocumentReference is accepted",
+            "name": "An R4 DocumentReference is accepted",
             "action": [
                 {
                     "operation": {

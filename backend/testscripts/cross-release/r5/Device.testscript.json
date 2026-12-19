@@ -116,7 +116,7 @@
     "test": [
         {
             "id": "01-create-device",
-            "name": "A R5 Device is accepted",
+            "name": "An R5 Device is accepted",
             "action": [
                 {
                     "operation": {

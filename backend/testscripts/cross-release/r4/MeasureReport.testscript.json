@@ -570,7 +570,7 @@
     "test": [
         {
             "id": "01-create-measurereport",
-            "name": "A R4 MeasureReport is accepted",
+            "name": "An R4 MeasureReport is accepted",
             "action": [
                 {
                     "operation": {

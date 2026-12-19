@@ -60,7 +60,7 @@
     "test": [
         {
             "id": "01-create-contract",
-            "name": "A R5 Contract is accepted",
+            "name": "An R5 Contract is accepted",
             "action": [
                 {
                     "operation": {

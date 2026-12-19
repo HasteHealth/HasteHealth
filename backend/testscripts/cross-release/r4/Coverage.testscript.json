@@ -153,7 +153,7 @@
     "test": [
         {
             "id": "01-create-coverage",
-            "name": "A R4 Coverage is accepted",
+            "name": "An R4 Coverage is accepted",
             "action": [
                 {
                     "operation": {

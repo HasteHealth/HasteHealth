@@ -31,12 +31,9 @@ bash ../.github/scripts/run_testscripts.sh testscripts/cross-release/r5 cross-re
 
 ## Known failures
 
-What a project accepts today and should refuse is tested under `known-failures/` and listed, by
-cause, in that directory's `known-failures.txt`, which CI passes as `--allow-failure`: the
-TestReport stays `fail`, marked as expected.
-
-- `r5/`: an R5 project accepts an extension whose value is a `Contributor` (`valueContributor`). R5
-  still defines the data type and, unlike R4, does not list it among the types an open value can be.
+None today. What a project accepts and should refuse would be tested under `known-failures/` and
+listed, by cause, in that directory's `known-failures.txt`, which CI passes as `--allow-failure`:
+the TestReport stays `fail`, marked as expected.
 
 ## Not covered
 

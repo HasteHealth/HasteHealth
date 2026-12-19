@@ -152,7 +152,7 @@
     "test": [
         {
             "id": "01-create-evidence",
-            "name": "A R5 Evidence is accepted",
+            "name": "An R5 Evidence is accepted",
             "action": [
                 {
                     "operation": {

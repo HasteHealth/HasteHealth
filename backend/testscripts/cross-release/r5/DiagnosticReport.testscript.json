@@ -50,7 +50,7 @@
     "test": [
         {
             "id": "01-create-diagnosticreport",
-            "name": "A R5 DiagnosticReport is accepted",
+            "name": "An R5 DiagnosticReport is accepted",
             "action": [
                 {
                     "operation": {

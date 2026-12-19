@@ -106,7 +106,7 @@
     "test": [
         {
             "id": "01-create-clinicalimpression",
-            "name": "A R5 ClinicalImpression is accepted",
+            "name": "An R5 ClinicalImpression is accepted",
             "action": [
                 {
                     "operation": {

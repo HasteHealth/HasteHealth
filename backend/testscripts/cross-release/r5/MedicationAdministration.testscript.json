@@ -152,7 +152,7 @@
     "test": [
         {
             "id": "01-create-medicationadministration",
-            "name": "A R5 MedicationAdministration is accepted",
+            "name": "An R5 MedicationAdministration is accepted",
             "action": [
                 {
                     "operation": {

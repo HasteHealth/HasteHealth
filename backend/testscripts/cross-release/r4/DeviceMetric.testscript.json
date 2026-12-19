@@ -64,7 +64,7 @@
     "test": [
         {
             "id": "01-create-devicemetric",
-            "name": "A R4 DeviceMetric is accepted",
+            "name": "An R4 DeviceMetric is accepted",
             "action": [
                 {
                     "operation": {

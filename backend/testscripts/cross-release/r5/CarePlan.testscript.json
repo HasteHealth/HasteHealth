@@ -107,7 +107,7 @@
     "test": [
         {
             "id": "01-create-careplan",
-            "name": "A R5 CarePlan is accepted",
+            "name": "An R5 CarePlan is accepted",
             "action": [
                 {
                     "operation": {

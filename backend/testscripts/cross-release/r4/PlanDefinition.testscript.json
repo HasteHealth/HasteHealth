@@ -313,7 +313,7 @@
     "test": [
         {
             "id": "01-create-plandefinition",
-            "name": "A R4 PlanDefinition is accepted",
+            "name": "An R4 PlanDefinition is accepted",
             "action": [
                 {
                     "operation": {

@@ -70,7 +70,7 @@
     "test": [
         {
             "id": "01-create-claimresponse",
-            "name": "A R5 ClaimResponse is accepted",
+            "name": "An R5 ClaimResponse is accepted",
             "action": [
                 {
                     "operation": {

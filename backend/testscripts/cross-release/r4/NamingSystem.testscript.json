@@ -322,7 +322,7 @@
     "test": [
         {
             "id": "01-create-namingsystem",
-            "name": "A R4 NamingSystem is accepted",
+            "name": "An R4 NamingSystem is accepted",
             "action": [
                 {
                     "operation": {

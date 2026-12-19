@@ -60,7 +60,7 @@
     "test": [
         {
             "id": "01-create-practitioner",
-            "name": "A R4 Practitioner is accepted",
+            "name": "An R4 Practitioner is accepted",
             "action": [
                 {
                     "operation": {

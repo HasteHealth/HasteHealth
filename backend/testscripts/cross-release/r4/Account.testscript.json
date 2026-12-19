@@ -131,7 +131,7 @@
     "test": [
         {
             "id": "01-create-account",
-            "name": "A R4 Account is accepted",
+            "name": "An R4 Account is accepted",
             "action": [
                 {
                     "operation": {

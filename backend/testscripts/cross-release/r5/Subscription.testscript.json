@@ -80,7 +80,7 @@
     "test": [
         {
             "id": "01-create-subscription",
-            "name": "A R5 Subscription is accepted",
+            "name": "An R5 Subscription is accepted",
             "action": [
                 {
                     "operation": {

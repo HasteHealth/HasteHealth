@@ -49,7 +49,7 @@
     "test": [
         {
             "id": "01-create-condition",
-            "name": "A R4 Condition is accepted",
+            "name": "An R4 Condition is accepted",
             "action": [
                 {
                     "operation": {

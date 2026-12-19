@@ -64,7 +64,7 @@
     "test": [
         {
             "id": "01-create-riskassessment",
-            "name": "A R5 RiskAssessment is accepted",
+            "name": "An R5 RiskAssessment is accepted",
             "action": [
                 {
                     "operation": {

@@ -102,7 +102,7 @@
     "test": [
         {
             "id": "01-create-parameters",
-            "name": "A R4 Parameters is accepted",
+            "name": "An R4 Parameters is accepted",
             "action": [
                 {
                     "operation": {

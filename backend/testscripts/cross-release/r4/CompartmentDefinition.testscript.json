@@ -107,7 +107,7 @@
     "test": [
         {
             "id": "01-create-compartmentdefinition",
-            "name": "A R4 CompartmentDefinition is accepted",
+            "name": "An R4 CompartmentDefinition is accepted",
             "action": [
                 {
                     "operation": {

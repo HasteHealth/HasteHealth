@@ -218,7 +218,7 @@
     "test": [
         {
             "id": "01-create-evidence",
-            "name": "A R4 Evidence is accepted",
+            "name": "An R4 Evidence is accepted",
             "action": [
                 {
                     "operation": {

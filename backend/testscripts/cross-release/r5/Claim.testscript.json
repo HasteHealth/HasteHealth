@@ -83,7 +83,7 @@
     "test": [
         {
             "id": "01-create-claim",
-            "name": "A R5 Claim is accepted",
+            "name": "An R5 Claim is accepted",
             "action": [
                 {
                     "operation": {

@@ -130,7 +130,7 @@
     "test": [
         {
             "id": "01-create-specimen",
-            "name": "A R5 Specimen is accepted",
+            "name": "An R5 Specimen is accepted",
             "action": [
                 {
                     "operation": {

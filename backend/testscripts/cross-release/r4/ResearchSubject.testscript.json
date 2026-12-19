@@ -95,7 +95,7 @@
     "test": [
         {
             "id": "01-create-researchsubject",
-            "name": "A R4 ResearchSubject is accepted",
+            "name": "An R4 ResearchSubject is accepted",
             "action": [
                 {
                     "operation": {

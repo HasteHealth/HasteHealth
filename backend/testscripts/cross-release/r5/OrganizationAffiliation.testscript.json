@@ -46,7 +46,7 @@
     "test": [
         {
             "id": "01-create-organizationaffiliation",
-            "name": "A R5 OrganizationAffiliation is accepted",
+            "name": "An R5 OrganizationAffiliation is accepted",
             "action": [
                 {
                     "operation": {

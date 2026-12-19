@@ -153,7 +153,7 @@
     "test": [
         {
             "id": "01-create-searchparameter",
-            "name": "A R4 SearchParameter is accepted",
+            "name": "An R4 SearchParameter is accepted",
             "action": [
                 {
                     "operation": {

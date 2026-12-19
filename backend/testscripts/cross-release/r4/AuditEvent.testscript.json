@@ -369,7 +369,7 @@
     "test": [
         {
             "id": "01-create-auditevent",
-            "name": "A R4 AuditEvent is accepted",
+            "name": "An R4 AuditEvent is accepted",
             "action": [
                 {
                     "operation": {

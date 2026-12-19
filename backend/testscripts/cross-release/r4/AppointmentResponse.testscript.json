@@ -92,7 +92,7 @@
     "test": [
         {
             "id": "01-create-appointmentresponse",
-            "name": "A R4 AppointmentResponse is accepted",
+            "name": "An R4 AppointmentResponse is accepted",
             "action": [
                 {
                     "operation": {

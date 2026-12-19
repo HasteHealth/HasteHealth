@@ -94,7 +94,7 @@
     "test": [
         {
             "id": "01-create-nutritionorder",
-            "name": "A R5 NutritionOrder is accepted",
+            "name": "An R5 NutritionOrder is accepted",
             "action": [
                 {
                     "operation": {

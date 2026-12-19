@@ -51,7 +51,7 @@
     "test": [
         {
             "id": "01-create-schedule",
-            "name": "A R4 Schedule is accepted",
+            "name": "An R4 Schedule is accepted",
             "action": [
                 {
                     "operation": {

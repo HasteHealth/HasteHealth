@@ -235,7 +235,7 @@
     "test": [
         {
             "id": "01-create-implementationguide",
-            "name": "A R4 ImplementationGuide is accepted",
+            "name": "An R4 ImplementationGuide is accepted",
             "action": [
                 {
                     "operation": {

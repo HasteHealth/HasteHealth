@@ -159,7 +159,7 @@
     "test": [
         {
             "id": "01-create-activitydefinition",
-            "name": "A R4 ActivityDefinition is accepted",
+            "name": "An R4 ActivityDefinition is accepted",
             "action": [
                 {
                     "operation": {

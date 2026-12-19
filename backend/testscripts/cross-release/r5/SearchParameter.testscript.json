@@ -69,7 +69,7 @@
     "test": [
         {
             "id": "01-create-searchparameter",
-            "name": "A R5 SearchParameter is accepted",
+            "name": "An R5 SearchParameter is accepted",
             "action": [
                 {
                     "operation": {

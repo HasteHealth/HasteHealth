@@ -60,7 +60,7 @@
     "test": [
         {
             "id": "01-create-organization",
-            "name": "A R4 Organization is accepted",
+            "name": "An R4 Organization is accepted",
             "action": [
                 {
                     "operation": {

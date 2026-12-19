@@ -78,7 +78,7 @@
     "test": [
         {
             "id": "01-create-episodeofcare",
-            "name": "A R5 EpisodeOfCare is accepted",
+            "name": "An R5 EpisodeOfCare is accepted",
             "action": [
                 {
                     "operation": {

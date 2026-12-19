@@ -137,7 +137,7 @@
     "test": [
         {
             "id": "01-create-operationdefinition",
-            "name": "A R4 OperationDefinition is accepted",
+            "name": "An R4 OperationDefinition is accepted",
             "action": [
                 {
                     "operation": {

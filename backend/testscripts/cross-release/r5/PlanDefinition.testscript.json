@@ -75,7 +75,7 @@
     "test": [
         {
             "id": "01-create-plandefinition",
-            "name": "A R5 PlanDefinition is accepted",
+            "name": "An R5 PlanDefinition is accepted",
             "action": [
                 {
                     "operation": {

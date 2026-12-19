@@ -58,7 +58,7 @@
     "test": [
         {
             "id": "01-create-paymentnotice",
-            "name": "A R4 PaymentNotice is accepted",
+            "name": "An R4 PaymentNotice is accepted",
             "action": [
                 {
                     "operation": {

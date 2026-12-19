@@ -103,7 +103,7 @@
     "test": [
         {
             "id": "01-create-molecularsequence",
-            "name": "A R4 MolecularSequence is accepted",
+            "name": "An R4 MolecularSequence is accepted",
             "action": [
                 {
                     "operation": {

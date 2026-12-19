@@ -495,7 +495,7 @@
     "test": [
         {
             "id": "01-create-conceptmap",
-            "name": "A R4 ConceptMap is accepted",
+            "name": "An R4 ConceptMap is accepted",
             "action": [
                 {
                     "operation": {

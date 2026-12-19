@@ -46,7 +46,7 @@
     "test": [
         {
             "id": "01-create-parameters",
-            "name": "A R5 Parameters is accepted",
+            "name": "An R5 Parameters is accepted",
             "action": [
                 {
                     "operation": {

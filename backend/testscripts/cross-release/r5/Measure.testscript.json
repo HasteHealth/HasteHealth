@@ -47,7 +47,7 @@
     "test": [
         {
             "id": "01-create-measure",
-            "name": "A R5 Measure is accepted",
+            "name": "An R5 Measure is accepted",
             "action": [
                 {
                     "operation": {

@@ -63,7 +63,7 @@
     "test": [
         {
             "id": "01-create-bodystructure",
-            "name": "A R4 BodyStructure is accepted",
+            "name": "An R4 BodyStructure is accepted",
             "action": [
                 {
                     "operation": {

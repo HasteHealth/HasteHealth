@@ -101,7 +101,7 @@
     "test": [
         {
             "id": "01-create-provenance",
-            "name": "A R4 Provenance is accepted",
+            "name": "An R4 Provenance is accepted",
             "action": [
                 {
                     "operation": {

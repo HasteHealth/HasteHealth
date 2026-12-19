@@ -80,7 +80,7 @@
     "test": [
         {
             "id": "01-create-eventdefinition",
-            "name": "A R4 EventDefinition is accepted",
+            "name": "An R4 EventDefinition is accepted",
             "action": [
                 {
                     "operation": {

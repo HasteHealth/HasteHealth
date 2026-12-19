@@ -61,7 +61,7 @@
     "test": [
         {
             "id": "01-create-communication",
-            "name": "A R4 Communication is accepted",
+            "name": "An R4 Communication is accepted",
             "action": [
                 {
                     "operation": {

@@ -336,7 +336,7 @@
     "test": [
         {
             "id": "01-create-claim",
-            "name": "A R4 Claim is accepted",
+            "name": "An R4 Claim is accepted",
             "action": [
                 {
                     "operation": {

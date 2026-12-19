@@ -78,7 +78,7 @@
     "test": [
         {
             "id": "01-create-clinicalimpression",
-            "name": "A R4 ClinicalImpression is accepted",
+            "name": "An R4 ClinicalImpression is accepted",
             "action": [
                 {
                     "operation": {

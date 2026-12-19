@@ -106,7 +106,7 @@
     "test": [
         {
             "id": "01-create-imagingstudy",
-            "name": "A R5 ImagingStudy is accepted",
+            "name": "An R5 ImagingStudy is accepted",
             "action": [
                 {
                     "operation": {

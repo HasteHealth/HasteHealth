@@ -47,7 +47,7 @@
     "test": [
         {
             "id": "01-create-account",
-            "name": "A R5 Account is accepted",
+            "name": "An R5 Account is accepted",
             "action": [
                 {
                     "operation": {

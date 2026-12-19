@@ -63,7 +63,7 @@
     "test": [
         {
             "id": "01-create-substance",
-            "name": "A R4 Substance is accepted",
+            "name": "An R4 Substance is accepted",
             "action": [
                 {
                     "operation": {

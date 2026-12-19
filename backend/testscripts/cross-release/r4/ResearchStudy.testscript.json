@@ -271,7 +271,7 @@
     "test": [
         {
             "id": "01-create-researchstudy",
-            "name": "A R4 ResearchStudy is accepted",
+            "name": "An R4 ResearchStudy is accepted",
             "action": [
                 {
                     "operation": {

@@ -85,7 +85,7 @@
     "test": [
         {
             "id": "01-create-composition",
-            "name": "A R5 Composition is accepted",
+            "name": "An R5 Composition is accepted",
             "action": [
                 {
                     "operation": {

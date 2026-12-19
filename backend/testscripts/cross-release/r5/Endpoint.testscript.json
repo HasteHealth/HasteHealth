@@ -67,7 +67,7 @@
     "test": [
         {
             "id": "01-create-endpoint",
-            "name": "A R5 Endpoint is accepted",
+            "name": "An R5 Endpoint is accepted",
             "action": [
                 {
                     "operation": {

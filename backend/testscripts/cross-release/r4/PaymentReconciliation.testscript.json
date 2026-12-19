@@ -277,7 +277,7 @@
     "test": [
         {
             "id": "01-create-paymentreconciliation",
-            "name": "A R4 PaymentReconciliation is accepted",
+            "name": "An R4 PaymentReconciliation is accepted",
             "action": [
                 {
                     "operation": {

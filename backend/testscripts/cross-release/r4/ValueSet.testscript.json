@@ -299,7 +299,7 @@
     "test": [
         {
             "id": "01-create-valueset",
-            "name": "A R4 ValueSet is accepted",
+            "name": "An R4 ValueSet is accepted",
             "action": [
                 {
                     "operation": {

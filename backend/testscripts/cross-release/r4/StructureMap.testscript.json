@@ -183,7 +183,7 @@
     "test": [
         {
             "id": "01-create-structuremap",
-            "name": "A R4 StructureMap is accepted",
+            "name": "An R4 StructureMap is accepted",
             "action": [
                 {
                     "operation": {

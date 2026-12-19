@@ -152,7 +152,7 @@
     "test": [
         {
             "id": "01-create-immunization",
-            "name": "A R4 Immunization is accepted",
+            "name": "An R4 Immunization is accepted",
             "action": [
                 {
                     "operation": {

@@ -89,7 +89,7 @@
     "test": [
         {
             "id": "01-create-chargeitemdefinition",
-            "name": "A R5 ChargeItemDefinition is accepted",
+            "name": "An R5 ChargeItemDefinition is accepted",
             "action": [
                 {
                     "operation": {

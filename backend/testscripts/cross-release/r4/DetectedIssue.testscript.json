@@ -89,7 +89,7 @@
     "test": [
         {
             "id": "01-create-detectedissue",
-            "name": "A R4 DetectedIssue is accepted",
+            "name": "An R4 DetectedIssue is accepted",
             "action": [
                 {
                     "operation": {

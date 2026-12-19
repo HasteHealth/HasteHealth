@@ -75,7 +75,7 @@
     "test": [
         {
             "id": "01-create-coverageeligibilityresponse",
-            "name": "A R4 CoverageEligibilityResponse is accepted",
+            "name": "An R4 CoverageEligibilityResponse is accepted",
             "action": [
                 {
                     "operation": {

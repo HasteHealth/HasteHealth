@@ -103,7 +103,7 @@
     "test": [
         {
             "id": "01-create-questionnaire",
-            "name": "A R4 Questionnaire is accepted",
+            "name": "An R4 Questionnaire is accepted",
             "action": [
                 {
                     "operation": {

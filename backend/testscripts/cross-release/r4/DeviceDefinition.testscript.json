@@ -312,7 +312,7 @@
     "test": [
         {
             "id": "01-create-devicedefinition",
-            "name": "A R4 DeviceDefinition is accepted",
+            "name": "An R4 DeviceDefinition is accepted",
             "action": [
                 {
                     "operation": {

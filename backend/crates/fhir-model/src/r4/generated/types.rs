@@ -2118,6 +2118,7 @@ pub enum ExtensionValue {
     Attachment(Box<Attachment>),
     SampledData(Box<SampledData>),
     Signature(Box<Signature>),
+    Contributor(Box<Contributor>),
     DataRequirement(Box<DataRequirement>),
     Expression(Box<Expression>),
     ParameterDefinition(Box<ParameterDefinition>),
@@ -2202,6 +2203,25 @@ impl crate::ParameterValue for Signature {
     #[inline]
     fn into_value(self) -> crate::shared::generated::types::ExtensionValueTypeChoice {
         crate::shared::generated::types::ExtensionValueTypeChoice::R4(ExtensionValue::Signature(
+            Box::new(self),
+        ))
+    }
+}
+impl crate::ParameterValue for Contributor {
+    #[inline]
+    fn from_value(
+        value: crate::shared::generated::types::ExtensionValueTypeChoice,
+    ) -> Option<Self> {
+        match value {
+            crate::shared::generated::types::ExtensionValueTypeChoice::R4(
+                ExtensionValue::Contributor(value),
+            ) => Some(*value),
+            _ => None,
+        }
+    }
+    #[inline]
+    fn into_value(self) -> crate::shared::generated::types::ExtensionValueTypeChoice {
+        crate::shared::generated::types::ExtensionValueTypeChoice::R4(ExtensionValue::Contributor(
             Box::new(self),
         ))
     }
@@ -2340,6 +2360,10 @@ impl ExtensionValue {
                 .is_some(),
             ExtensionValue::Signature(value) => slot
                 .downcast_mut::<Signature>()
+                .map(|slot| slot.clone_from(value))
+                .is_some(),
+            ExtensionValue::Contributor(value) => slot
+                .downcast_mut::<Contributor>()
                 .map(|slot| slot.clone_from(value))
                 .is_some(),
             ExtensionValue::DataRequirement(value) => slot

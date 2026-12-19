@@ -396,7 +396,7 @@
     "test": [
         {
             "id": "01-create-specimendefinition",
-            "name": "A R4 SpecimenDefinition is accepted",
+            "name": "An R4 SpecimenDefinition is accepted",
             "action": [
                 {
                     "operation": {

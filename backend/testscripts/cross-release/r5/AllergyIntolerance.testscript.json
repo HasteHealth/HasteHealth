@@ -63,7 +63,7 @@
     "test": [
         {
             "id": "01-create-allergyintolerance",
-            "name": "A R5 AllergyIntolerance is accepted",
+            "name": "An R5 AllergyIntolerance is accepted",
             "action": [
                 {
                     "operation": {

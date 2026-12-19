@@ -159,7 +159,7 @@
     "test": [
         {
             "id": "01-create-consent",
-            "name": "A R5 Consent is accepted",
+            "name": "An R5 Consent is accepted",
             "action": [
                 {
                     "operation": {

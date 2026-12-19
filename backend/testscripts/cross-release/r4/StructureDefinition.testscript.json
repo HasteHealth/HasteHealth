@@ -80,7 +80,7 @@
     "test": [
         {
             "id": "01-create-structuredefinition",
-            "name": "A R4 StructureDefinition is accepted",
+            "name": "An R4 StructureDefinition is accepted",
             "action": [
                 {
                     "operation": {

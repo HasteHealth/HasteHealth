@@ -232,7 +232,7 @@
     "test": [
         {
             "id": "01-create-procedure",
-            "name": "A R4 Procedure is accepted",
+            "name": "An R4 Procedure is accepted",
             "action": [
                 {
                     "operation": {

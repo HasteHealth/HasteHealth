@@ -242,7 +242,7 @@
     "test": [
         {
             "id": "01-create-medicationknowledge",
-            "name": "A R4 MedicationKnowledge is accepted",
+            "name": "An R4 MedicationKnowledge is accepted",
             "action": [
                 {
                     "operation": {

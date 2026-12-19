@@ -105,7 +105,7 @@
     "test": [
         {
             "id": "01-create-terminologycapabilities",
-            "name": "A R4 TerminologyCapabilities is accepted",
+            "name": "An R4 TerminologyCapabilities is accepted",
             "action": [
                 {
                     "operation": {

@@ -95,7 +95,7 @@
     "test": [
         {
             "id": "01-create-chargeitem",
-            "name": "A R4 ChargeItem is accepted",
+            "name": "An R4 ChargeItem is accepted",
             "action": [
                 {
                     "operation": {

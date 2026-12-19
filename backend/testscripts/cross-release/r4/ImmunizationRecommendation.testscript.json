@@ -71,7 +71,7 @@
     "test": [
         {
             "id": "01-create-immunizationrecommendation",
-            "name": "A R4 ImmunizationRecommendation is accepted",
+            "name": "An R4 ImmunizationRecommendation is accepted",
             "action": [
                 {
                     "operation": {

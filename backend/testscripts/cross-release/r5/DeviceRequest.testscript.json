@@ -123,7 +123,7 @@
     "test": [
         {
             "id": "01-create-devicerequest",
-            "name": "A R5 DeviceRequest is accepted",
+            "name": "An R5 DeviceRequest is accepted",
             "action": [
                 {
                     "operation": {

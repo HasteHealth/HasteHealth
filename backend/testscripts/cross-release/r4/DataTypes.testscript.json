@@ -434,7 +434,7 @@
     "test": [
         {
             "id": "01-create-bodystructure",
-            "name": "A R4 BodyStructure is accepted",
+            "name": "An R4 BodyStructure is accepted",
             "action": [
                 {
                     "operation": {
@@ -701,7 +701,7 @@
         },
         {
             "id": "07-create-guidanceresponse",
-            "name": "A R4 GuidanceResponse is accepted",
+            "name": "An R4 GuidanceResponse is accepted",
             "action": [
                 {
                     "operation": {
@@ -784,7 +784,7 @@
         },
         {
             "id": "09-create-activitydefinition",
-            "name": "A R4 ActivityDefinition is accepted",
+            "name": "An R4 ActivityDefinition is accepted",
             "action": [
                 {
                     "operation": {
@@ -913,7 +913,7 @@
         },
         {
             "id": "12-create-account",
-            "name": "A R4 Account is accepted",
+            "name": "An R4 Account is accepted",
             "action": [
                 {
                     "operation": {
@@ -1180,7 +1180,7 @@
         },
         {
             "id": "18-create-devicedefinition",
-            "name": "A R4 DeviceDefinition is accepted",
+            "name": "An R4 DeviceDefinition is accepted",
             "action": [
                 {
                     "operation": {
@@ -1493,7 +1493,7 @@
         },
         {
             "id": "25-create-eventdefinition",
-            "name": "A R4 EventDefinition is accepted",
+            "name": "An R4 EventDefinition is accepted",
             "action": [
                 {
                     "operation": {

@@ -90,7 +90,7 @@
     "test": [
         {
             "id": "01-create-communicationrequest",
-            "name": "A R5 CommunicationRequest is accepted",
+            "name": "An R5 CommunicationRequest is accepted",
             "action": [
                 {
                     "operation": {

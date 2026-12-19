@@ -88,7 +88,7 @@
     "test": [
         {
             "id": "01-create-person",
-            "name": "A R4 Person is accepted",
+            "name": "An R4 Person is accepted",
             "action": [
                 {
                     "operation": {

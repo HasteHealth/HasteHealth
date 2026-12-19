@@ -172,7 +172,7 @@
     "test": [
         {
             "id": "01-create-substancepolymer",
-            "name": "A R4 SubstancePolymer is accepted",
+            "name": "An R4 SubstancePolymer is accepted",
             "action": [
                 {
                     "operation": {

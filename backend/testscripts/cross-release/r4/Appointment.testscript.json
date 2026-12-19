@@ -234,7 +234,7 @@
     "test": [
         {
             "id": "01-create-appointment",
-            "name": "A R4 Appointment is accepted",
+            "name": "An R4 Appointment is accepted",
             "action": [
                 {
                     "operation": {

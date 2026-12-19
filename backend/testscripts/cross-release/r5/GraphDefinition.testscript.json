@@ -62,7 +62,7 @@
     "test": [
         {
             "id": "01-create-graphdefinition",
-            "name": "A R5 GraphDefinition is accepted",
+            "name": "An R5 GraphDefinition is accepted",
             "action": [
                 {
                     "operation": {

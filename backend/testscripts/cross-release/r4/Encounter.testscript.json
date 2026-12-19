@@ -219,7 +219,7 @@
     "test": [
         {
             "id": "01-create-encounter",
-            "name": "A R4 Encounter is accepted",
+            "name": "An R4 Encounter is accepted",
             "action": [
                 {
                     "operation": {

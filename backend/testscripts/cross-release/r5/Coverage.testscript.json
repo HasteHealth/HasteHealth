@@ -51,7 +51,7 @@
     "test": [
         {
             "id": "01-create-coverage",
-            "name": "A R5 Coverage is accepted",
+            "name": "An R5 Coverage is accepted",
             "action": [
                 {
                     "operation": {

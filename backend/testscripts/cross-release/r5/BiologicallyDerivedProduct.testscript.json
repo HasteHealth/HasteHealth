@@ -102,7 +102,7 @@
     "test": [
         {
             "id": "01-create-biologicallyderivedproduct",
-            "name": "A R5 BiologicallyDerivedProduct is accepted",
+            "name": "An R5 BiologicallyDerivedProduct is accepted",
             "action": [
                 {
                     "operation": {

@@ -83,7 +83,7 @@
     "test": [
         {
             "id": "01-create-documentreference",
-            "name": "A R5 DocumentReference is accepted",
+            "name": "An R5 DocumentReference is accepted",
             "action": [
                 {
                     "operation": {

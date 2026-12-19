@@ -672,7 +672,7 @@
     "test": [
         {
             "id": "01-create-explanationofbenefit",
-            "name": "A R4 ExplanationOfBenefit is accepted",
+            "name": "An R4 ExplanationOfBenefit is accepted",
             "action": [
                 {
                     "operation": {

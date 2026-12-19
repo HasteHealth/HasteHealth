@@ -145,7 +145,7 @@
     "test": [
         {
             "id": "01-create-researchstudy",
-            "name": "A R5 ResearchStudy is accepted",
+            "name": "An R5 ResearchStudy is accepted",
             "action": [
                 {
                     "operation": {

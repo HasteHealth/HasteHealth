@@ -78,7 +78,7 @@
     "test": [
         {
             "id": "01-create-library",
-            "name": "A R4 Library is accepted",
+            "name": "An R4 Library is accepted",
             "action": [
                 {
                     "operation": {

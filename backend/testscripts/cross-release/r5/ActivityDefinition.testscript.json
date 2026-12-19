@@ -61,7 +61,7 @@
     "test": [
         {
             "id": "01-create-activitydefinition",
-            "name": "A R5 ActivityDefinition is accepted",
+            "name": "An R5 ActivityDefinition is accepted",
             "action": [
                 {
                     "operation": {

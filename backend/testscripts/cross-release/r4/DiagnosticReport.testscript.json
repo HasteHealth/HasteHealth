@@ -92,7 +92,7 @@
     "test": [
         {
             "id": "01-create-diagnosticreport",
-            "name": "A R4 DiagnosticReport is accepted",
+            "name": "An R4 DiagnosticReport is accepted",
             "action": [
                 {
                     "operation": {

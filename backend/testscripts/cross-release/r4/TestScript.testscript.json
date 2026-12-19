@@ -161,7 +161,7 @@
     "test": [
         {
             "id": "01-create-testscript",
-            "name": "A R4 TestScript is accepted",
+            "name": "An R4 TestScript is accepted",
             "action": [
                 {
                     "operation": {

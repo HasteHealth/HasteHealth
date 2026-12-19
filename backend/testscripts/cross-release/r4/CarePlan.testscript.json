@@ -79,7 +79,7 @@
     "test": [
         {
             "id": "01-create-careplan",
-            "name": "A R4 CarePlan is accepted",
+            "name": "An R4 CarePlan is accepted",
             "action": [
                 {
                     "operation": {

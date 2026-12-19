@@ -292,7 +292,7 @@
     "test": [
         {
             "id": "01-create-evidencevariable",
-            "name": "A R4 EvidenceVariable is accepted",
+            "name": "An R4 EvidenceVariable is accepted",
             "action": [
                 {
                     "operation": {

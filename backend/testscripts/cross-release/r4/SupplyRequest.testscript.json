@@ -94,7 +94,7 @@
     "test": [
         {
             "id": "01-create-supplyrequest",
-            "name": "A R4 SupplyRequest is accepted",
+            "name": "An R4 SupplyRequest is accepted",
             "action": [
                 {
                     "operation": {

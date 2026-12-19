@@ -62,7 +62,7 @@
     "test": [
         {
             "id": "01-create-group",
-            "name": "A R4 Group is accepted",
+            "name": "An R4 Group is accepted",
             "action": [
                 {
                     "operation": {

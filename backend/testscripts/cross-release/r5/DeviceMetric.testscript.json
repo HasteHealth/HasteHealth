@@ -81,7 +81,7 @@
     "test": [
         {
             "id": "01-create-devicemetric",
-            "name": "A R5 DeviceMetric is accepted",
+            "name": "An R5 DeviceMetric is accepted",
             "action": [
                 {
                     "operation": {

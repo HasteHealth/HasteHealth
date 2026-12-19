@@ -123,7 +123,7 @@
     "test": [
         {
             "id": "01-create-capabilitystatement",
-            "name": "A R4 CapabilityStatement is accepted",
+            "name": "An R4 CapabilityStatement is accepted",
             "action": [
                 {
                     "operation": {

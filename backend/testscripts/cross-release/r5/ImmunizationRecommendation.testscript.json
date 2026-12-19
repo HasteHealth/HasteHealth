@@ -99,7 +99,7 @@
     "test": [
         {
             "id": "01-create-immunizationrecommendation",
-            "name": "A R5 ImmunizationRecommendation is accepted",
+            "name": "An R5 ImmunizationRecommendation is accepted",
             "action": [
                 {
                     "operation": {
