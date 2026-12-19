@@ -1,6 +1,4 @@
-//! R5's `ImplementationGuide` recording an installed package. R5 lists the
-//! record's resources optionally, and says whether one is an example in
-//! `isExample`, where R4 has `example[x]`.
+//! R5's `ImplementationGuide` recording an installed package.
 
 use haste_fhir_model::{
     r5::generated::resources::{
@@ -11,15 +9,16 @@ use haste_fhir_model::{
 
 /// The record's `definition`, listing `resources`.
 fn definition(
-    resource: Vec<ImplementationGuideDefinitionResource>,
+    resources: Vec<ImplementationGuideDefinitionResource>,
 ) -> ImplementationGuideDefinition {
     ImplementationGuideDefinition {
-        resource: Some(resource),
+        resource: Some(resources),
         ..Default::default()
     }
 }
 
-/// One resource the record lists.
+/// One resource the record lists. R5 says whether it is an example in
+/// `isExample`.
 fn definition_resource(
     reference: Box<Reference>,
     example: bool,

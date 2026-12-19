@@ -10,15 +10,16 @@ use haste_fhir_model::{
 
 /// The record's `definition`, listing `resources`.
 fn definition(
-    resource: Vec<ImplementationGuideDefinitionResource>,
+    resources: Vec<ImplementationGuideDefinitionResource>,
 ) -> ImplementationGuideDefinition {
     ImplementationGuideDefinition {
-        resource,
+        resource: resources,
         ..Default::default()
     }
 }
 
-/// One resource the record lists: R4 says whether it is an example in `example[x]`.
+/// One resource the record lists. R4 says whether it is an example in
+/// `example[x]`.
 fn definition_resource(
     reference: Box<Reference>,
     example: bool,
