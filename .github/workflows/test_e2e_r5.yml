@@ -4,7 +4,8 @@ name: <Test> R5 TestScripts
 # the job creates an R5 project in it first.
 #
 #   testscripts/core/r5           CRUD + a search test for every search
-#                                 parameter of every R5 resource type
+#                                 parameter of every R5 resource type but
+#                                 the composite ones (not supported yet)
 #   testscripts/cross-release/r4  an R4 project (`system`) refuses R5's
 #                                 resource types and elements
 #   testscripts/cross-release/r5  the R5 project refuses R4's

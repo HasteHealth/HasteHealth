@@ -4,7 +4,7 @@
     "title": "Core R5 OperationDefinition TestScript: known failures",
     "name": "Core R5 OperationDefinition TestScript: known failures",
     "status": "active",
-    "description": "Search parameters of the R5 OperationDefinition resource that fail today. A reference search parameter over a canonical element cannot be searched by the canonical URL: the search is refused with 400 \"Invalid parameter value\". `:missing` works and is tested in the type's own script. Composite search parameters are not supported: the search is refused with 501 \"Unsupported parameter\".",
+    "description": "Search parameters of the R5 OperationDefinition resource that fail today. A reference search parameter over a canonical element cannot be searched by the canonical URL: the search is refused with 400 \"Invalid parameter value\". `:missing` works and is tested in the type's own script.",
     "resourceType": "TestScript",
     "contained": [
         {
@@ -59,150 +59,8 @@
             "system": true,
             "type": true,
             "instance": true,
-            "useContext": [
-                {
-                    "code": {
-                        "system": "http://example.org/contexttypequantity0",
-                        "code": "contexttypequantity0-a"
-                    },
-                    "valueQuantity": {
-                        "value": 35,
-                        "system": "http://unitsofmeasure.org",
-                        "code": "mg"
-                    }
-                }
-            ],
-            "id": "operationdefinition-context-type-quantity-match-3",
-            "resourceType": "OperationDefinition",
-            "meta": {
-                "tag": [
-                    {
-                        "code": "core-operationdefinition-known-test"
-                    },
-                    {
-                        "code": "known-scope-context-type-quantity"
-                    }
-                ]
-            }
-        },
-        {
-            "name": "example",
-            "status": "draft",
-            "kind": "operation",
-            "code": "example",
-            "system": true,
-            "type": true,
-            "instance": true,
-            "useContext": [
-                {
-                    "code": {
-                        "system": "http://example.org/contexttypequantity0",
-                        "code": "contexttypequantity0-b"
-                    },
-                    "valueQuantity": {
-                        "value": 36,
-                        "system": "http://unitsofmeasure.org",
-                        "code": "mg"
-                    }
-                }
-            ],
-            "id": "operationdefinition-context-type-quantity-other-4",
-            "resourceType": "OperationDefinition",
-            "meta": {
-                "tag": [
-                    {
-                        "code": "core-operationdefinition-known-test"
-                    },
-                    {
-                        "code": "known-scope-context-type-quantity"
-                    }
-                ]
-            }
-        },
-        {
-            "name": "example",
-            "status": "draft",
-            "kind": "operation",
-            "code": "example",
-            "system": true,
-            "type": true,
-            "instance": true,
-            "useContext": [
-                {
-                    "code": {
-                        "system": "http://example.org/contexttypevalue0",
-                        "code": "contexttypevalue0-a"
-                    },
-                    "valueCodeableConcept": {
-                        "coding": [
-                            {
-                                "system": "http://example.org/contexttypevalue1",
-                                "code": "contexttypevalue1-a"
-                            }
-                        ]
-                    }
-                }
-            ],
-            "id": "operationdefinition-context-type-value-match-5",
-            "resourceType": "OperationDefinition",
-            "meta": {
-                "tag": [
-                    {
-                        "code": "core-operationdefinition-known-test"
-                    },
-                    {
-                        "code": "known-scope-context-type-value"
-                    }
-                ]
-            }
-        },
-        {
-            "name": "example",
-            "status": "draft",
-            "kind": "operation",
-            "code": "example",
-            "system": true,
-            "type": true,
-            "instance": true,
-            "useContext": [
-                {
-                    "code": {
-                        "system": "http://example.org/contexttypevalue0",
-                        "code": "contexttypevalue0-b"
-                    },
-                    "valueCodeableConcept": {
-                        "coding": [
-                            {
-                                "system": "http://example.org/contexttypevalue1",
-                                "code": "contexttypevalue1-b"
-                            }
-                        ]
-                    }
-                }
-            ],
-            "id": "operationdefinition-context-type-value-other-6",
-            "resourceType": "OperationDefinition",
-            "meta": {
-                "tag": [
-                    {
-                        "code": "core-operationdefinition-known-test"
-                    },
-                    {
-                        "code": "known-scope-context-type-value"
-                    }
-                ]
-            }
-        },
-        {
-            "name": "example",
-            "status": "draft",
-            "kind": "operation",
-            "code": "example",
-            "system": true,
-            "type": true,
-            "instance": true,
             "inputProfile": "http://example.org/fhir/inputprofile",
-            "id": "operationdefinition-input-profile-match-7",
+            "id": "operationdefinition-input-profile-match-3",
             "resourceType": "OperationDefinition",
             "meta": {
                 "tag": [
@@ -224,7 +82,7 @@
             "type": true,
             "instance": true,
             "inputProfile": "http://example.org/fhir/inputprofile-other",
-            "id": "operationdefinition-input-profile-other-8",
+            "id": "operationdefinition-input-profile-other-4",
             "resourceType": "OperationDefinition",
             "meta": {
                 "tag": [
@@ -246,7 +104,7 @@
             "type": true,
             "instance": true,
             "outputProfile": "http://example.org/fhir/outputprofile",
-            "id": "operationdefinition-output-profile-match-9",
+            "id": "operationdefinition-output-profile-match-5",
             "resourceType": "OperationDefinition",
             "meta": {
                 "tag": [
@@ -268,7 +126,7 @@
             "type": true,
             "instance": true,
             "outputProfile": "http://example.org/fhir/outputprofile-other",
-            "id": "operationdefinition-output-profile-other-10",
+            "id": "operationdefinition-output-profile-other-6",
             "resourceType": "OperationDefinition",
             "meta": {
                 "tag": [
@@ -300,65 +158,33 @@
             "autodelete": false
         },
         {
-            "id": "fixture-operationdefinition-context-type-quantity-match-3",
+            "id": "fixture-operationdefinition-input-profile-match-3",
             "resource": {
-                "reference": "#operationdefinition-context-type-quantity-match-3"
+                "reference": "#operationdefinition-input-profile-match-3"
             },
             "autocreate": false,
             "autodelete": false
         },
         {
-            "id": "fixture-operationdefinition-context-type-quantity-other-4",
+            "id": "fixture-operationdefinition-input-profile-other-4",
             "resource": {
-                "reference": "#operationdefinition-context-type-quantity-other-4"
+                "reference": "#operationdefinition-input-profile-other-4"
             },
             "autocreate": false,
             "autodelete": false
         },
         {
-            "id": "fixture-operationdefinition-context-type-value-match-5",
+            "id": "fixture-operationdefinition-output-profile-match-5",
             "resource": {
-                "reference": "#operationdefinition-context-type-value-match-5"
+                "reference": "#operationdefinition-output-profile-match-5"
             },
             "autocreate": false,
             "autodelete": false
         },
         {
-            "id": "fixture-operationdefinition-context-type-value-other-6",
+            "id": "fixture-operationdefinition-output-profile-other-6",
             "resource": {
-                "reference": "#operationdefinition-context-type-value-other-6"
-            },
-            "autocreate": false,
-            "autodelete": false
-        },
-        {
-            "id": "fixture-operationdefinition-input-profile-match-7",
-            "resource": {
-                "reference": "#operationdefinition-input-profile-match-7"
-            },
-            "autocreate": false,
-            "autodelete": false
-        },
-        {
-            "id": "fixture-operationdefinition-input-profile-other-8",
-            "resource": {
-                "reference": "#operationdefinition-input-profile-other-8"
-            },
-            "autocreate": false,
-            "autodelete": false
-        },
-        {
-            "id": "fixture-operationdefinition-output-profile-match-9",
-            "resource": {
-                "reference": "#operationdefinition-output-profile-match-9"
-            },
-            "autocreate": false,
-            "autodelete": false
-        },
-        {
-            "id": "fixture-operationdefinition-output-profile-other-10",
-            "resource": {
-                "reference": "#operationdefinition-output-profile-other-10"
+                "reference": "#operationdefinition-output-profile-other-6"
             },
             "autocreate": false,
             "autodelete": false
@@ -485,379 +311,7 @@
             ]
         },
         {
-            "id": "02-search-context-type-quantity",
-            "name": "Search OperationDefinition by context-type-quantity (composite)",
-            "action": [
-                {
-                    "operation": {
-                        "type": {
-                            "system": "http://hl7.org/fhir/restful-interaction",
-                            "code": "create"
-                        },
-                        "encodeRequestUrl": false,
-                        "extension": [
-                            {
-                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
-                                "extension": [
-                                    {
-                                        "url": "group",
-                                        "valueCode": "create"
-                                    }
-                                ]
-                            }
-                        ],
-                        "resource": "OperationDefinition",
-                        "sourceId": "fixture-operationdefinition-context-type-quantity-match-3",
-                        "responseId": "context-type-quantity-match-response"
-                    }
-                },
-                {
-                    "operation": {
-                        "type": {
-                            "system": "http://hl7.org/fhir/restful-interaction",
-                            "code": "create"
-                        },
-                        "encodeRequestUrl": false,
-                        "extension": [
-                            {
-                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
-                                "extension": [
-                                    {
-                                        "url": "group",
-                                        "valueCode": "create"
-                                    }
-                                ]
-                            }
-                        ],
-                        "resource": "OperationDefinition",
-                        "sourceId": "fixture-operationdefinition-context-type-quantity-other-4",
-                        "responseId": "context-type-quantity-other-response"
-                    }
-                },
-                {
-                    "operation": {
-                        "type": {
-                            "system": "http://hl7.org/fhir/restful-interaction",
-                            "code": "search"
-                        },
-                        "encodeRequestUrl": false,
-                        "extension": [
-                            {
-                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
-                                "extension": [
-                                    {
-                                        "url": "group",
-                                        "valueCode": "search"
-                                    },
-                                    {
-                                        "url": "searchParameterUrl",
-                                        "valueUri": "http://hl7.org/fhir/SearchParameter/CanonicalResource-context-type-quantity"
-                                    },
-                                    {
-                                        "url": "searchParameterCode",
-                                        "valueCode": "context-type-quantity"
-                                    },
-                                    {
-                                        "url": "variant",
-                                        "valueCode": "default"
-                                    }
-                                ]
-                            }
-                        ],
-                        "resource": "OperationDefinition",
-                        "params": "context-type-quantity=http://example.org/contexttypequantity0|contexttypequantity0-a$35|http://unitsofmeasure.org|mg&_tag=core-operationdefinition-known-test&_tag=known-scope-context-type-quantity"
-                    }
-                },
-                {
-                    "assert": {
-                        "expression": "Bundle.entry.count()",
-                        "stopTestOnFail": false,
-                        "warningOnly": false,
-                        "label": "context-type-quantity-default-1",
-                        "operator": "equals",
-                        "value": "1",
-                        "extension": [
-                            {
-                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
-                                "extension": [
-                                    {
-                                        "url": "group",
-                                        "valueCode": "search"
-                                    },
-                                    {
-                                        "url": "searchParameterUrl",
-                                        "valueUri": "http://hl7.org/fhir/SearchParameter/CanonicalResource-context-type-quantity"
-                                    },
-                                    {
-                                        "url": "searchParameterCode",
-                                        "valueCode": "context-type-quantity"
-                                    },
-                                    {
-                                        "url": "variant",
-                                        "valueCode": "default"
-                                    }
-                                ]
-                            }
-                        ]
-                    }
-                },
-                {
-                    "operation": {
-                        "type": {
-                            "system": "http://hl7.org/fhir/restful-interaction",
-                            "code": "search"
-                        },
-                        "encodeRequestUrl": false,
-                        "extension": [
-                            {
-                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
-                                "extension": [
-                                    {
-                                        "url": "group",
-                                        "valueCode": "search"
-                                    },
-                                    {
-                                        "url": "searchParameterUrl",
-                                        "valueUri": "http://hl7.org/fhir/SearchParameter/CanonicalResource-context-type-quantity"
-                                    },
-                                    {
-                                        "url": "searchParameterCode",
-                                        "valueCode": "context-type-quantity"
-                                    },
-                                    {
-                                        "url": "variant",
-                                        "valueCode": "mismatched-components"
-                                    }
-                                ]
-                            }
-                        ],
-                        "resource": "OperationDefinition",
-                        "params": "context-type-quantity=http://example.org/contexttypequantity0|contexttypequantity0-a$36|http://unitsofmeasure.org|mg&_tag=core-operationdefinition-known-test&_tag=known-scope-context-type-quantity"
-                    }
-                },
-                {
-                    "assert": {
-                        "expression": "Bundle.entry.count()",
-                        "stopTestOnFail": false,
-                        "warningOnly": false,
-                        "label": "context-type-quantity-mismatched-components-2",
-                        "operator": "equals",
-                        "value": "0",
-                        "extension": [
-                            {
-                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
-                                "extension": [
-                                    {
-                                        "url": "group",
-                                        "valueCode": "search"
-                                    },
-                                    {
-                                        "url": "searchParameterUrl",
-                                        "valueUri": "http://hl7.org/fhir/SearchParameter/CanonicalResource-context-type-quantity"
-                                    },
-                                    {
-                                        "url": "searchParameterCode",
-                                        "valueCode": "context-type-quantity"
-                                    },
-                                    {
-                                        "url": "variant",
-                                        "valueCode": "mismatched-components"
-                                    }
-                                ]
-                            }
-                        ]
-                    }
-                }
-            ]
-        },
-        {
-            "id": "03-search-context-type-value",
-            "name": "Search OperationDefinition by context-type-value (composite)",
-            "action": [
-                {
-                    "operation": {
-                        "type": {
-                            "system": "http://hl7.org/fhir/restful-interaction",
-                            "code": "create"
-                        },
-                        "encodeRequestUrl": false,
-                        "extension": [
-                            {
-                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
-                                "extension": [
-                                    {
-                                        "url": "group",
-                                        "valueCode": "create"
-                                    }
-                                ]
-                            }
-                        ],
-                        "resource": "OperationDefinition",
-                        "sourceId": "fixture-operationdefinition-context-type-value-match-5",
-                        "responseId": "context-type-value-match-response"
-                    }
-                },
-                {
-                    "operation": {
-                        "type": {
-                            "system": "http://hl7.org/fhir/restful-interaction",
-                            "code": "create"
-                        },
-                        "encodeRequestUrl": false,
-                        "extension": [
-                            {
-                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
-                                "extension": [
-                                    {
-                                        "url": "group",
-                                        "valueCode": "create"
-                                    }
-                                ]
-                            }
-                        ],
-                        "resource": "OperationDefinition",
-                        "sourceId": "fixture-operationdefinition-context-type-value-other-6",
-                        "responseId": "context-type-value-other-response"
-                    }
-                },
-                {
-                    "operation": {
-                        "type": {
-                            "system": "http://hl7.org/fhir/restful-interaction",
-                            "code": "search"
-                        },
-                        "encodeRequestUrl": false,
-                        "extension": [
-                            {
-                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
-                                "extension": [
-                                    {
-                                        "url": "group",
-                                        "valueCode": "search"
-                                    },
-                                    {
-                                        "url": "searchParameterUrl",
-                                        "valueUri": "http://hl7.org/fhir/SearchParameter/CanonicalResource-context-type-value"
-                                    },
-                                    {
-                                        "url": "searchParameterCode",
-                                        "valueCode": "context-type-value"
-                                    },
-                                    {
-                                        "url": "variant",
-                                        "valueCode": "default"
-                                    }
-                                ]
-                            }
-                        ],
-                        "resource": "OperationDefinition",
-                        "params": "context-type-value=http://example.org/contexttypevalue0|contexttypevalue0-a$http://example.org/contexttypevalue1|contexttypevalue1-a&_tag=core-operationdefinition-known-test&_tag=known-scope-context-type-value"
-                    }
-                },
-                {
-                    "assert": {
-                        "expression": "Bundle.entry.count()",
-                        "stopTestOnFail": false,
-                        "warningOnly": false,
-                        "label": "context-type-value-default-1",
-                        "operator": "equals",
-                        "value": "1",
-                        "extension": [
-                            {
-                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
-                                "extension": [
-                                    {
-                                        "url": "group",
-                                        "valueCode": "search"
-                                    },
-                                    {
-                                        "url": "searchParameterUrl",
-                                        "valueUri": "http://hl7.org/fhir/SearchParameter/CanonicalResource-context-type-value"
-                                    },
-                                    {
-                                        "url": "searchParameterCode",
-                                        "valueCode": "context-type-value"
-                                    },
-                                    {
-                                        "url": "variant",
-                                        "valueCode": "default"
-                                    }
-                                ]
-                            }
-                        ]
-                    }
-                },
-                {
-                    "operation": {
-                        "type": {
-                            "system": "http://hl7.org/fhir/restful-interaction",
-                            "code": "search"
-                        },
-                        "encodeRequestUrl": false,
-                        "extension": [
-                            {
-                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
-                                "extension": [
-                                    {
-                                        "url": "group",
-                                        "valueCode": "search"
-                                    },
-                                    {
-                                        "url": "searchParameterUrl",
-                                        "valueUri": "http://hl7.org/fhir/SearchParameter/CanonicalResource-context-type-value"
-                                    },
-                                    {
-                                        "url": "searchParameterCode",
-                                        "valueCode": "context-type-value"
-                                    },
-                                    {
-                                        "url": "variant",
-                                        "valueCode": "mismatched-components"
-                                    }
-                                ]
-                            }
-                        ],
-                        "resource": "OperationDefinition",
-                        "params": "context-type-value=http://example.org/contexttypevalue0|contexttypevalue0-a$http://example.org/contexttypevalue1|contexttypevalue1-b&_tag=core-operationdefinition-known-test&_tag=known-scope-context-type-value"
-                    }
-                },
-                {
-                    "assert": {
-                        "expression": "Bundle.entry.count()",
-                        "stopTestOnFail": false,
-                        "warningOnly": false,
-                        "label": "context-type-value-mismatched-components-2",
-                        "operator": "equals",
-                        "value": "0",
-                        "extension": [
-                            {
-                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
-                                "extension": [
-                                    {
-                                        "url": "group",
-                                        "valueCode": "search"
-                                    },
-                                    {
-                                        "url": "searchParameterUrl",
-                                        "valueUri": "http://hl7.org/fhir/SearchParameter/CanonicalResource-context-type-value"
-                                    },
-                                    {
-                                        "url": "searchParameterCode",
-                                        "valueCode": "context-type-value"
-                                    },
-                                    {
-                                        "url": "variant",
-                                        "valueCode": "mismatched-components"
-                                    }
-                                ]
-                            }
-                        ]
-                    }
-                }
-            ]
-        },
-        {
-            "id": "04-search-input-profile",
+            "id": "02-search-input-profile",
             "name": "Search OperationDefinition by input-profile (reference)",
             "action": [
                 {
@@ -879,7 +333,7 @@
                             }
                         ],
                         "resource": "OperationDefinition",
-                        "sourceId": "fixture-operationdefinition-input-profile-match-7",
+                        "sourceId": "fixture-operationdefinition-input-profile-match-3",
                         "responseId": "input-profile-response"
                     }
                 },
@@ -902,7 +356,7 @@
                             }
                         ],
                         "resource": "OperationDefinition",
-                        "sourceId": "fixture-operationdefinition-input-profile-other-8",
+                        "sourceId": "fixture-operationdefinition-input-profile-other-4",
                         "responseId": "input-profile-other-response"
                     }
                 },
@@ -976,7 +430,7 @@
             ]
         },
         {
-            "id": "05-search-output-profile",
+            "id": "03-search-output-profile",
             "name": "Search OperationDefinition by output-profile (reference)",
             "action": [
                 {
@@ -998,7 +452,7 @@
                             }
                         ],
                         "resource": "OperationDefinition",
-                        "sourceId": "fixture-operationdefinition-output-profile-match-9",
+                        "sourceId": "fixture-operationdefinition-output-profile-match-5",
                         "responseId": "output-profile-response"
                     }
                 },
@@ -1021,7 +475,7 @@
                             }
                         ],
                         "resource": "OperationDefinition",
-                        "sourceId": "fixture-operationdefinition-output-profile-other-10",
+                        "sourceId": "fixture-operationdefinition-output-profile-other-6",
                         "responseId": "output-profile-other-response"
                     }
                 },

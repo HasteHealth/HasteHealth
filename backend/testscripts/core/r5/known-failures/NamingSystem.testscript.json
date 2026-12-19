@@ -4,163 +4,9 @@
     "title": "Core R5 NamingSystem TestScript: known failures",
     "name": "Core R5 NamingSystem TestScript: known failures",
     "status": "active",
-    "description": "Search parameters of the R5 NamingSystem resource that fail today. A reference search parameter over a canonical element cannot be searched by the canonical URL: the search is refused with 400 \"Invalid parameter value\". `:missing` works and is tested in the type's own script. Composite search parameters are not supported: the search is refused with 501 \"Unsupported parameter\".",
+    "description": "Search parameters of the R5 NamingSystem resource that fail today. A reference search parameter over a canonical element cannot be searched by the canonical URL: the search is refused with 400 \"Invalid parameter value\". `:missing` works and is tested in the type's own script.",
     "resourceType": "TestScript",
     "contained": [
-        {
-            "name": "example",
-            "status": "draft",
-            "kind": "codesystem",
-            "date": "2020-01-01T00:00:00Z",
-            "uniqueId": [
-                {
-                    "type": "oid",
-                    "value": "example"
-                }
-            ],
-            "useContext": [
-                {
-                    "code": {
-                        "system": "http://example.org/contexttypequantity0",
-                        "code": "contexttypequantity0-a"
-                    },
-                    "valueQuantity": {
-                        "value": 35,
-                        "system": "http://unitsofmeasure.org",
-                        "code": "mg"
-                    }
-                }
-            ],
-            "id": "namingsystem-context-type-quantity-match-1",
-            "resourceType": "NamingSystem",
-            "meta": {
-                "tag": [
-                    {
-                        "code": "core-namingsystem-known-test"
-                    },
-                    {
-                        "code": "known-scope-context-type-quantity"
-                    }
-                ]
-            }
-        },
-        {
-            "name": "example",
-            "status": "draft",
-            "kind": "codesystem",
-            "date": "2020-01-01T00:00:00Z",
-            "uniqueId": [
-                {
-                    "type": "oid",
-                    "value": "example"
-                }
-            ],
-            "useContext": [
-                {
-                    "code": {
-                        "system": "http://example.org/contexttypequantity0",
-                        "code": "contexttypequantity0-b"
-                    },
-                    "valueQuantity": {
-                        "value": 36,
-                        "system": "http://unitsofmeasure.org",
-                        "code": "mg"
-                    }
-                }
-            ],
-            "id": "namingsystem-context-type-quantity-other-2",
-            "resourceType": "NamingSystem",
-            "meta": {
-                "tag": [
-                    {
-                        "code": "core-namingsystem-known-test"
-                    },
-                    {
-                        "code": "known-scope-context-type-quantity"
-                    }
-                ]
-            }
-        },
-        {
-            "name": "example",
-            "status": "draft",
-            "kind": "codesystem",
-            "date": "2020-01-01T00:00:00Z",
-            "uniqueId": [
-                {
-                    "type": "oid",
-                    "value": "example"
-                }
-            ],
-            "useContext": [
-                {
-                    "code": {
-                        "system": "http://example.org/contexttypevalue0",
-                        "code": "contexttypevalue0-a"
-                    },
-                    "valueCodeableConcept": {
-                        "coding": [
-                            {
-                                "system": "http://example.org/contexttypevalue1",
-                                "code": "contexttypevalue1-a"
-                            }
-                        ]
-                    }
-                }
-            ],
-            "id": "namingsystem-context-type-value-match-3",
-            "resourceType": "NamingSystem",
-            "meta": {
-                "tag": [
-                    {
-                        "code": "core-namingsystem-known-test"
-                    },
-                    {
-                        "code": "known-scope-context-type-value"
-                    }
-                ]
-            }
-        },
-        {
-            "name": "example",
-            "status": "draft",
-            "kind": "codesystem",
-            "date": "2020-01-01T00:00:00Z",
-            "uniqueId": [
-                {
-                    "type": "oid",
-                    "value": "example"
-                }
-            ],
-            "useContext": [
-                {
-                    "code": {
-                        "system": "http://example.org/contexttypevalue0",
-                        "code": "contexttypevalue0-b"
-                    },
-                    "valueCodeableConcept": {
-                        "coding": [
-                            {
-                                "system": "http://example.org/contexttypevalue1",
-                                "code": "contexttypevalue1-b"
-                            }
-                        ]
-                    }
-                }
-            ],
-            "id": "namingsystem-context-type-value-other-4",
-            "resourceType": "NamingSystem",
-            "meta": {
-                "tag": [
-                    {
-                        "code": "core-namingsystem-known-test"
-                    },
-                    {
-                        "code": "known-scope-context-type-value"
-                    }
-                ]
-            }
-        },
         {
             "name": "example",
             "status": "draft",
@@ -178,7 +24,7 @@
                     "resource": "http://example.org/fhir/derivedfrom"
                 }
             ],
-            "id": "namingsystem-derived-from-match-5",
+            "id": "namingsystem-derived-from-match-1",
             "resourceType": "NamingSystem",
             "meta": {
                 "tag": [
@@ -208,7 +54,7 @@
                     "resource": "http://example.org/fhir/derivedfrom-other"
                 }
             ],
-            "id": "namingsystem-derived-from-other-6",
+            "id": "namingsystem-derived-from-other-2",
             "resourceType": "NamingSystem",
             "meta": {
                 "tag": [
@@ -238,7 +84,7 @@
                     "resource": "http://example.org/fhir/predecessor"
                 }
             ],
-            "id": "namingsystem-predecessor-match-7",
+            "id": "namingsystem-predecessor-match-3",
             "resourceType": "NamingSystem",
             "meta": {
                 "tag": [
@@ -268,7 +114,7 @@
                     "resource": "http://example.org/fhir/predecessor-other"
                 }
             ],
-            "id": "namingsystem-predecessor-other-8",
+            "id": "namingsystem-predecessor-other-4",
             "resourceType": "NamingSystem",
             "meta": {
                 "tag": [
@@ -284,65 +130,33 @@
     ],
     "fixture": [
         {
-            "id": "fixture-namingsystem-context-type-quantity-match-1",
+            "id": "fixture-namingsystem-derived-from-match-1",
             "resource": {
-                "reference": "#namingsystem-context-type-quantity-match-1"
+                "reference": "#namingsystem-derived-from-match-1"
             },
             "autocreate": false,
             "autodelete": false
         },
         {
-            "id": "fixture-namingsystem-context-type-quantity-other-2",
+            "id": "fixture-namingsystem-derived-from-other-2",
             "resource": {
-                "reference": "#namingsystem-context-type-quantity-other-2"
+                "reference": "#namingsystem-derived-from-other-2"
             },
             "autocreate": false,
             "autodelete": false
         },
         {
-            "id": "fixture-namingsystem-context-type-value-match-3",
+            "id": "fixture-namingsystem-predecessor-match-3",
             "resource": {
-                "reference": "#namingsystem-context-type-value-match-3"
+                "reference": "#namingsystem-predecessor-match-3"
             },
             "autocreate": false,
             "autodelete": false
         },
         {
-            "id": "fixture-namingsystem-context-type-value-other-4",
+            "id": "fixture-namingsystem-predecessor-other-4",
             "resource": {
-                "reference": "#namingsystem-context-type-value-other-4"
-            },
-            "autocreate": false,
-            "autodelete": false
-        },
-        {
-            "id": "fixture-namingsystem-derived-from-match-5",
-            "resource": {
-                "reference": "#namingsystem-derived-from-match-5"
-            },
-            "autocreate": false,
-            "autodelete": false
-        },
-        {
-            "id": "fixture-namingsystem-derived-from-other-6",
-            "resource": {
-                "reference": "#namingsystem-derived-from-other-6"
-            },
-            "autocreate": false,
-            "autodelete": false
-        },
-        {
-            "id": "fixture-namingsystem-predecessor-match-7",
-            "resource": {
-                "reference": "#namingsystem-predecessor-match-7"
-            },
-            "autocreate": false,
-            "autodelete": false
-        },
-        {
-            "id": "fixture-namingsystem-predecessor-other-8",
-            "resource": {
-                "reference": "#namingsystem-predecessor-other-8"
+                "reference": "#namingsystem-predecessor-other-4"
             },
             "autocreate": false,
             "autodelete": false
@@ -350,379 +164,7 @@
     ],
     "test": [
         {
-            "id": "01-search-context-type-quantity",
-            "name": "Search NamingSystem by context-type-quantity (composite)",
-            "action": [
-                {
-                    "operation": {
-                        "type": {
-                            "system": "http://hl7.org/fhir/restful-interaction",
-                            "code": "create"
-                        },
-                        "encodeRequestUrl": false,
-                        "extension": [
-                            {
-                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
-                                "extension": [
-                                    {
-                                        "url": "group",
-                                        "valueCode": "create"
-                                    }
-                                ]
-                            }
-                        ],
-                        "resource": "NamingSystem",
-                        "sourceId": "fixture-namingsystem-context-type-quantity-match-1",
-                        "responseId": "context-type-quantity-match-response"
-                    }
-                },
-                {
-                    "operation": {
-                        "type": {
-                            "system": "http://hl7.org/fhir/restful-interaction",
-                            "code": "create"
-                        },
-                        "encodeRequestUrl": false,
-                        "extension": [
-                            {
-                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
-                                "extension": [
-                                    {
-                                        "url": "group",
-                                        "valueCode": "create"
-                                    }
-                                ]
-                            }
-                        ],
-                        "resource": "NamingSystem",
-                        "sourceId": "fixture-namingsystem-context-type-quantity-other-2",
-                        "responseId": "context-type-quantity-other-response"
-                    }
-                },
-                {
-                    "operation": {
-                        "type": {
-                            "system": "http://hl7.org/fhir/restful-interaction",
-                            "code": "search"
-                        },
-                        "encodeRequestUrl": false,
-                        "extension": [
-                            {
-                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
-                                "extension": [
-                                    {
-                                        "url": "group",
-                                        "valueCode": "search"
-                                    },
-                                    {
-                                        "url": "searchParameterUrl",
-                                        "valueUri": "http://hl7.org/fhir/SearchParameter/CanonicalResource-context-type-quantity"
-                                    },
-                                    {
-                                        "url": "searchParameterCode",
-                                        "valueCode": "context-type-quantity"
-                                    },
-                                    {
-                                        "url": "variant",
-                                        "valueCode": "default"
-                                    }
-                                ]
-                            }
-                        ],
-                        "resource": "NamingSystem",
-                        "params": "context-type-quantity=http://example.org/contexttypequantity0|contexttypequantity0-a$35|http://unitsofmeasure.org|mg&_tag=core-namingsystem-known-test&_tag=known-scope-context-type-quantity"
-                    }
-                },
-                {
-                    "assert": {
-                        "expression": "Bundle.entry.count()",
-                        "stopTestOnFail": false,
-                        "warningOnly": false,
-                        "label": "context-type-quantity-default-1",
-                        "operator": "equals",
-                        "value": "1",
-                        "extension": [
-                            {
-                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
-                                "extension": [
-                                    {
-                                        "url": "group",
-                                        "valueCode": "search"
-                                    },
-                                    {
-                                        "url": "searchParameterUrl",
-                                        "valueUri": "http://hl7.org/fhir/SearchParameter/CanonicalResource-context-type-quantity"
-                                    },
-                                    {
-                                        "url": "searchParameterCode",
-                                        "valueCode": "context-type-quantity"
-                                    },
-                                    {
-                                        "url": "variant",
-                                        "valueCode": "default"
-                                    }
-                                ]
-                            }
-                        ]
-                    }
-                },
-                {
-                    "operation": {
-                        "type": {
-                            "system": "http://hl7.org/fhir/restful-interaction",
-                            "code": "search"
-                        },
-                        "encodeRequestUrl": false,
-                        "extension": [
-                            {
-                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
-                                "extension": [
-                                    {
-                                        "url": "group",
-                                        "valueCode": "search"
-                                    },
-                                    {
-                                        "url": "searchParameterUrl",
-                                        "valueUri": "http://hl7.org/fhir/SearchParameter/CanonicalResource-context-type-quantity"
-                                    },
-                                    {
-                                        "url": "searchParameterCode",
-                                        "valueCode": "context-type-quantity"
-                                    },
-                                    {
-                                        "url": "variant",
-                                        "valueCode": "mismatched-components"
-                                    }
-                                ]
-                            }
-                        ],
-                        "resource": "NamingSystem",
-                        "params": "context-type-quantity=http://example.org/contexttypequantity0|contexttypequantity0-a$36|http://unitsofmeasure.org|mg&_tag=core-namingsystem-known-test&_tag=known-scope-context-type-quantity"
-                    }
-                },
-                {
-                    "assert": {
-                        "expression": "Bundle.entry.count()",
-                        "stopTestOnFail": false,
-                        "warningOnly": false,
-                        "label": "context-type-quantity-mismatched-components-2",
-                        "operator": "equals",
-                        "value": "0",
-                        "extension": [
-                            {
-                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
-                                "extension": [
-                                    {
-                                        "url": "group",
-                                        "valueCode": "search"
-                                    },
-                                    {
-                                        "url": "searchParameterUrl",
-                                        "valueUri": "http://hl7.org/fhir/SearchParameter/CanonicalResource-context-type-quantity"
-                                    },
-                                    {
-                                        "url": "searchParameterCode",
-                                        "valueCode": "context-type-quantity"
-                                    },
-                                    {
-                                        "url": "variant",
-                                        "valueCode": "mismatched-components"
-                                    }
-                                ]
-                            }
-                        ]
-                    }
-                }
-            ]
-        },
-        {
-            "id": "02-search-context-type-value",
-            "name": "Search NamingSystem by context-type-value (composite)",
-            "action": [
-                {
-                    "operation": {
-                        "type": {
-                            "system": "http://hl7.org/fhir/restful-interaction",
-                            "code": "create"
-                        },
-                        "encodeRequestUrl": false,
-                        "extension": [
-                            {
-                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
-                                "extension": [
-                                    {
-                                        "url": "group",
-                                        "valueCode": "create"
-                                    }
-                                ]
-                            }
-                        ],
-                        "resource": "NamingSystem",
-                        "sourceId": "fixture-namingsystem-context-type-value-match-3",
-                        "responseId": "context-type-value-match-response"
-                    }
-                },
-                {
-                    "operation": {
-                        "type": {
-                            "system": "http://hl7.org/fhir/restful-interaction",
-                            "code": "create"
-                        },
-                        "encodeRequestUrl": false,
-                        "extension": [
-                            {
-                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
-                                "extension": [
-                                    {
-                                        "url": "group",
-                                        "valueCode": "create"
-                                    }
-                                ]
-                            }
-                        ],
-                        "resource": "NamingSystem",
-                        "sourceId": "fixture-namingsystem-context-type-value-other-4",
-                        "responseId": "context-type-value-other-response"
-                    }
-                },
-                {
-                    "operation": {
-                        "type": {
-                            "system": "http://hl7.org/fhir/restful-interaction",
-                            "code": "search"
-                        },
-                        "encodeRequestUrl": false,
-                        "extension": [
-                            {
-                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
-                                "extension": [
-                                    {
-                                        "url": "group",
-                                        "valueCode": "search"
-                                    },
-                                    {
-                                        "url": "searchParameterUrl",
-                                        "valueUri": "http://hl7.org/fhir/SearchParameter/CanonicalResource-context-type-value"
-                                    },
-                                    {
-                                        "url": "searchParameterCode",
-                                        "valueCode": "context-type-value"
-                                    },
-                                    {
-                                        "url": "variant",
-                                        "valueCode": "default"
-                                    }
-                                ]
-                            }
-                        ],
-                        "resource": "NamingSystem",
-                        "params": "context-type-value=http://example.org/contexttypevalue0|contexttypevalue0-a$http://example.org/contexttypevalue1|contexttypevalue1-a&_tag=core-namingsystem-known-test&_tag=known-scope-context-type-value"
-                    }
-                },
-                {
-                    "assert": {
-                        "expression": "Bundle.entry.count()",
-                        "stopTestOnFail": false,
-                        "warningOnly": false,
-                        "label": "context-type-value-default-1",
-                        "operator": "equals",
-                        "value": "1",
-                        "extension": [
-                            {
-                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
-                                "extension": [
-                                    {
-                                        "url": "group",
-                                        "valueCode": "search"
-                                    },
-                                    {
-                                        "url": "searchParameterUrl",
-                                        "valueUri": "http://hl7.org/fhir/SearchParameter/CanonicalResource-context-type-value"
-                                    },
-                                    {
-                                        "url": "searchParameterCode",
-                                        "valueCode": "context-type-value"
-                                    },
-                                    {
-                                        "url": "variant",
-                                        "valueCode": "default"
-                                    }
-                                ]
-                            }
-                        ]
-                    }
-                },
-                {
-                    "operation": {
-                        "type": {
-                            "system": "http://hl7.org/fhir/restful-interaction",
-                            "code": "search"
-                        },
-                        "encodeRequestUrl": false,
-                        "extension": [
-                            {
-                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
-                                "extension": [
-                                    {
-                                        "url": "group",
-                                        "valueCode": "search"
-                                    },
-                                    {
-                                        "url": "searchParameterUrl",
-                                        "valueUri": "http://hl7.org/fhir/SearchParameter/CanonicalResource-context-type-value"
-                                    },
-                                    {
-                                        "url": "searchParameterCode",
-                                        "valueCode": "context-type-value"
-                                    },
-                                    {
-                                        "url": "variant",
-                                        "valueCode": "mismatched-components"
-                                    }
-                                ]
-                            }
-                        ],
-                        "resource": "NamingSystem",
-                        "params": "context-type-value=http://example.org/contexttypevalue0|contexttypevalue0-a$http://example.org/contexttypevalue1|contexttypevalue1-b&_tag=core-namingsystem-known-test&_tag=known-scope-context-type-value"
-                    }
-                },
-                {
-                    "assert": {
-                        "expression": "Bundle.entry.count()",
-                        "stopTestOnFail": false,
-                        "warningOnly": false,
-                        "label": "context-type-value-mismatched-components-2",
-                        "operator": "equals",
-                        "value": "0",
-                        "extension": [
-                            {
-                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
-                                "extension": [
-                                    {
-                                        "url": "group",
-                                        "valueCode": "search"
-                                    },
-                                    {
-                                        "url": "searchParameterUrl",
-                                        "valueUri": "http://hl7.org/fhir/SearchParameter/CanonicalResource-context-type-value"
-                                    },
-                                    {
-                                        "url": "searchParameterCode",
-                                        "valueCode": "context-type-value"
-                                    },
-                                    {
-                                        "url": "variant",
-                                        "valueCode": "mismatched-components"
-                                    }
-                                ]
-                            }
-                        ]
-                    }
-                }
-            ]
-        },
-        {
-            "id": "03-search-derived-from",
+            "id": "01-search-derived-from",
             "name": "Search NamingSystem by derived-from (reference)",
             "action": [
                 {
@@ -744,7 +186,7 @@
                             }
                         ],
                         "resource": "NamingSystem",
-                        "sourceId": "fixture-namingsystem-derived-from-match-5",
+                        "sourceId": "fixture-namingsystem-derived-from-match-1",
                         "responseId": "derived-from-response"
                     }
                 },
@@ -767,7 +209,7 @@
                             }
                         ],
                         "resource": "NamingSystem",
-                        "sourceId": "fixture-namingsystem-derived-from-other-6",
+                        "sourceId": "fixture-namingsystem-derived-from-other-2",
                         "responseId": "derived-from-other-response"
                     }
                 },
@@ -841,7 +283,7 @@
             ]
         },
         {
-            "id": "04-search-predecessor",
+            "id": "02-search-predecessor",
             "name": "Search NamingSystem by predecessor (reference)",
             "action": [
                 {
@@ -863,7 +305,7 @@
                             }
                         ],
                         "resource": "NamingSystem",
-                        "sourceId": "fixture-namingsystem-predecessor-match-7",
+                        "sourceId": "fixture-namingsystem-predecessor-match-3",
                         "responseId": "predecessor-response"
                     }
                 },
@@ -886,7 +328,7 @@
                             }
                         ],
                         "resource": "NamingSystem",
-                        "sourceId": "fixture-namingsystem-predecessor-other-8",
+                        "sourceId": "fixture-namingsystem-predecessor-other-4",
                         "responseId": "predecessor-other-response"
                     }
                 },

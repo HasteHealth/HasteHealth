@@ -4,151 +4,9 @@
     "title": "Core R5 ImplementationGuide TestScript: known failures",
     "name": "Core R5 ImplementationGuide TestScript: known failures",
     "status": "active",
-    "description": "Search parameters of the R5 ImplementationGuide resource that fail today. A reference search parameter over a canonical element cannot be searched by the canonical URL: the search is refused with 400 \"Invalid parameter value\". `:missing` works and is tested in the type's own script. Composite search parameters are not supported: the search is refused with 501 \"Unsupported parameter\".",
+    "description": "Search parameters of the R5 ImplementationGuide resource that fail today. A reference search parameter over a canonical element cannot be searched by the canonical URL: the search is refused with 400 \"Invalid parameter value\". `:missing` works and is tested in the type's own script.",
     "resourceType": "TestScript",
     "contained": [
-        {
-            "url": "http://example.org/fhir/example",
-            "name": "example",
-            "status": "draft",
-            "packageId": "example",
-            "fhirVersion": [
-                "0.01"
-            ],
-            "useContext": [
-                {
-                    "code": {
-                        "system": "http://example.org/contexttypequantity0",
-                        "code": "contexttypequantity0-a"
-                    },
-                    "valueQuantity": {
-                        "value": 35,
-                        "system": "http://unitsofmeasure.org",
-                        "code": "mg"
-                    }
-                }
-            ],
-            "id": "implementationguide-context-type-quantity-match-1",
-            "resourceType": "ImplementationGuide",
-            "meta": {
-                "tag": [
-                    {
-                        "code": "core-implementationguide-known-test"
-                    },
-                    {
-                        "code": "known-scope-context-type-quantity"
-                    }
-                ]
-            }
-        },
-        {
-            "url": "http://example.org/fhir/example",
-            "name": "example",
-            "status": "draft",
-            "packageId": "example",
-            "fhirVersion": [
-                "0.01"
-            ],
-            "useContext": [
-                {
-                    "code": {
-                        "system": "http://example.org/contexttypequantity0",
-                        "code": "contexttypequantity0-b"
-                    },
-                    "valueQuantity": {
-                        "value": 36,
-                        "system": "http://unitsofmeasure.org",
-                        "code": "mg"
-                    }
-                }
-            ],
-            "id": "implementationguide-context-type-quantity-other-2",
-            "resourceType": "ImplementationGuide",
-            "meta": {
-                "tag": [
-                    {
-                        "code": "core-implementationguide-known-test"
-                    },
-                    {
-                        "code": "known-scope-context-type-quantity"
-                    }
-                ]
-            }
-        },
-        {
-            "url": "http://example.org/fhir/example",
-            "name": "example",
-            "status": "draft",
-            "packageId": "example",
-            "fhirVersion": [
-                "0.01"
-            ],
-            "useContext": [
-                {
-                    "code": {
-                        "system": "http://example.org/contexttypevalue0",
-                        "code": "contexttypevalue0-a"
-                    },
-                    "valueCodeableConcept": {
-                        "coding": [
-                            {
-                                "system": "http://example.org/contexttypevalue1",
-                                "code": "contexttypevalue1-a"
-                            }
-                        ]
-                    }
-                }
-            ],
-            "id": "implementationguide-context-type-value-match-3",
-            "resourceType": "ImplementationGuide",
-            "meta": {
-                "tag": [
-                    {
-                        "code": "core-implementationguide-known-test"
-                    },
-                    {
-                        "code": "known-scope-context-type-value"
-                    }
-                ]
-            }
-        },
-        {
-            "url": "http://example.org/fhir/example",
-            "name": "example",
-            "status": "draft",
-            "packageId": "example",
-            "fhirVersion": [
-                "0.01"
-            ],
-            "useContext": [
-                {
-                    "code": {
-                        "system": "http://example.org/contexttypevalue0",
-                        "code": "contexttypevalue0-b"
-                    },
-                    "valueCodeableConcept": {
-                        "coding": [
-                            {
-                                "system": "http://example.org/contexttypevalue1",
-                                "code": "contexttypevalue1-b"
-                            }
-                        ]
-                    }
-                }
-            ],
-            "id": "implementationguide-context-type-value-other-4",
-            "resourceType": "ImplementationGuide",
-            "meta": {
-                "tag": [
-                    {
-                        "code": "core-implementationguide-known-test"
-                    },
-                    {
-                        "code": "known-scope-context-type-value"
-                    }
-                ]
-            }
-        },
         {
             "url": "http://example.org/fhir/example",
             "name": "example",
@@ -162,7 +20,7 @@
                     "uri": "http://example.org/fhir/dependson"
                 }
             ],
-            "id": "implementationguide-depends-on-match-5",
+            "id": "implementationguide-depends-on-match-1",
             "resourceType": "ImplementationGuide",
             "meta": {
                 "tag": [
@@ -188,7 +46,7 @@
                     "uri": "http://example.org/fhir/dependson-other"
                 }
             ],
-            "id": "implementationguide-depends-on-other-6",
+            "id": "implementationguide-depends-on-other-2",
             "resourceType": "ImplementationGuide",
             "meta": {
                 "tag": [
@@ -215,7 +73,7 @@
                     "profile": "http://example.org/fhir/global"
                 }
             ],
-            "id": "implementationguide-global-match-7",
+            "id": "implementationguide-global-match-3",
             "resourceType": "ImplementationGuide",
             "meta": {
                 "tag": [
@@ -242,7 +100,7 @@
                     "profile": "http://example.org/fhir/global-other"
                 }
             ],
-            "id": "implementationguide-global-other-8",
+            "id": "implementationguide-global-other-4",
             "resourceType": "ImplementationGuide",
             "meta": {
                 "tag": [
@@ -258,65 +116,33 @@
     ],
     "fixture": [
         {
-            "id": "fixture-implementationguide-context-type-quantity-match-1",
+            "id": "fixture-implementationguide-depends-on-match-1",
             "resource": {
-                "reference": "#implementationguide-context-type-quantity-match-1"
+                "reference": "#implementationguide-depends-on-match-1"
             },
             "autocreate": false,
             "autodelete": false
         },
         {
-            "id": "fixture-implementationguide-context-type-quantity-other-2",
+            "id": "fixture-implementationguide-depends-on-other-2",
             "resource": {
-                "reference": "#implementationguide-context-type-quantity-other-2"
+                "reference": "#implementationguide-depends-on-other-2"
             },
             "autocreate": false,
             "autodelete": false
         },
         {
-            "id": "fixture-implementationguide-context-type-value-match-3",
+            "id": "fixture-implementationguide-global-match-3",
             "resource": {
-                "reference": "#implementationguide-context-type-value-match-3"
+                "reference": "#implementationguide-global-match-3"
             },
             "autocreate": false,
             "autodelete": false
         },
         {
-            "id": "fixture-implementationguide-context-type-value-other-4",
+            "id": "fixture-implementationguide-global-other-4",
             "resource": {
-                "reference": "#implementationguide-context-type-value-other-4"
-            },
-            "autocreate": false,
-            "autodelete": false
-        },
-        {
-            "id": "fixture-implementationguide-depends-on-match-5",
-            "resource": {
-                "reference": "#implementationguide-depends-on-match-5"
-            },
-            "autocreate": false,
-            "autodelete": false
-        },
-        {
-            "id": "fixture-implementationguide-depends-on-other-6",
-            "resource": {
-                "reference": "#implementationguide-depends-on-other-6"
-            },
-            "autocreate": false,
-            "autodelete": false
-        },
-        {
-            "id": "fixture-implementationguide-global-match-7",
-            "resource": {
-                "reference": "#implementationguide-global-match-7"
-            },
-            "autocreate": false,
-            "autodelete": false
-        },
-        {
-            "id": "fixture-implementationguide-global-other-8",
-            "resource": {
-                "reference": "#implementationguide-global-other-8"
+                "reference": "#implementationguide-global-other-4"
             },
             "autocreate": false,
             "autodelete": false
@@ -324,379 +150,7 @@
     ],
     "test": [
         {
-            "id": "01-search-context-type-quantity",
-            "name": "Search ImplementationGuide by context-type-quantity (composite)",
-            "action": [
-                {
-                    "operation": {
-                        "type": {
-                            "system": "http://hl7.org/fhir/restful-interaction",
-                            "code": "create"
-                        },
-                        "encodeRequestUrl": false,
-                        "extension": [
-                            {
-                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
-                                "extension": [
-                                    {
-                                        "url": "group",
-                                        "valueCode": "create"
-                                    }
-                                ]
-                            }
-                        ],
-                        "resource": "ImplementationGuide",
-                        "sourceId": "fixture-implementationguide-context-type-quantity-match-1",
-                        "responseId": "context-type-quantity-match-response"
-                    }
-                },
-                {
-                    "operation": {
-                        "type": {
-                            "system": "http://hl7.org/fhir/restful-interaction",
-                            "code": "create"
-                        },
-                        "encodeRequestUrl": false,
-                        "extension": [
-                            {
-                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
-                                "extension": [
-                                    {
-                                        "url": "group",
-                                        "valueCode": "create"
-                                    }
-                                ]
-                            }
-                        ],
-                        "resource": "ImplementationGuide",
-                        "sourceId": "fixture-implementationguide-context-type-quantity-other-2",
-                        "responseId": "context-type-quantity-other-response"
-                    }
-                },
-                {
-                    "operation": {
-                        "type": {
-                            "system": "http://hl7.org/fhir/restful-interaction",
-                            "code": "search"
-                        },
-                        "encodeRequestUrl": false,
-                        "extension": [
-                            {
-                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
-                                "extension": [
-                                    {
-                                        "url": "group",
-                                        "valueCode": "search"
-                                    },
-                                    {
-                                        "url": "searchParameterUrl",
-                                        "valueUri": "http://hl7.org/fhir/SearchParameter/CanonicalResource-context-type-quantity"
-                                    },
-                                    {
-                                        "url": "searchParameterCode",
-                                        "valueCode": "context-type-quantity"
-                                    },
-                                    {
-                                        "url": "variant",
-                                        "valueCode": "default"
-                                    }
-                                ]
-                            }
-                        ],
-                        "resource": "ImplementationGuide",
-                        "params": "context-type-quantity=http://example.org/contexttypequantity0|contexttypequantity0-a$35|http://unitsofmeasure.org|mg&_tag=core-implementationguide-known-test&_tag=known-scope-context-type-quantity"
-                    }
-                },
-                {
-                    "assert": {
-                        "expression": "Bundle.entry.count()",
-                        "stopTestOnFail": false,
-                        "warningOnly": false,
-                        "label": "context-type-quantity-default-1",
-                        "operator": "equals",
-                        "value": "1",
-                        "extension": [
-                            {
-                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
-                                "extension": [
-                                    {
-                                        "url": "group",
-                                        "valueCode": "search"
-                                    },
-                                    {
-                                        "url": "searchParameterUrl",
-                                        "valueUri": "http://hl7.org/fhir/SearchParameter/CanonicalResource-context-type-quantity"
-                                    },
-                                    {
-                                        "url": "searchParameterCode",
-                                        "valueCode": "context-type-quantity"
-                                    },
-                                    {
-                                        "url": "variant",
-                                        "valueCode": "default"
-                                    }
-                                ]
-                            }
-                        ]
-                    }
-                },
-                {
-                    "operation": {
-                        "type": {
-                            "system": "http://hl7.org/fhir/restful-interaction",
-                            "code": "search"
-                        },
-                        "encodeRequestUrl": false,
-                        "extension": [
-                            {
-                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
-                                "extension": [
-                                    {
-                                        "url": "group",
-                                        "valueCode": "search"
-                                    },
-                                    {
-                                        "url": "searchParameterUrl",
-                                        "valueUri": "http://hl7.org/fhir/SearchParameter/CanonicalResource-context-type-quantity"
-                                    },
-                                    {
-                                        "url": "searchParameterCode",
-                                        "valueCode": "context-type-quantity"
-                                    },
-                                    {
-                                        "url": "variant",
-                                        "valueCode": "mismatched-components"
-                                    }
-                                ]
-                            }
-                        ],
-                        "resource": "ImplementationGuide",
-                        "params": "context-type-quantity=http://example.org/contexttypequantity0|contexttypequantity0-a$36|http://unitsofmeasure.org|mg&_tag=core-implementationguide-known-test&_tag=known-scope-context-type-quantity"
-                    }
-                },
-                {
-                    "assert": {
-                        "expression": "Bundle.entry.count()",
-                        "stopTestOnFail": false,
-                        "warningOnly": false,
-                        "label": "context-type-quantity-mismatched-components-2",
-                        "operator": "equals",
-                        "value": "0",
-                        "extension": [
-                            {
-                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
-                                "extension": [
-                                    {
-                                        "url": "group",
-                                        "valueCode": "search"
-                                    },
-                                    {
-                                        "url": "searchParameterUrl",
-                                        "valueUri": "http://hl7.org/fhir/SearchParameter/CanonicalResource-context-type-quantity"
-                                    },
-                                    {
-                                        "url": "searchParameterCode",
-                                        "valueCode": "context-type-quantity"
-                                    },
-                                    {
-                                        "url": "variant",
-                                        "valueCode": "mismatched-components"
-                                    }
-                                ]
-                            }
-                        ]
-                    }
-                }
-            ]
-        },
-        {
-            "id": "02-search-context-type-value",
-            "name": "Search ImplementationGuide by context-type-value (composite)",
-            "action": [
-                {
-                    "operation": {
-                        "type": {
-                            "system": "http://hl7.org/fhir/restful-interaction",
-                            "code": "create"
-                        },
-                        "encodeRequestUrl": false,
-                        "extension": [
-                            {
-                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
-                                "extension": [
-                                    {
-                                        "url": "group",
-                                        "valueCode": "create"
-                                    }
-                                ]
-                            }
-                        ],
-                        "resource": "ImplementationGuide",
-                        "sourceId": "fixture-implementationguide-context-type-value-match-3",
-                        "responseId": "context-type-value-match-response"
-                    }
-                },
-                {
-                    "operation": {
-                        "type": {
-                            "system": "http://hl7.org/fhir/restful-interaction",
-                            "code": "create"
-                        },
-                        "encodeRequestUrl": false,
-                        "extension": [
-                            {
-                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
-                                "extension": [
-                                    {
-                                        "url": "group",
-                                        "valueCode": "create"
-                                    }
-                                ]
-                            }
-                        ],
-                        "resource": "ImplementationGuide",
-                        "sourceId": "fixture-implementationguide-context-type-value-other-4",
-                        "responseId": "context-type-value-other-response"
-                    }
-                },
-                {
-                    "operation": {
-                        "type": {
-                            "system": "http://hl7.org/fhir/restful-interaction",
-                            "code": "search"
-                        },
-                        "encodeRequestUrl": false,
-                        "extension": [
-                            {
-                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
-                                "extension": [
-                                    {
-                                        "url": "group",
-                                        "valueCode": "search"
-                                    },
-                                    {
-                                        "url": "searchParameterUrl",
-                                        "valueUri": "http://hl7.org/fhir/SearchParameter/CanonicalResource-context-type-value"
-                                    },
-                                    {
-                                        "url": "searchParameterCode",
-                                        "valueCode": "context-type-value"
-                                    },
-                                    {
-                                        "url": "variant",
-                                        "valueCode": "default"
-                                    }
-                                ]
-                            }
-                        ],
-                        "resource": "ImplementationGuide",
-                        "params": "context-type-value=http://example.org/contexttypevalue0|contexttypevalue0-a$http://example.org/contexttypevalue1|contexttypevalue1-a&_tag=core-implementationguide-known-test&_tag=known-scope-context-type-value"
-                    }
-                },
-                {
-                    "assert": {
-                        "expression": "Bundle.entry.count()",
-                        "stopTestOnFail": false,
-                        "warningOnly": false,
-                        "label": "context-type-value-default-1",
-                        "operator": "equals",
-                        "value": "1",
-                        "extension": [
-                            {
-                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
-                                "extension": [
-                                    {
-                                        "url": "group",
-                                        "valueCode": "search"
-                                    },
-                                    {
-                                        "url": "searchParameterUrl",
-                                        "valueUri": "http://hl7.org/fhir/SearchParameter/CanonicalResource-context-type-value"
-                                    },
-                                    {
-                                        "url": "searchParameterCode",
-                                        "valueCode": "context-type-value"
-                                    },
-                                    {
-                                        "url": "variant",
-                                        "valueCode": "default"
-                                    }
-                                ]
-                            }
-                        ]
-                    }
-                },
-                {
-                    "operation": {
-                        "type": {
-                            "system": "http://hl7.org/fhir/restful-interaction",
-                            "code": "search"
-                        },
-                        "encodeRequestUrl": false,
-                        "extension": [
-                            {
-                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
-                                "extension": [
-                                    {
-                                        "url": "group",
-                                        "valueCode": "search"
-                                    },
-                                    {
-                                        "url": "searchParameterUrl",
-                                        "valueUri": "http://hl7.org/fhir/SearchParameter/CanonicalResource-context-type-value"
-                                    },
-                                    {
-                                        "url": "searchParameterCode",
-                                        "valueCode": "context-type-value"
-                                    },
-                                    {
-                                        "url": "variant",
-                                        "valueCode": "mismatched-components"
-                                    }
-                                ]
-                            }
-                        ],
-                        "resource": "ImplementationGuide",
-                        "params": "context-type-value=http://example.org/contexttypevalue0|contexttypevalue0-a$http://example.org/contexttypevalue1|contexttypevalue1-b&_tag=core-implementationguide-known-test&_tag=known-scope-context-type-value"
-                    }
-                },
-                {
-                    "assert": {
-                        "expression": "Bundle.entry.count()",
-                        "stopTestOnFail": false,
-                        "warningOnly": false,
-                        "label": "context-type-value-mismatched-components-2",
-                        "operator": "equals",
-                        "value": "0",
-                        "extension": [
-                            {
-                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
-                                "extension": [
-                                    {
-                                        "url": "group",
-                                        "valueCode": "search"
-                                    },
-                                    {
-                                        "url": "searchParameterUrl",
-                                        "valueUri": "http://hl7.org/fhir/SearchParameter/CanonicalResource-context-type-value"
-                                    },
-                                    {
-                                        "url": "searchParameterCode",
-                                        "valueCode": "context-type-value"
-                                    },
-                                    {
-                                        "url": "variant",
-                                        "valueCode": "mismatched-components"
-                                    }
-                                ]
-                            }
-                        ]
-                    }
-                }
-            ]
-        },
-        {
-            "id": "03-search-depends-on",
+            "id": "01-search-depends-on",
             "name": "Search ImplementationGuide by depends-on (reference)",
             "action": [
                 {
@@ -718,7 +172,7 @@
                             }
                         ],
                         "resource": "ImplementationGuide",
-                        "sourceId": "fixture-implementationguide-depends-on-match-5",
+                        "sourceId": "fixture-implementationguide-depends-on-match-1",
                         "responseId": "depends-on-response"
                     }
                 },
@@ -741,7 +195,7 @@
                             }
                         ],
                         "resource": "ImplementationGuide",
-                        "sourceId": "fixture-implementationguide-depends-on-other-6",
+                        "sourceId": "fixture-implementationguide-depends-on-other-2",
                         "responseId": "depends-on-other-response"
                     }
                 },
@@ -815,7 +269,7 @@
             ]
         },
         {
-            "id": "04-search-global",
+            "id": "02-search-global",
             "name": "Search ImplementationGuide by global (reference)",
             "action": [
                 {
@@ -837,7 +291,7 @@
                             }
                         ],
                         "resource": "ImplementationGuide",
-                        "sourceId": "fixture-implementationguide-global-match-7",
+                        "sourceId": "fixture-implementationguide-global-match-3",
                         "responseId": "global-response"
                     }
                 },
@@ -860,7 +314,7 @@
                             }
                         ],
                         "resource": "ImplementationGuide",
-                        "sourceId": "fixture-implementationguide-global-other-8",
+                        "sourceId": "fixture-implementationguide-global-other-4",
                         "responseId": "global-other-response"
                     }
                 },

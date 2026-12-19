@@ -4,7 +4,7 @@
     "title": "Core R5 Measure TestScript: known failures",
     "name": "Core R5 Measure TestScript: known failures",
     "status": "active",
-    "description": "Search parameters of the R5 Measure resource that fail today. A reference search parameter over a canonical element cannot be searched by the canonical URL: the search is refused with 400 \"Invalid parameter value\". `:missing` works and is tested in the type's own script. Composite search parameters are not supported: the search is refused with 501 \"Unsupported parameter\".",
+    "description": "Search parameters of the R5 Measure resource that fail today. A reference search parameter over a canonical element cannot be searched by the canonical URL: the search is refused with 400 \"Invalid parameter value\". `:missing` works and is tested in the type's own script.",
     "resourceType": "TestScript",
     "contained": [
         {
@@ -51,131 +51,13 @@
         },
         {
             "status": "draft",
-            "useContext": [
-                {
-                    "code": {
-                        "system": "http://example.org/contexttypequantity0",
-                        "code": "contexttypequantity0-a"
-                    },
-                    "valueQuantity": {
-                        "value": 35,
-                        "system": "http://unitsofmeasure.org",
-                        "code": "mg"
-                    }
-                }
-            ],
-            "id": "measure-context-type-quantity-match-3",
-            "resourceType": "Measure",
-            "meta": {
-                "tag": [
-                    {
-                        "code": "core-measure-known-test"
-                    },
-                    {
-                        "code": "known-scope-context-type-quantity"
-                    }
-                ]
-            }
-        },
-        {
-            "status": "draft",
-            "useContext": [
-                {
-                    "code": {
-                        "system": "http://example.org/contexttypequantity0",
-                        "code": "contexttypequantity0-b"
-                    },
-                    "valueQuantity": {
-                        "value": 36,
-                        "system": "http://unitsofmeasure.org",
-                        "code": "mg"
-                    }
-                }
-            ],
-            "id": "measure-context-type-quantity-other-4",
-            "resourceType": "Measure",
-            "meta": {
-                "tag": [
-                    {
-                        "code": "core-measure-known-test"
-                    },
-                    {
-                        "code": "known-scope-context-type-quantity"
-                    }
-                ]
-            }
-        },
-        {
-            "status": "draft",
-            "useContext": [
-                {
-                    "code": {
-                        "system": "http://example.org/contexttypevalue0",
-                        "code": "contexttypevalue0-a"
-                    },
-                    "valueCodeableConcept": {
-                        "coding": [
-                            {
-                                "system": "http://example.org/contexttypevalue1",
-                                "code": "contexttypevalue1-a"
-                            }
-                        ]
-                    }
-                }
-            ],
-            "id": "measure-context-type-value-match-5",
-            "resourceType": "Measure",
-            "meta": {
-                "tag": [
-                    {
-                        "code": "core-measure-known-test"
-                    },
-                    {
-                        "code": "known-scope-context-type-value"
-                    }
-                ]
-            }
-        },
-        {
-            "status": "draft",
-            "useContext": [
-                {
-                    "code": {
-                        "system": "http://example.org/contexttypevalue0",
-                        "code": "contexttypevalue0-b"
-                    },
-                    "valueCodeableConcept": {
-                        "coding": [
-                            {
-                                "system": "http://example.org/contexttypevalue1",
-                                "code": "contexttypevalue1-b"
-                            }
-                        ]
-                    }
-                }
-            ],
-            "id": "measure-context-type-value-other-6",
-            "resourceType": "Measure",
-            "meta": {
-                "tag": [
-                    {
-                        "code": "core-measure-known-test"
-                    },
-                    {
-                        "code": "known-scope-context-type-value"
-                    }
-                ]
-            }
-        },
-        {
-            "status": "draft",
             "relatedArtifact": [
                 {
                     "type": "depends-on",
                     "resource": "http://example.org/fhir/dependson"
                 }
             ],
-            "id": "measure-depends-on-match-7",
+            "id": "measure-depends-on-match-3",
             "resourceType": "Measure",
             "meta": {
                 "tag": [
@@ -196,7 +78,7 @@
                     "resource": "http://example.org/fhir/dependson-other"
                 }
             ],
-            "id": "measure-depends-on-other-8",
+            "id": "measure-depends-on-other-4",
             "resourceType": "Measure",
             "meta": {
                 "tag": [
@@ -217,7 +99,7 @@
                     "resource": "http://example.org/fhir/derivedfrom"
                 }
             ],
-            "id": "measure-derived-from-match-9",
+            "id": "measure-derived-from-match-5",
             "resourceType": "Measure",
             "meta": {
                 "tag": [
@@ -238,7 +120,7 @@
                     "resource": "http://example.org/fhir/derivedfrom-other"
                 }
             ],
-            "id": "measure-derived-from-other-10",
+            "id": "measure-derived-from-other-6",
             "resourceType": "Measure",
             "meta": {
                 "tag": [
@@ -259,7 +141,7 @@
                     "resource": "http://example.org/fhir/predecessor"
                 }
             ],
-            "id": "measure-predecessor-match-11",
+            "id": "measure-predecessor-match-7",
             "resourceType": "Measure",
             "meta": {
                 "tag": [
@@ -280,7 +162,7 @@
                     "resource": "http://example.org/fhir/predecessor-other"
                 }
             ],
-            "id": "measure-predecessor-other-12",
+            "id": "measure-predecessor-other-8",
             "resourceType": "Measure",
             "meta": {
                 "tag": [
@@ -301,7 +183,7 @@
                     "resource": "http://example.org/fhir/successor"
                 }
             ],
-            "id": "measure-successor-match-13",
+            "id": "measure-successor-match-9",
             "resourceType": "Measure",
             "meta": {
                 "tag": [
@@ -322,7 +204,7 @@
                     "resource": "http://example.org/fhir/successor-other"
                 }
             ],
-            "id": "measure-successor-other-14",
+            "id": "measure-successor-other-10",
             "resourceType": "Measure",
             "meta": {
                 "tag": [
@@ -354,97 +236,65 @@
             "autodelete": false
         },
         {
-            "id": "fixture-measure-context-type-quantity-match-3",
+            "id": "fixture-measure-depends-on-match-3",
             "resource": {
-                "reference": "#measure-context-type-quantity-match-3"
+                "reference": "#measure-depends-on-match-3"
             },
             "autocreate": false,
             "autodelete": false
         },
         {
-            "id": "fixture-measure-context-type-quantity-other-4",
+            "id": "fixture-measure-depends-on-other-4",
             "resource": {
-                "reference": "#measure-context-type-quantity-other-4"
+                "reference": "#measure-depends-on-other-4"
             },
             "autocreate": false,
             "autodelete": false
         },
         {
-            "id": "fixture-measure-context-type-value-match-5",
+            "id": "fixture-measure-derived-from-match-5",
             "resource": {
-                "reference": "#measure-context-type-value-match-5"
+                "reference": "#measure-derived-from-match-5"
             },
             "autocreate": false,
             "autodelete": false
         },
         {
-            "id": "fixture-measure-context-type-value-other-6",
+            "id": "fixture-measure-derived-from-other-6",
             "resource": {
-                "reference": "#measure-context-type-value-other-6"
+                "reference": "#measure-derived-from-other-6"
             },
             "autocreate": false,
             "autodelete": false
         },
         {
-            "id": "fixture-measure-depends-on-match-7",
+            "id": "fixture-measure-predecessor-match-7",
             "resource": {
-                "reference": "#measure-depends-on-match-7"
+                "reference": "#measure-predecessor-match-7"
             },
             "autocreate": false,
             "autodelete": false
         },
         {
-            "id": "fixture-measure-depends-on-other-8",
+            "id": "fixture-measure-predecessor-other-8",
             "resource": {
-                "reference": "#measure-depends-on-other-8"
+                "reference": "#measure-predecessor-other-8"
             },
             "autocreate": false,
             "autodelete": false
         },
         {
-            "id": "fixture-measure-derived-from-match-9",
+            "id": "fixture-measure-successor-match-9",
             "resource": {
-                "reference": "#measure-derived-from-match-9"
+                "reference": "#measure-successor-match-9"
             },
             "autocreate": false,
             "autodelete": false
         },
         {
-            "id": "fixture-measure-derived-from-other-10",
+            "id": "fixture-measure-successor-other-10",
             "resource": {
-                "reference": "#measure-derived-from-other-10"
-            },
-            "autocreate": false,
-            "autodelete": false
-        },
-        {
-            "id": "fixture-measure-predecessor-match-11",
-            "resource": {
-                "reference": "#measure-predecessor-match-11"
-            },
-            "autocreate": false,
-            "autodelete": false
-        },
-        {
-            "id": "fixture-measure-predecessor-other-12",
-            "resource": {
-                "reference": "#measure-predecessor-other-12"
-            },
-            "autocreate": false,
-            "autodelete": false
-        },
-        {
-            "id": "fixture-measure-successor-match-13",
-            "resource": {
-                "reference": "#measure-successor-match-13"
-            },
-            "autocreate": false,
-            "autodelete": false
-        },
-        {
-            "id": "fixture-measure-successor-other-14",
-            "resource": {
-                "reference": "#measure-successor-other-14"
+                "reference": "#measure-successor-other-10"
             },
             "autocreate": false,
             "autodelete": false
@@ -571,379 +421,7 @@
             ]
         },
         {
-            "id": "02-search-context-type-quantity",
-            "name": "Search Measure by context-type-quantity (composite)",
-            "action": [
-                {
-                    "operation": {
-                        "type": {
-                            "system": "http://hl7.org/fhir/restful-interaction",
-                            "code": "create"
-                        },
-                        "encodeRequestUrl": false,
-                        "extension": [
-                            {
-                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
-                                "extension": [
-                                    {
-                                        "url": "group",
-                                        "valueCode": "create"
-                                    }
-                                ]
-                            }
-                        ],
-                        "resource": "Measure",
-                        "sourceId": "fixture-measure-context-type-quantity-match-3",
-                        "responseId": "context-type-quantity-match-response"
-                    }
-                },
-                {
-                    "operation": {
-                        "type": {
-                            "system": "http://hl7.org/fhir/restful-interaction",
-                            "code": "create"
-                        },
-                        "encodeRequestUrl": false,
-                        "extension": [
-                            {
-                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
-                                "extension": [
-                                    {
-                                        "url": "group",
-                                        "valueCode": "create"
-                                    }
-                                ]
-                            }
-                        ],
-                        "resource": "Measure",
-                        "sourceId": "fixture-measure-context-type-quantity-other-4",
-                        "responseId": "context-type-quantity-other-response"
-                    }
-                },
-                {
-                    "operation": {
-                        "type": {
-                            "system": "http://hl7.org/fhir/restful-interaction",
-                            "code": "search"
-                        },
-                        "encodeRequestUrl": false,
-                        "extension": [
-                            {
-                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
-                                "extension": [
-                                    {
-                                        "url": "group",
-                                        "valueCode": "search"
-                                    },
-                                    {
-                                        "url": "searchParameterUrl",
-                                        "valueUri": "http://hl7.org/fhir/SearchParameter/CanonicalResource-context-type-quantity"
-                                    },
-                                    {
-                                        "url": "searchParameterCode",
-                                        "valueCode": "context-type-quantity"
-                                    },
-                                    {
-                                        "url": "variant",
-                                        "valueCode": "default"
-                                    }
-                                ]
-                            }
-                        ],
-                        "resource": "Measure",
-                        "params": "context-type-quantity=http://example.org/contexttypequantity0|contexttypequantity0-a$35|http://unitsofmeasure.org|mg&_tag=core-measure-known-test&_tag=known-scope-context-type-quantity"
-                    }
-                },
-                {
-                    "assert": {
-                        "expression": "Bundle.entry.count()",
-                        "stopTestOnFail": false,
-                        "warningOnly": false,
-                        "label": "context-type-quantity-default-1",
-                        "operator": "equals",
-                        "value": "1",
-                        "extension": [
-                            {
-                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
-                                "extension": [
-                                    {
-                                        "url": "group",
-                                        "valueCode": "search"
-                                    },
-                                    {
-                                        "url": "searchParameterUrl",
-                                        "valueUri": "http://hl7.org/fhir/SearchParameter/CanonicalResource-context-type-quantity"
-                                    },
-                                    {
-                                        "url": "searchParameterCode",
-                                        "valueCode": "context-type-quantity"
-                                    },
-                                    {
-                                        "url": "variant",
-                                        "valueCode": "default"
-                                    }
-                                ]
-                            }
-                        ]
-                    }
-                },
-                {
-                    "operation": {
-                        "type": {
-                            "system": "http://hl7.org/fhir/restful-interaction",
-                            "code": "search"
-                        },
-                        "encodeRequestUrl": false,
-                        "extension": [
-                            {
-                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
-                                "extension": [
-                                    {
-                                        "url": "group",
-                                        "valueCode": "search"
-                                    },
-                                    {
-                                        "url": "searchParameterUrl",
-                                        "valueUri": "http://hl7.org/fhir/SearchParameter/CanonicalResource-context-type-quantity"
-                                    },
-                                    {
-                                        "url": "searchParameterCode",
-                                        "valueCode": "context-type-quantity"
-                                    },
-                                    {
-                                        "url": "variant",
-                                        "valueCode": "mismatched-components"
-                                    }
-                                ]
-                            }
-                        ],
-                        "resource": "Measure",
-                        "params": "context-type-quantity=http://example.org/contexttypequantity0|contexttypequantity0-a$36|http://unitsofmeasure.org|mg&_tag=core-measure-known-test&_tag=known-scope-context-type-quantity"
-                    }
-                },
-                {
-                    "assert": {
-                        "expression": "Bundle.entry.count()",
-                        "stopTestOnFail": false,
-                        "warningOnly": false,
-                        "label": "context-type-quantity-mismatched-components-2",
-                        "operator": "equals",
-                        "value": "0",
-                        "extension": [
-                            {
-                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
-                                "extension": [
-                                    {
-                                        "url": "group",
-                                        "valueCode": "search"
-                                    },
-                                    {
-                                        "url": "searchParameterUrl",
-                                        "valueUri": "http://hl7.org/fhir/SearchParameter/CanonicalResource-context-type-quantity"
-                                    },
-                                    {
-                                        "url": "searchParameterCode",
-                                        "valueCode": "context-type-quantity"
-                                    },
-                                    {
-                                        "url": "variant",
-                                        "valueCode": "mismatched-components"
-                                    }
-                                ]
-                            }
-                        ]
-                    }
-                }
-            ]
-        },
-        {
-            "id": "03-search-context-type-value",
-            "name": "Search Measure by context-type-value (composite)",
-            "action": [
-                {
-                    "operation": {
-                        "type": {
-                            "system": "http://hl7.org/fhir/restful-interaction",
-                            "code": "create"
-                        },
-                        "encodeRequestUrl": false,
-                        "extension": [
-                            {
-                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
-                                "extension": [
-                                    {
-                                        "url": "group",
-                                        "valueCode": "create"
-                                    }
-                                ]
-                            }
-                        ],
-                        "resource": "Measure",
-                        "sourceId": "fixture-measure-context-type-value-match-5",
-                        "responseId": "context-type-value-match-response"
-                    }
-                },
-                {
-                    "operation": {
-                        "type": {
-                            "system": "http://hl7.org/fhir/restful-interaction",
-                            "code": "create"
-                        },
-                        "encodeRequestUrl": false,
-                        "extension": [
-                            {
-                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
-                                "extension": [
-                                    {
-                                        "url": "group",
-                                        "valueCode": "create"
-                                    }
-                                ]
-                            }
-                        ],
-                        "resource": "Measure",
-                        "sourceId": "fixture-measure-context-type-value-other-6",
-                        "responseId": "context-type-value-other-response"
-                    }
-                },
-                {
-                    "operation": {
-                        "type": {
-                            "system": "http://hl7.org/fhir/restful-interaction",
-                            "code": "search"
-                        },
-                        "encodeRequestUrl": false,
-                        "extension": [
-                            {
-                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
-                                "extension": [
-                                    {
-                                        "url": "group",
-                                        "valueCode": "search"
-                                    },
-                                    {
-                                        "url": "searchParameterUrl",
-                                        "valueUri": "http://hl7.org/fhir/SearchParameter/CanonicalResource-context-type-value"
-                                    },
-                                    {
-                                        "url": "searchParameterCode",
-                                        "valueCode": "context-type-value"
-                                    },
-                                    {
-                                        "url": "variant",
-                                        "valueCode": "default"
-                                    }
-                                ]
-                            }
-                        ],
-                        "resource": "Measure",
-                        "params": "context-type-value=http://example.org/contexttypevalue0|contexttypevalue0-a$http://example.org/contexttypevalue1|contexttypevalue1-a&_tag=core-measure-known-test&_tag=known-scope-context-type-value"
-                    }
-                },
-                {
-                    "assert": {
-                        "expression": "Bundle.entry.count()",
-                        "stopTestOnFail": false,
-                        "warningOnly": false,
-                        "label": "context-type-value-default-1",
-                        "operator": "equals",
-                        "value": "1",
-                        "extension": [
-                            {
-                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
-                                "extension": [
-                                    {
-                                        "url": "group",
-                                        "valueCode": "search"
-                                    },
-                                    {
-                                        "url": "searchParameterUrl",
-                                        "valueUri": "http://hl7.org/fhir/SearchParameter/CanonicalResource-context-type-value"
-                                    },
-                                    {
-                                        "url": "searchParameterCode",
-                                        "valueCode": "context-type-value"
-                                    },
-                                    {
-                                        "url": "variant",
-                                        "valueCode": "default"
-                                    }
-                                ]
-                            }
-                        ]
-                    }
-                },
-                {
-                    "operation": {
-                        "type": {
-                            "system": "http://hl7.org/fhir/restful-interaction",
-                            "code": "search"
-                        },
-                        "encodeRequestUrl": false,
-                        "extension": [
-                            {
-                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
-                                "extension": [
-                                    {
-                                        "url": "group",
-                                        "valueCode": "search"
-                                    },
-                                    {
-                                        "url": "searchParameterUrl",
-                                        "valueUri": "http://hl7.org/fhir/SearchParameter/CanonicalResource-context-type-value"
-                                    },
-                                    {
-                                        "url": "searchParameterCode",
-                                        "valueCode": "context-type-value"
-                                    },
-                                    {
-                                        "url": "variant",
-                                        "valueCode": "mismatched-components"
-                                    }
-                                ]
-                            }
-                        ],
-                        "resource": "Measure",
-                        "params": "context-type-value=http://example.org/contexttypevalue0|contexttypevalue0-a$http://example.org/contexttypevalue1|contexttypevalue1-b&_tag=core-measure-known-test&_tag=known-scope-context-type-value"
-                    }
-                },
-                {
-                    "assert": {
-                        "expression": "Bundle.entry.count()",
-                        "stopTestOnFail": false,
-                        "warningOnly": false,
-                        "label": "context-type-value-mismatched-components-2",
-                        "operator": "equals",
-                        "value": "0",
-                        "extension": [
-                            {
-                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
-                                "extension": [
-                                    {
-                                        "url": "group",
-                                        "valueCode": "search"
-                                    },
-                                    {
-                                        "url": "searchParameterUrl",
-                                        "valueUri": "http://hl7.org/fhir/SearchParameter/CanonicalResource-context-type-value"
-                                    },
-                                    {
-                                        "url": "searchParameterCode",
-                                        "valueCode": "context-type-value"
-                                    },
-                                    {
-                                        "url": "variant",
-                                        "valueCode": "mismatched-components"
-                                    }
-                                ]
-                            }
-                        ]
-                    }
-                }
-            ]
-        },
-        {
-            "id": "04-search-depends-on",
+            "id": "02-search-depends-on",
             "name": "Search Measure by depends-on (reference)",
             "action": [
                 {
@@ -965,7 +443,7 @@
                             }
                         ],
                         "resource": "Measure",
-                        "sourceId": "fixture-measure-depends-on-match-7",
+                        "sourceId": "fixture-measure-depends-on-match-3",
                         "responseId": "depends-on-response"
                     }
                 },
@@ -988,7 +466,7 @@
                             }
                         ],
                         "resource": "Measure",
-                        "sourceId": "fixture-measure-depends-on-other-8",
+                        "sourceId": "fixture-measure-depends-on-other-4",
                         "responseId": "depends-on-other-response"
                     }
                 },
@@ -1062,7 +540,7 @@
             ]
         },
         {
-            "id": "05-search-derived-from",
+            "id": "03-search-derived-from",
             "name": "Search Measure by derived-from (reference)",
             "action": [
                 {
@@ -1084,7 +562,7 @@
                             }
                         ],
                         "resource": "Measure",
-                        "sourceId": "fixture-measure-derived-from-match-9",
+                        "sourceId": "fixture-measure-derived-from-match-5",
                         "responseId": "derived-from-response"
                     }
                 },
@@ -1107,7 +585,7 @@
                             }
                         ],
                         "resource": "Measure",
-                        "sourceId": "fixture-measure-derived-from-other-10",
+                        "sourceId": "fixture-measure-derived-from-other-6",
                         "responseId": "derived-from-other-response"
                     }
                 },
@@ -1181,7 +659,7 @@
             ]
         },
         {
-            "id": "06-search-predecessor",
+            "id": "04-search-predecessor",
             "name": "Search Measure by predecessor (reference)",
             "action": [
                 {
@@ -1203,7 +681,7 @@
                             }
                         ],
                         "resource": "Measure",
-                        "sourceId": "fixture-measure-predecessor-match-11",
+                        "sourceId": "fixture-measure-predecessor-match-7",
                         "responseId": "predecessor-response"
                     }
                 },
@@ -1226,7 +704,7 @@
                             }
                         ],
                         "resource": "Measure",
-                        "sourceId": "fixture-measure-predecessor-other-12",
+                        "sourceId": "fixture-measure-predecessor-other-8",
                         "responseId": "predecessor-other-response"
                     }
                 },
@@ -1300,7 +778,7 @@
             ]
         },
         {
-            "id": "07-search-successor",
+            "id": "05-search-successor",
             "name": "Search Measure by successor (reference)",
             "action": [
                 {
@@ -1322,7 +800,7 @@
                             }
                         ],
                         "resource": "Measure",
-                        "sourceId": "fixture-measure-successor-match-13",
+                        "sourceId": "fixture-measure-successor-match-9",
                         "responseId": "successor-response"
                     }
                 },
@@ -1345,7 +823,7 @@
                             }
                         ],
                         "resource": "Measure",
-                        "sourceId": "fixture-measure-successor-other-14",
+                        "sourceId": "fixture-measure-successor-other-10",
                         "responseId": "successor-other-response"
                     }
                 },

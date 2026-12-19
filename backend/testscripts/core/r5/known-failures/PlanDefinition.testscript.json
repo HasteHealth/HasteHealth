@@ -4,7 +4,7 @@
     "title": "Core R5 PlanDefinition TestScript: known failures",
     "name": "Core R5 PlanDefinition TestScript: known failures",
     "status": "active",
-    "description": "Search parameters of the R5 PlanDefinition resource that fail today. A reference search parameter over a canonical element cannot be searched by the canonical URL: the search is refused with 400 \"Invalid parameter value\". `:missing` works and is tested in the type's own script. Composite search parameters are not supported: the search is refused with 501 \"Unsupported parameter\".",
+    "description": "Search parameters of the R5 PlanDefinition resource that fail today. A reference search parameter over a canonical element cannot be searched by the canonical URL: the search is refused with 400 \"Invalid parameter value\". `:missing` works and is tested in the type's own script.",
     "resourceType": "TestScript",
     "contained": [
         {
@@ -51,130 +51,12 @@
         },
         {
             "status": "draft",
-            "useContext": [
-                {
-                    "code": {
-                        "system": "http://example.org/contexttypequantity0",
-                        "code": "contexttypequantity0-a"
-                    },
-                    "valueQuantity": {
-                        "value": 35,
-                        "system": "http://unitsofmeasure.org",
-                        "code": "mg"
-                    }
-                }
-            ],
-            "id": "plandefinition-context-type-quantity-match-3",
-            "resourceType": "PlanDefinition",
-            "meta": {
-                "tag": [
-                    {
-                        "code": "core-plandefinition-known-test"
-                    },
-                    {
-                        "code": "known-scope-context-type-quantity"
-                    }
-                ]
-            }
-        },
-        {
-            "status": "draft",
-            "useContext": [
-                {
-                    "code": {
-                        "system": "http://example.org/contexttypequantity0",
-                        "code": "contexttypequantity0-b"
-                    },
-                    "valueQuantity": {
-                        "value": 36,
-                        "system": "http://unitsofmeasure.org",
-                        "code": "mg"
-                    }
-                }
-            ],
-            "id": "plandefinition-context-type-quantity-other-4",
-            "resourceType": "PlanDefinition",
-            "meta": {
-                "tag": [
-                    {
-                        "code": "core-plandefinition-known-test"
-                    },
-                    {
-                        "code": "known-scope-context-type-quantity"
-                    }
-                ]
-            }
-        },
-        {
-            "status": "draft",
-            "useContext": [
-                {
-                    "code": {
-                        "system": "http://example.org/contexttypevalue0",
-                        "code": "contexttypevalue0-a"
-                    },
-                    "valueCodeableConcept": {
-                        "coding": [
-                            {
-                                "system": "http://example.org/contexttypevalue1",
-                                "code": "contexttypevalue1-a"
-                            }
-                        ]
-                    }
-                }
-            ],
-            "id": "plandefinition-context-type-value-match-5",
-            "resourceType": "PlanDefinition",
-            "meta": {
-                "tag": [
-                    {
-                        "code": "core-plandefinition-known-test"
-                    },
-                    {
-                        "code": "known-scope-context-type-value"
-                    }
-                ]
-            }
-        },
-        {
-            "status": "draft",
-            "useContext": [
-                {
-                    "code": {
-                        "system": "http://example.org/contexttypevalue0",
-                        "code": "contexttypevalue0-b"
-                    },
-                    "valueCodeableConcept": {
-                        "coding": [
-                            {
-                                "system": "http://example.org/contexttypevalue1",
-                                "code": "contexttypevalue1-b"
-                            }
-                        ]
-                    }
-                }
-            ],
-            "id": "plandefinition-context-type-value-other-6",
-            "resourceType": "PlanDefinition",
-            "meta": {
-                "tag": [
-                    {
-                        "code": "core-plandefinition-known-test"
-                    },
-                    {
-                        "code": "known-scope-context-type-value"
-                    }
-                ]
-            }
-        },
-        {
-            "status": "draft",
             "action": [
                 {
                     "definitionCanonical": "http://example.org/fhir/definition"
                 }
             ],
-            "id": "plandefinition-definition-match-7",
+            "id": "plandefinition-definition-match-3",
             "resourceType": "PlanDefinition",
             "meta": {
                 "tag": [
@@ -194,7 +76,7 @@
                     "definitionCanonical": "http://example.org/fhir/definition-other"
                 }
             ],
-            "id": "plandefinition-definition-other-8",
+            "id": "plandefinition-definition-other-4",
             "resourceType": "PlanDefinition",
             "meta": {
                 "tag": [
@@ -215,7 +97,7 @@
                     "resource": "http://example.org/fhir/dependson"
                 }
             ],
-            "id": "plandefinition-depends-on-match-9",
+            "id": "plandefinition-depends-on-match-5",
             "resourceType": "PlanDefinition",
             "meta": {
                 "tag": [
@@ -236,7 +118,7 @@
                     "resource": "http://example.org/fhir/dependson-other"
                 }
             ],
-            "id": "plandefinition-depends-on-other-10",
+            "id": "plandefinition-depends-on-other-6",
             "resourceType": "PlanDefinition",
             "meta": {
                 "tag": [
@@ -257,7 +139,7 @@
                     "resource": "http://example.org/fhir/derivedfrom"
                 }
             ],
-            "id": "plandefinition-derived-from-match-11",
+            "id": "plandefinition-derived-from-match-7",
             "resourceType": "PlanDefinition",
             "meta": {
                 "tag": [
@@ -278,7 +160,7 @@
                     "resource": "http://example.org/fhir/derivedfrom-other"
                 }
             ],
-            "id": "plandefinition-derived-from-other-12",
+            "id": "plandefinition-derived-from-other-8",
             "resourceType": "PlanDefinition",
             "meta": {
                 "tag": [
@@ -299,7 +181,7 @@
                     "resource": "http://example.org/fhir/predecessor"
                 }
             ],
-            "id": "plandefinition-predecessor-match-13",
+            "id": "plandefinition-predecessor-match-9",
             "resourceType": "PlanDefinition",
             "meta": {
                 "tag": [
@@ -320,7 +202,7 @@
                     "resource": "http://example.org/fhir/predecessor-other"
                 }
             ],
-            "id": "plandefinition-predecessor-other-14",
+            "id": "plandefinition-predecessor-other-10",
             "resourceType": "PlanDefinition",
             "meta": {
                 "tag": [
@@ -341,7 +223,7 @@
                     "resource": "http://example.org/fhir/successor"
                 }
             ],
-            "id": "plandefinition-successor-match-15",
+            "id": "plandefinition-successor-match-11",
             "resourceType": "PlanDefinition",
             "meta": {
                 "tag": [
@@ -362,7 +244,7 @@
                     "resource": "http://example.org/fhir/successor-other"
                 }
             ],
-            "id": "plandefinition-successor-other-16",
+            "id": "plandefinition-successor-other-12",
             "resourceType": "PlanDefinition",
             "meta": {
                 "tag": [
@@ -394,113 +276,81 @@
             "autodelete": false
         },
         {
-            "id": "fixture-plandefinition-context-type-quantity-match-3",
+            "id": "fixture-plandefinition-definition-match-3",
             "resource": {
-                "reference": "#plandefinition-context-type-quantity-match-3"
+                "reference": "#plandefinition-definition-match-3"
             },
             "autocreate": false,
             "autodelete": false
         },
         {
-            "id": "fixture-plandefinition-context-type-quantity-other-4",
+            "id": "fixture-plandefinition-definition-other-4",
             "resource": {
-                "reference": "#plandefinition-context-type-quantity-other-4"
+                "reference": "#plandefinition-definition-other-4"
             },
             "autocreate": false,
             "autodelete": false
         },
         {
-            "id": "fixture-plandefinition-context-type-value-match-5",
+            "id": "fixture-plandefinition-depends-on-match-5",
             "resource": {
-                "reference": "#plandefinition-context-type-value-match-5"
+                "reference": "#plandefinition-depends-on-match-5"
             },
             "autocreate": false,
             "autodelete": false
         },
         {
-            "id": "fixture-plandefinition-context-type-value-other-6",
+            "id": "fixture-plandefinition-depends-on-other-6",
             "resource": {
-                "reference": "#plandefinition-context-type-value-other-6"
+                "reference": "#plandefinition-depends-on-other-6"
             },
             "autocreate": false,
             "autodelete": false
         },
         {
-            "id": "fixture-plandefinition-definition-match-7",
+            "id": "fixture-plandefinition-derived-from-match-7",
             "resource": {
-                "reference": "#plandefinition-definition-match-7"
+                "reference": "#plandefinition-derived-from-match-7"
             },
             "autocreate": false,
             "autodelete": false
         },
         {
-            "id": "fixture-plandefinition-definition-other-8",
+            "id": "fixture-plandefinition-derived-from-other-8",
             "resource": {
-                "reference": "#plandefinition-definition-other-8"
+                "reference": "#plandefinition-derived-from-other-8"
             },
             "autocreate": false,
             "autodelete": false
         },
         {
-            "id": "fixture-plandefinition-depends-on-match-9",
+            "id": "fixture-plandefinition-predecessor-match-9",
             "resource": {
-                "reference": "#plandefinition-depends-on-match-9"
+                "reference": "#plandefinition-predecessor-match-9"
             },
             "autocreate": false,
             "autodelete": false
         },
         {
-            "id": "fixture-plandefinition-depends-on-other-10",
+            "id": "fixture-plandefinition-predecessor-other-10",
             "resource": {
-                "reference": "#plandefinition-depends-on-other-10"
+                "reference": "#plandefinition-predecessor-other-10"
             },
             "autocreate": false,
             "autodelete": false
         },
         {
-            "id": "fixture-plandefinition-derived-from-match-11",
+            "id": "fixture-plandefinition-successor-match-11",
             "resource": {
-                "reference": "#plandefinition-derived-from-match-11"
+                "reference": "#plandefinition-successor-match-11"
             },
             "autocreate": false,
             "autodelete": false
         },
         {
-            "id": "fixture-plandefinition-derived-from-other-12",
+            "id": "fixture-plandefinition-successor-other-12",
             "resource": {
-                "reference": "#plandefinition-derived-from-other-12"
-            },
-            "autocreate": false,
-            "autodelete": false
-        },
-        {
-            "id": "fixture-plandefinition-predecessor-match-13",
-            "resource": {
-                "reference": "#plandefinition-predecessor-match-13"
-            },
-            "autocreate": false,
-            "autodelete": false
-        },
-        {
-            "id": "fixture-plandefinition-predecessor-other-14",
-            "resource": {
-                "reference": "#plandefinition-predecessor-other-14"
-            },
-            "autocreate": false,
-            "autodelete": false
-        },
-        {
-            "id": "fixture-plandefinition-successor-match-15",
-            "resource": {
-                "reference": "#plandefinition-successor-match-15"
-            },
-            "autocreate": false,
-            "autodelete": false
-        },
-        {
-            "id": "fixture-plandefinition-successor-other-16",
-            "resource": {
-                "reference": "#plandefinition-successor-other-16"
+                "reference": "#plandefinition-successor-other-12"
             },
             "autocreate": false,
             "autodelete": false
@@ -627,379 +477,7 @@
             ]
         },
         {
-            "id": "02-search-context-type-quantity",
-            "name": "Search PlanDefinition by context-type-quantity (composite)",
-            "action": [
-                {
-                    "operation": {
-                        "type": {
-                            "system": "http://hl7.org/fhir/restful-interaction",
-                            "code": "create"
-                        },
-                        "encodeRequestUrl": false,
-                        "extension": [
-                            {
-                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
-                                "extension": [
-                                    {
-                                        "url": "group",
-                                        "valueCode": "create"
-                                    }
-                                ]
-                            }
-                        ],
-                        "resource": "PlanDefinition",
-                        "sourceId": "fixture-plandefinition-context-type-quantity-match-3",
-                        "responseId": "context-type-quantity-match-response"
-                    }
-                },
-                {
-                    "operation": {
-                        "type": {
-                            "system": "http://hl7.org/fhir/restful-interaction",
-                            "code": "create"
-                        },
-                        "encodeRequestUrl": false,
-                        "extension": [
-                            {
-                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
-                                "extension": [
-                                    {
-                                        "url": "group",
-                                        "valueCode": "create"
-                                    }
-                                ]
-                            }
-                        ],
-                        "resource": "PlanDefinition",
-                        "sourceId": "fixture-plandefinition-context-type-quantity-other-4",
-                        "responseId": "context-type-quantity-other-response"
-                    }
-                },
-                {
-                    "operation": {
-                        "type": {
-                            "system": "http://hl7.org/fhir/restful-interaction",
-                            "code": "search"
-                        },
-                        "encodeRequestUrl": false,
-                        "extension": [
-                            {
-                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
-                                "extension": [
-                                    {
-                                        "url": "group",
-                                        "valueCode": "search"
-                                    },
-                                    {
-                                        "url": "searchParameterUrl",
-                                        "valueUri": "http://hl7.org/fhir/SearchParameter/CanonicalResource-context-type-quantity"
-                                    },
-                                    {
-                                        "url": "searchParameterCode",
-                                        "valueCode": "context-type-quantity"
-                                    },
-                                    {
-                                        "url": "variant",
-                                        "valueCode": "default"
-                                    }
-                                ]
-                            }
-                        ],
-                        "resource": "PlanDefinition",
-                        "params": "context-type-quantity=http://example.org/contexttypequantity0|contexttypequantity0-a$35|http://unitsofmeasure.org|mg&_tag=core-plandefinition-known-test&_tag=known-scope-context-type-quantity"
-                    }
-                },
-                {
-                    "assert": {
-                        "expression": "Bundle.entry.count()",
-                        "stopTestOnFail": false,
-                        "warningOnly": false,
-                        "label": "context-type-quantity-default-1",
-                        "operator": "equals",
-                        "value": "1",
-                        "extension": [
-                            {
-                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
-                                "extension": [
-                                    {
-                                        "url": "group",
-                                        "valueCode": "search"
-                                    },
-                                    {
-                                        "url": "searchParameterUrl",
-                                        "valueUri": "http://hl7.org/fhir/SearchParameter/CanonicalResource-context-type-quantity"
-                                    },
-                                    {
-                                        "url": "searchParameterCode",
-                                        "valueCode": "context-type-quantity"
-                                    },
-                                    {
-                                        "url": "variant",
-                                        "valueCode": "default"
-                                    }
-                                ]
-                            }
-                        ]
-                    }
-                },
-                {
-                    "operation": {
-                        "type": {
-                            "system": "http://hl7.org/fhir/restful-interaction",
-                            "code": "search"
-                        },
-                        "encodeRequestUrl": false,
-                        "extension": [
-                            {
-                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
-                                "extension": [
-                                    {
-                                        "url": "group",
-                                        "valueCode": "search"
-                                    },
-                                    {
-                                        "url": "searchParameterUrl",
-                                        "valueUri": "http://hl7.org/fhir/SearchParameter/CanonicalResource-context-type-quantity"
-                                    },
-                                    {
-                                        "url": "searchParameterCode",
-                                        "valueCode": "context-type-quantity"
-                                    },
-                                    {
-                                        "url": "variant",
-                                        "valueCode": "mismatched-components"
-                                    }
-                                ]
-                            }
-                        ],
-                        "resource": "PlanDefinition",
-                        "params": "context-type-quantity=http://example.org/contexttypequantity0|contexttypequantity0-a$36|http://unitsofmeasure.org|mg&_tag=core-plandefinition-known-test&_tag=known-scope-context-type-quantity"
-                    }
-                },
-                {
-                    "assert": {
-                        "expression": "Bundle.entry.count()",
-                        "stopTestOnFail": false,
-                        "warningOnly": false,
-                        "label": "context-type-quantity-mismatched-components-2",
-                        "operator": "equals",
-                        "value": "0",
-                        "extension": [
-                            {
-                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
-                                "extension": [
-                                    {
-                                        "url": "group",
-                                        "valueCode": "search"
-                                    },
-                                    {
-                                        "url": "searchParameterUrl",
-                                        "valueUri": "http://hl7.org/fhir/SearchParameter/CanonicalResource-context-type-quantity"
-                                    },
-                                    {
-                                        "url": "searchParameterCode",
-                                        "valueCode": "context-type-quantity"
-                                    },
-                                    {
-                                        "url": "variant",
-                                        "valueCode": "mismatched-components"
-                                    }
-                                ]
-                            }
-                        ]
-                    }
-                }
-            ]
-        },
-        {
-            "id": "03-search-context-type-value",
-            "name": "Search PlanDefinition by context-type-value (composite)",
-            "action": [
-                {
-                    "operation": {
-                        "type": {
-                            "system": "http://hl7.org/fhir/restful-interaction",
-                            "code": "create"
-                        },
-                        "encodeRequestUrl": false,
-                        "extension": [
-                            {
-                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
-                                "extension": [
-                                    {
-                                        "url": "group",
-                                        "valueCode": "create"
-                                    }
-                                ]
-                            }
-                        ],
-                        "resource": "PlanDefinition",
-                        "sourceId": "fixture-plandefinition-context-type-value-match-5",
-                        "responseId": "context-type-value-match-response"
-                    }
-                },
-                {
-                    "operation": {
-                        "type": {
-                            "system": "http://hl7.org/fhir/restful-interaction",
-                            "code": "create"
-                        },
-                        "encodeRequestUrl": false,
-                        "extension": [
-                            {
-                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
-                                "extension": [
-                                    {
-                                        "url": "group",
-                                        "valueCode": "create"
-                                    }
-                                ]
-                            }
-                        ],
-                        "resource": "PlanDefinition",
-                        "sourceId": "fixture-plandefinition-context-type-value-other-6",
-                        "responseId": "context-type-value-other-response"
-                    }
-                },
-                {
-                    "operation": {
-                        "type": {
-                            "system": "http://hl7.org/fhir/restful-interaction",
-                            "code": "search"
-                        },
-                        "encodeRequestUrl": false,
-                        "extension": [
-                            {
-                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
-                                "extension": [
-                                    {
-                                        "url": "group",
-                                        "valueCode": "search"
-                                    },
-                                    {
-                                        "url": "searchParameterUrl",
-                                        "valueUri": "http://hl7.org/fhir/SearchParameter/CanonicalResource-context-type-value"
-                                    },
-                                    {
-                                        "url": "searchParameterCode",
-                                        "valueCode": "context-type-value"
-                                    },
-                                    {
-                                        "url": "variant",
-                                        "valueCode": "default"
-                                    }
-                                ]
-                            }
-                        ],
-                        "resource": "PlanDefinition",
-                        "params": "context-type-value=http://example.org/contexttypevalue0|contexttypevalue0-a$http://example.org/contexttypevalue1|contexttypevalue1-a&_tag=core-plandefinition-known-test&_tag=known-scope-context-type-value"
-                    }
-                },
-                {
-                    "assert": {
-                        "expression": "Bundle.entry.count()",
-                        "stopTestOnFail": false,
-                        "warningOnly": false,
-                        "label": "context-type-value-default-1",
-                        "operator": "equals",
-                        "value": "1",
-                        "extension": [
-                            {
-                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
-                                "extension": [
-                                    {
-                                        "url": "group",
-                                        "valueCode": "search"
-                                    },
-                                    {
-                                        "url": "searchParameterUrl",
-                                        "valueUri": "http://hl7.org/fhir/SearchParameter/CanonicalResource-context-type-value"
-                                    },
-                                    {
-                                        "url": "searchParameterCode",
-                                        "valueCode": "context-type-value"
-                                    },
-                                    {
-                                        "url": "variant",
-                                        "valueCode": "default"
-                                    }
-                                ]
-                            }
-                        ]
-                    }
-                },
-                {
-                    "operation": {
-                        "type": {
-                            "system": "http://hl7.org/fhir/restful-interaction",
-                            "code": "search"
-                        },
-                        "encodeRequestUrl": false,
-                        "extension": [
-                            {
-                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
-                                "extension": [
-                                    {
-                                        "url": "group",
-                                        "valueCode": "search"
-                                    },
-                                    {
-                                        "url": "searchParameterUrl",
-                                        "valueUri": "http://hl7.org/fhir/SearchParameter/CanonicalResource-context-type-value"
-                                    },
-                                    {
-                                        "url": "searchParameterCode",
-                                        "valueCode": "context-type-value"
-                                    },
-                                    {
-                                        "url": "variant",
-                                        "valueCode": "mismatched-components"
-                                    }
-                                ]
-                            }
-                        ],
-                        "resource": "PlanDefinition",
-                        "params": "context-type-value=http://example.org/contexttypevalue0|contexttypevalue0-a$http://example.org/contexttypevalue1|contexttypevalue1-b&_tag=core-plandefinition-known-test&_tag=known-scope-context-type-value"
-                    }
-                },
-                {
-                    "assert": {
-                        "expression": "Bundle.entry.count()",
-                        "stopTestOnFail": false,
-                        "warningOnly": false,
-                        "label": "context-type-value-mismatched-components-2",
-                        "operator": "equals",
-                        "value": "0",
-                        "extension": [
-                            {
-                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
-                                "extension": [
-                                    {
-                                        "url": "group",
-                                        "valueCode": "search"
-                                    },
-                                    {
-                                        "url": "searchParameterUrl",
-                                        "valueUri": "http://hl7.org/fhir/SearchParameter/CanonicalResource-context-type-value"
-                                    },
-                                    {
-                                        "url": "searchParameterCode",
-                                        "valueCode": "context-type-value"
-                                    },
-                                    {
-                                        "url": "variant",
-                                        "valueCode": "mismatched-components"
-                                    }
-                                ]
-                            }
-                        ]
-                    }
-                }
-            ]
-        },
-        {
-            "id": "04-search-definition",
+            "id": "02-search-definition",
             "name": "Search PlanDefinition by definition (reference)",
             "action": [
                 {
@@ -1021,7 +499,7 @@
                             }
                         ],
                         "resource": "PlanDefinition",
-                        "sourceId": "fixture-plandefinition-definition-match-7",
+                        "sourceId": "fixture-plandefinition-definition-match-3",
                         "responseId": "definition-response"
                     }
                 },
@@ -1044,7 +522,7 @@
                             }
                         ],
                         "resource": "PlanDefinition",
-                        "sourceId": "fixture-plandefinition-definition-other-8",
+                        "sourceId": "fixture-plandefinition-definition-other-4",
                         "responseId": "definition-other-response"
                     }
                 },
@@ -1118,7 +596,7 @@
             ]
         },
         {
-            "id": "05-search-depends-on",
+            "id": "03-search-depends-on",
             "name": "Search PlanDefinition by depends-on (reference)",
             "action": [
                 {
@@ -1140,7 +618,7 @@
                             }
                         ],
                         "resource": "PlanDefinition",
-                        "sourceId": "fixture-plandefinition-depends-on-match-9",
+                        "sourceId": "fixture-plandefinition-depends-on-match-5",
                         "responseId": "depends-on-response"
                     }
                 },
@@ -1163,7 +641,7 @@
                             }
                         ],
                         "resource": "PlanDefinition",
-                        "sourceId": "fixture-plandefinition-depends-on-other-10",
+                        "sourceId": "fixture-plandefinition-depends-on-other-6",
                         "responseId": "depends-on-other-response"
                     }
                 },
@@ -1237,7 +715,7 @@
             ]
         },
         {
-            "id": "06-search-derived-from",
+            "id": "04-search-derived-from",
             "name": "Search PlanDefinition by derived-from (reference)",
             "action": [
                 {
@@ -1259,7 +737,7 @@
                             }
                         ],
                         "resource": "PlanDefinition",
-                        "sourceId": "fixture-plandefinition-derived-from-match-11",
+                        "sourceId": "fixture-plandefinition-derived-from-match-7",
                         "responseId": "derived-from-response"
                     }
                 },
@@ -1282,7 +760,7 @@
                             }
                         ],
                         "resource": "PlanDefinition",
-                        "sourceId": "fixture-plandefinition-derived-from-other-12",
+                        "sourceId": "fixture-plandefinition-derived-from-other-8",
                         "responseId": "derived-from-other-response"
                     }
                 },
@@ -1356,7 +834,7 @@
             ]
         },
         {
-            "id": "07-search-predecessor",
+            "id": "05-search-predecessor",
             "name": "Search PlanDefinition by predecessor (reference)",
             "action": [
                 {
@@ -1378,7 +856,7 @@
                             }
                         ],
                         "resource": "PlanDefinition",
-                        "sourceId": "fixture-plandefinition-predecessor-match-13",
+                        "sourceId": "fixture-plandefinition-predecessor-match-9",
                         "responseId": "predecessor-response"
                     }
                 },
@@ -1401,7 +879,7 @@
                             }
                         ],
                         "resource": "PlanDefinition",
-                        "sourceId": "fixture-plandefinition-predecessor-other-14",
+                        "sourceId": "fixture-plandefinition-predecessor-other-10",
                         "responseId": "predecessor-other-response"
                     }
                 },
@@ -1475,7 +953,7 @@
             ]
         },
         {
-            "id": "08-search-successor",
+            "id": "06-search-successor",
             "name": "Search PlanDefinition by successor (reference)",
             "action": [
                 {
@@ -1497,7 +975,7 @@
                             }
                         ],
                         "resource": "PlanDefinition",
-                        "sourceId": "fixture-plandefinition-successor-match-15",
+                        "sourceId": "fixture-plandefinition-successor-match-11",
                         "responseId": "successor-response"
                     }
                 },
@@ -1520,7 +998,7 @@
                             }
                         ],
                         "resource": "PlanDefinition",
-                        "sourceId": "fixture-plandefinition-successor-other-16",
+                        "sourceId": "fixture-plandefinition-successor-other-12",
                         "responseId": "successor-other-response"
                     }
                 },

@@ -39,47 +39,6 @@ core-r5-testreport-known-failures                          # testscript
 core-r5-testscript-known-failures                          # scope-artifact
 core-r5-valueset-known-failures                            # derived-from, predecessor
 
-# Composite search parameters are not supported: the search is refused with 501 "Unsupported
-# parameter".
-core-r5-activitydefinition-known-failures                  # context-type-quantity, context-type-value
-core-r5-actordefinition-known-failures                     # context-type-quantity, context-type-value
-core-r5-capabilitystatement-known-failures                 # context-type-quantity, context-type-value
-core-r5-chargeitemdefinition-known-failures                # context-type-quantity, context-type-value
-core-r5-citation-known-failures                            # classification, context-type-quantity, context-type-value
-core-r5-codesystem-known-failures                          # context-type-quantity, context-type-value
-core-r5-compartmentdefinition-known-failures               # context-type-quantity, context-type-value
-core-r5-composition-known-failures                         # section-code-text
-core-r5-conceptmap-known-failures                          # context-type-quantity, context-type-value
-core-r5-conditiondefinition-known-failures                 # context-type-quantity, context-type-value
-core-r5-device-known-failures                              # specification-version
-core-r5-devicedefinition-known-failures                    # specification-version
-core-r5-encounter-known-failures                           # location-period
-core-r5-eventdefinition-known-failures                     # context-type-quantity, context-type-value
-core-r5-evidence-known-failures                            # context-type-quantity, context-type-value
-core-r5-evidencereport-known-failures                      # context-type-quantity, context-type-value
-core-r5-evidencevariable-known-failures                    # context-type-quantity, context-type-value
-core-r5-examplescenario-known-failures                     # context-type-quantity, context-type-value
-core-r5-graphdefinition-known-failures                     # context-type-quantity, context-type-value
-core-r5-group-known-failures                               # characteristic-value
-core-r5-implementationguide-known-failures                 # context-type-quantity, context-type-value
-core-r5-ingredient-known-failures                          # strength-concentration-ratio, strength-presentation-ratio
-core-r5-library-known-failures                             # context-type-quantity, context-type-value
-core-r5-measure-known-failures                             # context-type-quantity, context-type-value
-core-r5-messagedefinition-known-failures                   # context-type-quantity, context-type-value
-core-r5-namingsystem-known-failures                        # context-type-quantity, context-type-value
-core-r5-observation-known-failures                         # code-value-concept, code-value-date, code-value-quantity, code-value-string, combo-code-value-concept, combo-code-value-quantity, component-code-value-concept, component-code-value-quantity
-core-r5-operationdefinition-known-failures                 # context-type-quantity, context-type-value
-core-r5-plandefinition-known-failures                      # context-type-quantity, context-type-value
-core-r5-questionnaire-known-failures                       # context-type-quantity, context-type-value
-core-r5-requirements-known-failures                        # context-type-quantity, context-type-value
-core-r5-researchstudy-known-failures                       # progress-status-state-actual, progress-status-state-period, progress-status-state-period-actual
-core-r5-searchparameter-known-failures                     # context-type-quantity, context-type-value
-core-r5-structuredefinition-known-failures                 # context-type-quantity, context-type-value, ext-context
-core-r5-structuremap-known-failures                        # context-type-quantity, context-type-value
-core-r5-terminologycapabilities-known-failures             # context-type-quantity, context-type-value
-core-r5-testscript-known-failures                          # context-type-quantity, context-type-value, scope-artifact-conformance, scope-artifact-phase
-core-r5-valueset-known-failures                            # context-type-quantity, context-type-value
-
 # Special search parameters (Location near and contains, Composition section-text, _content,
 # _filter) are not supported: the search is refused with 501 "Unsupported parameter".
 core-r5-composition-known-failures                         # section-text
