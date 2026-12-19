@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797650245841,
+  "lastUpdate": 1797652134215,
   "repoUrl": "https://github.com/HasteHealth/HasteHealth",
   "entries": {
     "Coverage": [
@@ -4230,6 +4230,36 @@ window.BENCHMARK_DATA = {
             "value": 55.1,
             "unit": "%",
             "extra": "46419 of 84269 lines"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "ralph@haste.health",
+            "name": "RP",
+            "username": "confused-moniker"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "b12875c9c6184db60668a2673f0145e5ed518ed9",
+          "message": "Generate R5 Operations and setup $everything (#1736)",
+          "timestamp": "2026-12-18T21:33:46-06:00",
+          "tree_id": "ce83c6cf969c018cb17506f51871eb1cafa928f6",
+          "url": "https://github.com/HasteHealth/HasteHealth/commit/b12875c9c6184db60668a2673f0145e5ed518ed9"
+        },
+        "date": 1797652132838,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "Unit test line coverage",
+            "value": 55.1,
+            "unit": "%",
+            "extra": "46510 of 84336 lines"
           }
         ]
       }
