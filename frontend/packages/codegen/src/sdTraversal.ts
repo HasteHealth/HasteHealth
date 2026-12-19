@@ -1,14 +1,14 @@
-import { ElementDefinition } from "@haste-health/fhir-types/r4/types";
-import { FHIR_VERSION, Resource } from "@haste-health/fhir-types/versions";
+/** What a traversal reads of an ElementDefinition, whichever FHIR release it is of. */
+type Element = { path: string };
 
-type VisitorFunction<T> = (
-  element: ElementDefinition,
+type VisitorFunction<T, E extends Element> = (
+  element: E,
   children: T[],
   info: { curIndex: number }
 ) => T[];
 
 export function eleIndexToChildIndices(
-  elements: Array<ElementDefinition>,
+  elements: Array<Element>,
   index?: number
 ): Array<number> {
   if (index === undefined) {
@@ -36,24 +36,23 @@ export function eleIndexToChildIndices(
   }
 }
 
-function traversalBottomUpSdElements<T>(
-  elements: Array<ElementDefinition>,
+function traversalBottomUpSdElements<T, E extends Element>(
+  elements: Array<E>,
   index: number,
-  visitorFunction: VisitorFunction<T>
+  visitorFunction: VisitorFunction<T, E>
 ): T[] {
   const childIndices = eleIndexToChildIndices(elements, index);
-  const childTraversalValues: ReturnType<VisitorFunction<T>> =
-    childIndices.flatMap((childIndex) =>
-      traversalBottomUpSdElements(elements, childIndex, visitorFunction)
-    );
+  const childTraversalValues: T[] = childIndices.flatMap((childIndex) =>
+    traversalBottomUpSdElements(elements, childIndex, visitorFunction)
+  );
   return visitorFunction(elements[index], childTraversalValues, {
     curIndex: index,
   });
 }
 
-export function traversalBottomUp<T>(
-  sd: Resource<FHIR_VERSION, "StructureDefinition">,
-  visitorFunction: VisitorFunction<T>
+export function traversalBottomUp<T, E extends Element>(
+  sd: { snapshot?: { element: Array<E> } },
+  visitorFunction: VisitorFunction<T, E>
 ) {
   const elements = sd.snapshot?.element;
   if (!elements) throw new Error("StructureDefinition has no elements");
