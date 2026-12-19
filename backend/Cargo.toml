@@ -150,6 +150,13 @@ inputs = [
 ]
 output = "crates/fhir-generated-ops/src/r4.rs"
 
+# The operations R5's specification defines. Compiled only with
+# haste-fhir-generated-ops' `r5`. R5 has subscriptions of its own, so the
+# backport's operations are R4's alone.
+[workspace.metadata.codegen.release.r5.operations]
+inputs = ["../artifacts/r5/hl7-core/definitions/hl7/profiles-resources.min.json"]
+output = "crates/fhir-generated-ops/src/r5.rs"
+
 [workspace.metadata.codegen.release.r4.search_param_cardinality]
 definitions = [
     "../artifacts/haste/hastehealth-core/definitions/haste-health/structure_definition",
