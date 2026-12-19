@@ -25,15 +25,13 @@ Run them as CI does (`.github/workflows/test_e2e_cross_release.yml`, once for ea
 from `backend/`, with a CLI profile of the project's release active:
 
 ```
-bash ../.github/scripts/run_testscripts.sh testscripts/cross-release/r4 cross-release-r4.json
-bash ../.github/scripts/run_testscripts.sh testscripts/cross-release/r5 cross-release-r5.json
+haste-health testscript run -i testscripts/cross-release/r4 -w 0 --index-wait-ms 30000 -o cross-release-r4.json
+haste-health testscript run -i testscripts/cross-release/r5 -w 0 --index-wait-ms 30000 -o cross-release-r5.json
 ```
 
 ## Known failures
 
-None today. What a project accepts and should refuse would be tested under `known-failures/` and
-listed, by cause, in that directory's `known-failures.txt`, which CI passes as `--allow-failure`:
-the TestReport stays `fail`, marked as expected.
+None today: every script passes on both search backends, and CI fails on one that does not.
 
 ## Not covered
 

@@ -27,11 +27,13 @@ with `r5` in `[fhir] versions`, an R5 project, a CLI profile created with `--fhi
 from `backend/`
 
 ```
-bash ../.github/scripts/run_testscripts.sh testscripts/core/r5 r5.json
-bash ../.github/scripts/run_testscripts.sh testscripts/core/r5-postgres-only r5-postgres-only.json
+haste-health testscript run -i testscripts/core/r5 -w 0 --index-wait-ms 30000 -o r5.json \
+  --allow-failure core-r5-activitydefinition-known-failures ...
+haste-health testscript run -i testscripts/core/r5-postgres-only -w 0 --index-wait-ms 30000 -o r5-postgres-only.json
 ```
 
-The second line is for a server whose search backend is Postgres.
+The first takes one `--allow-failure` for each TestScript id in `known-failures.txt` (the workflow
+reads them from the file). The second is for a server whose search backend is Postgres.
 
 Haste Health's IdentityProvider, Membership, Project and User have no script here: they live in a
 tenant's `system` project, which is R4.

@@ -7,9 +7,9 @@ name: <Test> R5 TestScripts
 # `system` project is R4, so the job creates an R5 project in it first.
 #
 # The TestScripts under known-failures/ hold what the server gets wrong today
-# (the suite's README.md explains each cause). They run with
-# `--allow-failure`: their TestReports stay `fail`, marked as expected, and
-# they don't fail the job.
+# (the suite's README.md explains each cause) and known-failures.txt lists
+# them. They run with `--allow-failure`: their TestReports stay `fail`, marked
+# as expected, and they don't fail the job.
 #
 # Called by test_e2e.yml, which builds the binary this downloads with the `r5`
 # feature (`build-r5`).
@@ -167,11 +167,20 @@ jobs:
         run: test "$(./target/debug/haste-health api capabilities | jq -r .fhirVersion)" = "5.0.0"
         working-directory: ./backend
 
-      # `--index-wait-ms` (in the script) is a ceiling, not a delay: each search
-      # waits only until the latest write is indexed.
+      # Exits non-zero if a TestScript fails that known-failures.txt does not
+      # list. Each listed id is passed as `--allow-failure`; the run warns when
+      # a listed TestScript passes, so remove it from the list then.
+      # `--index-wait-ms` is a ceiling, not a delay: each search waits only
+      # until the latest write is indexed.
       - name: Run R5 core TestScripts
         id: core
-        run: bash ../.github/scripts/run_testscripts.sh testscripts/core/r5 r5-${{ matrix.search-backend }}.json
+        run: |
+          allowed=()
+          while read -r id; do
+            allowed+=(--allow-failure "$id")
+          done < <(sed -e 's/#.*//' -e 's/[[:space:]]//g' -e '/^$/d' testscripts/core/r5/known-failures.txt)
+          ./target/debug/haste-health testscript run -i testscripts/core/r5 -w 0 --index-wait-ms 30000 \
+            "${allowed[@]}" -o r5-${{ matrix.search-backend }}.json
         working-directory: ./backend
         env:
           RUST_LOG: info
@@ -182,7 +191,7 @@ jobs:
       # whether it passed or failed, so a failure there does not hide this.
       - name: Run Postgres-only R5 core TestScripts
         if: ${{ matrix.search-backend == 'postgres' && (success() || steps.core.conclusion == 'failure') }}
-        run: bash ../.github/scripts/run_testscripts.sh testscripts/core/r5-postgres-only r5-postgres-only.json
+        run: ./target/debug/haste-health testscript run -i testscripts/core/r5-postgres-only -w 0 --index-wait-ms 30000 -o r5-postgres-only.json
         working-directory: ./backend
         env:
           RUST_LOG: info

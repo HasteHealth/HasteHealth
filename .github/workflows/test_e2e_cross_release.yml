@@ -10,11 +10,6 @@ name: <Test> Cross-release TestScripts
 # first. A TestScript is read as the release of the profile's project, so each
 # set runs under its own profile.
 #
-# A TestScript under a set's known-failures/ would hold what a project accepts
-# and should refuse (the suite's README.md explains each cause). Those run with
-# `--allow-failure`: their TestReports stay `fail`, marked as expected, and
-# they don't fail the job.
-#
 # Called by test_e2e.yml, which builds the binary this downloads with the `r5`
 # feature (`build-r5`).
 on:
@@ -173,7 +168,7 @@ jobs:
 
       - name: Run cross-release TestScripts on the R5 project
         id: r5
-        run: bash ../.github/scripts/run_testscripts.sh testscripts/cross-release/r5 cross-release-r5-${{ matrix.search-backend }}.json
+        run: ./target/debug/haste-health testscript run -i testscripts/cross-release/r5 -w 0 --index-wait-ms 30000 -o cross-release-r5-${{ matrix.search-backend }}.json
         working-directory: ./backend
         env:
           RUST_LOG: info
@@ -185,7 +180,7 @@ jobs:
         run: |
           ./target/debug/haste-health profile use testing
           test "$(./target/debug/haste-health api capabilities | jq -r .fhirVersion)" = "4.0.1"
-          bash ../.github/scripts/run_testscripts.sh testscripts/cross-release/r4 cross-release-r4-${{ matrix.search-backend }}.json
+          ./target/debug/haste-health testscript run -i testscripts/cross-release/r4 -w 0 --index-wait-ms 30000 -o cross-release-r4-${{ matrix.search-backend }}.json
         working-directory: ./backend
         env:
           RUST_LOG: info
