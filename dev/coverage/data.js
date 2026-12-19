@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797655369614,
+  "lastUpdate": 1797655965223,
   "repoUrl": "https://github.com/HasteHealth/HasteHealth",
   "entries": {
     "Coverage": [
@@ -4290,6 +4290,36 @@ window.BENCHMARK_DATA = {
             "value": 55.1,
             "unit": "%",
             "extra": "46505 of 84358 lines"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "ralph@haste.health",
+            "name": "RP",
+            "username": "confused-moniker"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "d9ab70e3111b3389ccdb3b0c8cb07f275bf9bfd3",
+          "message": "An R5 project records AuditEvents (#1738)",
+          "timestamp": "2026-12-18T22:36:21-06:00",
+          "tree_id": "a6dab7670ca58d369d538a41a1400e70cc2556a0",
+          "url": "https://github.com/HasteHealth/HasteHealth/commit/d9ab70e3111b3389ccdb3b0c8cb07f275bf9bfd3"
+        },
+        "date": 1797655964606,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "Unit test line coverage",
+            "value": 55.1,
+            "unit": "%",
+            "extra": "46508 of 84353 lines"
           }
         ]
       }
