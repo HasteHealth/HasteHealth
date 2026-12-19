@@ -249,6 +249,38 @@ fn an_extension_outside_a_resource_holds_shared_values_only() {
     }
 }
 
+const CONTRIBUTOR: &str =
+    r#"{"url":"http://example.org/by","valueContributor":{"type":"author","name":"A. Author"}}"#;
+
+/// R4 and R5 define `Contributor` alike, and only R4 lists it among the types
+/// an extension can hold: it is R4's value, so an R5 resource refuses it.
+#[test]
+fn a_shared_type_one_release_cannot_hold_is_a_value_of_the_others_only() {
+    let json = patient_with(CONTRIBUTOR);
+
+    let patient: r4::resources::Patient = serde_json::from_str(&json).unwrap();
+    assert!(matches!(
+        patient.extension.as_ref().unwrap()[0].value,
+        Some(ExtensionValueTypeChoice::R4(
+            r4::types::ExtensionValue::Contributor(_)
+        ))
+    ));
+    assert_eq!(serde_json::to_string(&patient).unwrap(), json);
+
+    #[cfg(feature = "r5")]
+    {
+        let error =
+            serde_json::from_str::<haste_fhir_model::r5::generated::resources::Patient>(&json)
+                .unwrap_err();
+        assert!(
+            error
+                .to_string()
+                .contains("'valueContributor' is not a value of the FHIR release being read"),
+            "{error}"
+        );
+    }
+}
+
 /// A resource inside another is read as its own release, and leaves the
 /// release of its container in place for what follows it.
 #[test]

@@ -45047,7 +45047,9 @@ impl From<ParametersParameterValueTypeChoice>
             }
             ParametersParameterValueTypeChoice::Timing(value) => Self::Timing(value),
             ParametersParameterValueTypeChoice::ContactDetail(value) => Self::ContactDetail(value),
-            ParametersParameterValueTypeChoice::Contributor(value) => Self::Contributor(value),
+            ParametersParameterValueTypeChoice::Contributor(value) => {
+                Self::R4(ExtensionValue::Contributor(value))
+            }
             ParametersParameterValueTypeChoice::DataRequirement(value) => {
                 Self::R4(ExtensionValue::DataRequirement(value))
             }
@@ -45191,9 +45193,6 @@ impl ParametersParameterValueTypeChoice {
             crate::shared::generated::types::ExtensionValueTypeChoice::ContactDetail(value) => {
                 Some(Self::ContactDetail(value))
             }
-            crate::shared::generated::types::ExtensionValueTypeChoice::Contributor(value) => {
-                Some(Self::Contributor(value))
-            }
             crate::shared::generated::types::ExtensionValueTypeChoice::UsageContext(value) => {
                 Some(Self::UsageContext(value))
             }
@@ -45205,6 +45204,7 @@ impl ParametersParameterValueTypeChoice {
                 ExtensionValue::Attachment(value) => Some(Self::Attachment(value)),
                 ExtensionValue::SampledData(value) => Some(Self::SampledData(value)),
                 ExtensionValue::Signature(value) => Some(Self::Signature(value)),
+                ExtensionValue::Contributor(value) => Some(Self::Contributor(value)),
                 ExtensionValue::DataRequirement(value) => Some(Self::DataRequirement(value)),
                 ExtensionValue::Expression(value) => Some(Self::Expression(value)),
                 ExtensionValue::ParameterDefinition(value) => {

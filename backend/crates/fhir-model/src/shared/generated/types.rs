@@ -1274,7 +1274,6 @@ pub enum ExtensionValueTypeChoice {
     Reference(Box<Reference>),
     Timing(Box<Timing>),
     ContactDetail(Box<ContactDetail>),
-    Contributor(Box<Contributor>),
     UsageContext(Box<UsageContext>),
     Meta(Box<Meta>),
     #[fhir_release(crate::shared::generated::FHIRRelease::R4)]
@@ -1310,7 +1309,7 @@ pub struct Extension {
     pub extension: Option<Vec<Extension>>,
     #[doc = "Source of the definition for the extension code - a logical name or a URL."]
     pub url: String,
-    # [type_choice_variants (complex = ["valueAddress" , "valueAge" , "valueCodeableConcept" , "valueCoding" , "valueContactPoint" , "valueCount" , "valueDistance" , "valueDuration" , "valueHumanName" , "valueIdentifier" , "valueMoney" , "valuePeriod" , "valueQuantity" , "valueRange" , "valueRatio" , "valueReference" , "valueTiming" , "valueContactDetail" , "valueContributor" , "valueUsageContext" , "valueMeta" , "valueAnnotation" , "valueAttachment" , "valueSampledData" , "valueSignature" , "valueDataRequirement" , "valueExpression" , "valueParameterDefinition" , "valueRelatedArtifact" , "valueTriggerDefinition" , "valueDosage" , "valueCodeableReference" , "valueRatioRange" , "valueAvailability" , "valueExtendedContactDetail"] , primitive = ["valueBase64Binary" , "valueBoolean" , "valueCanonical" , "valueCode" , "valueDate" , "valueDateTime" , "valueDecimal" , "valueId" , "valueInstant" , "valueInteger" , "valueMarkdown" , "valueOid" , "valuePositiveInt" , "valueString" , "valueTime" , "valueUnsignedInt" , "valueUri" , "valueUrl" , "valueUuid" , "valueInteger64"])]
+    # [type_choice_variants (complex = ["valueAddress" , "valueAge" , "valueCodeableConcept" , "valueCoding" , "valueContactPoint" , "valueCount" , "valueDistance" , "valueDuration" , "valueHumanName" , "valueIdentifier" , "valueMoney" , "valuePeriod" , "valueQuantity" , "valueRange" , "valueRatio" , "valueReference" , "valueTiming" , "valueContactDetail" , "valueUsageContext" , "valueMeta" , "valueAnnotation" , "valueAttachment" , "valueSampledData" , "valueSignature" , "valueContributor" , "valueDataRequirement" , "valueExpression" , "valueParameterDefinition" , "valueRelatedArtifact" , "valueTriggerDefinition" , "valueDosage" , "valueCodeableReference" , "valueRatioRange" , "valueAvailability" , "valueExtendedContactDetail"] , primitive = ["valueBase64Binary" , "valueBoolean" , "valueCanonical" , "valueCode" , "valueDate" , "valueDateTime" , "valueDecimal" , "valueId" , "valueInstant" , "valueInteger" , "valueMarkdown" , "valueOid" , "valuePositiveInt" , "valueString" , "valueTime" , "valueUnsignedInt" , "valueUri" , "valueUrl" , "valueUuid" , "valueInteger64"])]
     #[doc = "Value of extension - must be one of a constrained set of the data types (see"]
     #[doc = "[`Extensibility`](extensibility.html) for a list)."]
     pub value: Option<ExtensionValueTypeChoice>,
@@ -2475,23 +2474,6 @@ impl crate::ParameterValue for ContactDetail {
         crate::shared::generated::types::ExtensionValueTypeChoice::ContactDetail(Box::new(self))
     }
 }
-impl crate::ParameterValue for Contributor {
-    #[inline]
-    fn from_value(
-        value: crate::shared::generated::types::ExtensionValueTypeChoice,
-    ) -> Option<Self> {
-        match value {
-            crate::shared::generated::types::ExtensionValueTypeChoice::Contributor(value) => {
-                Some(*value)
-            }
-            _ => None,
-        }
-    }
-    #[inline]
-    fn into_value(self) -> crate::shared::generated::types::ExtensionValueTypeChoice {
-        crate::shared::generated::types::ExtensionValueTypeChoice::Contributor(Box::new(self))
-    }
-}
 impl crate::ParameterValue for UsageContext {
     #[inline]
     fn from_value(
@@ -2678,10 +2660,6 @@ impl ExtensionValueTypeChoice {
                 .downcast_mut::<ContactDetail>()
                 .map(|slot| slot.clone_from(value))
                 .is_some(),
-            ExtensionValueTypeChoice::Contributor(value) => slot
-                .downcast_mut::<Contributor>()
-                .map(|slot| slot.clone_from(value))
-                .is_some(),
             ExtensionValueTypeChoice::UsageContext(value) => slot
                 .downcast_mut::<UsageContext>()
                 .map(|slot| slot.clone_from(value))
@@ -2762,7 +2740,7 @@ pub struct ParametersParameter {
     #[primitive]
     #[doc = "The name of the parameter (reference to the operation definition)."]
     pub name: Box<FHIRString>,
-    # [type_choice_variants (complex = ["valueAddress" , "valueAge" , "valueCodeableConcept" , "valueCoding" , "valueContactPoint" , "valueCount" , "valueDistance" , "valueDuration" , "valueHumanName" , "valueIdentifier" , "valueMoney" , "valuePeriod" , "valueQuantity" , "valueRange" , "valueRatio" , "valueReference" , "valueTiming" , "valueContactDetail" , "valueContributor" , "valueUsageContext" , "valueMeta" , "valueAnnotation" , "valueAttachment" , "valueSampledData" , "valueSignature" , "valueDataRequirement" , "valueExpression" , "valueParameterDefinition" , "valueRelatedArtifact" , "valueTriggerDefinition" , "valueDosage" , "valueCodeableReference" , "valueRatioRange" , "valueAvailability" , "valueExtendedContactDetail"] , primitive = ["valueBase64Binary" , "valueBoolean" , "valueCanonical" , "valueCode" , "valueDate" , "valueDateTime" , "valueDecimal" , "valueId" , "valueInstant" , "valueInteger" , "valueMarkdown" , "valueOid" , "valuePositiveInt" , "valueString" , "valueTime" , "valueUnsignedInt" , "valueUri" , "valueUrl" , "valueUuid" , "valueInteger64"])]
+    # [type_choice_variants (complex = ["valueAddress" , "valueAge" , "valueCodeableConcept" , "valueCoding" , "valueContactPoint" , "valueCount" , "valueDistance" , "valueDuration" , "valueHumanName" , "valueIdentifier" , "valueMoney" , "valuePeriod" , "valueQuantity" , "valueRange" , "valueRatio" , "valueReference" , "valueTiming" , "valueContactDetail" , "valueUsageContext" , "valueMeta" , "valueAnnotation" , "valueAttachment" , "valueSampledData" , "valueSignature" , "valueContributor" , "valueDataRequirement" , "valueExpression" , "valueParameterDefinition" , "valueRelatedArtifact" , "valueTriggerDefinition" , "valueDosage" , "valueCodeableReference" , "valueRatioRange" , "valueAvailability" , "valueExtendedContactDetail"] , primitive = ["valueBase64Binary" , "valueBoolean" , "valueCanonical" , "valueCode" , "valueDate" , "valueDateTime" , "valueDecimal" , "valueId" , "valueInstant" , "valueInteger" , "valueMarkdown" , "valueOid" , "valuePositiveInt" , "valueString" , "valueTime" , "valueUnsignedInt" , "valueUri" , "valueUrl" , "valueUuid" , "valueInteger64"])]
     #[doc = "If the parameter is a data type."]
     pub value: Option<ExtensionValueTypeChoice>,
     #[doc = "If the parameter is a whole resource."]

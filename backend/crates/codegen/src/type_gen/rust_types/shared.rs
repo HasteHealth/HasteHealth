@@ -91,9 +91,10 @@ pub struct Candidate<'a> {
 /// The types an extension's value can be.
 #[derive(Debug, Clone, Default)]
 pub(super) struct ExtensionValues {
-    /// The shared types, in the order the releases list them.
+    /// The shared types every release lists, in the oldest release's order.
     shared: Vec<String>,
-    /// For each release, the types it defines its own way.
+    /// For each release, the rest of what it lists: the types it defines its
+    /// own way, and the shared types another release does not list.
     per_release: IndexMap<String, ReleaseValues>,
 }
 
@@ -867,8 +868,13 @@ struct Extension {
 }
 
 impl ExtensionValues {
-    /// The values of `Extension` in `releases`, split by whether the type is
-    /// shared. `None` when the oldest release defines no `Extension`.
+    /// The values of `Extension` in `releases`, split by whether every
+    /// release can hold the type as the same type. `None` when the oldest
+    /// release defines no `Extension`.
+    ///
+    /// A shared type one release does not list (R5 defines `Contributor` as
+    /// R4 does, and its extensions cannot hold one) is a value of the releases
+    /// that list it, so the others refuse it.
     ///
     /// `Extension` may differ between releases in the types of its value and
     /// nothing else: it is generated from the oldest release's definition.
@@ -888,41 +894,64 @@ impl ExtensionValues {
             return Ok(None);
         };
 
-        let mut values = Self::default();
+        // What each release lists.
+        let listed = releases
+            .iter()
+            .map(|release| {
+                let definition = release
+                    .data_types
+                    .get(EXTENSION)
+                    .ok_or_else(|| format!("release '{}' defines no `Extension`", release.name))?;
 
-        for release in releases {
-            let definition = release
-                .data_types
-                .get(EXTENSION)
-                .ok_or_else(|| format!("release '{}' defines no `Extension`", release.name))?;
-
-            if rest(definition) != rest(oldest) {
-                return Err(format!(
-                    "`Extension` differs in {} in more than its value",
-                    release.name
-                ));
-            }
-
-            let (shared, own): (Vec<&str>, Vec<&str>) = elements(definition)
-                .iter()
-                .filter(|element| element.path.as_deref() == Some(EXTENSION_VALUE))
-                .flat_map(|element| &element.type_)
-                .filter_map(|ty| ty.code.as_deref())
-                .partition(|fhir_type| is_shared(fhir_type));
-
-            for fhir_type in shared {
-                if !values.shared.iter().any(|listed| listed == fhir_type) {
-                    values.shared.push(fhir_type.to_string());
+                if rest(definition) != rest(oldest) {
+                    return Err(format!(
+                        "`Extension` differs in {} in more than its value",
+                        release.name
+                    ));
                 }
-            }
-            values.per_release.insert(
-                release.name.to_string(),
-                ReleaseValues {
-                    types: own.into_iter().map(str::to_string).collect(),
-                    generated: release.generated,
-                },
-            );
-        }
+
+                Ok(elements(definition)
+                    .iter()
+                    .filter(|element| element.path.as_deref() == Some(EXTENSION_VALUE))
+                    .flat_map(|element| &element.type_)
+                    .filter_map(|ty| ty.code.as_deref())
+                    .collect::<Vec<&str>>())
+            })
+            .collect::<Result<Vec<_>, String>>()?;
+
+        let in_every_release = |fhir_type: &str| {
+            is_shared(fhir_type) && listed.iter().all(|types| types.contains(&fhir_type))
+        };
+        let own = |types: &[&str]| {
+            types
+                .iter()
+                .copied()
+                .filter(|fhir_type| !in_every_release(fhir_type))
+                .map(str::to_string)
+                .collect()
+        };
+
+        let values = Self {
+            shared: listed[0]
+                .iter()
+                .copied()
+                .filter(|fhir_type| in_every_release(fhir_type))
+                .map(str::to_string)
+                .collect(),
+            per_release: releases
+                .iter()
+                .zip(&listed)
+                .map(|(release, types)| {
+                    (
+                        release.name.to_string(),
+                        ReleaseValues {
+                            types: own(types),
+                            generated: release.generated,
+                        },
+                    )
+                })
+                .collect(),
+        };
 
         Ok(Some(Extension {
             names: releases[0].generate(oldest)?.names,
@@ -1771,7 +1800,7 @@ mod tests {
             definitions
         };
         let (r4, r5) = (
-            Definitions::from_resources(definitions("text", &[], &["string", "Dosage"])),
+            Definitions::from_resources(definitions("text", &[], &["string", "Coding", "Dosage"])),
             Definitions::from_resources(definitions(
                 "note",
                 &[complex("RatioRange", &[("low", "string")])],
@@ -1812,6 +1841,40 @@ mod tests {
         assert_eq!(
             shared.extension_value_types().collect::<Vec<_>>(),
             ["string", "Coding", "Dosage", "RatioRange"]
+        );
+    }
+
+    /// R5 defines `Contributor` as R4 does and no longer lists it among the
+    /// types an extension can hold, so it is R4's value and not every
+    /// release's: an R5 extension holding one is refused.
+    #[test]
+    fn a_shared_type_one_release_does_not_list_is_a_value_of_the_others() {
+        let definitions = |values: &[&str]| {
+            Definitions::from_resources(vec![
+                string(),
+                complex("Coding", &[("display", "string")]),
+                complex("Contributor", &[("name", "string")]),
+                extension(values),
+            ])
+        };
+        let (r4, r5) = (
+            definitions(&["string", "Contributor", "Coding"]),
+            definitions(&["string", "Coding"]),
+        );
+
+        let shared =
+            Shared::compare(&[candidate("r4", &r4, true), candidate("r5", &r5, true)]).unwrap();
+
+        assert!(shared.types.contains_key("Contributor"));
+        assert_eq!(
+            shared.shared_extension_values().collect::<Vec<_>>(),
+            ["string", "Coding"]
+        );
+        assert_eq!(shared.release_extension_values("r4"), ["Contributor"]);
+        assert!(shared.release_extension_values("r5").is_empty());
+        assert_eq!(
+            shared.generated_extension_values().collect::<Vec<_>>(),
+            ["r4"]
         );
     }
 
