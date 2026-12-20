@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797723192579,
+  "lastUpdate": 1797725018039,
   "repoUrl": "https://github.com/HasteHealth/HasteHealth",
   "entries": {
     "Coverage": [
@@ -4500,6 +4500,36 @@ window.BENCHMARK_DATA = {
             "value": 55.2,
             "unit": "%",
             "extra": "46573 of 84440 lines"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "ralph@haste.health",
+            "name": "RP",
+            "username": "confused-moniker"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "c046a81a24c807938e2250b04acba267d12b6318",
+          "message": "Sonar ignores http identifiers in the generated operations (#1746)",
+          "timestamp": "2026-12-19T17:52:43-06:00",
+          "tree_id": "53c727eb8745903cc54163be88c332e54eaaecfe",
+          "url": "https://github.com/HasteHealth/HasteHealth/commit/c046a81a24c807938e2250b04acba267d12b6318"
+        },
+        "date": 1797725016804,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "Unit test line coverage",
+            "value": 55.2,
+            "unit": "%",
+            "extra": "46584 of 84440 lines"
           }
         ]
       }
