@@ -12,11 +12,9 @@
  * with no columns is valid and useless. Those keep the worked examples the
  * resource specific editors used to open with, in {@link TEMPLATES}.
  */
-import {
-  ElementDefinition,
-  Resource,
-  StructureDefinition,
-} from "@haste-health/fhir-types/r4/types";
+import { Resource } from "@haste-health/fhir-types/r4/types";
+
+import { ElementDefinition, StructureDefinition } from "./structures";
 
 /** The example code a new OperationDefinition opens with. */
 const OPERATION_CODE = `

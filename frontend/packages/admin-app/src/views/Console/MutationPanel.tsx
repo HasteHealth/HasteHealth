@@ -12,7 +12,7 @@ import {
   toOutcome,
 } from "@haste-health/components";
 import { Resource, id } from "@haste-health/fhir-types/r4/types";
-import { R4, ResourceType } from "@haste-health/fhir-types/versions";
+import { FHIR_VERSION, ResourceType } from "@haste-health/fhir-types/versions";
 
 import { getClient } from "../../db/client";
 import { getStructures } from "../../db/structures";
@@ -28,12 +28,14 @@ import { customViews, hasCustomViews } from "./registry";
 import { GeneratedForm } from "./GeneratedForm";
 import { useViewTabs } from "./useViewTabs";
 import { typeTemplate } from "./views";
+import { getFHIRVersion } from "../../db/fhirVersion";
 
 type Client = ReturnType<typeof import("../../db/client").createAdminAppClient>;
 
 /** Sends `command`, returning whatever the server sent back. */
 async function execute(
   client: Client,
+  fhirVersion: FHIR_VERSION,
   command: Command,
   body: string,
 ): Promise<unknown> {
@@ -47,7 +49,7 @@ async function execute(
       if (target.level !== "type") {
         throw new Error("Creating is only supported at the type level.");
       }
-      return await client.create({}, R4, {
+      return await client.create({}, fhirVersion, {
         ...(parsed as Resource),
         resourceType: target.resourceType,
       } as Resource);
@@ -57,8 +59,8 @@ async function execute(
       if (target.level === "instance") {
         return await client.update(
           {},
-          R4,
-          target.resourceType as ResourceType<R4>,
+          fhirVersion,
+          target.resourceType as ResourceType<FHIR_VERSION>,
           target.id as id,
           parsed as never,
         );
@@ -66,8 +68,8 @@ async function execute(
       if (target.level === "type") {
         return await client.conditionalUpdate(
           {},
-          R4,
-          target.resourceType as ResourceType<R4>,
+          fhirVersion,
+          target.resourceType as ResourceType<FHIR_VERSION>,
           target.search ?? "",
           parsed as never,
         );
@@ -80,8 +82,8 @@ async function execute(
       }
       return await client.patch(
         {},
-        R4,
-        target.resourceType as ResourceType<R4>,
+        fhirVersion,
+        target.resourceType as ResourceType<FHIR_VERSION>,
         target.id as id,
         JSON.parse(body),
       );
@@ -91,19 +93,19 @@ async function execute(
         case "instance":
           return await client.delete_instance(
             {},
-            R4,
-            target.resourceType as ResourceType<R4>,
+            fhirVersion,
+            target.resourceType as ResourceType<FHIR_VERSION>,
             target.id as id,
           );
         case "type":
           return await client.delete_type(
             {},
-            R4,
-            target.resourceType as ResourceType<R4>,
+            fhirVersion,
+            target.resourceType as ResourceType<FHIR_VERSION>,
             target.search,
           );
         case "system":
-          return await client.delete_system({}, R4, target.search);
+          return await client.delete_system({}, fhirVersion, target.search);
       }
     // eslint-disable-next-line no-fallthrough
     default:
@@ -150,6 +152,7 @@ export function MutationPanel({
   onCancel,
 }: Readonly<MutationPanelProps>) {
   const client = useAtomValue(getClient);
+  const fhirVersion = useAtomValue(getFHIRVersion);
   const navigate = useNavigate();
   const structures = useAtomValue(getStructures);
   const needsBody = VERBS_WITH_BODY.includes(command.verb);
@@ -186,8 +189,8 @@ export function MutationPanel({
         ? client
             .read(
               {},
-              R4,
-              resourceType as ResourceType<R4>,
+              fhirVersion,
+              resourceType as ResourceType<FHIR_VERSION>,
               command.target.id as id,
             )
             .catch(() => undefined)
@@ -303,7 +306,7 @@ export function MutationPanel({
   const run = () => {
     setRunning(true);
     setOutcome(undefined);
-    execute(client, command, body)
+    execute(client, fhirVersion, command, body)
       .then((result) => {
         setConfirming(false);
         const saved = result as Resource | undefined;

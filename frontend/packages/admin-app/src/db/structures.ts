@@ -9,14 +9,18 @@
  */
 import { atom } from "jotai";
 
-import {
-  ElementDefinition,
-  StructureDefinition,
-  id,
-} from "@haste-health/fhir-types/r4/types";
-import { R4 } from "@haste-health/fhir-types/versions";
+import { id } from "@haste-health/fhir-types/r4/types";
+import { FHIR_VERSION } from "@haste-health/fhir-types/versions";
 
 import { createAdminAppClient } from "./client";
+import { ProjectResource } from "./fhirVersion";
+
+/** A StructureDefinition of the project's FHIR version. */
+export type StructureDefinition = ProjectResource<"StructureDefinition">;
+/** One of its elements. */
+export type ElementDefinition = NonNullable<
+  StructureDefinition["snapshot"]
+>["element"][number];
 
 type Client = ReturnType<typeof createAdminAppClient>;
 
@@ -53,13 +57,16 @@ function toElementInfo(element: ElementDefinition): ElementInfo {
  */
 export class StructureCache {
   private readonly client: Client;
+  /** The version the definitions are read as: the project's. */
+  private readonly fhirVersion: FHIR_VERSION;
   private readonly pending = new Map<
     string,
     Promise<StructureDefinition | undefined>
   >();
 
-  constructor(client: Client) {
+  constructor(client: Client, fhirVersion: FHIR_VERSION) {
     this.client = client;
+    this.fhirVersion = fhirVersion;
   }
 
   /** The StructureDefinition for `resourceType`, or `undefined`. */
@@ -67,7 +74,7 @@ export class StructureCache {
     let promise = this.pending.get(resourceType);
     if (!promise) {
       promise = this.client
-        .read({}, R4, "StructureDefinition", resourceType as id)
+        .read({}, this.fhirVersion, "StructureDefinition", resourceType as id)
         // A type with no StructureDefinition is not an error worth surfacing;
         // the inspector simply has nothing extra to say about it.
         .catch(() => undefined);

@@ -7,10 +7,10 @@ import React, { useEffect, useState } from "react";
 
 import { AccessPolicyV3Editor, PolicyCheck } from "@haste-health/components";
 import { AccessPolicyV3, Resource } from "@haste-health/fhir-types/r4/types";
-import { R4 } from "@haste-health/fhir-types/versions";
 
 import { getClient } from "../../../db/client";
 import { registerResourceViews } from "../registry";
+import { getFHIRVersion } from "../../../db/fhirVersion";
 
 /** Where a policy's checks are kept in this browser, by project and policy. */
 const STORAGE_PREFIX = "hh:access-policy-v3-checks";
@@ -97,6 +97,7 @@ function PolicyView({
   onChange: (resource: Resource) => void;
 }>) {
   const client = useAtomValue(getClient);
+  const fhirVersion = useAtomValue(getFHIRVersion);
   const [checks, setChecks] = useStoredChecks(policy.id);
 
   return (
@@ -105,7 +106,7 @@ function PolicyView({
         policy={policy}
         onChange={(next) => onChange(next as Resource)}
         client={client}
-        fhirVersion={R4}
+        fhirVersion={fhirVersion}
         readOnly={readOnly}
         checks={checks}
         onChecksChange={setChecks}
