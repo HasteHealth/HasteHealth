@@ -1,4 +1,4 @@
-use haste_fhir_model::FHIRRelease;
+use haste_fhir_model::{FHIRRelease, Json};
 use std::{collections::HashMap, io::Read};
 
 use clap::{Arg, Command};
@@ -179,7 +179,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     match output {
         Output::FHIR(resource) => {
-            println!("{}", serde_json::to_string_pretty(&resource)?);
+            println!(
+                "{}",
+                serde_json::to_string_pretty(&resource.to_json_value()?)?
+            );
         }
         Output::JSON(json) => {
             println!("{}", serde_json::to_string_pretty(&json)?);
