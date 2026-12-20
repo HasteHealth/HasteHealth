@@ -132,8 +132,7 @@ fn record_id(name: &str) -> String {
 /// from R5 on. Read as a value of the release, since only reading one knows
 /// the codes a release added.
 fn fhir_version(release: FHIRRelease, version: &str) -> Option<BoundCode<FHIRVersion>> {
-    let _release = release.enter();
-    serde_json::from_value(version.into()).ok()
+    release.parse_value_as(version.into()).ok()
 }
 
 fn fhir_string(value: impl Into<String>) -> Box<FHIRString> {

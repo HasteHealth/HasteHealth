@@ -10,7 +10,14 @@
 //! itself. [`Json`]'s functions are not generic. A crate that calls them
 //! compiles none of that: it is compiled once, where
 //! [`implement_json`](crate::implement_json) is written for the type.
+//!
+//! A type that holds no resource implements [`Json`] too when it is read
+//! through a release
+//! ([`FHIRRelease::parse_value_as`](crate::FHIRRelease::parse_value_as)): a
+//! code whose value set grows with the release, or a crate's own record that
+//! holds one of these types.
 
+use crate::terminology::{BoundCode, FHIRVersion};
 use crate::{Bundle, Parameters, Resource, types::Extension};
 use serde_json::{Error, Value};
 
@@ -117,3 +124,6 @@ macro_rules! implement_json {
 }
 
 implement_json!(Resource, Bundle, Parameters, Extension);
+// Holds no resource: read through a release, which decides the versions
+// that are codes.
+implement_json!(BoundCode<FHIRVersion>);

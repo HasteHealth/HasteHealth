@@ -17,7 +17,7 @@ use haste_fhir_client::{
         Operation,
     },
 };
-use haste_fhir_model::{AnyResourceType, Parameters, terminology::IssueType};
+use haste_fhir_model::{AnyResourceType, Json, Parameters, terminology::IssueType};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_search::SearchEngine;
 use haste_fhir_terminology::FHIRTerminology;
@@ -54,6 +54,9 @@ pub struct StoredInvocation {
     #[serde(with = "parameters_as_json")]
     parameters: Parameters,
 }
+
+// Read through the release of the project its job runs in.
+haste_fhir_model::implement_json!(StoredInvocation);
 
 /// The parameters of a stored invocation, written and read by the model's own
 /// JSON code. Derived through, every resource type's reader and writer would
@@ -185,8 +188,9 @@ pub async fn submit<
         ));
     }
 
-    let parameters =
-        serde_json::to_value(StoredInvocation::from(request)).map_err(ServerError::from)?;
+    let parameters = StoredInvocation::from(request)
+        .to_json_value()
+        .map_err(ServerError::from)?;
 
     let job = repo
         .create_job(
@@ -255,16 +259,16 @@ impl<
             // kick-off, and nothing downstream reads it.
             let claims = job.claims.0.clone();
             // Its parameters are of the release of the project it runs in.
-            let stored = {
-                let _release = claims.fhir_version.release().enter();
-                serde_json::from_value::<StoredInvocation>(job.parameters.0.clone())
-            }
-            .map_err(|e| {
-                OperationOutcomeError::fatal(
-                    IssueType::exception(),
-                    format!("The job's stored invocation could not be read: {e}"),
-                )
-            })?;
+            let stored: StoredInvocation = claims
+                .fhir_version
+                .release()
+                .parse_value_as(job.parameters.0.clone())
+                .map_err(|e| {
+                    OperationOutcomeError::fatal(
+                        IssueType::exception(),
+                        format!("The job's stored invocation could not be read: {e}"),
+                    )
+                })?;
             let request = InvocationRequest::try_from(stored)?;
 
             let ctx = Arc::new(
@@ -304,5 +308,50 @@ impl<
                 )),
             }
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::StoredInvocation;
+    use haste_fhir_model::{FHIRRelease, Json};
+    use serde_json::{Value, json};
+
+    fn stored(resource: &Value) -> Value {
+        json!({
+            "level": "type",
+            "resource_type": "Patient",
+            "operation": "export",
+            "parameters": {
+                "resourceType": "Parameters",
+                "parameter": [
+                    { "name": "flag", "valueBoolean": true },
+                    { "name": "subject", "resource": resource },
+                ],
+            },
+        })
+    }
+
+    /// What a kick-off stores is what the worker reads, a resource among its
+    /// parameters included.
+    #[test]
+    fn a_stored_invocation_is_read_as_it_was_stored() {
+        let stored = stored(&json!({ "resourceType": "Patient", "id": "a", "active": true }));
+        for &release in FHIRRelease::ALL {
+            let read: StoredInvocation = release.parse_value_as(stored.clone()).unwrap();
+            assert_eq!(read.to_json_value().unwrap(), stored);
+        }
+    }
+
+    /// A resource among its parameters is one of the release it is read as.
+    #[test]
+    fn its_parameters_are_of_the_release_it_is_read_as() {
+        let stored = stored(
+            &json!({ "resourceType": "ActorDefinition", "status": "draft", "type": "person" }),
+        );
+        let read =
+            |release: FHIRRelease| release.parse_value_as::<StoredInvocation>(stored.clone());
+        assert!(read(FHIRRelease::R5).is_ok());
+        assert!(read(FHIRRelease::R4).is_err());
     }
 }

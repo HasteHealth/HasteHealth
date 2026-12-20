@@ -231,8 +231,10 @@ in an issue, a comment, a pull request or a file in the repository.
   compiled by every crate that calls it, and a resource can hold any other, so one such call makes its
   crate compile the readers or the writers of every resource type of every release again: about 4 GB
   of compiler memory and minutes of a release build for each crate, which ended the 0.133.0 release
-  builds. `implement_json!` writes `Json` for a type in the crate that defines it. The one exception is
-  a serializer no other crate uses (the converter's template values).
+  builds. `implement_json!` writes `Json` for a type in the crate that defines it: a type that holds a
+  resource, and any other value read through `parse_as` or `parse_value_as` (a `BoundCode<FHIRVersion>`,
+  the server's `StoredInvocation`). The one exception is a serializer no other crate uses (the
+  converter's template values).
 - Database migrations are sqlx migrations, and all of them live in backend/crates/migrations
   (`haste-migrations`, not published): the repository's under `sql/repository`, the PG search index's
   under `sql/search`, the Postgres document storage's under `sql/document-storage`. The crates that use
