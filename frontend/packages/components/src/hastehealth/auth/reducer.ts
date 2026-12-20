@@ -1,3 +1,4 @@
+import { FHIR_VERSION, fhirVersion } from "@haste-health/fhir-types/versions";
 import { parseJwt } from "@haste-health/jwt/token";
 import { CUSTOM_CLAIMS, ProjectId, TenantId } from "@haste-health/jwt/types";
 
@@ -50,6 +51,20 @@ type LOADING_ACTION = {
 
 type ACTION = SUCCESS_ACTION | ERROR_ACTION | LOADING_ACTION | REFRESH_ACTION;
 
+/** The FHIR version of the project an access token was issued for. */
+function projectFHIRVersion(
+  payload: AccessTokenResponse,
+): FHIR_VERSION | undefined {
+  try {
+    return fhirVersion(
+      parseJwt(payload.access_token)[CUSTOM_CLAIMS.FHIR_VERSION],
+    );
+  } catch {
+    // Not a token this build can read.
+    return undefined;
+  }
+}
+
 export function HasteHealthReducer(
   state: HasteHealthContextState,
   action: ACTION,
@@ -74,6 +89,7 @@ export function HasteHealthReducer(
       return {
         ...state,
         user,
+        fhirVersion: projectFHIRVersion(action.payload),
         payload: action.payload,
       };
     }
@@ -92,6 +108,7 @@ export function HasteHealthReducer(
         rootURL,
         tenant: action.tenant,
         project: action.project,
+        fhirVersion: projectFHIRVersion(action.payload),
         isAuthenticated: true,
         well_known_uri: action.well_known_uri,
         well_known: action.well_known,

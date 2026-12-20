@@ -3,10 +3,8 @@
  * engine already bundles: no request, and the same answers evaluation gets.
  */
 import type { FHIRPathElement, FHIRTypeProvider } from "@haste-health/lang-fp";
-import * as r4Sets from "@haste-health/fhir-types/r4/sets";
 import { uri } from "@haste-health/fhir-types/r4/types";
-import * as r5Sets from "@haste-health/fhir-types/r5/sets";
-import { FHIR_VERSION, R4, R5 } from "@haste-health/fhir-types/versions";
+import { FHIR_VERSION } from "@haste-health/fhir-types/versions";
 import {
   ElementNode,
   MetaNode,
@@ -14,6 +12,8 @@ import {
   getStartingMeta,
   resolveContentReference,
 } from "@haste-health/meta-value/meta";
+
+import { SETS } from "../sets";
 
 const SYSTEM_PREFIX = "http://hl7.org/fhirpath/";
 
@@ -107,14 +107,10 @@ function targetsOf(
   return targets.length > 0 ? targets : undefined;
 }
 
-function setsFor(fhirVersion: FHIR_VERSION) {
-  return fhirVersion === R5 ? r5Sets : r4Sets;
-}
-
 const ABSTRACT = new Set(["Resource", "DomainResource"]);
 
 function createProvider(fhirVersion: FHIR_VERSION): FHIRTypeProvider {
-  const sets = setsFor(fhirVersion);
+  const sets = SETS[fhirVersion];
   const resourceTypes = [...sets.resourceTypes]
     .filter((type) => !ABSTRACT.has(type))
     .sort((a, b) => a.localeCompare(b));
@@ -139,17 +135,14 @@ function createProvider(fhirVersion: FHIR_VERSION): FHIRTypeProvider {
 const providers = new Map<FHIR_VERSION, FHIRTypeProvider>();
 
 /**
- * The FHIR types of `fhirVersion` (R4 or R5) for FHIRPath completion and checks.
+ * The FHIR types of `fhirVersion` for FHIRPath completion and checks.
  * One instance per version, so what it has resolved is kept.
  */
-export function fhirTypeProvider(
-  fhirVersion: FHIR_VERSION = R4,
-): FHIRTypeProvider {
-  const version = fhirVersion === R5 ? R5 : R4;
-  let provider = providers.get(version);
+export function fhirTypeProvider(fhirVersion: FHIR_VERSION): FHIRTypeProvider {
+  let provider = providers.get(fhirVersion);
   if (!provider) {
-    provider = createProvider(version);
-    providers.set(version, provider);
+    provider = createProvider(fhirVersion);
+    providers.set(fhirVersion, provider);
   }
   return provider;
 }

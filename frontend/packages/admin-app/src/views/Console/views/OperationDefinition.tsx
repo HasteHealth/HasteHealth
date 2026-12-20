@@ -178,7 +178,12 @@ function LogsView({ operationId }: Readonly<{ operationId: string }>) {
           This operation has not run yet.
         </p>
       ) : (
-        <Table isLoading={loading} data={events ?? []} columns={columns} />
+        <Table
+          fhirVersion={R4}
+          isLoading={loading}
+          data={events ?? []}
+          columns={columns}
+        />
       )}
     </div>
   );

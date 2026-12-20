@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-webpack5";
 import React, { useState } from "react";
 
 import type { AccessPolicyV3 } from "@haste-health/fhir-types/r4/types";
+import { R4 } from "@haste-health/fhir-types/versions";
 import { fhirType } from "@haste-health/lang-fp";
 
 import { useAccessPolicyV3Scope } from "../access-policy-v3";
@@ -42,6 +43,7 @@ const meta = {
   component: FHIRPathEditorHarness,
   tags: ["autodocs"],
   parameters: { layout: "centered" },
+  args: { fhirVersion: R4 },
 } satisfies Meta<typeof FHIRPathEditorHarness>;
 
 export default meta;
@@ -97,7 +99,11 @@ const policy = {
 } as unknown as AccessPolicyV3;
 
 function PolicyTarget(props: Readonly<FHIRPathEditorProps>) {
-  const scope = useAccessPolicyV3Scope(policy, { kind: "target" });
+  const scope = useAccessPolicyV3Scope(
+    policy,
+    { kind: "target" },
+    props.fhirVersion,
+  );
   return <FHIRPathEditorHarness {...props} scope={scope} />;
 }
 

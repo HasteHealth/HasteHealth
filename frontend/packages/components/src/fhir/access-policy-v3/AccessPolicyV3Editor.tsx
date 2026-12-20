@@ -6,8 +6,8 @@ import type {
   AccessPolicyV3,
   Membership,
 } from "@haste-health/fhir-types/r4/types";
-import { FHIR_VERSION, R4 } from "@haste-health/fhir-types/versions";
-import { HasteHealthEvaluatePolicy } from "@haste-health/generated-ops/r4";
+import { FHIR_VERSION, releaseName } from "@haste-health/fhir-types/versions";
+import * as ops from "@haste-health/generated-ops";
 
 import { fhirTypeProvider } from "../fhirpath/types";
 import { AssignmentsPane } from "./AssignmentsPane";
@@ -29,7 +29,8 @@ export interface AccessPolicyV3EditorProps {
    * holds the members and assignments. Without one the policy can still be edited.
    */
   client?: HTTPClient;
-  fhirVersion?: FHIR_VERSION;
+  /** The FHIR version of the project the policy is for. */
+  fhirVersion: FHIR_VERSION;
   readOnly?: boolean;
   /**
    * The checks, when the host keeps them (to persist them, say). Left out, the
@@ -106,7 +107,7 @@ export function AccessPolicyV3Editor({
   policy,
   onChange,
   client,
-  fhirVersion = R4,
+  fhirVersion,
   readOnly = false,
   checks: givenChecks,
   onChecksChange,
@@ -126,7 +127,7 @@ export function AccessPolicyV3Editor({
     if (!client) return undefined;
     return ({ policy: draft, as, request }) =>
       client.invoke_type(
-        HasteHealthEvaluatePolicy.Op,
+        ops[releaseName(fhirVersion)].HasteHealthEvaluatePolicy.Op,
         {},
         fhirVersion,
         "AccessPolicyV3" as never,

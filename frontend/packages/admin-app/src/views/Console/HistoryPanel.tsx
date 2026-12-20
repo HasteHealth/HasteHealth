@@ -141,6 +141,7 @@ export function HistoryPanel({
         )
       )}
       <Table
+        fhirVersion={R4}
         isLoading={loading}
         data={entries}
         onRowClick={(row: unknown) => {

@@ -257,6 +257,7 @@ function OperationAuditEvents({ operationId }: { operationId: string }) {
         Recent execution events for this operation.
       </div>
       <Table
+        fhirVersion={R4}
         isLoading={loading}
         data={auditEvents || []}
         columns={[
