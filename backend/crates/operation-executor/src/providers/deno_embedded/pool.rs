@@ -10,7 +10,7 @@ use haste_fhir_client::FHIRClient;
 use haste_fhir_client::request::InvocationRequest;
 use haste_fhir_model::terminology::OperationParameterUse;
 use haste_fhir_model::{FHIRRelease, terminology::IssueType};
-use haste_fhir_model::{Parameters, views::OperationDefinitionView};
+use haste_fhir_model::{Json, Parameters, views::OperationDefinitionView};
 use haste_fhir_operation_error::OperationOutcomeError;
 use std::cell::Cell;
 use std::collections::VecDeque;
@@ -192,7 +192,7 @@ fn get_parameters(input: &InvocationRequest) -> &Parameters {
 
 fn request_to_json(input: &InvocationRequest) -> Result<serde_json::Value, OperationOutcomeError> {
     let parameter_json: serde_json::Value =
-        serde_json::to_value(get_parameters(input)).map_err(|_| {
+        get_parameters(input).to_json_value().map_err(|_| {
             OperationOutcomeError::error(
                 IssueType::invalid(),
                 "Failed to convert operation input parameters to JSON value".to_string(),

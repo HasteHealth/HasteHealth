@@ -15,9 +15,10 @@ use haste_fhir_serialization_json::{derive::FHIRSerdeSerialize, errors::Deserial
 use haste_reflect::{MetaValue, derive::Reflect};
 use serde::{
     Deserialize, Deserializer,
-    de::{DeserializeOwned, DeserializeSeed, Error},
+    de::{DeserializeSeed, Error},
 };
 
+use crate::Json;
 use crate::r4::generated::resources as r4;
 use crate::r5::generated::resources as r5;
 use crate::shared::generated::{FHIRRelease, resources::AnyResourceType};
@@ -306,12 +307,15 @@ impl FHIRRelease {
     /// [`Bundle`](crate::Bundle). Its resources, and the values an extension
     /// of it holds, are this release's.
     ///
+    /// `T` is read by its [`Json`], which is compiled where `T` is defined
+    /// and not again by the crate that calls this.
+    ///
     /// # Errors
     ///
     /// Returns an error if `json` is not a valid `T` of the release.
-    pub fn parse_as<T: DeserializeOwned>(self, json: &[u8]) -> Result<T, serde_json::Error> {
+    pub fn parse_as<T: Json>(self, json: &[u8]) -> Result<T, serde_json::Error> {
         let _release = self.enter();
-        serde_json::from_slice(json)
+        T::from_json(json)
     }
 
     /// [`FHIRRelease::parse_as`] of JSON already parsed into a value.
@@ -319,12 +323,9 @@ impl FHIRRelease {
     /// # Errors
     ///
     /// Returns an error if `value` is not a valid `T` of the release.
-    pub fn parse_value_as<T: DeserializeOwned>(
-        self,
-        value: serde_json::Value,
-    ) -> Result<T, serde_json::Error> {
+    pub fn parse_value_as<T: Json>(self, value: serde_json::Value) -> Result<T, serde_json::Error> {
         let _release = self.enter();
-        serde_json::from_value(value)
+        T::from_json_value(value)
     }
 }
 

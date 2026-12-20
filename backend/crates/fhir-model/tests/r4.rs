@@ -826,7 +826,7 @@ fn a_default_resource_is_of_its_type_and_does_not_read_back() {
     assert!(matches!(observation, Resource::Observation(_)));
     let json = serde_json::to_string(&observation).unwrap();
     assert_eq!(json, "{\"resourceType\":\"Observation\",\"code\":{}}");
-    let read = ResourceType::Observation.deserialize(&json);
+    let read = ResourceType::Observation.deserialize(json.as_bytes());
     assert!(
         read.unwrap_err()
             .to_string()
