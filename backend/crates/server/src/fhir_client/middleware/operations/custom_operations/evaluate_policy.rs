@@ -56,10 +56,9 @@ fn string(value: String) -> FHIRString {
 /// Whether the caller writes the project's access policies: an admin or owner, or
 /// anyone their own policies let create an `AccessPolicyV3`.
 ///
-/// Only an author may name another principal, give a draft or ask for an explanation.
-/// A draft's attributes are looked up as the system, and an author could learn as
-/// much by saving the draft and evaluating it; anyone else is evaluated as themselves
-/// against stored policies, so the operation is no oracle for other subjects.
+/// Only an author may evaluate a policy, stored or a draft. Its attributes, `%target`
+/// among them, are looked up as the system, so its decisions tell what they hold: an
+/// author could learn as much by saving the policy.
 async fn is_author<B: Backend>(
     context: &ServerOperationContext<B>,
 ) -> Result<bool, OperationOutcomeError> {
@@ -107,19 +106,16 @@ async fn membership<B: Backend>(
 }
 
 /// Who the policy is evaluated as, without attributes: the `User` or `Membership`
-/// `user` names when the caller is an `author` ([`is_author`]), or the caller. A
-/// membership carries the practitioner it links.
+/// `user` names, or the caller. A membership carries the practitioner it links.
 async fn principal<B: Backend>(
     context: &ServerOperationContext<B>,
     tenant: &TenantId,
     project: &ProjectId,
     user: Option<Reference>,
-    author: bool,
 ) -> Result<v3::Principal, OperationOutcomeError> {
     let named = user
         .and_then(|user| user.reference)
-        .and_then(|reference| reference.value)
-        .filter(|_| author);
+        .and_then(|reference| reference.value);
 
     let Some(reference) = named else {
         let claims = &context.ctx.user.claims;
@@ -599,16 +595,15 @@ async fn run<B: Backend>(
         .as_ref()
         .and_then(|explain| explain.value)
         .unwrap_or(false);
-    let author = is_author(&context).await?;
-    if (explained || input.policy.is_some()) && !author {
+    if !is_author(&context).await? {
         return Err(OperationOutcomeError::error(
             IssueType::forbidden(),
-            "Only who may write the project's access policies may evaluate a draft or ask for an explanation".to_string(),
+            "Only who may write the project's access policies may evaluate one".to_string(),
         ));
     }
 
     let requests = requests_of(&context, input.request).await?;
-    let principal = principal(&context, &tenant, &project, input.user, author).await?;
+    let principal = principal(&context, &tenant, &project, input.user).await?;
 
     let issues = match (&request, input.policy) {
         (InvocationRequest::Instance(_), Some(_)) => {
