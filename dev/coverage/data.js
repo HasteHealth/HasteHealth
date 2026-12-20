@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797725018039,
+  "lastUpdate": 1797726268868,
   "repoUrl": "https://github.com/HasteHealth/HasteHealth",
   "entries": {
     "Coverage": [
@@ -4530,6 +4530,36 @@ window.BENCHMARK_DATA = {
             "value": 55.2,
             "unit": "%",
             "extra": "46584 of 84440 lines"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "ralph@haste.health",
+            "name": "RP",
+            "username": "confused-moniker"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "5225f015ba4740cc0aa4e0d3afc3226def53560c",
+          "message": "The model's tests no longer compile the model a second time (#1747)",
+          "timestamp": "2026-12-19T18:11:41-06:00",
+          "tree_id": "ff10e020b2e944d1ae2aa4cfca387c39345e48e3",
+          "url": "https://github.com/HasteHealth/HasteHealth/commit/5225f015ba4740cc0aa4e0d3afc3226def53560c"
+        },
+        "date": 1797726267057,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "Unit test line coverage",
+            "value": 54.8,
+            "unit": "%",
+            "extra": "45831 of 83670 lines"
           }
         ]
       }
