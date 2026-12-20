@@ -451,6 +451,7 @@ fn prebuilt_code(types: &TokenStream) -> TokenStream {
     let imports = prebuilt_code_imports(types);
     let structure = prebuilt_code_struct();
     let implementation = prebuilt_code_impl();
+    let constant = prebuilt_code_const();
     let traits = prebuilt_code_traits();
     let serde = prebuilt_code_serde();
 
@@ -458,6 +459,7 @@ fn prebuilt_code(types: &TokenStream) -> TokenStream {
         #imports
         #structure
         #implementation
+        #constant
         #traits
         #serde
     }
@@ -490,6 +492,37 @@ fn prebuilt_code_struct() -> TokenStream {
             element: Option<Element>,
             value_cache: OnceLock<String>,
             _vs: PhantomData<VS>,
+        }
+    }
+}
+
+/// `BoundCode::every_release_has`: what `BoundCode::new` answers, asked where
+/// a constant is evaluated.
+fn prebuilt_code_const() -> TokenStream {
+    quote! {
+        impl<VS: ValueSetDef> BoundCode<VS> {
+            /// Whether every release has the code `s`: whether [`Self::new`]
+            /// reads it. `const`, so that source which names a code can
+            /// assert it where it is compiled.
+            #[must_use]
+            pub const fn every_release_has(s: &str) -> bool {
+                let s = s.as_bytes();
+                let mut code = VS::CODES.len() - VS::ADDED.len();
+                while code > 0 {
+                    code -= 1;
+                    let candidate = VS::CODES[code].as_bytes();
+                    let mut same = candidate.len() == s.len();
+                    let mut byte = 0;
+                    while same && byte < s.len() {
+                        same = candidate[byte] == s[byte];
+                        byte += 1;
+                    }
+                    if same {
+                        return true;
+                    }
+                }
+                false
+            }
         }
     }
 }

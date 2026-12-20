@@ -115,6 +115,28 @@ fn a_code_a_later_release_added_is_read_in_that_release_only() {
     assert_eq!(EventTiming::imd().added_in(), Some(FHIRRelease::R5));
 }
 
+/// Source that names a code asks whether every release has it as a constant:
+/// what `BoundCode::new` reads, and nothing else.
+#[test]
+fn whether_every_release_has_a_code_is_a_constant() {
+    use haste_fhir_model::terminology::IssueType;
+
+    const NOT_FOUND: bool = BoundCode::<IssueType>::every_release_has("not-found");
+    // R5 added it.
+    const SUCCESS: bool = BoundCode::<IssueType>::every_release_has("success");
+    assert!(NOT_FOUND);
+    assert!(!SUCCESS);
+
+    let not_codes = ["", "not-foun", "not-found ", "Not-Found", "no-such-code"];
+    for code in IssueType::CODES.iter().copied().chain(not_codes) {
+        assert_eq!(
+            BoundCode::<IssueType>::every_release_has(code),
+            BoundCode::<IssueType>::new(code).is_some(),
+            "{code}"
+        );
+    }
+}
+
 /// A value set only a resource binds is shared too. `IssueType` gains
 /// `success` and `limited-filter` in R5.
 #[test]
