@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797733354394,
+  "lastUpdate": 1797735058871,
   "repoUrl": "https://github.com/HasteHealth/HasteHealth",
   "entries": {
     "Coverage": [
@@ -4650,6 +4650,36 @@ window.BENCHMARK_DATA = {
             "value": 54.8,
             "unit": "%",
             "extra": "45832 of 83670 lines"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "ralph@haste.health",
+            "name": "RP",
+            "username": "confused-moniker"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "a043530c47b846933a1720f9b52cd96d9cda88a3",
+          "message": "R5 Doc generation updates (#1751)",
+          "timestamp": "2026-12-19T20:35:49-06:00",
+          "tree_id": "98c6c0eb6aca5444fb646515902b543a25ca79cd",
+          "url": "https://github.com/HasteHealth/HasteHealth/commit/a043530c47b846933a1720f9b52cd96d9cda88a3"
+        },
+        "date": 1797735057073,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "Unit test line coverage",
+            "value": 54.8,
+            "unit": "%",
+            "extra": "45817 of 83670 lines"
           }
         ]
       }
