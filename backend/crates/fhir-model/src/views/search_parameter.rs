@@ -1,6 +1,5 @@
 use crate::Resource;
 use crate::r4::generated::resources as r4;
-#[cfg(feature = "r5")]
 use crate::r5::generated::resources as r5;
 use crate::shared::generated::{
     terminology::{BoundCode, SearchParamType},
@@ -36,7 +35,6 @@ impl SearchParameterView {
     pub fn all_in(resource: Resource) -> Vec<SearchParameterView> {
         match resource {
             Resource::R4(r4::Resource::SearchParameter(parameter)) => vec![parameter.into()],
-            #[cfg(feature = "r5")]
             Resource::R5(r5::Resource::SearchParameter(parameter)) => vec![parameter.into()],
             Resource::R4(r4::Resource::Bundle(bundle)) => bundle
                 .entry
@@ -47,7 +45,6 @@ impl SearchParameterView {
                     _ => None,
                 })
                 .collect(),
-            #[cfg(feature = "r5")]
             Resource::R5(r5::Resource::Bundle(bundle)) => bundle
                 .entry
                 .unwrap_or_default()
@@ -57,9 +54,7 @@ impl SearchParameterView {
                     _ => None,
                 })
                 .collect(),
-            Resource::R4(_) => Vec::new(),
-            #[cfg(feature = "r5")]
-            Resource::R5(_) => Vec::new(),
+            Resource::R4(_) | Resource::R5(_) => Vec::new(),
         }
     }
 }
@@ -98,5 +93,4 @@ macro_rules! search_parameter_views {
 }
 
 search_parameter_views!(R4, r4);
-#[cfg(feature = "r5")]
 search_parameter_views!(R5, r5);

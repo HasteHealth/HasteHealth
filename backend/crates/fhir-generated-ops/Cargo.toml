@@ -6,10 +6,6 @@ description = "Generated FHIR operations for Haste Health."
 license = { workspace = true }
 homepage = { workspace = true }
 
-[features]
-# R5's operations, read as R5's model.
-r5 = ["haste-fhir-model/r5"]
-
 [dependencies]
 haste-fhir-model = { path = "../fhir-model", version = "0.*" }
 haste-fhir-operation-error = { path = "../fhir-operation-error", version = "0.*" }

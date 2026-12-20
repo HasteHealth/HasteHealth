@@ -7,16 +7,6 @@ version = { workspace = true }
 edition = { workspace = true }
 homepage = { workspace = true }
 
-[features]
-# R5's model, definitions and search tables. A project is served as R5 only
-# when the configuration's `[fhir] versions` lists r5.
-r5 = [
-    "haste-artifacts/r5",
-    "haste-fhir-generated-ops/r5",
-    "haste-fhir-model/r5",
-    "haste-fhir-search/r5",
-]
-
 [dependencies]
 haste-access-control = { path = "../access-control", version = "0.*" }
 haste-artifacts = { path = "../artifacts", version = "0.*" }

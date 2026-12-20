@@ -96,23 +96,6 @@ jobs:
           -p haste-x-fhir-query \
           -- -Dclippy::all -Dclippy::pedantic
 
-      # R5's model is a feature, off by default: check that every crate still
-      # builds with it, and lint the code it turns on.
-      - name: Check the workspace with R5's model
-        working-directory: ./backend
-        run: cargo check --workspace --all-targets --features haste-health/r5
-
-      - name: Run clippy with R5's model
-        working-directory: ./backend
-        run: |
-          cargo clippy --no-deps \
-          -p haste-fhir-model \
-          -p haste-artifacts \
-          -p haste-fhir-search \
-          -p haste-fhir-generated-ops \
-          --features haste-fhir-model/r5,haste-artifacts/r5,haste-fhir-search/r5,haste-fhir-generated-ops/r5 \
-          -- -Dclippy::all -Dclippy::pedantic
-
       - name: Run cargo doc
         working-directory: ./backend
         env:
@@ -165,63 +148,12 @@ jobs:
         run: cargo test --locked --verbose --workspace
         working-directory: ./backend
 
-  # The crates that hold R5's model, definitions, search parameters'
-  # cardinality and operations, built with them, and the search migrations,
-  # which must create R5's tables as well. A job of its own: with these features
-  # Cargo reuses none of unit-tests' build, and haste-migrations builds the
-  # server, so this is a second build of nearly the whole workspace.
-  unit-tests-r5:
-    services:
-      postgres:
-        # Google's mirror of Docker Hub, which rate-limits anonymous pulls from runners.
-        image: mirror.gcr.io/library/postgres:18.1
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd pg_isready
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
-        env:
-          POSTGRES_DB: haste_health
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: postgres
-
-    runs-on: ubuntu-latest
-
-    env:
-      # Admin-capable connection used by #[sqlx::test] to create/drop an
-      # ephemeral, migrated database per test (see haste-repository's
-      # tests/sequence_functions.rs).
-      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/haste_health
-      SQLX_OFFLINE: true
-
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - uses: dtolnay/rust-toolchain@7e38f4b43b4db5c8dd498af069a4f6196df1d067 # master
-        with:
-          toolchain: stable
-
-      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
-        with:
-          prefix-key: "v1-key"
-          workspaces: "./backend -> target"
-          save-if: ${{ github.ref == 'refs/heads/main' }}
-
-      - name: Restore the V8 library the cache leaves out
-        run: bash .github/scripts/rusty_v8_cache.sh backend/target/debug
-
-      - name: Unit tests with R5's model
-        run: cargo test --locked -p haste-fhir-model -p haste-artifacts -p haste-fhir-search -p haste-migrations -p haste-fhir-generated-ops --features haste-fhir-model/r5,haste-artifacts/r5,haste-fhir-search/r5,haste-fhir-generated-ops/r5
-        working-directory: ./backend
-
   # Line coverage of the unit tests, reported rather than enforced: a table per
   # crate in the run's summary, the lcov report as the coverage artifact, and on
   # main the total's history (coverage-history below). SonarQube isn't sent it
   # (see sonar-project.properties). A job of its own: cargo-llvm-cov leaves out
-  # doc tests on stable Rust, so unit-tests and unit-tests-r5 above stay the jobs
-  # that run every test. Coverage from the E2E suites is not collected.
+  # doc tests on stable Rust, so unit-tests above stays the job that runs every
+  # test. Coverage from the E2E suites is not collected.
   coverage:
     services:
       postgres:
@@ -283,7 +215,7 @@ jobs:
         run: |
           mkdir -p ../coverage
           cargo llvm-cov --locked --workspace --lcov --output-path ../coverage/rust.lcov \
-            --ignore-filename-regex '/(tests|benches)/|/build\.rs$|/fhir-generated-ops/src/(r4|shared)\.rs$|/fhir-model/src/(r4|shared)/generated/'
+            --ignore-filename-regex '/(tests|benches)/|/build\.rs$|/fhir-generated-ops/src/(r4|r5|shared)\.rs$|/fhir-model/src/(r4|r5|shared)/generated/'
           sed -i "s|^SF:$GITHUB_WORKSPACE/|SF:|" ../coverage/rust.lcov
 
       # `shell: bash` runs the step with pipefail (the default shell doesn't), so

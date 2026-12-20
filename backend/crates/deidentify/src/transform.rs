@@ -570,8 +570,9 @@ mod tests {
             Some("Withheld")
         );
         assert!(!replace(&mut HumanName::default()));
-        // A release with no model has none of its own types.
-        assert!(replacement(FHIRRelease::R5, "Attachment", "{}").is_err());
+        // Read as another release it is that release's type, not this one's.
+        let as_r5 = replacement(FHIRRelease::R5, "Attachment", r#"{"title":"Withheld"}"#).unwrap();
+        assert!(!as_r5(&mut Attachment::default()));
     }
 
     #[test]

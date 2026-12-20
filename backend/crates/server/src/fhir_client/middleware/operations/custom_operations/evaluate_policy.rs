@@ -663,7 +663,7 @@ async fn run<B: Backend>(
     };
 
     Ok(HasteHealthEvaluatePolicy::Output {
-        return_: context.outcome(issues)?,
+        return_: context.outcome(issues),
     })
 }
 

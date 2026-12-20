@@ -3,7 +3,6 @@
 
 use crate::Resource;
 use crate::r4::generated::resources as r4;
-#[cfg(feature = "r5")]
 use crate::r5::generated::resources as r5;
 use crate::views::Items;
 
@@ -28,11 +27,8 @@ impl Resource {
     pub fn as_implementation_guide(&self) -> Option<&dyn ImplementationGuideView> {
         match self {
             Resource::R4(r4::Resource::ImplementationGuide(guide)) => Some(guide),
-            #[cfg(feature = "r5")]
             Resource::R5(r5::Resource::ImplementationGuide(guide)) => Some(guide),
-            Resource::R4(_) => None,
-            #[cfg(feature = "r5")]
-            Resource::R5(_) => None,
+            Resource::R4(_) | Resource::R5(_) => None,
         }
     }
 }
@@ -71,5 +67,4 @@ macro_rules! implementation_guide_views {
 }
 
 implementation_guide_views!(R4, r4);
-#[cfg(feature = "r5")]
 implementation_guide_views!(R5, r5);

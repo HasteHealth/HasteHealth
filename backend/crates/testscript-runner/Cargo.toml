@@ -7,10 +7,6 @@ license.workspace = true
 homepage.workspace = true
 edition.workspace = true
 
-[features]
-# Reads and writes R5's TestScript and TestReport too.
-r5 = ["haste-fhir-model/r5"]
-
 [dependencies]
 haste-fhir-client = { path = "../fhir-client", version = "0.*", features = [
     "http",

@@ -87,7 +87,7 @@ pub fn delete_refresh_token_op<B: Backend>() -> OperationExecutor<
                             })),
 
                             ..Default::default()
-                        }])?,
+                        }]),
                     })
                 })
             },

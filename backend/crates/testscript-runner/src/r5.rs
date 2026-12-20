@@ -81,7 +81,7 @@ mod tests {
         };
 
         assert_eq!(
-            serde_json::to_value(report.into_resource().unwrap()).unwrap(),
+            serde_json::to_value(report.into_resource()).unwrap(),
             json!({
                 "resourceType": "TestReport",
                 "id": "t",
@@ -109,7 +109,7 @@ mod tests {
             teardown: None,
         };
 
-        let resource = serde_json::to_value(report.into_resource().unwrap()).unwrap();
+        let resource = serde_json::to_value(report.into_resource()).unwrap();
         assert_eq!(resource["testScript"], json!("TestScript/t"));
     }
 }

@@ -20,7 +20,6 @@
 use haste_fhir_model::FHIRRelease;
 
 mod r4;
-#[cfg(feature = "r5")]
 mod r5;
 
 /// Whether the parameter `url` of `release` produces at most one index value
@@ -29,16 +28,12 @@ mod r5;
 ///
 /// Unknown pairs answer `false`, which is the safe direction: a caller that
 /// treats an unclassified parameter as multi valued is slower, one that treats
-/// it as single loses data. A release built without its definitions has no
-/// parameters to ask about, so it answers `false` too.
+/// it as single loses data.
 #[must_use]
 pub fn is_single_valued(release: FHIRRelease, url: &str, resource_type: &str) -> bool {
     let table: &[(&str, &str)] = match release {
         FHIRRelease::R4 => &r4::SINGLE_VALUED,
-        #[cfg(feature = "r5")]
         FHIRRelease::R5 => &r5::SINGLE_VALUED,
-        #[cfg(not(feature = "r5"))]
-        FHIRRelease::R5 => &[],
     };
     let listed = |base: &str| {
         table
@@ -72,7 +67,6 @@ mod tests {
         ));
     }
 
-    #[cfg(feature = "r5")]
     #[test]
     fn r5_answers_from_r5s_definitions() {
         // R5's `Encounter.class` is `0..*` `CodeableConcept`.

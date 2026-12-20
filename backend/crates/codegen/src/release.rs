@@ -102,6 +102,12 @@ pub struct Release {
     /// `haste_fhir_model::r4`. It is the key of the release's table.
     #[serde(skip)]
     pub name: String,
+    /// The cargo feature the release's model is compiled with, for a release
+    /// that is not in every build, such as one still being written. All that
+    /// is generated outside the release's own files and names the release is
+    /// then behind `#[cfg(feature = "<feature>")]`. Without one the release
+    /// is in every build.
+    pub feature: Option<String>,
     pub types: Option<Types>,
     pub operations: Option<Operations>,
     pub search_param_cardinality: Option<SearchParamCardinality>,
@@ -408,13 +414,17 @@ impl Manifest {
                 let releases: Vec<_> = config
                     .releases
                     .iter()
-                    .map(|name| Candidate {
-                        name,
-                        definitions: &definitions[name.as_str()],
-                        generated: self.releases.iter().any(|release| {
-                            release.name == *name
-                                && release.types.as_ref().is_some_and(|t| t.output.is_some())
-                        }),
+                    .map(|name| {
+                        let release = self.releases.iter().find(|release| release.name == *name);
+
+                        Candidate {
+                            name,
+                            definitions: &definitions[name.as_str()],
+                            generated: release
+                                .and_then(|release| release.types.as_ref())
+                                .is_some_and(|types| types.output.is_some()),
+                            feature: release.and_then(|release| release.feature.as_deref()),
+                        }
                     })
                     .collect();
 
@@ -775,6 +785,26 @@ mod tests {
         assert_eq!(shared.releases, ["r4", "r5"]);
         assert_eq!(shared.output, PathBuf::from("/repo/backend/model/shared"));
         assert_eq!(manifest.releases[1].types.as_ref().unwrap().output, None);
+    }
+
+    #[test]
+    fn a_release_names_the_feature_its_model_is_compiled_with() {
+        let manifest = shared(
+            "[workspace.metadata.codegen.release.r5]\nfeature = \"r5\"\n\
+             [workspace.metadata.codegen.release.r5.types]\ninputs = []\noutput = \"model/r5\"",
+        )
+        .unwrap();
+        let feature = |name: &str| {
+            manifest
+                .releases
+                .iter()
+                .find(|release| release.name == name)
+                .and_then(|release| release.feature.as_deref())
+        };
+
+        assert_eq!(feature("r5"), Some("r5"));
+        // Without the key a release is in every build.
+        assert_eq!(feature("r4"), None);
     }
 
     #[test]

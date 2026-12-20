@@ -3,6 +3,6 @@
 # then writes a new migration creating whatever the search schema needs that
 # the database still lacks; nothing when it lacks nothing. Run after anything
 # that changes the search parameters or their cardinality (e.g.
-# `cargo codegen search-param-cardinality`), then rebuild. Built with every
-# release's model, so each release's tables are written.
-cargo run --features r5 generate search-migration -d ./crates/migrations/sql/search "$@"
+# `cargo codegen search-param-cardinality`), then rebuild. Each release's
+# tables are written.
+cargo run generate search-migration -d ./crates/migrations/sql/search "$@"

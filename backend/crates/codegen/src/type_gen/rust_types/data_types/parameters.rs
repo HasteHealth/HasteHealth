@@ -234,7 +234,8 @@ fn shared_open_values(shared: &Shared, element: &ElementDefinition, ctx: Context
         )
     });
     let release_arms = shared.generated_extension_values().map(|release| {
-        let ReleaseNames { variant, gate, .. } = shared.names(release);
+        let names = shared.names(release);
+        let (gate, variant) = (names.gate(), &names.variant);
         quote! { #gate ExtensionValueTypeChoice::#variant(value) => value.assign_to(slot), }
     });
 
@@ -351,51 +352,50 @@ fn any_release(sd: &StructureDefinition, shared: &Shared, ctx: Context) -> Token
 /// `FHIRRelease::parameters`: an arm for each release with a model.
 fn release_choice(shared: &Shared) -> TokenStream {
     let module = shared_module();
-    // An arm for each release with a model, each compiled only with its model.
+    // An arm for each release with a model.
     let releases = shared.modeled();
     let held: TokenStream = releases
         .iter()
-        .map(|ReleaseNames { variant: release, module: release_module, gate, .. }| quote! {
-            #gate crate::Resource::#release(
-                crate::#release_module::generated::resources::Resource::Parameters(parameters),
-            ) => Ok(Parameters::from(parameters)),
+        .map(|names| {
+            let gate = names.gate();
+            let ReleaseNames {
+                variant: release,
+                module: release_module,
+                ..
+            } = names;
+
+            quote! {
+                #gate crate::Resource::#release(
+                    crate::#release_module::generated::resources::Resource::Parameters(parameters),
+                ) => Ok(Parameters::from(parameters)),
+            }
         })
         .collect();
     // Every release's resource, named: a wildcard would match a release
     // `Resource` gains without the generator knowing it.
-    let other: TokenStream = releases
-        .iter()
-        .map(
-            |ReleaseNames {
-                 variant: release,
-                 gate,
-                 ..
-             }| {
-                quote! {
-                    #gate resource @ crate::Resource::#release(_) => Err(resource),
-                }
-            },
-        )
-        .collect();
+    let other = super::resource_arms(
+        &releases,
+        true,
+        |ReleaseNames { variant, .. }| quote! { crate::Resource::#variant(_) },
+        &quote! { Err(resource) },
+    );
     let to_release: TokenStream = releases
         .iter()
-        .map(|ReleaseNames { variant: release, module: release_module, gate, .. }| quote! {
-            #gate #module::FHIRRelease::#release => {
-                crate::#release_module::generated::resources::Parameters::of_any_release(parameters)
-                    .map(|parameters| crate::Resource::#release(
-                        crate::#release_module::generated::resources::Resource::Parameters(parameters),
-                    ))
+        .map(|names| {
+            let gate = names.gate();
+            let ReleaseNames { variant: release, module: release_module, .. } = names;
+
+            quote! {
+                #gate #module::FHIRRelease::#release => {
+                    crate::#release_module::generated::resources::Parameters::of_any_release(parameters)
+                        .map(|parameters| crate::Resource::#release(
+                            crate::#release_module::generated::resources::Resource::Parameters(parameters),
+                        ))
+                }
             }
         })
         .collect();
-    // The arms that stand in for a release while its model is not compiled.
-    let not_compiled: TokenStream = releases
-        .iter()
-        .filter_map(|release| {
-            let (variant, gate_off) = (&release.variant, release.gate_off.as_ref()?);
-            Some(quote! { #gate_off #module::FHIRRelease::#variant => None, })
-        })
-        .collect();
+    let not_compiled = super::not_compiled(&releases, &quote! { #module::FHIRRelease });
     let unmodeled = shared.unmodeled();
     let unmodeled =
         (!unmodeled.is_empty()).then(|| quote! { #(#module::FHIRRelease::#unmodeled)|* => None, });
@@ -544,11 +544,8 @@ fn value_conversions(
         .generated_extension_values()
         .filter(|generated| *generated != release_name)
         .map(|other| {
-            let ReleaseNames {
-                variant: other,
-                gate,
-                ..
-            } = shared.names(other);
+            let names = shared.names(other);
+            let (gate, other) = (names.gate(), &names.variant);
             quote! { #gate #any::ExtensionValueTypeChoice::#other(_) => None }
         });
     let from_open = shared_arms.chain(own_arm).chain(other_arms);
@@ -613,13 +610,10 @@ fn resource_of_any(names: &Names, value: &TokenStream, optional: bool) -> TokenS
             resource
         }}
     } else {
-        let others = others.iter().map(
-            |ReleaseNames {
-                 variant: other,
-                 gate,
-                 ..
-             }| quote! { #gate crate::Resource::#other(_) => return None, },
-        );
+        let others = others.iter().map(|names| {
+            let (gate, other) = (names.gate(), &names.variant);
+            quote! { #gate crate::Resource::#other(_) => return None, }
+        });
         quote! {
             match *resource {
                 crate::Resource::#release(resource) => resource,

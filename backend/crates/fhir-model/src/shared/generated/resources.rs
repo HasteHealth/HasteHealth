@@ -1405,14 +1405,11 @@ impl crate::VersionAgnosticResource for AccessPolicyV2 {
         match resource {
             crate::Resource::R4(crate::r4::generated::resources::Resource::AccessPolicyV2(
                 resource,
-            )) => Some(resource),
-            #[cfg(feature = "r5")]
-            crate::Resource::R5(crate::r5::generated::resources::Resource::AccessPolicyV2(
+            ))
+            | crate::Resource::R5(crate::r5::generated::resources::Resource::AccessPolicyV2(
                 resource,
             )) => Some(resource),
-            crate::Resource::R4(_) => None,
-            #[cfg(feature = "r5")]
-            crate::Resource::R5(_) => None,
+            crate::Resource::R4(_) | crate::Resource::R5(_) => None,
         }
     }
     #[inline]
@@ -1420,14 +1417,11 @@ impl crate::VersionAgnosticResource for AccessPolicyV2 {
         match resource {
             crate::Resource::R4(crate::r4::generated::resources::Resource::AccessPolicyV2(
                 resource,
-            )) => Some(resource),
-            #[cfg(feature = "r5")]
-            crate::Resource::R5(crate::r5::generated::resources::Resource::AccessPolicyV2(
+            ))
+            | crate::Resource::R5(crate::r5::generated::resources::Resource::AccessPolicyV2(
                 resource,
             )) => Some(resource),
-            crate::Resource::R4(_) => None,
-            #[cfg(feature = "r5")]
-            crate::Resource::R5(_) => None,
+            crate::Resource::R4(_) | crate::Resource::R5(_) => None,
         }
     }
     #[inline]
@@ -1436,12 +1430,9 @@ impl crate::VersionAgnosticResource for AccessPolicyV2 {
             FHIRRelease::R4 => Some(crate::Resource::R4(
                 crate::r4::generated::resources::Resource::AccessPolicyV2(self),
             )),
-            #[cfg(feature = "r5")]
             FHIRRelease::R5 => Some(crate::Resource::R5(
                 crate::r5::generated::resources::Resource::AccessPolicyV2(self),
             )),
-            #[cfg(not(feature = "r5"))]
-            FHIRRelease::R5 => None,
         }
     }
 }
@@ -1454,14 +1445,11 @@ impl TryFrom<crate::Resource> for AccessPolicyV2 {
         match resource {
             crate::Resource::R4(crate::r4::generated::resources::Resource::AccessPolicyV2(
                 resource,
-            )) => Ok(resource),
-            #[cfg(feature = "r5")]
-            crate::Resource::R5(crate::r5::generated::resources::Resource::AccessPolicyV2(
+            ))
+            | crate::Resource::R5(crate::r5::generated::resources::Resource::AccessPolicyV2(
                 resource,
             )) => Ok(resource),
-            resource @ crate::Resource::R4(_) => Err(resource),
-            #[cfg(feature = "r5")]
-            resource @ crate::Resource::R5(_) => Err(resource),
+            resource @ (crate::Resource::R4(_) | crate::Resource::R5(_)) => Err(resource),
         }
     }
 }
@@ -1471,14 +1459,11 @@ impl crate::VersionAgnosticResource for AccessPolicyV2Assignment {
         match resource {
             crate::Resource::R4(
                 crate::r4::generated::resources::Resource::AccessPolicyV2Assignment(resource),
-            ) => Some(resource),
-            #[cfg(feature = "r5")]
-            crate::Resource::R5(
+            )
+            | crate::Resource::R5(
                 crate::r5::generated::resources::Resource::AccessPolicyV2Assignment(resource),
             ) => Some(resource),
-            crate::Resource::R4(_) => None,
-            #[cfg(feature = "r5")]
-            crate::Resource::R5(_) => None,
+            crate::Resource::R4(_) | crate::Resource::R5(_) => None,
         }
     }
     #[inline]
@@ -1486,14 +1471,11 @@ impl crate::VersionAgnosticResource for AccessPolicyV2Assignment {
         match resource {
             crate::Resource::R4(
                 crate::r4::generated::resources::Resource::AccessPolicyV2Assignment(resource),
-            ) => Some(resource),
-            #[cfg(feature = "r5")]
-            crate::Resource::R5(
+            )
+            | crate::Resource::R5(
                 crate::r5::generated::resources::Resource::AccessPolicyV2Assignment(resource),
             ) => Some(resource),
-            crate::Resource::R4(_) => None,
-            #[cfg(feature = "r5")]
-            crate::Resource::R5(_) => None,
+            crate::Resource::R4(_) | crate::Resource::R5(_) => None,
         }
     }
     #[inline]
@@ -1502,12 +1484,9 @@ impl crate::VersionAgnosticResource for AccessPolicyV2Assignment {
             FHIRRelease::R4 => Some(crate::Resource::R4(
                 crate::r4::generated::resources::Resource::AccessPolicyV2Assignment(self),
             )),
-            #[cfg(feature = "r5")]
             FHIRRelease::R5 => Some(crate::Resource::R5(
                 crate::r5::generated::resources::Resource::AccessPolicyV2Assignment(self),
             )),
-            #[cfg(not(feature = "r5"))]
-            FHIRRelease::R5 => None,
         }
     }
 }
@@ -1520,14 +1499,11 @@ impl TryFrom<crate::Resource> for AccessPolicyV2Assignment {
         match resource {
             crate::Resource::R4(
                 crate::r4::generated::resources::Resource::AccessPolicyV2Assignment(resource),
-            ) => Ok(resource),
-            #[cfg(feature = "r5")]
-            crate::Resource::R5(
+            )
+            | crate::Resource::R5(
                 crate::r5::generated::resources::Resource::AccessPolicyV2Assignment(resource),
             ) => Ok(resource),
-            resource @ crate::Resource::R4(_) => Err(resource),
-            #[cfg(feature = "r5")]
-            resource @ crate::Resource::R5(_) => Err(resource),
+            resource @ (crate::Resource::R4(_) | crate::Resource::R5(_)) => Err(resource),
         }
     }
 }
@@ -1537,14 +1513,11 @@ impl crate::VersionAgnosticResource for AccessPolicyV3 {
         match resource {
             crate::Resource::R4(crate::r4::generated::resources::Resource::AccessPolicyV3(
                 resource,
-            )) => Some(resource),
-            #[cfg(feature = "r5")]
-            crate::Resource::R5(crate::r5::generated::resources::Resource::AccessPolicyV3(
+            ))
+            | crate::Resource::R5(crate::r5::generated::resources::Resource::AccessPolicyV3(
                 resource,
             )) => Some(resource),
-            crate::Resource::R4(_) => None,
-            #[cfg(feature = "r5")]
-            crate::Resource::R5(_) => None,
+            crate::Resource::R4(_) | crate::Resource::R5(_) => None,
         }
     }
     #[inline]
@@ -1552,14 +1525,11 @@ impl crate::VersionAgnosticResource for AccessPolicyV3 {
         match resource {
             crate::Resource::R4(crate::r4::generated::resources::Resource::AccessPolicyV3(
                 resource,
-            )) => Some(resource),
-            #[cfg(feature = "r5")]
-            crate::Resource::R5(crate::r5::generated::resources::Resource::AccessPolicyV3(
+            ))
+            | crate::Resource::R5(crate::r5::generated::resources::Resource::AccessPolicyV3(
                 resource,
             )) => Some(resource),
-            crate::Resource::R4(_) => None,
-            #[cfg(feature = "r5")]
-            crate::Resource::R5(_) => None,
+            crate::Resource::R4(_) | crate::Resource::R5(_) => None,
         }
     }
     #[inline]
@@ -1568,12 +1538,9 @@ impl crate::VersionAgnosticResource for AccessPolicyV3 {
             FHIRRelease::R4 => Some(crate::Resource::R4(
                 crate::r4::generated::resources::Resource::AccessPolicyV3(self),
             )),
-            #[cfg(feature = "r5")]
             FHIRRelease::R5 => Some(crate::Resource::R5(
                 crate::r5::generated::resources::Resource::AccessPolicyV3(self),
             )),
-            #[cfg(not(feature = "r5"))]
-            FHIRRelease::R5 => None,
         }
     }
 }
@@ -1586,14 +1553,11 @@ impl TryFrom<crate::Resource> for AccessPolicyV3 {
         match resource {
             crate::Resource::R4(crate::r4::generated::resources::Resource::AccessPolicyV3(
                 resource,
-            )) => Ok(resource),
-            #[cfg(feature = "r5")]
-            crate::Resource::R5(crate::r5::generated::resources::Resource::AccessPolicyV3(
+            ))
+            | crate::Resource::R5(crate::r5::generated::resources::Resource::AccessPolicyV3(
                 resource,
             )) => Ok(resource),
-            resource @ crate::Resource::R4(_) => Err(resource),
-            #[cfg(feature = "r5")]
-            resource @ crate::Resource::R5(_) => Err(resource),
+            resource @ (crate::Resource::R4(_) | crate::Resource::R5(_)) => Err(resource),
         }
     }
 }
@@ -1603,14 +1567,11 @@ impl crate::VersionAgnosticResource for AccessPolicyV3Assignment {
         match resource {
             crate::Resource::R4(
                 crate::r4::generated::resources::Resource::AccessPolicyV3Assignment(resource),
-            ) => Some(resource),
-            #[cfg(feature = "r5")]
-            crate::Resource::R5(
+            )
+            | crate::Resource::R5(
                 crate::r5::generated::resources::Resource::AccessPolicyV3Assignment(resource),
             ) => Some(resource),
-            crate::Resource::R4(_) => None,
-            #[cfg(feature = "r5")]
-            crate::Resource::R5(_) => None,
+            crate::Resource::R4(_) | crate::Resource::R5(_) => None,
         }
     }
     #[inline]
@@ -1618,14 +1579,11 @@ impl crate::VersionAgnosticResource for AccessPolicyV3Assignment {
         match resource {
             crate::Resource::R4(
                 crate::r4::generated::resources::Resource::AccessPolicyV3Assignment(resource),
-            ) => Some(resource),
-            #[cfg(feature = "r5")]
-            crate::Resource::R5(
+            )
+            | crate::Resource::R5(
                 crate::r5::generated::resources::Resource::AccessPolicyV3Assignment(resource),
             ) => Some(resource),
-            crate::Resource::R4(_) => None,
-            #[cfg(feature = "r5")]
-            crate::Resource::R5(_) => None,
+            crate::Resource::R4(_) | crate::Resource::R5(_) => None,
         }
     }
     #[inline]
@@ -1634,12 +1592,9 @@ impl crate::VersionAgnosticResource for AccessPolicyV3Assignment {
             FHIRRelease::R4 => Some(crate::Resource::R4(
                 crate::r4::generated::resources::Resource::AccessPolicyV3Assignment(self),
             )),
-            #[cfg(feature = "r5")]
             FHIRRelease::R5 => Some(crate::Resource::R5(
                 crate::r5::generated::resources::Resource::AccessPolicyV3Assignment(self),
             )),
-            #[cfg(not(feature = "r5"))]
-            FHIRRelease::R5 => None,
         }
     }
 }
@@ -1652,14 +1607,11 @@ impl TryFrom<crate::Resource> for AccessPolicyV3Assignment {
         match resource {
             crate::Resource::R4(
                 crate::r4::generated::resources::Resource::AccessPolicyV3Assignment(resource),
-            ) => Ok(resource),
-            #[cfg(feature = "r5")]
-            crate::Resource::R5(
+            )
+            | crate::Resource::R5(
                 crate::r5::generated::resources::Resource::AccessPolicyV3Assignment(resource),
             ) => Ok(resource),
-            resource @ crate::Resource::R4(_) => Err(resource),
-            #[cfg(feature = "r5")]
-            resource @ crate::Resource::R5(_) => Err(resource),
+            resource @ (crate::Resource::R4(_) | crate::Resource::R5(_)) => Err(resource),
         }
     }
 }
@@ -1669,14 +1621,11 @@ impl crate::VersionAgnosticResource for ClientApplication {
         match resource {
             crate::Resource::R4(crate::r4::generated::resources::Resource::ClientApplication(
                 resource,
-            )) => Some(resource),
-            #[cfg(feature = "r5")]
-            crate::Resource::R5(crate::r5::generated::resources::Resource::ClientApplication(
+            ))
+            | crate::Resource::R5(crate::r5::generated::resources::Resource::ClientApplication(
                 resource,
             )) => Some(resource),
-            crate::Resource::R4(_) => None,
-            #[cfg(feature = "r5")]
-            crate::Resource::R5(_) => None,
+            crate::Resource::R4(_) | crate::Resource::R5(_) => None,
         }
     }
     #[inline]
@@ -1684,14 +1633,11 @@ impl crate::VersionAgnosticResource for ClientApplication {
         match resource {
             crate::Resource::R4(crate::r4::generated::resources::Resource::ClientApplication(
                 resource,
-            )) => Some(resource),
-            #[cfg(feature = "r5")]
-            crate::Resource::R5(crate::r5::generated::resources::Resource::ClientApplication(
+            ))
+            | crate::Resource::R5(crate::r5::generated::resources::Resource::ClientApplication(
                 resource,
             )) => Some(resource),
-            crate::Resource::R4(_) => None,
-            #[cfg(feature = "r5")]
-            crate::Resource::R5(_) => None,
+            crate::Resource::R4(_) | crate::Resource::R5(_) => None,
         }
     }
     #[inline]
@@ -1700,12 +1646,9 @@ impl crate::VersionAgnosticResource for ClientApplication {
             FHIRRelease::R4 => Some(crate::Resource::R4(
                 crate::r4::generated::resources::Resource::ClientApplication(self),
             )),
-            #[cfg(feature = "r5")]
             FHIRRelease::R5 => Some(crate::Resource::R5(
                 crate::r5::generated::resources::Resource::ClientApplication(self),
             )),
-            #[cfg(not(feature = "r5"))]
-            FHIRRelease::R5 => None,
         }
     }
 }
@@ -1718,14 +1661,11 @@ impl TryFrom<crate::Resource> for ClientApplication {
         match resource {
             crate::Resource::R4(crate::r4::generated::resources::Resource::ClientApplication(
                 resource,
-            )) => Ok(resource),
-            #[cfg(feature = "r5")]
-            crate::Resource::R5(crate::r5::generated::resources::Resource::ClientApplication(
+            ))
+            | crate::Resource::R5(crate::r5::generated::resources::Resource::ClientApplication(
                 resource,
             )) => Ok(resource),
-            resource @ crate::Resource::R4(_) => Err(resource),
-            #[cfg(feature = "r5")]
-            resource @ crate::Resource::R5(_) => Err(resource),
+            resource @ (crate::Resource::R4(_) | crate::Resource::R5(_)) => Err(resource),
         }
     }
 }
@@ -1735,14 +1675,11 @@ impl crate::VersionAgnosticResource for DeidentificationPolicy {
         match resource {
             crate::Resource::R4(
                 crate::r4::generated::resources::Resource::DeidentificationPolicy(resource),
-            ) => Some(resource),
-            #[cfg(feature = "r5")]
-            crate::Resource::R5(
+            )
+            | crate::Resource::R5(
                 crate::r5::generated::resources::Resource::DeidentificationPolicy(resource),
             ) => Some(resource),
-            crate::Resource::R4(_) => None,
-            #[cfg(feature = "r5")]
-            crate::Resource::R5(_) => None,
+            crate::Resource::R4(_) | crate::Resource::R5(_) => None,
         }
     }
     #[inline]
@@ -1750,14 +1687,11 @@ impl crate::VersionAgnosticResource for DeidentificationPolicy {
         match resource {
             crate::Resource::R4(
                 crate::r4::generated::resources::Resource::DeidentificationPolicy(resource),
-            ) => Some(resource),
-            #[cfg(feature = "r5")]
-            crate::Resource::R5(
+            )
+            | crate::Resource::R5(
                 crate::r5::generated::resources::Resource::DeidentificationPolicy(resource),
             ) => Some(resource),
-            crate::Resource::R4(_) => None,
-            #[cfg(feature = "r5")]
-            crate::Resource::R5(_) => None,
+            crate::Resource::R4(_) | crate::Resource::R5(_) => None,
         }
     }
     #[inline]
@@ -1766,12 +1700,9 @@ impl crate::VersionAgnosticResource for DeidentificationPolicy {
             FHIRRelease::R4 => Some(crate::Resource::R4(
                 crate::r4::generated::resources::Resource::DeidentificationPolicy(self),
             )),
-            #[cfg(feature = "r5")]
             FHIRRelease::R5 => Some(crate::Resource::R5(
                 crate::r5::generated::resources::Resource::DeidentificationPolicy(self),
             )),
-            #[cfg(not(feature = "r5"))]
-            FHIRRelease::R5 => None,
         }
     }
 }
@@ -1784,14 +1715,11 @@ impl TryFrom<crate::Resource> for DeidentificationPolicy {
         match resource {
             crate::Resource::R4(
                 crate::r4::generated::resources::Resource::DeidentificationPolicy(resource),
-            ) => Ok(resource),
-            #[cfg(feature = "r5")]
-            crate::Resource::R5(
+            )
+            | crate::Resource::R5(
                 crate::r5::generated::resources::Resource::DeidentificationPolicy(resource),
             ) => Ok(resource),
-            resource @ crate::Resource::R4(_) => Err(resource),
-            #[cfg(feature = "r5")]
-            resource @ crate::Resource::R5(_) => Err(resource),
+            resource @ (crate::Resource::R4(_) | crate::Resource::R5(_)) => Err(resource),
         }
     }
 }
@@ -1799,31 +1727,21 @@ impl crate::VersionAgnosticResource for HL7V2 {
     #[inline]
     fn of(resource: &crate::Resource) -> Option<&Self> {
         match resource {
-            crate::Resource::R4(crate::r4::generated::resources::Resource::HL7V2(resource)) => {
+            crate::Resource::R4(crate::r4::generated::resources::Resource::HL7V2(resource))
+            | crate::Resource::R5(crate::r5::generated::resources::Resource::HL7V2(resource)) => {
                 Some(resource)
             }
-            #[cfg(feature = "r5")]
-            crate::Resource::R5(crate::r5::generated::resources::Resource::HL7V2(resource)) => {
-                Some(resource)
-            }
-            crate::Resource::R4(_) => None,
-            #[cfg(feature = "r5")]
-            crate::Resource::R5(_) => None,
+            crate::Resource::R4(_) | crate::Resource::R5(_) => None,
         }
     }
     #[inline]
     fn of_mut(resource: &mut crate::Resource) -> Option<&mut Self> {
         match resource {
-            crate::Resource::R4(crate::r4::generated::resources::Resource::HL7V2(resource)) => {
+            crate::Resource::R4(crate::r4::generated::resources::Resource::HL7V2(resource))
+            | crate::Resource::R5(crate::r5::generated::resources::Resource::HL7V2(resource)) => {
                 Some(resource)
             }
-            #[cfg(feature = "r5")]
-            crate::Resource::R5(crate::r5::generated::resources::Resource::HL7V2(resource)) => {
-                Some(resource)
-            }
-            crate::Resource::R4(_) => None,
-            #[cfg(feature = "r5")]
-            crate::Resource::R5(_) => None,
+            crate::Resource::R4(_) | crate::Resource::R5(_) => None,
         }
     }
     #[inline]
@@ -1832,12 +1750,9 @@ impl crate::VersionAgnosticResource for HL7V2 {
             FHIRRelease::R4 => Some(crate::Resource::R4(
                 crate::r4::generated::resources::Resource::HL7V2(self),
             )),
-            #[cfg(feature = "r5")]
             FHIRRelease::R5 => Some(crate::Resource::R5(
                 crate::r5::generated::resources::Resource::HL7V2(self),
             )),
-            #[cfg(not(feature = "r5"))]
-            FHIRRelease::R5 => None,
         }
     }
 }
@@ -1848,16 +1763,11 @@ impl TryFrom<crate::Resource> for HL7V2 {
     #[inline]
     fn try_from(resource: crate::Resource) -> Result<Self, crate::Resource> {
         match resource {
-            crate::Resource::R4(crate::r4::generated::resources::Resource::HL7V2(resource)) => {
+            crate::Resource::R4(crate::r4::generated::resources::Resource::HL7V2(resource))
+            | crate::Resource::R5(crate::r5::generated::resources::Resource::HL7V2(resource)) => {
                 Ok(resource)
             }
-            #[cfg(feature = "r5")]
-            crate::Resource::R5(crate::r5::generated::resources::Resource::HL7V2(resource)) => {
-                Ok(resource)
-            }
-            resource @ crate::Resource::R4(_) => Err(resource),
-            #[cfg(feature = "r5")]
-            resource @ crate::Resource::R5(_) => Err(resource),
+            resource @ (crate::Resource::R4(_) | crate::Resource::R5(_)) => Err(resource),
         }
     }
 }
@@ -1867,14 +1777,11 @@ impl crate::VersionAgnosticResource for IdentityProvider {
         match resource {
             crate::Resource::R4(crate::r4::generated::resources::Resource::IdentityProvider(
                 resource,
-            )) => Some(resource),
-            #[cfg(feature = "r5")]
-            crate::Resource::R5(crate::r5::generated::resources::Resource::IdentityProvider(
+            ))
+            | crate::Resource::R5(crate::r5::generated::resources::Resource::IdentityProvider(
                 resource,
             )) => Some(resource),
-            crate::Resource::R4(_) => None,
-            #[cfg(feature = "r5")]
-            crate::Resource::R5(_) => None,
+            crate::Resource::R4(_) | crate::Resource::R5(_) => None,
         }
     }
     #[inline]
@@ -1882,14 +1789,11 @@ impl crate::VersionAgnosticResource for IdentityProvider {
         match resource {
             crate::Resource::R4(crate::r4::generated::resources::Resource::IdentityProvider(
                 resource,
-            )) => Some(resource),
-            #[cfg(feature = "r5")]
-            crate::Resource::R5(crate::r5::generated::resources::Resource::IdentityProvider(
+            ))
+            | crate::Resource::R5(crate::r5::generated::resources::Resource::IdentityProvider(
                 resource,
             )) => Some(resource),
-            crate::Resource::R4(_) => None,
-            #[cfg(feature = "r5")]
-            crate::Resource::R5(_) => None,
+            crate::Resource::R4(_) | crate::Resource::R5(_) => None,
         }
     }
     #[inline]
@@ -1898,12 +1802,9 @@ impl crate::VersionAgnosticResource for IdentityProvider {
             FHIRRelease::R4 => Some(crate::Resource::R4(
                 crate::r4::generated::resources::Resource::IdentityProvider(self),
             )),
-            #[cfg(feature = "r5")]
             FHIRRelease::R5 => Some(crate::Resource::R5(
                 crate::r5::generated::resources::Resource::IdentityProvider(self),
             )),
-            #[cfg(not(feature = "r5"))]
-            FHIRRelease::R5 => None,
         }
     }
 }
@@ -1916,14 +1817,11 @@ impl TryFrom<crate::Resource> for IdentityProvider {
         match resource {
             crate::Resource::R4(crate::r4::generated::resources::Resource::IdentityProvider(
                 resource,
-            )) => Ok(resource),
-            #[cfg(feature = "r5")]
-            crate::Resource::R5(crate::r5::generated::resources::Resource::IdentityProvider(
+            ))
+            | crate::Resource::R5(crate::r5::generated::resources::Resource::IdentityProvider(
                 resource,
             )) => Ok(resource),
-            resource @ crate::Resource::R4(_) => Err(resource),
-            #[cfg(feature = "r5")]
-            resource @ crate::Resource::R5(_) => Err(resource),
+            resource @ (crate::Resource::R4(_) | crate::Resource::R5(_)) => Err(resource),
         }
     }
 }
@@ -1933,14 +1831,11 @@ impl crate::VersionAgnosticResource for Membership {
         match resource {
             crate::Resource::R4(crate::r4::generated::resources::Resource::Membership(
                 resource,
-            )) => Some(resource),
-            #[cfg(feature = "r5")]
-            crate::Resource::R5(crate::r5::generated::resources::Resource::Membership(
+            ))
+            | crate::Resource::R5(crate::r5::generated::resources::Resource::Membership(
                 resource,
             )) => Some(resource),
-            crate::Resource::R4(_) => None,
-            #[cfg(feature = "r5")]
-            crate::Resource::R5(_) => None,
+            crate::Resource::R4(_) | crate::Resource::R5(_) => None,
         }
     }
     #[inline]
@@ -1948,14 +1843,11 @@ impl crate::VersionAgnosticResource for Membership {
         match resource {
             crate::Resource::R4(crate::r4::generated::resources::Resource::Membership(
                 resource,
-            )) => Some(resource),
-            #[cfg(feature = "r5")]
-            crate::Resource::R5(crate::r5::generated::resources::Resource::Membership(
+            ))
+            | crate::Resource::R5(crate::r5::generated::resources::Resource::Membership(
                 resource,
             )) => Some(resource),
-            crate::Resource::R4(_) => None,
-            #[cfg(feature = "r5")]
-            crate::Resource::R5(_) => None,
+            crate::Resource::R4(_) | crate::Resource::R5(_) => None,
         }
     }
     #[inline]
@@ -1964,12 +1856,9 @@ impl crate::VersionAgnosticResource for Membership {
             FHIRRelease::R4 => Some(crate::Resource::R4(
                 crate::r4::generated::resources::Resource::Membership(self),
             )),
-            #[cfg(feature = "r5")]
             FHIRRelease::R5 => Some(crate::Resource::R5(
                 crate::r5::generated::resources::Resource::Membership(self),
             )),
-            #[cfg(not(feature = "r5"))]
-            FHIRRelease::R5 => None,
         }
     }
 }
@@ -1982,14 +1871,11 @@ impl TryFrom<crate::Resource> for Membership {
         match resource {
             crate::Resource::R4(crate::r4::generated::resources::Resource::Membership(
                 resource,
-            )) => Ok(resource),
-            #[cfg(feature = "r5")]
-            crate::Resource::R5(crate::r5::generated::resources::Resource::Membership(
+            ))
+            | crate::Resource::R5(crate::r5::generated::resources::Resource::Membership(
                 resource,
             )) => Ok(resource),
-            resource @ crate::Resource::R4(_) => Err(resource),
-            #[cfg(feature = "r5")]
-            resource @ crate::Resource::R5(_) => Err(resource),
+            resource @ (crate::Resource::R4(_) | crate::Resource::R5(_)) => Err(resource),
         }
     }
 }
@@ -1997,31 +1883,21 @@ impl crate::VersionAgnosticResource for Project {
     #[inline]
     fn of(resource: &crate::Resource) -> Option<&Self> {
         match resource {
-            crate::Resource::R4(crate::r4::generated::resources::Resource::Project(resource)) => {
+            crate::Resource::R4(crate::r4::generated::resources::Resource::Project(resource))
+            | crate::Resource::R5(crate::r5::generated::resources::Resource::Project(resource)) => {
                 Some(resource)
             }
-            #[cfg(feature = "r5")]
-            crate::Resource::R5(crate::r5::generated::resources::Resource::Project(resource)) => {
-                Some(resource)
-            }
-            crate::Resource::R4(_) => None,
-            #[cfg(feature = "r5")]
-            crate::Resource::R5(_) => None,
+            crate::Resource::R4(_) | crate::Resource::R5(_) => None,
         }
     }
     #[inline]
     fn of_mut(resource: &mut crate::Resource) -> Option<&mut Self> {
         match resource {
-            crate::Resource::R4(crate::r4::generated::resources::Resource::Project(resource)) => {
+            crate::Resource::R4(crate::r4::generated::resources::Resource::Project(resource))
+            | crate::Resource::R5(crate::r5::generated::resources::Resource::Project(resource)) => {
                 Some(resource)
             }
-            #[cfg(feature = "r5")]
-            crate::Resource::R5(crate::r5::generated::resources::Resource::Project(resource)) => {
-                Some(resource)
-            }
-            crate::Resource::R4(_) => None,
-            #[cfg(feature = "r5")]
-            crate::Resource::R5(_) => None,
+            crate::Resource::R4(_) | crate::Resource::R5(_) => None,
         }
     }
     #[inline]
@@ -2030,12 +1906,9 @@ impl crate::VersionAgnosticResource for Project {
             FHIRRelease::R4 => Some(crate::Resource::R4(
                 crate::r4::generated::resources::Resource::Project(self),
             )),
-            #[cfg(feature = "r5")]
             FHIRRelease::R5 => Some(crate::Resource::R5(
                 crate::r5::generated::resources::Resource::Project(self),
             )),
-            #[cfg(not(feature = "r5"))]
-            FHIRRelease::R5 => None,
         }
     }
 }
@@ -2046,16 +1919,11 @@ impl TryFrom<crate::Resource> for Project {
     #[inline]
     fn try_from(resource: crate::Resource) -> Result<Self, crate::Resource> {
         match resource {
-            crate::Resource::R4(crate::r4::generated::resources::Resource::Project(resource)) => {
+            crate::Resource::R4(crate::r4::generated::resources::Resource::Project(resource))
+            | crate::Resource::R5(crate::r5::generated::resources::Resource::Project(resource)) => {
                 Ok(resource)
             }
-            #[cfg(feature = "r5")]
-            crate::Resource::R5(crate::r5::generated::resources::Resource::Project(resource)) => {
-                Ok(resource)
-            }
-            resource @ crate::Resource::R4(_) => Err(resource),
-            #[cfg(feature = "r5")]
-            resource @ crate::Resource::R5(_) => Err(resource),
+            resource @ (crate::Resource::R4(_) | crate::Resource::R5(_)) => Err(resource),
         }
     }
 }
@@ -2063,31 +1931,21 @@ impl crate::VersionAgnosticResource for User {
     #[inline]
     fn of(resource: &crate::Resource) -> Option<&Self> {
         match resource {
-            crate::Resource::R4(crate::r4::generated::resources::Resource::User(resource)) => {
+            crate::Resource::R4(crate::r4::generated::resources::Resource::User(resource))
+            | crate::Resource::R5(crate::r5::generated::resources::Resource::User(resource)) => {
                 Some(resource)
             }
-            #[cfg(feature = "r5")]
-            crate::Resource::R5(crate::r5::generated::resources::Resource::User(resource)) => {
-                Some(resource)
-            }
-            crate::Resource::R4(_) => None,
-            #[cfg(feature = "r5")]
-            crate::Resource::R5(_) => None,
+            crate::Resource::R4(_) | crate::Resource::R5(_) => None,
         }
     }
     #[inline]
     fn of_mut(resource: &mut crate::Resource) -> Option<&mut Self> {
         match resource {
-            crate::Resource::R4(crate::r4::generated::resources::Resource::User(resource)) => {
+            crate::Resource::R4(crate::r4::generated::resources::Resource::User(resource))
+            | crate::Resource::R5(crate::r5::generated::resources::Resource::User(resource)) => {
                 Some(resource)
             }
-            #[cfg(feature = "r5")]
-            crate::Resource::R5(crate::r5::generated::resources::Resource::User(resource)) => {
-                Some(resource)
-            }
-            crate::Resource::R4(_) => None,
-            #[cfg(feature = "r5")]
-            crate::Resource::R5(_) => None,
+            crate::Resource::R4(_) | crate::Resource::R5(_) => None,
         }
     }
     #[inline]
@@ -2096,12 +1954,9 @@ impl crate::VersionAgnosticResource for User {
             FHIRRelease::R4 => Some(crate::Resource::R4(
                 crate::r4::generated::resources::Resource::User(self),
             )),
-            #[cfg(feature = "r5")]
             FHIRRelease::R5 => Some(crate::Resource::R5(
                 crate::r5::generated::resources::Resource::User(self),
             )),
-            #[cfg(not(feature = "r5"))]
-            FHIRRelease::R5 => None,
         }
     }
 }
@@ -2112,16 +1967,11 @@ impl TryFrom<crate::Resource> for User {
     #[inline]
     fn try_from(resource: crate::Resource) -> Result<Self, crate::Resource> {
         match resource {
-            crate::Resource::R4(crate::r4::generated::resources::Resource::User(resource)) => {
+            crate::Resource::R4(crate::r4::generated::resources::Resource::User(resource))
+            | crate::Resource::R5(crate::r5::generated::resources::Resource::User(resource)) => {
                 Ok(resource)
             }
-            #[cfg(feature = "r5")]
-            crate::Resource::R5(crate::r5::generated::resources::Resource::User(resource)) => {
-                Ok(resource)
-            }
-            resource @ crate::Resource::R4(_) => Err(resource),
-            #[cfg(feature = "r5")]
-            resource @ crate::Resource::R5(_) => Err(resource),
+            resource @ (crate::Resource::R4(_) | crate::Resource::R5(_)) => Err(resource),
         }
     }
 }
@@ -2129,31 +1979,21 @@ impl crate::VersionAgnosticResource for Binary {
     #[inline]
     fn of(resource: &crate::Resource) -> Option<&Self> {
         match resource {
-            crate::Resource::R4(crate::r4::generated::resources::Resource::Binary(resource)) => {
+            crate::Resource::R4(crate::r4::generated::resources::Resource::Binary(resource))
+            | crate::Resource::R5(crate::r5::generated::resources::Resource::Binary(resource)) => {
                 Some(resource)
             }
-            #[cfg(feature = "r5")]
-            crate::Resource::R5(crate::r5::generated::resources::Resource::Binary(resource)) => {
-                Some(resource)
-            }
-            crate::Resource::R4(_) => None,
-            #[cfg(feature = "r5")]
-            crate::Resource::R5(_) => None,
+            crate::Resource::R4(_) | crate::Resource::R5(_) => None,
         }
     }
     #[inline]
     fn of_mut(resource: &mut crate::Resource) -> Option<&mut Self> {
         match resource {
-            crate::Resource::R4(crate::r4::generated::resources::Resource::Binary(resource)) => {
+            crate::Resource::R4(crate::r4::generated::resources::Resource::Binary(resource))
+            | crate::Resource::R5(crate::r5::generated::resources::Resource::Binary(resource)) => {
                 Some(resource)
             }
-            #[cfg(feature = "r5")]
-            crate::Resource::R5(crate::r5::generated::resources::Resource::Binary(resource)) => {
-                Some(resource)
-            }
-            crate::Resource::R4(_) => None,
-            #[cfg(feature = "r5")]
-            crate::Resource::R5(_) => None,
+            crate::Resource::R4(_) | crate::Resource::R5(_) => None,
         }
     }
     #[inline]
@@ -2162,12 +2002,9 @@ impl crate::VersionAgnosticResource for Binary {
             FHIRRelease::R4 => Some(crate::Resource::R4(
                 crate::r4::generated::resources::Resource::Binary(self),
             )),
-            #[cfg(feature = "r5")]
             FHIRRelease::R5 => Some(crate::Resource::R5(
                 crate::r5::generated::resources::Resource::Binary(self),
             )),
-            #[cfg(not(feature = "r5"))]
-            FHIRRelease::R5 => None,
         }
     }
 }
@@ -2178,16 +2015,11 @@ impl TryFrom<crate::Resource> for Binary {
     #[inline]
     fn try_from(resource: crate::Resource) -> Result<Self, crate::Resource> {
         match resource {
-            crate::Resource::R4(crate::r4::generated::resources::Resource::Binary(resource)) => {
+            crate::Resource::R4(crate::r4::generated::resources::Resource::Binary(resource))
+            | crate::Resource::R5(crate::r5::generated::resources::Resource::Binary(resource)) => {
                 Ok(resource)
             }
-            #[cfg(feature = "r5")]
-            crate::Resource::R5(crate::r5::generated::resources::Resource::Binary(resource)) => {
-                Ok(resource)
-            }
-            resource @ crate::Resource::R4(_) => Err(resource),
-            #[cfg(feature = "r5")]
-            resource @ crate::Resource::R5(_) => Err(resource),
+            resource @ (crate::Resource::R4(_) | crate::Resource::R5(_)) => Err(resource),
         }
     }
 }

@@ -71,9 +71,6 @@ fn parameters_are_read_only_as_a_release() {
     let json = serde_json::to_vec(&parameters()).unwrap();
 
     assert!(serde_json::from_slice::<Parameters>(&json).is_err());
-    // A build without R5's model reads nothing as R5.
-    #[cfg(not(feature = "r5"))]
-    assert!(FHIRRelease::R5.parse_as::<Parameters>(&json).is_err());
 
     // A value of R4's own type, on its own, is refused too.
     let dose =

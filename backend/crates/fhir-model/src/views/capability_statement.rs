@@ -3,7 +3,6 @@
 
 use crate::Resource;
 use crate::r4::generated::resources as r4;
-#[cfg(feature = "r5")]
 use crate::r5::generated::resources as r5;
 use crate::shared::generated::resources::CapabilityStatementRestResourceSearchParam;
 
@@ -28,11 +27,8 @@ impl Resource {
     pub fn as_capability_statement(&self) -> Option<&dyn CapabilityStatementView> {
         match self {
             Resource::R4(r4::Resource::CapabilityStatement(statement)) => Some(statement),
-            #[cfg(feature = "r5")]
             Resource::R5(r5::Resource::CapabilityStatement(statement)) => Some(statement),
-            Resource::R4(_) => None,
-            #[cfg(feature = "r5")]
-            Resource::R5(_) => None,
+            Resource::R4(_) | Resource::R5(_) => None,
         }
     }
 }
@@ -60,5 +56,4 @@ macro_rules! capability_statement_views {
 }
 
 capability_statement_views!(R4, r4);
-#[cfg(feature = "r5")]
 capability_statement_views!(R5, r5);

@@ -136,6 +136,30 @@ impl<VS: ValueSetDef> BoundCode<VS> {
         Ok(())
     }
 }
+impl<VS: ValueSetDef> BoundCode<VS> {
+    #[doc = r" Whether every release has the code `s`: whether [`Self::new`]"]
+    #[doc = r" reads it. `const`, so that source which names a code can"]
+    #[doc = r" assert it where it is compiled."]
+    #[must_use]
+    pub const fn every_release_has(s: &str) -> bool {
+        let s = s.as_bytes();
+        let mut code = VS::CODES.len() - VS::ADDED.len();
+        while code > 0 {
+            code -= 1;
+            let candidate = VS::CODES[code].as_bytes();
+            let mut same = candidate.len() == s.len();
+            let mut byte = 0;
+            while same && byte < s.len() {
+                same = candidate[byte] == s[byte];
+                byte += 1;
+            }
+            if same {
+                return true;
+            }
+        }
+        false
+    }
+}
 impl<VS: ValueSetDef> Clone for BoundCode<VS> {
     fn clone(&self) -> Self {
         Self {

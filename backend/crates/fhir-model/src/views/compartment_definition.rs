@@ -3,7 +3,6 @@
 
 use crate::Resource;
 use crate::r4::generated::resources as r4;
-#[cfg(feature = "r5")]
 use crate::r5::generated::resources as r5;
 
 /// What is read of a `CompartmentDefinition`, of any release.
@@ -27,11 +26,8 @@ impl Resource {
     pub fn as_compartment_definition(&self) -> Option<&dyn CompartmentDefinitionView> {
         match self {
             Resource::R4(r4::Resource::CompartmentDefinition(definition)) => Some(definition),
-            #[cfg(feature = "r5")]
             Resource::R5(r5::Resource::CompartmentDefinition(definition)) => Some(definition),
-            Resource::R4(_) => None,
-            #[cfg(feature = "r5")]
-            Resource::R5(_) => None,
+            Resource::R4(_) | Resource::R5(_) => None,
         }
     }
 }
@@ -69,5 +65,4 @@ macro_rules! compartment_definition_views {
 }
 
 compartment_definition_views!(R4, r4);
-#[cfg(feature = "r5")]
 compartment_definition_views!(R5, r5);

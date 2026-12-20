@@ -649,7 +649,6 @@ mod tests {
     // R5's ConceptMap has `target-scope`, a reference (`target_scope_type`,
     // `_id`, `_uri`), and `target-scope-uri`, a uri (`target_scope_uri`): both
     // get columns, and which is numbered is the same in every process.
-    #[cfg(feature = "r5")]
     #[test]
     fn a_column_clash_is_settled_whatever_the_parameters_order() {
         let mut parameters = crate::memory::system_parameters(FHIRRelease::R5).all_parameters();

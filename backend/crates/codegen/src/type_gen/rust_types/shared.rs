@@ -67,14 +67,27 @@ pub(super) struct ReleaseNames {
     pub(super) variant: Ident,
     /// Its module of the model: `r5`.
     pub(super) module: Ident,
-    /// The attribute on code that names its model. Every release but the
-    /// oldest is a cargo feature of the model named for it, so its model is
-    /// compiled only when asked for: `#[cfg(feature = "r5")]`. Nothing for the
-    /// oldest, which is always compiled.
-    pub(super) gate: TokenStream,
-    /// The attribute on the arm that stands in for it while its model is not
-    /// compiled: `#[cfg(not(feature = "r5"))]`. `None` for the oldest.
-    pub(super) gate_off: Option<TokenStream>,
+    /// The cargo feature its model is compiled with, for a release that is
+    /// not in every build.
+    feature: Option<String>,
+}
+
+impl ReleaseNames {
+    /// The attribute on code that names the release's model:
+    /// `#[cfg(feature = "r6")]`. `None` for a release every build compiles.
+    pub(super) fn gate(&self) -> Option<TokenStream> {
+        self.feature
+            .as_ref()
+            .map(|feature| quote! { #[cfg(feature = #feature)] })
+    }
+
+    /// The attribute on the arm that stands in for the release in a build
+    /// without its feature: `#[cfg(not(feature = "r6"))]`.
+    pub(super) fn gate_off(&self) -> Option<TokenStream> {
+        self.feature
+            .as_ref()
+            .map(|feature| quote! { #[cfg(not(feature = #feature))] })
+    }
 }
 
 /// A release whose data types are compared with the others'.
@@ -86,6 +99,9 @@ pub struct Candidate<'a> {
     /// Whether a model is generated for the release. The shared `Extension`
     /// holds the release's own values only then: they are types of its model.
     pub generated: bool,
+    /// The cargo feature the release's model is compiled with, for a release
+    /// that is not in every build.
+    pub feature: Option<&'a str>,
 }
 
 /// The types an extension's value can be.
@@ -111,6 +127,8 @@ pub struct Shared {
     pub releases: Vec<String>,
     /// The releases with a model, oldest first.
     models: Vec<String>,
+    /// The cargo feature of each release whose model is not in every build.
+    features: BTreeMap<String, String>,
     /// The shared data types, in the oldest release's order: the id of each
     /// definition, to the names of the Rust types generated from it.
     pub(super) types: IndexMap<String, Vec<String>>,
@@ -209,6 +227,7 @@ impl<'a> Release<'a> {
             name,
             definitions,
             generated,
+            ..
         } = candidate;
         let structure_definitions = without_unheld_abstract_types(definitions.of_type()?);
         let resource_types = ResourceTypes::new(&structure_definitions);
@@ -292,6 +311,12 @@ impl Shared {
     /// generating a data type fails, or `Extension` differs between releases
     /// in more than its value.
     pub fn compare(releases: &[Candidate]) -> Result<Self, String> {
+        let features = releases
+            .iter()
+            .filter_map(|candidate| {
+                Some((candidate.name.to_string(), candidate.feature?.to_string()))
+            })
+            .collect();
         let releases = releases
             .iter()
             .map(|candidate| {
@@ -375,6 +400,7 @@ impl Shared {
                 .filter(|release| release.generated)
                 .map(|release| release.name.to_string())
                 .collect(),
+            features,
             types,
             value_sets,
             per_release,
@@ -546,20 +572,10 @@ impl Shared {
 
     /// How generated code names `release`.
     pub(super) fn names(&self, release: &str) -> ReleaseNames {
-        let oldest = self
-            .releases
-            .first()
-            .is_some_and(|oldest| oldest == release);
-
         ReleaseNames {
             variant: format_ident!("{}", release_variant(release)),
             module: format_ident!("{release}"),
-            gate: if oldest {
-                quote! {}
-            } else {
-                quote! { #[cfg(feature = #release)] }
-            },
-            gate_off: (!oldest).then(|| quote! { #[cfg(not(feature = #release))] }),
+            feature: self.features.get(release).cloned(),
         }
     }
 
@@ -1328,6 +1344,7 @@ mod tests {
             name,
             definitions,
             generated,
+            feature: None,
         }
     }
 
@@ -1684,6 +1701,61 @@ mod tests {
                     .to_string()
             )
         );
+    }
+
+    /// What names a release that is behind a cargo feature is compiled only
+    /// with it, and a build without it answers that it has no such resource.
+    /// The releases in every build share an arm.
+    #[test]
+    fn what_names_a_release_behind_a_feature_is_compiled_only_with_it() {
+        let definitions = || {
+            Definitions::from_resources(vec![string(), resource("Member", &[("user", "string")])])
+        };
+        let (oldest, newest) = (definitions(), definitions());
+        let generated = |feature| {
+            let shared = Shared::compare(&[
+                candidate("r4", &oldest, true),
+                Candidate {
+                    feature,
+                    ..candidate("r6", &newest, true)
+                },
+            ])
+            .expect("the releases compare");
+
+            data_types::version_agnostic_resources(&shared).to_string()
+        };
+        let has = |code: &str, expected: TokenStream| code.contains(&expected.to_string());
+
+        let gated = generated(Some("r6"));
+        assert!(has(
+            &gated,
+            quote! { #[cfg(feature = "r6")] crate::Resource::R6(_) => None, }
+        ));
+        assert!(has(
+            &gated,
+            quote! { #[cfg(feature = "r6")] resource @ crate::Resource::R6(_) => Err(resource), }
+        ));
+        assert!(has(
+            &gated,
+            quote! { #[cfg(feature = "r6")] FHIRRelease::R6 => Some }
+        ));
+        assert!(has(
+            &gated,
+            quote! { #[cfg(not(feature = "r6"))] FHIRRelease::R6 => None, }
+        ));
+        assert!(has(&gated, quote! { crate::Resource::R4(_) => None, }));
+        assert!(!gated.contains(r#""r4""#));
+
+        let always = generated(None);
+        assert!(!always.contains("cfg"));
+        assert!(has(
+            &always,
+            quote! { crate::Resource::R4(_) | crate::Resource::R6(_) => None, }
+        ));
+        assert!(has(
+            &always,
+            quote! { resource @ (crate::Resource::R4(_) | crate::Resource::R6(_)) => Err(resource), }
+        ));
     }
 
     /// What a type names is recorded where its fields' types are chosen: the

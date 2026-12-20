@@ -216,25 +216,25 @@ mod tests {
     /// FHIR output is a resource of the release asked for.
     #[test]
     fn fhir_output_is_a_resource_of_the_release_asked_for() {
-        let Ok(Output::FHIR(resource)) =
-            rendered(TEMPLATE, patient(), OutputFormat::FHIR(FHIRRelease::R4))
-        else {
-            panic!("an R4 resource");
-        };
+        for release in [FHIRRelease::R4, FHIRRelease::R5] {
+            let Ok(Output::FHIR(resource)) =
+                rendered(TEMPLATE, patient(), OutputFormat::FHIR(release))
+            else {
+                panic!("a resource of {}", release.name());
+            };
 
-        assert_eq!(resource.release(), FHIRRelease::R4);
-        assert_eq!(
-            serde_json::to_string(&resource).unwrap(),
-            r#"{"resourceType":"Basic","id":"p1","code":{"text":"Patient"}}"#
-        );
+            assert_eq!(resource.release(), release);
+            assert_eq!(
+                serde_json::to_string(&resource).unwrap(),
+                r#"{"resourceType":"Basic","id":"p1","code":{"text":"Patient"}}"#
+            );
+        }
     }
 
-    /// The release decides what a valid output is: one with no model reads
-    /// nothing, and R4 refuses what is not one of its resources.
+    /// The release decides what a valid output is: it refuses what is not
+    /// one of its resources.
     #[test]
     fn fhir_output_that_is_not_a_resource_of_the_release_is_refused() {
-        assert!(rendered(TEMPLATE, patient(), OutputFormat::FHIR(FHIRRelease::R5)).is_err());
-
         let not_a_resource = r#"{"resourceType":"NotAResource","id":"{{ fhir.id }}"}"#;
         assert!(
             rendered(

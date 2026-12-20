@@ -10,7 +10,7 @@ use haste_fhir_model::{
 use haste_fhir_operation_error::OperationOutcomeError;
 
 /// The error for what needs a model of `release`, which the server lacks.
-pub fn no_model(release: FHIRRelease) -> OperationOutcomeError {
+fn no_model(release: FHIRRelease) -> OperationOutcomeError {
     OperationOutcomeError::error(
         IssueType::not_supported(),
         format!("The server has no model of FHIR {}.", release.name()),

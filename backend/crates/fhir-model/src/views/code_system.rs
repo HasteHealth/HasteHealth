@@ -1,7 +1,6 @@
 use super::ConceptDesignation;
 use crate::Resource;
 use crate::r4::generated::resources as r4;
-#[cfg(feature = "r5")]
 use crate::r5::generated::resources as r5;
 use crate::shared::generated::{
     terminology::{BoundCode, CodesystemContentMode},
@@ -38,11 +37,8 @@ impl Resource {
     pub fn as_code_system(&self) -> Option<&dyn CodeSystemView> {
         match self {
             Resource::R4(r4::Resource::CodeSystem(code_system)) => Some(code_system),
-            #[cfg(feature = "r5")]
             Resource::R5(r5::Resource::CodeSystem(code_system)) => Some(code_system),
-            Resource::R4(_) => None,
-            #[cfg(feature = "r5")]
-            Resource::R5(_) => None,
+            Resource::R4(_) | Resource::R5(_) => None,
         }
     }
 }
@@ -113,5 +109,4 @@ macro_rules! code_system_views {
 }
 
 code_system_views!(R4, r4);
-#[cfg(feature = "r5")]
 code_system_views!(R5, r5);

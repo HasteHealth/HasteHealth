@@ -59,7 +59,7 @@ pub fn delete_approved_scope_op<B: Backend>() -> OperationExecutor<
                             })),
 
                             ..Default::default()
-                        }])?,
+                        }]),
                     })
                 })
             },

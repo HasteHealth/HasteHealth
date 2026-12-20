@@ -2492,7 +2492,6 @@ dependencies = [
 name = "haste-fhir-operation-error-derive"
 version = "0.132.1"
 dependencies = [
- "haste-fhir-model",
  "proc-macro2",
  "quote",
  "syn 3.0.10",
