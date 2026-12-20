@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797797384437,
+  "lastUpdate": 1797798917351,
   "repoUrl": "https://github.com/HasteHealth/HasteHealth",
   "entries": {
     "Coverage": [
@@ -4740,6 +4740,36 @@ window.BENCHMARK_DATA = {
             "value": 55.4,
             "unit": "%",
             "extra": "46750 of 84439 lines"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "ralph@haste.health",
+            "name": "RP",
+            "username": "confused-moniker"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "139237a3fcea505f65fe9e23fe713b0ad209d396",
+          "message": "A de-identification policy compiles within a node budget, without recursion (#1757)",
+          "timestamp": "2026-12-20T14:16:04-06:00",
+          "tree_id": "b0a0449f73328cb53ae2466c4d67cb63c1a6244c",
+          "url": "https://github.com/HasteHealth/HasteHealth/commit/139237a3fcea505f65fe9e23fe713b0ad209d396"
+        },
+        "date": 1797798915233,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "Unit test line coverage",
+            "value": 55.4,
+            "unit": "%",
+            "extra": "46765 of 84459 lines"
           }
         ]
       }
