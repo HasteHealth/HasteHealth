@@ -82,7 +82,7 @@ export function SystemHeader({ data }: Readonly<{ data: SystemData }>) {
         <Link to="#interactions">Interactions</Link>
         <Link to="#operations">Operations</Link>
         <Link to="#operations-by-resource-type">By resource type</Link>
-        <Link to="/docs/reference/fhir/model/resources/">All resources</Link>
+        <Link to={data.release.resources}>All resources</Link>
         <Link to="/docs/api/rest_api/fhir/intro">REST API</Link>
         <Link href={data.raw} target="_blank">
           CapabilityStatement JSON

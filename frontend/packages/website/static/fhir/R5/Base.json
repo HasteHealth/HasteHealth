@@ -1,0 +1,48 @@
+{
+  "id": "Base",
+  "resourceType": "StructureDefinition",
+  "name": "Base",
+  "abstract": true,
+  "url": "http://hl7.org/fhir/StructureDefinition/Base",
+  "version": "5.0.0",
+  "type": "Base",
+  "kind": "complex-type",
+  "status": "active",
+  "snapshot": {
+    "element": [
+      {
+        "id": "Base",
+        "extension": [
+          {
+            "url": "http://hl7.org/fhir/StructureDefinition/structuredefinition-standards-status",
+            "valueCode": "normative"
+          },
+          {
+            "url": "http://hl7.org/fhir/StructureDefinition/structuredefinition-normative-version",
+            "valueCode": "4.0.0"
+          }
+        ],
+        "path": "Base",
+        "short": "Base for all types and resources",
+        "definition": "Base definition for all types defined in FHIR type system.",
+        "min": 0,
+        "max": "*",
+        "base": {
+          "path": "Base",
+          "min": 0,
+          "max": "*"
+        },
+        "constraint": [
+          {
+            "key": "ele-1",
+            "severity": "error",
+            "human": "All FHIR elements must have a @value or children",
+            "expression": "hasValue() or (children().count() > id.count())",
+            "source": "http://hl7.org/fhir/StructureDefinition/Element"
+          }
+        ],
+        "isModifier": false
+      }
+    ]
+  }
+}

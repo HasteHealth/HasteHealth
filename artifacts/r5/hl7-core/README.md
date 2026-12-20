@@ -2,7 +2,7 @@
 
 The HL7 FHIR R5 (5.0.0) core definitions, repackaged for Haste Health: every StructureDefinition, SearchParameter, OperationDefinition, ValueSet, CodeSystem, ConceptMap, CompartmentDefinition and CapabilityStatement from the specification's definitions download, plus the `fhir.schema.json` JSON Schema. The upstream files are exactly as HL7 published them; next to each sits a `.min.json` build, and that is what consumers load.
 
-It is laid out and built the same way as [@haste-health/hl7.fhir.r4.core](https://www.npmjs.com/package/@haste-health/hl7.fhir.r4.core). Nothing in Haste Health loads it yet: the server, Rust code generation and the TypeScript generators read the R4 package.
+It is laid out and built the same way as [@haste-health/hl7.fhir.r4.core](https://www.npmjs.com/package/@haste-health/hl7.fhir.r4.core), and is to R5 projects what that package is to R4 ones. The server embeds the `.min.json` bundles (the `haste-artifacts` crate) and serves its R5 projects from them. Rust code generation reads the type, resource and terminology bundles to produce the R5 model of `haste-fhir-model`, and the TypeScript CLI reads the package through `@haste-health/artifacts` to generate the R5 types of `@haste-health/fhir-types` and the R5 operations of `@haste-health/generated-ops`.
 
 ## Install
 
@@ -32,7 +32,7 @@ const searchParameters = index.files
 // 1239 SearchParameters
 ```
 
-`loadArtifacts` from `@haste-health/artifacts` selects packages by FHIR version and does not know R5 yet.
+`loadArtifacts` from `@haste-health/artifacts` reads the same files when it is asked for `R5` (from `@haste-health/fhir-types/versions`), as the [R4 package's README](https://www.npmjs.com/package/@haste-health/hl7.fhir.r4.core) shows for `R4`.
 
 ## Contents
 
@@ -60,13 +60,12 @@ cargo run artifacts build ../artifacts/r5/hl7-core/patches/manifest.toml   # reb
 cargo run artifacts diff ../artifacts/r5/hl7-core/patches/manifest.toml    # list every change to HL7's resources
 ```
 
-Today there are no patch files. The `clippy-doc-markdown` rule rewrites descriptions so the Rust documentation generated from them passes lints. The [artifacts README](https://github.com/HasteHealth/HasteHealth/blob/main/artifacts/Readme.md) describes the pipeline in full.
+Today one patch adds Haste Health's own resource types to R5's value sets of types (`resource-types`, `all-resource-types`, `fhir-types` and `concrete-fhir-types`), and the `clippy-doc-markdown` rule rewrites descriptions so the Rust documentation generated from them passes lints. The [artifacts README](https://github.com/HasteHealth/HasteHealth/blob/main/artifacts/Readme.md) describes the pipeline in full.
 
-The R4 package's three patches are not carried over:
+The R4 package's two other patches are not carried over:
 
 - R5 already narrows the Bundle `composition` and `message` search parameters to their target types.
 - R5's Patient compartment reaches devices through `DeviceAssociation`; `Device` no longer has a `patient` element to link.
-- Adding Haste Health's own resource types to the resource type value sets waits for the R5 build of the Haste Health package. R5 also names those value sets differently (`defined-types` and `all-types` are gone).
 
 ### Regenerating the index
 
@@ -79,6 +78,7 @@ pnpm --filter @haste-health/hl7.fhir.r5.core run generate-index
 ## Links
 
 - [Source](https://github.com/HasteHealth/HasteHealth/tree/main/artifacts/r5/hl7-core)
+- [FHIR R5 resource reference on haste.health](https://haste.health/docs/reference/fhir/r5/model/resources/Patient) (one page per resource type)
 - Upstream: [HL7 FHIR R5](https://hl7.org/fhir/R5/), [downloads](https://hl7.org/fhir/R5/downloads.html) (`definitions.json.zip`)
 - Related packages: [@haste-health/hl7.fhir.r4.core](https://www.npmjs.com/package/@haste-health/hl7.fhir.r4.core), [@haste-health/artifacts](https://www.npmjs.com/package/@haste-health/artifacts)
 

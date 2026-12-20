@@ -136,7 +136,7 @@ haste-health profile create
 This prompts you for:
 - **Profile name**: A unique identifier for this configuration
 - **FHIR Server URL**: The project's FHIR endpoint URL (in the Admin App under **Settings → FHIR and OIDC Endpoints**, as **FHIR R4 Base URL**)
-- **FHIR version**: The FHIR version the server speaks at that URL. Press Enter to accept the default, `r4`
+- **FHIR version**: The [FHIR version](/docs/core_concepts/fhir_versions) the project speaks, `r4` or `r5`. Press Enter to accept the default, `r4`
 - **Auth Mode**: Press Enter to accept the default, `authorization-code`
 - **OIDC discovery URI**: Same card, as **OIDC Discovery URL**
 - **Client ID**: The `ClientApplication` ID from step 1 (e.g. `cli`)
@@ -200,7 +200,7 @@ redirect_uri = "http://127.0.0.1:8976/callback"
 scope = "openid profile fhirUser offline_access user/*.*"
 ```
 
-`fhir_version` is the FHIR version the server speaks at `fhir_url`, such as `r4`: the CLI reads and writes resources of that version through the profile. A profile without it is `r4`, and files that name the URL `r4_url`, as older versions of the CLI wrote them, still work.
+`fhir_version` is the FHIR version the server speaks at `fhir_url`, `r4` or `r5`: the CLI reads and writes resources of that version through the profile. Set it with `--fhir-version` when you create the profile. A profile without it is `r4`, and files that name the URL `r4_url`, as older versions of the CLI wrote them, still work.
 
 Secrets are kept out of this file. Client secrets, passwords and the tokens from `haste-health login` are stored per profile in `~/.haste_health/.secrets.toml`, so `config.toml` is safe to inspect or share.
 

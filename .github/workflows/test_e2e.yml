@@ -158,13 +158,14 @@ jobs:
     uses: ./.github/workflows/test_e2e_carin_bb.yml
 
   # Deploys the website on every push to main, with the conformance pages'
-  # data refreshed from this run's TestReports: core, US Core 9.0.0 and 7.0.0,
-  # g10, access control, SQL on FHIR and CARIN Blue Button 2.2.0.
+  # data refreshed from this run's TestReports: R4 core, R5 core, US Core 9.0.0
+  # and 7.0.0, g10, access control, SQL on FHIR, CARIN Blue Button 2.2.0 and
+  # cross-release.
   # `continue-on-error` plus the file checks below mean a build/test failure
   # upstream (no artifacts to download) still deploys, with the previously
   # committed data for whichever suites have no reports.
   deploy-website:
-    needs: [core-testscripts, us-core, us-core-7, g10, access-control, sql-on-fhir, carin-bb]
+    needs: [core-testscripts, r5, cross-release, us-core, us-core-7, g10, access-control, sql-on-fhir, carin-bb]
     if: always() && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -179,17 +180,27 @@ jobs:
           pattern: "*testreports*"
           path: reports
 
+      # The core suite's page of each FHIR release. A release is refreshed
+      # when both of its backends' reports are here, and keeps its committed
+      # data otherwise.
       - name: Generate merged coverage data
         run: |
+          args=()
           postgres=reports/core-testreports-postgres/postgres.json
           elasticsearch=reports/core-testreports-elasticsearch/elasticsearch.json
           if [ -f "$postgres" ] && [ -f "$elasticsearch" ]; then
-            node frontend/packages/website/scripts/generate.mjs test-support \
-              --postgres "$postgres" \
-              --elasticsearch "$elasticsearch"
+            args+=(--postgres "$postgres" --elasticsearch "$elasticsearch")
           else
-            echo "TestReports unavailable this run; deploying with the previously committed coverage data."
+            echo "R4 core TestReports unavailable this run; deploying with the previously committed coverage data."
           fi
+          postgres=reports/r5-testreports-postgres/r5-postgres.json
+          elasticsearch=reports/r5-testreports-elasticsearch/r5-elasticsearch.json
+          if [ -f "$postgres" ] && [ -f "$elasticsearch" ]; then
+            args+=(--r5-postgres "$postgres" --r5-elasticsearch "$elasticsearch")
+          else
+            echo "R5 core TestReports unavailable this run; deploying with the previously committed coverage data."
+          fi
+          node frontend/packages/website/scripts/generate.mjs test-support "${args[@]}"
 
       # The other suites' pages, and the totals the homepage and the
       # conformance overview show. A suite with no reports this run keeps its
@@ -208,6 +219,8 @@ jobs:
           add sql-on-fhir-postgres reports/sql-on-fhir-testreports/sql-on-fhir-postgres.json
           add carin-bb-postgres reports/carin-bb-testreports-postgres/carin-bb-postgres.json
           add carin-bb-elasticsearch reports/carin-bb-testreports-elasticsearch/carin-bb-elasticsearch.json
+          add cross-release-postgres reports/cross-release-testreports-postgres
+          add cross-release-elasticsearch reports/cross-release-testreports-elasticsearch
           node frontend/packages/website/scripts/generate.mjs test-suites "${args[@]}"
 
       - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0

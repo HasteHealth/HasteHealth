@@ -515,7 +515,7 @@ function Proof() {
             <p className="m-0 mt-5 text-sm leading-relaxed text-slate-500">
               The checks span {suites.length} test suites:{" "}
               {suites.map((suite) => suite.title).join(", ")}. Each square is
-              one resource type in the core suite, run in CI against both
+              one resource type in the FHIR R4 core suite, run in CI against both
               PostgreSQL and Elasticsearch.
             </p>
             <div className="mt-auto pt-6">

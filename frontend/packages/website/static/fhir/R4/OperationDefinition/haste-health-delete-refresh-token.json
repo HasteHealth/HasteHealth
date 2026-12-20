@@ -9,6 +9,7 @@
   "date": "2023-11-15T22:29:23+00:00",
   "publisher": "HasteHealth",
   "description": "Delete refresh token from the user for the client.",
+  "affectsState": true,
   "code": "delete-refresh-token",
   "system": true,
   "type": false,

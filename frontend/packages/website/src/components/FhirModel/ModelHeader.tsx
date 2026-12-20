@@ -43,6 +43,7 @@ function Badges({ data }: Readonly<{ data: ModelData }>) {
   const source = SOURCE_LABELS[data.source];
   return (
     <div className={styles.badges}>
+      <Badge>FHIR {data.release.name}</Badge>
       <Badge accent>{KIND_LABELS[data.kind]}</Badge>
       {source && <Badge accent>{source}</Badge>}
       {data.category && <Badge>{data.category.replace(".", " · ")}</Badge>}
@@ -70,7 +71,7 @@ function Coverage({ data }: Readonly<{ data: ModelData }>) {
         {/* A plain anchor: the coverage page renders its rows client-side, so
             the build's anchor check can't see #resource-<Type>. */}
         <a
-          href={`/docs/reference/conformance/test-coverage#resource-${data.name}`}
+          href={`${data.release.coverage}#resource-${data.name}`}
           className={styles.coverageLink}
         >
           Full test results →

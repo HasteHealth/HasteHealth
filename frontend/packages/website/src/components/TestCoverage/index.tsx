@@ -5,7 +5,9 @@ import {
   BACKEND_NAMES,
   INTERACTIONS,
   type Backend,
+  type Gap,
   type ParamType,
+  type Release,
   type ResourceSupport,
   type Result,
   type SupportData,
@@ -39,7 +41,11 @@ const EXAMPLE_PARAMETER: Record<ParamType, string> = {
   number: "probability",
   quantity: "value-quantity",
   uri: "url",
+  special: "near",
 };
+
+/** Every section takes the FHIR release whose conformance report it shows. */
+type ReleaseProps = Readonly<{ release: Release }>;
 
 // ---------------------------------------------------------------------------
 // Primitives
@@ -136,9 +142,13 @@ function Card({
 }
 
 function Loaded({
+  release,
   children,
-}: Readonly<{ children: (data: SupportData) => React.ReactNode }>) {
-  const state = useSupportData();
+}: Readonly<{
+  release: Release;
+  children: (data: SupportData) => React.ReactNode;
+}>) {
+  const state = useSupportData(release);
   if (state.status === "error") {
     return (
       <p className="text-sm text-rose-700 dark:text-rose-300">
@@ -168,9 +178,9 @@ function percent(tally: Pick<Tally, "pass" | "total">): string {
 // Summary
 // ---------------------------------------------------------------------------
 
-export function CoverageSummary() {
+export function CoverageSummary({ release }: ReleaseProps) {
   return (
-    <Loaded>
+    <Loaded release={release}>
       {(data) => {
         const summary = summarize(data);
         return (
@@ -258,10 +268,10 @@ export function CoverageSummary() {
  * when the page happened to build. Placed above the fold so a reader can
  * judge freshness before looking at any number on the page.
  */
-export function LastVerified() {
+export function LastVerified({ release }: ReleaseProps) {
   return (
     <div className="mb-6">
-      <Loaded>
+      <Loaded release={release}>
         {(data) => {
           const verified = new Date(data.generatedAt);
           return (
@@ -309,9 +319,9 @@ function BackendHeaders() {
   );
 }
 
-export function InteractionMatrix() {
+export function InteractionMatrix({ release }: ReleaseProps) {
   return (
-    <Loaded>
+    <Loaded release={release}>
       {(data) => (
         <Card>
           <div className={styles.scroll}>
@@ -350,9 +360,9 @@ export function InteractionMatrix() {
   );
 }
 
-export function SearchFeatureMatrix() {
+export function SearchFeatureMatrix({ release }: ReleaseProps) {
   return (
-    <Loaded>
+    <Loaded release={release}>
       {(data) => {
         const features = featureCoverage(data);
         return (
@@ -895,97 +905,113 @@ function ResourceTable({ data }: Readonly<{ data: SupportData }>) {
   );
 }
 
-export function ResourceCoverage() {
-  return <Loaded>{(data) => <ResourceTable data={data} />}</Loaded>;
+export function ResourceCoverage({ release }: ReleaseProps) {
+  return <Loaded release={release}>{(data) => <ResourceTable data={data} />}</Loaded>;
 }
 
 // ---------------------------------------------------------------------------
 // Known gaps
 // ---------------------------------------------------------------------------
 
-export function KnownGaps() {
+// A longer list than this starts folded: the page's tables come after it.
+const GAPS_SHOWN = 10;
+
+export function KnownGaps({ release }: ReleaseProps) {
   return (
-    <Loaded>
-      {(data) => {
-        const gaps = knownGaps(data);
-        if (gaps.length === 0) {
-          return (
-            <Card className="flex items-center gap-3 p-4 text-sm">
-              <StatusIcon result="pass" className="h-5 w-5" />
-              Every tested behaviour passes on both backends.
-            </Card>
-          );
-        }
-        return (
-          <Card>
-            {gaps.map((gap, index) => (
-              <div
-                key={`${gap.resourceType}-${gap.subject}-${index}`}
-                className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 p-4 last:border-b-0 dark:border-slate-800"
-              >
-                <div className="flex items-start gap-3">
-                  <StatusIcon
-                    result={gap.expected ? "warn" : "fail"}
-                    className="mt-0.5 h-5 w-5"
-                  />
-                  <div>
-                    <div className="text-sm font-semibold text-slate-900 dark:text-white">
-                      {gap.resourceType}
-                      {gap.kind === "search" ? (
-                        <>
-                          <span className="font-normal text-slate-500 dark:text-slate-400">
-                            {" "}
-                            · search parameter{" "}
-                          </span>
-                          <code className="text-xs">{gap.subject}</code>
-                          {gap.type ? (
-                            <span className="ml-2">
-                              <TypeBadge type={gap.type} />
-                            </span>
-                          ) : null}
-                        </>
-                      ) : (
-                        <span className="font-normal text-slate-500 dark:text-slate-400">
-                          {" "}
-                          ·{" "}
-                          {INTERACTION_NAMES[
-                            gap.subject as keyof typeof INTERACTION_NAMES
-                          ] ?? gap.subject}{" "}
-                          interaction
-                        </span>
-                      )}
-                    </div>
-                    {gap.features.length > 0 ? (
-                      <div className="mt-1.5 flex flex-wrap gap-1">
-                        {gap.features.map((feature) => (
-                          <span
-                            key={feature}
-                            className={`rounded-sm px-1.5 py-0.5 font-mono text-[11px] ${CHIP_TONES[gap.expected ? "warn" : "fail"]}`}
-                          >
-                            {featureInfo(gap.type, feature).label}
-                          </span>
-                        ))}
-                      </div>
-                    ) : null}
-                    <div className="mt-1.5 text-xs text-slate-500 dark:text-slate-400">
-                      {gap.expected ? "Known issue, tracked, on " : "Fails on "}
-                      {gap.backends
-                        .map((backend) => BACKEND_NAMES[backend])
-                        .join(" and ")}
-                    </div>
-                  </div>
-                </div>
-                <a
-                  href={`#${rowId(gap.resourceType)}`}
-                  className="text-xs font-medium"
-                >
-                  View {gap.resourceType} →
-                </a>
-              </div>
-            ))}
-          </Card>
-        );
-      }}
+    <Loaded release={release}>
+      {(data) => <GapList gaps={knownGaps(data)} />}
     </Loaded>
+  );
+}
+
+function GapList({ gaps }: Readonly<{ gaps: Gap[] }>) {
+  const [all, setAll] = useState(false);
+  if (gaps.length === 0) {
+    return (
+      <Card className="flex items-center gap-3 p-4 text-sm">
+        <StatusIcon result="pass" className="h-5 w-5" />
+        Every tested behaviour passes on both backends.
+      </Card>
+    );
+  }
+  const shown = all ? gaps : gaps.slice(0, GAPS_SHOWN);
+  return (
+    <Card>
+      {shown.map((gap, index) => (
+        <div
+          key={`${gap.resourceType}-${gap.subject}-${index}`}
+          className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 p-4 last:border-b-0 dark:border-slate-800"
+        >
+          <div className="flex items-start gap-3">
+            <StatusIcon
+              result={gap.expected ? "warn" : "fail"}
+              className="mt-0.5 h-5 w-5"
+            />
+            <div>
+              <div className="text-sm font-semibold text-slate-900 dark:text-white">
+                {gap.resourceType}
+                {gap.kind === "search" ? (
+                  <>
+                    <span className="font-normal text-slate-500 dark:text-slate-400">
+                      {" "}
+                      · search parameter{" "}
+                    </span>
+                    <code className="text-xs">{gap.subject}</code>
+                    {gap.type ? (
+                      <span className="ml-2">
+                        <TypeBadge type={gap.type} />
+                      </span>
+                    ) : null}
+                  </>
+                ) : (
+                  <span className="font-normal text-slate-500 dark:text-slate-400">
+                    {" "}
+                    ·{" "}
+                    {INTERACTION_NAMES[
+                      gap.subject as keyof typeof INTERACTION_NAMES
+                    ] ?? gap.subject}{" "}
+                    interaction
+                  </span>
+                )}
+              </div>
+              {gap.features.length > 0 ? (
+                <div className="mt-1.5 flex flex-wrap gap-1">
+                  {gap.features.map((feature) => (
+                    <span
+                      key={feature}
+                      className={`rounded-sm px-1.5 py-0.5 font-mono text-[11px] ${CHIP_TONES[gap.expected ? "warn" : "fail"]}`}
+                    >
+                      {featureInfo(gap.type, feature).label}
+                    </span>
+                  ))}
+                </div>
+              ) : null}
+              <div className="mt-1.5 text-xs text-slate-500 dark:text-slate-400">
+                {gap.expected ? "Known issue, tracked, on " : "Fails on "}
+                {gap.backends
+                  .map((backend) => BACKEND_NAMES[backend])
+                  .join(" and ")}
+              </div>
+            </div>
+          </div>
+          <a
+            href={`#${rowId(gap.resourceType)}`}
+            className="text-xs font-medium"
+          >
+            View {gap.resourceType} →
+          </a>
+        </div>
+      ))}
+      {gaps.length > GAPS_SHOWN ? (
+        <button
+          type="button"
+          onClick={() => setAll(!all)}
+          aria-expanded={all}
+          className="w-full cursor-pointer border-0 bg-slate-50 p-3 text-center text-sm font-medium text-slate-700 hover:bg-slate-100 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+        >
+          {all ? "Show fewer" : `Show all ${gaps.length}`}
+        </button>
+      ) : null}
+    </Card>
   );
 }

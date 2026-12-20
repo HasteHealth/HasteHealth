@@ -563,7 +563,7 @@ function ToolingArt() {
  */
 const STANDARDS = [
   {
-    name: "HL7 FHIR R4",
+    name: "HL7 FHIR R4 and R5",
     role: "resources and REST API",
     href: "/docs/api/rest_api/fhir/intro",
   },
@@ -685,8 +685,8 @@ export default function ProductGrid() {
     {
       id: "api",
       icon: "database",
-      title: "FHIR R4 API",
-      body: "Every R4 resource type with create, read, update, patch, delete, history, transactions and batches. Search supports modifiers, chains, _include, _revinclude and Patient/$everything.",
+      title: "FHIR R4 and R5 API",
+      body: "Every R4 or R5 resource type, one version per project, with create, read, update, patch, delete, history, transactions and batches. Search supports modifiers, chains, _include, _revinclude and Patient/$everything.",
       href: "/docs/api/rest_api/fhir/intro",
       art: <ApiArt resourceTypes={conformance.resourceTypes} />,
       className: "sm:col-span-2",
