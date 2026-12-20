@@ -17,8 +17,7 @@ use haste_fhir_client::{
         Operation,
     },
 };
-use haste_fhir_model::Parameters;
-use haste_fhir_model::{AnyResourceType, terminology::IssueType};
+use haste_fhir_model::{AnyResourceType, Parameters, terminology::IssueType};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_search::SearchEngine;
 use haste_fhir_terminology::FHIRTerminology;
@@ -52,7 +51,31 @@ pub struct StoredInvocation {
     #[serde(skip_serializing_if = "Option::is_none")]
     id: Option<String>,
     operation: String,
+    #[serde(with = "parameters_as_json")]
     parameters: Parameters,
+}
+
+/// The parameters of a stored invocation, written and read by the model's own
+/// JSON code. Derived through, every resource type's reader and writer would
+/// be compiled again here.
+mod parameters_as_json {
+    use haste_fhir_model::{Json, Parameters};
+    use serde::{Deserialize, Deserializer, Serialize, Serializer, de, ser};
+
+    pub fn serialize<S: Serializer>(
+        parameters: &Parameters,
+        serializer: S,
+    ) -> Result<S::Ok, S::Error> {
+        parameters
+            .to_json_value()
+            .map_err(ser::Error::custom)?
+            .serialize(serializer)
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Parameters, D::Error> {
+        Parameters::from_json_value(serde_json::Value::deserialize(deserializer)?)
+            .map_err(de::Error::custom)
+    }
 }
 
 impl From<&InvocationRequest> for StoredInvocation {
@@ -232,16 +255,16 @@ impl<
             // kick-off, and nothing downstream reads it.
             let claims = job.claims.0.clone();
             // Its parameters are of the release of the project it runs in.
-            let stored: StoredInvocation = claims
-                .fhir_version
-                .release()
-                .parse_value_as(job.parameters.0.clone())
-                .map_err(|e| {
-                    OperationOutcomeError::fatal(
-                        IssueType::exception(),
-                        format!("The job's stored invocation could not be read: {e}"),
-                    )
-                })?;
+            let stored = {
+                let _release = claims.fhir_version.release().enter();
+                serde_json::from_value::<StoredInvocation>(job.parameters.0.clone())
+            }
+            .map_err(|e| {
+                OperationOutcomeError::fatal(
+                    IssueType::exception(),
+                    format!("The job's stored invocation could not be read: {e}"),
+                )
+            })?;
             let request = InvocationRequest::try_from(stored)?;
 
             let ctx = Arc::new(

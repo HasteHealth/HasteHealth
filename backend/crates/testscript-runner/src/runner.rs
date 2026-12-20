@@ -23,7 +23,7 @@ use haste_fhir_client::{
     url::ParsedParameters,
 };
 use haste_fhir_model::{
-    AnyResourceType, Bundle, FHIRRelease, Parameters, Resource,
+    AnyResourceType, Bundle, FHIRRelease, Json, Parameters, Resource,
     shared::generated::resources::{Binary, TestScriptVariable},
     terminology::{
         AssertDirectionCodes, AssertOperatorCodes, BoundCode, BundleType, IssueType,
@@ -953,15 +953,12 @@ fn indexed_write(response: &FHIRResponse) -> Option<IndexedWrite> {
         FHIRResponse::Batch(FHIRBatchResponse { resource: bundle })
         | FHIRResponse::Transaction(FHIRTransactionResponse { resource: bundle }) => {
             return bundle.entry.iter().flatten().rev().find_map(|entry| {
-                resource_write(
-                    &serde_json::to_value(entry.resource.as_deref()?).ok()?,
-                    false,
-                )
+                resource_write(&entry.resource.as_deref()?.to_json_value().ok()?, false)
             });
         }
         _ => return None,
     };
-    resource_write(&serde_json::to_value(resource).ok()?, deleted)
+    resource_write(&resource.to_json_value().ok()?, deleted)
 }
 
 /// The write of the resource `json` is, which a delete removed when `deleted`.
@@ -1022,7 +1019,7 @@ async fn wait_for_index<CTX: Clone, Client: FHIRClient<CTX, OperationOutcomeErro
                 .unwrap_or_default()
                 .into_iter()
                 .filter_map(|entry| {
-                    let json = serde_json::to_value(entry.resource?).ok()?;
+                    let json = entry.resource?.to_json_value().ok()?;
                     Some(json.pointer("/meta/versionId")?.as_str()?.to_string())
                 })
                 .collect(),

@@ -40,6 +40,8 @@ pub struct Outcome {
     pub issue: Vec<OperationOutcomeIssue>,
 }
 
+haste_fhir_model::implement_json!(Outcome);
+
 impl From<Vec<OperationOutcomeIssue>> for Outcome {
     fn from(issue: Vec<OperationOutcomeIssue>) -> Self {
         Outcome { issue }

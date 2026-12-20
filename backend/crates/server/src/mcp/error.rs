@@ -1,5 +1,6 @@
 use crate::mcp::schemas::types::RequestId;
 use axum::{http::StatusCode, response::IntoResponse};
+use haste_fhir_model::Json;
 use haste_fhir_model::shared::generated::resources::OperationOutcomeIssue;
 use haste_fhir_operation_error::{OperationOutcomeError, Outcome};
 
@@ -42,7 +43,7 @@ impl From<OperationOutcomeError> for MCPError<serde_json::Value> {
         let status_code = err.status();
         let outcome = err.outcome();
 
-        if let Ok(json_string) = serde_json::to_string(outcome)
+        if let Ok(json_string) = outcome.to_json_string()
             && let Ok(data) = serde_json::to_value(&json_string)
         {
             MCPError {

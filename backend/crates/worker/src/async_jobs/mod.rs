@@ -10,7 +10,7 @@
 //! removing expired ones, letting their handlers remove what they produced.
 
 use crate::traits::Worker;
-use haste_fhir_model::{Resource, terminology::IssueType};
+use haste_fhir_model::{Json, Resource, terminology::IssueType};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_repository::{
     async_job::{AsyncJob, AsyncJobProvider, JobLease, JobResult, LeaseRenewal},
@@ -44,7 +44,7 @@ impl JobOutput {
     fn into_result(self) -> Result<JobResult, OperationOutcomeError> {
         let (output, content_type) = match self {
             JobOutput::Resource(resource) => (
-                serde_json::to_value(&resource).map_err(|e| {
+                resource.to_json_value().map_err(|e| {
                     OperationOutcomeError::fatal(
                         IssueType::exception(),
                         format!("Failed to serialize the job's output: {e}"),

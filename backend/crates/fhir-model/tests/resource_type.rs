@@ -95,7 +95,7 @@ fn r4s_resource_type_has_r4s_types_only() {
         let resource_type = ResourceType::try_from(*name).unwrap();
         assert_eq!(resource_type.default_resource().fhir_type(), *name);
     }
-    let patient = ResourceType::Patient.deserialize(r#"{"resourceType":"Patient"}"#);
+    let patient = ResourceType::Patient.deserialize(br#"{"resourceType":"Patient"}"#);
     assert!(matches!(patient, Ok(Resource::Patient(_))));
 }
 
