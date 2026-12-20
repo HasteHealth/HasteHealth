@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797744857050,
+  "lastUpdate": 1797797384437,
   "repoUrl": "https://github.com/HasteHealth/HasteHealth",
   "entries": {
     "Coverage": [
@@ -4710,6 +4710,36 @@ window.BENCHMARK_DATA = {
             "value": 55.3,
             "unit": "%",
             "extra": "46651 of 84363 lines"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "ralph@haste.health",
+            "name": "RP",
+            "username": "confused-moniker"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "9b5dce5884cdfdfd1d5179f02d68528fb1149d86",
+          "message": "Generic removal on serde to avoid recompilation of fhir-models across crates (#1756)",
+          "timestamp": "2026-12-20T13:52:29-06:00",
+          "tree_id": "0e73db019e006ddbc3635a7711dd390233668a2b",
+          "url": "https://github.com/HasteHealth/HasteHealth/commit/9b5dce5884cdfdfd1d5179f02d68528fb1149d86"
+        },
+        "date": 1797797383036,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "Unit test line coverage",
+            "value": 55.4,
+            "unit": "%",
+            "extra": "46750 of 84439 lines"
           }
         ]
       }
