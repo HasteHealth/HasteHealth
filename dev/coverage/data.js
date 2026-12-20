@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797798917351,
+  "lastUpdate": 1797798985577,
   "repoUrl": "https://github.com/HasteHealth/HasteHealth",
   "entries": {
     "Coverage": [
@@ -4770,6 +4770,36 @@ window.BENCHMARK_DATA = {
             "value": 55.4,
             "unit": "%",
             "extra": "46765 of 84459 lines"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "ralph@haste.health",
+            "name": "RP",
+            "username": "confused-moniker"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "68ca8db560baa8648c889d205e7d5cfbb5d5bff5",
+          "message": "Login-code limits are counted in the store (#1758)",
+          "timestamp": "2026-12-20T14:17:19-06:00",
+          "tree_id": "0b49fa122b03d4783fa3f667108d39a59894c1ba",
+          "url": "https://github.com/HasteHealth/HasteHealth/commit/68ca8db560baa8648c889d205e7d5cfbb5d5bff5"
+        },
+        "date": 1797798983275,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "Unit test line coverage",
+            "value": 55.4,
+            "unit": "%",
+            "extra": "46760 of 84462 lines"
           }
         ]
       }
