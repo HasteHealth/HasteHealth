@@ -637,6 +637,7 @@ function SearchParameterSortControl({
 export interface FHIRGenerativeSearchTableDisplayProps<
   Version extends FHIR_VERSION,
 > {
+  fhirVersion: Version;
   parameters: ParsedParameter<string | number | undefined>[];
   onParametersChange: (
     v: ParsedParameter<string | number | undefined>[],
@@ -650,6 +651,7 @@ export interface FHIRGenerativeSearchTableDisplayProps<
 }
 
 export function FHIRGenerativeSearchTableDisplay<Version extends FHIR_VERSION>({
+  fhirVersion,
   pagination = 20,
   loading,
   parameters,
@@ -714,6 +716,7 @@ export function FHIRGenerativeSearchTableDisplay<Version extends FHIR_VERSION>({
             </div>
           </div>
           <Table
+            fhirVersion={fhirVersion}
             isLoading={loading}
             data={data.resources}
             onRowClick={onRowClick}
@@ -901,6 +904,7 @@ export function FHIRGenerativeSearchTable<Version extends FHIR_VERSION>(
 
   return (
     <FHIRGenerativeSearchTableDisplay
+      fhirVersion={props.fhirVersion}
       parameters={parameters}
       onParametersChange={setParameters}
       searchParameters={searchParameters ?? []}

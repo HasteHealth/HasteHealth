@@ -729,6 +729,7 @@ function SettingsContent({ user, scope }: Readonly<SettingsProps>) {
             </div>
           ) : (
             <Table
+              fhirVersion={R4}
               columns={[
                 {
                   id: "client_id",
@@ -793,6 +794,7 @@ function SettingsContent({ user, scope }: Readonly<SettingsProps>) {
           </div>
         ) : (
           <Table
+            fhirVersion={R4}
             columns={[
               {
                 id: "client_id",

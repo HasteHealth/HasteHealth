@@ -20,6 +20,7 @@
     "@haste-health/operation-execution": "workspace:^"
   },
   "exports": {
+    ".": "./lib/index.js",
     "./lib/r4/ops": "./lib/r4/ops.js",
     "./r4": "./lib/r4/ops.js",
     "./lib/r5/ops": "./lib/r5/ops.js",

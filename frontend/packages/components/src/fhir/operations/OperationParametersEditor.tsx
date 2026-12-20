@@ -110,7 +110,7 @@ function EntryEditor({
             onEntry(
               parts.length === 0 && !keepWhenEmpty
                 ? undefined
-                : withEntryValue(definition, entry, parts),
+                : withEntryValue(client.fhirVersion, definition, entry, parts),
             )
           }
         />
@@ -122,12 +122,12 @@ function EntryEditor({
     <ParameterValueEditor
       {...client}
       definition={definition}
-      value={entryValue(definition, entry)}
+      value={entryValue(client.fhirVersion, definition, entry)}
       onChange={(value) =>
         onEntry(
           isEmptyValue(value) && !keepWhenEmpty
             ? undefined
-            : withEntryValue(definition, entry, value),
+            : withEntryValue(client.fhirVersion, definition, entry, value),
         )
       }
     />

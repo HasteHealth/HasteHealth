@@ -95,6 +95,7 @@ function FailedResources({
 
   return (
     <Table
+      fhirVersion={R4}
       columns={[
         {
           id: "id",

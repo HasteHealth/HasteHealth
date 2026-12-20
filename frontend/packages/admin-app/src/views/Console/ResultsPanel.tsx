@@ -142,6 +142,7 @@ export function ResultsPanel({
 
   return (
     <FHIRResultsTable
+      fhirVersion={R4}
       searchParameters={searchParameters}
       visibleColumns={columns}
       onVisibleColumnsChange={onColumnsChange}

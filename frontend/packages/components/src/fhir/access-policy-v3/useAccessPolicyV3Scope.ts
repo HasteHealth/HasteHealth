@@ -2,7 +2,7 @@ import { useMemo } from "react";
 
 import type { FHIRPathScope } from "@haste-health/lang-fp";
 import type { AccessPolicyV3 } from "@haste-health/fhir-types/r4/types";
-import { FHIR_VERSION, R4 } from "@haste-health/fhir-types/versions";
+import { FHIR_VERSION } from "@haste-health/fhir-types/versions";
 
 import { fhirTypeProvider } from "../fhirpath/types";
 import { AccessPolicyV3Site, accessPolicyV3Scope } from "./scopes";
@@ -14,7 +14,7 @@ import { AccessPolicyV3Site, accessPolicyV3Scope } from "./scopes";
 export function useAccessPolicyV3Scope(
   policy: AccessPolicyV3 | undefined,
   site: AccessPolicyV3Site,
-  fhirVersion: FHIR_VERSION = R4,
+  fhirVersion: FHIR_VERSION,
 ): FHIRPathScope {
   const attributes = JSON.stringify(policy?.attribute ?? []);
   const where = JSON.stringify(site);

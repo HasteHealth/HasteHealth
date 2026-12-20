@@ -92,6 +92,7 @@ function ResourceHistory() {
       {(openModal) => (
         <div>
           <Table
+            fhirVersion={R4}
             isLoading={loading}
             data={history.map((d, i) => ({ ...d, index: i })) ?? []}
             onRowClick={(_row: unknown) => {

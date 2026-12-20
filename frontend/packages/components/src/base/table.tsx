@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 
-import { R4 } from "@haste-health/fhir-types/versions";
+import { FHIR_VERSION } from "@haste-health/fhir-types/versions";
 import * as fhirpath from "@haste-health/fhirpath";
 
 import { Loading } from "./loading";
@@ -17,6 +17,8 @@ export interface Columns {
 }
 
 export interface TableProps {
+  /** The FHIR version of the rows: the columns' FHIRPath is evaluated as it. */
+  fhirVersion: FHIR_VERSION;
   isLoading?: boolean;
   columns: Columns[];
   data: unknown[];
@@ -27,14 +29,14 @@ export interface TableProps {
 }
 
 async function extract(
+  fhirVersion: FHIR_VERSION,
   data: unknown,
   selector: string,
   selectorType: SelectorType,
 ): Promise<unknown[]> {
   switch (selectorType) {
     case "fhirpath": {
-      // R4 until the table is told the FHIR version of its rows.
-      return fhirpath.evaluate(selector, data, { fhirVersion: R4 });
+      return fhirpath.evaluate(selector, data, { fhirVersion });
     }
     default:
       throw new Error(`Unknown selector type: ${selectorType}`);
@@ -42,16 +44,20 @@ async function extract(
 }
 
 function RenderCell({
+  fhirVersion,
   column,
   row,
-}: Readonly<{ column: Columns; row: unknown }>) {
+}: Readonly<{ fhirVersion: FHIR_VERSION; column: Columns; row: unknown }>) {
   const [value, setValue] = useState<unknown[]>([]);
   useEffect(() => {
-    extract(row, column.selector, column.selectorType).then(setValue, (e) => {
-      console.error(`Failed to extract column '${column.id}'`, e);
-      setValue([]);
-    });
-  }, [column, row]);
+    extract(fhirVersion, row, column.selector, column.selectorType).then(
+      setValue,
+      (e) => {
+        console.error(`Failed to extract column '${column.id}'`, e);
+        setValue([]);
+      },
+    );
+  }, [fhirVersion, column, row]);
 
   const render = useMemo(() => {
     return column.renderer ? column.renderer(value) : value.join(" ");
@@ -67,6 +73,7 @@ function RenderCell({
 }
 
 export function Table({
+  fhirVersion,
   columns,
   data,
   onRowClick = () => {},
@@ -112,7 +119,12 @@ export function Table({
                 }}
               >
                 {columns.map((column) => (
-                  <RenderCell key={column.id} row={row} column={column} />
+                  <RenderCell
+                    key={column.id}
+                    fhirVersion={fhirVersion}
+                    row={row}
+                    column={column}
+                  />
                 ))}
               </tr>
             ))}

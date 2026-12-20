@@ -253,6 +253,7 @@ function InstalledPackages({
 
   return (
     <Table
+      fhirVersion={R4}
       columns={[
         {
           id: "package",
