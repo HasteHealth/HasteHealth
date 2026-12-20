@@ -272,22 +272,3 @@ jobs:
           auto-push: true
           comment-on-alert: false
           fail-on-alert: false
-
-  # The source sonar_scan_pr_analyze.yml analyzes once this workflow completes.
-  # That workflow holds SONAR_TOKEN and treats this upload as data only; it
-  # looks the pull request up itself.
-  sonar-inputs:
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Upload source
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
-        with:
-          name: sonar-source
-          path: .
-          include-hidden-files: true
-          retention-days: 1
