@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797727847827,
+  "lastUpdate": 1797733354394,
   "repoUrl": "https://github.com/HasteHealth/HasteHealth",
   "entries": {
     "Coverage": [
@@ -4620,6 +4620,36 @@ window.BENCHMARK_DATA = {
             "value": 54.8,
             "unit": "%",
             "extra": "45824 of 83670 lines"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "ralph@haste.health",
+            "name": "RP",
+            "username": "confused-moniker"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "9e773c01e211b191141c80e1499edb9d6fc59957",
+          "message": "The admin app reads its project's FHIR version (#1750)",
+          "timestamp": "2026-12-19T20:09:28-06:00",
+          "tree_id": "dc036c5602f9893d836f655d6bd2fae2e448f9ff",
+          "url": "https://github.com/HasteHealth/HasteHealth/commit/9e773c01e211b191141c80e1499edb9d6fc59957"
+        },
+        "date": 1797733352238,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "Unit test line coverage",
+            "value": 54.8,
+            "unit": "%",
+            "extra": "45832 of 83670 lines"
           }
         ]
       }
