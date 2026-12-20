@@ -1,8 +1,8 @@
 # @haste-health/client
 
-A typed FHIR client for TypeScript and JavaScript. Every FHIR interaction (read, search, create, update, patch, delete, history, operations, batch and transaction) is a method on one `AsynchronousClient`, typed against the R4 and R4B definitions in [`@haste-health/fhir-types`](https://www.npmjs.com/package/@haste-health/fhir-types). The bundled HTTP client talks to any FHIR server over `fetch`; the client itself is transport-agnostic middleware, so the same interface can wrap other transports.
+A typed FHIR client for TypeScript and JavaScript. Every FHIR interaction (read, search, create, update, patch, delete, history, operations, batch and transaction) is a method on one `AsynchronousClient`, typed against the R4 and R5 definitions in [`@haste-health/fhir-types`](https://www.npmjs.com/package/@haste-health/fhir-types). The bundled HTTP client talks to any FHIR server over `fetch`; the client itself is transport-agnostic middleware, so the same interface can wrap other transports.
 
-The Haste Health admin app, CLI, React components and TestScript runner all use it.
+The Haste Health admin app, CLI and React components all use it.
 
 ## Install
 

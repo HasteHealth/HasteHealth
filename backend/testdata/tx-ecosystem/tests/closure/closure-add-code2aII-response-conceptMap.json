@@ -1,0 +1,34 @@
+{
+  "resourceType" : "ConceptMap",
+  "$optional-properties$" : ["id", "meta", "text", "url", "identifier", "name", "title", "status", "experimental", "date", "publisher", "contact", "description"],
+  "version" : "5",
+  "group" : [{
+    "source" : "http://hl7.org/fhir/test/CodeSystem/simple",
+    "target" : "http://hl7.org/fhir/test/CodeSystem/simple",
+    "element" : [{
+      "$optional-properties$" : ["display"],
+      "code" : "code2aII",
+      "target" : [{
+        "$optional-properties$" : ["display"],
+        "modifierExtension" : [{
+          "$only$" : "version:4",
+          "$optional$" : true,
+          "url" : "http://hl7.org/fhir/1.0/StructureDefinition/extension-ConceptMap.element.target.equivalence",
+          "valueCode" : "$choice:wider|subsumes$"
+        }],
+        "code" : "code2",
+        "relationship" : "source-is-narrower-than-target"
+      },{
+        "$optional-properties$" : ["display"],
+        "modifierExtension" : [{
+          "$only$" : "version:4",
+          "$optional$" : true,
+          "url" : "http://hl7.org/fhir/1.0/StructureDefinition/extension-ConceptMap.element.target.equivalence",
+          "valueCode" : "$choice:wider|subsumes$"
+        }],
+        "code" : "code2a",
+        "relationship" : "source-is-narrower-than-target"
+      }]
+    }]
+  }]
+}

@@ -1,0 +1,70 @@
+---
+title: Tested FHIR R5 support
+sidebar_label: FHIR R5 core
+description: What Haste Health supports for each FHIR R5 resource type and search feature, on PostgreSQL and Elasticsearch, verified by automated TestScripts.
+sidebar_position: 1.5
+hide_table_of_contents: true
+---
+
+import {
+  CoverageSummary,
+  InteractionMatrix,
+  KnownGaps,
+  LastVerified,
+  ResourceCoverage,
+  SearchFeatureMatrix,
+} from '@site/src/components/TestCoverage';
+
+# Tested FHIR R5 support
+
+Everything on this page comes from test results, not a feature list. Each
+resource type of a FHIR R5 project has a FHIR [`TestScript`](https://github.com/hastehealth/hastehealth/tree/main/backend/testscripts/core/r5)
+that creates, reads, updates, patches, deletes and searches real data in an R5
+project. The same scripts run against both search backends, **PostgreSQL** and
+**Elasticsearch**, and a feature is shown as supported only when its checks
+pass. [FHIR R4](./test-coverage.mdx) has the same page, and the
+[other conformance suites](./overview.mdx) run on R4 projects.
+
+<LastVerified release="r5" />
+
+<CoverageSummary release="r5" />
+
+Two things are not in these numbers:
+
+- **Composite search parameters**, such as `Observation?code-value-quantity=`,
+  are not supported yet and have no test.
+- **`_list`** is searched by the PostgreSQL backend only. Its TestScript runs
+  on that backend alone, apart from the ones counted here.
+
+## Known gaps
+
+Behaviours that were tested and currently fail. A search parameter the server
+gets wrong is still tested, and its failure is listed here. Most of them have
+one cause: a reference parameter over a canonical element, such as
+`Measure?depends-on=http://...`, cannot yet be searched by the canonical URL.
+The [suite's README](https://github.com/hastehealth/hastehealth/tree/main/backend/testscripts/core/r5#known-failures)
+explains each cause.
+
+<KnownGaps release="r5" />
+
+## REST interactions
+
+How many resource types pass each interaction.
+
+<InteractionMatrix release="r5" />
+
+## Search features
+
+Each FHIR search type, with every form, prefix and modifier we test. *Parameters
+tested* counts every resource type and search parameter pair that exercises the
+feature.
+
+<SearchFeatureMatrix release="r5" />
+
+## By resource type
+
+Expand a resource type to see each search parameter and the features tested for
+it. Link to a resource type directly with `#resource-<Type>`, for example
+[`#resource-Observation`](#resource-Observation).
+
+<ResourceCoverage release="r5" />

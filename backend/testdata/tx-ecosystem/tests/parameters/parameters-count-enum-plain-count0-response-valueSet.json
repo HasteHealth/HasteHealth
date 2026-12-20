@@ -1,0 +1,30 @@
+{
+  "$optional-properties$" : ["id", "date", "publisher", "compose"],
+  "resourceType" : "ValueSet",
+  "id" : "$id$",
+  "url" : "http://hl7.org/fhir/test/ValueSet/parameters-count-enum",
+  "version" : "1.0.0",
+  "name" : "ParametersCountEnum",
+  "title" : "Listed codes: a, b (inactive), c (abstract), d (inactive and abstract), e",
+  "status" : "active",
+  "experimental" : false,
+  "date" : "2026-12-03",
+  "publisher" : "FHIR Project",
+  "expansion" : {
+    "$optional-properties$" : ["id", "offset"],
+    "id" : "$id$",
+    "identifier" : "$uuid$",
+    "timestamp" : "$instant$",
+    "total" : 5,
+    "parameter" : [{
+      "name" : "count",
+      "valueInteger" : 0
+    },{
+      "name" : "excludeNested",
+      "valueBoolean" : true
+    },{
+      "name" : "used-codesystem",
+      "valueUri" : "http://hl7.org/fhir/test/CodeSystem/parameters-count|1.0.0"
+    }]
+  }
+}

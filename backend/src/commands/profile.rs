@@ -10,16 +10,19 @@
 use crate::cli::{
     client::unix_now,
     config::{
-        CliConfiguration, DEFAULT_CLIENT_CREDENTIALS_SCOPE, Profile, ProfileAuth,
-        read_existing_config, write_config,
+        CliConfiguration, DEFAULT_CLIENT_CREDENTIALS_SCOPE, DEFAULT_FHIR_VERSION, Profile,
+        ProfileAuth, read_existing_config, release_named, write_config,
     },
     secrets::{self, ProfileSecrets, StoredTokens},
     state::{CONFIG_LOCATION, CliState, SECRETS_LOCATION},
 };
-use clap::{Args, Subcommand, ValueEnum};
+use clap::{
+    Args, Subcommand, ValueEnum,
+    builder::{PossibleValuesParser, TypedValueParser},
+};
 use clap_complete::engine::{ArgValueCandidates, CompletionCandidate};
 use dialoguer::{Confirm, Input, Password, Select, theme::ColorfulTheme};
-use haste_fhir_model::r4::generated::terminology::IssueType;
+use haste_fhir_model::{FHIRRelease, terminology::IssueType};
 use haste_fhir_operation_error::OperationOutcomeError;
 use std::{io::IsTerminal, sync::Arc};
 use tokio::sync::Mutex;
@@ -94,9 +97,12 @@ impl AuthModeChoice {
 pub(crate) struct CreateArgs {
     /// Profile name.
     name: Option<String>,
-    /// Base URL of the FHIR R4 server.
-    #[arg(short, long)]
-    r4_url: Option<String>,
+    /// Base URL of the FHIR server.
+    #[arg(short = 'r', long, alias = "r4-url")]
+    fhir_url: Option<String>,
+    /// FHIR version the server speaks at that URL. Defaults to r4.
+    #[arg(long, value_parser = fhir_version_parser())]
+    fhir_version: Option<FHIRRelease>,
     /// How the CLI authenticates for this profile.
     #[arg(long, value_enum)]
     auth_mode: Option<AuthModeChoice>,
@@ -155,6 +161,12 @@ pub(crate) enum ProfileCommands {
         #[arg(short, long)]
         yes: bool,
     },
+}
+
+/// Parses `--fhir-version`: a release's name, as the config file holds it.
+fn fhir_version_parser() -> impl TypedValueParser<Value = FHIRRelease> {
+    PossibleValuesParser::new(FHIRRelease::ALL.iter().map(|release| release.name()))
+        .map(|name| release_named(&name).expect("every possible value names a release"))
 }
 
 /// Shell completion candidates for a profile name: the saved profiles. Reads the config
@@ -328,12 +340,26 @@ fn build_profile(
     args: &CreateArgs,
     prompter: &Prompter,
 ) -> Result<(Profile, Option<String>), OperationOutcomeError> {
-    let r4_url = prompter.text(
-        args.r4_url.as_deref(),
-        "--r4-url",
-        "FHIR R4 server URL",
+    let fhir_url = prompter.text(
+        args.fhir_url.as_deref(),
+        "--fhir-url",
+        "FHIR server URL",
         None,
     )?;
+
+    let fhir_version = match args.fhir_version {
+        Some(release) => release,
+        // Outside a terminal it falls back to the default, as other options do.
+        None if !prompter.interactive => DEFAULT_FHIR_VERSION,
+        None => {
+            let names: Vec<&str> = FHIRRelease::ALL.iter().map(|r| r.name()).collect();
+            let default = FHIRRelease::ALL
+                .iter()
+                .position(|release| *release == DEFAULT_FHIR_VERSION)
+                .unwrap_or(0);
+            FHIRRelease::ALL[prompter.select("--fhir-version", "FHIR version", &names, default)?]
+        }
+    };
 
     let auth_mode = match args.auth_mode {
         Some(mode) => mode,
@@ -424,7 +450,8 @@ fn build_profile(
     Ok((
         Profile {
             name,
-            r4_url,
+            fhir_url,
+            fhir_version,
             oidc_discovery_uri,
             auth,
         },
@@ -563,14 +590,15 @@ fn print_list(config: &CliConfiguration) {
         return;
     }
 
-    let rows: Vec<(&str, String, &str)> = config
+    let rows: Vec<(&str, String, &str, &str)> = config
         .profiles
         .iter()
         .map(|p| {
             (
                 p.name.as_str(),
                 AuthModeChoice::of(&p.auth).name(),
-                p.r4_url.as_str(),
+                p.fhir_version.name(),
+                p.fhir_url.as_str(),
             )
         })
         .collect();
@@ -588,16 +616,16 @@ fn print_list(config: &CliConfiguration) {
         .unwrap_or(0);
 
     println!(
-        "  {:<name_width$}  {:<auth_width$}  FHIR R4 URL",
+        "  {:<name_width$}  {:<auth_width$}  FHIR  URL",
         "NAME", "AUTH"
     );
-    for (name, auth, url) in &rows {
+    for (name, auth, version, url) in &rows {
         let marker = if config.active_profile.as_deref() == Some(*name) {
             '*'
         } else {
             ' '
         };
-        println!("{marker} {name:<name_width$}  {auth:<auth_width$}  {url}");
+        println!("{marker} {name:<name_width$}  {auth:<auth_width$}  {version:<4}  {url}");
     }
 }
 
@@ -614,7 +642,8 @@ fn print_profile(profile: &Profile, active: bool, secrets: Option<&ProfileSecret
                 profile.name.clone()
             },
         ),
-        ("FHIR R4 URL", profile.r4_url.clone()),
+        ("FHIR URL", profile.fhir_url.clone()),
+        ("FHIR version", profile.fhir_version.name().to_string()),
         ("Auth mode", mode.name()),
     ];
     if mode.uses_oidc() || !profile.oidc_discovery_uri.is_empty() {
@@ -775,7 +804,7 @@ mod tests {
             "profile",
             "create",
             "browser",
-            "--r4-url",
+            "--fhir-url",
             "http://localhost:3000/fhir",
             "--auth-mode",
             "authorization-code",
@@ -799,7 +828,7 @@ mod tests {
             "profile",
             "create",
             "service",
-            "--r4-url",
+            "--fhir-url",
             "http://localhost:3000/fhir",
             "--auth-mode",
             "client-credentials",
@@ -822,7 +851,7 @@ mod tests {
             "profile",
             "create",
             "basic",
-            "--r4-url",
+            "--fhir-url",
             "http://localhost:3000/fhir",
             "--auth-mode",
             "basic-auth",
@@ -839,7 +868,7 @@ mod tests {
             "profile",
             "create",
             "anonymous",
-            "--r4-url",
+            "--fhir-url",
             "http://localhost:3000/fhir",
             "--auth-mode",
             "none",
@@ -851,7 +880,7 @@ mod tests {
 
     #[test]
     fn missing_values_name_the_option_outside_a_terminal() {
-        let error = build(&["profile", "create", "x", "--r4-url", "http://localhost"])
+        let error = build(&["profile", "create", "x", "--fhir-url", "http://localhost"])
             .unwrap_err()
             .to_string();
         assert!(error.contains("--auth-mode"), "{error}");
@@ -860,7 +889,7 @@ mod tests {
             "profile",
             "create",
             "x",
-            "--r4-url",
+            "--fhir-url",
             "http://localhost",
             "--auth-mode",
             "client-credentials",
@@ -909,6 +938,46 @@ mod tests {
         };
         assert_eq!(name.as_deref(), Some("staging"));
         assert!(yes);
+    }
+
+    #[test]
+    fn a_profile_speaks_the_version_passed_and_r4_without_one() {
+        let anonymous = |extra: &[&str]| {
+            let mut args = vec![
+                "profile",
+                "create",
+                "x",
+                "--fhir-url",
+                "http://localhost/fhir",
+                "--auth-mode",
+                "none",
+            ];
+            args.extend_from_slice(extra);
+            build(&args).unwrap().0
+        };
+
+        assert_eq!(anonymous(&[]).fhir_version, DEFAULT_FHIR_VERSION);
+        for release in FHIRRelease::ALL {
+            let profile = anonymous(&["--fhir-version", release.name()]);
+            assert_eq!(profile.fhir_version, *release);
+        }
+
+        assert!(parse(&["profile", "create", "x", "--fhir-version", "r9"]).is_err());
+    }
+
+    #[test]
+    fn the_r4_url_option_still_sets_the_url() {
+        let (profile, _) = build(&[
+            "profile",
+            "create",
+            "x",
+            "--r4-url",
+            "http://localhost/fhir/r4",
+            "--auth-mode",
+            "none",
+        ])
+        .unwrap();
+        assert_eq!(profile.fhir_url, "http://localhost/fhir/r4");
     }
 
     #[test]

@@ -7,7 +7,6 @@ import {
   Data,
   DataType,
   FHIR_VERSION,
-  R4,
 } from "@haste-health/fhir-types/versions";
 
 import { toJSONPointer } from "./conversions.js";
@@ -134,10 +133,12 @@ export function pointer<
   >;
 }
 
-export function typedPointer<V, T>(): Loc<V, T, Parent<V>> {
-  return metaString(R4, "Unknown" as DataType<R4>, "unknown" as id) as Loc<
-    V,
-    T,
-    Parent<V>
-  >;
+export function typedPointer<V, T>(
+  fhirVersion: FHIR_VERSION
+): Loc<V, T, Parent<V>> {
+  return metaString(
+    fhirVersion,
+    "Unknown" as DataType<FHIR_VERSION>,
+    "unknown" as id
+  ) as Loc<V, T, Parent<V>>;
 }

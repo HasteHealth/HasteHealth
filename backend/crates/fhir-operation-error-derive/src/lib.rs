@@ -3,10 +3,9 @@
 //! `OperationOutcomeError`, and a `#[from]` field makes it convert from the
 //! error it wraps.
 
-use haste_fhir_model::r4::generated::terminology::{IssueType, ValueSetDef};
 use proc_macro::TokenStream;
 use proc_macro2::Span;
-use quote::{format_ident, quote};
+use quote::{format_ident, quote, quote_spanned};
 use syn::{
     Attribute, Data, DeriveInput, Fields, Ident, LitStr, Type, Variant, parse_macro_input,
     spanned::Spanned,
@@ -15,10 +14,13 @@ use syn::{
 const SEVERITIES: [&str; 4] = ["fatal", "error", "warning", "information"];
 
 /// One issue attribute: `#[error(code = "not-found", diagnostic = "...")]`.
-/// `severity` and `code` are the names of the model's constructors.
+/// `severity` and `constructor` are the names of the model's constructors.
 struct Issue {
     severity: Ident,
-    code: Ident,
+    /// The code as written: `not-found`.
+    code: LitStr,
+    /// The model's constructor of the code: `not_found`.
+    constructor: Ident,
     diagnostic: Option<LitStr>,
 }
 
@@ -38,16 +40,18 @@ fn parse_issue(attr: &Attribute) -> syn::Result<Option<Issue>> {
         if meta.path.is_ident("code") {
             let literal: LitStr = meta.value()?.parse()?;
             let value = literal.value();
-            if IssueType::CODES.binary_search(&value.as_str()).is_err() {
-                return Err(syn::Error::new(
-                    literal.span(),
-                    format!(
-                        "'{value}' is not a FHIR issue type; expected one of {:?}",
-                        IssueType::CODES
-                    ),
-                ));
-            }
-            code = Some(Ident::new(&value.replace('-', "_"), literal.span()));
+            // The model is not read here: the code is checked against it
+            // where the derive is compiled (`issue_expr`). Only what cannot
+            // name a constructor at all is refused now.
+            let mut constructor =
+                syn::parse_str::<Ident>(&value.replace('-', "_")).map_err(|_| {
+                    syn::Error::new(
+                        literal.span(),
+                        format!("'{value}' is not a FHIR issue type"),
+                    )
+                })?;
+            constructor.set_span(literal.span());
+            code = Some((literal, constructor));
         } else if meta.path.is_ident("diagnostic") {
             diagnostic = Some(meta.value()?.parse()?);
         } else {
@@ -56,12 +60,13 @@ fn parse_issue(attr: &Attribute) -> syn::Result<Option<Issue>> {
         Ok(())
     })?;
 
-    let Some(code) = code else {
+    let Some((code, constructor)) = code else {
         return Err(syn::Error::new(attr.span(), "an issue needs a `code`"));
     };
     Ok(Some(Issue {
         severity: severity.clone(),
         code,
+        constructor,
         diagnostic,
     }))
 }
@@ -72,13 +77,29 @@ fn issue_expr(issue: &Issue) -> proc_macro2::TokenStream {
     let Issue {
         severity,
         code,
+        constructor,
         diagnostic,
     } = issue;
+    // An error is answered in any release, so its code is one every release
+    // has. The model says so as a constant, so one that is not fails to
+    // compile at the code.
+    let refused = format!(
+        "'{}' is not an issue type every FHIR release has",
+        code.value()
+    );
+    let every_release_has_it = quote_spanned! {code.span()=>
+        const _: () = assert!(
+            haste_fhir_model::terminology::BoundCode::<
+                haste_fhir_model::terminology::IssueType,
+            >::every_release_has(#code),
+            #refused
+        );
+    };
     let diagnostics = diagnostic.as_ref().map_or_else(
         || quote! { None },
         |text| {
             quote! {
-                Some(Box::new(haste_fhir_model::r4::generated::types::FHIRString {
+                Some(Box::new(haste_fhir_model::shared::generated::types::FHIRString {
                     value: Some(format!(#text)),
                     ..Default::default()
                 }))
@@ -86,11 +107,14 @@ fn issue_expr(issue: &Issue) -> proc_macro2::TokenStream {
         },
     );
     quote! {
-        haste_fhir_model::r4::generated::resources::OperationOutcomeIssue {
-            severity: haste_fhir_model::r4::generated::terminology::IssueSeverity::#severity(),
-            code: haste_fhir_model::r4::generated::terminology::IssueType::#code(),
-            diagnostics: #diagnostics,
-            ..Default::default()
+        {
+            #every_release_has_it
+            haste_fhir_model::shared::generated::resources::OperationOutcomeIssue {
+                severity: haste_fhir_model::terminology::IssueSeverity::#severity(),
+                code: haste_fhir_model::terminology::IssueType::#constructor(),
+                diagnostics: #diagnostics,
+                ..Default::default()
+            }
         }
     }
 }
@@ -162,11 +186,8 @@ fn variant_arm(
     // The diagnostics format the fields before the `#[from]` field moves into the source.
     let arm = quote! {
         #pattern => {
-            let outcome = haste_fhir_model::r4::generated::resources::OperationOutcome {
-                issue: vec![#(#issues),*],
-                ..Default::default()
-            };
-            haste_fhir_operation_error::OperationOutcomeError::new(#source, outcome)
+            let issues = vec![#(#issues),*];
+            haste_fhir_operation_error::OperationOutcomeError::new(#source, issues)
         }
     };
     Ok((arm, from))
@@ -228,4 +249,53 @@ pub fn operation_error(input: TokenStream) -> TokenStream {
     expand(&input)
         .unwrap_or_else(syn::Error::into_compile_error)
         .into()
+}
+
+#[cfg(test)]
+mod tests {
+    use syn::parse_quote;
+
+    use super::*;
+
+    fn issue(attribute: &Attribute) -> Result<Issue, String> {
+        parse_issue(attribute)
+            .map(|issue| issue.expect("an issue attribute"))
+            .map_err(|error| error.to_string())
+    }
+
+    #[test]
+    fn an_issue_names_its_codes_constructor() {
+        let issue = issue(&parse_quote!(#[error(code = "not-found")])).unwrap();
+
+        assert_eq!(issue.code.value(), "not-found");
+        assert_eq!(issue.constructor.to_string(), "not_found");
+    }
+
+    #[test]
+    fn a_code_that_names_no_constructor_is_refused() {
+        for code in ["Not Found", "", "type"] {
+            let attribute: Attribute = parse_quote!(#[error(code = #code)]);
+
+            assert_eq!(
+                issue(&attribute).err(),
+                Some(format!("'{code}' is not a FHIR issue type"))
+            );
+        }
+    }
+
+    /// The model is asked where the derive is compiled: R5 adds `success`,
+    /// which an R4 outcome may not hold, and the model's own tests cover
+    /// what `every_release_has` answers.
+    #[test]
+    fn an_issue_asserts_that_every_release_has_its_code() {
+        let issue = issue(&parse_quote!(#[information(code = "success")])).unwrap();
+        let written = issue_expr(&issue).to_string();
+
+        assert!(
+            written.contains("every_release_has (\"success\")"),
+            "{written}"
+        );
+        assert!(written.contains("'success' is not an issue type every FHIR release has"));
+        assert!(written.contains("IssueType :: success ()"));
+    }
 }

@@ -23,7 +23,7 @@ use axum::{
 };
 use axum_client_ip::ClientIp;
 use axum_extra::{extract::Cached, routing::TypedPath};
-use haste_fhir_model::r4::generated::terminology::IssueType;
+use haste_fhir_model::terminology::IssueType;
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_search::SearchEngine;
 use haste_fhir_terminology::FHIRTerminology;
@@ -78,12 +78,15 @@ const HOUR_SECONDS: i32 = 60 * 60;
 
 /// Whether a reset email may still go to `email` for a request from `ip`.
 /// Spends one point of each hourly limit, counted in the store so the
-/// requests of a burst are counted one at a time. The address is counted
-/// whether or not it belongs to a user.
+/// requests of a burst are counted one at a time. `user` is the id of the
+/// user the address as typed belongs to: that user's limit is spent by that
+/// address alone. An address that belongs to no user is counted too, so a
+/// request costs the same either way.
 async fn within_reset_limits(
     rate_limit: &dyn RateLimit,
     tenant: &TenantId,
     email: &str,
+    user: Option<&str>,
     ip: Option<IpAddr>,
 ) -> Result<bool, OperationOutcomeError> {
     let spend = async |key: String, max: i32| match rate_limit
@@ -106,12 +109,14 @@ async fn within_reset_limits(
     {
         return Ok(false);
     }
-    let address = email.trim().to_lowercase();
-    spend(
-        format!("password_reset:email:{tenant}:{address}"),
-        RESETS_PER_EMAIL_PER_HOUR,
-    )
-    .await
+    let key = match user {
+        Some(user) => format!("password_reset:user:{tenant}:{user}"),
+        None => format!(
+            "password_reset:email:{tenant}:{}",
+            email.trim().to_lowercase()
+        ),
+    };
+    spend(key, RESETS_PER_EMAIL_PER_HOUR).await
 }
 
 #[allow(unused)]
@@ -148,13 +153,7 @@ pub async fn password_reset_initiate_post<
             Some(&branding),
         )
     };
-    let ip = ip.ok().map(|ClientIp(ip)| ip);
-    if !within_reset_limits(state.rate_limit.as_ref(), &tenant, &form.email, ip).await? {
-        tracing::info!("Password reset requested past the hourly limit");
-        return Ok(neutral_answer());
-    }
-
-    let user_search_results = TenantModelAdmin::search(
+    let user = TenantModelAdmin::search(
         &*state.repo,
         &tenant,
         &UserSearchClauses {
@@ -163,13 +162,29 @@ pub async fn password_reset_initiate_post<
             method: Some(AuthMethod::EmailPassword),
         },
     )
-    .await?;
+    .await?
+    .into_iter()
+    .next();
+
+    let ip = ip.ok().map(|ClientIp(ip)| ip);
+    if !within_reset_limits(
+        state.rate_limit.as_ref(),
+        &tenant,
+        &form.email,
+        user.as_ref().map(|user| user.id.as_str()),
+        ip,
+    )
+    .await?
+    {
+        tracing::info!("Password reset requested past the hourly limit");
+        return Ok(neutral_answer());
+    }
 
     // The answer is the same whether or not the address belongs to a user, so
     // this form cannot be used to find out which addresses have accounts. The
     // email is sent off the request for the same reason: waiting for it would
     // make a known address answer measurably slower than an unknown one.
-    if let Some(user) = user_search_results.into_iter().next() {
+    if let Some(user) = user {
         // Tell an invited user that setting a password accepts the invitation.
         let message = if user.email_verified {
             Message::default()
@@ -390,12 +405,24 @@ mod tests {
         }
     }
 
+    /// A request for `email`, which belongs to no user.
     async fn allowed(limit: &Counting, tenant: &str, email: &str, ip: Option<&str>) -> bool {
+        allowed_for(limit, tenant, email, None, ip).await
+    }
+
+    /// A request for `email`, which as typed belongs to `user`.
+    async fn allowed_for(
+        limit: &Counting,
+        tenant: &str,
+        email: &str,
+        user: Option<&str>,
+        ip: Option<&str>,
+    ) -> bool {
         let Ok(tenant) = TenantId::new(tenant.to_string()) else {
             panic!("not a tenant id: {tenant}");
         };
         let ip = ip.map(|ip| ip.parse().unwrap());
-        within_reset_limits(limit, &tenant, email, ip)
+        within_reset_limits(limit, &tenant, email, user, ip)
             .await
             .unwrap_or_else(|_| panic!("the limit could not be checked"))
     }
@@ -414,6 +441,25 @@ mod tests {
         // Another address, and the same one in another tenant, have their own.
         assert!(allowed(&limit, "tenant-a", "other@example.org", None).await);
         assert!(allowed(&limit, "tenant-b", "user@example.org", None).await);
+    }
+
+    /// Only the address that finds the user spends the user's resets.
+    #[tokio::test]
+    async fn another_spelling_of_an_address_leaves_the_users_resets() {
+        let limit = Counting::default();
+        for spelling in ["user@example.org ", "User@example.org", " USER@EXAMPLE.ORG"] {
+            for _ in 0..=RESETS_PER_EMAIL_PER_HOUR {
+                allowed(&limit, "tenant-a", spelling, None).await;
+            }
+        }
+
+        let user = Some("user-1");
+        for _ in 0..RESETS_PER_EMAIL_PER_HOUR {
+            assert!(allowed_for(&limit, "tenant-a", "user@example.org", user, None).await);
+        }
+        assert!(!allowed_for(&limit, "tenant-a", "user@example.org", user, None).await);
+        // The same user id in another tenant is another user.
+        assert!(allowed_for(&limit, "tenant-b", "user@example.org", user, None).await);
     }
 
     #[tokio::test]

@@ -1,0 +1,83 @@
+{
+  "resourceType" : "Parameters",
+  "parameter" : [{
+    "name" : "system",
+    "valueUri" : "http://hl7.org/fhir/test/CodeSystem/implicit-rules"
+  },{
+    "name" : "code",
+    "valueCode" : "A"
+  },{
+    "name" : "useSupplement",
+    "valueCanonical" : "http://hl7.org/fhir/test/CodeSystem/implicit-rules-supplement"
+  },{
+    "name" : "tx-resource",
+    "resource" : {
+      "resourceType" : "CodeSystem",
+      "id" : "implicit-rules-supplement",
+      "implicitRules" : "http://hl7.org/fhir/test/implicit-rules/unknown",
+      "url" : "http://hl7.org/fhir/test/CodeSystem/implicit-rules-supplement",
+      "version" : "1.0.0",
+      "name" : "ImplicitRulesTestSupplement",
+      "title" : "Supplement for the implicit rules tests",
+      "status" : "active",
+      "experimental" : false,
+      "date" : "2026-12-03",
+      "publisher" : "FHIR Project",
+      "content" : "supplement",
+      "supplements" : "http://hl7.org/fhir/test/CodeSystem/implicit-rules",
+      "concept" : [{
+        "code" : "A",
+        "designation" : [{
+          "language" : "fr",
+          "value" : "Concept A (fr)"
+        }]
+      }]
+    }
+  },{
+    "name" : "tx-resource",
+    "resource" : {
+      "resourceType" : "CodeSystem",
+      "id" : "implicit-rules",
+      "url" : "http://hl7.org/fhir/test/CodeSystem/implicit-rules",
+      "version" : "1.0.0",
+      "name" : "ImplicitRulesTest",
+      "title" : "Code system for the implicit rules tests",
+      "status" : "active",
+      "experimental" : false,
+      "date" : "2026-12-03",
+      "publisher" : "FHIR Project",
+      "caseSensitive" : true,
+      "hierarchyMeaning" : "is-a",
+      "content" : "complete",
+      "filter" : [{
+        "code" : "prop",
+        "operator" : ["="],
+        "value" : "a code"
+      }],
+      "property" : [{
+        "code" : "prop",
+        "uri" : "http://hl7.org/fhir/test/CodeSystem/properties#prop",
+        "type" : "code"
+      }],
+      "concept" : [{
+        "code" : "A",
+        "display" : "Concept A",
+        "designation" : [{
+          "language" : "de",
+          "value" : "Konzept A"
+        }],
+        "property" : [{
+          "code" : "prop",
+          "valueCode" : "x"
+        }],
+        "concept" : [{
+          "code" : "A1",
+          "display" : "Concept A1"
+        }]
+      },{
+        "code" : "B",
+        "display" : "Concept B"
+      }]
+    }
+  }]
+}

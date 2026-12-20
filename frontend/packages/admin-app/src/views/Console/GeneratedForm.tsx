@@ -2,14 +2,13 @@ import { useAtomValue } from "jotai";
 import React, { useEffect, useMemo, useState } from "react";
 
 import { FHIRGenerativeForm, Loading, Setter } from "@haste-health/components";
-import {
-  Resource,
-  StructureDefinition,
-} from "@haste-health/fhir-types/r4/types";
-import { R4 } from "@haste-health/fhir-types/versions";
+import * as r4 from "@haste-health/fhir-types/r4/types";
 
 import { getClient } from "../../db/client";
-import { getStructures } from "../../db/structures";
+import { StructureDefinition, getStructures } from "../../db/structures";
+
+type Resource = r4.Resource;
+import { getFHIRVersion } from "../../db/fhirVersion";
 
 /**
  * A resource as a form built from its StructureDefinition: the one view in
@@ -26,6 +25,7 @@ export function GeneratedForm({
   onChange?: React.Dispatch<React.SetStateAction<Resource | undefined>>;
 }>) {
   const client = useAtomValue(getClient);
+  const fhirVersion = useAtomValue(getFHIRVersion);
   const structures = useAtomValue(getStructures);
   const [sd, setSd] = useState<StructureDefinition>();
 
@@ -61,8 +61,9 @@ export function GeneratedForm({
     <fieldset className="min-w-0" disabled={!onChange}>
       <FHIRGenerativeForm
         client={client}
-        fhirVersion={R4}
-        structureDefinition={sd}
+        fhirVersion={fhirVersion}
+        // The form is typed with R4's definition and reads either version's.
+        structureDefinition={sd as r4.StructureDefinition}
         value={resource}
         setValue={setValue}
       />

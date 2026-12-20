@@ -7,13 +7,11 @@
 //! `HL7_UPDATE_KNOWN_FAILURES=1 cargo test -p haste-fhirpath --test hl7_suite`
 //! and print the full report with `-- --nocapture`.
 
-use haste_fhir_model::r4::{
-    conversion::{
-        BOOLEAN_TYPES, DATE_TIME_TYPES, NUMBER_TYPES, STRING_TYPES, downcast_bool,
-        downcast_datetime, downcast_number, downcast_string,
-    },
-    generated::resources::Resource,
+use haste_fhir_model::conversion::{
+    BOOLEAN_TYPES, DATE_TIME_TYPES, NUMBER_TYPES, STRING_TYPES, downcast_bool, downcast_datetime,
+    downcast_number, downcast_string,
 };
+use haste_fhir_model::r4::generated::resources as r4;
 use haste_fhirpath::FPEngine;
 use haste_reflect::MetaValue;
 use serde_json::Value;
@@ -185,7 +183,7 @@ fn format_actual(actual: &[Item]) -> String {
 /// on its own thread, so a panic or an evaluation that never finishes is reported as
 /// that test's failure. A thread that times out is left running until the process exits.
 fn evaluate(
-    resource: Option<Arc<Resource>>,
+    resource: Option<Arc<r4::Resource>>,
     context: Option<String>,
     expression: String,
 ) -> Result<Result<Vec<Item>, String>, Outcome> {
@@ -216,7 +214,7 @@ fn evaluate(
 }
 
 async fn evaluate_async(
-    resource: Option<Arc<Resource>>,
+    resource: Option<Arc<r4::Resource>>,
     context: Option<String>,
     expression: String,
 ) -> Result<Vec<Item>, String> {
@@ -251,7 +249,7 @@ async fn evaluate_async(
         .collect())
 }
 
-fn run_test(test: &Value, resource: Option<Arc<Resource>>) -> Outcome {
+fn run_test(test: &Value, resource: Option<Arc<r4::Resource>>) -> Outcome {
     let expression = str_field(test, "expression")
         .unwrap_or_default()
         .to_string();
@@ -339,15 +337,15 @@ fn run_test(test: &Value, resource: Option<Arc<Resource>>) -> Outcome {
 }
 
 fn load_input(
-    cache: &mut HashMap<String, Arc<Resource>>,
+    cache: &mut HashMap<String, Arc<r4::Resource>>,
     file: &str,
-) -> Result<Arc<Resource>, String> {
+) -> Result<Arc<r4::Resource>, String> {
     if let Some(resource) = cache.get(file) {
         return Ok(resource.clone());
     }
     let path = suite_dir().join("input").join(file);
     let text = std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
-    let resource: Resource =
+    let resource: r4::Resource =
         serde_json::from_str(&text).map_err(|e| format!("{file} does not deserialize: {e}"))?;
     let resource = Arc::new(resource);
     cache.insert(file.to_string(), resource.clone());

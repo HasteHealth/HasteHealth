@@ -3,11 +3,8 @@ use crate::request::{
     SearchResponse,
 };
 use axum::response::IntoResponse;
-use haste_fhir_model::r4::generated::{
-    resources::Resource,
-    terminology::IssueType,
-    types::{FHIRId, FHIRInstant},
-};
+use haste_fhir_model::types::{FHIRId, FHIRInstant};
+use haste_fhir_model::{Json, Resource, terminology::IssueType};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_reflect::MetaValue;
 use http::{HeaderMap, StatusCode};
@@ -138,7 +135,7 @@ impl IntoResponse for FHIRResponse {
 }
 
 impl FHIRResponse {
-    fn json_response<T: serde::Serialize>(
+    fn json_response<T: Json>(
         status: StatusCode,
         header: HeaderMap,
         value: &T,
@@ -147,16 +144,16 @@ impl FHIRResponse {
             status,
             header,
             // Unwrap should be safe here.
-            serde_json::to_string(value).unwrap(),
+            value.to_json_string().unwrap(),
         )
             .into_response()
     }
 
-    fn ok_json<T: serde::Serialize>(header: HeaderMap, value: &T) -> axum::response::Response {
+    fn ok_json<T: Json>(header: HeaderMap, value: &T) -> axum::response::Response {
         Self::json_response(StatusCode::OK, header, value)
     }
 
-    fn created_json<T: serde::Serialize>(header: HeaderMap, value: &T) -> axum::response::Response {
+    fn created_json<T: Json>(header: HeaderMap, value: &T) -> axum::response::Response {
         Self::json_response(StatusCode::CREATED, header, value)
     }
 

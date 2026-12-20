@@ -34,8 +34,8 @@ use crate::{
 use axum::response::{IntoResponse, Redirect, Response};
 use axum_client_ip::ClientIp;
 use email_address::EmailAddress;
-use haste_fhir_model::r4::generated::{
-    resources::User as UserResource,
+use haste_fhir_model::{
+    shared::generated::resources::User as UserResource,
     terminology::{IssueType, UserRole},
     types::FHIRString,
 };

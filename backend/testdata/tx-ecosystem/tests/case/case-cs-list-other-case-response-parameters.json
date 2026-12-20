@@ -1,0 +1,61 @@
+{
+  "resourceType" : "Parameters",
+  "parameter" : [{
+    "name" : "code",
+    "valueCode" : "alpha"
+  },
+  {
+    "name" : "issues",
+    "resource" : {
+      "resourceType" : "OperationOutcome",
+      "issue" : [{
+        "$optional-properties$" : ["expression", "location"],
+        "extension" : [{
+          "$optional$" : "!tx.fhir.org",
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-message-id",
+          "valueString" : "None_of_the_provided_codes_are_in_the_value_set_one"
+        }],
+        "severity" : "error",
+        "code" : "code-invalid",
+        "details" : {
+          "coding" : [{
+            "system" : "http://hl7.org/fhir/tools/CodeSystem/tx-issue-type",
+            "code" : "not-in-vs"
+          }],
+          "text" : "$fragments:http://hl7.org/fhir/test/CodeSystem/case-sensitive-hierarchy#alpha|http://hl7.org/fhir/test/ValueSet/case-cs-list$"
+        },
+        "expression" : ["Coding.code"]
+      },
+      {
+        "$optional-properties$" : ["expression", "location"],
+        "extension" : [{
+          "$optional$" : "!tx.fhir.org",
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-message-id",
+          "valueString" : "$choice:Unknown_Code_in_Version|Unknown_Code_in$"
+        }],
+        "severity" : "error",
+        "code" : "code-invalid",
+        "details" : {
+          "coding" : [{
+            "system" : "http://hl7.org/fhir/tools/CodeSystem/tx-issue-type",
+            "code" : "invalid-code"
+          }],
+          "text" : "$fragments:alpha|http://hl7.org/fhir/test/CodeSystem/case-sensitive-hierarchy$"
+        },
+        "expression" : ["Coding.code"]
+      }]
+    }
+  },
+  {
+    "name" : "message",
+    "valueString" : "$fragments:http://hl7.org/fhir/test/CodeSystem/case-sensitive-hierarchy#alpha|http://hl7.org/fhir/test/ValueSet/case-cs-list|5.0.0$"
+  },
+  {
+    "name" : "result",
+    "valueBoolean" : false
+  },
+  {
+    "name" : "system",
+    "valueUri" : "http://hl7.org/fhir/test/CodeSystem/case-sensitive-hierarchy"
+  }]
+}

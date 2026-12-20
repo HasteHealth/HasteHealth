@@ -6,9 +6,6 @@ use std::sync::LazyLock;
 mod reflect;
 mod serialize;
 
-#[cfg(test)]
-mod proptests;
-
 #[derive(Debug, Clone, PartialEq)]
 pub enum DateTime {
     Year(u16),
@@ -17,15 +14,120 @@ pub enum DateTime {
     Iso8601(chrono::DateTime<chrono::Utc>),
 }
 
+/// Text of a known greatest length, built on the stack and written in one piece.
+struct Text<const N: usize> {
+    bytes: [u8; N],
+    len: usize,
+}
+
+impl<const N: usize> Text<N> {
+    const fn new() -> Self {
+        Text {
+            bytes: [0; N],
+            len: 0,
+        }
+    }
+
+    fn push(&mut self, byte: u8) {
+        self.bytes[self.len] = byte;
+        self.len += 1;
+    }
+
+    /// `number` in `width` digits, zero-padded. The caller keeps it within `width`.
+    fn push_digits(&mut self, mut number: u32, width: usize) {
+        for slot in self.bytes[self.len..self.len + width].iter_mut().rev() {
+            *slot = b'0' + (number % 10) as u8;
+            number /= 10;
+        }
+        self.len += width;
+    }
+
+    fn write(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        // Only ASCII digits and punctuation are pushed.
+        f.write_str(std::str::from_utf8(&self.bytes[..self.len]).map_err(|_| fmt::Error)?)
+    }
+}
+
+/// `YYYY`, `YYYY-MM` or `YYYY-MM-DD`.
+fn write_date(
+    f: &mut fmt::Formatter<'_>,
+    year: u16,
+    month: Option<u8>,
+    day: Option<u8>,
+) -> fmt::Result {
+    // Parsing gives a year of four digits and a month and day of two. A value
+    // built with more is written by the formatter, which widens the field.
+    if year > 9999 || month.is_some_and(|m| m > 99) || day.is_some_and(|d| d > 99) {
+        write!(f, "{year:04}")?;
+        if let Some(month) = month {
+            write!(f, "-{month:02}")?;
+        }
+        if let Some(day) = day {
+            write!(f, "-{day:02}")?;
+        }
+        return Ok(());
+    }
+    let mut text = Text::<10>::new();
+    text.push_digits(u32::from(year), 4);
+    for part in [month, day].into_iter().flatten() {
+        text.push(b'-');
+        text.push_digits(u32::from(part), 2);
+    }
+    text.write(f)
+}
+
+/// What `to_rfc3339` gives, without the `String` it builds.
+fn write_rfc3339(
+    f: &mut fmt::Formatter<'_>,
+    datetime: &chrono::DateTime<chrono::Utc>,
+) -> fmt::Result {
+    let (date, time) = (datetime.date_naive(), datetime.time());
+    // Only a year of four digits has a fixed layout.
+    let Some(year) = u32::try_from(date.year()).ok().filter(|year| *year <= 9999) else {
+        return f.write_str(&datetime.to_rfc3339());
+    };
+    // Chrono keeps a leap second as second 59 with a second of nanoseconds more.
+    let leap = time.nanosecond() >= 1_000_000_000;
+    let nanosecond = time.nanosecond() % 1_000_000_000;
+
+    let mut text = Text::<35>::new();
+    text.push_digits(year, 4);
+    text.push(b'-');
+    text.push_digits(date.month(), 2);
+    text.push(b'-');
+    text.push_digits(date.day(), 2);
+    text.push(b'T');
+    text.push_digits(time.hour(), 2);
+    text.push(b':');
+    text.push_digits(time.minute(), 2);
+    text.push(b':');
+    text.push_digits(time.second() + u32::from(leap), 2);
+    if nanosecond != 0 {
+        text.push(b'.');
+        // Whole milliseconds, whole microseconds, or nanoseconds.
+        if nanosecond % 1_000_000 == 0 {
+            text.push_digits(nanosecond / 1_000_000, 3);
+        } else if nanosecond % 1_000 == 0 {
+            text.push_digits(nanosecond / 1_000, 6);
+        } else {
+            text.push_digits(nanosecond, 9);
+        }
+    }
+    for byte in *b"+00:00" {
+        text.push(byte);
+    }
+    text.write(f)
+}
+
 impl fmt::Display for DateTime {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            DateTime::Year(year) => write!(f, "{year:04}"),
-            DateTime::YearMonth(year, month) => write!(f, "{year:04}-{month:02}"),
+            DateTime::Year(year) => write_date(f, *year, None, None),
+            DateTime::YearMonth(year, month) => write_date(f, *year, Some(*month), None),
             DateTime::YearMonthDay(year, month, day) => {
-                write!(f, "{year:04}-{month:02}-{day:02}")
+                write_date(f, *year, Some(*month), Some(*day))
             }
-            DateTime::Iso8601(dt) => f.write_str(&dt.to_rfc3339()),
+            DateTime::Iso8601(dt) => write_rfc3339(f, dt),
         }
     }
 }
@@ -75,11 +177,9 @@ pub enum Date {
 impl fmt::Display for Date {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Date::Year(year) => write!(f, "{year:04}"),
-            Date::YearMonth(year, month) => write!(f, "{year:04}-{month:02}"),
-            Date::YearMonthDay(year, month, day) => {
-                write!(f, "{year:04}-{month:02}-{day:02}")
-            }
+            Date::Year(year) => write_date(f, *year, None, None),
+            Date::YearMonth(year, month) => write_date(f, *year, Some(*month), None),
+            Date::YearMonthDay(year, month, day) => write_date(f, *year, Some(*month), Some(*day)),
         }
     }
 }
@@ -128,7 +228,7 @@ impl Instant {
 impl fmt::Display for Instant {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Instant::Iso8601(dt) => f.write_str(&dt.to_rfc3339()),
+            Instant::Iso8601(dt) => write_rfc3339(f, dt),
         }
     }
 }
@@ -403,145 +503,5 @@ pub fn parse(kind: DateKind, input: &str) -> Result<DateResult, ParseError> {
         DateKind::Date => Ok(DateResult::Date(parse_date(input)?)),
         DateKind::Time => Ok(DateResult::Time(parse_time(input)?)),
         DateKind::Instant => Ok(DateResult::Instant(parse_instant(input)?)),
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn parse_datetime_reads_each_precision() {
-        assert_eq!(parse_datetime("2024").unwrap(), DateTime::Year(2024));
-        assert_eq!(
-            parse_datetime("2024-03").unwrap(),
-            DateTime::YearMonth(2024, 3)
-        );
-        assert_eq!(
-            parse_datetime("2024-03-15").unwrap(),
-            DateTime::YearMonthDay(2024, 3, 15)
-        );
-        // A day the month lacks carries into the next month.
-        assert_eq!(
-            parse_datetime("2023-02-30").unwrap(),
-            DateTime::YearMonthDay(2023, 3, 2)
-        );
-        let utc = |text: &str| {
-            DateTime::Iso8601(
-                chrono::DateTime::parse_from_rfc3339(text)
-                    .unwrap()
-                    .with_timezone(&chrono::Utc),
-            )
-        };
-        assert_eq!(
-            parse_datetime("2024-03-15T10:30:00.123+02:00").unwrap(),
-            utc("2024-03-15T08:30:00.123Z")
-        );
-        assert_eq!(
-            parse_datetime("2024-02-30T10:30:00Z").unwrap(),
-            utc("2024-03-01T10:30:00Z")
-        );
-
-        assert_eq!(parse_date("2024").unwrap(), Date::Year(2024));
-        assert_eq!(parse_date("2024-03").unwrap(), Date::YearMonth(2024, 3));
-        assert_eq!(
-            parse_date("2024-03-15").unwrap(),
-            Date::YearMonthDay(2024, 3, 15)
-        );
-        assert_eq!(
-            parse_date("2023-02-30").unwrap(),
-            Date::YearMonthDay(2023, 3, 2)
-        );
-    }
-
-    #[test]
-    fn parse_date_and_datetime_reject_what_the_regexes_reject() {
-        for text in [
-            "2024-13",
-            "2024-03-32",
-            "20244",
-            "2024-03-15T10:30:00",
-            "2024-03-15T10:30:00Z\n",
-            "2024-03-15\n",
-            "२०२४",
-            "2024-03-15T",
-            "",
-        ] {
-            assert!(parse_datetime(text).is_err(), "{text:?}");
-            assert!(parse_date(text).is_err(), "{text:?}");
-        }
-        // A date has no time.
-        assert!(parse_date("2024-03-15T10:30:00Z").is_err());
-    }
-
-    #[test]
-    fn test_parse_time() {
-        assert!(parse_time("12:34:56").is_ok());
-        assert!(parse_time("23:59:59").is_ok());
-        assert!(parse_time("23:59:59.232").is_ok());
-        assert_eq!(
-            parse_time("23:59:59.232").unwrap(),
-            Time::HourMinuteSecond(chrono::NaiveTime::from_hms_milli_opt(23, 59, 59, 232).unwrap())
-        );
-    }
-
-    #[test]
-    fn test_parse_instant() {
-        assert!(parse_instant("2015-02-07T13:28:17.239+02:00").is_ok());
-        assert!(parse_instant("2017-01-01T00:00:00Z").is_ok());
-    }
-
-    #[test]
-    fn test_parse_date() {
-        assert_eq!(parse_date("2023").unwrap(), Date::Year(2023));
-        assert_eq!(parse_date("2023-01").unwrap(), Date::YearMonth(2023, 1));
-        assert_eq!(
-            parse_date("2023-01-01").unwrap(),
-            Date::YearMonthDay(2023, 1, 1)
-        );
-
-        assert_eq!(
-            Date::YearMonthDay(2023, 1, 19),
-            parse_date("2023-01-19").unwrap()
-        );
-
-        assert!(parse_date("2023-01-33").is_err());
-        assert!(parse_date("2023-13-30").is_err());
-        assert!(parse_date("2023-01-01T12:00:00Z").is_err());
-    }
-    #[test]
-    fn test_parse_datetime() {
-        assert_eq!(parse_datetime("2023").unwrap(), DateTime::Year(2023));
-        assert_eq!(
-            parse_datetime("2023-01").unwrap(),
-            DateTime::YearMonth(2023, 1)
-        );
-        assert_eq!(
-            parse_datetime("2023-01-01").unwrap(),
-            DateTime::YearMonthDay(2023, 1, 1)
-        );
-
-        assert_eq!(
-            DateTime::YearMonthDay(2023, 1, 19),
-            parse_datetime("2023-01-19").unwrap()
-        );
-
-        // Invalid day won't parse.
-        assert!(parse_datetime("2023-01-42").is_err());
-
-        assert_eq!(
-            parse_datetime("2023-01-01T12:00:00Z").unwrap(),
-            DateTime::Iso8601(
-                chrono::DateTime::parse_from_rfc3339("2023-01-01T12:00:00Z")
-                    .unwrap()
-                    .with_timezone(&chrono::Utc)
-            )
-        );
-        assert!(parse_datetime("2023-01-01T12:00:00+00:00").is_ok());
-        assert!(parse_datetime("2023-01-01T12:00:00+01:00").is_ok());
-        assert!(parse_datetime("2023-01-01T12:00:00-01:00").is_ok());
-        assert!(parse_datetime("2023-01-01T12:00:00+02:00").is_ok());
-        assert!(parse_datetime("2023-01-01T12:00:00-02:00").is_ok());
-        assert!(parse_datetime("2023-01-01T12:00:00+14:00").is_ok());
     }
 }

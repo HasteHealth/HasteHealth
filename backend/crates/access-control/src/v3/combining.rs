@@ -2,7 +2,7 @@
 //! [`step`] takes in one more rule decision and [`finish`] settles the result.
 
 use super::Decision;
-use haste_fhir_model::r4::generated::terminology::{Accesspolicyv3combining, BoundCode};
+use haste_fhir_model::terminology::{Accesspolicyv3combining, BoundCode};
 use std::{cmp::max_by_key, ops::ControlFlow};
 
 /// Rank when a deny wins. An indeterminate rule counts as a deny, so it outranks a permit.

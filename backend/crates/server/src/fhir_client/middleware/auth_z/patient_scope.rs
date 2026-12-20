@@ -17,18 +17,18 @@ use haste_fhir_client::{
     request::{FHIRRequest, InvocationRequest, SearchRequest},
     url::{Parameter, ParsedParameter, ParsedParameters},
 };
-use haste_fhir_model::r4::generated::resources::{Resource, ResourceType};
+use haste_fhir_model::{AnyResourceType, FHIRRelease, Resource};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_search::AnyOf;
 
 /// Types a patient app needs that no CompartmentDefinition can place in a
 /// compartment, since they carry no patient reference. Read and search only.
-static SHARED_TYPES: &[ResourceType] = &[
-    ResourceType::Practitioner,
-    ResourceType::PractitionerRole,
-    ResourceType::Organization,
-    ResourceType::Location,
-    ResourceType::Medication,
+static SHARED_TYPES: &[AnyResourceType] = &[
+    AnyResourceType::Practitioner,
+    AnyResourceType::PractitionerRole,
+    AnyResourceType::Organization,
+    AnyResourceType::Location,
+    AnyResourceType::Medication,
 ];
 
 /// Refuses what a compartment cannot bound.
@@ -37,7 +37,11 @@ static SHARED_TYPES: &[ResourceType] = &[
 ///
 /// Writes, history, system-level search, chained or `_has` parameters, and
 /// types outside the compartment are forbidden.
-pub fn check_request(request: &FHIRRequest) -> Result<(), OperationOutcomeError> {
+/// `release` is the project's.
+pub fn check_request(
+    release: FHIRRelease,
+    request: &FHIRRequest,
+) -> Result<(), OperationOutcomeError> {
     match request {
         FHIRRequest::Create(_)
         | FHIRRequest::Update(_)
@@ -53,16 +57,16 @@ pub fn check_request(request: &FHIRRequest) -> Result<(), OperationOutcomeError>
         )),
         FHIRRequest::Search(SearchRequest::Type(search)) => {
             check_search_parameters(&search.parameters)?;
-            check_type(&search.resource_type)
+            check_type(release, &search.resource_type)
         }
-        FHIRRequest::Read(read) => check_type(&read.resource_type),
-        FHIRRequest::VersionRead(vread) => check_type(&vread.resource_type),
+        FHIRRequest::Read(read) => check_type(release, &read.resource_type),
+        FHIRRequest::VersionRead(vread) => check_type(release, &vread.resource_type),
         // The compartment handler runs its searches back through the client,
         // where each one is checked and filtered on its own.
         FHIRRequest::Compartment(compartment) => match compartment.request.as_ref() {
             FHIRRequest::Search(SearchRequest::Type(search)) => {
                 check_search_parameters(&search.parameters)?;
-                check_type(&search.resource_type)
+                check_type(release, &search.resource_type)
             }
             _ => Err(forbidden(
                 "Only compartment searches are supported under a patient-level scope",
@@ -83,7 +87,7 @@ pub fn check_request(request: &FHIRRequest) -> Result<(), OperationOutcomeError>
 pub fn allows_invocation(patient_id: &str, invocation: &InvocationRequest) -> bool {
     match invocation {
         InvocationRequest::Instance(request) => {
-            request.resource_type == ResourceType::Patient
+            request.resource_type == AnyResourceType::Patient
                 && request.id == patient_id
                 && request.operation.name() == "everything"
         }
@@ -98,7 +102,11 @@ pub fn allows_invocation(patient_id: &str, invocation: &InvocationRequest) -> bo
 /// gets a filter nothing matches: [`check_request`] refuses those, and a
 /// search that reaches storage another way must fail closed.
 #[must_use]
-pub fn search_filter(patient_id: &str, resource_type: Option<&ResourceType>) -> Option<AnyOf> {
+pub fn search_filter(
+    release: FHIRRelease,
+    patient_id: &str,
+    resource_type: Option<&AnyResourceType>,
+) -> Option<AnyOf> {
     let resource_type = resource_type?;
     if SHARED_TYPES.contains(resource_type) {
         return None;
@@ -111,12 +119,12 @@ pub fn search_filter(patient_id: &str, resource_type: Option<&ResourceType>) -> 
         chains: Vec::new(),
     };
 
-    let mut parameters: Vec<Parameter> = patient_compartment_parameters(resource_type)
+    let mut parameters: Vec<Parameter> = patient_compartment_parameters(release, resource_type)
         .unwrap_or_default()
         .iter()
         .map(|name| parameter(name, format!("Patient/{patient_id}")))
         .collect();
-    if *resource_type == ResourceType::Patient {
+    if *resource_type == AnyResourceType::Patient {
         parameters.push(parameter("_id", patient_id.to_string()));
     }
 
@@ -124,14 +132,21 @@ pub fn search_filter(patient_id: &str, resource_type: Option<&ResourceType>) -> 
 }
 
 /// Whether `resource` may be returned: a shared type or a compartment member.
-pub async fn resource_in_scope(patient_id: &str, resource: &Resource) -> bool {
+pub async fn resource_in_scope(
+    release: FHIRRelease,
+    patient_id: &str,
+    resource: &Resource,
+) -> bool {
     SHARED_TYPES.contains(&resource.resource_type())
-        || in_patient_compartment(resource, patient_id).await
+        || in_patient_compartment(release, resource, patient_id).await
 }
 
-fn check_type(resource_type: &ResourceType) -> Result<(), OperationOutcomeError> {
+fn check_type(
+    release: FHIRRelease,
+    resource_type: &AnyResourceType,
+) -> Result<(), OperationOutcomeError> {
     if SHARED_TYPES.contains(resource_type)
-        || patient_compartment_parameters(resource_type).is_some()
+        || patient_compartment_parameters(release, resource_type).is_some()
     {
         return Ok(());
     }

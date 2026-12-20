@@ -35,12 +35,20 @@ stops at the first failure:
 
 | Step           | Reads                                                                                    | Writes                                                                                               |
 | -------------- | ---------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| `test-support` | `backend/testscripts/core/base`, `backend/testreports/*.json`                            | `static/test-reports/support.json` (the conformance report)                                          |
-| `test-suites`  | the US Core 9.0.0 and 7.0.0, g10, access control and SQL on FHIR TestScripts and reports | `static/test-reports/suites/*.json` (one per suite), `static/test-reports/suites.json` (totals)      |
-| `server`       | the local server (`HASTE_HEALTH_*`, see `.env.example`)                                  | `static/fhir/R4/metadata.json`, `static/fhir/R4/OperationDefinition/*.json`, `static/mcp/tools.json` |
-| `fhir`         | `artifacts/r4`, the conformance report, the server snapshot                              | `docs/reference/fhir/**` pages, `src/fhir-model/*.json`, `static/fhir/R4/<Type>.json`                |
-| `social-card`  | the conformance report                                                                   | `static/img/social-card.{svg,png}`                                                                   |
+| `test-support` | `backend/testscripts/core/base` (R4) and `core/r5`, `backend/testreports/*.json`         | `static/test-reports/support.json` (R4's conformance report), `support-r5.json` (R5's)               |
+| `test-suites`  | the US Core 9.0.0 and 7.0.0, g10, access control, SQL on FHIR, CARIN Blue Button and cross-release TestScripts and reports | `static/test-reports/suites/*.json` (one per suite), `static/test-reports/suites.json` (totals)      |
+| `server`       | the local server (`HASTE_HEALTH_*`, see `.env.example`): an R4 and an R5 project         | `static/fhir/<R4\|R5>/metadata.json`, `static/fhir/<R4\|R5>/OperationDefinition/*.json`, `static/mcp/tools.json` |
+| `fhir`         | `artifacts/r4`, `artifacts/r5`, each one's conformance report and server snapshot        | `docs/reference/fhir/<r4\|r5>/**` pages, `src/fhir-model/<r4\|r5>/*.json`, `static/fhir/<R4\|R5>/<Type>.json` |
+| `social-card`  | R4's conformance report                                                                  | `static/img/social-card.{svg,png}`                                                                   |
 | `pricing`      | the backend's subscription tiers (`cargo run`)                                           | `static/pricing/tiers.json`                                                                          |
+
+The site documents every FHIR release listed in `scripts/generate/lib.mjs`
+(`RELEASES`: R4 and R5), and each step writes every release's files. R4's pages
+keep the URLs they had before R5 (`/docs/reference/fhir/model/...`); R5's are
+under `/docs/reference/fhir/r5/`. The `server` step snapshots a release from a
+project of that release: R4 from `HASTE_HEALTH_PROJECT`, R5 from
+`HASTE_HEALTH_R5_PROJECT`, and it keeps the committed R5 snapshot when that is
+not set.
 
 Run a subset by naming steps, `pnpm generate server fhir`, and check that the
 committed outputs are current with `pnpm check-generated` (the steps that can
@@ -53,5 +61,5 @@ and run it again instead.
 
 The site is deployed to Cloudflare by the `deploy-website` job in
 `.github/workflows/test_e2e.yml` on every push to `main`, after refreshing
-the conformance report from that run's core TestReports.
+the conformance reports from that run's TestReports.
 `pnpm wrangler` builds and deploys from a local checkout.

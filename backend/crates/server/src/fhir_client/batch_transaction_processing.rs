@@ -18,9 +18,10 @@ use haste_fhir_client::{
     },
     url::{ParsedParameter, ParsedParameters},
 };
-use haste_fhir_model::r4::generated::{
-    resources::{Bundle, BundleEntry, BundleEntryResponse, Resource, ResourceType},
-    terminology::{BundleType, IssueType},
+use haste_fhir_model::{AnyResourceType, FHIRRelease, Resource, terminology::IssueType};
+use haste_fhir_model::{
+    Bundle, BundleEntry, BundleEntryResponse,
+    terminology::BundleType,
     types::{FHIRString, FHIRUri, Reference},
 };
 use haste_fhir_operation_error::OperationOutcomeError;
@@ -30,106 +31,91 @@ use petgraph::graph::{DiGraph, NodeIndex};
 use petgraph::{algo::toposort, visit::EdgeRef};
 use std::{collections::HashMap, ptr::NonNull, str::FromStr, sync::Arc};
 
-fn convert_bundle_entry(fhir_response: Result<FHIRResponse, OperationOutcomeError>) -> BundleEntry {
-    match fhir_response {
-        Ok(FHIRResponse::Create(res)) => BundleEntry {
-            resource: Some(Box::new(res.resource)),
+/// The entry of a request that failed: `error`'s outcome, as the release's
+/// resource.
+fn error_entry(release: FHIRRelease, error: &OperationOutcomeError) -> BundleEntry {
+    BundleEntry {
+        response: Some(BundleEntryResponse {
+            outcome: Some(Box::new(release.outcome(error.outcome().issue.clone()))),
             ..Default::default()
-        },
+        }),
+        ..Default::default()
+    }
+}
+
+/// The entry that holds a response's resource.
+fn resource_entry(resource: Resource) -> BundleEntry {
+    BundleEntry {
+        resource: Some(Box::new(resource)),
+        ..Default::default()
+    }
+}
+
+/// The entry that holds a response's Bundle, as the release's Bundle resource.
+fn bundle_entry(release: FHIRRelease, bundle: Bundle) -> BundleEntry {
+    match release.bundle(bundle) {
+        Some(bundle) => resource_entry(bundle),
+        None => error_entry(
+            release,
+            &OperationOutcomeError::error(
+                IssueType::not_supported(),
+                format!(
+                    "A Bundle cannot be returned in a bundle of FHIR {}.",
+                    release.name()
+                ),
+            ),
+        ),
+    }
+}
+
+fn convert_bundle_entry(
+    release: FHIRRelease,
+    fhir_response: Result<FHIRResponse, OperationOutcomeError>,
+) -> BundleEntry {
+    match fhir_response {
+        Ok(FHIRResponse::Create(res)) => resource_entry(res.resource),
         Ok(FHIRResponse::Read(res)) => {
             if let Some(resource) = res.resource {
-                BundleEntry {
-                    resource: Some(Box::new(resource)),
-                    ..Default::default()
-                }
+                resource_entry(resource)
             } else {
-                BundleEntry {
-                    response: Some(BundleEntryResponse {
-                        outcome: Some(Box::new(Resource::OperationOutcome(
-                            OperationOutcomeError::error(
-                                IssueType::not_found(),
-                                "Resource not found".to_string(),
-                            )
-                            .outcome()
-                            .clone(),
-                        ))),
-                        ..Default::default()
-                    }),
-                    ..Default::default()
-                }
+                error_entry(
+                    release,
+                    &OperationOutcomeError::error(
+                        IssueType::not_found(),
+                        "Resource not found".to_string(),
+                    ),
+                )
             }
         }
-        Ok(FHIRResponse::Update(res)) => BundleEntry {
-            resource: Some(Box::new(res.resource)),
-            ..Default::default()
-        },
-        Ok(FHIRResponse::VersionRead(res)) => BundleEntry {
-            resource: Some(Box::new(res.resource)),
-            ..Default::default()
-        },
+        Ok(FHIRResponse::Update(res)) => resource_entry(res.resource),
+        Ok(FHIRResponse::VersionRead(res)) => resource_entry(res.resource),
         Ok(FHIRResponse::Delete(_res)) => BundleEntry {
             resource: None,
             ..Default::default()
         },
         Ok(FHIRResponse::History(res)) => match res {
-            HistoryResponse::Instance(res) => BundleEntry {
-                resource: Some(Box::new(Resource::Bundle(res.bundle))),
-                ..Default::default()
-            },
-            HistoryResponse::Type(res) => BundleEntry {
-                resource: Some(Box::new(Resource::Bundle(res.bundle))),
-                ..Default::default()
-            },
-            HistoryResponse::System(res) => BundleEntry {
-                resource: Some(Box::new(Resource::Bundle(res.bundle))),
-                ..Default::default()
-            },
+            HistoryResponse::Instance(res) => bundle_entry(release, res.bundle),
+            HistoryResponse::Type(res) => bundle_entry(release, res.bundle),
+            HistoryResponse::System(res) => bundle_entry(release, res.bundle),
         },
 
         Ok(FHIRResponse::Search(res)) => match res {
-            SearchResponse::Type(res) => BundleEntry {
-                resource: Some(Box::new(Resource::Bundle(res.bundle))),
-                ..Default::default()
-            },
-            SearchResponse::System(res) => BundleEntry {
-                resource: Some(Box::new(Resource::Bundle(res.bundle))),
-                ..Default::default()
-            },
+            SearchResponse::Type(res) => bundle_entry(release, res.bundle),
+            SearchResponse::System(res) => bundle_entry(release, res.bundle),
         },
 
-        Ok(FHIRResponse::Patch(res)) => BundleEntry {
-            resource: Some(Box::new(res.resource)),
-            ..Default::default()
-        },
+        Ok(FHIRResponse::Patch(res)) => resource_entry(res.resource),
 
-        Ok(FHIRResponse::Capabilities(res)) => BundleEntry {
-            resource: Some(Box::new(Resource::CapabilityStatement(res.capabilities))),
-            ..Default::default()
-        },
+        Ok(FHIRResponse::Capabilities(res)) => resource_entry(res.capabilities),
 
         Ok(FHIRResponse::Invoke(res)) => match res {
-            InvokeResponse::Instance(res) => BundleEntry {
-                resource: Some(Box::new(res.resource)),
-                ..Default::default()
-            },
-            InvokeResponse::Type(res) => BundleEntry {
-                resource: Some(Box::new(res.resource)),
-                ..Default::default()
-            },
-            InvokeResponse::System(res) => BundleEntry {
-                resource: Some(Box::new(res.resource)),
-                ..Default::default()
-            },
+            InvokeResponse::Instance(res) => resource_entry(res.resource),
+            InvokeResponse::Type(res) => resource_entry(res.resource),
+            InvokeResponse::System(res) => resource_entry(res.resource),
         },
 
-        Ok(FHIRResponse::Batch(res)) => BundleEntry {
-            resource: Some(Box::new(Resource::Bundle(res.resource))),
-            ..Default::default()
-        },
-        Ok(FHIRResponse::Transaction(res)) => BundleEntry {
-            resource: Some(Box::new(Resource::Bundle(res.resource))),
-            ..Default::default()
-        },
+        Ok(FHIRResponse::Batch(res)) => bundle_entry(release, res.resource),
+        Ok(FHIRResponse::Transaction(res)) => bundle_entry(release, res.resource),
         // An entry queued as an asynchronous job: no resource yet, only the
         // status URL to poll, as the entry's `location`.
         Ok(FHIRResponse::Accepted(res)) => BundleEntry {
@@ -140,17 +126,7 @@ fn convert_bundle_entry(fhir_response: Result<FHIRResponse, OperationOutcomeErro
             }),
             ..Default::default()
         },
-        Err(operation_error) => {
-            let operation_outcome = operation_error.outcome().clone();
-
-            BundleEntry {
-                response: Some(BundleEntryResponse {
-                    outcome: Some(Box::new(Resource::OperationOutcome(operation_outcome))),
-                    ..Default::default()
-                }),
-                ..Default::default()
-            }
-        }
+        Err(operation_error) => error_entry(release, &operation_error),
     }
 }
 
@@ -200,7 +176,10 @@ pub async fn process_batch_bundle<Client: Backend>(
         let fhir_request = bundle_entry_to_fhir_request(e, &ctx).await?;
 
         let fhir_response = fhir_client.request(ctx.clone(), fhir_request).await;
-        bundle_response_entries.push(convert_bundle_entry(fhir_response));
+        bundle_response_entries.push(convert_bundle_entry(
+            ctx.fhir_version.release(),
+            fhir_response,
+        ));
     }
 
     Ok(Bundle {
@@ -256,10 +235,10 @@ fn for_each_reference(value: &mut dyn MetaValue, found: &mut dyn FnMut(&mut Refe
 /// The resource type a conditional reference (`Practitioner?identifier=...`)
 /// searches, or `None` when `reference` is not one. Per
 /// [https://hl7.org/fhir/R4/http.html#trules] it is relative to the server's
-/// base and starts with a resource type.
-fn conditional_reference_type(reference: &str) -> Option<ResourceType> {
+/// base and starts with a resource type, one of `release`.
+fn conditional_reference_type(release: FHIRRelease, reference: &str) -> Option<AnyResourceType> {
     let (resource_type, _) = reference.split_once('?')?;
-    ResourceType::try_from(resource_type).ok()
+    AnyResourceType::parse(release, resource_type).ok()
 }
 
 /// The search a conditional reference describes.
@@ -270,6 +249,7 @@ fn conditional_reference_type(reference: &str) -> Option<ResourceType> {
 /// not parse or holds anything but filtering parameters (none of `_count`,
 /// `_sort` and the like apply), or none at all.
 fn conditional_reference_search(
+    release: FHIRRelease,
     reference: &str,
 ) -> Result<FHIRSearchTypeRequest, OperationOutcomeError> {
     let invalid = |reason: &str| {
@@ -279,7 +259,7 @@ fn conditional_reference_search(
         )
     };
     let (Some(resource_type), Some((_, query))) = (
-        conditional_reference_type(reference),
+        conditional_reference_type(release, reference),
         reference.split_once('?'),
     ) else {
         return Err(invalid("is not a resource type followed by a search"));
@@ -537,8 +517,9 @@ async fn conditional_reference_match<B: Backend>(
     search_uri: String,
     references: Vec<ReferenceHandle>,
 ) -> Result<(Vec<ReferenceHandle>, String), OperationOutcomeError> {
-    let search = conditional_reference_search(&search_uri)?;
-    let filters = scope_check::search_filters(&ctx.user.claims, &search)?;
+    let search = conditional_reference_search(ctx.fhir_version.release(), &search_uri)?;
+    let filters =
+        scope_check::search_filters(ctx.fhir_version.release(), &ctx.user.claims, &search)?;
     let search = SearchRequest::Type(search);
     // Held to the member's policies as their own search is, rows included, so a
     // reference cannot resolve to a resource they could not find.
@@ -590,15 +571,17 @@ pub async fn build_sorted_transaction_graph<B: Backend>(
     ctx: &ServerCTX<B>,
     request_bundle_entries: Vec<BundleEntry>,
 ) -> Result<SortedTransaction, OperationOutcomeError> {
-    let mut sorted_transaction = sort_entries(request_bundle_entries)?;
+    let mut sorted_transaction = sort_entries(ctx.fhir_version.release(), request_bundle_entries)?;
     resolve_conditional_references(state, ctx, &mut sorted_transaction).await?;
 
     Ok(sorted_transaction)
 }
 
 /// The entries in dependency order, with the references among them to point at
-/// a resource: those to another entry, and the conditional ones.
+/// a resource: those to another entry, and the conditional ones, each a search
+/// of a resource type of `release`.
 fn sort_entries(
+    release: FHIRRelease,
     request_bundle_entries: Vec<BundleEntry>,
 ) -> Result<SortedTransaction, OperationOutcomeError> {
     let mut graph = DiGraph::<Option<BundleEntry>, Option<ReferenceHandle>>::new();
@@ -638,7 +621,7 @@ fn sort_entries(
                     cur_index,
                     ReferenceHandle::of(cur_index, reference),
                 ));
-            } else if conditional_reference_type(reference_string).is_some() {
+            } else if conditional_reference_type(release, reference_string).is_some() {
                 conditional_references
                     .entry(reference_string.clone())
                     .or_default()
@@ -715,7 +698,10 @@ pub async fn process_transaction_bundle<Client: Backend>(
             }
         }
 
-        response_entries.push(convert_bundle_entry(Ok(fhir_response)));
+        response_entries.push(convert_bundle_entry(
+            ctx.fhir_version.release(),
+            Ok(fhir_response),
+        ));
     }
 
     into_request_order(&mut response_entries, order)?;
@@ -730,8 +716,10 @@ pub async fn process_transaction_bundle<Client: Backend>(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use haste_fhir_model::r4::generated::{
-        resources::{Patient, PatientContact},
+    use haste_fhir_model::r4::generated::resources as r4;
+    use haste_fhir_model::{
+        r4::generated::resources::Patient,
+        shared::generated::resources::PatientContact,
         types::{Extension, ExtensionValueTypeChoice, FHIRString},
     };
 
@@ -747,7 +735,7 @@ mod tests {
     #[test]
     fn for_each_reference_finds_direct_and_nested_references() {
         let mut entry = BundleEntry {
-            resource: Some(Box::new(Resource::Patient(Patient {
+            resource: Some(Box::new(Resource::from(r4::Resource::Patient(Patient {
                 generalPractitioner: Some(vec![Reference {
                     reference: Some(Box::new(FHIRString {
                         value: Some("Practitioner/123".to_string()),
@@ -766,7 +754,7 @@ mod tests {
                     ..Default::default()
                 }]),
                 ..Default::default()
-            }))),
+            })))),
             ..Default::default()
         };
 
@@ -808,10 +796,10 @@ mod tests {
     /// An entry for a Patient managed by `organization`.
     fn managed_patient_entry(organization: Reference) -> BundleEntry {
         BundleEntry {
-            resource: Some(Box::new(Resource::Patient(Patient {
+            resource: Some(Box::new(Resource::from(r4::Resource::Patient(Patient {
                 managingOrganization: Some(Box::new(organization)),
                 ..Default::default()
-            }))),
+            })))),
             ..Default::default()
         }
     }
@@ -820,7 +808,9 @@ mod tests {
     /// the reference its string element holds in an extension, if it still
     /// holds one.
     fn managing_organization(entry: &BundleEntry) -> (Option<String>, Option<String>) {
-        let Some(Resource::Patient(patient)) = entry.resource.as_deref() else {
+        let Some(r4::Resource::Patient(patient)) =
+            entry.resource.as_deref().and_then(Resource::as_r4)
+        else {
             panic!("the entry holds a Patient");
         };
         let element = patient
@@ -857,7 +847,7 @@ mod tests {
         ];
         let holder = NodeIndex::new(2);
 
-        let mut sorted = sort_entries(entries).unwrap();
+        let mut sorted = sort_entries(FHIRRelease::R4, entries).unwrap();
         assert_eq!(sorted.graph.edge_count(), 2);
         // `b` is processed first, so the outer reference is pointed while the
         // handle on the one it holds is still waiting for `a`.
@@ -897,7 +887,7 @@ mod tests {
             patient_entry(Some("urn:uuid:a"), &[]),
             patient_entry(None, &["urn:uuid:a"]),
         ];
-        let mut sorted = sort_entries(entries).unwrap();
+        let mut sorted = sort_entries(FHIRRelease::R4, entries).unwrap();
         let to_a = sorted.take_references_to(NodeIndex::new(0));
         assert_eq!(to_a.len(), 1);
 
@@ -967,17 +957,17 @@ mod tests {
     fn patient_entry(full_url: Option<&str>, practitioners: &[&str]) -> BundleEntry {
         BundleEntry {
             fullUrl: full_url.map(|url| Box::new(FHIRUri::from(url.to_string()))),
-            resource: Some(Box::new(Resource::Patient(Patient {
+            resource: Some(Box::new(Resource::from(r4::Resource::Patient(Patient {
                 generalPractitioner: Some(practitioners.iter().map(|p| reference(p)).collect()),
                 ..Default::default()
-            }))),
+            })))),
             ..Default::default()
         }
     }
 
     fn general_practitioners(entry: &BundleEntry) -> Vec<String> {
-        match entry.resource.as_deref() {
-            Some(Resource::Patient(patient)) => patient
+        match entry.resource.as_deref().and_then(Resource::as_r4) {
+            Some(r4::Resource::Patient(patient)) => patient
                 .generalPractitioner
                 .iter()
                 .flatten()
@@ -990,26 +980,55 @@ mod tests {
     #[test]
     fn conditional_reference_type_needs_a_resource_type_before_the_query() {
         assert_eq!(
-            conditional_reference_type("Practitioner?identifier=http://hl7.org/fhir/sid/us-npi|1"),
-            Some(ResourceType::Practitioner)
+            conditional_reference_type(
+                FHIRRelease::R4,
+                "Practitioner?identifier=http://hl7.org/fhir/sid/us-npi|1"
+            ),
+            Some(AnyResourceType::Practitioner)
         );
-        assert_eq!(conditional_reference_type("Practitioner/123"), None);
-        assert_eq!(conditional_reference_type("Practitioner/123?x=y"), None);
-        assert_eq!(conditional_reference_type("NotAType?identifier=1"), None);
         assert_eq!(
-            conditional_reference_type("https://example.com/fhir/Practitioner?identifier=1"),
+            conditional_reference_type(FHIRRelease::R4, "Practitioner/123"),
             None
         );
+        assert_eq!(
+            conditional_reference_type(FHIRRelease::R4, "Practitioner/123?x=y"),
+            None
+        );
+        assert_eq!(
+            conditional_reference_type(FHIRRelease::R4, "NotAType?identifier=1"),
+            None
+        );
+        assert_eq!(
+            conditional_reference_type(
+                FHIRRelease::R4,
+                "https://example.com/fhir/Practitioner?identifier=1"
+            ),
+            None
+        );
+    }
+
+    /// R5 added `DeviceAssociation`, which no reference in an R4 project searches.
+    #[test]
+    fn a_conditional_reference_searches_a_resource_type_of_the_release() {
+        let reference = "DeviceAssociation?identifier=1";
+        assert_eq!(conditional_reference_type(FHIRRelease::R4, reference), None);
+        assert_eq!(
+            conditional_reference_type(FHIRRelease::R5, reference),
+            Some(AnyResourceType::DeviceAssociation)
+        );
+        assert!(conditional_reference_search(FHIRRelease::R4, reference).is_err());
+        assert!(conditional_reference_search(FHIRRelease::R5, reference).is_ok());
     }
 
     #[test]
     fn conditional_reference_search_parses_the_filter() {
         let search = conditional_reference_search(
+            FHIRRelease::R4,
             "Organization?identifier=https://github.com/synthetichealth/synthea|be96eec8",
         )
         .unwrap();
 
-        assert_eq!(search.resource_type, ResourceType::Organization);
+        assert_eq!(search.resource_type, AnyResourceType::Organization);
         let parameters = search.parameters.parameters();
         assert_eq!(parameters.len(), 1);
         let ParsedParameter::Resource(parameter) = &parameters[0] else {
@@ -1024,9 +1043,12 @@ mod tests {
 
     #[test]
     fn conditional_reference_search_rejects_result_parameters_and_empty_queries() {
-        assert!(conditional_reference_search("Practitioner?identifier=1&_count=1").is_err());
-        assert!(conditional_reference_search("Practitioner?").is_err());
-        assert!(conditional_reference_search("Practitioner/123").is_err());
+        assert!(
+            conditional_reference_search(FHIRRelease::R4, "Practitioner?identifier=1&_count=1")
+                .is_err()
+        );
+        assert!(conditional_reference_search(FHIRRelease::R4, "Practitioner?").is_err());
+        assert!(conditional_reference_search(FHIRRelease::R4, "Practitioner/123").is_err());
     }
 
     #[test]
@@ -1037,7 +1059,7 @@ mod tests {
             patient_entry(None, &[npi]),
         ];
 
-        let mut sorted = sort_entries(entries).unwrap();
+        let mut sorted = sort_entries(FHIRRelease::R4, entries).unwrap();
         assert_eq!(
             sorted.conditional_references.keys().collect::<Vec<_>>(),
             vec![&npi.to_string()]
@@ -1122,7 +1144,7 @@ mod tests {
             patient_entry(None, &["urn:uuid:1"]),
         ];
 
-        let sorted = sort_entries(entries).unwrap();
+        let sorted = sort_entries(FHIRRelease::R4, entries).unwrap();
 
         assert!(sorted.conditional_references.is_empty());
         assert_eq!(sorted.graph.edge_count(), 1);
@@ -1131,7 +1153,7 @@ mod tests {
     #[test]
     fn for_each_reference_finds_nothing_when_no_references_present() {
         let mut entry = BundleEntry {
-            resource: Some(Box::new(Resource::Patient(Patient::default()))),
+            resource: Some(Box::new(r4::Resource::Patient(Patient::default()).into())),
             ..Default::default()
         };
 

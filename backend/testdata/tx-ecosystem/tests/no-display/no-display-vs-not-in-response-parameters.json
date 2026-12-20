@@ -1,0 +1,71 @@
+{
+  "resourceType" : "Parameters",
+  "parameter" : [{
+    "name" : "code",
+    "valueCode" : "syn3"
+  },
+  {
+    "$optional$" : true,
+    "fhir_comments" : "the code has no display: a server may return a synonym as the display, or no display",
+    "name" : "display",
+    "valueString" : "Drittes Synonym"
+  },
+  {
+    "name" : "issues",
+    "resource" : {
+      "resourceType" : "OperationOutcome",
+      "issue" : [{
+        "extension" : [{
+          "$optional$" : "!tx.fhir.org",
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-message-id",
+          "valueString" : "None_of_the_provided_codes_are_in_the_value_set_one"
+        }],
+        "severity" : "error",
+        "code" : "code-invalid",
+        "details" : {
+          "coding" : [{
+            "system" : "http://hl7.org/fhir/tools/CodeSystem/tx-issue-type",
+            "code" : "not-in-vs"
+          }],
+          "text" : "$external:2:syn3|http://hl7.org/fhir/test/ValueSet/no-display$"
+        },
+        "location" : ["Coding.code"],
+        "expression" : ["Coding.code"]
+      },
+      {
+        "extension" : [{
+          "$optional$" : "!tx.fhir.org",
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-message-id",
+          "valueString" : "NO_KNOWN_DISPLAY"
+        }],
+        "severity" : "error",
+        "code" : "invalid",
+        "details" : {
+          "coding" : [{
+            "system" : "http://hl7.org/fhir/tools/CodeSystem/tx-issue-type",
+            "code" : "invalid-display"
+          }],
+          "text" : "$external:1:Wrong|syn3|Drittes Synonym$"
+        },
+        "location" : ["Coding.display"],
+        "expression" : ["Coding.display"]
+      }]
+    }
+  },
+  {
+    "name" : "message",
+    "valueString" : "$external:3:Wrong|syn3|Drittes Synonym$"
+  },
+  {
+    "name" : "result",
+    "valueBoolean" : false
+  },
+  {
+    "name" : "system",
+    "valueUri" : "http://hl7.org/fhir/test/CodeSystem/no-display"
+  },
+  {
+    "name" : "version",
+    "valueString" : "1.0.0"
+  }]
+}

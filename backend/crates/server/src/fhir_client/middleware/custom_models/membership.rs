@@ -4,9 +4,8 @@ use crate::fhir_client::{
     utilities::request_to_resource_type,
 };
 use haste_fhir_client::request::{DeleteResponse, FHIRRequest, FHIRResponse};
-use haste_fhir_model::r4::generated::{
-    resources::{Resource, ResourceType},
-    terminology::IssueType,
+use haste_fhir_model::{
+    AnyResourceType, Resource, shared::generated::resources::Membership, terminology::IssueType,
 };
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_repository::{
@@ -17,7 +16,7 @@ use std::sync::Arc;
 
 /// The id of the `Membership` in a response and the id of the user it references.
 fn membership_ids(resource: &Resource) -> Result<(&str, &str), OperationOutcomeError> {
-    if let Resource::Membership(membership) = resource
+    if let Some(membership) = resource.as_version_agnostic::<Membership>()
         && let Some(id) = membership.id.as_deref()
         && let Some(user_id) = membership
             .user
@@ -46,7 +45,7 @@ impl<B: Backend> Middleware<B> for MembershipSync {
         request: FHIRRequest,
         next: Next<'a, B>,
     ) -> Output<'a> {
-        if request_to_resource_type(&request) != Some(&ResourceType::Membership) {
+        if request_to_resource_type(&request) != Some(&AnyResourceType::Membership) {
             return next.run(state, ctx, request);
         }
 

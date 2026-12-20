@@ -16,9 +16,9 @@ use haste_fhir_client::request::{
     FHIRInvokeInstanceRequest, FHIRInvokeSystemRequest, FHIRInvokeTypeRequest, FHIRRequest,
     InvocationRequest, Operation,
 };
-use haste_fhir_model::r4::generated::{
-    resources::{OperationDefinition, Parameters, ResourceType},
-    terminology::{BoundCode, IssueType, OperationParameterUse},
+use haste_fhir_model::{AnyResourceType, FHIRRelease, terminology::IssueType};
+use haste_fhir_model::{
+    Parameters, terminology::OperationParameterUse, views::OperationDefinitionView,
 };
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_repository::types::SupportedFHIRVersions;
@@ -41,14 +41,14 @@ pub fn target(
         }
         [resource_type, operation] if operation.starts_with('$') => {
             InvocationRequest::Type(FHIRInvokeTypeRequest {
-                resource_type: ResourceType::parse(fhir_version.release(), resource_type)?,
+                resource_type: AnyResourceType::parse(fhir_version.release(), resource_type)?,
                 operation: Operation::new(operation),
                 parameters,
             })
         }
         [resource_type, id, operation] if operation.starts_with('$') => {
             InvocationRequest::Instance(FHIRInvokeInstanceRequest {
-                resource_type: ResourceType::parse(fhir_version.release(), resource_type)?,
+                resource_type: AnyResourceType::parse(fhir_version.release(), resource_type)?,
                 id: id.clone(),
                 operation: Operation::new(operation),
                 parameters,
@@ -65,8 +65,12 @@ pub async fn invocation<B: Backend>(
     ctx: &Arc<ServerCTX<B>>,
 ) -> Result<FHIRRequest, OperationOutcomeError> {
     let parameters = match req.method {
-        Method::POST => get_parameters(req)?,
-        Method::GET => query_parameters(&*operation_definition(ctx, &target).await?, req.query)?,
+        Method::POST => get_parameters(&ctx.fhir_version, req)?,
+        Method::GET => query_parameters(
+            ctx.fhir_version.release(),
+            &*operation_definition(ctx, &target).await?,
+            req.query,
+        )?,
         _ => Err(FHIRRequestParsingError::Unsupported(
             "Invalid method for invocation".to_string(),
         ))?,
@@ -108,40 +112,35 @@ fn primitive(kind: &str, raw: &str) -> Option<Result<Value, String>> {
     })
 }
 
-/// `query` as the input parameters of `definition`: each query parameter
-/// becomes a parameter of that name, repeats included, typed as the
+/// `query` as the input parameters of `definition`, of `release`: each query
+/// parameter becomes a parameter of that name, repeats included, typed as the
 /// definition declares it.
 fn query_parameters(
-    definition: &OperationDefinition,
+    release: FHIRRelease,
+    definition: &dyn OperationDefinitionView,
     query: &str,
 ) -> Result<Parameters, OperationOutcomeError> {
-    if definition
-        .affectsState
-        .as_ref()
-        .and_then(|affects| affects.value)
-        .unwrap_or(false)
-    {
+    if definition.affects_state().unwrap_or(false) {
         return Err(OperationOutcomeError::error(
             IssueType::business_rule(),
             format!(
                 "Operation '{}' affects state and must be invoked with POST.",
-                definition.code.value.as_deref().unwrap_or_default()
+                definition.code().unwrap_or_default()
             ),
         ));
     }
 
-    let inputs = definition.parameter.as_deref().unwrap_or_default();
+    let inputs = definition.parameters();
     let mut typed = Vec::new();
 
     for (name, raw) in url::form_urlencoded::parse(query.as_bytes()) {
         let input = inputs
             .iter()
             .find(|input| {
-                input.use_ == OperationParameterUse::in_()
-                    && input.name.value.as_deref() == Some(name.as_ref())
+                *input.use_() == OperationParameterUse::in_() && input.name() == Some(name.as_ref())
             })
             .ok_or_else(|| invalid(format!("Unknown parameter '{name}'.")))?;
-        let kind = input.type_.as_ref().and_then(BoundCode::as_str);
+        let kind = input.type_();
         let value = kind
             .and_then(|kind| primitive(kind, &raw))
             .ok_or_else(|| {
@@ -161,6 +160,7 @@ fn query_parameters(
         typed.push(Value::Object(entry));
     }
 
-    serde_json::from_value(json!({ "resourceType": "Parameters", "parameter": typed }))
+    release
+        .parse_value_as(json!({ "resourceType": "Parameters", "parameter": typed }))
         .map_err(|error| invalid(format!("Invalid query parameters: {error}")))
 }

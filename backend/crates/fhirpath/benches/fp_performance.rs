@@ -1,6 +1,6 @@
 use criterion::{Criterion, criterion_group, criterion_main};
-use haste_fhir_model::r4::generated::{
-    resources::Patient,
+use haste_fhir_model::{
+    r4::generated::resources::Patient,
     types::{FHIRString, HumanName},
 };
 use haste_fhirpath::FPEngine;

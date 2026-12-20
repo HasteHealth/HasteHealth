@@ -9,7 +9,7 @@
 //!
 //! Requires a reachable Postgres instance, see `version_read.rs`.
 
-use haste_fhir_model::r4::generated::resources::{Resource, ResourceType};
+use haste_fhir_model::{AnyResourceType, FHIRRelease, Resource};
 use haste_jwt::{
     AuthorId, AuthorKind, ProjectId, TenantId, UserRole,
     claims::{SubscriptionTier, UserTokenClaims},
@@ -61,8 +61,8 @@ fn claims() -> UserTokenClaims {
 }
 
 fn patient() -> Resource {
-    ResourceType::Patient
-        .deserialize(br#"{"resourceType":"Patient"}"#)
+    FHIRRelease::R4
+        .parse(AnyResourceType::Patient, br#"{"resourceType":"Patient"}"#)
         .unwrap()
 }
 

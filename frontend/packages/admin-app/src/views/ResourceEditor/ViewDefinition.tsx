@@ -8,10 +8,10 @@ import { getClient } from "../../db/client";
 import { useAtomValue } from "jotai";
 import { basicSetup } from "codemirror";
 import { useEffect } from "react";
-import { R4 } from "@haste-health/fhir-types/versions";
 import { ViewDefinition, instant } from "@haste-health/fhir-types/r4/types";
 import { json } from "@codemirror/lang-json";
 import { AdditionalContent } from "../../components/ResourceEditor";
+import { getFHIRVersion } from "../../db/fhirVersion";
 
 const DEFAULT_VIEW_DEFINITION: ViewDefinition = {
   resourceType: "ViewDefinition",
@@ -67,6 +67,7 @@ export default function ViewDefinitionEditor(
     }
   }, [props.resource]);
   const client = useAtomValue(getClient);
+  const fhirVersion = useAtomValue(getFHIRVersion);
 
   if (!props.resource) {
     return <div />;
@@ -89,7 +90,7 @@ export default function ViewDefinitionEditor(
         setViewDefinition={props.onChange}
         editorExtensions={EDITOR_EXTENSIONS}
         defaultPageSize={10}
-        fhirVersion={R4}
+        fhirVersion={fhirVersion}
         since={"1980-01-01T00:00:00Z" as instant}
       />
     </div>

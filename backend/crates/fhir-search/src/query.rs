@@ -8,7 +8,7 @@ use haste_fhir_client::{
     request::SearchRequest,
     url::{Parameter, ParsedParameter},
 };
-use haste_fhir_model::r4::generated::{resources::ResourceType, terminology::IssueType};
+use haste_fhir_model::{AnyResourceType, FHIRRelease, terminology::IssueType};
 use haste_fhir_operation_error::{OperationOutcomeError, derive::OperationOutcomeError};
 
 #[derive(OperationOutcomeError, Debug)]
@@ -133,10 +133,11 @@ pub(crate) fn parse_u64(parameter: &Parameter) -> Result<u64, OperationOutcomeEr
 ///
 /// # Errors
 ///
-/// Returns an error for a value that is not a resource type.
+/// Returns an error for a value that is not a resource type of `release`.
 pub(crate) fn type_filter(
+    release: FHIRRelease,
     request: &SearchRequest,
-) -> Result<Option<Vec<ResourceType>>, QueryBuildError> {
+) -> Result<Option<Vec<AnyResourceType>>, QueryBuildError> {
     let SearchRequest::System(request) = request else {
         return Ok(None);
     };
@@ -150,7 +151,7 @@ pub(crate) fn type_filter(
         .iter()
         .filter(|value| !value.is_empty())
         .map(|value| {
-            ResourceType::try_from(value.as_str())
+            AnyResourceType::parse(release, value)
                 .map_err(|_| QueryBuildError::InvalidParameterValue(format!("_type={value}")))
         })
         .collect::<Result<Vec<_>, _>>()
@@ -174,23 +175,37 @@ mod tests {
     #[test]
     fn type_filter_reads_the_named_types() {
         assert_eq!(
-            type_filter(&system("_type=Patient,Observation")).expect("valid"),
-            Some(vec![ResourceType::Patient, ResourceType::Observation])
+            type_filter(FHIRRelease::R4, &system("_type=Patient,Observation")).expect("valid"),
+            Some(vec![AnyResourceType::Patient, AnyResourceType::Observation])
         );
-        assert_eq!(type_filter(&system("_tag=x")).expect("valid"), None);
+        assert_eq!(
+            type_filter(FHIRRelease::R4, &system("_tag=x")).expect("valid"),
+            None
+        );
     }
 
     #[test]
     fn type_filter_refuses_an_unknown_type() {
-        assert!(type_filter(&system("_type=Patient,NotAType")).is_err());
+        assert!(type_filter(FHIRRelease::R4, &system("_type=Patient,NotAType")).is_err());
+    }
+
+    /// R5 added `DeviceAssociation`, which is no type to an R4 search.
+    #[test]
+    fn type_filter_reads_a_type_of_the_searched_release() {
+        let request = system("_type=DeviceAssociation");
+        assert!(type_filter(FHIRRelease::R4, &request).is_err());
+        assert_eq!(
+            type_filter(FHIRRelease::R5, &request).expect("valid"),
+            Some(vec![AnyResourceType::DeviceAssociation])
+        );
     }
 
     #[test]
     fn type_filter_ignores_a_type_level_search() {
         let request = SearchRequest::Type(FHIRSearchTypeRequest {
-            resource_type: ResourceType::Patient,
+            resource_type: AnyResourceType::Patient,
             parameters: ParsedParameters::try_from("_type=Observation").expect("query parses"),
         });
-        assert_eq!(type_filter(&request).expect("valid"), None);
+        assert_eq!(type_filter(FHIRRelease::R4, &request).expect("valid"), None);
     }
 }

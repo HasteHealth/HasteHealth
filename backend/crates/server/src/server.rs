@@ -29,7 +29,7 @@ use haste_fhir_client::{
     FHIRClient,
     request::{FHIRCapabilitiesResponse, FHIRRequest, FHIRResponse},
 };
-use haste_fhir_model::r4::generated::terminology::IssueType;
+use haste_fhir_model::terminology::IssueType;
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_search::SearchEngine;
 use haste_fhir_terminology::FHIRTerminology;
@@ -233,6 +233,28 @@ async fn public_metadata_handler<
         .map(|fhir_response| fhir_response.into_response())
 }
 
+/// The OpenAPI document and type schemas of each version served, at
+/// `/openapi/{version}.json` and `/schemas/fhir/{version}/{resource_type}`.
+fn openapi_router<
+    Repo: Repository + Send + Sync + 'static,
+    Search: SearchEngine + Send + Sync + 'static,
+    Terminology: FHIRTerminology + Send + Sync + 'static,
+>(
+    config: &ServerConfig,
+) -> Router<Arc<ServerState<Repo, Search, Terminology>>> {
+    config.fhir.served().fold(Router::new(), |router, version| {
+        router
+            .route(
+                &format!("/openapi/{version}.json"),
+                get(move |state| openapi::openapi_document_handler(version, state)),
+            )
+            .route(
+                &format!("/schemas/fhir/{version}/{{resource_type}}"),
+                get(move |path, state| openapi::resource_schema_handler(version, path, state)),
+            )
+    })
+}
+
 pub async fn server(
     config: Arc<ServerConfig>,
 ) -> Result<NormalizePath<Router>, OperationOutcomeError> {
@@ -296,7 +318,7 @@ pub async fn server(
         }),
     );
 
-    for version in SupportedFHIRVersions::ALL {
+    for version in config.fhir.served() {
         smart_configuration_router = smart_configuration_router.route(
             &format!("/fhir/{version}/.well-known/smart-configuration"),
             get(move |tenant, project, state| {
@@ -331,7 +353,7 @@ pub async fn server(
             get(|path, state| public_metadata_handler(None, path, state)),
         );
 
-        for version in SupportedFHIRVersions::ALL {
+        for version in config.fhir.served() {
             project_router = project_router.route(
                 &format!("/fhir/{version}/metadata"),
                 get(move |path, state| public_metadata_handler(Some(version), path, state)),
@@ -382,11 +404,7 @@ pub async fn server(
             "/auth",
             auth_n::global::routes::create_router(shared_state.clone()),
         )
-        .route("/openapi.json", get(openapi::openapi_document_handler))
-        .route(
-            "/schemas/fhir/{resource_type}",
-            get(openapi::resource_schema_handler),
-        )
+        .merge(openapi_router(&config))
         .nest("/w/{tenant}", tenant_router)
         .layer(
             ServiceBuilder::new()
@@ -494,6 +512,10 @@ mod tests {
         assert_eq!(
             split_fhir_version("/r4"),
             (Some(SupportedFHIRVersions::R4), "")
+        );
+        assert_eq!(
+            split_fhir_version("/r5/Patient"),
+            (Some(SupportedFHIRVersions::R5), "Patient")
         );
     }
 

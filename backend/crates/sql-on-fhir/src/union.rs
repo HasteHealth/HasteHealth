@@ -3,7 +3,7 @@
 //! Checked once per run, on the view alone, so a mismatch is refused before any resource is
 //! read and the rows themselves need no checking.
 
-use haste_fhir_model::r4::generated::resources::ViewDefinitionSelect;
+use haste_fhir_model::shared::generated::resources::ViewDefinitionSelect;
 use haste_fhir_operation_error::OperationOutcomeError;
 
 /// A column's name and, when the view gives one, its type.

@@ -1,0 +1,50 @@
+{
+  "resourceType" : "Parameters",
+  "parameter" : [{
+    "name" : "code",
+    "valueCode" : "code1"
+  },
+  {
+    "name" : "display",
+    "valueString" : "Display 1"
+  },
+  {
+    "name" : "issues",
+    "resource" : {
+      "resourceType" : "OperationOutcome",
+      "issue" : [{
+        "extension" : [{
+          "$optional$" : "!tx.fhir.org",
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-message-id",
+          "valueString" : "None_of_the_provided_codes_are_in_the_value_set_one"
+        }],
+        "severity" : "error",
+        "code" : "code-invalid",
+        "details" : {
+          "coding" : [{
+            "system" : "http://hl7.org/fhir/tools/CodeSystem/tx-issue-type",
+            "code" : "not-in-vs"
+          }],
+          "text" : "$external:1:http://hl7.org/fhir/test/CodeSystem/overload#code1|http://hl7.org/fhir/test/ValueSet/overload-exclude|5.0.0$"
+        },
+        "expression" : ["Coding.code"]
+      }]
+    }
+  },
+  {
+    "name" : "message",
+    "valueString" : "$external:1:http://hl7.org/fhir/test/CodeSystem/overload#code1|http://hl7.org/fhir/test/ValueSet/overload-exclude|5.0.0$"
+  },
+  {
+    "name" : "result",
+    "valueBoolean" : false
+  },
+  {
+    "name" : "system",
+    "valueUri" : "http://hl7.org/fhir/test/CodeSystem/overload"
+  },
+  {
+    "name" : "version",
+    "valueString" : "2.0.0"
+  }]
+}

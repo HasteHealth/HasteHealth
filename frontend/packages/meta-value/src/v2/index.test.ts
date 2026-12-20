@@ -1,11 +1,13 @@
 import { expect, test } from "@jest/globals";
 
+import * as r4 from "@haste-health/fhir-types/r4/types";
 import {
   ConceptMap,
   Patient,
   Practitioner,
 } from "@haste-health/fhir-types/r4/types";
-import { R4 } from "@haste-health/fhir-types/versions";
+import * as r5 from "@haste-health/fhir-types/r5/types";
+import { R4, R5 } from "@haste-health/fhir-types/versions";
 
 import { flatten } from "../utilities";
 import { metaValue } from "./index";
@@ -214,4 +216,53 @@ test("Location test primitive extensions", async () => {
   expect(getValue(cur[0].location(), practitioner?.getValue())).toEqual(
     "given"
   );
+});
+
+test("a value is read as its version's type", async () => {
+  // Encounter.class is one Coding in R4 and CodeableConcepts in R5.
+  const r4Encounter = await metaValue({ fhirVersion: R4 }, {
+    resourceType: "Encounter",
+    class: { code: "AMB" },
+  } as r4.Encounter);
+  expect(r4Encounter?.descend("class")?.meta()?.type).toEqual("Coding");
+  expect(r4Encounter?.descend("class")?.isArray()).toEqual(false);
+
+  const r5Encounter = await metaValue({ fhirVersion: R5 }, {
+    resourceType: "Encounter",
+    class: [{ text: "ambulatory" }],
+  } as r5.Encounter);
+  expect(r5Encounter?.descend("class")?.descend(0)?.meta()?.type).toEqual(
+    "CodeableConcept"
+  );
+
+  // A type only R5 has, and one of Haste Health's.
+  const actor = await metaValue({ fhirVersion: R5 }, {
+    resourceType: "ActorDefinition",
+    name: "reader",
+  } as r5.ActorDefinition);
+  expect(actor?.meta()?.type).toEqual("ActorDefinition");
+  expect(actor?.descend("name")?.meta()?.type).toEqual("string");
+
+  const project = await metaValue({ fhirVersion: R5 }, {
+    resourceType: "Project",
+    fhirVersion: "r5",
+  } as r5.Project);
+  expect(project?.descend("fhirVersion")?.meta()?.type).toEqual("code");
+});
+
+test("a resource inside an untyped value keeps the value's version", async () => {
+  // ActorDefinition is a resource in R5 only.
+  const actor = { resourceType: "ActorDefinition", name: "reader" };
+  const held = (fhirVersion: typeof R4 | typeof R5) =>
+    metaValue({ fhirVersion }, { held: actor })?.descend("held");
+
+  expect(held(R5)?.meta()).toEqual({
+    fhirVersion: R5,
+    type: "ActorDefinition",
+    cardinality: "single",
+  });
+  expect(held(R5)?.descend("name")?.meta()?.type).toEqual("string");
+  // R4 has no such type, so there the value is read without one.
+  expect(held(R4)?.meta()).toBeUndefined();
+  expect(held(R4)?.descend("name")?.getValue()).toEqual("reader");
 });

@@ -9,6 +9,37 @@ export const hasAuthQueryParams = (
   ERROR_REGEX.test(searchParams);
 
 /**
+ * The error a sign-in callback shows. Its text comes from the URL only when
+ * the URL answers the sign-in this browser started, which its `state` shows:
+ * anyone can write a link that carries an error.
+ * @param parameters The callback's query parameters.
+ * @param storedState The state kept when the sign-in started, if any.
+ * @returns The error to show.
+ */
+export function callbackError(
+  parameters: Record<string, string>,
+  storedState: string | null,
+): {
+  error: string;
+  error_description: string;
+  error_uri?: string;
+  state?: string;
+} {
+  return storedState && parameters.state === storedState
+    ? {
+        error: parameters.error,
+        error_description:
+          parameters.error_description ?? "Authentication failed",
+        error_uri: parameters.error_uri,
+        state: parameters.state,
+      }
+    : {
+        error: "authentication_failed",
+        error_description: "Authentication failed",
+      };
+}
+
+/**
  * https://tools.ietf.org/html/rfc4648#section-5
  * @param string String to encode for URI
  * @returns Encoded string.

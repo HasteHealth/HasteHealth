@@ -8,15 +8,32 @@ use crate::{
         CardinalityAttribute, FieldInformation, TypeChoiceAttribute, TypeInformation,
         get_attribute_value, get_field_type, get_inner_type_if_optional,
         get_inner_type_if_vector_or_optional_or_box, get_release, is_attribute_present,
-        is_optional_field, is_type_string, process_field, type_as_turbofish_tokens,
+        is_number_written_as_string, is_optional_field, is_type_string, process_field,
+        type_as_turbofish_tokens,
     },
 };
 
 fn fhir_primitive_value_deserialization(
     value_field_found: &syn::Field,
+    number_as_string: bool,
 ) -> proc_macro2::TokenStream {
     let is_optional = is_optional_field(value_field_found);
     let value_type = get_field_type(value_field_found);
+
+    // A number written as a string (R5's `integer64`) is read from the string.
+    if number_as_string {
+        assert!(
+            is_optional,
+            "a number written as a string is an optional value"
+        );
+        let number = get_inner_type_if_optional(&value_field_found.ty);
+        return quote! {
+            let value = match Option::<String>::deserialize(deserializer)? {
+                Some(value) => Some(value.parse::<#number>().map_err(serde::de::Error::custom)?),
+                None => None,
+            };
+        };
+    }
 
     // Empty String should be treated as None. Special handling for this case.
     // For cases where value is required (ie non optional) we should error if value is empty string.
@@ -47,6 +64,7 @@ fn fhir_primitive_value_deserialization(
 // Note field, extension deserialization is handled on struct level (parent).
 pub fn fhir_primitive_deserialization(input: DeriveInput) -> TokenStream {
     let name = input.ident;
+    let number_as_string = is_number_written_as_string(&input.attrs);
     match input.data {
         Data::Struct(data) => {
             let value_field_found = data
@@ -55,7 +73,8 @@ pub fn fhir_primitive_deserialization(input: DeriveInput) -> TokenStream {
                 .find(|f| f.ident == Some(format_ident!("value")))
                 .expect("value field is required for primitive deserialization");
 
-            let value_deserialization = fhir_primitive_value_deserialization(value_field_found);
+            let value_deserialization =
+                fhir_primitive_value_deserialization(value_field_found, number_as_string);
 
             // For markdown requires field value so always not empty when deserialized from above.
             let empty_check = if is_optional_field(value_field_found) {
@@ -973,10 +992,43 @@ fn generate_key_match_arms(
     }
 
     for field in field_meta {
+        key_match_arms.extend(release_guard_arms(field));
         key_match_arms.extend(generate_field_match_arms(field));
     }
 
     key_match_arms
+}
+
+/// For an element of some releases only (a field with `#[fhir_release(...)]`),
+/// arms ahead of its own that refuse its keys while another release is
+/// parsed, as a struct without the element would.
+fn release_guard_arms(field: &FieldInformation) -> Vec<proc_macro2::TokenStream> {
+    if field.releases.is_empty() {
+        return Vec::new();
+    }
+    assert!(
+        !matches!(field.type_info, TypeInformation::TypeChoice(_)),
+        "fhir_release on a field is for an element that is not a choice"
+    );
+
+    let releases = &field.releases;
+    let keys = match field.type_info {
+        TypeInformation::Primitive => {
+            vec![field.field_name.clone(), format!("_{}", field.field_name)]
+        }
+        _ => vec![field.field_name.clone()],
+    };
+
+    keys.into_iter()
+        .map(|key| {
+            quote! {
+                #key if !haste_fhir_serialization_json::release::current()
+                    .is_some_and(|current| #(current == (#releases as u8))||*) => {
+                    return Err(serde::de::Error::unknown_field(key.as_str(), &[]));
+                }
+            }
+        })
+        .collect()
 }
 
 fn generate_resource_type_match_arm(

@@ -13,7 +13,7 @@
 
 use crate::conversion::stringify_meta_value;
 use haste_fhir_client::url::{ParsedParameters, escape};
-use haste_fhir_model::r4::generated::{resources::ResourceType, terminology::IssueType};
+use haste_fhir_model::{AnyResourceType, FHIRRelease, terminology::IssueType};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhirpath::{Config, FPEngine};
 use haste_reflect::MetaValue;
@@ -204,21 +204,21 @@ impl SearchTemplate {
 /// The resource a read names: its type, when the target names one, and its id.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ReadTarget {
-    pub resource_type: Option<ResourceType>,
+    pub resource_type: Option<AnyResourceType>,
     pub id: String,
 }
 
 impl ReadTarget {
-    /// `text` as `Type/id`, or as an id alone.
+    /// `text` as `Type/id`, the type one of `release`, or as an id alone.
     ///
     /// # Errors
     ///
-    /// When the type is not a resource type, or the id is not a FHIR id: one to
-    /// 64 letters, digits, `-` and `.`.
-    pub fn parse(text: &str) -> Result<Self, OperationOutcomeError> {
+    /// When the type is not a resource type of `release`, or the id is not a
+    /// FHIR id: one to 64 letters, digits, `-` and `.`.
+    pub fn parse(release: FHIRRelease, text: &str) -> Result<Self, OperationOutcomeError> {
         let (resource_type, id) = match text.split_once('/') {
             Some((name, id)) => {
-                let resource_type = ResourceType::try_from(name).map_err(|_| {
+                let resource_type = AnyResourceType::parse(release, name).map_err(|_| {
                     invalid(&TemplateError::UnknownResourceType(name.to_string()).to_string())
                 })?;
                 (Some(resource_type), id)
@@ -247,18 +247,22 @@ impl ReadTarget {
 /// then evaluate it for each set of values with [`ReadTemplate::evaluate`].
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ReadTemplate {
+    /// The release its resource type is one of.
+    release: FHIRRelease,
     segments: Vec<Segment>,
 }
 
 impl ReadTemplate {
-    /// Reads `target`, its surrounding whitespace ignored.
+    /// Reads `target`, its surrounding whitespace ignored, as the target of a
+    /// read in `release`.
     ///
     /// # Errors
     ///
     /// When a `{{` is not closed or a `}}` not opened, an expression is empty,
     /// the target is empty, its text holds anything but letters, digits, `-`,
-    /// `.` and one `/`, or the text before that `/` is not a resource type.
-    pub fn parse(target: &str) -> Result<Self, TemplateError> {
+    /// `.` and one `/`, or the text before that `/` is not a resource type of
+    /// `release`.
+    pub fn parse(release: FHIRRelease, target: &str) -> Result<Self, TemplateError> {
         let target = target.trim();
         let not_a_target = || TemplateError::NotAReadTarget(target.to_string());
         let segments = segments(target)?;
@@ -279,22 +283,22 @@ impl ReadTemplate {
         }
         if let Some(Segment::Text(text)) = segments.first()
             && let Some((name, _)) = text.split_once('/')
-            && ResourceType::try_from(name).is_err()
+            && AnyResourceType::parse(release, name).is_err()
         {
             return Err(TemplateError::UnknownResourceType(name.to_string()));
         }
 
-        Ok(Self { segments })
+        Ok(Self { release, segments })
     }
 
     /// The resource type written before the `/`, when the target starts with
     /// one: `Practitioner` in `Practitioner/{{%id}}`, none in `{{%reference}}`.
     #[must_use]
-    pub fn resource_type(&self) -> Option<ResourceType> {
+    pub fn resource_type(&self) -> Option<AnyResourceType> {
         match self.segments.first() {
             Some(Segment::Text(text)) => text
                 .split_once('/')
-                .and_then(|(name, _)| ResourceType::try_from(name).ok()),
+                .and_then(|(name, _)| AnyResourceType::parse(self.release, name).ok()),
             _ => None,
         }
     }
@@ -344,7 +348,7 @@ impl ReadTemplate {
                 }
             }
         }
-        ReadTarget::parse(&target).map(Some)
+        ReadTarget::parse(self.release, &target).map(Some)
     }
 }
 
@@ -542,8 +546,8 @@ fn too_many(name: &str) -> OperationOutcomeError {
 mod tests {
     use super::*;
     use haste_fhir_client::url::ParsedParameter;
-    use haste_fhir_model::r4::generated::{
-        resources::Patient,
+    use haste_fhir_model::{
+        r4::generated::resources::Patient,
         types::{FHIRString, HumanName, Reference},
     };
     use haste_fhirpath::ExternalConstantResolver;
@@ -763,7 +767,7 @@ mod tests {
                 &name as &dyn MetaValue,
             )]))),
         ));
-        ReadTemplate::parse(target)
+        ReadTemplate::parse(FHIRRelease::R4, target)
             .expect("parses")
             .evaluate(vec![], config)
             .await
@@ -776,7 +780,7 @@ mod tests {
             })
     }
 
-    fn target(resource_type: Option<ResourceType>, id: &str) -> Option<ReadTarget> {
+    fn target(resource_type: Option<AnyResourceType>, id: &str) -> Option<ReadTarget> {
         Some(ReadTarget {
             resource_type,
             id: id.to_string(),
@@ -787,12 +791,12 @@ mod tests {
     async fn a_read_names_a_type_and_an_id_or_an_id_alone() {
         assert_eq!(
             read_target("Practitioner/{{%name.given}}", &["p-1"]).await,
-            Ok(target(Some(ResourceType::Practitioner), "p-1"))
+            Ok(target(Some(AnyResourceType::Practitioner), "p-1"))
         );
         // One expression may give the whole reference.
         assert_eq!(
             read_target(" {{%name.given}} ", &["Practitioner/p-1"]).await,
-            Ok(target(Some(ResourceType::Practitioner), "p-1"))
+            Ok(target(Some(AnyResourceType::Practitioner), "p-1"))
         );
         assert_eq!(
             read_target("{{%name.given}}", &["p.1"]).await,
@@ -800,7 +804,7 @@ mod tests {
         );
         assert_eq!(
             read_target("Patient/example", &[]).await,
-            Ok(target(Some(ResourceType::Patient), "example"))
+            Ok(target(Some(AnyResourceType::Patient), "example"))
         );
     }
 
@@ -839,7 +843,7 @@ mod tests {
 
     #[test]
     fn a_read_target_with_more_than_type_and_id_is_refused() {
-        let error = |target| ReadTemplate::parse(target).unwrap_err();
+        let error = |target| ReadTemplate::parse(FHIRRelease::R4, target).unwrap_err();
         let not_a_target = |target: &str| TemplateError::NotAReadTarget(target.to_string());
         assert_eq!(error(""), not_a_target(""));
         assert_eq!(error("Patient?_id=1"), not_a_target("Patient?_id=1"));
@@ -854,14 +858,39 @@ mod tests {
         );
         assert_eq!(error("Patient/{{%x"), TemplateError::Unclosed);
 
-        let template = ReadTemplate::parse("Patient/{{%a}}{{%b}}").unwrap();
+        let template = ReadTemplate::parse(FHIRRelease::R4, "Patient/{{%a}}{{%b}}").unwrap();
         assert_eq!(template.expressions().collect::<Vec<_>>(), ["%a", "%b"]);
-        assert_eq!(template.resource_type(), Some(ResourceType::Patient));
+        assert_eq!(template.resource_type(), Some(AnyResourceType::Patient));
         assert_eq!(
-            ReadTemplate::parse("{{%reference}}")
+            ReadTemplate::parse(FHIRRelease::R4, "{{%reference}}")
                 .unwrap()
                 .resource_type(),
             None
+        );
+    }
+
+    /// R5 added `DeviceAssociation`, which no R4 read names.
+    #[test]
+    fn a_read_names_a_resource_type_of_its_release() {
+        let target = "DeviceAssociation/{{%id}}";
+        assert_eq!(
+            ReadTemplate::parse(FHIRRelease::R4, target).unwrap_err(),
+            TemplateError::UnknownResourceType("DeviceAssociation".to_string())
+        );
+        assert_eq!(
+            ReadTemplate::parse(FHIRRelease::R5, target)
+                .unwrap()
+                .resource_type(),
+            Some(AnyResourceType::DeviceAssociation)
+        );
+
+        assert!(ReadTarget::parse(FHIRRelease::R4, "DeviceAssociation/1").is_err());
+        assert_eq!(
+            ReadTarget::parse(FHIRRelease::R5, "DeviceAssociation/1").unwrap(),
+            ReadTarget {
+                resource_type: Some(AnyResourceType::DeviceAssociation),
+                id: "1".to_string(),
+            }
         );
     }
 }

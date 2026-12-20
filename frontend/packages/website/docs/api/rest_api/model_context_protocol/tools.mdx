@@ -1,11 +1,17 @@
 ---
 title: Tools
-description: Live reference of the MCP tools Haste Health exposes so AI agents can search, read, and modify FHIR resources through the Model Context Protocol.
+description: Live reference of the MCP tools Haste Health exposes so AI agents can search, read, and modify FHIR R4 and R5 resources through the Model Context Protocol.
 ---
 
 # Model Context Protocol Tools
 
 MCP tools provide structured interfaces for AI agents to perform operations on FHIR resources, execute searches, and interact with the Haste Health platform. Every tool below is returned by a live `tools/list` call — the `resourceType` enums in each input schema reflect exactly what your server's [CapabilityStatement](/docs/api/rest_api/model_context_protocol/endpoint) supports.
+
+:::note[R4 and R5 projects]
+
+The list below comes from an R4 project, so its REST tools are named `fhir_r4_*`. An R5 project lists the same tools as `fhir_r5_*` (`fhir_r5_search`, `fhir_r5_read`, and so on) with the same arguments, and they read and write R5 resources. The `fhir_op_*` tools have no version in their name. See [FHIR version](/docs/api/rest_api/model_context_protocol/endpoint#fhir-version).
+
+:::
 
 import BrowserOnly from '@docusaurus/BrowserOnly';
 import McpToolsDisplay from '@site/src/components/McpToolsDisplay';

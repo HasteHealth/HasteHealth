@@ -1,7 +1,7 @@
 {
   "name": "@haste-health/cli",
   "private": true,
-  "version": "0.131.11",
+  "version": "0.133.0",
   "homepage": "https://haste.health",
   "repository": {
     "type": "git",
@@ -21,8 +21,7 @@
     "@haste-health/generated-ops": "workspace:^",
     "@haste-health/haste-health.fhir.r4.core": "workspace:^",
     "@haste-health/hl7.fhir.r4.core": "workspace:^",
-    "@haste-health/hl7.fhir.r4b.core": "workspace:^",
-    "@haste-health/testscript-runner": "workspace:^",
+    "@haste-health/hl7.fhir.r5.core": "workspace:^",
     "@iarna/toml": "^2.2.5",
     "@inquirer/prompts": "^9.0.0",
     "@types/node": "^26.6.11",

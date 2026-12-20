@@ -2,13 +2,14 @@ use std::sync::Arc;
 
 use elasticsearch::Elasticsearch;
 use haste_fhir_client::request::SearchRequest;
+use haste_fhir_model::FHIRRelease;
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_jwt::{ProjectId, TenantId};
 
 use crate::{
     SearchOptions, SearchReturn,
     elastic_search::search,
-    memory::R4_SEARCH_PARAMETERS_INDEX,
+    memory::SystemParameters,
     project_parameters::{IndexSearch, ProjectParameterResolver},
 };
 
@@ -32,6 +33,7 @@ impl ElasticIndexSearch {
 impl IndexSearch for ElasticIndexSearch {
     async fn search(
         &self,
+        release: FHIRRelease,
         tenant: &TenantId,
         project: &ProjectId,
         request: &SearchRequest,
@@ -39,9 +41,10 @@ impl IndexSearch for ElasticIndexSearch {
     ) -> Result<SearchReturn, OperationOutcomeError> {
         search::execute_search(
             self.es.clone(),
-            R4_SEARCH_PARAMETERS_INDEX.clone(),
+            Arc::new(SystemParameters),
             tenant,
             project,
+            release,
             request,
             Some(options),
         )

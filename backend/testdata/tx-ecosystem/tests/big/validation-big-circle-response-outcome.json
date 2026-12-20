@@ -1,0 +1,20 @@
+{
+  "resourceType" : "OperationOutcome",
+  "issue" : [{
+    "$optional-properties$" : ["extension"],
+    "extension" : [{
+      "$optional$" : "!tx.fhir.org",
+      "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-message-id",
+      "valueString" : "VALUESET_CIRCULAR_REFERENCE"
+    }],
+    "severity" : "error",
+    "code" : "processing",
+    "details" : {
+      "coding" : [{
+        "system" : "http://hl7.org/fhir/tools/CodeSystem/tx-issue-type",
+        "code" : "vs-invalid"
+      }],
+      "text" : "$external:1:http://hl7.org/fhir/test/ValueSet/big-circle-1$"
+    }
+  }]
+}

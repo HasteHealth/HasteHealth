@@ -1,0 +1,517 @@
+{
+    "id": "core-r5-location-known-failures",
+    "url": "https://haste.health/fhir/TestScript/core-r5-location-known-failures",
+    "title": "Core R5 Location TestScript: known failures",
+    "name": "Core R5 Location TestScript: known failures",
+    "status": "active",
+    "description": "Search parameters of the R5 Location resource that fail today. Special search parameters (Location near and contains, Composition section-text, _content, _filter) are not supported: the search is refused with 501 \"Unsupported parameter\".",
+    "resourceType": "TestScript",
+    "contained": [
+        {
+            "extension": [
+                {
+                    "url": "http://hl7.org/fhir/StructureDefinition/location-boundary-geojson",
+                    "valueAttachment": {
+                        "contentType": "application/geo+json",
+                        "data": "eyJ0eXBlIjogIlBvbHlnb24iLCAiY29vcmRpbmF0ZXMiOiBbW1stODQuMTksIDQxLjc1XSwgWy04My4xOSwgNDEuNzVdLCBbLTgzLjE5LCA0Mi43NV0sIFstODQuMTksIDQyLjc1XSwgWy04NC4xOSwgNDEuNzVdXV19"
+                    }
+                }
+            ],
+            "id": "location-contains-match-1",
+            "resourceType": "Location",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "core-location-known-test"
+                    },
+                    {
+                        "code": "known-scope-contains"
+                    }
+                ]
+            }
+        },
+        {
+            "extension": [
+                {
+                    "url": "http://hl7.org/fhir/StructureDefinition/location-boundary-geojson",
+                    "valueAttachment": {
+                        "contentType": "application/geo+json",
+                        "data": "eyJ0eXBlIjogIlBvbHlnb24iLCAiY29vcmRpbmF0ZXMiOiBbW1sxNTAuNzEsIC0zNC4zN10sIFsxNTEuNzEsIC0zNC4zN10sIFsxNTEuNzEsIC0zMy4zN10sIFsxNTAuNzEsIC0zMy4zN10sIFsxNTAuNzEsIC0zNC4zN11dXX0="
+                    }
+                }
+            ],
+            "id": "location-contains-other-2",
+            "resourceType": "Location",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "core-location-known-test"
+                    },
+                    {
+                        "code": "known-scope-contains"
+                    }
+                ]
+            }
+        },
+        {
+            "position": {
+                "latitude": 42.25,
+                "longitude": -83.69
+            },
+            "id": "location-near-match-3",
+            "resourceType": "Location",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "core-location-known-test"
+                    },
+                    {
+                        "code": "known-scope-near"
+                    }
+                ]
+            }
+        },
+        {
+            "position": {
+                "latitude": -33.87,
+                "longitude": 151.21
+            },
+            "id": "location-near-other-4",
+            "resourceType": "Location",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "core-location-known-test"
+                    },
+                    {
+                        "code": "known-scope-near"
+                    }
+                ]
+            }
+        }
+    ],
+    "fixture": [
+        {
+            "id": "fixture-location-contains-match-1",
+            "resource": {
+                "reference": "#location-contains-match-1"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-location-contains-other-2",
+            "resource": {
+                "reference": "#location-contains-other-2"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-location-near-match-3",
+            "resource": {
+                "reference": "#location-near-match-3"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-location-near-other-4",
+            "resource": {
+                "reference": "#location-near-other-4"
+            },
+            "autocreate": false,
+            "autodelete": false
+        }
+    ],
+    "test": [
+        {
+            "id": "01-search-contains",
+            "name": "Search Location by contains (special)",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "create"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "create"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "Location",
+                        "sourceId": "fixture-location-contains-match-1",
+                        "responseId": "contains-match-response"
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "create"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "create"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "Location",
+                        "sourceId": "fixture-location-contains-other-2",
+                        "responseId": "contains-other-response"
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "search"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "search"
+                                    },
+                                    {
+                                        "url": "searchParameterUrl",
+                                        "valueUri": "http://hl7.org/fhir/SearchParameter/Location-contains"
+                                    },
+                                    {
+                                        "url": "searchParameterCode",
+                                        "valueCode": "contains"
+                                    },
+                                    {
+                                        "url": "variant",
+                                        "valueCode": "default"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "Location",
+                        "params": "contains=42.25|-83.69&_tag=core-location-known-test&_tag=known-scope-contains"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "Bundle.entry.count()",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "contains-default-1",
+                        "operator": "equals",
+                        "value": "1",
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "search"
+                                    },
+                                    {
+                                        "url": "searchParameterUrl",
+                                        "valueUri": "http://hl7.org/fhir/SearchParameter/Location-contains"
+                                    },
+                                    {
+                                        "url": "searchParameterCode",
+                                        "valueCode": "contains"
+                                    },
+                                    {
+                                        "url": "variant",
+                                        "valueCode": "default"
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "search"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "search"
+                                    },
+                                    {
+                                        "url": "searchParameterUrl",
+                                        "valueUri": "http://hl7.org/fhir/SearchParameter/Location-contains"
+                                    },
+                                    {
+                                        "url": "searchParameterCode",
+                                        "valueCode": "contains"
+                                    },
+                                    {
+                                        "url": "variant",
+                                        "valueCode": "outside"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "Location",
+                        "params": "contains=0|0&_tag=core-location-known-test&_tag=known-scope-contains"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "Bundle.entry.count()",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "contains-outside-2",
+                        "operator": "equals",
+                        "value": "0",
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "search"
+                                    },
+                                    {
+                                        "url": "searchParameterUrl",
+                                        "valueUri": "http://hl7.org/fhir/SearchParameter/Location-contains"
+                                    },
+                                    {
+                                        "url": "searchParameterCode",
+                                        "valueCode": "contains"
+                                    },
+                                    {
+                                        "url": "variant",
+                                        "valueCode": "outside"
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                }
+            ]
+        },
+        {
+            "id": "02-search-near",
+            "name": "Search Location by near (special)",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "create"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "create"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "Location",
+                        "sourceId": "fixture-location-near-match-3",
+                        "responseId": "near-match-response"
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "create"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "create"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "Location",
+                        "sourceId": "fixture-location-near-other-4",
+                        "responseId": "near-other-response"
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "search"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "search"
+                                    },
+                                    {
+                                        "url": "searchParameterUrl",
+                                        "valueUri": "http://hl7.org/fhir/SearchParameter/Location-near"
+                                    },
+                                    {
+                                        "url": "searchParameterCode",
+                                        "valueCode": "near"
+                                    },
+                                    {
+                                        "url": "variant",
+                                        "valueCode": "default"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "Location",
+                        "params": "near=42.25|-83.69|10|km&_tag=core-location-known-test&_tag=known-scope-near"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "Bundle.entry.count()",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "near-default-1",
+                        "operator": "equals",
+                        "value": "1",
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "search"
+                                    },
+                                    {
+                                        "url": "searchParameterUrl",
+                                        "valueUri": "http://hl7.org/fhir/SearchParameter/Location-near"
+                                    },
+                                    {
+                                        "url": "searchParameterCode",
+                                        "valueCode": "near"
+                                    },
+                                    {
+                                        "url": "variant",
+                                        "valueCode": "default"
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "search"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "search"
+                                    },
+                                    {
+                                        "url": "searchParameterUrl",
+                                        "valueUri": "http://hl7.org/fhir/SearchParameter/Location-near"
+                                    },
+                                    {
+                                        "url": "searchParameterCode",
+                                        "valueCode": "near"
+                                    },
+                                    {
+                                        "url": "variant",
+                                        "valueCode": "far"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "Location",
+                        "params": "near=0|0|10|km&_tag=core-location-known-test&_tag=known-scope-near"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "Bundle.entry.count()",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "near-far-2",
+                        "operator": "equals",
+                        "value": "0",
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "search"
+                                    },
+                                    {
+                                        "url": "searchParameterUrl",
+                                        "valueUri": "http://hl7.org/fhir/SearchParameter/Location-near"
+                                    },
+                                    {
+                                        "url": "searchParameterCode",
+                                        "valueCode": "near"
+                                    },
+                                    {
+                                        "url": "variant",
+                                        "valueCode": "far"
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                }
+            ]
+        }
+    ],
+    "teardown": {
+        "action": [
+            {
+                "operation": {
+                    "type": {
+                        "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                        "code": "deleteCondMultiple"
+                    },
+                    "resource": "Location",
+                    "params": "_tag=core-location-known-test",
+                    "description": "Delete Location resources created in test.",
+                    "encodeRequestUrl": false
+                }
+            }
+        ]
+    }
+}

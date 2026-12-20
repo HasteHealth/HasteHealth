@@ -20,10 +20,8 @@
 use std::{borrow::Cow, fmt::Write as _};
 
 use haste_fhir_client::url::Parameter;
-use haste_fhir_model::r4::generated::{
-    resources::{ResourceType, SearchParameter},
-    terminology::BoundCode,
-};
+use haste_fhir_model::views::SearchParameterView;
+use haste_fhir_model::{AnyResourceType, FHIRRelease};
 use haste_fhir_operation_error::OperationOutcomeError;
 
 use crate::{
@@ -75,7 +73,7 @@ pub(super) async fn chained_clause<ParameterResolver: SearchParameterResolve>(
     // written: whether a level joins its type table depends on what reads it.
     let (resolved, parameter) = resolve_chain(scope, links, &last.name).await?;
 
-    let anchor_table = resource_table_name(&scope.registry.version);
+    let anchor_table = resource_table_name(scope.registry.release);
     let scope_key = keys::scope_key(scope.tenant.as_ref(), scope.project.as_ref());
 
     let mut sql = String::new();
@@ -151,6 +149,7 @@ pub(super) async fn chained_clause<ParameterResolver: SearchParameterResolve>(
     // The final parameter, searched on the innermost level's row.
     let target = clause_target(scope, &row, &parameter);
     let clause = parameter_to_sql_clause(
+        scope.release,
         &parameter,
         &target,
         &Parameter {
@@ -177,7 +176,7 @@ async fn resolve_chain<'a, ParameterResolver: SearchParameterResolve>(
     scope: &SearchScope<'_, ParameterResolver>,
     links: impl Iterator<Item = (&'a str, Option<&'a str>)>,
     last: &str,
-) -> Result<(Vec<(ResolvedParameter, ResourceType)>, ResolvedParameter), OperationOutcomeError> {
+) -> Result<(Vec<(ResolvedParameter, AnyResourceType)>, ResolvedParameter), OperationOutcomeError> {
     let mut resolved = Vec::new();
     let mut resource_type = scope.resource_type.copied();
     for (name, modifier) in links {
@@ -188,7 +187,7 @@ async fn resolve_chain<'a, ParameterResolver: SearchParameterResolve>(
             ))
             .into());
         }
-        let target_type = link_target_type(&reference.search_parameter, modifier)?;
+        let target_type = link_target_type(scope.release, &reference.search_parameter, modifier)?;
         resource_type = Some(target_type);
         resolved.push((reference, target_type));
     }
@@ -197,20 +196,16 @@ async fn resolve_chain<'a, ParameterResolver: SearchParameterResolve>(
     Ok((resolved, parameter))
 }
 
-/// The type a reference is followed into: its `:Type` modifier, or its only
-/// target. A modifier must be one of the declared targets, and a reference
-/// with several targets needs one.
+/// The type of `release` a reference is followed into: its `:Type` modifier,
+/// or its only target. A modifier must be one of the declared targets, and a
+/// reference with several targets needs one.
 fn link_target_type(
-    reference: &SearchParameter,
+    release: FHIRRelease,
+    reference: &SearchParameterView,
     modifier: Option<&str>,
-) -> Result<ResourceType, QueryBuildError> {
+) -> Result<AnyResourceType, QueryBuildError> {
     let code = reference.code.value.as_deref().unwrap_or_default();
-    let targets: Vec<&str> = reference
-        .target
-        .iter()
-        .flatten()
-        .filter_map(BoundCode::as_str)
-        .collect();
+    let targets = &reference.target;
 
     let target = match (modifier, targets.as_slice()) {
         (Some(modifier), _) if targets.is_empty() || targets.contains(&modifier) => modifier,
@@ -232,7 +227,7 @@ fn link_target_type(
         }
     };
 
-    ResourceType::try_from(target).map_err(|_| {
+    AnyResourceType::parse(release, target).map_err(|_| {
         QueryBuildError::InvalidParameterValue(format!("'{target}' is not a resource type"))
     })
 }

@@ -32,6 +32,20 @@ jobs:
       - name: Check FHIR version literals
         run: bash .github/scripts/fhir_version_literals.sh
 
+      # A resource type's name is read for the project's release.
+      - name: Check R4's ResourceType stays in the model
+        run: bash .github/scripts/r4_resource_type.sh
+
+      # What only R4 has is in a module named r4, reached by the release.
+      - name: Check R4's own code stays in r4 modules
+        run: bash .github/scripts/r4_modules.sh
+
+      # haste-fhir-model builds no test harness of its own (its Cargo.toml says
+      # why), so a unit test under its src/ would never run.
+      - name: Check the model's tests are under tests/
+        run: |
+          ! grep -rnE '#\[(cfg\(test\)|test\]|[a-z_]+::test)' backend/crates/fhir-model/src
+
       - name: Run rustfmt
         working-directory: ./backend
         run: cargo fmt --all -- --check --verbose
@@ -201,7 +215,7 @@ jobs:
         run: |
           mkdir -p ../coverage
           cargo llvm-cov --locked --workspace --lcov --output-path ../coverage/rust.lcov \
-            --ignore-filename-regex '/(tests|benches)/|/build\.rs$|/fhir-generated-ops/src/generated\.rs$|/fhir-model/src/(r4|shared)/generated/'
+            --ignore-filename-regex '/(tests|benches)/|/build\.rs$|/fhir-generated-ops/src/(r4|r5|shared)\.rs$|/fhir-model/src/(r4|r5|shared)/generated/'
           sed -i "s|^SF:$GITHUB_WORKSPACE/|SF:|" ../coverage/rust.lcov
 
       # `shell: bash` runs the step with pipefail (the default shell doesn't), so

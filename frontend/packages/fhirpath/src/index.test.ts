@@ -10,9 +10,20 @@ import {
   code,
   uri,
 } from "@haste-health/fhir-types/lib/generated/r4/types";
-import { R4 } from "@haste-health/fhir-types/lib/versions";
+import { R4, R5 } from "@haste-health/fhir-types/lib/versions";
 
-import { evaluate, evaluateWithMeta } from "./index";
+import * as fp from "./index";
+
+type TestOptions = Partial<fp.Options> & { type?: uri };
+
+/** The functions under test, reading R4 unless the options name a version. */
+const evaluate = (expression: string, ctx: unknown, options?: TestOptions) =>
+  fp.evaluate(expression, ctx, { fhirVersion: R4, ...options });
+const evaluateWithMeta = (
+  expression: string,
+  ctx: unknown,
+  options?: TestOptions
+) => fp.evaluateWithMeta(expression, ctx, { fhirVersion: R4, ...options });
 
 const metaOptions = (startingType: string) => ({
   fhirVersion: R4,
@@ -1036,4 +1047,16 @@ test("Complex variable type filter eval", async () => {
       },
     ),
   ).toEqual([{ reference: "Patient/noO83wMVGPs2LDH2Dqd0KB" }]);
+});
+
+test("a value is read as the version's type", async () => {
+  // Encounter.class is a Coding in R4 and CodeableConcepts in R5.
+  const encounter = { resourceType: "Encounter", class: [{ text: "inpatient" }] };
+  const expression = "Encounter.class.ofType(CodeableConcept).text";
+  expect(await fp.evaluate(expression, encounter, { fhirVersion: R5 })).toEqual(
+    ["inpatient"]
+  );
+  expect(await fp.evaluate(expression, encounter, { fhirVersion: R4 })).toEqual(
+    []
+  );
 });

@@ -1,6 +1,6 @@
 {
   "name": "@haste-health/haste-health.fhir.r4.core",
-  "version": "0.131.11",
+  "version": "0.133.0",
   "homepage": "https://haste.health",
   "repository": {
     "type": "git",
@@ -11,7 +11,8 @@
   "title": "HasteHealth Core resources",
   "description": "HasteHealth package that contains core haste-health R4 resources.",
   "fhirVersions": [
-    "4.0.1"
+    "4.0.1",
+    "5.0.0"
   ],
   "author": "HasteHealth",
   "maintainers": [

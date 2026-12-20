@@ -8,18 +8,19 @@ mod common;
 use common::{SAFE_HARBOR, SCHEMA, SYNTHEA, compile, policy_resource, resource, today};
 use criterion::{BatchSize, Criterion, criterion_group, criterion_main};
 use haste_deidentify::{CompiledPolicy, Trace};
-use haste_fhir_model::r4::generated::resources::Resource;
+use haste_fhir_model::Resource;
+use haste_fhir_model::r4::generated::resources as r4;
 use std::hint::black_box;
 
 fn entries(bundle: Resource) -> Vec<Resource> {
-    let Resource::Bundle(bundle) = bundle else {
+    let Resource::R4(r4::Resource::Bundle(bundle)) = bundle else {
         panic!("the sample is a bundle")
     };
     bundle
         .entry
         .into_iter()
         .flatten()
-        .filter_map(|entry| entry.resource.map(|resource| *resource))
+        .filter_map(|entry| entry.resource.map(|resource| Resource::R4(*resource)))
         .collect()
 }
 
@@ -31,8 +32,8 @@ fn transform(c: &mut Criterion) {
 
     // A vital sign with a quantity: a category, a code, a subject, an
     // encounter, two dates and the value.
-    let observation = of(|r| matches!(r, Resource::Observation(_)));
-    let patient = of(|r| matches!(r, Resource::Patient(_)));
+    let observation = of(|r| matches!(r, Resource::R4(r4::Resource::Observation(_))));
+    let patient = of(|r| matches!(r, Resource::R4(r4::Resource::Patient(_))));
     let mut group = c.benchmark_group("transform");
     group.bench_function("observation", |b| {
         b.iter_batched(

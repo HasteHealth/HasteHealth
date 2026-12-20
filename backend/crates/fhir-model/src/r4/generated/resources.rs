@@ -4,1477 +4,6 @@ use self::super::terminology;
 use self::super::types::*;
 use haste_fhir_serialization_json;
 use haste_reflect::{MetaValue, derive::Reflect};
-use thiserror::Error;
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "The operation to retrieve the attribute."]
-pub struct AccessPolicyV2AttributeOperation {
-    #[rename_field = "type"]
-    #[primitive]
-    #[doc = "The operation to retrieve the attribute."]
-    pub type_: terminology::BoundCode<terminology::AccessPolicyAttributeOperationTypes>,
-    #[doc = "The operation to retrieve the attribute."]
-    pub path: Option<AccessPolicyV2RuleTargetExpression>,
-    #[doc = "The operation to retrieve the attribute."]
-    pub params: Option<AccessPolicyV2RuleTargetExpression>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "Attributes to use for the policy evaluation."]
-pub struct AccessPolicyV2Attribute {
-    #[primitive]
-    #[doc = "The id of the attribute referenced using %attributeId in expressions."]
-    pub attributeId: Box<FHIRId>,
-    #[doc = "The operation to retrieve the attribute."]
-    pub operation: Option<AccessPolicyV2AttributeOperation>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "`AccessPolicyV2.rule.target.expression`"]
-pub struct AccessPolicyV2RuleTargetExpression {
-    #[primitive]
-    #[doc = "What the expression is for, in natural language."]
-    pub description: Option<Box<FHIRString>>,
-    #[primitive]
-    #[doc = "A short name the expression can be referred to by."]
-    pub name: Option<Box<FHIRId>>,
-    #[primitive]
-    #[doc = "The language of the expression: text/fhirpath or application/x-fhir-query."]
-    pub language: Box<FHIRCode>,
-    #[primitive]
-    #[doc = "The expression, in the syntax of its language."]
-    pub expression: Option<Box<FHIRString>>,
-    #[primitive]
-    #[doc = "A URI the expression is defined at."]
-    pub reference: Option<Box<FHIRUri>>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "`AccessPolicyV2.rule.target`"]
-pub struct AccessPolicyV2RuleTarget {
-    #[doc = "`AccessPolicyV2.rule.target.expression`"]
-    pub expression: AccessPolicyV2RuleTargetExpression,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "`AccessPolicyV2.rule.condition`"]
-pub struct AccessPolicyV2RuleCondition {
-    #[doc = "`AccessPolicyV2.rule.condition.expression`"]
-    pub expression: AccessPolicyV2RuleTargetExpression,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "The rules that govern how the access policy is applied."]
-pub struct AccessPolicyV2Rule {
-    #[primitive]
-    #[doc = "Rule identifier"]
-    pub name: Box<FHIRString>,
-    #[primitive]
-    #[doc = "Rule description"]
-    pub description: Option<Box<FHIRString>>,
-    #[primitive]
-    #[doc = "Rule combination behavior for children elements."]
-    pub combineBehavior: Option<terminology::BoundCode<terminology::AccessPolicyv2CombineBehavior>>,
-    #[primitive]
-    #[doc = "`AccessPolicyV2.rule.effect`"]
-    pub effect: Option<terminology::BoundCode<terminology::AccessPolicyRuleEffect>>,
-    #[doc = "`AccessPolicyV2.rule.target`"]
-    pub target: Option<AccessPolicyV2RuleTarget>,
-    #[doc = "`AccessPolicyV2.rule.condition`"]
-    pub condition: Option<AccessPolicyV2RuleCondition>,
-    #[doc = "Nested rules to evaluate."]
-    pub rule: Option<Vec<AccessPolicyV2Rule>>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "Deprecated: use `AccessPolicyV2Assignment` instead. Who the access policy applies to."]
-pub struct AccessPolicyV2Target {
-    # [reference (targets = ["ClientApplication" , "Membership" , "OperationDefinition"])]
-    #[doc = "Deprecated: use `AccessPolicyV2Assignment.link` instead. Who the access policy applies to."]
-    pub link: Box<Reference>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "AccessPolicyV2"]
-#[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
-#[doc = "A set of rules that govern how a system resource is accessed and used."]
-pub struct AccessPolicyV2 {
-    #[doc = "The logical id of the resource, as used in the URL for the resource. Once assigned, this value never"]
-    #[doc = "changes."]
-    pub id: Option<String>,
-    #[doc = "The metadata about the resource. This is content that is maintained by the infrastructure. Changes"]
-    #[doc = "to the content might not always be associated with version changes to the resource."]
-    pub meta: Option<Box<Meta>>,
-    #[primitive]
-    #[doc = "The name of the access policy."]
-    pub name: Box<FHIRString>,
-    #[primitive]
-    #[doc = "Description of the access policy."]
-    pub description: Option<Box<FHIRString>>,
-    #[primitive]
-    #[doc = "The type of evaluation that is performed to determine if access is granted or denied."]
-    pub engine: terminology::BoundCode<terminology::AccessPolicyv2Engine>,
-    #[cardinality(max = 15u64)]
-    #[doc = "Attributes to use for the policy evaluation."]
-    pub attribute: Option<Vec<AccessPolicyV2Attribute>>,
-    #[doc = "The rules that govern how the access policy is applied."]
-    pub rule: Option<Vec<AccessPolicyV2Rule>>,
-    #[doc = "Deprecated: use `AccessPolicyV2Assignment` instead. Who the access policy applies to."]
-    pub target: Option<Vec<AccessPolicyV2Target>>,
-}
-impl AccessPolicyV2 {
-    #[doc = r" Keeps `id`, `meta`, the mandatory elements and the elements named in `fields`."]
-    #[doc = r""]
-    #[doc = r" # Errors"]
-    #[doc = r""]
-    #[doc = r" Returns [`FilterFieldsError::UnknownField`] if `fields` names an element"]
-    #[doc = r" this resource does not have."]
-    pub fn filter(self, fields: &[&str]) -> Result<Self, FilterFieldsError> {
-        const FIELDS: &[&str] = &[
-            "id",
-            "meta",
-            "name",
-            "description",
-            "engine",
-            "attribute",
-            "rule",
-            "target",
-        ];
-        if let Some(field) = fields.iter().find(|field| !FIELDS.contains(field)) {
-            return Err(FilterFieldsError::UnknownField(
-                (*field).to_string(),
-                "AccessPolicyV2".to_string(),
-            ));
-        }
-        Ok(Self {
-            id: self.id,
-            meta: self.meta,
-            name: self.name,
-            description: self.description.filter(|_| fields.contains(&"description")),
-            engine: self.engine,
-            attribute: self.attribute.filter(|_| fields.contains(&"attribute")),
-            rule: self.rule.filter(|_| fields.contains(&"rule")),
-            target: self.target.filter(|_| fields.contains(&"target")),
-        })
-    }
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "AccessPolicyV2Assignment"]
-#[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
-#[doc = "A set of rules that govern how a system resource is accessed and used."]
-pub struct AccessPolicyV2Assignment {
-    #[doc = "The logical id of the resource, as used in the URL for the resource. Once assigned, this value never"]
-    #[doc = "changes."]
-    pub id: Option<String>,
-    #[doc = "The metadata about the resource. This is content that is maintained by the infrastructure. Changes"]
-    #[doc = "to the content might not always be associated with version changes to the resource."]
-    pub meta: Option<Box<Meta>>,
-    # [reference (targets = ["AccessPolicyV2"])]
-    #[doc = "The access policy that this assignment grants."]
-    pub accessPolicy: Box<Reference>,
-    # [reference (targets = ["ClientApplication" , "Membership" , "OperationDefinition"])]
-    #[doc = "Who the access policy applies to."]
-    pub link: Box<Reference>,
-}
-impl AccessPolicyV2Assignment {
-    #[doc = r" Keeps `id`, `meta`, the mandatory elements and the elements named in `fields`."]
-    #[doc = r""]
-    #[doc = r" # Errors"]
-    #[doc = r""]
-    #[doc = r" Returns [`FilterFieldsError::UnknownField`] if `fields` names an element"]
-    #[doc = r" this resource does not have."]
-    pub fn filter(self, fields: &[&str]) -> Result<Self, FilterFieldsError> {
-        const FIELDS: &[&str] = &["id", "meta", "accessPolicy", "link"];
-        if let Some(field) = fields.iter().find(|field| !FIELDS.contains(field)) {
-            return Err(FilterFieldsError::UnknownField(
-                (*field).to_string(),
-                "AccessPolicyV2Assignment".to_string(),
-            ));
-        }
-        Ok(Self {
-            id: self.id,
-            meta: self.meta,
-            accessPolicy: self.accessPolicy,
-            link: self.link,
-        })
-    }
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "The operation to retrieve the attribute."]
-pub struct AccessPolicyV3AttributeOperation {
-    #[rename_field = "type"]
-    #[primitive]
-    #[doc = "The operation type."]
-    pub type_: terminology::BoundCode<terminology::AccessPolicyAttributeOperationTypes>,
-    #[primitive]
-    #[doc = "The resource type the operation targets."]
-    pub resourceType: Option<Box<FHIRCode>>,
-    #[primitive]
-    #[doc = "As x-fhir-query, with {{ `FHIRPath` }} expressions that read %principal's built-in fields (user,"]
-    #[doc = "practitioner) and FHIR environment variables, and in a request-scope attribute %request as well, and"]
-    #[doc = "other request-scope attributes, such as %target, that read none themselves: one hop. A"]
-    #[doc = "principal-scope attribute reads no other attribute. For a read, the resource to read: Type/id, or an"]
-    #[doc = "id of resourceType, such as {{%principal.practitioner}} or Practitioner/{{%principal.user}}, each"]
-    #[doc = "expression yielding one value; nothing is read when one yields none. For a search, name=value pairs"]
-    #[doc = "joined by &: each value an expression yields is one value of its parameter, escaped, and a parameter"]
-    #[doc = "left with no value matches nothing."]
-    pub parameters: Option<Box<FHIRString>>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "Policy information point entries referenced using %attributeId in expressions."]
-pub struct AccessPolicyV3Attribute {
-    #[primitive]
-    #[doc = "The id of the attribute referenced using %attributeId in expressions."]
-    pub attributeId: Box<FHIRId>,
-    #[primitive]
-    #[doc = "Whether the attribute is resolved once per principal or per request."]
-    pub scope: terminology::BoundCode<terminology::Accesspolicyv3attributescope>,
-    #[doc = "The operation to retrieve the attribute."]
-    pub operation: Option<AccessPolicyV3AttributeOperation>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "`FHIRPath` over %request and %principal; false or empty makes the rule not applicable."]
-pub struct AccessPolicyV3RuleTarget {
-    #[primitive]
-    #[doc = "Target expression."]
-    pub expression: Box<FHIRString>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "Decision rules only: `FHIRPath` over any attribute including %target."]
-pub struct AccessPolicyV3RuleCondition {
-    #[primitive]
-    #[doc = "Condition expression."]
-    pub expression: Box<FHIRString>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "Constraint rules only: the data the rule reaches."]
-pub struct AccessPolicyV3RuleData {
-    #[primitive]
-    #[doc = "The resource type constrained."]
-    pub resourceType: Box<FHIRCode>,
-    #[primitive]
-    #[doc = "The search, as x-fhir-query, the constrained resources must match: name=value pairs joined by &. A"]
-    #[doc = "value may hold {{ `FHIRPath` }} expressions over %principal, its principal-scope attributes and FHIR"]
-    #[doc = "environment variables, for example patient={{%principal.careTeams.subject.reference}}. Each value an"]
-    #[doc = "expression yields is one value of its parameter, escaped; a parameter left with no value matches"]
-    #[doc = "nothing."]
-    pub search: Box<FHIRString>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "Permit rules only: per resource type element handling."]
-pub struct AccessPolicyV3RuleField {
-    #[primitive]
-    #[doc = "The resource type the field belongs to."]
-    pub resourceType: Box<FHIRCode>,
-    #[primitive]
-    #[doc = "Element path."]
-    pub path: Box<FHIRString>,
-    #[primitive]
-    #[doc = "How the element is handled."]
-    pub mode: terminology::BoundCode<terminology::Accesspolicyv3fieldmode>,
-    #[primitive]
-    #[doc = "Redaction applied when mode is mask."]
-    pub redaction: Option<terminology::BoundCode<terminology::Accesspolicyv3redaction>>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "Permit rules only: obligations the caller must satisfy."]
-pub struct AccessPolicyV3RuleObligation {
-    #[primitive]
-    #[doc = "The obligation."]
-    pub code: terminology::BoundCode<terminology::Accesspolicyv3obligation>,
-    #[primitive]
-    #[doc = "Obligation parameter, for example a rate or result limit."]
-    pub value: Option<Box<FHIRString>>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "Ordered rules that govern how the access policy is applied."]
-pub struct AccessPolicyV3Rule {
-    #[primitive]
-    #[doc = "Rule identifier."]
-    pub name: Option<Box<FHIRString>>,
-    #[primitive]
-    #[doc = "Rule description."]
-    pub description: Option<Box<FHIRString>>,
-    #[primitive]
-    #[doc = "Whether the rule decides on the request or constrains the data it can reach."]
-    pub kind: terminology::BoundCode<terminology::Accesspolicyv3rulekind>,
-    #[rename_field = "type"]
-    #[primitive]
-    #[doc = "Whether the rule permits or denies."]
-    pub type_: terminology::BoundCode<terminology::Accesspolicyv3ruletype>,
-    #[primitive]
-    #[doc = "How nested rule decisions are combined."]
-    pub combining: Option<terminology::BoundCode<terminology::Accesspolicyv3combining>>,
-    #[doc = "`FHIRPath` over %request and %principal; false or empty makes the rule not applicable."]
-    pub target: Option<AccessPolicyV3RuleTarget>,
-    #[doc = "Decision rules only: `FHIRPath` over any attribute including %target."]
-    pub condition: Option<AccessPolicyV3RuleCondition>,
-    #[doc = "Constraint rules only: the data the rule reaches."]
-    pub data: Option<Vec<AccessPolicyV3RuleData>>,
-    #[doc = "Permit rules only: per resource type element handling."]
-    pub field: Option<Vec<AccessPolicyV3RuleField>>,
-    #[doc = "Permit rules only: obligations the caller must satisfy."]
-    pub obligation: Option<Vec<AccessPolicyV3RuleObligation>>,
-    #[doc = "Nested rules; the parent carries its own combining."]
-    pub rule: Option<Vec<AccessPolicyV3Rule>>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "An attribute the rule's target, condition or data references."]
-pub struct AccessPolicyV3ManifestAttribute {
-    #[primitive]
-    #[doc = "The attribute referenced."]
-    pub attributeId: Box<FHIRId>,
-    #[primitive]
-    #[doc = "The attribute's scope, principal or request."]
-    pub scope: terminology::BoundCode<terminology::Accesspolicyv3attributescope>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "Server-maintained: the attributes each rule references, recomputed on every save."]
-pub struct AccessPolicyV3Manifest {
-    #[primitive]
-    #[doc = "Path of the rule, for example rule\\[0\\].rule\\[1\\]."]
-    pub rule: Box<FHIRString>,
-    #[cardinality(min = 1u64)]
-    #[doc = "An attribute the rule's target, condition or data references."]
-    pub attribute: Vec<AccessPolicyV3ManifestAttribute>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "AccessPolicyV3"]
-#[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
-#[doc = "`AccessPolicyV3` resource."]
-pub struct AccessPolicyV3 {
-    #[doc = "The logical id of the resource, as used in the URL for the resource. Once assigned, this value never"]
-    #[doc = "changes."]
-    pub id: Option<String>,
-    #[doc = "The metadata about the resource. This is content that is maintained by the infrastructure. Changes"]
-    #[doc = "to the content might not always be associated with version changes to the resource."]
-    pub meta: Option<Box<Meta>>,
-    #[primitive]
-    #[doc = "The name of the access policy."]
-    pub name: Option<Box<FHIRString>>,
-    #[primitive]
-    #[doc = "Description of the access policy."]
-    pub description: Option<Box<FHIRString>>,
-    #[primitive]
-    #[doc = "How rule decisions are combined into one decision."]
-    pub combining: terminology::BoundCode<terminology::Accesspolicyv3combining>,
-    #[doc = "Policy information point entries referenced using %attributeId in expressions."]
-    pub attribute: Option<Vec<AccessPolicyV3Attribute>>,
-    #[doc = "Ordered rules that govern how the access policy is applied."]
-    pub rule: Option<Vec<AccessPolicyV3Rule>>,
-    #[doc = "Server-maintained: the attributes each rule references, recomputed on every save."]
-    pub manifest: Option<Vec<AccessPolicyV3Manifest>>,
-}
-impl AccessPolicyV3 {
-    #[doc = r" Keeps `id`, `meta`, the mandatory elements and the elements named in `fields`."]
-    #[doc = r""]
-    #[doc = r" # Errors"]
-    #[doc = r""]
-    #[doc = r" Returns [`FilterFieldsError::UnknownField`] if `fields` names an element"]
-    #[doc = r" this resource does not have."]
-    pub fn filter(self, fields: &[&str]) -> Result<Self, FilterFieldsError> {
-        const FIELDS: &[&str] = &[
-            "id",
-            "meta",
-            "name",
-            "description",
-            "combining",
-            "attribute",
-            "rule",
-            "manifest",
-        ];
-        if let Some(field) = fields.iter().find(|field| !FIELDS.contains(field)) {
-            return Err(FilterFieldsError::UnknownField(
-                (*field).to_string(),
-                "AccessPolicyV3".to_string(),
-            ));
-        }
-        Ok(Self {
-            id: self.id,
-            meta: self.meta,
-            name: self.name.filter(|_| fields.contains(&"name")),
-            description: self.description.filter(|_| fields.contains(&"description")),
-            combining: self.combining,
-            attribute: self.attribute.filter(|_| fields.contains(&"attribute")),
-            rule: self.rule.filter(|_| fields.contains(&"rule")),
-            manifest: self.manifest.filter(|_| fields.contains(&"manifest")),
-        })
-    }
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "AccessPolicyV3Assignment"]
-#[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
-#[doc = "`AccessPolicyV3Assignment` resource."]
-pub struct AccessPolicyV3Assignment {
-    #[doc = "The logical id of the resource, as used in the URL for the resource. Once assigned, this value never"]
-    #[doc = "changes."]
-    pub id: Option<String>,
-    #[doc = "The metadata about the resource. This is content that is maintained by the infrastructure. Changes"]
-    #[doc = "to the content might not always be associated with version changes to the resource."]
-    pub meta: Option<Box<Meta>>,
-    # [reference (targets = ["AccessPolicyV3"])]
-    #[doc = "The access policy that this assignment grants."]
-    pub accessPolicy: Box<Reference>,
-    # [reference (targets = ["ClientApplication" , "Membership" , "OperationDefinition"])]
-    #[doc = "The target reference the access policy applies to."]
-    pub link: Box<Reference>,
-    #[primitive]
-    #[doc = "Order of evaluation under first-applicable; lower first."]
-    pub priority: Option<Box<FHIRInteger>>,
-}
-impl AccessPolicyV3Assignment {
-    #[doc = r" Keeps `id`, `meta`, the mandatory elements and the elements named in `fields`."]
-    #[doc = r""]
-    #[doc = r" # Errors"]
-    #[doc = r""]
-    #[doc = r" Returns [`FilterFieldsError::UnknownField`] if `fields` names an element"]
-    #[doc = r" this resource does not have."]
-    pub fn filter(self, fields: &[&str]) -> Result<Self, FilterFieldsError> {
-        const FIELDS: &[&str] = &["id", "meta", "accessPolicy", "link", "priority"];
-        if let Some(field) = fields.iter().find(|field| !FIELDS.contains(field)) {
-            return Err(FilterFieldsError::UnknownField(
-                (*field).to_string(),
-                "AccessPolicyV3Assignment".to_string(),
-            ));
-        }
-        Ok(Self {
-            id: self.id,
-            meta: self.meta,
-            accessPolicy: self.accessPolicy,
-            link: self.link,
-            priority: self.priority.filter(|_| fields.contains(&"priority")),
-        })
-    }
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "ClientApplication"]
-#[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
-#[doc = "`ClientApplication`"]
-pub struct ClientApplication {
-    #[doc = "The logical id of the resource, as used in the URL for the resource. Once assigned, this value never"]
-    #[doc = "changes."]
-    pub id: Option<String>,
-    #[doc = "The metadata about the resource. This is content that is maintained by the infrastructure. Changes"]
-    #[doc = "to the content might not always be associated with version changes to the resource."]
-    pub meta: Option<Box<Meta>>,
-    #[primitive]
-    #[doc = "`ClientApplication.name`"]
-    pub name: Box<FHIRString>,
-    #[primitive]
-    #[doc = "`ClientApplication.description`"]
-    pub description: Option<Box<FHIRString>>,
-    #[primitive]
-    #[cardinality(min = 1u64)]
-    #[doc = "The grant type for this client application."]
-    pub grantType: Vec<terminology::BoundCode<terminology::ClientapplicationGrantType>>,
-    #[primitive]
-    #[doc = "`ClientApplication.responseTypes`"]
-    pub responseTypes: terminology::BoundCode<terminology::ClientapplicationResponseTypes>,
-    #[primitive]
-    #[doc = "For client credentials (or other confidential authentication methods), the client secret."]
-    pub secret: Option<Box<FHIRString>>,
-    #[primitive]
-    #[doc = "The client's public signing keys as a JSON Web Key Set (RFC 7517) document, used to verify the JWT"]
-    #[doc = "client assertions of a confidential asymmetric client (SMART App Launch"]
-    #[doc = "client-confidential-asymmetric, SMART Backend Services). Each key carries a kid the assertion names."]
-    #[doc = "Register either jwks or jwksUri; jwks takes precedence when both are set."]
-    pub jwks: Option<Box<FHIRString>>,
-    #[primitive]
-    #[doc = "The URL the client publishes its JSON Web Key Set at. The server fetches and caches it, and"]
-    #[doc = "refreshes it when an assertion names a kid it has not seen. It must be an https URL on a public"]
-    #[doc = "host."]
-    pub jwksUri: Option<Box<FHIRUri>>,
-    #[primitive]
-    #[cardinality(max = 5u64)]
-    #[doc = "Array of redirection URI strings for use in redirect-based flows such as the authorization code and"]
-    #[doc = "implicit flows. As required by Section 2 of `OAuth` 2.0 \\[RFC6749\\], clients using flows with"]
-    #[doc = "redirection MUST register their redirection URI values. Authorization servers that support dynamic"]
-    #[doc = "registration for redirect-based flows MUST implement support for this metadata value."]
-    pub redirectUri: Option<Vec<FHIRString>>,
-    #[primitive]
-    #[doc = "URL an EHR opens to start the app in a SMART App Launch EHR launch. The iss (the FHIR base URL) and"]
-    #[doc = "launch (an opaque launch identifier) parameters are added to its query."]
-    pub launchUri: Option<Box<FHIRUri>>,
-    #[primitive]
-    #[doc = "`ClientApplication.uri`"]
-    pub uri: Option<Box<FHIRUri>>,
-    #[primitive]
-    #[doc = "`ClientApplication.logoUri`"]
-    pub logoUri: Option<Box<FHIRUri>>,
-    #[primitive]
-    #[doc = "`ClientApplication.scope`"]
-    pub scope: Option<Box<FHIRString>>,
-    #[doc = "`ClientApplication.contact`"]
-    pub contact: Option<Box<ContactPoint>>,
-    #[primitive]
-    #[doc = "`ClientApplication.tosUri`"]
-    pub tosUri: Option<Box<FHIRUri>>,
-    #[primitive]
-    #[doc = "`ClientApplication.policyUri`"]
-    pub policyUri: Option<Box<FHIRUri>>,
-}
-impl ClientApplication {
-    #[doc = r" Keeps `id`, `meta`, the mandatory elements and the elements named in `fields`."]
-    #[doc = r""]
-    #[doc = r" # Errors"]
-    #[doc = r""]
-    #[doc = r" Returns [`FilterFieldsError::UnknownField`] if `fields` names an element"]
-    #[doc = r" this resource does not have."]
-    pub fn filter(self, fields: &[&str]) -> Result<Self, FilterFieldsError> {
-        const FIELDS: &[&str] = &[
-            "id",
-            "meta",
-            "name",
-            "description",
-            "grantType",
-            "responseTypes",
-            "secret",
-            "jwks",
-            "jwksUri",
-            "redirectUri",
-            "launchUri",
-            "uri",
-            "logoUri",
-            "scope",
-            "contact",
-            "tosUri",
-            "policyUri",
-        ];
-        if let Some(field) = fields.iter().find(|field| !FIELDS.contains(field)) {
-            return Err(FilterFieldsError::UnknownField(
-                (*field).to_string(),
-                "ClientApplication".to_string(),
-            ));
-        }
-        Ok(Self {
-            id: self.id,
-            meta: self.meta,
-            name: self.name,
-            description: self.description.filter(|_| fields.contains(&"description")),
-            grantType: self.grantType,
-            responseTypes: self.responseTypes,
-            secret: self.secret.filter(|_| fields.contains(&"secret")),
-            jwks: self.jwks.filter(|_| fields.contains(&"jwks")),
-            jwksUri: self.jwksUri.filter(|_| fields.contains(&"jwksUri")),
-            redirectUri: self.redirectUri.filter(|_| fields.contains(&"redirectUri")),
-            launchUri: self.launchUri.filter(|_| fields.contains(&"launchUri")),
-            uri: self.uri.filter(|_| fields.contains(&"uri")),
-            logoUri: self.logoUri.filter(|_| fields.contains(&"logoUri")),
-            scope: self.scope.filter(|_| fields.contains(&"scope")),
-            contact: self.contact.filter(|_| fields.contains(&"contact")),
-            tosUri: self.tosUri.filter(|_| fields.contains(&"tosUri")),
-            policyUri: self.policyUri.filter(|_| fields.contains(&"policyUri")),
-        })
-    }
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "What the rule matches; exactly one of path, type and extension is set."]
-pub struct DeidentificationPolicyRuleTarget {
-    #[primitive]
-    #[doc = "Exact element path such as `Patient.birthDate.`"]
-    pub path: Option<Box<FHIRString>>,
-    #[rename_field = "type"]
-    #[primitive]
-    #[doc = "A datatype or primitive; matches every element of that type anywhere."]
-    pub type_: Option<Box<FHIRCode>>,
-    #[primitive]
-    #[doc = "Extension canonical URL; matches that extension wherever it appears."]
-    pub extension: Option<Box<FHIRUri>>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "generalize: conditions on the value; the first one that holds decides what it is reduced to."]
-pub struct DeidentificationPolicyRuleParamCase {
-    #[primitive]
-    #[doc = "`FHIRPath` predicate, evaluated on the matched element."]
-    pub when: Box<FHIRString>,
-    #[primitive]
-    #[doc = "What the value is reduced to when the predicate holds: a value of param.to, redact or keep."]
-    pub to: Box<FHIRCode>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "Action-specific parameters, validated per action."]
-pub struct DeidentificationPolicyRuleParam {
-    #[primitive]
-    #[doc = "cryptoHash, pseudonymize: Identifier parts left unchanged."]
-    pub keep: Option<Vec<FHIRCode>>,
-    #[primitive]
-    #[doc = "generalize: what a value is reduced to (year, yearMonth, zip3, ageBand:n, truncate:n). With case,"]
-    #[doc = "what applies when no case holds."]
-    pub to: Option<Box<FHIRCode>>,
-    #[primitive]
-    #[doc = "generalize: only values for ages over this are generalized."]
-    pub ageOver: Option<Box<FHIRUnsignedInt>>,
-    #[doc = "generalize: conditions on the value; the first one that holds decides what it is reduced to."]
-    pub case: Option<Vec<DeidentificationPolicyRuleParamCase>>,
-    #[primitive]
-    #[doc = "dateShift: maximum shift in days."]
-    pub rangeDays: Option<Box<FHIRPositiveInt>>,
-    #[primitive]
-    #[doc = "substitute: the replacement value."]
-    pub value: Option<Box<FHIRString>>,
-    #[primitive]
-    #[doc = "perturb: maximum relative change in percent."]
-    pub percent: Option<Box<FHIRDecimal>>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "Rules, sorted on save. Resolution is path > extension > type > default."]
-pub struct DeidentificationPolicyRule {
-    #[doc = "What the rule matches; exactly one of path, type and extension is set."]
-    pub target: DeidentificationPolicyRuleTarget,
-    #[primitive]
-    #[doc = "The action applied to matching elements."]
-    pub action: terminology::BoundCode<terminology::Deidentificationpolicyaction>,
-    #[doc = "Action-specific parameters, validated per action."]
-    pub param: Option<DeidentificationPolicyRuleParam>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "DeidentificationPolicy"]
-#[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
-#[doc = "`AccessPolicyV3` resource."]
-pub struct DeidentificationPolicy {
-    #[doc = "The logical id of the resource, as used in the URL for the resource. Once assigned, this value never"]
-    #[doc = "changes."]
-    pub id: Option<String>,
-    #[doc = "The metadata about the resource. This is content that is maintained by the infrastructure. Changes"]
-    #[doc = "to the content might not always be associated with version changes to the resource."]
-    pub meta: Option<Box<Meta>>,
-    #[primitive]
-    #[doc = "Canonical identity of the policy."]
-    pub url: Box<FHIRUri>,
-    #[primitive]
-    #[doc = "`SemVer` version; basedOn and obligations pin a version."]
-    pub version: Box<FHIRString>,
-    #[primitive]
-    #[doc = "Computer-friendly name."]
-    pub name: Option<Box<FHIRString>>,
-    #[primitive]
-    #[doc = "Human-friendly name."]
-    pub title: Option<Box<FHIRString>>,
-    #[primitive]
-    #[doc = "What the policy is for."]
-    pub description: Option<Box<FHIRMarkdown>>,
-    #[primitive]
-    #[doc = "Only an active policy resolves from an unversioned reference."]
-    pub status: terminology::BoundCode<terminology::Deidentificationpolicystatus>,
-    #[primitive]
-    #[doc = "Parent policy; this policy's rules override the parent's by target identity."]
-    pub basedOn: Option<Box<FHIRCanonical>>,
-    #[primitive]
-    #[doc = "Action for any element no rule matches."]
-    pub default: terminology::BoundCode<terminology::Deidentificationpolicydefault>,
-    #[doc = "Rules, sorted on save. Resolution is path > extension > type > default."]
-    pub rule: Option<Vec<DeidentificationPolicyRule>>,
-}
-impl DeidentificationPolicy {
-    #[doc = r" Keeps `id`, `meta`, the mandatory elements and the elements named in `fields`."]
-    #[doc = r""]
-    #[doc = r" # Errors"]
-    #[doc = r""]
-    #[doc = r" Returns [`FilterFieldsError::UnknownField`] if `fields` names an element"]
-    #[doc = r" this resource does not have."]
-    pub fn filter(self, fields: &[&str]) -> Result<Self, FilterFieldsError> {
-        const FIELDS: &[&str] = &[
-            "id",
-            "meta",
-            "url",
-            "version",
-            "name",
-            "title",
-            "description",
-            "status",
-            "basedOn",
-            "default",
-            "rule",
-        ];
-        if let Some(field) = fields.iter().find(|field| !FIELDS.contains(field)) {
-            return Err(FilterFieldsError::UnknownField(
-                (*field).to_string(),
-                "DeidentificationPolicy".to_string(),
-            ));
-        }
-        Ok(Self {
-            id: self.id,
-            meta: self.meta,
-            url: self.url,
-            version: self.version,
-            name: self.name.filter(|_| fields.contains(&"name")),
-            title: self.title.filter(|_| fields.contains(&"title")),
-            description: self.description.filter(|_| fields.contains(&"description")),
-            status: self.status,
-            basedOn: self.basedOn.filter(|_| fields.contains(&"basedOn")),
-            default: self.default,
-            rule: self.rule.filter(|_| fields.contains(&"rule")),
-        })
-    }
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "The component when no sub-components are present."]
-pub struct HL7V2SegmentsFieldsValueValue {
-    #[primitive]
-    #[doc = "The string value of the component."]
-    pub value: Option<Box<FHIRString>>,
-    #[primitive]
-    #[doc = "Subcomponent values when the component is further divided by the subcomponent separator."]
-    pub subcomponents: Option<Vec<FHIRString>>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "The field value when no repetitions are present."]
-pub struct HL7V2SegmentsFieldsValue {
-    #[doc = "Components when the field value is divided by the component separator."]
-    pub components: Option<Vec<HL7V2SegmentsFieldsValueValue>>,
-    #[doc = "The component when no sub-components are present."]
-    pub value: Option<HL7V2SegmentsFieldsValueValue>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "Fields within the segment."]
-pub struct HL7V2SegmentsFields {
-    #[doc = "Repeated field values when the field contains the repetition separator."]
-    pub repetitions: Option<Vec<HL7V2SegmentsFieldsValue>>,
-    #[doc = "The field value when no repetitions are present."]
-    pub value: Option<HL7V2SegmentsFieldsValue>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "`Non-MSH` segments in the `HL7v2` message."]
-pub struct HL7V2Segments {
-    #[primitive]
-    #[doc = "Three-character segment identifier (e.g. PID, OBX)."]
-    pub id: Box<FHIRId>,
-    #[doc = "Fields within the segment."]
-    pub fields: Option<Vec<HL7V2SegmentsFields>>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "HL7V2"]
-#[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
-#[doc = "Parsed `Hl7V2` message."]
-pub struct HL7V2 {
-    #[doc = "The logical id of the resource, as used in the URL for the resource. Once assigned, this value never"]
-    #[doc = "changes."]
-    pub id: Option<String>,
-    #[doc = "The metadata about the resource. This is content that is maintained by the infrastructure. Changes"]
-    #[doc = "to the content might not always be associated with version changes to the resource."]
-    pub meta: Option<Box<Meta>>,
-    #[primitive]
-    #[doc = "The character used to separate fields in the `HL7v2` message."]
-    pub fieldSeparator: Box<FHIRString>,
-    #[doc = "`Non-MSH` segments in the `HL7v2` message."]
-    pub segments: Option<Vec<HL7V2Segments>>,
-}
-impl HL7V2 {
-    #[doc = r" Keeps `id`, `meta`, the mandatory elements and the elements named in `fields`."]
-    #[doc = r""]
-    #[doc = r" # Errors"]
-    #[doc = r""]
-    #[doc = r" Returns [`FilterFieldsError::UnknownField`] if `fields` names an element"]
-    #[doc = r" this resource does not have."]
-    pub fn filter(self, fields: &[&str]) -> Result<Self, FilterFieldsError> {
-        const FIELDS: &[&str] = &["id", "meta", "fieldSeparator", "segments"];
-        if let Some(field) = fields.iter().find(|field| !FIELDS.contains(field)) {
-            return Err(FilterFieldsError::UnknownField(
-                (*field).to_string(),
-                "HL7V2".to_string(),
-            ));
-        }
-        Ok(Self {
-            id: self.id,
-            meta: self.meta,
-            fieldSeparator: self.fieldSeparator,
-            segments: self.segments.filter(|_| fields.contains(&"segments")),
-        })
-    }
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "Registered client for the OIDC provider."]
-pub struct IdentityProviderOidcClient {
-    #[primitive]
-    #[doc = "Registered clients id."]
-    pub clientId: Box<FHIRString>,
-    #[primitive]
-    #[doc = "Registered clients secret."]
-    pub secret: Option<Box<FHIRString>>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "PKCE Configuration"]
-pub struct IdentityProviderOidcPkce {
-    #[primitive]
-    #[doc = "PKCE code challenge method."]
-    pub code_challenge_method:
-        Option<terminology::BoundCode<terminology::IdentityProviderPkceChallengeMethod>>,
-    #[primitive]
-    #[doc = "PKCE enabled."]
-    pub enabled: Option<Box<FHIRBoolean>>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "OIDC connection configuration for the identity provider."]
-pub struct IdentityProviderOidc {
-    #[primitive]
-    #[doc = "OIDC authorization endpoint."]
-    pub authorization_endpoint: Box<FHIRString>,
-    #[primitive]
-    #[doc = "OIDC token endpoint."]
-    pub token_endpoint: Box<FHIRString>,
-    #[primitive]
-    #[doc = "The OIDC user info endpoint."]
-    pub userinfo_endpoint: Option<Box<FHIRString>>,
-    #[primitive]
-    #[doc = "If included will verify id token based on this jwks keys."]
-    pub jwks_uri: Option<Box<FHIRString>>,
-    #[primitive]
-    #[doc = "Scopes to send to the OIDC provider."]
-    pub scopes: Option<Vec<FHIRString>>,
-    #[doc = "Registered client for the OIDC provider."]
-    pub client: IdentityProviderOidcClient,
-    #[doc = "PKCE Configuration"]
-    pub pkce: Option<IdentityProviderOidcPkce>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "IdentityProvider"]
-#[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
-#[doc = "External identity provider configuration."]
-pub struct IdentityProvider {
-    #[doc = "The logical id of the resource, as used in the URL for the resource. Once assigned, this value never"]
-    #[doc = "changes."]
-    pub id: Option<String>,
-    #[doc = "The metadata about the resource. This is content that is maintained by the infrastructure. Changes"]
-    #[doc = "to the content might not always be associated with version changes to the resource."]
-    pub meta: Option<Box<Meta>>,
-    #[primitive]
-    #[doc = "The name of the external identity provider."]
-    pub name: Box<FHIRString>,
-    #[primitive]
-    #[doc = "The status of the identity provider."]
-    pub status: terminology::BoundCode<terminology::IdentityProviderStatus>,
-    #[primitive]
-    #[doc = "Method for connecting to external identity provider."]
-    pub accessType: terminology::BoundCode<terminology::IdentityProviderAccessType>,
-    #[doc = "OIDC connection configuration for the identity provider."]
-    pub oidc: Option<IdentityProviderOidc>,
-}
-impl IdentityProvider {
-    #[doc = r" Keeps `id`, `meta`, the mandatory elements and the elements named in `fields`."]
-    #[doc = r""]
-    #[doc = r" # Errors"]
-    #[doc = r""]
-    #[doc = r" Returns [`FilterFieldsError::UnknownField`] if `fields` names an element"]
-    #[doc = r" this resource does not have."]
-    pub fn filter(self, fields: &[&str]) -> Result<Self, FilterFieldsError> {
-        const FIELDS: &[&str] = &["id", "meta", "name", "status", "accessType", "oidc"];
-        if let Some(field) = fields.iter().find(|field| !FIELDS.contains(field)) {
-            return Err(FilterFieldsError::UnknownField(
-                (*field).to_string(),
-                "IdentityProvider".to_string(),
-            ));
-        }
-        Ok(Self {
-            id: self.id,
-            meta: self.meta,
-            name: self.name,
-            status: self.status,
-            accessType: self.accessType,
-            oidc: self.oidc.filter(|_| fields.contains(&"oidc")),
-        })
-    }
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "Membership"]
-#[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
-#[doc = "Membership"]
-pub struct Membership {
-    #[doc = "The logical id of the resource, as used in the URL for the resource. Once assigned, this value never"]
-    #[doc = "changes."]
-    pub id: Option<String>,
-    #[doc = "The metadata about the resource. This is content that is maintained by the infrastructure. Changes"]
-    #[doc = "to the content might not always be associated with version changes to the resource."]
-    pub meta: Option<Box<Meta>>,
-    # [reference (targets = ["Patient" , "Practitioner" , "RelatedPerson" , "Person"])]
-    #[doc = "`Membership.link`"]
-    pub link: Option<Box<Reference>>,
-    # [reference (targets = ["User"])]
-    #[doc = "`Membership.user`"]
-    pub user: Box<Reference>,
-}
-impl Membership {
-    #[doc = r" Keeps `id`, `meta`, the mandatory elements and the elements named in `fields`."]
-    #[doc = r""]
-    #[doc = r" # Errors"]
-    #[doc = r""]
-    #[doc = r" Returns [`FilterFieldsError::UnknownField`] if `fields` names an element"]
-    #[doc = r" this resource does not have."]
-    pub fn filter(self, fields: &[&str]) -> Result<Self, FilterFieldsError> {
-        const FIELDS: &[&str] = &["id", "meta", "link", "user"];
-        if let Some(field) = fields.iter().find(|field| !FIELDS.contains(field)) {
-            return Err(FilterFieldsError::UnknownField(
-                (*field).to_string(),
-                "Membership".to_string(),
-            ));
-        }
-        Ok(Self {
-            id: self.id,
-            meta: self.meta,
-            link: self.link.filter(|_| fields.contains(&"link")),
-            user: self.user,
-        })
-    }
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "Settings applied to users who sign in through one of the project's identity providers."]
-pub struct ProjectIdentityProviderSetting {
-    # [reference (targets = ["IdentityProvider"])]
-    #[doc = "The identity provider these settings apply to. It must also be listed in `Project.identityProvider.`"]
-    pub identityProvider: Box<Reference>,
-    # [reference (targets = ["AccessPolicyV2"])]
-    #[doc = "Access policies assigned to a user the first time they sign in through this identity provider. One"]
-    #[doc = "`AccessPolicyV2Assignment` is created per policy, linked to the user's new Membership. Later"]
-    #[doc = "sign-ins do not change existing assignments, so assignments removed by an administrator are not"]
-    #[doc = "recreated."]
-    pub defaultAccessPolicy: Option<Vec<Reference>>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "Project"]
-#[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
-#[doc = "Project"]
-pub struct Project {
-    #[doc = "The logical id of the resource, as used in the URL for the resource. Once assigned, this value never"]
-    #[doc = "changes."]
-    pub id: Option<String>,
-    #[doc = "The metadata about the resource. This is content that is maintained by the infrastructure. Changes"]
-    #[doc = "to the content might not always be associated with version changes to the resource."]
-    pub meta: Option<Box<Meta>>,
-    #[primitive]
-    #[doc = "`Project.name`"]
-    pub name: Box<FHIRString>,
-    #[primitive]
-    #[doc = "`Project.fhirVersion`"]
-    pub fhirVersion: terminology::BoundCode<terminology::SupportedFhirVersion>,
-    #[cardinality(max = 3u64)]
-    # [reference (targets = ["IdentityProvider"])]
-    #[doc = "`Project.identityProvider`"]
-    pub identityProvider: Option<Vec<Reference>>,
-    #[cardinality(max = 3u64)]
-    #[doc = "Settings applied to users who sign in through one of the project's identity providers."]
-    pub identityProviderSetting: Option<Vec<ProjectIdentityProviderSetting>>,
-}
-impl Project {
-    #[doc = r" Keeps `id`, `meta`, the mandatory elements and the elements named in `fields`."]
-    #[doc = r""]
-    #[doc = r" # Errors"]
-    #[doc = r""]
-    #[doc = r" Returns [`FilterFieldsError::UnknownField`] if `fields` names an element"]
-    #[doc = r" this resource does not have."]
-    pub fn filter(self, fields: &[&str]) -> Result<Self, FilterFieldsError> {
-        const FIELDS: &[&str] = &[
-            "id",
-            "meta",
-            "name",
-            "fhirVersion",
-            "identityProvider",
-            "identityProviderSetting",
-        ];
-        if let Some(field) = fields.iter().find(|field| !FIELDS.contains(field)) {
-            return Err(FilterFieldsError::UnknownField(
-                (*field).to_string(),
-                "Project".to_string(),
-            ));
-        }
-        Ok(Self {
-            id: self.id,
-            meta: self.meta,
-            name: self.name,
-            fhirVersion: self.fhirVersion,
-            identityProvider: self
-                .identityProvider
-                .filter(|_| fields.contains(&"identityProvider")),
-            identityProviderSetting: self
-                .identityProviderSetting
-                .filter(|_| fields.contains(&"identityProviderSetting")),
-        })
-    }
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "User"]
-#[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
-#[doc = "User"]
-pub struct User {
-    #[doc = "The logical id of the resource, as used in the URL for the resource. Once assigned, this value never"]
-    #[doc = "changes."]
-    pub id: Option<String>,
-    #[doc = "The metadata about the resource. This is content that is maintained by the infrastructure. Changes"]
-    #[doc = "to the content might not always be associated with version changes to the resource."]
-    pub meta: Option<Box<Meta>>,
-    #[primitive]
-    #[doc = "`User.email`"]
-    pub email: Option<Box<FHIRString>>,
-    #[primitive]
-    #[doc = "`User.emailVerified`"]
-    pub emailVerified: Option<Box<FHIRBoolean>>,
-    #[doc = "`User.name`"]
-    pub name: Option<Box<HumanName>>,
-    #[primitive]
-    #[doc = "`User.role`"]
-    pub role: terminology::BoundCode<terminology::UserRole>,
-    # [reference (targets = ["IdentityProvider"])]
-    #[doc = "`User.federated`"]
-    pub federated: Option<Box<Reference>>,
-}
-impl User {
-    #[doc = r" Keeps `id`, `meta`, the mandatory elements and the elements named in `fields`."]
-    #[doc = r""]
-    #[doc = r" # Errors"]
-    #[doc = r""]
-    #[doc = r" Returns [`FilterFieldsError::UnknownField`] if `fields` names an element"]
-    #[doc = r" this resource does not have."]
-    pub fn filter(self, fields: &[&str]) -> Result<Self, FilterFieldsError> {
-        const FIELDS: &[&str] = &[
-            "id",
-            "meta",
-            "email",
-            "emailVerified",
-            "name",
-            "role",
-            "federated",
-        ];
-        if let Some(field) = fields.iter().find(|field| !FIELDS.contains(field)) {
-            return Err(FilterFieldsError::UnknownField(
-                (*field).to_string(),
-                "User".to_string(),
-            ));
-        }
-        Ok(Self {
-            id: self.id,
-            meta: self.meta,
-            email: self.email.filter(|_| fields.contains(&"email")),
-            emailVerified: self
-                .emailVerified
-                .filter(|_| fields.contains(&"emailVerified")),
-            name: self.name.filter(|_| fields.contains(&"name")),
-            role: self.role,
-            federated: self.federated.filter(|_| fields.contains(&"federated")),
-        })
-    }
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "The party(s) that are responsible for covering the payment of this account, and what order should"]
-#[doc = "they be applied to the account."]
-pub struct AccountCoverage {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    # [reference (targets = ["Coverage"])]
-    #[doc = "The party(s) that contribute to payment (or part of) of the charges applied to this account"]
-    #[doc = "(including self-pay)."]
-    #[doc = ""]
-    #[doc = "A coverage may only be responsible for specific types of charges, and the sequence of the coverages"]
-    #[doc = "in the account could be important when processing billing."]
-    pub coverage: Box<Reference>,
-    #[primitive]
-    #[doc = "The priority of the coverage in the context of this account."]
-    pub priority: Option<Box<FHIRPositiveInt>>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "The parties responsible for balancing the account if other payment options fall short."]
-pub struct AccountGuarantor {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    # [reference (targets = ["Patient" , "RelatedPerson" , "Organization"])]
-    #[doc = "The entity who is responsible."]
-    pub party: Box<Reference>,
-    #[primitive]
-    #[doc = "A guarantor may be placed on credit hold or otherwise have their role temporarily suspended."]
-    pub onHold: Option<Box<FHIRBoolean>>,
-    #[doc = "The timeframe during which the guarantor accepts responsibility for the account."]
-    pub period: Option<Box<Period>>,
-}
 #[derive(
     Clone,
     Reflect,
@@ -1485,7 +14,7 @@ pub struct AccountGuarantor {
 )]
 #[fhir_type = "Account"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "A financial tool for tracking value accrued for a particular purpose. In the healthcare field, used"]
 #[doc = "to track charges for a patient, cost centers, etc."]
 pub struct Account {
@@ -1782,7 +311,7 @@ pub struct ActivityDefinitionDynamicValue {
 )]
 #[fhir_type = "ActivityDefinition"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "This resource allows for the definition of some activity to be performed, independent of a"]
 #[doc = "particular patient, practitioner, or other performance context."]
 pub struct ActivityDefinition {
@@ -2232,7 +761,7 @@ pub struct AdverseEventSuspectEntity {
 )]
 #[fhir_type = "AdverseEvent"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "Actual or potential/avoided event causing unintended physical injury resulting from or contributed"]
 #[doc = "to by medical care, a research study or other healthcare setting factors that requires additional"]
 #[doc = "monitoring, treatment, or hospitalization, or that results in death."]
@@ -2435,29 +964,6 @@ impl AdverseEvent {
     Clone,
     Reflect,
     Debug,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_serialize_type = "typechoice"]
-#[type_choice_field_name = "onset"]
-pub enum AllergyIntoleranceOnsetTypeChoice {
-    #[primitive]
-    DateTime(Box<FHIRDateTime>),
-    Age(Box<Age>),
-    Period(Box<Period>),
-    Range(Box<Range>),
-    #[primitive]
-    String(Box<FHIRString>),
-}
-impl Default for AllergyIntoleranceOnsetTypeChoice {
-    fn default() -> Self {
-        AllergyIntoleranceOnsetTypeChoice::DateTime(Box::default())
-    }
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
     Default,
     haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
     haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
@@ -2523,7 +1029,7 @@ pub struct AllergyIntoleranceReaction {
 )]
 #[fhir_type = "AllergyIntolerance"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "Risk of harmful or undesirable, physiological response which is unique to an individual and"]
 #[doc = "associated with exposure to a substance."]
 pub struct AllergyIntolerance {
@@ -2765,7 +1271,7 @@ pub struct AppointmentParticipant {
 )]
 #[fhir_type = "Appointment"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "A booking of a healthcare event among patient(s), practitioner(s), related person(s) and/or"]
 #[doc = "device(s) for a specific date/time. This may result in one or more Encounter(s)."]
 pub struct Appointment {
@@ -3004,7 +1510,7 @@ impl Appointment {
 )]
 #[fhir_type = "AppointmentResponse"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "A reply to an appointment request for a patient and/or practitioner(s), such as a confirmation or"]
 #[doc = "rejection."]
 pub struct AppointmentResponse {
@@ -3407,7 +1913,7 @@ pub struct AuditEventEntity {
 )]
 #[fhir_type = "AuditEvent"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "A record of an event made for purposes of maintaining a security log. Typical uses include detection"]
 #[doc = "of intrusion attempts and monitoring for inappropriate usage."]
 pub struct AuditEvent {
@@ -3555,7 +2061,7 @@ impl AuditEvent {
 )]
 #[fhir_type = "Basic"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "Basic is used for handling concepts not yet defined in FHIR, narrative-only resources that don't map"]
 #[doc = "to an existing resource, and custom resources not appropriate for inclusion in the FHIR"]
 #[doc = "specification."]
@@ -3665,151 +2171,6 @@ impl Basic {
             author: self.author.filter(|_| fields.contains(&"author")),
         })
     }
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "Binary"]
-#[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
-#[doc = "A resource that represents the data of a single raw artifact as digital content accessible in its"]
-#[doc = "native format. A Binary resource can contain any content, whether text, image, pdf, zip archive,"]
-#[doc = "etc."]
-pub struct Binary {
-    #[doc = "The logical id of the resource, as used in the URL for the resource. Once assigned, this value never"]
-    #[doc = "changes."]
-    pub id: Option<String>,
-    #[doc = "The metadata about the resource. This is content that is maintained by the infrastructure. Changes"]
-    #[doc = "to the content might not always be associated with version changes to the resource."]
-    pub meta: Option<Box<Meta>>,
-    #[primitive]
-    #[doc = "A reference to a set of rules that were followed when the resource was constructed, and which must"]
-    #[doc = "be understood when processing the content. Often, this is a reference to an implementation guide"]
-    #[doc = "that defines the special rules along with other profiles etc."]
-    pub implicitRules: Option<Box<FHIRUri>>,
-    #[primitive]
-    #[doc = "The base language in which the resource is written."]
-    pub language: Option<Box<FHIRCode>>,
-    #[primitive]
-    #[doc = "`MimeType` of the binary content represented as a standard `MimeType` (BCP 13)."]
-    pub contentType: Box<FHIRCode>,
-    # [reference (targets = ["Resource"])]
-    #[doc = "This element identifies another resource that can be used as a proxy of the security sensitivity to"]
-    #[doc = "use when deciding and enforcing access control rules for the Binary resource. Given that the Binary"]
-    #[doc = "resource contains very few elements that can be used to determine the sensitivity of the data and"]
-    #[doc = "relationships to individuals, the referenced resource stands in as a proxy equivalent for this"]
-    #[doc = "purpose. This referenced resource may be related to the Binary (e.g. Media, `DocumentReference`), or"]
-    #[doc = "may be some non-related Resource purely as a security proxy. E.g. to identify that the binary"]
-    #[doc = "resource relates to a patient, and access should only be granted to applications that have access to"]
-    #[doc = "the patient."]
-    pub securityContext: Option<Box<Reference>>,
-    #[primitive]
-    #[doc = "The actual content, base64 encoded."]
-    pub data: Option<Box<FHIRBase64Binary>>,
-}
-impl Binary {
-    #[doc = r" Keeps `id`, `meta`, the mandatory elements and the elements named in `fields`."]
-    #[doc = r""]
-    #[doc = r" # Errors"]
-    #[doc = r""]
-    #[doc = r" Returns [`FilterFieldsError::UnknownField`] if `fields` names an element"]
-    #[doc = r" this resource does not have."]
-    pub fn filter(self, fields: &[&str]) -> Result<Self, FilterFieldsError> {
-        const FIELDS: &[&str] = &[
-            "id",
-            "meta",
-            "implicitRules",
-            "language",
-            "contentType",
-            "securityContext",
-            "data",
-        ];
-        if let Some(field) = fields.iter().find(|field| !FIELDS.contains(field)) {
-            return Err(FilterFieldsError::UnknownField(
-                (*field).to_string(),
-                "Binary".to_string(),
-            ));
-        }
-        Ok(Self {
-            id: self.id,
-            meta: self.meta,
-            implicitRules: self
-                .implicitRules
-                .filter(|_| fields.contains(&"implicitRules")),
-            language: self.language.filter(|_| fields.contains(&"language")),
-            contentType: self.contentType,
-            securityContext: self
-                .securityContext
-                .filter(|_| fields.contains(&"securityContext")),
-            data: self.data.filter(|_| fields.contains(&"data")),
-        })
-    }
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_serialize_type = "typechoice"]
-#[type_choice_field_name = "collected"]
-pub enum BiologicallyDerivedProductCollectionCollectedTypeChoice {
-    #[primitive]
-    DateTime(Box<FHIRDateTime>),
-    Period(Box<Period>),
-}
-impl Default for BiologicallyDerivedProductCollectionCollectedTypeChoice {
-    fn default() -> Self {
-        BiologicallyDerivedProductCollectionCollectedTypeChoice::DateTime(Box::default())
-    }
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "How this product was collected."]
-pub struct BiologicallyDerivedProductCollection {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    # [reference (targets = ["Practitioner" , "PractitionerRole"])]
-    #[doc = "Healthcare professional who is performing the collection."]
-    pub collector: Option<Box<Reference>>,
-    # [reference (targets = ["Patient" , "Organization"])]
-    #[doc = "The patient or entity, such as a hospital or vendor in the case of a"]
-    #[doc = "processed/manipulated/manufactured product, providing the product."]
-    pub source: Option<Box<Reference>>,
-    # [type_choice_variants (complex = ["collectedPeriod"] , primitive = ["collectedDateTime"])]
-    #[doc = "Time of product collection."]
-    pub collected: Option<BiologicallyDerivedProductCollectionCollectedTypeChoice>,
 }
 #[derive(
     Clone,
@@ -3986,7 +2347,7 @@ pub struct BiologicallyDerivedProductStorage {
 )]
 #[fhir_type = "BiologicallyDerivedProduct"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "A material substance originating from a biological entity intended to be transplanted or infused"]
 #[doc = "into another (possibly the same) biological entity."]
 pub struct BiologicallyDerivedProduct {
@@ -4140,7 +2501,7 @@ impl BiologicallyDerivedProduct {
 )]
 #[fhir_type = "BodyStructure"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "Record details about an anatomical structure. This resource may be used when a coded concept does"]
 #[doc = "not provide the necessary detail needed for the use case."]
 pub struct BodyStructure {
@@ -4314,102 +2675,6 @@ pub struct BundleLink {
 )]
 #[fhir_type = "BackboneElement"]
 #[fhir_serialize_type = "complex"]
-#[doc = "Information about the search process that lead to the creation of this entry."]
-pub struct BundleEntrySearch {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[primitive]
-    #[doc = "Why this entry is in the result set - whether it's included as a match or because of an _include"]
-    #[doc = "requirement, or to convey information or warning information about the search process."]
-    pub mode: Option<terminology::BoundCode<terminology::SearchEntryMode>>,
-    #[primitive]
-    #[doc = "When searching, the server's search ranking score for the entry."]
-    pub score: Option<Box<FHIRDecimal>>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "Additional information about how this entry should be processed as part of a transaction or batch."]
-#[doc = "For history, it shows how the entry was processed to create the version contained in the entry."]
-pub struct BundleEntryRequest {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[primitive]
-    #[doc = "In a transaction or batch, this is the HTTP action to be executed for this entry. In a history"]
-    #[doc = "bundle, this indicates the HTTP action that occurred."]
-    pub method: terminology::BoundCode<terminology::HttpVerb>,
-    #[primitive]
-    #[doc = "The URL for this entry, relative to the root (the address to which the request is posted)."]
-    pub url: Box<FHIRUri>,
-    #[primitive]
-    #[doc = "If the `ETag` values match, return a 304 Not Modified status. See the API documentation for"]
-    #[doc = "[`\"Conditional Read\"`](http.html#cread)."]
-    pub ifNoneMatch: Option<Box<FHIRString>>,
-    #[primitive]
-    #[doc = "Only perform the operation if the last updated date matches. See the API documentation for"]
-    #[doc = "[`\"Conditional Read\"`](http.html#cread)."]
-    pub ifModifiedSince: Option<Box<FHIRInstant>>,
-    #[primitive]
-    #[doc = "Only perform the operation if the Etag value matches. For more information, see the API section"]
-    #[doc = "[`\"Managing Resource Contention\"`](http.html#concurrency)."]
-    pub ifMatch: Option<Box<FHIRString>>,
-    #[primitive]
-    #[doc = "Instruct the server not to perform the create if a specified resource already exists. For further"]
-    #[doc = "information, see the API documentation for [`\"Conditional Create\"`](http.html#ccreate). This is just"]
-    #[doc = "the query portion of the URL - what follows the \"?\" (not including the \"?\")."]
-    pub ifNoneExist: Option<Box<FHIRString>>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
 #[doc = "Indicates the results of processing the corresponding `request` entry in the batch or transaction"]
 #[doc = "being responded to or what the results of an operation where when returning history."]
 pub struct BundleEntryResponse {
@@ -4516,7 +2781,7 @@ pub struct BundleEntry {
 )]
 #[fhir_type = "Bundle"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "A container for a collection of resources."]
 pub struct Bundle {
     #[doc = "The logical id of the resource, as used in the URL for the resource. Once assigned, this value never"]
@@ -4611,48 +2876,6 @@ impl Bundle {
 )]
 #[fhir_type = "BackboneElement"]
 #[fhir_serialize_type = "complex"]
-#[doc = "Software that is covered by this capability statement. It is used when the capability statement"]
-#[doc = "describes the capabilities of a particular software version, independent of an installation."]
-pub struct CapabilityStatementSoftware {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[primitive]
-    #[doc = "Name the software is known by."]
-    pub name: Box<FHIRString>,
-    #[primitive]
-    #[doc = "The version identifier for the software covered by this statement."]
-    pub version: Option<Box<FHIRString>>,
-    #[primitive]
-    #[doc = "Date this version of the software was released."]
-    pub releaseDate: Option<Box<FHIRDateTime>>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
 #[doc = "Identifies a specific implementation instance that is described by the capability statement - i.e. a"]
 #[doc = "particular installation, rather than the capabilities of a software program."]
 pub struct CapabilityStatementImplementation {
@@ -4686,190 +2909,6 @@ pub struct CapabilityStatementImplementation {
     #[doc = "The organization responsible for the management of the instance and oversight of the data on the"]
     #[doc = "server at the specified URL."]
     pub custodian: Option<Box<Reference>>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "Information about security implementation from an interface perspective - what a client needs to"]
-#[doc = "know."]
-pub struct CapabilityStatementRestSecurity {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[primitive]
-    #[doc = "Server adds CORS headers when responding to requests - this enables Javascript applications to use"]
-    #[doc = "the server."]
-    pub cors: Option<Box<FHIRBoolean>>,
-    #[doc = "Types of security services that are supported/required by the system."]
-    pub service: Option<Vec<CodeableConcept>>,
-    #[primitive]
-    #[doc = "General description of how security works."]
-    pub description: Option<Box<FHIRMarkdown>>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "Identifies a restful operation supported by the solution."]
-pub struct CapabilityStatementRestResourceInteraction {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[primitive]
-    #[doc = "Coded identifier of the operation, supported by the system resource."]
-    pub code: terminology::BoundCode<terminology::TypeRestfulInteraction>,
-    #[primitive]
-    #[doc = "Guidance specific to the implementation of this operation, such as 'delete is a logical delete' or"]
-    #[doc = "'updates are only allowed with version id' or 'creates permitted from pre-authorized certificates"]
-    #[doc = "only'."]
-    pub documentation: Option<Box<FHIRMarkdown>>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "Search parameters for implementations to support and/or make use of - either references to ones"]
-#[doc = "defined in the specification, or additional ones defined for/by the implementation."]
-pub struct CapabilityStatementRestResourceSearchParam {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[primitive]
-    #[doc = "The name of the search parameter used in the interface."]
-    pub name: Box<FHIRString>,
-    #[primitive]
-    #[doc = "An absolute URI that is a formal reference to where this parameter was first defined, so that a"]
-    #[doc = "client can be confident of the meaning of the search parameter (a reference to"]
-    #[doc = "[`SearchParameter.url`](searchparameter-definitions.html#SearchParameter.url)). This element SHALL"]
-    #[doc = "be populated if the search parameter refers to a `SearchParameter` defined by the FHIR core"]
-    #[doc = "specification or externally defined `IGs`."]
-    pub definition: Option<Box<FHIRCanonical>>,
-    #[rename_field = "type"]
-    #[primitive]
-    #[doc = "The type of value a search parameter refers to, and how the content is interpreted."]
-    pub type_: terminology::BoundCode<terminology::SearchParamType>,
-    #[primitive]
-    #[doc = "This allows documentation of any distinct behaviors about how the search parameter is used. For"]
-    #[doc = "example, text matching algorithms."]
-    pub documentation: Option<Box<FHIRMarkdown>>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "Definition of an operation or a named query together with its parameters and their meaning and type."]
-#[doc = "Consult the definition of the operation for details about how to invoke the operation, and the"]
-#[doc = "parameters."]
-pub struct CapabilityStatementRestResourceOperation {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[primitive]
-    #[doc = "The name of the operation or query. For an operation, this is the name prefixed with $ and used in"]
-    #[doc = "the URL. For a query, this is the name used in the _query parameter when the query is called."]
-    pub name: Box<FHIRString>,
-    #[primitive]
-    #[doc = "Where the formal definition can be found. If a server references the base definition of an Operation"]
-    #[doc = "(i.e. from the specification itself such as"]
-    #[doc = "```http://hl7.org/fhir/OperationDefinition/ValueSet-expand```), that means it supports the full"]
-    #[doc = "capabilities of the operation - e.g. both GET and POST invocation. If it only supports a subset, it"]
-    #[doc = "must define its own custom [`OperationDefinition`](operationdefinition.html#) with a `base` of the"]
-    #[doc = "original `OperationDefinition`. The custom definition would describe the specific subset of"]
-    #[doc = "functionality supported."]
-    pub definition: Box<FHIRCanonical>,
-    #[primitive]
-    #[doc = "Documentation that describes anything special about the operation behavior, possibly detailing"]
-    #[doc = "different behavior for system, type and instance-level invocation of the operation."]
-    pub documentation: Option<Box<FHIRMarkdown>>,
 }
 #[derive(
     Clone,
@@ -4978,45 +3017,6 @@ pub struct CapabilityStatementRestResource {
 )]
 #[fhir_type = "BackboneElement"]
 #[fhir_serialize_type = "complex"]
-#[doc = "A specification of restful operations supported by the system."]
-pub struct CapabilityStatementRestInteraction {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[primitive]
-    #[doc = "A coded identifier of the operation, supported by the system."]
-    pub code: terminology::BoundCode<terminology::SystemRestfulInteraction>,
-    #[primitive]
-    #[doc = "Guidance specific to the implementation of this operation, such as limitations on the kind of"]
-    #[doc = "transactions allowed, or information about system wide search is implemented."]
-    pub documentation: Option<Box<FHIRMarkdown>>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
 #[doc = "A definition of the restful capabilities of the solution, if any."]
 pub struct CapabilityStatementRest {
     #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
@@ -5072,173 +3072,9 @@ pub struct CapabilityStatementRest {
     haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
     haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
 )]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "An endpoint (network accessible address) to which messages and/or replies are to be sent."]
-pub struct CapabilityStatementMessagingEndpoint {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[doc = "A list of the messaging transport protocol(s) identifiers, supported by this endpoint."]
-    pub protocol: Box<Coding>,
-    #[primitive]
-    #[doc = "The network address of the endpoint. For solutions that do not use network addresses for routing, it"]
-    #[doc = "can be just an identifier."]
-    pub address: Box<FHIRUrl>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "References to message definitions for messages this system can send or receive."]
-pub struct CapabilityStatementMessagingSupportedMessage {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[primitive]
-    #[doc = "The mode of this event declaration - whether application is sender or receiver."]
-    pub mode: terminology::BoundCode<terminology::EventCapabilityMode>,
-    #[primitive]
-    #[doc = "Points to a message definition that identifies the messaging event, message structure, allowed"]
-    #[doc = "responses, etc."]
-    pub definition: Box<FHIRCanonical>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "A description of the messaging capabilities of the solution."]
-pub struct CapabilityStatementMessaging {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[doc = "An endpoint (network accessible address) to which messages and/or replies are to be sent."]
-    pub endpoint: Option<Vec<CapabilityStatementMessagingEndpoint>>,
-    #[primitive]
-    #[doc = "Length if the receiver's reliable messaging cache in minutes (if a receiver) or how long the cache"]
-    #[doc = "length on the receiver should be (if a sender)."]
-    pub reliableCache: Option<Box<FHIRUnsignedInt>>,
-    #[primitive]
-    #[doc = "Documentation about the system's messaging capabilities for this endpoint not otherwise documented"]
-    #[doc = "by the capability statement. For example, the process for becoming an authorized messaging exchange"]
-    #[doc = "partner."]
-    pub documentation: Option<Box<FHIRMarkdown>>,
-    #[doc = "References to message definitions for messages this system can send or receive."]
-    pub supportedMessage: Option<Vec<CapabilityStatementMessagingSupportedMessage>>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "A document definition."]
-pub struct CapabilityStatementDocument {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[primitive]
-    #[doc = "Mode of this document declaration - whether an application is a producer or consumer."]
-    pub mode: terminology::BoundCode<terminology::DocumentMode>,
-    #[primitive]
-    #[doc = "A description of how the application supports or uses the specified document profile. For example,"]
-    #[doc = "when documents are created, what action is taken with consumed documents, etc."]
-    pub documentation: Option<Box<FHIRMarkdown>>,
-    #[primitive]
-    #[doc = "A profile on the document Bundle that constrains which resources are present, and their contents."]
-    pub profile: Box<FHIRCanonical>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
 #[fhir_type = "CapabilityStatement"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "A Capability Statement documents a set of capabilities (behaviors) of a FHIR Server for a particular"]
 #[doc = "version of FHIR that may be used as a statement of actual server functionality or a statement of"]
 #[doc = "required or desired server implementation."]
@@ -5677,7 +3513,7 @@ pub struct CarePlanActivity {
 )]
 #[fhir_type = "CarePlan"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "Describes the intention of how one or more practitioners intend to deliver care for a particular"]
 #[doc = "patient, group or community for a period of time, possibly limited to care for a specific condition"]
 #[doc = "or set of conditions."]
@@ -5946,7 +3782,7 @@ pub struct CareTeamParticipant {
 )]
 #[fhir_type = "CareTeam"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "The Care Team includes all the people and organizations who plan to participate in the coordination"]
 #[doc = "and delivery of care for a patient."]
 pub struct CareTeam {
@@ -6146,7 +3982,7 @@ pub struct CatalogEntryRelatedEntry {
 )]
 #[fhir_type = "CatalogEntry"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "Catalog entries are wrappers that contextualize items included in a catalog."]
 pub struct CatalogEntry {
     #[doc = "The logical id of the resource, as used in the URL for the resource. Once assigned, this value never"]
@@ -6308,26 +4144,6 @@ impl CatalogEntry {
     Clone,
     Reflect,
     Debug,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_serialize_type = "typechoice"]
-#[type_choice_field_name = "occurrence"]
-pub enum ChargeItemOccurrenceTypeChoice {
-    #[primitive]
-    DateTime(Box<FHIRDateTime>),
-    Period(Box<Period>),
-    Timing(Box<Timing>),
-}
-impl Default for ChargeItemOccurrenceTypeChoice {
-    fn default() -> Self {
-        ChargeItemOccurrenceTypeChoice::DateTime(Box::default())
-    }
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
     Default,
     haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
     haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
@@ -6390,7 +4206,7 @@ impl Default for ChargeItemProductTypeChoice {
 )]
 #[fhir_type = "ChargeItem"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "The resource `ChargeItem` describes the provision of healthcare provider products for a certain"]
 #[doc = "patient, therefore referring not only to the product, but containing in addition details of the"]
 #[doc = "provision, like date, time, amounts and participating organizations and persons. Main Usage of the"]
@@ -6764,7 +4580,7 @@ pub struct ChargeItemDefinitionPropertyGroup {
 )]
 #[fhir_type = "ChargeItemDefinition"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "The `ChargeItemDefinition` resource provides the properties that apply to the (billing) codes"]
 #[doc = "necessary to calculate costs and prices. The properties may differ largely depending on type and"]
 #[doc = "realm, therefore this resource gives only a rough structure and requires profiling for each type of"]
@@ -7010,85 +4826,6 @@ impl ChargeItemDefinition {
 )]
 #[fhir_type = "BackboneElement"]
 #[fhir_serialize_type = "complex"]
-#[doc = "Other claims which are related to this claim such as prior submissions or claims for related"]
-#[doc = "services or for the same event."]
-pub struct ClaimRelated {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    # [reference (targets = ["Claim"])]
-    #[doc = "Reference to a related claim."]
-    pub claim: Option<Box<Reference>>,
-    #[doc = "A code to convey how the claims are related."]
-    pub relationship: Option<Box<CodeableConcept>>,
-    #[doc = "An alternate organizational reference to the case or file to which this particular claim pertains."]
-    pub reference: Option<Box<Identifier>>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "The party to be reimbursed for cost of the products and services according to the terms of the"]
-#[doc = "policy."]
-pub struct ClaimPayee {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[rename_field = "type"]
-    #[doc = "Type of Party to be reimbursed: subscriber, provider, other."]
-    pub type_: Box<CodeableConcept>,
-    # [reference (targets = ["Practitioner" , "PractitionerRole" , "Organization" , "Patient" , "RelatedPerson"])]
-    #[doc = "Reference to the individual or organization to whom any payment will be made."]
-    pub party: Option<Box<Reference>>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
 #[doc = "The members of the team who provided the products and services."]
 pub struct ClaimCareTeam {
     #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
@@ -7123,25 +4860,6 @@ pub struct ClaimCareTeam {
     pub role: Option<Box<CodeableConcept>>,
     #[doc = "The qualification of the practitioner which is applicable for this service."]
     pub qualification: Option<Box<CodeableConcept>>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_serialize_type = "typechoice"]
-#[type_choice_field_name = "timing"]
-pub enum ClaimSupportingInfoTimingTypeChoice {
-    #[primitive]
-    Date(Box<FHIRDate>),
-    Period(Box<Period>),
-}
-impl Default for ClaimSupportingInfoTimingTypeChoice {
-    fn default() -> Self {
-        ClaimSupportingInfoTimingTypeChoice::Date(Box::default())
-    }
 }
 #[derive(
     Clone,
@@ -7222,25 +4940,6 @@ pub struct ClaimSupportingInfo {
     Clone,
     Reflect,
     Debug,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_serialize_type = "typechoice"]
-#[type_choice_field_name = "diagnosis"]
-pub enum ClaimDiagnosisDiagnosisTypeChoice {
-    CodeableConcept(Box<CodeableConcept>),
-    # [reference (targets = ["Condition"])]
-    Reference(Box<Reference>),
-}
-impl Default for ClaimDiagnosisDiagnosisTypeChoice {
-    fn default() -> Self {
-        ClaimDiagnosisDiagnosisTypeChoice::CodeableConcept(Box::default())
-    }
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
     Default,
     haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
     haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
@@ -7282,233 +4981,6 @@ pub struct ClaimDiagnosis {
     #[doc = "A package billing code or bundle code used to group products and services to a particular health"]
     #[doc = "condition (such as heart attack) which is based on a predetermined grouping code system."]
     pub packageCode: Option<Box<CodeableConcept>>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_serialize_type = "typechoice"]
-#[type_choice_field_name = "procedure"]
-pub enum ClaimProcedureProcedureTypeChoice {
-    CodeableConcept(Box<CodeableConcept>),
-    # [reference (targets = ["Procedure"])]
-    Reference(Box<Reference>),
-}
-impl Default for ClaimProcedureProcedureTypeChoice {
-    fn default() -> Self {
-        ClaimProcedureProcedureTypeChoice::CodeableConcept(Box::default())
-    }
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "Procedures performed on the patient relevant to the billing items with the claim."]
-pub struct ClaimProcedure {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[primitive]
-    #[doc = "A number to uniquely identify procedure entries."]
-    pub sequence: Box<FHIRPositiveInt>,
-    #[rename_field = "type"]
-    #[doc = "When the condition was observed or the relative ranking."]
-    pub type_: Option<Vec<CodeableConcept>>,
-    #[primitive]
-    #[doc = "Date and optionally time the procedure was performed."]
-    pub date: Option<Box<FHIRDateTime>>,
-    # [type_choice_variants (complex = ["procedureCodeableConcept" , "procedureReference"] , primitive = [])]
-    #[doc = "The code or reference to a Procedure resource which identifies the clinical intervention performed."]
-    pub procedure: ClaimProcedureProcedureTypeChoice,
-    # [reference (targets = ["Device"])]
-    #[doc = "Unique Device Identifiers associated with this line item."]
-    pub udi: Option<Vec<Reference>>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "Financial instruments for reimbursement for the health care products and services specified on the"]
-#[doc = "claim."]
-pub struct ClaimInsurance {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[primitive]
-    #[doc = "A number to uniquely identify insurance entries and provide a sequence of coverages to convey"]
-    #[doc = "coordination of benefit order."]
-    pub sequence: Box<FHIRPositiveInt>,
-    #[primitive]
-    #[doc = "A flag to indicate that this Coverage is to be used for adjudication of this claim when set to true."]
-    pub focal: Box<FHIRBoolean>,
-    #[rename_field = "identifier"]
-    #[doc = "The business identifier to be used when the claim is sent for adjudication against this insurance"]
-    #[doc = "policy."]
-    pub identifier_: Option<Box<Identifier>>,
-    # [reference (targets = ["Coverage"])]
-    #[doc = "Reference to the insurance card level information contained in the Coverage resource. The coverage"]
-    #[doc = "issuing insurer will use these details to locate the patient's actual coverage within the insurer's"]
-    #[doc = "information system."]
-    pub coverage: Box<Reference>,
-    #[primitive]
-    #[doc = "A business agreement number established between the provider and the insurer for special business"]
-    #[doc = "processing purposes."]
-    pub businessArrangement: Option<Box<FHIRString>>,
-    #[primitive]
-    #[doc = "Reference numbers previously provided by the insurer to the provider to be quoted on subsequent"]
-    #[doc = "claims containing services or products related to the prior authorization."]
-    pub preAuthRef: Option<Vec<FHIRString>>,
-    # [reference (targets = ["ClaimResponse"])]
-    #[doc = "The result of the adjudication of the line items for the Coverage specified in this insurance."]
-    pub claimResponse: Option<Box<Reference>>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_serialize_type = "typechoice"]
-#[type_choice_field_name = "location"]
-pub enum ClaimAccidentLocationTypeChoice {
-    Address(Box<Address>),
-    # [reference (targets = ["Location"])]
-    Reference(Box<Reference>),
-}
-impl Default for ClaimAccidentLocationTypeChoice {
-    fn default() -> Self {
-        ClaimAccidentLocationTypeChoice::Address(Box::default())
-    }
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "Details of an accident which resulted in injuries which required the products and services listed in"]
-#[doc = "the claim."]
-pub struct ClaimAccident {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[primitive]
-    #[doc = "Date of an accident event related to the products and services contained in the claim."]
-    pub date: Box<FHIRDate>,
-    #[rename_field = "type"]
-    #[doc = "The type or context of the accident event for the purposes of selection of potential insurance"]
-    #[doc = "coverages and determination of coordination between insurers."]
-    pub type_: Option<Box<CodeableConcept>>,
-    # [type_choice_variants (complex = ["locationAddress" , "locationReference"] , primitive = [])]
-    #[doc = "The physical location of the accident event."]
-    pub location: Option<ClaimAccidentLocationTypeChoice>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_serialize_type = "typechoice"]
-#[type_choice_field_name = "serviced"]
-pub enum ClaimItemServicedTypeChoice {
-    #[primitive]
-    Date(Box<FHIRDate>),
-    Period(Box<Period>),
-}
-impl Default for ClaimItemServicedTypeChoice {
-    fn default() -> Self {
-        ClaimItemServicedTypeChoice::Date(Box::default())
-    }
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_serialize_type = "typechoice"]
-#[type_choice_field_name = "location"]
-pub enum ClaimItemLocationTypeChoice {
-    CodeableConcept(Box<CodeableConcept>),
-    Address(Box<Address>),
-    # [reference (targets = ["Location"])]
-    Reference(Box<Reference>),
-}
-impl Default for ClaimItemLocationTypeChoice {
-    fn default() -> Self {
-        ClaimItemLocationTypeChoice::CodeableConcept(Box::default())
-    }
 }
 #[derive(
     Clone,
@@ -7738,7 +5210,7 @@ pub struct ClaimItem {
 )]
 #[fhir_type = "Claim"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "A provider issued list of professional services and products which have been provided, or are to be"]
 #[doc = "provided, to a patient which is sent to an insurer for reimbursement."]
 pub struct Claim {
@@ -8151,45 +5623,6 @@ pub struct ClaimResponseItem {
     Clone,
     Reflect,
     Debug,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_serialize_type = "typechoice"]
-#[type_choice_field_name = "serviced"]
-pub enum ClaimResponseAddItemServicedTypeChoice {
-    #[primitive]
-    Date(Box<FHIRDate>),
-    Period(Box<Period>),
-}
-impl Default for ClaimResponseAddItemServicedTypeChoice {
-    fn default() -> Self {
-        ClaimResponseAddItemServicedTypeChoice::Date(Box::default())
-    }
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_serialize_type = "typechoice"]
-#[type_choice_field_name = "location"]
-pub enum ClaimResponseAddItemLocationTypeChoice {
-    CodeableConcept(Box<CodeableConcept>),
-    Address(Box<Address>),
-    # [reference (targets = ["Location"])]
-    Reference(Box<Reference>),
-}
-impl Default for ClaimResponseAddItemLocationTypeChoice {
-    fn default() -> Self {
-        ClaimResponseAddItemLocationTypeChoice::CodeableConcept(Box::default())
-    }
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
     Default,
     haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
     haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
@@ -8390,93 +5823,6 @@ pub struct ClaimResponseAddItem {
 )]
 #[fhir_type = "BackboneElement"]
 #[fhir_serialize_type = "complex"]
-#[doc = "Categorized monetary totals for the adjudication."]
-pub struct ClaimResponseTotal {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[doc = "A code to indicate the information type of this adjudication record. Information types may include:"]
-    #[doc = "the value submitted, maximum values or percentages allowed or payable under the plan, amounts that"]
-    #[doc = "the patient is responsible for in aggregate or pertaining to this item, amounts paid by other"]
-    #[doc = "coverages, and the benefit payable for this item."]
-    pub category: Box<CodeableConcept>,
-    #[doc = "Monetary total amount associated with the category."]
-    pub amount: Box<Money>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "Payment details for the adjudication of the claim."]
-pub struct ClaimResponsePayment {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[rename_field = "type"]
-    #[doc = "Whether this represents partial or complete payment of the benefits payable."]
-    pub type_: Box<CodeableConcept>,
-    #[doc = "Total amount of all adjustments to this payment included in this transaction which are not related"]
-    #[doc = "to this claim's adjudication."]
-    pub adjustment: Option<Box<Money>>,
-    #[doc = "Reason for the payment adjustment."]
-    pub adjustmentReason: Option<Box<CodeableConcept>>,
-    #[primitive]
-    #[doc = "Estimated date the payment will be issued or the actual issue date of payment."]
-    pub date: Option<Box<FHIRDate>>,
-    #[doc = "Benefits payable less any payment adjustment."]
-    pub amount: Box<Money>,
-    #[rename_field = "identifier"]
-    #[doc = "Issuer's unique identifier for the payment instrument."]
-    pub identifier_: Option<Box<Identifier>>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
 #[doc = "A note that describes or explains adjudication results in a human readable form."]
 pub struct ClaimResponseProcessNote {
     #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
@@ -8510,58 +5856,6 @@ pub struct ClaimResponseProcessNote {
     pub text: Box<FHIRString>,
     #[doc = "A code to define the language used in the text of the note."]
     pub language: Option<Box<CodeableConcept>>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "Financial instruments for reimbursement for the health care products and services specified on the"]
-#[doc = "claim."]
-pub struct ClaimResponseInsurance {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[primitive]
-    #[doc = "A number to uniquely identify insurance entries and provide a sequence of coverages to convey"]
-    #[doc = "coordination of benefit order."]
-    pub sequence: Box<FHIRPositiveInt>,
-    #[primitive]
-    #[doc = "A flag to indicate that this Coverage is to be used for adjudication of this claim when set to true."]
-    pub focal: Box<FHIRBoolean>,
-    # [reference (targets = ["Coverage"])]
-    #[doc = "Reference to the insurance card level information contained in the Coverage resource. The coverage"]
-    #[doc = "issuing insurer will use these details to locate the patient's actual coverage within the insurer's"]
-    #[doc = "information system."]
-    pub coverage: Box<Reference>,
-    #[primitive]
-    #[doc = "A business agreement number established between the provider and the insurer for special business"]
-    #[doc = "processing purposes."]
-    pub businessArrangement: Option<Box<FHIRString>>,
-    # [reference (targets = ["ClaimResponse"])]
-    #[doc = "The result of the adjudication of the line items for the Coverage specified in this insurance."]
-    pub claimResponse: Option<Box<Reference>>,
 }
 #[derive(
     Clone,
@@ -8619,7 +5913,7 @@ pub struct ClaimResponseError {
 )]
 #[fhir_type = "ClaimResponse"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "This resource provides the adjudication details from the processing of a Claim resource."]
 pub struct ClaimResponse {
     #[doc = "The logical id of the resource, as used in the URL for the resource. Once assigned, this value never"]
@@ -8847,25 +6141,6 @@ impl ClaimResponse {
     Clone,
     Reflect,
     Debug,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_serialize_type = "typechoice"]
-#[type_choice_field_name = "effective"]
-pub enum ClinicalImpressionEffectiveTypeChoice {
-    #[primitive]
-    DateTime(Box<FHIRDateTime>),
-    Period(Box<Period>),
-}
-impl Default for ClinicalImpressionEffectiveTypeChoice {
-    fn default() -> Self {
-        ClinicalImpressionEffectiveTypeChoice::DateTime(Box::default())
-    }
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
     Default,
     haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
     haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
@@ -8954,7 +6229,7 @@ pub struct ClinicalImpressionFinding {
 )]
 #[fhir_type = "ClinicalImpression"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "A record of a clinical assessment performed to determine what problem(s) may affect the patient and"]
 #[doc = "before planning the treatments or management strategies that are best to manage a patient's"]
 #[doc = "condition. Assessments are often 1:1 with a clinical consultation / encounter, but this varies"]
@@ -9167,101 +6442,6 @@ impl ClinicalImpression {
 )]
 #[fhir_type = "BackboneElement"]
 #[fhir_serialize_type = "complex"]
-#[doc = "A filter that can be used in a value set compose statement when selecting concepts using a filter."]
-pub struct CodeSystemFilter {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[primitive]
-    #[doc = "The code that identifies this filter when it is used as a filter in"]
-    #[doc = "[`ValueSet`](valueset.html#).compose.include.filter."]
-    pub code: Box<FHIRCode>,
-    #[primitive]
-    #[doc = "A description of how or why the filter is used."]
-    pub description: Option<Box<FHIRString>>,
-    #[primitive]
-    #[cardinality(min = 1u64)]
-    #[doc = "A list of operators that can be used with the filter."]
-    pub operator: Vec<terminology::BoundCode<terminology::FilterOperator>>,
-    #[primitive]
-    #[doc = "A description of what the value for the filter should be."]
-    pub value: Box<FHIRString>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "A property defines an additional slot through which additional information can be provided about a"]
-#[doc = "concept."]
-pub struct CodeSystemProperty {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[primitive]
-    #[doc = "A code that is used to identify the property. The code is used internally (in"]
-    #[doc = "`CodeSystem.concept.property.code`) and also externally, such as in property filters."]
-    pub code: Box<FHIRCode>,
-    #[primitive]
-    #[doc = "Reference to the formal meaning of the property. One possible source of meaning is the [`Concept"]
-    #[doc = "Properties`](codesystem-concept-properties.html) code system."]
-    pub uri: Option<Box<FHIRUri>>,
-    #[primitive]
-    #[doc = "A description of the property- why it is defined, and how its value might be used."]
-    pub description: Option<Box<FHIRString>>,
-    #[rename_field = "type"]
-    #[primitive]
-    #[doc = "The type of the property value. Properties of type \"code\" contain a code defined by the code system"]
-    #[doc = "(e.g. a reference to another defined concept)."]
-    pub type_: terminology::BoundCode<terminology::ConceptPropertyType>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
 #[doc = "Additional representations for the concept - other languages, aliases, specialized purposes, used"]
 #[doc = "for particular purposes, etc."]
 pub struct CodeSystemConceptDesignation {
@@ -9293,73 +6473,6 @@ pub struct CodeSystemConceptDesignation {
     #[primitive]
     #[doc = "The text value for this designation."]
     pub value: Box<FHIRString>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_serialize_type = "typechoice"]
-#[type_choice_field_name = "value"]
-pub enum CodeSystemConceptPropertyValueTypeChoice {
-    #[primitive]
-    Code(Box<FHIRCode>),
-    Coding(Box<Coding>),
-    #[primitive]
-    String(Box<FHIRString>),
-    #[primitive]
-    Integer(Box<FHIRInteger>),
-    #[primitive]
-    Boolean(Box<FHIRBoolean>),
-    #[primitive]
-    DateTime(Box<FHIRDateTime>),
-    #[primitive]
-    Decimal(Box<FHIRDecimal>),
-}
-impl Default for CodeSystemConceptPropertyValueTypeChoice {
-    fn default() -> Self {
-        CodeSystemConceptPropertyValueTypeChoice::Code(Box::default())
-    }
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "A property value for this concept."]
-pub struct CodeSystemConceptProperty {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[primitive]
-    #[doc = "A code that is a reference to `CodeSystem.property.code.`"]
-    pub code: Box<FHIRCode>,
-    # [type_choice_variants (complex = ["valueCoding"] , primitive = ["valueCode" , "valueString" , "valueInteger" , "valueBoolean" , "valueDateTime" , "valueDecimal"])]
-    #[doc = "The value of this property."]
-    pub value: CodeSystemConceptPropertyValueTypeChoice,
 }
 #[derive(
     Clone,
@@ -9423,7 +6536,7 @@ pub struct CodeSystemConcept {
 )]
 #[fhir_type = "CodeSystem"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "The `CodeSystem` resource is used to declare the existence of and describe a code system or code"]
 #[doc = "system supplement and its key properties, and optionally define a part or all of its content."]
 pub struct CodeSystem {
@@ -9733,7 +6846,7 @@ pub struct CommunicationPayload {
 )]
 #[fhir_type = "Communication"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "An occurrence of information being transmitted; e.g. an alert that was sent to a responsible"]
 #[doc = "provider, a public health agency that was notified about a reportable condition."]
 pub struct Communication {
@@ -10008,32 +7121,13 @@ pub struct CommunicationRequestPayload {
     Clone,
     Reflect,
     Debug,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_serialize_type = "typechoice"]
-#[type_choice_field_name = "occurrence"]
-pub enum CommunicationRequestOccurrenceTypeChoice {
-    #[primitive]
-    DateTime(Box<FHIRDateTime>),
-    Period(Box<Period>),
-}
-impl Default for CommunicationRequestOccurrenceTypeChoice {
-    fn default() -> Self {
-        CommunicationRequestOccurrenceTypeChoice::DateTime(Box::default())
-    }
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
     Default,
     haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
     haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
 )]
 #[fhir_type = "CommunicationRequest"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "A request to convey information; e.g. the CDS system proposes that an alert be sent to a responsible"]
 #[doc = "provider, the CDS system proposes that the public health agency be notified about a reportable"]
 #[doc = "condition."]
@@ -10291,7 +7385,7 @@ pub struct CompartmentDefinitionResource {
 )]
 #[fhir_type = "CompartmentDefinition"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "A compartment definition that defines how resources are accessed on a server."]
 pub struct CompartmentDefinition {
     #[doc = "The logical id of the resource, as used in the URL for the resource. Once assigned, this value never"]
@@ -10682,7 +7776,7 @@ pub struct CompositionSection {
 )]
 #[fhir_type = "Composition"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "A set of healthcare-related information that is assembled together into a single logical package"]
 #[doc = "that provides a single coherent statement of meaning, establishes its own context and that has"]
 #[doc = "clinical attestation with regard to who is making the statement. A Composition defines the structure"]
@@ -11148,7 +8242,7 @@ pub struct ConceptMapGroup {
 )]
 #[fhir_type = "ConceptMap"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "A statement of relationships from one set of concepts to one or more other concepts - either"]
 #[doc = "concepts in code systems, or data element/data element concepts, or classes in class models."]
 pub struct ConceptMap {
@@ -11347,92 +8441,6 @@ impl ConceptMap {
     Clone,
     Reflect,
     Debug,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_serialize_type = "typechoice"]
-#[type_choice_field_name = "onset"]
-pub enum ConditionOnsetTypeChoice {
-    #[primitive]
-    DateTime(Box<FHIRDateTime>),
-    Age(Box<Age>),
-    Period(Box<Period>),
-    Range(Box<Range>),
-    #[primitive]
-    String(Box<FHIRString>),
-}
-impl Default for ConditionOnsetTypeChoice {
-    fn default() -> Self {
-        ConditionOnsetTypeChoice::DateTime(Box::default())
-    }
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_serialize_type = "typechoice"]
-#[type_choice_field_name = "abatement"]
-pub enum ConditionAbatementTypeChoice {
-    #[primitive]
-    DateTime(Box<FHIRDateTime>),
-    Age(Box<Age>),
-    Period(Box<Period>),
-    Range(Box<Range>),
-    #[primitive]
-    String(Box<FHIRString>),
-}
-impl Default for ConditionAbatementTypeChoice {
-    fn default() -> Self {
-        ConditionAbatementTypeChoice::DateTime(Box::default())
-    }
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "Clinical stage or grade of a condition. May include formal severity assessments."]
-pub struct ConditionStage {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[doc = "A simple summary of the stage such as \"Stage 3\". The determination of the stage is disease-specific."]
-    pub summary: Option<Box<CodeableConcept>>,
-    # [reference (targets = ["ClinicalImpression" , "DiagnosticReport" , "Observation"])]
-    #[doc = "Reference to a formal record of the evidence on which the staging assessment is based."]
-    pub assessment: Option<Vec<Reference>>,
-    #[rename_field = "type"]
-    #[doc = "The kind of staging, such as pathological or clinical staging."]
-    pub type_: Option<Box<CodeableConcept>>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
     Default,
     haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
     haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
@@ -11477,7 +8485,7 @@ pub struct ConditionEvidence {
 )]
 #[fhir_type = "Condition"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "A clinical condition, problem, diagnosis, or other event, situation, issue, or clinical concept that"]
 #[doc = "has risen to a level of concern."]
 pub struct Condition {
@@ -11802,44 +8810,6 @@ pub struct ConsentProvisionActor {
 )]
 #[fhir_type = "BackboneElement"]
 #[fhir_serialize_type = "complex"]
-#[doc = "The resources controlled by this rule if specific resources are referenced."]
-pub struct ConsentProvisionData {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[primitive]
-    #[doc = "How the resource reference is interpreted when testing consent restrictions."]
-    pub meaning: terminology::BoundCode<terminology::ConsentDataMeaning>,
-    # [reference (targets = ["Resource"])]
-    #[doc = "A reference to a specific resource that defines which resources are covered by this consent."]
-    pub reference: Box<Reference>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
 #[doc = "An exception to the base policy of this consent. An exception can be an addition or removal of"]
 #[doc = "access permissions."]
 pub struct ConsentProvision {
@@ -11903,7 +8873,7 @@ pub struct ConsentProvision {
 )]
 #[fhir_type = "Consent"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "A record of a healthcare consumer’s choices, which permits or denies identified recipient(s) or"]
 #[doc = "recipient role(s) to perform one or more actions within a given policy context, for specific"]
 #[doc = "purposes and periods of time."]
@@ -12070,182 +9040,6 @@ impl Consent {
     haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
 )]
 #[fhir_serialize_type = "typechoice"]
-#[type_choice_field_name = "topic"]
-pub enum ContractTopicTypeChoice {
-    CodeableConcept(Box<CodeableConcept>),
-    # [reference (targets = ["Resource"])]
-    Reference(Box<Reference>),
-}
-impl Default for ContractTopicTypeChoice {
-    fn default() -> Self {
-        ContractTopicTypeChoice::CodeableConcept(Box::default())
-    }
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "Precusory content developed with a focus and intent of supporting the formation a Contract instance,"]
-#[doc = "which may be associated with and transformable into a Contract."]
-pub struct ContractContentDefinition {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[rename_field = "type"]
-    #[doc = "Precusory content structure and use, i.e., a boilerplate, template, application for a contract such"]
-    #[doc = "as an insurance policy or benefits under a program, e.g., workers compensation."]
-    pub type_: Box<CodeableConcept>,
-    #[doc = "Detailed Precusory content type."]
-    pub subType: Option<Box<CodeableConcept>>,
-    # [reference (targets = ["Practitioner" , "PractitionerRole" , "Organization"])]
-    #[doc = "The individual or organization that published the Contract precursor content."]
-    pub publisher: Option<Box<Reference>>,
-    #[primitive]
-    #[doc = "The date (and optionally time) when the contract was published. The date must change when the"]
-    #[doc = "business version changes and it must change if the status code changes. In addition, it should"]
-    #[doc = "change when the substantive content of the contract changes."]
-    pub publicationDate: Option<Box<FHIRDateTime>>,
-    #[primitive]
-    #[doc = "amended | appended | cancelled | disputed | entered-in-error | executable | executed | negotiable |"]
-    #[doc = "offered | policy | rejected | renewed | revoked | resolved | terminated."]
-    pub publicationStatus: terminology::BoundCode<terminology::ContractPublicationstatus>,
-    #[primitive]
-    #[doc = "A copyright statement relating to Contract precursor content. Copyright statements are generally"]
-    #[doc = "legal restrictions on the use and publishing of the Contract precursor content."]
-    pub copyright: Option<Box<FHIRMarkdown>>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_serialize_type = "typechoice"]
-#[type_choice_field_name = "topic"]
-pub enum ContractTermTopicTypeChoice {
-    CodeableConcept(Box<CodeableConcept>),
-    # [reference (targets = ["Resource"])]
-    Reference(Box<Reference>),
-}
-impl Default for ContractTermTopicTypeChoice {
-    fn default() -> Self {
-        ContractTermTopicTypeChoice::CodeableConcept(Box::default())
-    }
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "Security labels that protect the handling of information about the term and its elements, which may"]
-#[doc = "be specifically identified.."]
-pub struct ContractTermSecurityLabel {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[primitive]
-    #[doc = "Number used to link this term or term element to the applicable Security Label."]
-    pub number: Option<Vec<FHIRUnsignedInt>>,
-    #[doc = "Security label privacy tag that species the level of confidentiality protection required for this"]
-    #[doc = "term and/or term elements."]
-    pub classification: Box<Coding>,
-    #[doc = "Security label privacy tag that species the applicable privacy and security policies governing this"]
-    #[doc = "term and/or term elements."]
-    pub category: Option<Vec<Coding>>,
-    #[doc = "Security label privacy tag that species the manner in which term and/or term elements are to be"]
-    #[doc = "protected."]
-    pub control: Option<Vec<Coding>>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "Offer Recipient."]
-pub struct ContractTermOfferParty {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[cardinality(min = 1u64)]
-    # [reference (targets = ["Patient" , "RelatedPerson" , "Practitioner" , "PractitionerRole" , "Device" , "Group" , "Organization"])]
-    #[doc = "Participant in the offer."]
-    pub reference: Vec<Reference>,
-    #[doc = "How the party participates in the offer."]
-    pub role: Box<CodeableConcept>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_serialize_type = "typechoice"]
 #[type_choice_field_name = "value"]
 pub enum ContractTermOfferAnswerValueTypeChoice {
     #[primitive]
@@ -12382,146 +9176,6 @@ pub struct ContractTermOffer {
 )]
 #[fhir_type = "BackboneElement"]
 #[fhir_serialize_type = "complex"]
-#[doc = "Circumstance of the asset."]
-pub struct ContractTermAssetContext {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    # [reference (targets = ["Resource"])]
-    #[doc = "Asset context reference may include the creator, custodian, or owning Person or Organization (e.g.,"]
-    #[doc = "bank, repository), location held, e.g., building, jurisdiction."]
-    pub reference: Option<Box<Reference>>,
-    #[doc = "Coded representation of the context generally or of the Referenced entity, such as the asset holder"]
-    #[doc = "type or location."]
-    pub code: Option<Vec<CodeableConcept>>,
-    #[primitive]
-    #[doc = "Context description."]
-    pub text: Option<Box<FHIRString>>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_serialize_type = "typechoice"]
-#[type_choice_field_name = "entity"]
-pub enum ContractTermAssetValuedItemEntityTypeChoice {
-    CodeableConcept(Box<CodeableConcept>),
-    # [reference (targets = ["Resource"])]
-    Reference(Box<Reference>),
-}
-impl Default for ContractTermAssetValuedItemEntityTypeChoice {
-    fn default() -> Self {
-        ContractTermAssetValuedItemEntityTypeChoice::CodeableConcept(Box::default())
-    }
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "Contract Valued Item List."]
-pub struct ContractTermAssetValuedItem {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    # [type_choice_variants (complex = ["entityCodeableConcept" , "entityReference"] , primitive = [])]
-    #[doc = "Specific type of Contract Valued Item that may be priced."]
-    pub entity: Option<ContractTermAssetValuedItemEntityTypeChoice>,
-    #[rename_field = "identifier"]
-    #[doc = "Identifies a Contract Valued Item instance."]
-    pub identifier_: Option<Box<Identifier>>,
-    #[primitive]
-    #[doc = "Indicates the time during which this Contract `ValuedItem` information is effective."]
-    pub effectiveTime: Option<Box<FHIRDateTime>>,
-    #[doc = "Specifies the units by which the Contract Valued Item is measured or counted, and quantifies the"]
-    #[doc = "countable or measurable Contract Valued Item instances."]
-    pub quantity: Option<Box<Quantity>>,
-    #[doc = "A Contract Valued Item unit valuation measure."]
-    pub unitPrice: Option<Box<Money>>,
-    #[primitive]
-    #[doc = "A real number that represents a multiplier used in determining the overall value of the Contract"]
-    #[doc = "Valued Item delivered. The concept of a Factor allows for a discount or surcharge multiplier to be"]
-    #[doc = "applied to a monetary amount."]
-    pub factor: Option<Box<FHIRDecimal>>,
-    #[primitive]
-    #[doc = "An amount that expresses the weighting (based on difficulty, cost and/or resource intensiveness)"]
-    #[doc = "associated with the Contract Valued Item delivered. The concept of Points allows for assignment of"]
-    #[doc = "point values for a Contract Valued Item, such that a monetary amount can be assigned to each point."]
-    pub points: Option<Box<FHIRDecimal>>,
-    #[doc = "Expresses the product of the Contract Valued Item unitQuantity and the unit`PriceAmt`. For example,"]
-    #[doc = "the formula: unit Quantity * unit Price (Cost per Point) * factor Number * points = net Amount."]
-    #[doc = "Quantity, factor and points are assumed to be 1 if not supplied."]
-    pub net: Option<Box<Money>>,
-    #[primitive]
-    #[doc = "Terms of valuation."]
-    pub payment: Option<Box<FHIRString>>,
-    #[primitive]
-    #[doc = "When payment is due."]
-    pub paymentDate: Option<Box<FHIRDateTime>>,
-    # [reference (targets = ["Organization" , "Patient" , "Practitioner" , "PractitionerRole" , "RelatedPerson"])]
-    #[doc = "Who will make payment."]
-    pub responsible: Option<Box<Reference>>,
-    # [reference (targets = ["Organization" , "Patient" , "Practitioner" , "PractitionerRole" , "RelatedPerson"])]
-    #[doc = "Who will receive payment."]
-    pub recipient: Option<Box<Reference>>,
-    #[primitive]
-    #[doc = "Id of the clause or question text related to the context of this valuedItem in the referenced form"]
-    #[doc = "or `QuestionnaireResponse`."]
-    pub linkId: Option<Vec<FHIRString>>,
-    #[primitive]
-    #[doc = "A set of security labels that define which terms are controlled by this condition."]
-    pub securityLabelNumber: Option<Vec<FHIRUnsignedInt>>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
 #[doc = "Contract Term Asset List."]
 pub struct ContractTermAsset {
     #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
@@ -12582,64 +9236,6 @@ pub struct ContractTermAsset {
     pub securityLabelNumber: Option<Vec<FHIRUnsignedInt>>,
     #[doc = "Contract Valued Item List."]
     pub valuedItem: Option<Vec<ContractTermAssetValuedItem>>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "Entity of the action."]
-pub struct ContractTermActionSubject {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[cardinality(min = 1u64)]
-    # [reference (targets = ["Patient" , "RelatedPerson" , "Practitioner" , "PractitionerRole" , "Device" , "Group" , "Organization"])]
-    #[doc = "The entity the action is performed or not performed on or for."]
-    pub reference: Vec<Reference>,
-    #[doc = "Role type of agent assigned roles in this Contract."]
-    pub role: Option<Box<CodeableConcept>>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_serialize_type = "typechoice"]
-#[type_choice_field_name = "occurrence"]
-pub enum ContractTermActionOccurrenceTypeChoice {
-    #[primitive]
-    DateTime(Box<FHIRDateTime>),
-    Period(Box<Period>),
-    Timing(Box<Timing>),
-}
-impl Default for ContractTermActionOccurrenceTypeChoice {
-    fn default() -> Self {
-        ContractTermActionOccurrenceTypeChoice::DateTime(Box::default())
-    }
 }
 #[derive(
     Clone,
@@ -13043,7 +9639,7 @@ impl Default for ContractLegallyBindingTypeChoice {
 )]
 #[fhir_type = "Contract"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "Legally enforceable, formally recorded unilateral or bilateral directive i.e., a policy or"]
 #[doc = "agreement."]
 pub struct Contract {
@@ -13377,61 +9973,6 @@ pub struct CoverageClass {
     Clone,
     Reflect,
     Debug,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_serialize_type = "typechoice"]
-#[type_choice_field_name = "value"]
-pub enum CoverageCostToBeneficiaryValueTypeChoice {
-    Quantity(Box<Quantity>),
-    Money(Box<Money>),
-}
-impl Default for CoverageCostToBeneficiaryValueTypeChoice {
-    fn default() -> Self {
-        CoverageCostToBeneficiaryValueTypeChoice::Quantity(Box::default())
-    }
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "A suite of codes indicating exceptions or reductions to patient costs and their effective periods."]
-pub struct CoverageCostToBeneficiaryException {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[rename_field = "type"]
-    #[doc = "The code for the specific exception."]
-    pub type_: Box<CodeableConcept>,
-    #[doc = "The timeframe during when the exception is in force."]
-    pub period: Option<Box<Period>>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
     Default,
     haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
     haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
@@ -13479,7 +10020,7 @@ pub struct CoverageCostToBeneficiary {
 )]
 #[fhir_type = "Coverage"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "Financial instrument which may be used to reimburse or pay for health care products and services."]
 #[doc = "Includes both insurance and self-payment."]
 pub struct Coverage {
@@ -13669,232 +10210,13 @@ impl Coverage {
     Clone,
     Reflect,
     Debug,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_serialize_type = "typechoice"]
-#[type_choice_field_name = "serviced"]
-pub enum CoverageEligibilityRequestServicedTypeChoice {
-    #[primitive]
-    Date(Box<FHIRDate>),
-    Period(Box<Period>),
-}
-impl Default for CoverageEligibilityRequestServicedTypeChoice {
-    fn default() -> Self {
-        CoverageEligibilityRequestServicedTypeChoice::Date(Box::default())
-    }
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "Additional information codes regarding exceptions, special considerations, the condition, situation,"]
-#[doc = "prior or concurrent issues."]
-pub struct CoverageEligibilityRequestSupportingInfo {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[primitive]
-    #[doc = "A number to uniquely identify supporting information entries."]
-    pub sequence: Box<FHIRPositiveInt>,
-    # [reference (targets = ["Resource"])]
-    #[doc = "Additional data or information such as resources, documents, images etc. including references to the"]
-    #[doc = "data or the actual inclusion of the data."]
-    pub information: Box<Reference>,
-    #[primitive]
-    #[doc = "The supporting materials are applicable for all detail items, product/servce categories and specific"]
-    #[doc = "billing codes."]
-    pub appliesToAll: Option<Box<FHIRBoolean>>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "Financial instruments for reimbursement for the health care products and services."]
-pub struct CoverageEligibilityRequestInsurance {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[primitive]
-    #[doc = "A flag to indicate that this Coverage is to be used for evaluation of this request when set to true."]
-    pub focal: Option<Box<FHIRBoolean>>,
-    # [reference (targets = ["Coverage"])]
-    #[doc = "Reference to the insurance card level information contained in the Coverage resource. The coverage"]
-    #[doc = "issuing insurer will use these details to locate the patient's actual coverage within the insurer's"]
-    #[doc = "information system."]
-    pub coverage: Box<Reference>,
-    #[primitive]
-    #[doc = "A business agreement number established between the provider and the insurer for special business"]
-    #[doc = "processing purposes."]
-    pub businessArrangement: Option<Box<FHIRString>>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_serialize_type = "typechoice"]
-#[type_choice_field_name = "diagnosis"]
-pub enum CoverageEligibilityRequestItemDiagnosisDiagnosisTypeChoice {
-    CodeableConcept(Box<CodeableConcept>),
-    # [reference (targets = ["Condition"])]
-    Reference(Box<Reference>),
-}
-impl Default for CoverageEligibilityRequestItemDiagnosisDiagnosisTypeChoice {
-    fn default() -> Self {
-        CoverageEligibilityRequestItemDiagnosisDiagnosisTypeChoice::CodeableConcept(Box::default())
-    }
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "Patient diagnosis for which care is sought."]
-pub struct CoverageEligibilityRequestItemDiagnosis {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    # [type_choice_variants (complex = ["diagnosisCodeableConcept" , "diagnosisReference"] , primitive = [])]
-    #[doc = "The nature of illness or problem in a coded form or as a reference to an external defined Condition."]
-    pub diagnosis: Option<CoverageEligibilityRequestItemDiagnosisDiagnosisTypeChoice>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "Service categories or billable services for which benefit details and/or an authorization prior to"]
-#[doc = "service delivery may be required by the payor."]
-pub struct CoverageEligibilityRequestItem {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[primitive]
-    #[doc = "Exceptions, special conditions and supporting information applicable for this service or product"]
-    #[doc = "line."]
-    pub supportingInfoSequence: Option<Vec<FHIRPositiveInt>>,
-    #[doc = "Code to identify the general type of benefits under which products and services are provided."]
-    pub category: Option<Box<CodeableConcept>>,
-    #[doc = "This contains the product, service, drug or other billing code for the item."]
-    pub productOrService: Option<Box<CodeableConcept>>,
-    #[doc = "Item typification or modifiers codes to convey additional context for the product or service."]
-    pub modifier: Option<Vec<CodeableConcept>>,
-    # [reference (targets = ["Practitioner" , "PractitionerRole"])]
-    #[doc = "The practitioner who is responsible for the product or service to be rendered to the patient."]
-    pub provider: Option<Box<Reference>>,
-    #[doc = "The number of repetitions of a service or product."]
-    pub quantity: Option<Box<Quantity>>,
-    #[doc = "The amount charged to the patient by the provider for a single unit."]
-    pub unitPrice: Option<Box<Money>>,
-    # [reference (targets = ["Location" , "Organization"])]
-    #[doc = "Facility where the services will be provided."]
-    pub facility: Option<Box<Reference>>,
-    #[doc = "Patient diagnosis for which care is sought."]
-    pub diagnosis: Option<Vec<CoverageEligibilityRequestItemDiagnosis>>,
-    # [reference (targets = ["Resource"])]
-    #[doc = "The plan/proposal/order describing the proposed service in detail."]
-    pub detail: Option<Vec<Reference>>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
     Default,
     haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
     haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
 )]
 #[fhir_type = "CoverageEligibilityRequest"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "The `CoverageEligibilityRequest` provides patient and insurance coverage information to an insurer"]
 #[doc = "for them to respond, in the form of an `CoverageEligibilityResponse`, with information regarding"]
 #[doc = "whether the stated coverage is valid and in-force and optionally to provide the insurance details of"]
@@ -14059,221 +10381,6 @@ impl CoverageEligibilityRequest {
     Clone,
     Reflect,
     Debug,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_serialize_type = "typechoice"]
-#[type_choice_field_name = "serviced"]
-pub enum CoverageEligibilityResponseServicedTypeChoice {
-    #[primitive]
-    Date(Box<FHIRDate>),
-    Period(Box<Period>),
-}
-impl Default for CoverageEligibilityResponseServicedTypeChoice {
-    fn default() -> Self {
-        CoverageEligibilityResponseServicedTypeChoice::Date(Box::default())
-    }
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_serialize_type = "typechoice"]
-#[type_choice_field_name = "allowed"]
-pub enum CoverageEligibilityResponseInsuranceItemBenefitAllowedTypeChoice {
-    #[primitive]
-    UnsignedInt(Box<FHIRUnsignedInt>),
-    #[primitive]
-    String(Box<FHIRString>),
-    Money(Box<Money>),
-}
-impl Default for CoverageEligibilityResponseInsuranceItemBenefitAllowedTypeChoice {
-    fn default() -> Self {
-        CoverageEligibilityResponseInsuranceItemBenefitAllowedTypeChoice::UnsignedInt(Box::default())
-    }
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_serialize_type = "typechoice"]
-#[type_choice_field_name = "used"]
-pub enum CoverageEligibilityResponseInsuranceItemBenefitUsedTypeChoice {
-    #[primitive]
-    UnsignedInt(Box<FHIRUnsignedInt>),
-    #[primitive]
-    String(Box<FHIRString>),
-    Money(Box<Money>),
-}
-impl Default for CoverageEligibilityResponseInsuranceItemBenefitUsedTypeChoice {
-    fn default() -> Self {
-        CoverageEligibilityResponseInsuranceItemBenefitUsedTypeChoice::UnsignedInt(Box::default())
-    }
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "Benefits used to date."]
-pub struct CoverageEligibilityResponseInsuranceItemBenefit {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[rename_field = "type"]
-    #[doc = "Classification of benefit being provided."]
-    pub type_: Box<CodeableConcept>,
-    # [type_choice_variants (complex = ["allowedMoney"] , primitive = ["allowedUnsignedInt" , "allowedString"])]
-    #[doc = "The quantity of the benefit which is permitted under the coverage."]
-    pub allowed: Option<CoverageEligibilityResponseInsuranceItemBenefitAllowedTypeChoice>,
-    # [type_choice_variants (complex = ["usedMoney"] , primitive = ["usedUnsignedInt" , "usedString"])]
-    #[doc = "The quantity of the benefit which have been consumed to date."]
-    pub used: Option<CoverageEligibilityResponseInsuranceItemBenefitUsedTypeChoice>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "Benefits and optionally current balances, and authorization details by category or service."]
-pub struct CoverageEligibilityResponseInsuranceItem {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[doc = "Code to identify the general type of benefits under which products and services are provided."]
-    pub category: Option<Box<CodeableConcept>>,
-    #[doc = "This contains the product, service, drug or other billing code for the item."]
-    pub productOrService: Option<Box<CodeableConcept>>,
-    #[doc = "Item typification or modifiers codes to convey additional context for the product or service."]
-    pub modifier: Option<Vec<CodeableConcept>>,
-    # [reference (targets = ["Practitioner" , "PractitionerRole"])]
-    #[doc = "The practitioner who is eligible for the provision of the product or service."]
-    pub provider: Option<Box<Reference>>,
-    #[primitive]
-    #[doc = "True if the indicated class of service is excluded from the plan, missing or False indicates the"]
-    #[doc = "product or service is included in the coverage."]
-    pub excluded: Option<Box<FHIRBoolean>>,
-    #[primitive]
-    #[doc = "A short name or tag for the benefit."]
-    pub name: Option<Box<FHIRString>>,
-    #[primitive]
-    #[doc = "A richer description of the benefit or services covered."]
-    pub description: Option<Box<FHIRString>>,
-    #[doc = "Is a flag to indicate whether the benefits refer to in-network providers or out-of-network"]
-    #[doc = "providers."]
-    pub network: Option<Box<CodeableConcept>>,
-    #[doc = "Indicates if the benefits apply to an individual or to the family."]
-    pub unit: Option<Box<CodeableConcept>>,
-    #[doc = "The term or period of the values such as 'maximum lifetime benefit' or 'maximum annual visits'."]
-    pub term: Option<Box<CodeableConcept>>,
-    #[doc = "Benefits used to date."]
-    pub benefit: Option<Vec<CoverageEligibilityResponseInsuranceItemBenefit>>,
-    #[primitive]
-    #[doc = "A boolean flag indicating whether a preauthorization is required prior to actual service delivery."]
-    pub authorizationRequired: Option<Box<FHIRBoolean>>,
-    #[doc = "Codes or comments regarding information or actions associated with the preauthorization."]
-    pub authorizationSupporting: Option<Vec<CodeableConcept>>,
-    #[primitive]
-    #[doc = "A web location for obtaining requirements or descriptive information regarding the preauthorization."]
-    pub authorizationUrl: Option<Box<FHIRUri>>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "Financial instruments for reimbursement for the health care products and services."]
-pub struct CoverageEligibilityResponseInsurance {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    # [reference (targets = ["Coverage"])]
-    #[doc = "Reference to the insurance card level information contained in the Coverage resource. The coverage"]
-    #[doc = "issuing insurer will use these details to locate the patient's actual coverage within the insurer's"]
-    #[doc = "information system."]
-    pub coverage: Box<Reference>,
-    #[primitive]
-    #[doc = "Flag indicating if the coverage provided is inforce currently if no service date(s) specified or for"]
-    #[doc = "the whole duration of the service dates."]
-    pub inforce: Option<Box<FHIRBoolean>>,
-    #[doc = "The term of the benefits documented in this response."]
-    pub benefitPeriod: Option<Box<Period>>,
-    #[doc = "Benefits and optionally current balances, and authorization details by category or service."]
-    pub item: Option<Vec<CoverageEligibilityResponseInsuranceItem>>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
     Default,
     haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
     haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
@@ -14315,7 +10422,7 @@ pub struct CoverageEligibilityResponseError {
 )]
 #[fhir_type = "CoverageEligibilityResponse"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "This resource provides eligibility and plan details from the processing of an"]
 #[doc = "`CoverageEligibilityRequest` resource."]
 pub struct CoverageEligibilityResponse {
@@ -14481,64 +10588,6 @@ impl CoverageEligibilityResponse {
     Clone,
     Reflect,
     Debug,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_serialize_type = "typechoice"]
-#[type_choice_field_name = "identified"]
-pub enum DetectedIssueIdentifiedTypeChoice {
-    #[primitive]
-    DateTime(Box<FHIRDateTime>),
-    Period(Box<Period>),
-}
-impl Default for DetectedIssueIdentifiedTypeChoice {
-    fn default() -> Self {
-        DetectedIssueIdentifiedTypeChoice::DateTime(Box::default())
-    }
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "Supporting evidence or manifestations that provide the basis for identifying the detected issue such"]
-#[doc = "as a `GuidanceResponse` or `MeasureReport`."]
-pub struct DetectedIssueEvidence {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[doc = "A manifestation that led to the recording of this detected issue."]
-    pub code: Option<Vec<CodeableConcept>>,
-    # [reference (targets = ["Resource"])]
-    #[doc = "Links to resources that constitute evidence for the detected issue such as a `GuidanceResponse` or"]
-    #[doc = "`MeasureReport`."]
-    pub detail: Option<Vec<Reference>>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
     Default,
     haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
     haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
@@ -14589,7 +10638,7 @@ pub struct DetectedIssueMitigation {
 )]
 #[fhir_type = "DetectedIssue"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "Indicates an actual or potential clinical issue with or between one or more active or proposed"]
 #[doc = "clinical actions for a patient; e.g. Drug-drug interaction, Ineffective treatment frequency,"]
 #[doc = "Procedure-condition conflict, etc."]
@@ -14978,7 +11027,7 @@ pub struct DeviceProperty {
 )]
 #[fhir_type = "Device"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "A type of a manufactured item that is used in the provision of healthcare without being"]
 #[doc = "substantially changed through that activity. The device may be a medical or non-medical device."]
 pub struct Device {
@@ -15435,49 +11484,9 @@ pub struct DeviceDefinitionProperty {
     haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
     haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
 )]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "A substance used to create the material(s) of which the device is made."]
-pub struct DeviceDefinitionMaterial {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[doc = "The substance."]
-    pub substance: Box<CodeableConcept>,
-    #[primitive]
-    #[doc = "Indicates an alternative material of the device."]
-    pub alternate: Option<Box<FHIRBoolean>>,
-    #[primitive]
-    #[doc = "Whether the substance is a known or suspected allergen."]
-    pub allergenicIndicator: Option<Box<FHIRBoolean>>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
 #[fhir_type = "DeviceDefinition"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "The characteristics, operational status and capabilities of a medical-related component of a medical"]
 #[doc = "device."]
 pub struct DeviceDefinition {
@@ -15690,51 +11699,9 @@ impl DeviceDefinition {
     haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
     haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
 )]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "Describes the calibrations that have been performed or that are required to be performed."]
-pub struct DeviceMetricCalibration {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[rename_field = "type"]
-    #[primitive]
-    #[doc = "Describes the type of the calibration method."]
-    pub type_: Option<terminology::BoundCode<terminology::MetricCalibrationType>>,
-    #[primitive]
-    #[doc = "Describes the state of the calibration."]
-    pub state: Option<terminology::BoundCode<terminology::MetricCalibrationState>>,
-    #[primitive]
-    #[doc = "Describes the time last calibration has been performed."]
-    pub time: Option<Box<FHIRInstant>>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
 #[fhir_type = "DeviceMetric"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "Describes a measurement, calculation or setting capability of a medical device."]
 pub struct DeviceMetric {
     #[doc = "The logical id of the resource, as used in the URL for the resource. Once assigned, this value never"]
@@ -15908,91 +11875,13 @@ impl Default for DeviceRequestCodeTypeChoice {
     Clone,
     Reflect,
     Debug,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_serialize_type = "typechoice"]
-#[type_choice_field_name = "value"]
-pub enum DeviceRequestParameterValueTypeChoice {
-    CodeableConcept(Box<CodeableConcept>),
-    Quantity(Box<Quantity>),
-    Range(Box<Range>),
-    #[primitive]
-    Boolean(Box<FHIRBoolean>),
-}
-impl Default for DeviceRequestParameterValueTypeChoice {
-    fn default() -> Self {
-        DeviceRequestParameterValueTypeChoice::CodeableConcept(Box::default())
-    }
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "Specific parameters for the ordered item. For example, the prism value for lenses."]
-pub struct DeviceRequestParameter {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[doc = "A code or string that identifies the device detail being asserted."]
-    pub code: Option<Box<CodeableConcept>>,
-    # [type_choice_variants (complex = ["valueCodeableConcept" , "valueQuantity" , "valueRange"] , primitive = ["valueBoolean"])]
-    #[doc = "The value of the device detail."]
-    pub value: Option<DeviceRequestParameterValueTypeChoice>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_serialize_type = "typechoice"]
-#[type_choice_field_name = "occurrence"]
-pub enum DeviceRequestOccurrenceTypeChoice {
-    #[primitive]
-    DateTime(Box<FHIRDateTime>),
-    Period(Box<Period>),
-    Timing(Box<Timing>),
-}
-impl Default for DeviceRequestOccurrenceTypeChoice {
-    fn default() -> Self {
-        DeviceRequestOccurrenceTypeChoice::DateTime(Box::default())
-    }
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
     Default,
     haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
     haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
 )]
 #[fhir_type = "DeviceRequest"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "Represents a request for a patient to employ a medical device. The device may be an implantable"]
 #[doc = "device, or an external assistive device, such as a walker."]
 pub struct DeviceRequest {
@@ -16247,7 +12136,7 @@ impl Default for DeviceUseStatementTimingTypeChoice {
 )]
 #[fhir_type = "DeviceUseStatement"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "A record of a device being used by a patient where the record is the result of a report from the"]
 #[doc = "patient or another clinician."]
 pub struct DeviceUseStatement {
@@ -16404,25 +12293,6 @@ impl DeviceUseStatement {
     Clone,
     Reflect,
     Debug,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_serialize_type = "typechoice"]
-#[type_choice_field_name = "effective"]
-pub enum DiagnosticReportEffectiveTypeChoice {
-    #[primitive]
-    DateTime(Box<FHIRDateTime>),
-    Period(Box<Period>),
-}
-impl Default for DiagnosticReportEffectiveTypeChoice {
-    fn default() -> Self {
-        DiagnosticReportEffectiveTypeChoice::DateTime(Box::default())
-    }
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
     Default,
     haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
     haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
@@ -16470,7 +12340,7 @@ pub struct DiagnosticReportMedia {
 )]
 #[fhir_type = "DiagnosticReport"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "The findings and interpretation of diagnostic tests performed on patients, groups of patients,"]
 #[doc = "devices, and locations, and/or specimens derived from these. The report includes clinical context"]
 #[doc = "such as requesting and provider information, and some mix of atomic results, images, textual and"]
@@ -16716,7 +12586,7 @@ pub struct DocumentManifestRelated {
 )]
 #[fhir_type = "DocumentManifest"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "A collection of documents compiled for a purpose together with metadata that applies to the"]
 #[doc = "collection."]
 pub struct DocumentManifest {
@@ -17009,7 +12879,7 @@ pub struct DocumentReferenceContext {
 )]
 #[fhir_type = "DocumentReference"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "A reference to a document of any kind for any purpose. Provides metadata about the document so that"]
 #[doc = "the document can be discovered and managed. The scope of a document is any seralized object with a"]
 #[doc = "mime-type, so includes formal patient centric documents (CDA), cliical notes, scanned paper, and"]
@@ -17450,7 +13320,7 @@ pub struct EffectEvidenceSynthesisCertainty {
 )]
 #[fhir_type = "EffectEvidenceSynthesis"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "The `EffectEvidenceSynthesis` resource describes the difference in an outcome between exposures"]
 #[doc = "states in a population where the effect estimate is derived from a combination of research studies."]
 pub struct EffectEvidenceSynthesis {
@@ -17992,7 +13862,7 @@ pub struct EncounterLocation {
 )]
 #[fhir_type = "Encounter"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "An interaction between a patient and healthcare provider(s) for the purpose of providing healthcare"]
 #[doc = "service(s) or assessing the health status of a patient."]
 pub struct Encounter {
@@ -18220,7 +14090,7 @@ impl Encounter {
 )]
 #[fhir_type = "Endpoint"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "The technical details of an endpoint that can be used for electronic services, such as for web"]
 #[doc = "services providing XDS.b or a REST endpoint for another FHIR server. This may include any security"]
 #[doc = "context information."]
@@ -18378,7 +14248,7 @@ impl Endpoint {
 )]
 #[fhir_type = "EnrollmentRequest"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "This resource provides the insurance enrollment details to the insurer regarding a specified"]
 #[doc = "coverage."]
 pub struct EnrollmentRequest {
@@ -18508,7 +14378,7 @@ impl EnrollmentRequest {
 )]
 #[fhir_type = "EnrollmentResponse"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "This resource provides enrollment and plan details from the processing of an `EnrollmentRequest`"]
 #[doc = "resource."]
 pub struct EnrollmentResponse {
@@ -18647,44 +14517,6 @@ impl EnrollmentResponse {
 )]
 #[fhir_type = "BackboneElement"]
 #[fhir_serialize_type = "complex"]
-#[doc = "The history of statuses that the `EpisodeOfCare` has been through (without requiring processing the"]
-#[doc = "history of the resource)."]
-pub struct EpisodeOfCareStatusHistory {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[primitive]
-    #[doc = "planned | waitlist | active | onhold | finished | cancelled."]
-    pub status: terminology::BoundCode<terminology::EpisodeOfCareStatus>,
-    #[doc = "The period during this `EpisodeOfCare` that the specific status applied."]
-    pub period: Box<Period>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
 #[doc = "The list of diagnosis relevant to this episode of care."]
 pub struct EpisodeOfCareDiagnosis {
     #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
@@ -18726,7 +14558,7 @@ pub struct EpisodeOfCareDiagnosis {
 )]
 #[fhir_type = "EpisodeOfCare"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "An association between a patient and an organization / healthcare provider(s) during which time"]
 #[doc = "encounters may occur. The managing organization assumes a level of responsibility for the patient"]
 #[doc = "during this time."]
@@ -18882,32 +14714,13 @@ impl EpisodeOfCare {
     Clone,
     Reflect,
     Debug,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_serialize_type = "typechoice"]
-#[type_choice_field_name = "subject"]
-pub enum EventDefinitionSubjectTypeChoice {
-    CodeableConcept(Box<CodeableConcept>),
-    # [reference (targets = ["Group"])]
-    Reference(Box<Reference>),
-}
-impl Default for EventDefinitionSubjectTypeChoice {
-    fn default() -> Self {
-        EventDefinitionSubjectTypeChoice::CodeableConcept(Box::default())
-    }
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
     Default,
     haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
     haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
 )]
 #[fhir_type = "EventDefinition"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "The `EventDefinition` resource provides a reusable description of when a particular event can occur."]
 pub struct EventDefinition {
     #[doc = "The logical id of the resource, as used in the URL for the resource. Once assigned, this value never"]
@@ -19166,7 +14979,7 @@ impl EventDefinition {
 )]
 #[fhir_type = "Evidence"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "The Evidence resource describes the conditional state (population and any exposures being compared"]
 #[doc = "within the population) and outcome (if specified) that the knowledge (evidence, assertion,"]
 #[doc = "recommendation) is about."]
@@ -19527,7 +15340,7 @@ pub struct EvidenceVariableCharacteristic {
 )]
 #[fhir_type = "EvidenceVariable"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "The `EvidenceVariable` resource describes a \"PICO\" element that knowledge (evidence, assertion,"]
 #[doc = "recommendation) is about."]
 pub struct EvidenceVariable {
@@ -20144,7 +15957,7 @@ pub struct ExampleScenarioProcess {
 )]
 #[fhir_type = "ExampleScenario"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "Example of workflow instance."]
 pub struct ExampleScenario {
     #[doc = "The logical id of the resource, as used in the URL for the resource. Once assigned, this value never"]
@@ -20340,85 +16153,6 @@ impl ExampleScenario {
 )]
 #[fhir_type = "BackboneElement"]
 #[fhir_serialize_type = "complex"]
-#[doc = "Other claims which are related to this claim such as prior submissions or claims for related"]
-#[doc = "services or for the same event."]
-pub struct ExplanationOfBenefitRelated {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    # [reference (targets = ["Claim"])]
-    #[doc = "Reference to a related claim."]
-    pub claim: Option<Box<Reference>>,
-    #[doc = "A code to convey how the claims are related."]
-    pub relationship: Option<Box<CodeableConcept>>,
-    #[doc = "An alternate organizational reference to the case or file to which this particular claim pertains."]
-    pub reference: Option<Box<Identifier>>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "The party to be reimbursed for cost of the products and services according to the terms of the"]
-#[doc = "policy."]
-pub struct ExplanationOfBenefitPayee {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[rename_field = "type"]
-    #[doc = "Type of Party to be reimbursed: Subscriber, provider, other."]
-    pub type_: Option<Box<CodeableConcept>>,
-    # [reference (targets = ["Practitioner" , "PractitionerRole" , "Organization" , "Patient" , "RelatedPerson"])]
-    #[doc = "Reference to the individual or organization to whom any payment will be made."]
-    pub party: Option<Box<Reference>>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
 #[doc = "The members of the team who provided the products and services."]
 pub struct ExplanationOfBenefitCareTeam {
     #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
@@ -20453,25 +16187,6 @@ pub struct ExplanationOfBenefitCareTeam {
     pub role: Option<Box<CodeableConcept>>,
     #[doc = "The qualification of the practitioner which is applicable for this service."]
     pub qualification: Option<Box<CodeableConcept>>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_serialize_type = "typechoice"]
-#[type_choice_field_name = "timing"]
-pub enum ExplanationOfBenefitSupportingInfoTimingTypeChoice {
-    #[primitive]
-    Date(Box<FHIRDate>),
-    Period(Box<Period>),
-}
-impl Default for ExplanationOfBenefitSupportingInfoTimingTypeChoice {
-    fn default() -> Self {
-        ExplanationOfBenefitSupportingInfoTimingTypeChoice::Date(Box::default())
-    }
 }
 #[derive(
     Clone,
@@ -20552,25 +16267,6 @@ pub struct ExplanationOfBenefitSupportingInfo {
     Clone,
     Reflect,
     Debug,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_serialize_type = "typechoice"]
-#[type_choice_field_name = "diagnosis"]
-pub enum ExplanationOfBenefitDiagnosisDiagnosisTypeChoice {
-    CodeableConcept(Box<CodeableConcept>),
-    # [reference (targets = ["Condition"])]
-    Reference(Box<Reference>),
-}
-impl Default for ExplanationOfBenefitDiagnosisDiagnosisTypeChoice {
-    fn default() -> Self {
-        ExplanationOfBenefitDiagnosisDiagnosisTypeChoice::CodeableConcept(Box::default())
-    }
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
     Default,
     haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
     haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
@@ -20612,218 +16308,6 @@ pub struct ExplanationOfBenefitDiagnosis {
     #[doc = "A package billing code or bundle code used to group products and services to a particular health"]
     #[doc = "condition (such as heart attack) which is based on a predetermined grouping code system."]
     pub packageCode: Option<Box<CodeableConcept>>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_serialize_type = "typechoice"]
-#[type_choice_field_name = "procedure"]
-pub enum ExplanationOfBenefitProcedureProcedureTypeChoice {
-    CodeableConcept(Box<CodeableConcept>),
-    # [reference (targets = ["Procedure"])]
-    Reference(Box<Reference>),
-}
-impl Default for ExplanationOfBenefitProcedureProcedureTypeChoice {
-    fn default() -> Self {
-        ExplanationOfBenefitProcedureProcedureTypeChoice::CodeableConcept(Box::default())
-    }
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "Procedures performed on the patient relevant to the billing items with the claim."]
-pub struct ExplanationOfBenefitProcedure {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[primitive]
-    #[doc = "A number to uniquely identify procedure entries."]
-    pub sequence: Box<FHIRPositiveInt>,
-    #[rename_field = "type"]
-    #[doc = "When the condition was observed or the relative ranking."]
-    pub type_: Option<Vec<CodeableConcept>>,
-    #[primitive]
-    #[doc = "Date and optionally time the procedure was performed."]
-    pub date: Option<Box<FHIRDateTime>>,
-    # [type_choice_variants (complex = ["procedureCodeableConcept" , "procedureReference"] , primitive = [])]
-    #[doc = "The code or reference to a Procedure resource which identifies the clinical intervention performed."]
-    pub procedure: ExplanationOfBenefitProcedureProcedureTypeChoice,
-    # [reference (targets = ["Device"])]
-    #[doc = "Unique Device Identifiers associated with this line item."]
-    pub udi: Option<Vec<Reference>>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "Financial instruments for reimbursement for the health care products and services specified on the"]
-#[doc = "claim."]
-pub struct ExplanationOfBenefitInsurance {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[primitive]
-    #[doc = "A flag to indicate that this Coverage is to be used for adjudication of this claim when set to true."]
-    pub focal: Box<FHIRBoolean>,
-    # [reference (targets = ["Coverage"])]
-    #[doc = "Reference to the insurance card level information contained in the Coverage resource. The coverage"]
-    #[doc = "issuing insurer will use these details to locate the patient's actual coverage within the insurer's"]
-    #[doc = "information system."]
-    pub coverage: Box<Reference>,
-    #[primitive]
-    #[doc = "Reference numbers previously provided by the insurer to the provider to be quoted on subsequent"]
-    #[doc = "claims containing services or products related to the prior authorization."]
-    pub preAuthRef: Option<Vec<FHIRString>>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_serialize_type = "typechoice"]
-#[type_choice_field_name = "location"]
-pub enum ExplanationOfBenefitAccidentLocationTypeChoice {
-    Address(Box<Address>),
-    # [reference (targets = ["Location"])]
-    Reference(Box<Reference>),
-}
-impl Default for ExplanationOfBenefitAccidentLocationTypeChoice {
-    fn default() -> Self {
-        ExplanationOfBenefitAccidentLocationTypeChoice::Address(Box::default())
-    }
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "Details of a accident which resulted in injuries which required the products and services listed in"]
-#[doc = "the claim."]
-pub struct ExplanationOfBenefitAccident {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[primitive]
-    #[doc = "Date of an accident event related to the products and services contained in the claim."]
-    pub date: Option<Box<FHIRDate>>,
-    #[rename_field = "type"]
-    #[doc = "The type or context of the accident event for the purposes of selection of potential insurance"]
-    #[doc = "coverages and determination of coordination between insurers."]
-    pub type_: Option<Box<CodeableConcept>>,
-    # [type_choice_variants (complex = ["locationAddress" , "locationReference"] , primitive = [])]
-    #[doc = "The physical location of the accident event."]
-    pub location: Option<ExplanationOfBenefitAccidentLocationTypeChoice>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_serialize_type = "typechoice"]
-#[type_choice_field_name = "serviced"]
-pub enum ExplanationOfBenefitItemServicedTypeChoice {
-    #[primitive]
-    Date(Box<FHIRDate>),
-    Period(Box<Period>),
-}
-impl Default for ExplanationOfBenefitItemServicedTypeChoice {
-    fn default() -> Self {
-        ExplanationOfBenefitItemServicedTypeChoice::Date(Box::default())
-    }
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_serialize_type = "typechoice"]
-#[type_choice_field_name = "location"]
-pub enum ExplanationOfBenefitItemLocationTypeChoice {
-    CodeableConcept(Box<CodeableConcept>),
-    Address(Box<Address>),
-    # [reference (targets = ["Location"])]
-    Reference(Box<Reference>),
-}
-impl Default for ExplanationOfBenefitItemLocationTypeChoice {
-    fn default() -> Self {
-        ExplanationOfBenefitItemLocationTypeChoice::CodeableConcept(Box::default())
-    }
 }
 #[derive(
     Clone,
@@ -21108,45 +16592,6 @@ pub struct ExplanationOfBenefitItem {
     Clone,
     Reflect,
     Debug,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_serialize_type = "typechoice"]
-#[type_choice_field_name = "serviced"]
-pub enum ExplanationOfBenefitAddItemServicedTypeChoice {
-    #[primitive]
-    Date(Box<FHIRDate>),
-    Period(Box<Period>),
-}
-impl Default for ExplanationOfBenefitAddItemServicedTypeChoice {
-    fn default() -> Self {
-        ExplanationOfBenefitAddItemServicedTypeChoice::Date(Box::default())
-    }
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_serialize_type = "typechoice"]
-#[type_choice_field_name = "location"]
-pub enum ExplanationOfBenefitAddItemLocationTypeChoice {
-    CodeableConcept(Box<CodeableConcept>),
-    Address(Box<Address>),
-    # [reference (targets = ["Location"])]
-    Reference(Box<Reference>),
-}
-impl Default for ExplanationOfBenefitAddItemLocationTypeChoice {
-    fn default() -> Self {
-        ExplanationOfBenefitAddItemLocationTypeChoice::CodeableConcept(Box::default())
-    }
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
     Default,
     haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
     haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
@@ -21344,93 +16789,6 @@ pub struct ExplanationOfBenefitAddItem {
 )]
 #[fhir_type = "BackboneElement"]
 #[fhir_serialize_type = "complex"]
-#[doc = "Categorized monetary totals for the adjudication."]
-pub struct ExplanationOfBenefitTotal {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[doc = "A code to indicate the information type of this adjudication record. Information types may include:"]
-    #[doc = "the value submitted, maximum values or percentages allowed or payable under the plan, amounts that"]
-    #[doc = "the patient is responsible for in aggregate or pertaining to this item, amounts paid by other"]
-    #[doc = "coverages, and the benefit payable for this item."]
-    pub category: Box<CodeableConcept>,
-    #[doc = "Monetary total amount associated with the category."]
-    pub amount: Box<Money>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "Payment details for the adjudication of the claim."]
-pub struct ExplanationOfBenefitPayment {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[rename_field = "type"]
-    #[doc = "Whether this represents partial or complete payment of the benefits payable."]
-    pub type_: Option<Box<CodeableConcept>>,
-    #[doc = "Total amount of all adjustments to this payment included in this transaction which are not related"]
-    #[doc = "to this claim's adjudication."]
-    pub adjustment: Option<Box<Money>>,
-    #[doc = "Reason for the payment adjustment."]
-    pub adjustmentReason: Option<Box<CodeableConcept>>,
-    #[primitive]
-    #[doc = "Estimated date the payment will be issued or the actual issue date of payment."]
-    pub date: Option<Box<FHIRDate>>,
-    #[doc = "Benefits payable less any payment adjustment."]
-    pub amount: Option<Box<Money>>,
-    #[rename_field = "identifier"]
-    #[doc = "Issuer's unique identifier for the payment instrument."]
-    pub identifier_: Option<Box<Identifier>>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
 #[doc = "A note that describes or explains adjudication results in a human readable form."]
 pub struct ExplanationOfBenefitProcessNote {
     #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
@@ -21469,147 +16827,13 @@ pub struct ExplanationOfBenefitProcessNote {
     Clone,
     Reflect,
     Debug,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_serialize_type = "typechoice"]
-#[type_choice_field_name = "allowed"]
-pub enum ExplanationOfBenefitBenefitBalanceFinancialAllowedTypeChoice {
-    #[primitive]
-    UnsignedInt(Box<FHIRUnsignedInt>),
-    #[primitive]
-    String(Box<FHIRString>),
-    Money(Box<Money>),
-}
-impl Default for ExplanationOfBenefitBenefitBalanceFinancialAllowedTypeChoice {
-    fn default() -> Self {
-        ExplanationOfBenefitBenefitBalanceFinancialAllowedTypeChoice::UnsignedInt(Box::default())
-    }
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_serialize_type = "typechoice"]
-#[type_choice_field_name = "used"]
-pub enum ExplanationOfBenefitBenefitBalanceFinancialUsedTypeChoice {
-    #[primitive]
-    UnsignedInt(Box<FHIRUnsignedInt>),
-    Money(Box<Money>),
-}
-impl Default for ExplanationOfBenefitBenefitBalanceFinancialUsedTypeChoice {
-    fn default() -> Self {
-        ExplanationOfBenefitBenefitBalanceFinancialUsedTypeChoice::UnsignedInt(Box::default())
-    }
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "Benefits Used to date."]
-pub struct ExplanationOfBenefitBenefitBalanceFinancial {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[rename_field = "type"]
-    #[doc = "Classification of benefit being provided."]
-    pub type_: Box<CodeableConcept>,
-    # [type_choice_variants (complex = ["allowedMoney"] , primitive = ["allowedUnsignedInt" , "allowedString"])]
-    #[doc = "The quantity of the benefit which is permitted under the coverage."]
-    pub allowed: Option<ExplanationOfBenefitBenefitBalanceFinancialAllowedTypeChoice>,
-    # [type_choice_variants (complex = ["usedMoney"] , primitive = ["usedUnsignedInt"])]
-    #[doc = "The quantity of the benefit which have been consumed to date."]
-    pub used: Option<ExplanationOfBenefitBenefitBalanceFinancialUsedTypeChoice>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "Balance by Benefit Category."]
-pub struct ExplanationOfBenefitBenefitBalance {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[doc = "Code to identify the general type of benefits under which products and services are provided."]
-    pub category: Box<CodeableConcept>,
-    #[primitive]
-    #[doc = "True if the indicated class of service is excluded from the plan, missing or False indicates the"]
-    #[doc = "product or service is included in the coverage."]
-    pub excluded: Option<Box<FHIRBoolean>>,
-    #[primitive]
-    #[doc = "A short name or tag for the benefit."]
-    pub name: Option<Box<FHIRString>>,
-    #[primitive]
-    #[doc = "A richer description of the benefit or services covered."]
-    pub description: Option<Box<FHIRString>>,
-    #[doc = "Is a flag to indicate whether the benefits refer to in-network providers or out-of-network"]
-    #[doc = "providers."]
-    pub network: Option<Box<CodeableConcept>>,
-    #[doc = "Indicates if the benefits apply to an individual or to the family."]
-    pub unit: Option<Box<CodeableConcept>>,
-    #[doc = "The term or period of the values such as 'maximum lifetime benefit' or 'maximum annual visits'."]
-    pub term: Option<Box<CodeableConcept>>,
-    #[doc = "Benefits Used to date."]
-    pub financial: Option<Vec<ExplanationOfBenefitBenefitBalanceFinancial>>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
     Default,
     haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
     haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
 )]
 #[fhir_type = "ExplanationOfBenefit"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "This resource provides: the claim details; adjudication details from the processing of a Claim; and"]
 #[doc = "optionally account balance information, for informing the subscriber of the benefits provided."]
 pub struct ExplanationOfBenefit {
@@ -21932,92 +17156,6 @@ impl ExplanationOfBenefit {
     Clone,
     Reflect,
     Debug,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_serialize_type = "typechoice"]
-#[type_choice_field_name = "born"]
-pub enum FamilyMemberHistoryBornTypeChoice {
-    Period(Box<Period>),
-    #[primitive]
-    Date(Box<FHIRDate>),
-    #[primitive]
-    String(Box<FHIRString>),
-}
-impl Default for FamilyMemberHistoryBornTypeChoice {
-    fn default() -> Self {
-        FamilyMemberHistoryBornTypeChoice::Period(Box::default())
-    }
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_serialize_type = "typechoice"]
-#[type_choice_field_name = "age"]
-pub enum FamilyMemberHistoryAgeTypeChoice {
-    Age(Box<Age>),
-    Range(Box<Range>),
-    #[primitive]
-    String(Box<FHIRString>),
-}
-impl Default for FamilyMemberHistoryAgeTypeChoice {
-    fn default() -> Self {
-        FamilyMemberHistoryAgeTypeChoice::Age(Box::default())
-    }
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_serialize_type = "typechoice"]
-#[type_choice_field_name = "deceased"]
-pub enum FamilyMemberHistoryDeceasedTypeChoice {
-    #[primitive]
-    Boolean(Box<FHIRBoolean>),
-    Age(Box<Age>),
-    Range(Box<Range>),
-    #[primitive]
-    Date(Box<FHIRDate>),
-    #[primitive]
-    String(Box<FHIRString>),
-}
-impl Default for FamilyMemberHistoryDeceasedTypeChoice {
-    fn default() -> Self {
-        FamilyMemberHistoryDeceasedTypeChoice::Boolean(Box::default())
-    }
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_serialize_type = "typechoice"]
-#[type_choice_field_name = "onset"]
-pub enum FamilyMemberHistoryConditionOnsetTypeChoice {
-    Age(Box<Age>),
-    Range(Box<Range>),
-    Period(Box<Period>),
-    #[primitive]
-    String(Box<FHIRString>),
-}
-impl Default for FamilyMemberHistoryConditionOnsetTypeChoice {
-    fn default() -> Self {
-        FamilyMemberHistoryConditionOnsetTypeChoice::Age(Box::default())
-    }
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
     Default,
     haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
     haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
@@ -22075,7 +17213,7 @@ pub struct FamilyMemberHistoryCondition {
 )]
 #[fhir_type = "FamilyMemberHistory"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "Significant health conditions for a person related to the patient relevant in the context of care"]
 #[doc = "for the patient."]
 pub struct FamilyMemberHistory {
@@ -22272,7 +17410,7 @@ impl FamilyMemberHistory {
 )]
 #[fhir_type = "Flag"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "Prospective warnings of potential issues when providing care to the patient."]
 pub struct Flag {
     #[doc = "The logical id of the resource, as used in the URL for the resource. Once assigned, this value never"]
@@ -22401,122 +17539,13 @@ impl Flag {
     Clone,
     Reflect,
     Debug,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_serialize_type = "typechoice"]
-#[type_choice_field_name = "start"]
-pub enum GoalStartTypeChoice {
-    #[primitive]
-    Date(Box<FHIRDate>),
-    CodeableConcept(Box<CodeableConcept>),
-}
-impl Default for GoalStartTypeChoice {
-    fn default() -> Self {
-        GoalStartTypeChoice::Date(Box::default())
-    }
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_serialize_type = "typechoice"]
-#[type_choice_field_name = "detail"]
-pub enum GoalTargetDetailTypeChoice {
-    Quantity(Box<Quantity>),
-    Range(Box<Range>),
-    CodeableConcept(Box<CodeableConcept>),
-    #[primitive]
-    String(Box<FHIRString>),
-    #[primitive]
-    Boolean(Box<FHIRBoolean>),
-    #[primitive]
-    Integer(Box<FHIRInteger>),
-    Ratio(Box<Ratio>),
-}
-impl Default for GoalTargetDetailTypeChoice {
-    fn default() -> Self {
-        GoalTargetDetailTypeChoice::Quantity(Box::default())
-    }
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_serialize_type = "typechoice"]
-#[type_choice_field_name = "due"]
-pub enum GoalTargetDueTypeChoice {
-    #[primitive]
-    Date(Box<FHIRDate>),
-    Duration(Box<Duration>),
-}
-impl Default for GoalTargetDueTypeChoice {
-    fn default() -> Self {
-        GoalTargetDueTypeChoice::Date(Box::default())
-    }
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "Indicates what should be done by when."]
-pub struct GoalTarget {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[doc = "The parameter whose value is being tracked, e.g. body weight, blood pressure, or hemoglobin A1c"]
-    #[doc = "level."]
-    pub measure: Option<Box<CodeableConcept>>,
-    # [type_choice_variants (complex = ["detailQuantity" , "detailRange" , "detailCodeableConcept" , "detailRatio"] , primitive = ["detailString" , "detailBoolean" , "detailInteger"])]
-    #[doc = "The target value of the focus to be achieved to signify the fulfillment of the goal, e.g. 150"]
-    #[doc = "pounds, 7.0%. Either the high or low or both values of the range can be specified. When a low value"]
-    #[doc = "is missing, it indicates that the goal is achieved at any focus value at or below the high value."]
-    #[doc = "Similarly, if the high value is missing, it indicates that the goal is achieved at any focus value"]
-    #[doc = "at or above the low value."]
-    pub detail: Option<GoalTargetDetailTypeChoice>,
-    # [type_choice_variants (complex = ["dueDuration"] , primitive = ["dueDate"])]
-    #[doc = "Indicates either the date or the duration after start by which the goal should be met."]
-    pub due: Option<GoalTargetDueTypeChoice>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
     Default,
     haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
     haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
 )]
 #[fhir_type = "Goal"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "Describes the intended objective(s) for a patient, group or organization care, for example, weight"]
 #[doc = "loss, restoring an activity of daily living, obtaining herd immunity via immunization, meeting a"]
 #[doc = "process improvement objective, etc."]
@@ -22838,7 +17867,7 @@ pub struct GraphDefinitionLink {
 )]
 #[fhir_type = "GraphDefinition"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "A formal computable definition of a graph of resources - that is, a coherent set of resources that"]
 #[doc = "form a graph by following references. The Graph Definition resource defines a set and makes rules"]
 #[doc = "about the set."]
@@ -23018,71 +18047,6 @@ impl GraphDefinition {
     Clone,
     Reflect,
     Debug,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_serialize_type = "typechoice"]
-#[type_choice_field_name = "value"]
-pub enum GroupCharacteristicValueTypeChoice {
-    CodeableConcept(Box<CodeableConcept>),
-    #[primitive]
-    Boolean(Box<FHIRBoolean>),
-    Quantity(Box<Quantity>),
-    Range(Box<Range>),
-    Reference(Box<Reference>),
-}
-impl Default for GroupCharacteristicValueTypeChoice {
-    fn default() -> Self {
-        GroupCharacteristicValueTypeChoice::CodeableConcept(Box::default())
-    }
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "Identifies traits whose presence r absence is shared by members of the group."]
-pub struct GroupCharacteristic {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[doc = "A code that identifies the kind of trait being asserted."]
-    pub code: Box<CodeableConcept>,
-    # [type_choice_variants (complex = ["valueCodeableConcept" , "valueQuantity" , "valueRange" , "valueReference"] , primitive = ["valueBoolean"])]
-    #[doc = "The value of the trait that holds (or does not hold - see `exclude`) for members of the group."]
-    pub value: GroupCharacteristicValueTypeChoice,
-    #[primitive]
-    #[doc = "If true, indicates the characteristic is one that is NOT held by members of the group."]
-    pub exclude: Box<FHIRBoolean>,
-    #[doc = "The period over which the characteristic is tested; e.g. the patient had an operation during the"]
-    #[doc = "month of June."]
-    pub period: Option<Box<Period>>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
     Default,
     haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
     haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
@@ -23130,7 +18094,7 @@ pub struct GroupMember {
 )]
 #[fhir_type = "Group"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "Represents a defined collection of entities that may be discussed or acted upon collectively but"]
 #[doc = "which are not expected to act collectively, and are not formally or legally recognized; i.e. a"]
 #[doc = "collection of entities that isn't an Organization."]
@@ -23274,34 +18238,13 @@ impl Group {
     Clone,
     Reflect,
     Debug,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_serialize_type = "typechoice"]
-#[type_choice_field_name = "module"]
-pub enum GuidanceResponseModuleTypeChoice {
-    #[primitive]
-    Uri(Box<FHIRUri>),
-    #[primitive]
-    Canonical(Box<FHIRCanonical>),
-    CodeableConcept(Box<CodeableConcept>),
-}
-impl Default for GuidanceResponseModuleTypeChoice {
-    fn default() -> Self {
-        GuidanceResponseModuleTypeChoice::Uri(Box::default())
-    }
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
     Default,
     haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
     haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
 )]
 #[fhir_type = "GuidanceResponse"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "A guidance response is the formal response to a guidance request, including any output parameters"]
 #[doc = "returned by the evaluation, as well as the description of any proposed actions to be taken."]
 pub struct GuidanceResponse {
@@ -23498,44 +18441,6 @@ impl GuidanceResponse {
 )]
 #[fhir_type = "BackboneElement"]
 #[fhir_serialize_type = "complex"]
-#[doc = "Does this service have specific eligibility requirements that need to be met in order to use the"]
-#[doc = "service?"]
-pub struct HealthcareServiceEligibility {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[doc = "Coded value for the eligibility."]
-    pub code: Option<Box<CodeableConcept>>,
-    #[primitive]
-    #[doc = "Describes the eligibility conditions for the service."]
-    pub comment: Option<Box<FHIRMarkdown>>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
 #[doc = "A collection of times that the Service Site is available."]
 pub struct HealthcareServiceAvailableTime {
     #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
@@ -23617,7 +18522,7 @@ pub struct HealthcareServiceNotAvailable {
 )]
 #[fhir_type = "HealthcareService"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "The details of a healthcare service available at a location."]
 pub struct HealthcareService {
     #[doc = "The logical id of the resource, as used in the URL for the resource. Once assigned, this value never"]
@@ -23888,49 +18793,6 @@ pub struct ImagingStudySeriesPerformer {
 )]
 #[fhir_type = "BackboneElement"]
 #[fhir_serialize_type = "complex"]
-#[doc = "A single SOP instance within the series, e.g. an image, or presentation state."]
-pub struct ImagingStudySeriesInstance {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[primitive]
-    #[doc = "The DICOM SOP Instance UID for this image or other DICOM content."]
-    pub uid: Box<FHIRId>,
-    #[doc = "DICOM instance type."]
-    pub sopClass: Box<Coding>,
-    #[primitive]
-    #[doc = "The number of instance in the series."]
-    pub number: Option<Box<FHIRUnsignedInt>>,
-    #[primitive]
-    #[doc = "The description of the instance."]
-    pub title: Option<Box<FHIRString>>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
 #[doc = "Each study has one or more series of images or other content."]
 pub struct ImagingStudySeries {
     #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
@@ -24003,7 +18865,7 @@ pub struct ImagingStudySeries {
 )]
 #[fhir_type = "ImagingStudy"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "Representation of the content produced in a DICOM imaging study. A study comprises a set of series,"]
 #[doc = "each of which includes a set of `Service-Object` Pair Instances (SOP Instances - images or other"]
 #[doc = "data) acquired or produced in a common context. A series is of only one modality (e.g. X-ray, CT,"]
@@ -24205,26 +19067,6 @@ impl ImagingStudy {
             description: self.description.filter(|_| fields.contains(&"description")),
             series: self.series.filter(|_| fields.contains(&"series")),
         })
-    }
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_serialize_type = "typechoice"]
-#[type_choice_field_name = "occurrence"]
-pub enum ImmunizationOccurrenceTypeChoice {
-    #[primitive]
-    DateTime(Box<FHIRDateTime>),
-    #[primitive]
-    String(Box<FHIRString>),
-}
-impl Default for ImmunizationOccurrenceTypeChoice {
-    fn default() -> Self {
-        ImmunizationOccurrenceTypeChoice::DateTime(Box::default())
     }
 }
 #[derive(
@@ -24446,7 +19288,7 @@ pub struct ImmunizationProtocolApplied {
 )]
 #[fhir_type = "Immunization"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "Describes the event of a patient being administered a vaccine or a record of an immunization as"]
 #[doc = "reported by a patient, a clinician or another party."]
 pub struct Immunization {
@@ -24735,7 +19577,7 @@ impl Default for ImmunizationEvaluationSeriesDosesTypeChoice {
 )]
 #[fhir_type = "ImmunizationEvaluation"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "Describes a comparison of an immunization event against published recommendations to determine if"]
 #[doc = "the administration is \"valid\" in relation to those recommendations."]
 pub struct ImmunizationEvaluation {
@@ -24890,44 +19732,6 @@ impl ImmunizationEvaluation {
     Clone,
     Reflect,
     Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "Vaccine date recommendations. For example, earliest date to administer, latest date to administer,"]
-#[doc = "etc."]
-pub struct ImmunizationRecommendationRecommendationDateCriterion {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[doc = "Date classification of recommendation. For example, earliest date to give, latest date to give, etc."]
-    pub code: Box<CodeableConcept>,
-    #[primitive]
-    #[doc = "The date whose meaning is specified by dateCriterion.code."]
-    pub value: Box<FHIRDateTime>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
     haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
     haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
 )]
@@ -25039,7 +19843,7 @@ pub struct ImmunizationRecommendationRecommendation {
 )]
 #[fhir_type = "ImmunizationRecommendation"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "A patient's point-in-time set of recommendations (i.e. forecasting) according to a published"]
 #[doc = "schedule with optional supporting justification."]
 pub struct ImmunizationRecommendation {
@@ -25458,47 +20262,6 @@ pub struct ImplementationGuideDefinitionParameter {
 )]
 #[fhir_type = "BackboneElement"]
 #[fhir_serialize_type = "complex"]
-#[doc = "A template for building resources."]
-pub struct ImplementationGuideDefinitionTemplate {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[primitive]
-    #[doc = "Type of template specified."]
-    pub code: Box<FHIRCode>,
-    #[primitive]
-    #[doc = "The source location for the template."]
-    pub source: Box<FHIRString>,
-    #[primitive]
-    #[doc = "The scope in which the template applies."]
-    pub scope: Option<Box<FHIRString>>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
 #[doc = "The information needed by an IG publisher tool to publish the whole implementation guide."]
 pub struct ImplementationGuideDefinition {
     #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
@@ -25608,47 +20371,6 @@ pub struct ImplementationGuideManifestResource {
 )]
 #[fhir_type = "BackboneElement"]
 #[fhir_serialize_type = "complex"]
-#[doc = "Information about a page within the IG."]
-pub struct ImplementationGuideManifestPage {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[primitive]
-    #[doc = "Relative path to the page."]
-    pub name: Box<FHIRString>,
-    #[primitive]
-    #[doc = "Label for the page intended for human display."]
-    pub title: Option<Box<FHIRString>>,
-    #[primitive]
-    #[doc = "The name of an anchor available on the page."]
-    pub anchor: Option<Vec<FHIRString>>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
 #[doc = "Information about an assembled implementation guide, created by the publication tooling."]
 pub struct ImplementationGuideManifest {
     #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
@@ -25698,7 +20420,7 @@ pub struct ImplementationGuideManifest {
 )]
 #[fhir_type = "ImplementationGuide"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "A set of rules of how a particular interoperability or standards problem is solved - typically"]
 #[doc = "through the use of FHIR resources. This resource is used to gather all the parts of an"]
 #[doc = "implementation guide into a logical whole and to publish a computable definition of all the parts."]
@@ -25952,339 +20674,9 @@ pub struct InsurancePlanContact {
     haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
     haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
 )]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "The specific limits on the benefit."]
-pub struct InsurancePlanCoverageBenefitLimit {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[doc = "The maximum amount of a service item a plan will pay for a covered benefit. For examples. wellness"]
-    #[doc = "visits, or eyeglasses."]
-    pub value: Option<Box<Quantity>>,
-    #[doc = "The specific limit on the benefit."]
-    pub code: Option<Box<CodeableConcept>>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "Specific benefits under this type of coverage."]
-pub struct InsurancePlanCoverageBenefit {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[rename_field = "type"]
-    #[doc = "Type of benefit (primary care; speciality care; inpatient; outpatient)."]
-    pub type_: Box<CodeableConcept>,
-    #[primitive]
-    #[doc = "The referral requirements to have access/coverage for this benefit."]
-    pub requirement: Option<Box<FHIRString>>,
-    #[doc = "The specific limits on the benefit."]
-    pub limit: Option<Vec<InsurancePlanCoverageBenefitLimit>>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "Details about the coverage offered by the insurance product."]
-pub struct InsurancePlanCoverage {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[rename_field = "type"]
-    #[doc = "Type of coverage (Medical; Dental; Mental Health; Substance Abuse; Vision; Drug; Short Term; Long"]
-    #[doc = "Term Care; Hospice; Home Health)."]
-    pub type_: Box<CodeableConcept>,
-    # [reference (targets = ["Organization"])]
-    #[doc = "Reference to the network that providing the type of coverage."]
-    pub network: Option<Vec<Reference>>,
-    #[cardinality(min = 1u64)]
-    #[doc = "Specific benefits under this type of coverage."]
-    pub benefit: Vec<InsurancePlanCoverageBenefit>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "Overall costs associated with the plan."]
-pub struct InsurancePlanPlanGeneralCost {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[rename_field = "type"]
-    #[doc = "Type of cost."]
-    pub type_: Option<Box<CodeableConcept>>,
-    #[primitive]
-    #[doc = "Number of participants enrolled in the plan."]
-    pub groupSize: Option<Box<FHIRPositiveInt>>,
-    #[doc = "Value of the cost."]
-    pub cost: Option<Box<Money>>,
-    #[primitive]
-    #[doc = "Additional information about the general costs associated with this plan."]
-    pub comment: Option<Box<FHIRString>>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "List of the costs associated with a specific benefit."]
-pub struct InsurancePlanPlanSpecificCostBenefitCost {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[rename_field = "type"]
-    #[doc = "Type of cost (copay; individual cap; family cap; coinsurance; deductible)."]
-    pub type_: Box<CodeableConcept>,
-    #[doc = "Whether the cost applies to in-network or out-of-network providers (in-network; out-of-network;"]
-    #[doc = "other)."]
-    pub applicability: Option<Box<CodeableConcept>>,
-    #[doc = "Additional information about the cost, such as information about funding sources (e.g. HSA, HRA,"]
-    #[doc = "FSA, RRA)."]
-    pub qualifiers: Option<Vec<CodeableConcept>>,
-    #[doc = "The actual cost value. (some of the costs may be represented as percentages rather than currency,"]
-    #[doc = "e.g. 10% coinsurance)."]
-    pub value: Option<Box<Quantity>>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "List of the specific benefits under this category of benefit."]
-pub struct InsurancePlanPlanSpecificCostBenefit {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[rename_field = "type"]
-    #[doc = "Type of specific benefit (preventative; primary care office visit; speciality office visit;"]
-    #[doc = "hospitalization; emergency room; urgent care)."]
-    pub type_: Box<CodeableConcept>,
-    #[doc = "List of the costs associated with a specific benefit."]
-    pub cost: Option<Vec<InsurancePlanPlanSpecificCostBenefitCost>>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "Costs associated with the coverage provided by the product."]
-pub struct InsurancePlanPlanSpecificCost {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[doc = "General category of benefit (Medical; Dental; Vision; Drug; Mental Health; Substance Abuse; Hospice,"]
-    #[doc = "Home Health)."]
-    pub category: Box<CodeableConcept>,
-    #[doc = "List of the specific benefits under this category of benefit."]
-    pub benefit: Option<Vec<InsurancePlanPlanSpecificCostBenefit>>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "Details about an insurance plan."]
-pub struct InsurancePlanPlan {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[rename_field = "identifier"]
-    #[doc = "Business identifiers assigned to this health insurance plan which remain constant as the resource is"]
-    #[doc = "updated and propagates from server to server."]
-    pub identifier_: Option<Vec<Identifier>>,
-    #[rename_field = "type"]
-    #[doc = "Type of plan. For example, \"Platinum\" or \"High Deductable\"."]
-    pub type_: Option<Box<CodeableConcept>>,
-    # [reference (targets = ["Location"])]
-    #[doc = "The geographic region in which a health insurance plan's benefits apply."]
-    pub coverageArea: Option<Vec<Reference>>,
-    # [reference (targets = ["Organization"])]
-    #[doc = "Reference to the network that providing the type of coverage."]
-    pub network: Option<Vec<Reference>>,
-    #[doc = "Overall costs associated with the plan."]
-    pub generalCost: Option<Vec<InsurancePlanPlanGeneralCost>>,
-    #[doc = "Costs associated with the coverage provided by the product."]
-    pub specificCost: Option<Vec<InsurancePlanPlanSpecificCost>>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
 #[fhir_type = "InsurancePlan"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "Details of a Health Insurance product/plan provided by an organization."]
 pub struct InsurancePlan {
     #[doc = "The logical id of the resource, as used in the URL for the resource. Once assigned, this value never"]
@@ -26452,63 +20844,6 @@ impl InsurancePlan {
 )]
 #[fhir_type = "BackboneElement"]
 #[fhir_serialize_type = "complex"]
-#[doc = "Indicates who or what performed or participated in the charged service."]
-pub struct InvoiceParticipant {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[doc = "Describes the type of involvement (e.g. transcriptionist, creator etc.). If the invoice has been"]
-    #[doc = "created automatically, the Participant may be a billing engine or another kind of device."]
-    pub role: Option<Box<CodeableConcept>>,
-    # [reference (targets = ["Practitioner" , "Organization" , "Patient" , "PractitionerRole" , "Device" , "RelatedPerson"])]
-    #[doc = "The device, practitioner, etc. who performed or participated in the service."]
-    pub actor: Box<Reference>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_serialize_type = "typechoice"]
-#[type_choice_field_name = "chargeItem"]
-pub enum InvoiceLineItemChargeItemTypeChoice {
-    # [reference (targets = ["ChargeItem"])]
-    Reference(Box<Reference>),
-    CodeableConcept(Box<CodeableConcept>),
-}
-impl Default for InvoiceLineItemChargeItemTypeChoice {
-    fn default() -> Self {
-        InvoiceLineItemChargeItemTypeChoice::Reference(Box::default())
-    }
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
 #[doc = "The price for a `ChargeItem` may be calculated as a base price with surcharges/deductions that apply"]
 #[doc = "in certain conditions. A `ChargeItemDefinition` resource that defines the prices, factors and"]
 #[doc = "conditions that apply to a billing code is currently under development. The priceComponent element"]
@@ -26604,7 +20939,7 @@ pub struct InvoiceLineItem {
 )]
 #[fhir_type = "Invoice"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "Invoice containing collected `ChargeItems` from an Account with calculated individual and total"]
 #[doc = "price for Billing purpose."]
 pub struct Invoice {
@@ -26778,32 +21113,13 @@ impl Invoice {
     Clone,
     Reflect,
     Debug,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_serialize_type = "typechoice"]
-#[type_choice_field_name = "subject"]
-pub enum LibrarySubjectTypeChoice {
-    CodeableConcept(Box<CodeableConcept>),
-    # [reference (targets = ["Group"])]
-    Reference(Box<Reference>),
-}
-impl Default for LibrarySubjectTypeChoice {
-    fn default() -> Self {
-        LibrarySubjectTypeChoice::CodeableConcept(Box::default())
-    }
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
     Default,
     haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
     haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
 )]
 #[fhir_type = "Library"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "The Library resource is a general-purpose container for knowledge asset definitions. It can be used"]
 #[doc = "to describe and expose existing knowledge assets such as logic libraries and information model"]
 #[doc = "descriptions, as well as to describe a collection of knowledge assets."]
@@ -27083,50 +21399,9 @@ impl Library {
     haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
     haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
 )]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "Identifies which record considered as the reference to the same real-world occurrence as well as how"]
-#[doc = "the items should be evaluated within the collection of linked items."]
-pub struct LinkageItem {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[rename_field = "type"]
-    #[primitive]
-    #[doc = "Distinguishes which item is \"source of truth\" (if any) and which items are no longer considered to"]
-    #[doc = "be current representations."]
-    pub type_: terminology::BoundCode<terminology::LinkageType>,
-    # [reference (targets = ["Resource"])]
-    #[doc = "The resource instance being linked as part of the group."]
-    pub resource: Box<Reference>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
 #[fhir_type = "Linkage"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "Identifies two or more records (resource instances) that refer to the same real-world \"occurrence\"."]
 pub struct Linkage {
     #[doc = "The logical id of the resource, as used in the URL for the resource. Once assigned, this value never"]
@@ -27235,53 +21510,9 @@ impl Linkage {
     haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
     haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
 )]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "Entries in this list."]
-pub struct ListEntry {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[doc = "The flag allows the system constructing the list to indicate the role and significance of the item"]
-    #[doc = "in the list."]
-    pub flag: Option<Box<CodeableConcept>>,
-    #[primitive]
-    #[doc = "True if this item is marked as deleted in the list."]
-    pub deleted: Option<Box<FHIRBoolean>>,
-    #[primitive]
-    #[doc = "When this item was added to the list."]
-    pub date: Option<Box<FHIRDateTime>>,
-    # [reference (targets = ["Resource"])]
-    #[doc = "A reference to the actual resource from which data was derived."]
-    pub item: Box<Reference>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
 #[fhir_type = "List"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "A list is a curated collection of resources."]
 pub struct List {
     #[doc = "The logical id of the resource, as used in the URL for the resource. Once assigned, this value never"]
@@ -27438,51 +21669,6 @@ impl List {
 )]
 #[fhir_type = "BackboneElement"]
 #[fhir_serialize_type = "complex"]
-#[doc = "The absolute geographic location of the Location, expressed using the WGS84 datum (This is the same"]
-#[doc = "co-ordinate system used in KML)."]
-pub struct LocationPosition {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[primitive]
-    #[doc = "Longitude. The value domain and the interpretation are the same as for the text of the longitude"]
-    #[doc = "element in KML (see notes below)."]
-    pub longitude: Box<FHIRDecimal>,
-    #[primitive]
-    #[doc = "Latitude. The value domain and the interpretation are the same as for the text of the latitude"]
-    #[doc = "element in KML (see notes below)."]
-    pub latitude: Box<FHIRDecimal>,
-    #[primitive]
-    #[doc = "Altitude. The value domain and the interpretation are the same as for the text of the altitude"]
-    #[doc = "element in KML (see notes below)."]
-    pub altitude: Option<Box<FHIRDecimal>>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
 #[doc = "What days/times during a week is this location usually open."]
 pub struct LocationHoursOfOperation {
     #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
@@ -27527,7 +21713,7 @@ pub struct LocationHoursOfOperation {
 )]
 #[fhir_type = "Location"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "Details and position information for a physical place where services are provided and resources and"]
 #[doc = "participants may be stored, found, contained, or accommodated."]
 pub struct Location {
@@ -27706,25 +21892,6 @@ impl Location {
                 .filter(|_| fields.contains(&"availabilityExceptions")),
             endpoint: self.endpoint.filter(|_| fields.contains(&"endpoint")),
         })
-    }
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_serialize_type = "typechoice"]
-#[type_choice_field_name = "subject"]
-pub enum MeasureSubjectTypeChoice {
-    CodeableConcept(Box<CodeableConcept>),
-    # [reference (targets = ["Group"])]
-    Reference(Box<Reference>),
-}
-impl Default for MeasureSubjectTypeChoice {
-    fn default() -> Self {
-        MeasureSubjectTypeChoice::CodeableConcept(Box::default())
     }
 }
 #[derive(
@@ -27960,7 +22127,7 @@ pub struct MeasureSupplementalData {
 )]
 #[fhir_type = "Measure"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "The Measure resource provides the definition of a quality measure."]
 pub struct Measure {
     #[doc = "The logical id of the resource, as used in the URL for the resource. Once assigned, this value never"]
@@ -28552,7 +22719,7 @@ pub struct MeasureReportGroup {
 )]
 #[fhir_type = "MeasureReport"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "The `MeasureReport` resource contains the results of the calculation of a measure; and optionally a"]
 #[doc = "reference to the resources involved in that calculation."]
 pub struct MeasureReport {
@@ -28728,7 +22895,7 @@ impl Default for MediaCreatedTypeChoice {
 )]
 #[fhir_type = "Media"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "A photo, video, or audio recording acquired or used in healthcare. The actual content may be inline"]
 #[doc = "or provided by direct reference."]
 pub struct Media {
@@ -28994,47 +23161,9 @@ pub struct MedicationIngredient {
     haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
     haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
 )]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "Information that only applies to packages (not products)."]
-pub struct MedicationBatch {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[primitive]
-    #[doc = "The assigned lot number of a batch of the specified product."]
-    pub lotNumber: Option<Box<FHIRString>>,
-    #[primitive]
-    #[doc = "When this specific batch of product will expire."]
-    pub expirationDate: Option<Box<FHIRDateTime>>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
 #[fhir_type = "Medication"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "This resource is primarily used for the identification and definition of a medication for the"]
 #[doc = "purposes of prescribing, dispensing, and administering a medication as well as for making statements"]
 #[doc = "about medication use."]
@@ -29242,88 +23371,13 @@ pub struct MedicationAdministrationPerformer {
     Clone,
     Reflect,
     Debug,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_serialize_type = "typechoice"]
-#[type_choice_field_name = "rate"]
-pub enum MedicationAdministrationDosageRateTypeChoice {
-    Ratio(Box<Ratio>),
-    Quantity(Box<Quantity>),
-}
-impl Default for MedicationAdministrationDosageRateTypeChoice {
-    fn default() -> Self {
-        MedicationAdministrationDosageRateTypeChoice::Ratio(Box::default())
-    }
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "Describes the medication dosage information details e.g. dose, rate, site, route, etc."]
-pub struct MedicationAdministrationDosage {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[primitive]
-    #[doc = "Free text dosage can be used for cases where the dosage administered is too complex to code. When"]
-    #[doc = "coded dosage is present, the free text dosage may still be present for display to humans. The dosage"]
-    #[doc = "instructions should reflect the dosage of the medication that was administered."]
-    pub text: Option<Box<FHIRString>>,
-    #[doc = "A coded specification of the anatomic site where the medication first entered the body. For example,"]
-    #[doc = "\"left arm\"."]
-    pub site: Option<Box<CodeableConcept>>,
-    #[doc = "A code specifying the route or physiological path of administration of a therapeutic agent into or"]
-    #[doc = "onto the patient. For example, topical, intravenous, etc."]
-    pub route: Option<Box<CodeableConcept>>,
-    #[doc = "A coded value indicating the method by which the medication is intended to be or was introduced into"]
-    #[doc = "or on the body. This attribute will most often NOT be populated. It is most commonly used for"]
-    #[doc = "injections. For example, Slow Push, Deep IV."]
-    pub method: Option<Box<CodeableConcept>>,
-    #[doc = "The amount of the medication given at one administration event. Use this value when the"]
-    #[doc = "administration is essentially an instantaneous event such as a swallowing a tablet or giving an"]
-    #[doc = "injection."]
-    pub dose: Option<Box<Quantity>>,
-    # [type_choice_variants (complex = ["rateRatio" , "rateQuantity"] , primitive = [])]
-    #[doc = "Identifies the speed with which the medication was or will be introduced into the patient."]
-    #[doc = "Typically, the rate for an infusion e.g. 100 ml per 1 hour or 100 ml/hr. May also be expressed as a"]
-    #[doc = "rate per unit of time, e.g. 500 ml per 2 hours. Other examples: 200 mcg/min or 200 mcg/1 minute; 1"]
-    #[doc = "liter/8 hours."]
-    pub rate: Option<MedicationAdministrationDosageRateTypeChoice>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
     Default,
     haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
     haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
 )]
 #[fhir_type = "MedicationAdministration"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "Describes the event of a patient consuming or otherwise being administered a medication. This may be"]
 #[doc = "as simple as swallowing a tablet or it may be a long running infusion. Related resources tie this"]
 #[doc = "event to the authorizing prescription, and the specific encounter between patient and health care"]
@@ -29656,7 +23710,7 @@ pub struct MedicationDispenseSubstitution {
 )]
 #[fhir_type = "MedicationDispense"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "Indicates that a medication product is to be or has been dispensed for a named person/patient. This"]
 #[doc = "includes a description of the medication product (supply) provided and the instructions for"]
 #[doc = "administering the medication. The medication dispense is the result of a pharmacy system responding"]
@@ -29897,45 +23951,6 @@ impl MedicationDispense {
 )]
 #[fhir_type = "BackboneElement"]
 #[fhir_serialize_type = "complex"]
-#[doc = "Associated or related knowledge about a medication."]
-pub struct MedicationKnowledgeRelatedMedicationKnowledge {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[rename_field = "type"]
-    #[doc = "The category of the associated medication knowledge reference."]
-    pub type_: Box<CodeableConcept>,
-    #[cardinality(min = 1u64)]
-    # [reference (targets = ["MedicationKnowledge"])]
-    #[doc = "Associated documentation about the associated medication knowledge."]
-    pub reference: Vec<Reference>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
 #[doc = "Associated documentation about the medication."]
 pub struct MedicationKnowledgeMonograph {
     #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
@@ -30065,44 +24080,6 @@ pub struct MedicationKnowledgeCost {
     pub source: Option<Box<FHIRString>>,
     #[doc = "The price of the medication."]
     pub cost: Box<Money>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "The program under which the medication is reviewed."]
-pub struct MedicationKnowledgeMonitoringProgram {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[rename_field = "type"]
-    #[doc = "Type of program under which the medication is monitored."]
-    pub type_: Option<Box<CodeableConcept>>,
-    #[primitive]
-    #[doc = "Name of the reviewing program."]
-    pub name: Option<Box<FHIRString>>,
 }
 #[derive(
     Clone,
@@ -30413,44 +24390,6 @@ pub struct MedicationKnowledgeDrugCharacteristic {
 )]
 #[fhir_type = "BackboneElement"]
 #[fhir_serialize_type = "complex"]
-#[doc = "Specifies if changes are allowed when dispensing a medication from a regulatory perspective."]
-pub struct MedicationKnowledgeRegulatorySubstitution {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[rename_field = "type"]
-    #[doc = "Specifies the type of substitution allowed."]
-    pub type_: Box<CodeableConcept>,
-    #[primitive]
-    #[doc = "Specifies if regulation allows for changes in the medication when dispensing."]
-    pub allowed: Box<FHIRBoolean>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
 #[doc = "Specifies the schedule of a medication in jurisdiction."]
 pub struct MedicationKnowledgeRegulatorySchedule {
     #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
@@ -30474,42 +24413,6 @@ pub struct MedicationKnowledgeRegulatorySchedule {
     pub modifierExtension: Option<Vec<Extension>>,
     #[doc = "Specifies the specific drug schedule."]
     pub schedule: Box<CodeableConcept>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "The maximum number of units of the medication that can be dispensed in a period."]
-pub struct MedicationKnowledgeRegulatoryMaxDispense {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[doc = "The maximum number of units of the medication that can be dispensed."]
-    pub quantity: Box<Quantity>,
-    #[doc = "The period that applies to the maximum number of units."]
-    pub period: Option<Box<Duration>>,
 }
 #[derive(
     Clone,
@@ -30602,7 +24505,7 @@ pub struct MedicationKnowledgeKinetics {
 )]
 #[fhir_type = "MedicationKnowledge"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "Information about a medication that is used to support knowledge."]
 pub struct MedicationKnowledge {
     #[doc = "The logical id of the resource, as used in the URL for the resource. Once assigned, this value never"]
@@ -30861,42 +24764,6 @@ impl Default for MedicationRequestMedicationTypeChoice {
 )]
 #[fhir_type = "BackboneElement"]
 #[fhir_serialize_type = "complex"]
-#[doc = "Indicates the quantity or duration for the first dispense of the medication."]
-pub struct MedicationRequestDispenseRequestInitialFill {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[doc = "The amount or quantity to provide as part of the first dispense."]
-    pub quantity: Option<Box<Quantity>>,
-    #[doc = "The length of time that the first dispense is expected to last."]
-    pub duration: Option<Box<Duration>>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
 #[doc = "Indicates the specific details for the dispense or medication supply part of a medication request"]
 #[doc = "(also known as a Medication Prescription or Medication Order). Note that this information is not"]
 #[doc = "always sent with the order. There may be in some settings (e.g. hospitals) institutional or system"]
@@ -30948,71 +24815,13 @@ pub struct MedicationRequestDispenseRequest {
     Clone,
     Reflect,
     Debug,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_serialize_type = "typechoice"]
-#[type_choice_field_name = "allowed"]
-pub enum MedicationRequestSubstitutionAllowedTypeChoice {
-    #[primitive]
-    Boolean(Box<FHIRBoolean>),
-    CodeableConcept(Box<CodeableConcept>),
-}
-impl Default for MedicationRequestSubstitutionAllowedTypeChoice {
-    fn default() -> Self {
-        MedicationRequestSubstitutionAllowedTypeChoice::Boolean(Box::default())
-    }
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "Indicates whether or not substitution can or should be part of the dispense. In some cases,"]
-#[doc = "substitution must happen, in other cases substitution must not happen. This block explains the"]
-#[doc = "prescriber's intent. If nothing is specified substitution may be done."]
-pub struct MedicationRequestSubstitution {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    # [type_choice_variants (complex = ["allowedCodeableConcept"] , primitive = ["allowedBoolean"])]
-    #[doc = "True if the prescriber allows a different drug to be dispensed from what was prescribed."]
-    pub allowed: MedicationRequestSubstitutionAllowedTypeChoice,
-    #[doc = "Indicates the reason for the substitution, or why substitution must or must not be performed."]
-    pub reason: Option<Box<CodeableConcept>>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
     Default,
     haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
     haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
 )]
 #[fhir_type = "MedicationRequest"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "An order or request for both supply of the medication and the instructions for administration of the"]
 #[doc = "medication to a patient. The resource is called \"`MedicationRequest`\" rather than"]
 #[doc = "\"`MedicationPrescription`\" or \"`MedicationOrder`\" to generalize the use across inpatient and"]
@@ -31352,7 +25161,7 @@ impl Default for MedicationStatementEffectiveTypeChoice {
 )]
 #[fhir_type = "MedicationStatement"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "A record of a medication that is being consumed by a patient. A `MedicationStatement` may indicate"]
 #[doc = "that the patient may be taking the medication now or has taken the medication in the past or will be"]
 #[doc = "taking the medication in the future. The source of this information can be the patient, significant"]
@@ -31793,7 +25602,7 @@ pub struct MedicinalProductSpecialDesignation {
 )]
 #[fhir_type = "MedicinalProduct"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "Detailed definition of a medicinal product, typically for uses other than direct patient care (e.g."]
 #[doc = "regulatory use)."]
 pub struct MedicinalProduct {
@@ -32111,7 +25920,7 @@ pub struct MedicinalProductAuthorizationProcedure {
 )]
 #[fhir_type = "MedicinalProductAuthorization"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "The regulatory authorization of a medicinal product."]
 pub struct MedicinalProductAuthorization {
     #[doc = "The logical id of the resource, as used in the URL for the resource. Once assigned, this value never"]
@@ -32355,7 +26164,7 @@ pub struct MedicinalProductContraindicationOtherTherapy {
 )]
 #[fhir_type = "MedicinalProductContraindication"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "The clinical particulars - indications, contraindications etc. of a medicinal product, including for"]
 #[doc = "regulatory purposes."]
 pub struct MedicinalProductContraindication {
@@ -32547,7 +26356,7 @@ pub struct MedicinalProductIndicationOtherTherapy {
 )]
 #[fhir_type = "MedicinalProductIndication"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "Indication for the Medicinal Product."]
 pub struct MedicinalProductIndication {
     #[doc = "The logical id of the resource, as used in the URL for the resource. Once assigned, this value never"]
@@ -32864,7 +26673,7 @@ pub struct MedicinalProductIngredientSubstance {
 )]
 #[fhir_type = "MedicinalProductIngredient"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "An ingredient of a manufactured item or pharmaceutical product."]
 pub struct MedicinalProductIngredient {
     #[doc = "The logical id of the resource, as used in the URL for the resource. Once assigned, this value never"]
@@ -33046,7 +26855,7 @@ pub struct MedicinalProductInteractionInteractant {
 )]
 #[fhir_type = "MedicinalProductInteraction"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "The interactions of the medicinal product with other medicinal products, or other forms of"]
 #[doc = "interactions."]
 pub struct MedicinalProductInteraction {
@@ -33173,7 +26982,7 @@ impl MedicinalProductInteraction {
 )]
 #[fhir_type = "MedicinalProductManufactured"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "The manufactured item as contained in the packaged medicinal product."]
 pub struct MedicinalProductManufactured {
     #[doc = "The logical id of the resource, as used in the URL for the resource. Once assigned, this value never"]
@@ -33404,7 +27213,7 @@ pub struct MedicinalProductPackagedPackageItem {
 )]
 #[fhir_type = "MedicinalProductPackaged"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "A medicinal product in a container or package."]
 pub struct MedicinalProductPackaged {
     #[doc = "The logical id of the resource, as used in the URL for the resource. Once assigned, this value never"]
@@ -33715,7 +27524,7 @@ pub struct MedicinalProductPharmaceuticalRouteOfAdministration {
 )]
 #[fhir_type = "MedicinalProductPharmaceutical"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "A pharmaceutical product described in terms of its composition and dose form."]
 pub struct MedicinalProductPharmaceutical {
     #[doc = "The logical id of the resource, as used in the URL for the resource. Once assigned, this value never"]
@@ -33845,7 +27654,7 @@ impl MedicinalProductPharmaceutical {
 )]
 #[fhir_type = "MedicinalProductUndesirableEffect"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "Describe the undesirable effects of the medicinal product."]
 pub struct MedicinalProductUndesirableEffect {
     #[doc = "The logical id of the resource, as used in the URL for the resource. Once assigned, this value never"]
@@ -33960,25 +27769,6 @@ impl MedicinalProductUndesirableEffect {
     Clone,
     Reflect,
     Debug,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_serialize_type = "typechoice"]
-#[type_choice_field_name = "event"]
-pub enum MessageDefinitionEventTypeChoice {
-    Coding(Box<Coding>),
-    #[primitive]
-    Uri(Box<FHIRUri>),
-}
-impl Default for MessageDefinitionEventTypeChoice {
-    fn default() -> Self {
-        MessageDefinitionEventTypeChoice::Coding(Box::default())
-    }
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
     Default,
     haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
     haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
@@ -34030,48 +27820,9 @@ pub struct MessageDefinitionFocus {
     haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
     haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
 )]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "Indicates what types of messages may be sent as an application-level response to this message."]
-pub struct MessageDefinitionAllowedResponse {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[primitive]
-    #[doc = "A reference to the message definition that must be adhered to by this supported response."]
-    pub message: Box<FHIRCanonical>,
-    #[primitive]
-    #[doc = "Provides a description of the circumstances in which this response should be used (as opposed to one"]
-    #[doc = "of the alternative responses)."]
-    pub situation: Option<Box<FHIRMarkdown>>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
 #[fhir_type = "MessageDefinition"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "Defines the characteristics of a message that can be shared between systems, including the type of"]
 #[doc = "event that initiates the message, the content to be transmitted and what response(s), if any, are"]
 #[doc = "permitted."]
@@ -34465,7 +28216,7 @@ pub struct MessageHeaderResponse {
 )]
 #[fhir_type = "MessageHeader"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "The header for a message exchange that is either requesting or responding to an action. The"]
 #[doc = "reference(s) that are the subject of the action as well as other information related to the action"]
 #[doc = "are typically transmitted in a bundle in which the `MessageHeader` resource instance is the first"]
@@ -35081,7 +28832,7 @@ pub struct MolecularSequenceStructureVariant {
 )]
 #[fhir_type = "MolecularSequence"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "Raw data describing a biological sequence."]
 pub struct MolecularSequence {
     #[doc = "The logical id of the resource, as used in the URL for the resource. Once assigned, this value never"]
@@ -35313,7 +29064,7 @@ pub struct NamingSystemUniqueId {
 )]
 #[fhir_type = "NamingSystem"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "A curated namespace that issues unique symbols within that namespace for the identification of"]
 #[doc = "concepts, people, devices, etc. Represents a \"System\" used within the Identifier and Coding data"]
 #[doc = "types."]
@@ -35482,82 +29233,6 @@ impl NamingSystem {
 )]
 #[fhir_type = "BackboneElement"]
 #[fhir_serialize_type = "complex"]
-#[doc = "Class that defines the quantity and type of nutrient modifications (for example carbohydrate, fiber"]
-#[doc = "or sodium) required for the oral diet."]
-pub struct NutritionOrderOralDietNutrient {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[doc = "The nutrient that is being modified such as carbohydrate or sodium."]
-    pub modifier: Option<Box<CodeableConcept>>,
-    #[doc = "The quantity of the specified nutrient to include in diet."]
-    pub amount: Option<Box<Quantity>>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "Class that describes any texture modifications required for the patient to safely consume various"]
-#[doc = "types of solid foods."]
-pub struct NutritionOrderOralDietTexture {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[doc = "Any texture modifications (for solid foods) that should be made, e.g. easy to chew, chopped, ground,"]
-    #[doc = "and pureed."]
-    pub modifier: Option<Box<CodeableConcept>>,
-    #[doc = "The food type(s) (e.g. meats, all foods) that the texture modification applies to. This could be all"]
-    #[doc = "foods types."]
-    pub foodType: Option<Box<CodeableConcept>>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
 #[doc = "Diet given orally in contrast to enteral (tube) feeding."]
 pub struct NutritionOrderOralDiet {
     #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
@@ -35644,24 +29319,6 @@ pub struct NutritionOrderSupplement {
     #[primitive]
     #[doc = "Free text or additional instructions or information pertaining to the oral supplement."]
     pub instruction: Option<Box<FHIRString>>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_serialize_type = "typechoice"]
-#[type_choice_field_name = "rate"]
-pub enum NutritionOrderEnteralFormulaAdministrationRateTypeChoice {
-    Quantity(Box<Quantity>),
-    Ratio(Box<Ratio>),
-}
-impl Default for NutritionOrderEnteralFormulaAdministrationRateTypeChoice {
-    fn default() -> Self {
-        NutritionOrderEnteralFormulaAdministrationRateTypeChoice::Quantity(Box::default())
-    }
 }
 #[derive(
     Clone,
@@ -35778,7 +29435,7 @@ pub struct NutritionOrderEnteralFormula {
 )]
 #[fhir_type = "NutritionOrder"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "A request to supply a diet, formula feeding (enteral) or oral nutritional supplement to a"]
 #[doc = "patient/resident."]
 pub struct NutritionOrder {
@@ -35982,28 +29639,6 @@ impl NutritionOrder {
     haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
 )]
 #[fhir_serialize_type = "typechoice"]
-#[type_choice_field_name = "effective"]
-pub enum ObservationEffectiveTypeChoice {
-    #[primitive]
-    DateTime(Box<FHIRDateTime>),
-    Period(Box<Period>),
-    Timing(Box<Timing>),
-    #[primitive]
-    Instant(Box<FHIRInstant>),
-}
-impl Default for ObservationEffectiveTypeChoice {
-    fn default() -> Self {
-        ObservationEffectiveTypeChoice::DateTime(Box::default())
-    }
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_serialize_type = "typechoice"]
 #[type_choice_field_name = "value"]
 pub enum ObservationValueTypeChoice {
     Quantity(Box<Quantity>),
@@ -36177,7 +29812,7 @@ pub struct ObservationComponent {
 )]
 #[fhir_type = "Observation"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "Measurements and simple assertions made about a patient, device or other subject."]
 pub struct Observation {
     #[doc = "The logical id of the resource, as used in the URL for the resource. Once assigned, this value never"]
@@ -36511,7 +30146,7 @@ pub struct ObservationDefinitionQualifiedInterval {
 )]
 #[fhir_type = "ObservationDefinition"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "Set of definitional characteristics for a kind of observation or measurement produced or consumed by"]
 #[doc = "an orderable health care service."]
 pub struct ObservationDefinition {
@@ -36687,86 +30322,6 @@ impl ObservationDefinition {
 )]
 #[fhir_type = "BackboneElement"]
 #[fhir_serialize_type = "complex"]
-#[doc = "Binds to a value set if this parameter is coded (code, Coding, `CodeableConcept`)."]
-pub struct OperationDefinitionParameterBinding {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[primitive]
-    #[doc = "Indicates the degree of conformance expectations associated with this binding - that is, the degree"]
-    #[doc = "to which the provided value set must be adhered to in the instances."]
-    pub strength: terminology::BoundCode<terminology::BindingStrength>,
-    #[primitive]
-    #[doc = "Points to the value set or external definition (e.g. implicit value set) that identifies the set of"]
-    #[doc = "codes to be used."]
-    pub valueSet: Box<FHIRCanonical>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "Identifies other resource parameters within the operation invocation that are expected to resolve to"]
-#[doc = "this resource."]
-pub struct OperationDefinitionParameterReferencedFrom {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[primitive]
-    #[doc = "The name of the parameter or dot-separated path of parameter names pointing to the resource"]
-    #[doc = "parameter that is expected to contain a reference to this resource."]
-    pub source: Box<FHIRString>,
-    #[primitive]
-    #[doc = "The id of the element in the referencing resource that is expected to resolve to this resource."]
-    pub sourceId: Option<Box<FHIRString>>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
 #[doc = "The parameters for the operation/query."]
 pub struct OperationDefinitionParameter {
     #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
@@ -36837,48 +30392,9 @@ pub struct OperationDefinitionParameter {
     haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
     haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
 )]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "Defines an appropriate combination of parameters to use when invoking this operation, to help code"]
-#[doc = "generators when generating overloaded parameter sets for this operation."]
-pub struct OperationDefinitionOverload {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[primitive]
-    #[doc = "Name of parameter to include in overload."]
-    pub parameterName: Option<Vec<FHIRString>>,
-    #[primitive]
-    #[doc = "Comments to go on overload."]
-    pub comment: Option<Box<FHIRString>>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
 #[fhir_type = "OperationDefinition"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "A formal computable definition of an operation (on the `RESTful` interface) or a named query (using"]
 #[doc = "the search interaction)."]
 pub struct OperationDefinition {
@@ -37128,68 +30644,9 @@ impl OperationDefinition {
     haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
     haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
 )]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "An error, warning, or information message that results from a system action."]
-pub struct OperationOutcomeIssue {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[primitive]
-    #[doc = "Indicates whether the issue indicates a variation from successful processing."]
-    pub severity: terminology::BoundCode<terminology::IssueSeverity>,
-    #[primitive]
-    #[doc = "Describes the type of the issue. The system that creates an `OperationOutcome` SHALL choose the most"]
-    #[doc = "applicable code from the `IssueType` value set, and may additional provide its own code for the"]
-    #[doc = "error in the details element."]
-    pub code: terminology::BoundCode<terminology::IssueType>,
-    #[doc = "Additional details about the error. This may be a text description of the error or a system code"]
-    #[doc = "that identifies the error."]
-    pub details: Option<Box<CodeableConcept>>,
-    #[primitive]
-    #[doc = "Additional diagnostic information about the issue."]
-    pub diagnostics: Option<Box<FHIRString>>,
-    #[primitive]
-    #[doc = "This element is deprecated because it is XML specific. It is replaced by issue.expression, which is"]
-    #[doc = "format independent, and simpler to parse."]
-    #[doc = ""]
-    #[doc = "For resource issues, this will be a simple `XPath` limited to element names, repetition indicators"]
-    #[doc = "and the default child accessor that identifies one of the elements in the resource that caused this"]
-    #[doc = "issue to be raised. For HTTP errors, will be \"http.\" + the parameter name."]
-    pub location: Option<Vec<FHIRString>>,
-    #[primitive]
-    #[doc = "A simple subset of [`FHIRPath`](fhirpath.html#simple) limited to element names, repetition"]
-    #[doc = "indicators and the default child accessor that identifies one of the elements in the resource that"]
-    #[doc = "caused this issue to be raised."]
-    pub expression: Option<Vec<FHIRString>>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
 #[fhir_type = "OperationOutcome"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "A collection of error, warning, or information messages that result from a system action."]
 pub struct OperationOutcome {
     #[doc = "The logical id of the resource, as used in the URL for the resource. Once assigned, this value never"]
@@ -37328,7 +30785,7 @@ pub struct OrganizationContact {
 )]
 #[fhir_type = "Organization"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "A formally or informally recognized grouping of people or organizations formed for the purpose of"]
 #[doc = "achieving some form of collective action. Includes companies, institutions, corporations,"]
 #[doc = "departments, community groups, healthcare practice groups, payer/insurer, etc."]
@@ -37472,7 +30929,7 @@ impl Organization {
 )]
 #[fhir_type = "OrganizationAffiliation"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "Defines an affiliation/assotiation/relationship between 2 distinct oganizations, that is not a"]
 #[doc = "part-of relationship/sub-division relationship."]
 pub struct OrganizationAffiliation {
@@ -37758,7 +31215,7 @@ pub struct ParametersParameter {
 )]
 #[fhir_type = "Parameters"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "This resource is a non-persisted resource used to pass information into and back from an"]
 #[doc = "[`operation`](operations.html). It has no other use, and there is no `RESTful` endpoint associated"]
 #[doc = "with it."]
@@ -37810,182 +31267,13 @@ impl Parameters {
     Clone,
     Reflect,
     Debug,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_serialize_type = "typechoice"]
-#[type_choice_field_name = "deceased"]
-pub enum PatientDeceasedTypeChoice {
-    #[primitive]
-    Boolean(Box<FHIRBoolean>),
-    #[primitive]
-    DateTime(Box<FHIRDateTime>),
-}
-impl Default for PatientDeceasedTypeChoice {
-    fn default() -> Self {
-        PatientDeceasedTypeChoice::Boolean(Box::default())
-    }
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_serialize_type = "typechoice"]
-#[type_choice_field_name = "multipleBirth"]
-pub enum PatientMultipleBirthTypeChoice {
-    #[primitive]
-    Boolean(Box<FHIRBoolean>),
-    #[primitive]
-    Integer(Box<FHIRInteger>),
-}
-impl Default for PatientMultipleBirthTypeChoice {
-    fn default() -> Self {
-        PatientMultipleBirthTypeChoice::Boolean(Box::default())
-    }
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "A contact party (e.g. guardian, partner, friend) for the patient."]
-pub struct PatientContact {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[doc = "The nature of the relationship between the patient and the contact person."]
-    pub relationship: Option<Vec<CodeableConcept>>,
-    #[doc = "A name associated with the contact person."]
-    pub name: Option<Box<HumanName>>,
-    #[doc = "A contact detail for the person, e.g. a telephone number or an email address."]
-    pub telecom: Option<Vec<ContactPoint>>,
-    #[doc = "Address for the contact person."]
-    pub address: Option<Box<Address>>,
-    #[primitive]
-    #[doc = "Administrative Gender - the gender that the contact person is considered to have for administration"]
-    #[doc = "and record keeping purposes."]
-    pub gender: Option<terminology::BoundCode<terminology::AdministrativeGender>>,
-    # [reference (targets = ["Organization"])]
-    #[doc = "Organization on behalf of which the contact is acting or for which the contact is working."]
-    pub organization: Option<Box<Reference>>,
-    #[doc = "The period during which this contact person or organization is valid to be contacted relating to"]
-    #[doc = "this patient."]
-    pub period: Option<Box<Period>>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "A language which may be used to communicate with the patient about his or her health."]
-pub struct PatientCommunication {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[doc = "The ISO-639-1 alpha 2 code in lower case for the language, optionally followed by a hyphen and the"]
-    #[doc = "ISO-3166-1 alpha 2 code for the region in upper case; e.g. \"en\" for English, or \"en-US\" for American"]
-    #[doc = "English versus \"en-EN\" for England English."]
-    pub language: Box<CodeableConcept>,
-    #[primitive]
-    #[doc = "Indicates whether or not the patient prefers this language (over other languages he masters up a"]
-    #[doc = "certain level)."]
-    pub preferred: Option<Box<FHIRBoolean>>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "Link to another patient resource that concerns the same actual patient."]
-pub struct PatientLink {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    # [reference (targets = ["Patient" , "RelatedPerson"])]
-    #[doc = "The other patient resource that the link refers to."]
-    pub other: Box<Reference>,
-    #[rename_field = "type"]
-    #[primitive]
-    #[doc = "The type of link between this patient resource and another patient resource."]
-    pub type_: terminology::BoundCode<terminology::LinkType>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
     Default,
     haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
     haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
 )]
 #[fhir_type = "Patient"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "Demographics and other administrative information about an individual or animal receiving care or"]
 #[doc = "other health-related services."]
 pub struct Patient {
@@ -38172,7 +31460,7 @@ impl Patient {
 )]
 #[fhir_type = "PaymentNotice"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "This resource provides the status of the payment for goods and services rendered, and the request"]
 #[doc = "and response resource references."]
 pub struct PaymentNotice {
@@ -38386,48 +31674,9 @@ pub struct PaymentReconciliationDetail {
     haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
     haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
 )]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "A note that describes or explains the processing in a human readable form."]
-pub struct PaymentReconciliationProcessNote {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[rename_field = "type"]
-    #[primitive]
-    #[doc = "The business purpose of the note text."]
-    pub type_: Option<terminology::BoundCode<terminology::NoteType>>,
-    #[primitive]
-    #[doc = "The explanation or description associated with the processing."]
-    pub text: Option<Box<FHIRString>>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
 #[fhir_type = "PaymentReconciliation"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "This resource provides the details including amount of a payment and allocates the payment items"]
 #[doc = "being paid."]
 pub struct PaymentReconciliation {
@@ -38593,47 +31842,9 @@ impl PaymentReconciliation {
     haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
     haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
 )]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "Link to a resource that concerns the same actual person."]
-pub struct PersonLink {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    # [reference (targets = ["Patient" , "Practitioner" , "RelatedPerson" , "Person"])]
-    #[doc = "The resource to which this actual person is associated."]
-    pub target: Box<Reference>,
-    #[primitive]
-    #[doc = "Level of assurance that this link is associated with the target resource."]
-    pub assurance: Option<terminology::BoundCode<terminology::IdentityAssuranceLevel>>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
 #[fhir_type = "Person"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "Demographics and administrative information about a person independent of a specific health-related"]
 #[doc = "context."]
 pub struct Person {
@@ -38959,24 +32170,6 @@ pub struct PlanDefinitionActionCondition {
     Clone,
     Reflect,
     Debug,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_serialize_type = "typechoice"]
-#[type_choice_field_name = "offset"]
-pub enum PlanDefinitionActionRelatedActionOffsetTypeChoice {
-    Duration(Box<Duration>),
-    Range(Box<Range>),
-}
-impl Default for PlanDefinitionActionRelatedActionOffsetTypeChoice {
-    fn default() -> Self {
-        PlanDefinitionActionRelatedActionOffsetTypeChoice::Duration(Box::default())
-    }
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
     Default,
     haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
     haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
@@ -39074,26 +32267,6 @@ pub struct PlanDefinitionActionParticipant {
     pub type_: terminology::BoundCode<terminology::ActionParticipantType>,
     #[doc = "The role the participant should play in performing the described action."]
     pub role: Option<Box<CodeableConcept>>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_serialize_type = "typechoice"]
-#[type_choice_field_name = "definition"]
-pub enum PlanDefinitionActionDefinitionTypeChoice {
-    #[primitive]
-    Canonical(Box<FHIRCanonical>),
-    #[primitive]
-    Uri(Box<FHIRUri>),
-}
-impl Default for PlanDefinitionActionDefinitionTypeChoice {
-    fn default() -> Self {
-        PlanDefinitionActionDefinitionTypeChoice::Canonical(Box::default())
-    }
 }
 #[derive(
     Clone,
@@ -39265,7 +32438,7 @@ pub struct PlanDefinitionAction {
 )]
 #[fhir_type = "PlanDefinition"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "This resource allows for the definition of various types of plans as a sharable, consumable, and"]
 #[doc = "executable artifact. The resource is general enough to support the description of a broad range of"]
 #[doc = "clinical artifacts such as clinical decision support rules, order sets and protocols."]
@@ -39542,53 +32715,9 @@ impl PlanDefinition {
     haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
     haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
 )]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "The official certifications, training, and licenses that authorize or otherwise pertain to the"]
-#[doc = "provision of care by the practitioner. For example, a medical license issued by a medical board"]
-#[doc = "authorizing the practitioner to practice medicine within a certian locality."]
-pub struct PractitionerQualification {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[rename_field = "identifier"]
-    #[doc = "An identifier that applies to this person's qualification in this role."]
-    pub identifier_: Option<Vec<Identifier>>,
-    #[doc = "Coded representation of the qualification."]
-    pub code: Box<CodeableConcept>,
-    #[doc = "Period during which the qualification is valid."]
-    pub period: Option<Box<Period>>,
-    # [reference (targets = ["Organization"])]
-    #[doc = "Organization that regulates and issues the qualification."]
-    pub issuer: Option<Box<Reference>>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
 #[fhir_type = "Practitioner"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "A person who is directly or indirectly involved in the provisioning of healthcare."]
 pub struct Practitioner {
     #[doc = "The logical id of the resource, as used in the URL for the resource. Once assigned, this value never"]
@@ -39817,7 +32946,7 @@ pub struct PractitionerRoleNotAvailable {
 )]
 #[fhir_type = "PractitionerRole"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "A specific set of `Roles/Locations/specialties/services` that a practitioner may perform at an"]
 #[doc = "organization for a period of time."]
 pub struct PractitionerRole {
@@ -40056,47 +33185,9 @@ pub struct ProcedurePerformer {
     haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
     haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
 )]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "A device that is implanted, removed or otherwise manipulated (calibration, battery replacement,"]
-#[doc = "fitting a prosthesis, attaching a wound-vac, etc.) as a focal portion of the Procedure."]
-pub struct ProcedureFocalDevice {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[doc = "The kind of change that happened to the device during the procedure."]
-    pub action: Option<Box<CodeableConcept>>,
-    # [reference (targets = ["Device"])]
-    #[doc = "The device that was manipulated (changed) during the procedure."]
-    pub manipulated: Box<Reference>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
 #[fhir_type = "Procedure"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "An action that is or was performed on or for a patient. This can be a physical intervention like an"]
 #[doc = "operation, or less invasive like long term services, counseling, or hypnotherapy."]
 pub struct Procedure {
@@ -40344,25 +33435,6 @@ impl Procedure {
     Clone,
     Reflect,
     Debug,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_serialize_type = "typechoice"]
-#[type_choice_field_name = "occurred"]
-pub enum ProvenanceOccurredTypeChoice {
-    Period(Box<Period>),
-    #[primitive]
-    DateTime(Box<FHIRDateTime>),
-}
-impl Default for ProvenanceOccurredTypeChoice {
-    fn default() -> Self {
-        ProvenanceOccurredTypeChoice::Period(Box::default())
-    }
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
     Default,
     haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
     haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
@@ -40456,7 +33528,7 @@ pub struct ProvenanceEntity {
 )]
 #[fhir_type = "Provenance"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "Provenance of a resource is a record that describes entities and processes involved in producing and"]
 #[doc = "delivering or otherwise influencing that resource. Provenance provides a critical foundation for"]
 #[doc = "assessing authenticity, enabling trust, and allowing reproducibility. Provenance assertions are a"]
@@ -40599,148 +33671,6 @@ impl Provenance {
             signature: self.signature.filter(|_| fields.contains(&"signature")),
         })
     }
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_serialize_type = "typechoice"]
-#[type_choice_field_name = "answer"]
-pub enum QuestionnaireItemEnableWhenAnswerTypeChoice {
-    #[primitive]
-    Boolean(Box<FHIRBoolean>),
-    #[primitive]
-    Decimal(Box<FHIRDecimal>),
-    #[primitive]
-    Integer(Box<FHIRInteger>),
-    #[primitive]
-    Date(Box<FHIRDate>),
-    #[primitive]
-    DateTime(Box<FHIRDateTime>),
-    #[primitive]
-    Time(Box<FHIRTime>),
-    #[primitive]
-    String(Box<FHIRString>),
-    Coding(Box<Coding>),
-    Quantity(Box<Quantity>),
-    # [reference (targets = ["Resource"])]
-    Reference(Box<Reference>),
-}
-impl Default for QuestionnaireItemEnableWhenAnswerTypeChoice {
-    fn default() -> Self {
-        QuestionnaireItemEnableWhenAnswerTypeChoice::Boolean(Box::default())
-    }
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "A constraint indicating that this item should only be enabled (displayed/allow answers to be"]
-#[doc = "captured) when the specified condition is true."]
-pub struct QuestionnaireItemEnableWhen {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[primitive]
-    #[doc = "The linkId for the question whose answer (or lack of answer) governs whether this item is enabled."]
-    pub question: Box<FHIRString>,
-    #[primitive]
-    #[doc = "Specifies the criteria by which the question is enabled."]
-    pub operator: terminology::BoundCode<terminology::QuestionnaireEnableOperator>,
-    # [type_choice_variants (complex = ["answerCoding" , "answerQuantity" , "answerReference"] , primitive = ["answerBoolean" , "answerDecimal" , "answerInteger" , "answerDate" , "answerDateTime" , "answerTime" , "answerString"])]
-    #[doc = "A value that the referenced question is tested using the specified operator in order for the item to"]
-    #[doc = "be enabled."]
-    pub answer: QuestionnaireItemEnableWhenAnswerTypeChoice,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_serialize_type = "typechoice"]
-#[type_choice_field_name = "value"]
-pub enum QuestionnaireItemAnswerOptionValueTypeChoice {
-    #[primitive]
-    Integer(Box<FHIRInteger>),
-    #[primitive]
-    Date(Box<FHIRDate>),
-    #[primitive]
-    Time(Box<FHIRTime>),
-    #[primitive]
-    String(Box<FHIRString>),
-    Coding(Box<Coding>),
-    # [reference (targets = ["Resource"])]
-    Reference(Box<Reference>),
-}
-impl Default for QuestionnaireItemAnswerOptionValueTypeChoice {
-    fn default() -> Self {
-        QuestionnaireItemAnswerOptionValueTypeChoice::Integer(Box::default())
-    }
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "One of the permitted answers for a \"choice\" or \"open-choice\" question."]
-pub struct QuestionnaireItemAnswerOption {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    # [type_choice_variants (complex = ["valueCoding" , "valueReference"] , primitive = ["valueInteger" , "valueDate" , "valueTime" , "valueString"])]
-    #[doc = "A potential answer that's allowed as the answer to this question."]
-    pub value: QuestionnaireItemAnswerOptionValueTypeChoice,
-    #[primitive]
-    #[doc = "Indicates whether the answer value is selected when the list of possible answers is initially shown."]
-    pub initialSelected: Option<Box<FHIRBoolean>>,
 }
 #[derive(
     Clone,
@@ -40925,7 +33855,7 @@ pub struct QuestionnaireItem {
 )]
 #[fhir_type = "Questionnaire"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "A structured set of questions intended to guide the collection of answers from end-users."]
 #[doc = "Questionnaires provide detailed control over order, presentation, phraseology and grouping to allow"]
 #[doc = "coherent, consistent data collection."]
@@ -41276,7 +34206,7 @@ pub struct QuestionnaireResponseItem {
 )]
 #[fhir_type = "QuestionnaireResponse"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "A structured set of questions and their answers. The questions are ordered and grouped into coherent"]
 #[doc = "subsets, corresponding to the structure of the grouping of the questionnaire being responded to."]
 pub struct QuestionnaireResponse {
@@ -41432,49 +34362,9 @@ impl QuestionnaireResponse {
     haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
     haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
 )]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "A language which may be used to communicate with about the patient's health."]
-pub struct RelatedPersonCommunication {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[doc = "The ISO-639-1 alpha 2 code in lower case for the language, optionally followed by a hyphen and the"]
-    #[doc = "ISO-3166-1 alpha 2 code for the region in upper case; e.g. \"en\" for English, or \"en-US\" for American"]
-    #[doc = "English versus \"en-EN\" for England English."]
-    pub language: Box<CodeableConcept>,
-    #[primitive]
-    #[doc = "Indicates whether or not the patient prefers this language (over other languages he masters up a"]
-    #[doc = "certain level)."]
-    pub preferred: Option<Box<FHIRBoolean>>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
 #[fhir_type = "RelatedPerson"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "Information about a person that is involved in the care for a patient, but who is not the target of"]
 #[doc = "healthcare, nor has a formal responsibility in the care process."]
 pub struct RelatedPerson {
@@ -41835,7 +34725,7 @@ pub struct RequestGroupAction {
 )]
 #[fhir_type = "RequestGroup"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "A group of related requests that can be used to capture intended activities that have"]
 #[doc = "inter-dependencies such as \"give this medication after that one\"."]
 pub struct RequestGroup {
@@ -42047,7 +34937,7 @@ impl Default for ResearchDefinitionSubjectTypeChoice {
 )]
 #[fhir_type = "ResearchDefinition"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "The `ResearchDefinition` resource describes the conditional state (population and any exposures"]
 #[doc = "being compared within the population) and outcome (if specified) that the knowledge (evidence,"]
 #[doc = "assertion, recommendation) is about."]
@@ -42498,7 +35388,7 @@ pub struct ResearchElementDefinitionCharacteristic {
 )]
 #[fhir_type = "ResearchElementDefinition"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "The `ResearchElementDefinition` resource describes a \"PICO\" element that knowledge (evidence,"]
 #[doc = "assertion, recommendation) is about."]
 pub struct ResearchElementDefinition {
@@ -42880,7 +35770,7 @@ pub struct ResearchStudyObjective {
 )]
 #[fhir_type = "ResearchStudy"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "A process where a researcher or organization plans and then executes a series of steps intended to"]
 #[doc = "increase the field of healthcare-related knowledge. This includes studies of safety, efficacy,"]
 #[doc = "comparative effectiveness and other information about medications, devices, therapies and other"]
@@ -43103,7 +35993,7 @@ impl ResearchStudy {
 )]
 #[fhir_type = "ResearchSubject"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "A physical entity which is the primary unit of operational and/or administrative interest in a"]
 #[doc = "study."]
 pub struct ResearchSubject {
@@ -43231,120 +36121,13 @@ impl ResearchSubject {
     Clone,
     Reflect,
     Debug,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_serialize_type = "typechoice"]
-#[type_choice_field_name = "occurrence"]
-pub enum RiskAssessmentOccurrenceTypeChoice {
-    #[primitive]
-    DateTime(Box<FHIRDateTime>),
-    Period(Box<Period>),
-}
-impl Default for RiskAssessmentOccurrenceTypeChoice {
-    fn default() -> Self {
-        RiskAssessmentOccurrenceTypeChoice::DateTime(Box::default())
-    }
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_serialize_type = "typechoice"]
-#[type_choice_field_name = "probability"]
-pub enum RiskAssessmentPredictionProbabilityTypeChoice {
-    #[primitive]
-    Decimal(Box<FHIRDecimal>),
-    Range(Box<Range>),
-}
-impl Default for RiskAssessmentPredictionProbabilityTypeChoice {
-    fn default() -> Self {
-        RiskAssessmentPredictionProbabilityTypeChoice::Decimal(Box::default())
-    }
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_serialize_type = "typechoice"]
-#[type_choice_field_name = "when"]
-pub enum RiskAssessmentPredictionWhenTypeChoice {
-    Period(Box<Period>),
-    Range(Box<Range>),
-}
-impl Default for RiskAssessmentPredictionWhenTypeChoice {
-    fn default() -> Self {
-        RiskAssessmentPredictionWhenTypeChoice::Period(Box::default())
-    }
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "Describes the expected outcome for the subject."]
-pub struct RiskAssessmentPrediction {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[doc = "One of the potential outcomes for the patient (e.g. remission, death, a particular condition)."]
-    pub outcome: Option<Box<CodeableConcept>>,
-    # [type_choice_variants (complex = ["probabilityRange"] , primitive = ["probabilityDecimal"])]
-    #[doc = "Indicates how likely the outcome is (in the specified timeframe)."]
-    pub probability: Option<RiskAssessmentPredictionProbabilityTypeChoice>,
-    #[doc = "Indicates how likely the outcome is (in the specified timeframe), expressed as a qualitative value"]
-    #[doc = "(e.g. low, medium, or high)."]
-    pub qualitativeRisk: Option<Box<CodeableConcept>>,
-    #[primitive]
-    #[doc = "Indicates the risk for this particular subject (with their specific characteristics) divided by the"]
-    #[doc = "risk of the population in general. (Numbers greater than 1 = higher risk than the population,"]
-    #[doc = "numbers less than 1 = lower risk.)."]
-    pub relativeRisk: Option<Box<FHIRDecimal>>,
-    # [type_choice_variants (complex = ["whenPeriod" , "whenRange"] , primitive = [])]
-    #[doc = "Indicates the period of time or age range of the subject to which the specified probability applies."]
-    pub when: Option<RiskAssessmentPredictionWhenTypeChoice>,
-    #[primitive]
-    #[doc = "Additional information explaining the basis for the prediction."]
-    pub rationale: Option<Box<FHIRString>>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
     Default,
     haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
     haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
 )]
 #[fhir_type = "RiskAssessment"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "An assessment of the likely outcome(s) for a patient or other subject as well as the likelihood of"]
 #[doc = "each outcome."]
 pub struct RiskAssessment {
@@ -43736,7 +36519,7 @@ pub struct RiskEvidenceSynthesisCertainty {
 )]
 #[fhir_type = "RiskEvidenceSynthesis"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "The `RiskEvidenceSynthesis` resource describes the likelihood of an outcome in a population plus"]
 #[doc = "exposure state where the risk estimate is derived from a combination of research studies."]
 pub struct RiskEvidenceSynthesis {
@@ -44007,7 +36790,7 @@ impl RiskEvidenceSynthesis {
 )]
 #[fhir_type = "Schedule"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "A container for slots of time that may be available for booking appointments."]
 pub struct Schedule {
     #[doc = "The logical id of the resource, as used in the URL for the resource. Once assigned, this value never"]
@@ -44146,48 +36929,9 @@ impl Schedule {
     haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
     haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
 )]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "Used to define the parts of a composite search parameter."]
-pub struct SearchParameterComponent {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[primitive]
-    #[doc = "The definition of the search parameter that describes this part."]
-    pub definition: Box<FHIRCanonical>,
-    #[primitive]
-    #[doc = "A sub-expression that defines how to extract values for this component from the output of the main"]
-    #[doc = "`SearchParameter.expression.`"]
-    pub expression: Box<FHIRString>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
 #[fhir_type = "SearchParameter"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "A search parameter that defines a named search item that can be used to search/filter on a resource."]
 pub struct SearchParameter {
     #[doc = "The logical id of the resource, as used in the URL for the resource. Once assigned, this value never"]
@@ -44431,71 +37175,13 @@ impl SearchParameter {
     Clone,
     Reflect,
     Debug,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_serialize_type = "typechoice"]
-#[type_choice_field_name = "quantity"]
-pub enum ServiceRequestQuantityTypeChoice {
-    Quantity(Box<Quantity>),
-    Ratio(Box<Ratio>),
-    Range(Box<Range>),
-}
-impl Default for ServiceRequestQuantityTypeChoice {
-    fn default() -> Self {
-        ServiceRequestQuantityTypeChoice::Quantity(Box::default())
-    }
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_serialize_type = "typechoice"]
-#[type_choice_field_name = "occurrence"]
-pub enum ServiceRequestOccurrenceTypeChoice {
-    #[primitive]
-    DateTime(Box<FHIRDateTime>),
-    Period(Box<Period>),
-    Timing(Box<Timing>),
-}
-impl Default for ServiceRequestOccurrenceTypeChoice {
-    fn default() -> Self {
-        ServiceRequestOccurrenceTypeChoice::DateTime(Box::default())
-    }
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_serialize_type = "typechoice"]
-#[type_choice_field_name = "asNeeded"]
-pub enum ServiceRequestAsNeededTypeChoice {
-    #[primitive]
-    Boolean(Box<FHIRBoolean>),
-    CodeableConcept(Box<CodeableConcept>),
-}
-impl Default for ServiceRequestAsNeededTypeChoice {
-    fn default() -> Self {
-        ServiceRequestAsNeededTypeChoice::Boolean(Box::default())
-    }
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
     Default,
     haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
     haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
 )]
 #[fhir_type = "ServiceRequest"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "A record of a request for service such as diagnostic investigations, treatments, or operations to be"]
 #[doc = "performed."]
 pub struct ServiceRequest {
@@ -44792,7 +37478,7 @@ impl ServiceRequest {
 )]
 #[fhir_type = "Slot"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "A slot of time on a schedule that may be available for booking appointments."]
 pub struct Slot {
     #[doc = "The logical id of the resource, as used in the URL for the resource. Once assigned, this value never"]
@@ -44938,43 +37624,6 @@ impl Slot {
     Clone,
     Reflect,
     Debug,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_serialize_type = "typechoice"]
-#[type_choice_field_name = "collected"]
-pub enum SpecimenCollectionCollectedTypeChoice {
-    #[primitive]
-    DateTime(Box<FHIRDateTime>),
-    Period(Box<Period>),
-}
-impl Default for SpecimenCollectionCollectedTypeChoice {
-    fn default() -> Self {
-        SpecimenCollectionCollectedTypeChoice::DateTime(Box::default())
-    }
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_serialize_type = "typechoice"]
-#[type_choice_field_name = "fastingStatus"]
-pub enum SpecimenCollectionFastingStatusTypeChoice {
-    CodeableConcept(Box<CodeableConcept>),
-    Duration(Box<Duration>),
-}
-impl Default for SpecimenCollectionFastingStatusTypeChoice {
-    fn default() -> Self {
-        SpecimenCollectionFastingStatusTypeChoice::CodeableConcept(Box::default())
-    }
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
     Default,
     haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
     haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
@@ -45022,25 +37671,6 @@ pub struct SpecimenCollection {
     #[doc = "Abstinence or reduction from some or all food, drink, or both, for a period of time prior to sample"]
     #[doc = "collection."]
     pub fastingStatus: Option<SpecimenCollectionFastingStatusTypeChoice>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_serialize_type = "typechoice"]
-#[type_choice_field_name = "time"]
-pub enum SpecimenProcessingTimeTypeChoice {
-    #[primitive]
-    DateTime(Box<FHIRDateTime>),
-    Period(Box<Period>),
-}
-impl Default for SpecimenProcessingTimeTypeChoice {
-    fn default() -> Self {
-        SpecimenProcessingTimeTypeChoice::DateTime(Box::default())
-    }
 }
 #[derive(
     Clone,
@@ -45167,7 +37797,7 @@ pub struct SpecimenContainer {
 )]
 #[fhir_type = "Specimen"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "A sample to be used for analysis."]
 pub struct Specimen {
     #[doc = "The logical id of the resource, as used in the URL for the resource. Once assigned, this value never"]
@@ -45317,25 +37947,6 @@ impl Specimen {
             condition: self.condition.filter(|_| fields.contains(&"condition")),
             note: self.note.filter(|_| fields.contains(&"note")),
         })
-    }
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_serialize_type = "typechoice"]
-#[type_choice_field_name = "minimumVolume"]
-pub enum SpecimenDefinitionTypeTestedContainerMinimumVolumeTypeChoice {
-    Quantity(Box<Quantity>),
-    #[primitive]
-    String(Box<FHIRString>),
-}
-impl Default for SpecimenDefinitionTypeTestedContainerMinimumVolumeTypeChoice {
-    fn default() -> Self {
-        SpecimenDefinitionTypeTestedContainerMinimumVolumeTypeChoice::Quantity(Box::default())
     }
 }
 #[derive(
@@ -45557,7 +38168,7 @@ pub struct SpecimenDefinitionTypeTested {
 )]
 #[fhir_type = "SpecimenDefinition"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "A kind of specimen with associated set of requirements."]
 pub struct SpecimenDefinition {
     #[doc = "The logical id of the resource, as used in the URL for the resource. Once assigned, this value never"]
@@ -45681,90 +38292,6 @@ impl SpecimenDefinition {
 )]
 #[fhir_type = "BackboneElement"]
 #[fhir_serialize_type = "complex"]
-#[doc = "An external specification that the content is mapped to."]
-pub struct StructureDefinitionMapping {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[primitive]
-    #[doc = "An Internal id that is used to identify this mapping set when specific mappings are made."]
-    pub identity: Box<FHIRId>,
-    #[primitive]
-    #[doc = "An absolute URI that identifies the specification that this mapping is expressed to."]
-    pub uri: Option<Box<FHIRUri>>,
-    #[primitive]
-    #[doc = "A name for the specification that is being mapped to."]
-    pub name: Option<Box<FHIRString>>,
-    #[primitive]
-    #[doc = "Comments about this mapping, including version notes, issues, scope limitations, and other important"]
-    #[doc = "notes for usage."]
-    pub comment: Option<Box<FHIRString>>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "Identifies the types of resource or data type elements to which the extension can be applied."]
-pub struct StructureDefinitionContext {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[rename_field = "type"]
-    #[primitive]
-    #[doc = "Defines how to interpret the expression that defines what the context of the extension is."]
-    pub type_: terminology::BoundCode<terminology::ExtensionContextType>,
-    #[primitive]
-    #[doc = "An expression that defines where an extension can be used in resources."]
-    pub expression: Box<FHIRString>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
 #[doc = "A snapshot view is expressed in a standalone form that can be used and interpreted without"]
 #[doc = "considering the base `StructureDefinition`."]
 pub struct StructureDefinitionSnapshot {
@@ -45837,7 +38364,7 @@ pub struct StructureDefinitionDifferential {
 )]
 #[fhir_type = "StructureDefinition"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "A definition of a FHIR structure. This resource is used to describe the underlying resources, data"]
 #[doc = "types defined in FHIR, and also for describing extensions and constraints on resources and data"]
 #[doc = "types."]
@@ -46094,96 +38621,6 @@ impl StructureDefinition {
                 .filter(|_| fields.contains(&"differential")),
         })
     }
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "A structure definition used by this map. The structure definition may describe instances that are"]
-#[doc = "converted, or the instances that are produced."]
-pub struct StructureMapStructure {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[primitive]
-    #[doc = "The canonical reference to the structure."]
-    pub url: Box<FHIRCanonical>,
-    #[primitive]
-    #[doc = "How the referenced structure is used in this mapping."]
-    pub mode: terminology::BoundCode<terminology::MapModelMode>,
-    #[primitive]
-    #[doc = "The name used for this type in the map."]
-    pub alias: Option<Box<FHIRString>>,
-    #[primitive]
-    #[doc = "Documentation that describes how the structure is used in the mapping."]
-    pub documentation: Option<Box<FHIRString>>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "A name assigned to an instance of data. The instance must be provided when the mapping is invoked."]
-pub struct StructureMapGroupInput {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[primitive]
-    #[doc = "Name for this instance of data."]
-    pub name: Box<FHIRId>,
-    #[rename_field = "type"]
-    #[primitive]
-    #[doc = "Type for this instance of data."]
-    pub type_: Option<Box<FHIRString>>,
-    #[primitive]
-    #[doc = "Mode for this instance of data."]
-    pub mode: terminology::BoundCode<terminology::MapInputMode>,
-    #[primitive]
-    #[doc = "Documentation for this instance of data."]
-    pub documentation: Option<Box<FHIRString>>,
 }
 #[derive(
     Clone,
@@ -46604,7 +39041,7 @@ pub struct StructureMapGroup {
 )]
 #[fhir_type = "StructureMap"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "A Map of relationships between 2 structures that can be used to transform data."]
 pub struct StructureMap {
     #[doc = "The logical id of the resource, as used in the URL for the resource. Once assigned, this value never"]
@@ -46853,7 +39290,7 @@ pub struct SubscriptionChannel {
 )]
 #[fhir_type = "Subscription"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "The subscription resource is used to define a push-based subscription from a server to another"]
 #[doc = "system. Once a subscription is registered with the server, the server checks every resource that is"]
 #[doc = "created or updated, and if the resource matches the given criteria, it sends a message on the"]
@@ -47021,69 +39458,13 @@ pub struct SubstanceInstance {
     Clone,
     Reflect,
     Debug,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_serialize_type = "typechoice"]
-#[type_choice_field_name = "substance"]
-pub enum SubstanceIngredientSubstanceTypeChoice {
-    CodeableConcept(Box<CodeableConcept>),
-    # [reference (targets = ["Substance"])]
-    Reference(Box<Reference>),
-}
-impl Default for SubstanceIngredientSubstanceTypeChoice {
-    fn default() -> Self {
-        SubstanceIngredientSubstanceTypeChoice::CodeableConcept(Box::default())
-    }
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "A substance can be composed of other substances."]
-pub struct SubstanceIngredient {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[doc = "The amount of the ingredient in the substance - a concentration ratio."]
-    pub quantity: Option<Box<Ratio>>,
-    # [type_choice_variants (complex = ["substanceCodeableConcept" , "substanceReference"] , primitive = [])]
-    #[doc = "Another substance that is a component of this substance."]
-    pub substance: SubstanceIngredientSubstanceTypeChoice,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
     Default,
     haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
     haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
 )]
 #[fhir_type = "Substance"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "A homogeneous material with a definite composition."]
 pub struct Substance {
     #[doc = "The logical id of the resource, as used in the URL for the resource. Once assigned, this value never"]
@@ -47210,96 +39591,6 @@ impl Substance {
 )]
 #[fhir_type = "BackboneElement"]
 #[fhir_serialize_type = "complex"]
-#[doc = "The linkages between sugar residues will also be captured."]
-pub struct SubstanceNucleicAcidSubunitLinkage {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[primitive]
-    #[doc = "The entity that links the sugar residues together should also be captured for nearly all naturally"]
-    #[doc = "occurring nucleic acid the linkage is a phosphate group. For many synthetic oligonucleotides"]
-    #[doc = "phosphorothioate linkages are often seen. Linkage connectivity is assumed to be 3’-5’. If the"]
-    #[doc = "linkage is either 3’-3’ or 5’-5’ this should be specified."]
-    pub connectivity: Option<Box<FHIRString>>,
-    #[rename_field = "identifier"]
-    #[doc = "Each linkage will be registered as a fragment and have an ID."]
-    pub identifier_: Option<Box<Identifier>>,
-    #[primitive]
-    #[doc = "Each linkage will be registered as a fragment and have at least one name. A single name shall be"]
-    #[doc = "assigned to each linkage."]
-    pub name: Option<Box<FHIRString>>,
-    #[primitive]
-    #[doc = "Residues shall be captured as described in 5.3.6.8.3."]
-    pub residueSite: Option<Box<FHIRString>>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "5.3.6.8.1 Sugar ID (Mandatory)."]
-pub struct SubstanceNucleicAcidSubunitSugar {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[rename_field = "identifier"]
-    #[doc = "The Substance ID of the sugar or sugar-like component that make up the nucleotide."]
-    pub identifier_: Option<Box<Identifier>>,
-    #[primitive]
-    #[doc = "The name of the sugar or sugar-like component that make up the nucleotide."]
-    pub name: Option<Box<FHIRString>>,
-    #[primitive]
-    #[doc = "The residues that contain a given sugar will be captured. The order of given residues will be"]
-    #[doc = "captured in the 5‘-3‘direction consistent with the base sequences listed above."]
-    pub residueSite: Option<Box<FHIRString>>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
 #[doc = "Subunits are listed in order of decreasing length; sequences of the same length will be ordered by"]
 #[doc = "molecular weight; subunits that have identical sequences will be repeated multiple times."]
 pub struct SubstanceNucleicAcidSubunit {
@@ -47360,7 +39651,7 @@ pub struct SubstanceNucleicAcidSubunit {
 )]
 #[fhir_type = "SubstanceNucleicAcid"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "Nucleic acids are defined by three distinct elements: the base, sugar and linkage. Individual"]
 #[doc = "substance/moiety `IDs` will be created for each of these elements. The nucleotide sequence will be"]
 #[doc = "always entered in the 5’-3’ direction."]
@@ -47733,7 +40024,7 @@ pub struct SubstancePolymerRepeat {
 )]
 #[fhir_type = "SubstancePolymer"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "Todo."]
 pub struct SubstancePolymer {
     #[doc = "The logical id of the resource, as used in the URL for the resource. Once assigned, this value never"]
@@ -47926,7 +40217,7 @@ pub struct SubstanceProteinSubunit {
 )]
 #[fhir_type = "SubstanceProtein"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "A `SubstanceProtein` is defined as a single unit of a linear amino acid sequence, or a combination"]
 #[doc = "of subunits that are either covalently linked or have a defined invariant stoichiometric"]
 #[doc = "relationship. This includes all synthetic, recombinant and purified `SubstanceProteins` of defined"]
@@ -48062,85 +40353,6 @@ impl SubstanceProtein {
 #[fhir_type = "BackboneElement"]
 #[fhir_serialize_type = "complex"]
 #[doc = "Todo."]
-pub struct SubstanceReferenceInformationGene {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[doc = "Todo."]
-    pub geneSequenceOrigin: Option<Box<CodeableConcept>>,
-    #[doc = "Todo."]
-    pub gene: Option<Box<CodeableConcept>>,
-    # [reference (targets = ["DocumentReference"])]
-    #[doc = "Todo."]
-    pub source: Option<Vec<Reference>>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "Todo."]
-pub struct SubstanceReferenceInformationGeneElement {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[rename_field = "type"]
-    #[doc = "Todo."]
-    pub type_: Option<Box<CodeableConcept>>,
-    #[doc = "Todo."]
-    pub element: Option<Box<Identifier>>,
-    # [reference (targets = ["DocumentReference"])]
-    #[doc = "Todo."]
-    pub source: Option<Vec<Reference>>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "Todo."]
 pub struct SubstanceReferenceInformationClassification {
     #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
     #[doc = "that does not contain spaces."]
@@ -48175,84 +40387,13 @@ pub struct SubstanceReferenceInformationClassification {
     Clone,
     Reflect,
     Debug,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_serialize_type = "typechoice"]
-#[type_choice_field_name = "amount"]
-pub enum SubstanceReferenceInformationTargetAmountTypeChoice {
-    Quantity(Box<Quantity>),
-    Range(Box<Range>),
-    #[primitive]
-    String(Box<FHIRString>),
-}
-impl Default for SubstanceReferenceInformationTargetAmountTypeChoice {
-    fn default() -> Self {
-        SubstanceReferenceInformationTargetAmountTypeChoice::Quantity(Box::default())
-    }
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "Todo."]
-pub struct SubstanceReferenceInformationTarget {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[doc = "Todo."]
-    pub target: Option<Box<Identifier>>,
-    #[rename_field = "type"]
-    #[doc = "Todo."]
-    pub type_: Option<Box<CodeableConcept>>,
-    #[doc = "Todo."]
-    pub interaction: Option<Box<CodeableConcept>>,
-    #[doc = "Todo."]
-    pub organism: Option<Box<CodeableConcept>>,
-    #[doc = "Todo."]
-    pub organismType: Option<Box<CodeableConcept>>,
-    # [type_choice_variants (complex = ["amountQuantity" , "amountRange"] , primitive = ["amountString"])]
-    #[doc = "Todo."]
-    pub amount: Option<SubstanceReferenceInformationTargetAmountTypeChoice>,
-    #[doc = "Todo."]
-    pub amountType: Option<Box<CodeableConcept>>,
-    # [reference (targets = ["DocumentReference"])]
-    #[doc = "Todo."]
-    pub source: Option<Vec<Reference>>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
     Default,
     haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
     haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
 )]
 #[fhir_type = "SubstanceReferenceInformation"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "Todo."]
 pub struct SubstanceReferenceInformation {
     #[doc = "The logical id of the resource, as used in the URL for the resource. Once assigned, this value never"]
@@ -48367,278 +40508,9 @@ impl SubstanceReferenceInformation {
     haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
     haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
 )]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "Many complex materials are fractions of parts of plants, animals, or minerals. Fraction elements are"]
-#[doc = "often necessary to define both Substances and Specified Group 1 Substances. For substances derived"]
-#[doc = "from Plants, fraction information will be captured at the Substance information level ( . Oils,"]
-#[doc = "Juices and Exudates). Additional information for Extracts, such as extraction solvent composition,"]
-#[doc = "will be captured at the Specified Substance Group 1 information level. For plasma-derived products"]
-#[doc = "fraction information will be captured at the Substance and the Specified Substance Group 1 levels."]
-pub struct SubstanceSourceMaterialFractionDescription {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[primitive]
-    #[doc = "This element is capturing information about the fraction of a plant part, or human plasma for"]
-    #[doc = "fractionation."]
-    pub fraction: Option<Box<FHIRString>>,
-    #[doc = "The specific type of the material constituting the component. For Herbal preparations the"]
-    #[doc = "particulars of the extracts (liquid/dry) is described in Specified Substance Group 1."]
-    pub materialType: Option<Box<CodeableConcept>>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "4.9.13.6.1 Author type (Conditional)."]
-pub struct SubstanceSourceMaterialOrganismAuthor {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[doc = "The type of author of an organism species shall be specified. The parenthetical author of an"]
-    #[doc = "organism species refers to the first author who published the plant/animal name (of any rank). The"]
-    #[doc = "primary author of an organism species refers to the first author(s), who validly published the"]
-    #[doc = "plant/animal name."]
-    pub authorType: Option<Box<CodeableConcept>>,
-    #[primitive]
-    #[doc = "The author of an organism species shall be specified. The author year of an organism shall also be"]
-    #[doc = "specified when applicable; refers to the year in which the first author(s) published the"]
-    #[doc = "infraspecific plant/animal name (of any rank)."]
-    pub authorDescription: Option<Box<FHIRString>>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "4.9.13.8.1 Hybrid species maternal organism ID (Optional)."]
-pub struct SubstanceSourceMaterialOrganismHybrid {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[primitive]
-    #[doc = "The identifier of the maternal species constituting the hybrid organism shall be specified based on"]
-    #[doc = "a controlled vocabulary. For plants, the parents aren’t always known, and it is unlikely that it"]
-    #[doc = "will be known which is maternal and which is paternal."]
-    pub maternalOrganismId: Option<Box<FHIRString>>,
-    #[primitive]
-    #[doc = "The name of the maternal species constituting the hybrid organism shall be specified. For plants,"]
-    #[doc = "the parents aren’t always known, and it is unlikely that it will be known which is maternal and"]
-    #[doc = "which is paternal."]
-    pub maternalOrganismName: Option<Box<FHIRString>>,
-    #[primitive]
-    #[doc = "The identifier of the paternal species constituting the hybrid organism shall be specified based on"]
-    #[doc = "a controlled vocabulary."]
-    pub paternalOrganismId: Option<Box<FHIRString>>,
-    #[primitive]
-    #[doc = "The name of the paternal species constituting the hybrid organism shall be specified."]
-    pub paternalOrganismName: Option<Box<FHIRString>>,
-    #[doc = "The hybrid type of an organism shall be specified."]
-    pub hybridType: Option<Box<CodeableConcept>>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "4.9.13.7.1 Kingdom (Conditional)."]
-pub struct SubstanceSourceMaterialOrganismOrganismGeneral {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[doc = "The kingdom of an organism shall be specified."]
-    pub kingdom: Option<Box<CodeableConcept>>,
-    #[doc = "The phylum of an organism shall be specified."]
-    pub phylum: Option<Box<CodeableConcept>>,
-    #[doc = "The class of an organism shall be specified."]
-    pub class: Option<Box<CodeableConcept>>,
-    #[doc = "The order of an organism shall be specified,."]
-    pub order: Option<Box<CodeableConcept>>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "This subclause describes the organism which the substance is derived from. For vaccines, the parent"]
-#[doc = "organism shall be specified based on these subclause elements. As an example, full taxonomy will be"]
-#[doc = "described for the Substance Name: ., Leaf."]
-pub struct SubstanceSourceMaterialOrganism {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[doc = "The family of an organism shall be specified."]
-    pub family: Option<Box<CodeableConcept>>,
-    #[doc = "The genus of an organism shall be specified; refers to the Latin epithet of the genus element of the"]
-    #[doc = "plant/animal scientific name; it is present in names for genera, species and infraspecies."]
-    pub genus: Option<Box<CodeableConcept>>,
-    #[doc = "The species of an organism shall be specified; refers to the Latin epithet of the species of the"]
-    #[doc = "plant/animal; it is present in names for species and infraspecies."]
-    pub species: Option<Box<CodeableConcept>>,
-    #[doc = "The Intraspecific type of an organism shall be specified."]
-    pub intraspecificType: Option<Box<CodeableConcept>>,
-    #[primitive]
-    #[doc = "The intraspecific description of an organism shall be specified based on a controlled vocabulary."]
-    #[doc = "For Influenza Vaccine, the intraspecific description shall contain the syntax of the antigen in line"]
-    #[doc = "with the WHO convention."]
-    pub intraspecificDescription: Option<Box<FHIRString>>,
-    #[doc = "4.9.13.6.1 Author type (Conditional)."]
-    pub author: Option<Vec<SubstanceSourceMaterialOrganismAuthor>>,
-    #[doc = "4.9.13.8.1 Hybrid species maternal organism ID (Optional)."]
-    pub hybrid: Option<SubstanceSourceMaterialOrganismHybrid>,
-    #[doc = "4.9.13.7.1 Kingdom (Conditional)."]
-    pub organismGeneral: Option<SubstanceSourceMaterialOrganismOrganismGeneral>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "To do."]
-pub struct SubstanceSourceMaterialPartDescription {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[doc = "Entity of anatomical origin of source material within an organism."]
-    pub part: Option<Box<CodeableConcept>>,
-    #[doc = "The detailed anatomic location when the part can be extracted from different anatomical locations of"]
-    #[doc = "the organism. Multiple alternative locations may apply."]
-    pub partLocation: Option<Box<CodeableConcept>>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
 #[fhir_type = "SubstanceSourceMaterial"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "Source material shall capture information on the taxonomic and anatomical origins as well as the"]
 #[doc = "fraction of a material that can result in or can be modified to form a substance. This set of data"]
 #[doc = "elements shall be used to define polymer substances isolated from biological matrices. Taxonomic and"]
@@ -49396,7 +41268,7 @@ pub struct SubstanceSpecificationRelationship {
 )]
 #[fhir_type = "SubstanceSpecification"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "The detailed description of a substance, typically at a level beyond what is used for prescribing."]
 pub struct SubstanceSpecification {
     #[doc = "The logical id of the resource, as used in the URL for the resource. Once assigned, this value never"]
@@ -49635,33 +41507,13 @@ pub struct SupplyDeliverySuppliedItem {
     Clone,
     Reflect,
     Debug,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_serialize_type = "typechoice"]
-#[type_choice_field_name = "occurrence"]
-pub enum SupplyDeliveryOccurrenceTypeChoice {
-    #[primitive]
-    DateTime(Box<FHIRDateTime>),
-    Period(Box<Period>),
-    Timing(Box<Timing>),
-}
-impl Default for SupplyDeliveryOccurrenceTypeChoice {
-    fn default() -> Self {
-        SupplyDeliveryOccurrenceTypeChoice::DateTime(Box::default())
-    }
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
     Default,
     haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
     haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
 )]
 #[fhir_type = "SupplyDelivery"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "Record of delivery of what is supplied."]
 pub struct SupplyDelivery {
     #[doc = "The logical id of the resource, as used in the URL for the resource. Once assigned, this value never"]
@@ -49827,91 +41679,13 @@ impl Default for SupplyRequestItemTypeChoice {
     Clone,
     Reflect,
     Debug,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_serialize_type = "typechoice"]
-#[type_choice_field_name = "value"]
-pub enum SupplyRequestParameterValueTypeChoice {
-    CodeableConcept(Box<CodeableConcept>),
-    Quantity(Box<Quantity>),
-    Range(Box<Range>),
-    #[primitive]
-    Boolean(Box<FHIRBoolean>),
-}
-impl Default for SupplyRequestParameterValueTypeChoice {
-    fn default() -> Self {
-        SupplyRequestParameterValueTypeChoice::CodeableConcept(Box::default())
-    }
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "Specific parameters for the ordered item. For example, the size of the indicated item."]
-pub struct SupplyRequestParameter {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[doc = "A code or string that identifies the device detail being asserted."]
-    pub code: Option<Box<CodeableConcept>>,
-    # [type_choice_variants (complex = ["valueCodeableConcept" , "valueQuantity" , "valueRange"] , primitive = ["valueBoolean"])]
-    #[doc = "The value of the device detail."]
-    pub value: Option<SupplyRequestParameterValueTypeChoice>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_serialize_type = "typechoice"]
-#[type_choice_field_name = "occurrence"]
-pub enum SupplyRequestOccurrenceTypeChoice {
-    #[primitive]
-    DateTime(Box<FHIRDateTime>),
-    Period(Box<Period>),
-    Timing(Box<Timing>),
-}
-impl Default for SupplyRequestOccurrenceTypeChoice {
-    fn default() -> Self {
-        SupplyRequestOccurrenceTypeChoice::DateTime(Box::default())
-    }
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
     Default,
     haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
     haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
 )]
 #[fhir_type = "SupplyRequest"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "A record of a request for a medication, substance or device used in the healthcare setting."]
 pub struct SupplyRequest {
     #[doc = "The logical id of the resource, as used in the URL for the resource. Once assigned, this value never"]
@@ -50070,49 +41844,6 @@ impl SupplyRequest {
             deliverTo: self.deliverTo.filter(|_| fields.contains(&"deliverTo")),
         })
     }
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "If the `Task.focus` is a request resource and the task is seeking fulfillment (i.e. is asking for"]
-#[doc = "the request to be actioned), this element identifies any limitations on what parts of the referenced"]
-#[doc = "request should be actioned."]
-pub struct TaskRestriction {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[primitive]
-    #[doc = "Indicates the number of times the requested action should occur."]
-    pub repetitions: Option<Box<FHIRPositiveInt>>,
-    #[doc = "Over what time-period is fulfillment sought."]
-    pub period: Option<Box<Period>>,
-    # [reference (targets = ["Patient" , "Practitioner" , "PractitionerRole" , "RelatedPerson" , "Group" , "Organization"])]
-    #[doc = "For requests that are targeted to more than on potential recipient/target, for whom is fulfillment"]
-    #[doc = "sought?"]
-    pub recipient: Option<Vec<Reference>>,
 }
 #[derive(
     Clone,
@@ -50370,7 +42101,7 @@ pub struct TaskOutput {
 )]
 #[fhir_type = "Task"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "A task to be performed."]
 pub struct Task {
     #[doc = "The logical id of the resource, as used in the URL for the resource. Once assigned, this value never"]
@@ -50645,123 +42376,6 @@ impl Task {
 )]
 #[fhir_type = "BackboneElement"]
 #[fhir_serialize_type = "complex"]
-#[doc = "Software that is covered by this terminology capability statement. It is used when the statement"]
-#[doc = "describes the capabilities of a particular software version, independent of an installation."]
-pub struct TerminologyCapabilitiesSoftware {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[primitive]
-    #[doc = "Name the software is known by."]
-    pub name: Box<FHIRString>,
-    #[primitive]
-    #[doc = "The version identifier for the software covered by this statement."]
-    pub version: Option<Box<FHIRString>>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "Identifies a specific implementation instance that is described by the terminology capability"]
-#[doc = "statement - i.e. a particular installation, rather than the capabilities of a software program."]
-pub struct TerminologyCapabilitiesImplementation {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[primitive]
-    #[doc = "Information about the specific installation that this terminology capability statement relates to."]
-    pub description: Box<FHIRString>,
-    #[primitive]
-    #[doc = "An absolute base URL for the implementation."]
-    pub url: Option<Box<FHIRUrl>>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "Filter Properties supported."]
-pub struct TerminologyCapabilitiesCodeSystemVersionFilter {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[primitive]
-    #[doc = "Code of the property supported."]
-    pub code: Box<FHIRCode>,
-    #[primitive]
-    #[cardinality(min = 1u64)]
-    #[doc = "Operations supported for the property."]
-    pub op: Vec<FHIRCode>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
 #[doc = "For the code system, a list of versions that are supported by the server."]
 pub struct TerminologyCapabilitiesCodeSystemVersion {
     #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
@@ -50850,198 +42464,9 @@ pub struct TerminologyCapabilitiesCodeSystem {
     haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
     haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
 )]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "Supported expansion parameter."]
-pub struct TerminologyCapabilitiesExpansionParameter {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[primitive]
-    #[doc = "Expansion Parameter name."]
-    pub name: Box<FHIRCode>,
-    #[primitive]
-    #[doc = "Description of support for parameter."]
-    pub documentation: Option<Box<FHIRString>>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "Information about the [`ValueSet/$expand`](valueset-operation-expand.html) operation."]
-pub struct TerminologyCapabilitiesExpansion {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[primitive]
-    #[doc = "Whether the server can return nested value sets."]
-    pub hierarchical: Option<Box<FHIRBoolean>>,
-    #[primitive]
-    #[doc = "Whether the server supports paging on expansion."]
-    pub paging: Option<Box<FHIRBoolean>>,
-    #[primitive]
-    #[doc = "Allow request for incomplete expansions?"]
-    pub incomplete: Option<Box<FHIRBoolean>>,
-    #[doc = "Supported expansion parameter."]
-    pub parameter: Option<Vec<TerminologyCapabilitiesExpansionParameter>>,
-    #[primitive]
-    #[doc = "Documentation about text searching works."]
-    pub textFilter: Option<Box<FHIRMarkdown>>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "Information about the [`ValueSet/$validate-code`](valueset-operation-validate-code.html) operation."]
-pub struct TerminologyCapabilitiesValidateCode {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[primitive]
-    #[doc = "Whether translations are validated."]
-    pub translations: Box<FHIRBoolean>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "Information about the [`ConceptMap/$translate`](conceptmap-operation-translate.html) operation."]
-pub struct TerminologyCapabilitiesTranslation {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[primitive]
-    #[doc = "Whether the client must identify the map."]
-    pub needsMap: Box<FHIRBoolean>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "Whether the $closure operation is supported."]
-pub struct TerminologyCapabilitiesClosure {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[primitive]
-    #[doc = "If cross-system closure is supported."]
-    pub translation: Option<Box<FHIRBoolean>>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
 #[fhir_type = "TerminologyCapabilities"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "A `TerminologyCapabilities` resource documents a set of capabilities (behaviors) of a FHIR"]
 #[doc = "Terminology Server that may be used as a statement of actual server functionality or a statement of"]
 #[doc = "required or desired server implementation."]
@@ -51280,89 +42705,6 @@ impl TerminologyCapabilities {
 )]
 #[fhir_type = "BackboneElement"]
 #[fhir_serialize_type = "complex"]
-#[doc = "A participant in the test execution, either the execution engine, a client, or a server."]
-pub struct TestReportParticipant {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[rename_field = "type"]
-    #[primitive]
-    #[doc = "The type of participant."]
-    pub type_: terminology::BoundCode<terminology::ReportParticipantType>,
-    #[primitive]
-    #[doc = "The uri of the participant. An absolute URL is preferred."]
-    pub uri: Box<FHIRUri>,
-    #[primitive]
-    #[doc = "The display name of the participant."]
-    pub display: Option<Box<FHIRString>>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "The operation performed."]
-pub struct TestReportSetupActionOperation {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[primitive]
-    #[doc = "The result of this operation."]
-    pub result: terminology::BoundCode<terminology::ReportActionResultCodes>,
-    #[primitive]
-    #[doc = "An explanatory message associated with the result."]
-    pub message: Option<Box<FHIRMarkdown>>,
-    #[primitive]
-    #[doc = "A link to further details on the result."]
-    pub detail: Option<Box<FHIRUri>>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
 #[doc = "The results of the assertion performed on the previous operations."]
 pub struct TestReportSetupActionAssert {
     #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
@@ -51550,79 +42892,9 @@ pub struct TestReportTest {
     haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
     haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
 )]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "The teardown action will only contain an operation."]
-pub struct TestReportTeardownAction {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[doc = "An operation would involve a REST request to a server."]
-    pub operation: TestReportSetupActionOperation,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "The results of the series of operations required to clean up after all the tests were executed"]
-#[doc = "(successfully or otherwise)."]
-pub struct TestReportTeardown {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[cardinality(min = 1u64)]
-    #[doc = "The teardown action will only contain an operation."]
-    pub action: Vec<TestReportTeardownAction>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
 #[fhir_type = "TestReport"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "A summary of information based on the results of executing a `TestScript`."]
 pub struct TestReport {
     #[doc = "The logical id of the resource, as used in the URL for the resource. Once assigned, this value never"]
@@ -51839,282 +43111,6 @@ pub struct TestScriptDestination {
     pub index: Box<FHIRInteger>,
     #[doc = "The type of destination profile the test system supports."]
     pub profile: Box<Coding>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "A link to the FHIR specification that this test is covering."]
-pub struct TestScriptMetadataLink {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[primitive]
-    #[doc = "URL to a particular requirement or feature within the FHIR specification."]
-    pub url: Box<FHIRUri>,
-    #[primitive]
-    #[doc = "Short description of the link."]
-    pub description: Option<Box<FHIRString>>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "Capabilities that must exist and are assumed to function correctly on the FHIR server being tested."]
-pub struct TestScriptMetadataCapability {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[primitive]
-    #[doc = "Whether or not the test execution will require the given capabilities of the server in order for"]
-    #[doc = "this test script to execute."]
-    pub required: Box<FHIRBoolean>,
-    #[primitive]
-    #[doc = "Whether or not the test execution will validate the given capabilities of the server in order for"]
-    #[doc = "this test script to execute."]
-    pub validated: Box<FHIRBoolean>,
-    #[primitive]
-    #[doc = "Description of the capabilities that this test script is requiring the server to support."]
-    pub description: Option<Box<FHIRString>>,
-    #[primitive]
-    #[doc = "Which origin server these requirements apply to."]
-    pub origin: Option<Vec<FHIRInteger>>,
-    #[primitive]
-    #[doc = "Which server these requirements apply to."]
-    pub destination: Option<Box<FHIRInteger>>,
-    #[primitive]
-    #[doc = "Links to the FHIR specification that describes this interaction and the resources involved in more"]
-    #[doc = "detail."]
-    pub link: Option<Vec<FHIRUri>>,
-    #[primitive]
-    #[doc = "Minimum capabilities required of server for test script to execute successfully. If server does not"]
-    #[doc = "meet at a minimum the referenced capability statement, then all tests in this script are skipped."]
-    pub capabilities: Box<FHIRCanonical>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "The required capability must exist and are assumed to function correctly on the FHIR server being"]
-#[doc = "tested."]
-pub struct TestScriptMetadata {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[doc = "A link to the FHIR specification that this test is covering."]
-    pub link: Option<Vec<TestScriptMetadataLink>>,
-    #[cardinality(min = 1u64)]
-    #[doc = "Capabilities that must exist and are assumed to function correctly on the FHIR server being tested."]
-    pub capability: Vec<TestScriptMetadataCapability>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "Fixture in the test script - by reference (uri). All fixtures are required for the test script to"]
-#[doc = "execute."]
-pub struct TestScriptFixture {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[primitive]
-    #[doc = "Whether or not to implicitly create the fixture during setup. If true, the fixture is automatically"]
-    #[doc = "created on each server being tested during setup, therefore no create operation is required for this"]
-    #[doc = "fixture in the `TestScript.setup` section."]
-    pub autocreate: Box<FHIRBoolean>,
-    #[primitive]
-    #[doc = "Whether or not to implicitly delete the fixture during teardown. If true, the fixture is"]
-    #[doc = "automatically deleted on each server being tested during teardown, therefore no delete operation is"]
-    #[doc = "required for this fixture in the `TestScript.teardown` section."]
-    pub autodelete: Box<FHIRBoolean>,
-    # [reference (targets = ["Resource"])]
-    #[doc = "Reference to the resource (containing the contents of the resource needed for operations)."]
-    pub resource: Option<Box<Reference>>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "Variable is set based either on element value in response body or on header field value in the"]
-#[doc = "response headers."]
-pub struct TestScriptVariable {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[primitive]
-    #[doc = "Descriptive name for this variable."]
-    pub name: Box<FHIRString>,
-    #[primitive]
-    #[doc = "A default, hard-coded, or user-defined value for this variable."]
-    pub defaultValue: Option<Box<FHIRString>>,
-    #[primitive]
-    #[doc = "A free text natural language description of the variable and its purpose."]
-    pub description: Option<Box<FHIRString>>,
-    #[primitive]
-    #[doc = "The `FHIRPath` expression to evaluate against the fixture body. When variables are defined, only one"]
-    #[doc = "of either expression, headerField or path must be specified."]
-    pub expression: Option<Box<FHIRString>>,
-    #[primitive]
-    #[doc = "Will be used to grab the HTTP header field value from the headers that sourceId is pointing to."]
-    pub headerField: Option<Box<FHIRString>>,
-    #[primitive]
-    #[doc = "Displayable text string with hint help information to the user when entering a default value."]
-    pub hint: Option<Box<FHIRString>>,
-    #[primitive]
-    #[doc = "`XPath` or `JSONPath` to evaluate against the fixture body. When variables are defined, only one of"]
-    #[doc = "either expression, headerField or path must be specified."]
-    pub path: Option<Box<FHIRString>>,
-    #[primitive]
-    #[doc = "Fixture to evaluate the `XPath/JSONPath` expression or the headerField against within this variable."]
-    pub sourceId: Option<Box<FHIRId>>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "Header elements would be used to set HTTP headers."]
-pub struct TestScriptSetupActionOperationRequestHeader {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[primitive]
-    #[doc = "The HTTP header field e.g. \"Accept\"."]
-    pub field: Box<FHIRString>,
-    #[primitive]
-    #[doc = "The value of the header e.g. \"application/fhir+xml\"."]
-    pub value: Box<FHIRString>,
 }
 #[derive(
     Clone,
@@ -52541,7 +43537,7 @@ pub struct TestScriptTeardown {
 )]
 #[fhir_type = "TestScript"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "A structured set of tests against a FHIR server or client implementation to determine compliance"]
 #[doc = "against the FHIR specification."]
 pub struct TestScript {
@@ -52855,53 +43851,6 @@ pub struct ValueSetComposeIncludeConcept {
 )]
 #[fhir_type = "BackboneElement"]
 #[fhir_serialize_type = "complex"]
-#[doc = "Select concepts by specify a matching criterion based on the properties (including relationships)"]
-#[doc = "defined by the system, or on filters defined by the system. If multiple filters are specified, they"]
-#[doc = "SHALL all be true."]
-pub struct ValueSetComposeIncludeFilter {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[primitive]
-    #[doc = "A code that identifies a property or a filter defined in the code system."]
-    pub property: Box<FHIRCode>,
-    #[primitive]
-    #[doc = "The kind of operation to perform as a part of the filter criteria."]
-    pub op: terminology::BoundCode<terminology::FilterOperator>,
-    #[primitive]
-    #[doc = "The match value may be either a code defined by the system, or a string value, which is a regex"]
-    #[doc = "match on the literal string of the property value (if the filter represents a property defined in"]
-    #[doc = "`CodeSystem`) or of the system filter value (if the filter represents a filter defined in"]
-    #[doc = "`CodeSystem`) when the operation is `regex`, or one of the values (true and false), when the"]
-    #[doc = "operation is `exists`."]
-    pub value: Box<FHIRString>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
 #[doc = "Include one or more codes from a code system or other value set(s)."]
 pub struct ValueSetComposeInclude {
     #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
@@ -52992,77 +43941,6 @@ pub struct ValueSetCompose {
     pub include: Vec<ValueSetComposeInclude>,
     #[doc = "Exclude one or more codes from the value set based on code system filters and/or other value sets."]
     pub exclude: Option<Vec<ValueSetComposeInclude>>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_serialize_type = "typechoice"]
-#[type_choice_field_name = "value"]
-pub enum ValueSetExpansionParameterValueTypeChoice {
-    #[primitive]
-    String(Box<FHIRString>),
-    #[primitive]
-    Boolean(Box<FHIRBoolean>),
-    #[primitive]
-    Integer(Box<FHIRInteger>),
-    #[primitive]
-    Decimal(Box<FHIRDecimal>),
-    #[primitive]
-    Uri(Box<FHIRUri>),
-    #[primitive]
-    Code(Box<FHIRCode>),
-    #[primitive]
-    DateTime(Box<FHIRDateTime>),
-}
-impl Default for ValueSetExpansionParameterValueTypeChoice {
-    fn default() -> Self {
-        ValueSetExpansionParameterValueTypeChoice::String(Box::default())
-    }
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "A parameter that controlled the expansion process. These parameters may be used by users of expanded"]
-#[doc = "value sets to check whether the expansion is suitable for a particular purpose, or to pick the"]
-#[doc = "correct expansion."]
-pub struct ValueSetExpansionParameter {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[primitive]
-    #[doc = "Name of the input parameter to the $expand operation; may be a server-assigned name for additional"]
-    #[doc = "default or other server-supplied parameters used to control the expansion process."]
-    pub name: Box<FHIRString>,
-    # [type_choice_variants (complex = [] , primitive = ["valueString" , "valueBoolean" , "valueInteger" , "valueDecimal" , "valueUri" , "valueCode" , "valueDateTime"])]
-    #[doc = "The value of the parameter."]
-    pub value: Option<ValueSetExpansionParameterValueTypeChoice>,
 }
 #[derive(
     Clone,
@@ -53196,7 +44074,7 @@ pub struct ValueSetExpansion {
 )]
 #[fhir_type = "ValueSet"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "A `ValueSet` resource instance specifies a set of codes drawn from one or more code systems,"]
 #[doc = "intended for use in a particular context. Value sets link between [`CodeSystem`](codesystem.html)"]
 #[doc = "definitions and their use in [`coded elements`](terminologies.html)."]
@@ -53405,57 +44283,6 @@ impl ValueSet {
 )]
 #[fhir_type = "BackboneElement"]
 #[fhir_serialize_type = "complex"]
-#[doc = "Information about the primary source(s) involved in validation."]
-pub struct VerificationResultPrimarySource {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    # [reference (targets = ["Organization" , "Practitioner" , "PractitionerRole"])]
-    #[doc = "Reference to the primary source."]
-    pub who: Option<Box<Reference>>,
-    #[rename_field = "type"]
-    #[doc = "Type of primary source (License Board; Primary Education; Continuing Education; Postal Service;"]
-    #[doc = "Relationship owner; Registration Authority; legal source; issuing source; authoritative source)."]
-    pub type_: Option<Vec<CodeableConcept>>,
-    #[doc = "Method for communicating with the primary source (manual; API; Push)."]
-    pub communicationMethod: Option<Vec<CodeableConcept>>,
-    #[doc = "Status of the validation of the target against the primary source (successful; failed; unknown)."]
-    pub validationStatus: Option<Box<CodeableConcept>>,
-    #[primitive]
-    #[doc = "When the target was validated against the primary source."]
-    pub validationDate: Option<Box<FHIRDateTime>>,
-    #[doc = "Ability of the primary source to push updates/alerts (yes; no; undetermined)."]
-    pub canPushUpdates: Option<Box<CodeableConcept>>,
-    #[doc = "Type of alerts/updates the primary source can send (specific requested changes; any changes; as"]
-    #[doc = "defined by source)."]
-    pub pushTypeAvailable: Option<Vec<CodeableConcept>>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
 #[doc = "Information about the entity attesting to information."]
 pub struct VerificationResultAttestation {
     #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
@@ -53551,7 +44378,7 @@ pub struct VerificationResultValidator {
 )]
 #[fhir_type = "VerificationResult"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "Describes validation requirements, source(s), status and dates for one or more elements."]
 pub struct VerificationResult {
     #[doc = "The logical id of the resource, as used in the URL for the resource. Once assigned, this value never"]
@@ -53723,44 +44550,6 @@ impl VerificationResult {
 )]
 #[fhir_type = "BackboneElement"]
 #[fhir_serialize_type = "complex"]
-#[doc = "Allows for adjustment on two axis."]
-pub struct VisionPrescriptionLensSpecificationPrism {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and manageable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and manageable, there is a strict set of"]
-    #[doc = "governance applied to the definition and use of extensions. Though any implementer can define an"]
-    #[doc = "extension, there is a set of requirements that SHALL be met as part of the definition of the"]
-    #[doc = "extension. Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[primitive]
-    #[doc = "Amount of prism to compensate for eye alignment in fractional units."]
-    pub amount: Box<FHIRDecimal>,
-    #[primitive]
-    #[doc = "The relative base, or reference lens edge, for the prism."]
-    pub base: terminology::BoundCode<terminology::VisionBaseCodes>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
 #[doc = "Contain the details of the individual lens specifications and serves as the authorization for the"]
 #[doc = "fullfillment by certified professionals."]
 pub struct VisionPrescriptionLensSpecification {
@@ -53832,7 +44621,7 @@ pub struct VisionPrescriptionLensSpecification {
 )]
 #[fhir_type = "VisionPrescription"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "An authorization for the provision of glasses and/or contact lenses to a patient."]
 pub struct VisionPrescription {
     #[doc = "The logical id of the resource, as used in the URL for the resource. Once assigned, this value never"]
@@ -53962,342 +44751,13 @@ impl VisionPrescription {
     Clone,
     Reflect,
     Debug,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_serialize_type = "typechoice"]
-#[type_choice_field_name = "versionAlgorithm"]
-pub enum ViewDefinitionVersionAlgorithmTypeChoice {
-    #[primitive]
-    String(Box<FHIRString>),
-    Coding(Box<Coding>),
-}
-impl Default for ViewDefinitionVersionAlgorithmTypeChoice {
-    fn default() -> Self {
-        ViewDefinitionVersionAlgorithmTypeChoice::String(Box::default())
-    }
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_serialize_type = "typechoice"]
-#[type_choice_field_name = "value"]
-pub enum ViewDefinitionConstantValueTypeChoice {
-    #[primitive]
-    Base64Binary(Box<FHIRBase64Binary>),
-    #[primitive]
-    Boolean(Box<FHIRBoolean>),
-    #[primitive]
-    Canonical(Box<FHIRCanonical>),
-    #[primitive]
-    Code(Box<FHIRCode>),
-    #[primitive]
-    Date(Box<FHIRDate>),
-    #[primitive]
-    DateTime(Box<FHIRDateTime>),
-    #[primitive]
-    Decimal(Box<FHIRDecimal>),
-    #[primitive]
-    Id(Box<FHIRId>),
-    #[primitive]
-    Instant(Box<FHIRInstant>),
-    #[primitive]
-    Integer(Box<FHIRInteger>),
-    #[primitive]
-    Oid(Box<FHIROid>),
-    #[primitive]
-    String(Box<FHIRString>),
-    #[primitive]
-    PositiveInt(Box<FHIRPositiveInt>),
-    #[primitive]
-    Time(Box<FHIRTime>),
-    #[primitive]
-    UnsignedInt(Box<FHIRUnsignedInt>),
-    #[primitive]
-    Uri(Box<FHIRUri>),
-    #[primitive]
-    Url(Box<FHIRUrl>),
-    #[primitive]
-    Uuid(Box<FHIRUuid>),
-}
-impl Default for ViewDefinitionConstantValueTypeChoice {
-    fn default() -> Self {
-        ViewDefinitionConstantValueTypeChoice::Base64Binary(Box::default())
-    }
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "A constant is a value that is injected into a `FHIRPath` expression through the use of a `FHIRPath`"]
-#[doc = "external constant with the same name."]
-pub struct ViewDefinitionConstant {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and managable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and managable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    #[doc = "Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[primitive]
-    #[doc = "Name of constant (referred to in `FHIRPath` as %\\[name\\])"]
-    pub name: Box<FHIRString>,
-    # [type_choice_variants (complex = [] , primitive = ["valueBase64Binary" , "valueBoolean" , "valueCanonical" , "valueCode" , "valueDate" , "valueDateTime" , "valueDecimal" , "valueId" , "valueInstant" , "valueInteger" , "valueOid" , "valueString" , "valuePositiveInt" , "valueTime" , "valueUnsignedInt" , "valueUri" , "valueUrl" , "valueUuid"])]
-    #[doc = "The value that will be substituted in place of the constant reference. This"]
-    #[doc = "is done by including `%your_constant_name` in a `FHIRPath` expression, which effectively converts"]
-    #[doc = "the FHIR literal defined here to a `FHIRPath` literal used in the path expression."]
-    #[doc = ""]
-    #[doc = "Support for additional types may be added in the future."]
-    pub value: ViewDefinitionConstantValueTypeChoice,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "Tags can be used to attach additional metadata to columns, such as implementation-specific"]
-#[doc = "directives or database-specific type hints."]
-pub struct ViewDefinitionSelectColumnTag {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and managable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and managable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    #[doc = "Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[primitive]
-    #[doc = "A name that identifies the meaning of the tag. A namespace should be used to scope the tag to"]
-    #[doc = "a particular context. For example, 'ansi/type' could be used to indicate the type that should"]
-    #[doc = "be used to represent the value within an ANSI SQL database."]
-    pub name: Box<FHIRString>,
-    #[primitive]
-    #[doc = "Value of tag"]
-    pub value: Box<FHIRString>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "A column to be produced in the resulting table. The column is relative to the select structure"]
-#[doc = "that contains it."]
-pub struct ViewDefinitionSelectColumn {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and managable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and managable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    #[doc = "Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[primitive]
-    #[doc = "A `FHIRPath` expression that evaluates to the value that will be output in the column for each"]
-    #[doc = "resource. The input context is the collection of resources of the type specified in the resource"]
-    #[doc = "element. Constants defined in Reference({constant}) can be referenced as %\\[name\\]."]
-    pub path: Box<FHIRString>,
-    #[primitive]
-    #[doc = "Name of the column produced in the output, must be in a database-friendly format. The column"]
-    #[doc = "names in the output must not have any duplicates."]
-    pub name: Box<FHIRString>,
-    #[primitive]
-    #[doc = "A human-readable description of the column."]
-    pub description: Option<Box<FHIRMarkdown>>,
-    #[primitive]
-    #[doc = "Indicates whether the column may have multiple values. Defaults to `false` if unset."]
-    #[doc = ""]
-    #[doc = "`ViewDefinitions` must have this set to `true` if multiple values may be returned. Implementations"]
-    #[doc = "SHALL"]
-    #[doc = "report an error if multiple values are produced when that is not the case."]
-    pub collection: Option<Box<FHIRBoolean>>,
-    #[rename_field = "type"]
-    #[primitive]
-    #[doc = "A FHIR `StructureDefinition` URI for the column's type. Relative `URIs` are implicitly given"]
-    #[doc = "the '`http://hl7.org/fhir/StructureDefinition/'` prefix. The URI may also use FHIR element ID"]
-    #[doc = "notation to indicate"]
-    #[doc = "a backbone element within a structure. For instance, `Observation.referenceRange` may be specified"]
-    #[doc = "to indicate"]
-    #[doc = "the returned type is that backbone element."]
-    #[doc = ""]
-    #[doc = "This field *must* be provided if a `ViewDefinition` returns a non-primitive type. Implementations"]
-    #[doc = "should report an error"]
-    #[doc = "if the returned type does not match the type set here, or if a non-primitive type is returned but"]
-    #[doc = "this field is unset."]
-    pub type_: Option<Box<FHIRUri>>,
-    #[doc = "Tags can be used to attach additional metadata to columns, such as implementation-specific"]
-    #[doc = "directives or database-specific type hints."]
-    pub tag: Option<Vec<ViewDefinitionSelectColumnTag>>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "The select structure defines the columns to be used in the resulting view. These are expressed"]
-#[doc = "in the `column` structure below, or in nested `select`s for nested resources."]
-pub struct ViewDefinitionSelect {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and managable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and managable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    #[doc = "Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[doc = "A column to be produced in the resulting table. The column is relative to the select structure"]
-    #[doc = "that contains it."]
-    pub column: Option<Vec<ViewDefinitionSelectColumn>>,
-    #[doc = "Nested select relative to a parent expression. If the parent `select` has a `forEach` or"]
-    #[doc = "`forEachOrNull`, this child select will apply for each item in that expression."]
-    pub select: Option<Vec<ViewDefinitionSelect>>,
-    #[primitive]
-    #[doc = "A `FHIRPath` expression to retrieve the parent element(s) used in the containing select, relative to"]
-    #[doc = "the root resource or parent `select`,"]
-    #[doc = "if applicable. `forEach` will produce a row for each element selected in the expression. For"]
-    #[doc = "example, using forEach on `address` in Patient will"]
-    #[doc = "generate a new row for each address, with columns defined in the corresponding `column` structure."]
-    pub forEach: Option<Box<FHIRString>>,
-    #[primitive]
-    #[doc = "Same as forEach, but produces a single row with null values in the nested expression if the"]
-    #[doc = "collection is empty. For example,"]
-    #[doc = "with a Patient resource, a `forEachOrNull` on address will produce a row for each patient even if"]
-    #[doc = "there are no addresses; it will"]
-    #[doc = "simply set the address columns to `null`."]
-    pub forEachOrNull: Option<Box<FHIRString>>,
-    #[primitive]
-    #[doc = "A list of `FHIRPath` expressions that define paths to recursively traverse. The view runner will"]
-    #[doc = "recursively"]
-    #[doc = "follow each path to any depth, collecting results from all levels. All results are combined using a"]
-    #[doc = "union"]
-    #[doc = "operation."]
-    pub repeat: Option<Vec<FHIRString>>,
-    #[doc = "A `unionAll` combines the results of multiple selection structures. Each structure under the"]
-    #[doc = "`unionAll` must produce the same column names"]
-    #[doc = "and types. The results from each nested selection will then have their own row."]
-    pub unionAll: Option<Vec<ViewDefinitionSelect>>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    Default,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
-)]
-#[fhir_type = "BackboneElement"]
-#[fhir_serialize_type = "complex"]
-#[doc = "A series of zero or more `FHIRPath` constraints to filter resources for the view. Every constraint"]
-#[doc = "must evaluate to true for the resource to be included in the view."]
-pub struct ViewDefinitionWhere {
-    #[doc = "Unique id for the element within a resource (for internal references). This may be any string value"]
-    #[doc = "that does not contain spaces."]
-    pub id: Option<String>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element. To make the use of extensions safe and managable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    pub extension: Option<Vec<Extension>>,
-    #[doc = "May be used to represent additional information that is not part of the basic definition of the"]
-    #[doc = "element and that modifies the understanding of the element in which it is contained and/or the"]
-    #[doc = "understanding of the containing element's descendants. Usually modifier elements provide negation or"]
-    #[doc = "qualification. To make the use of extensions safe and managable, there is a strict set of governance"]
-    #[doc = "applied to the definition and use of extensions. Though any implementer can define an extension,"]
-    #[doc = "there is a set of requirements that SHALL be met as part of the definition of the extension."]
-    #[doc = "Applications processing a resource are required to check for modifier extensions."]
-    #[doc = ""]
-    #[doc = "Modifier extensions SHALL NOT change the meaning of any elements on Resource or `DomainResource`"]
-    #[doc = "(including cannot change the meaning of modifierExtension itself)."]
-    pub modifierExtension: Option<Vec<Extension>>,
-    #[primitive]
-    #[doc = "A `FHIRPath` expression that defines a filter that must evaluate to true for a resource to be"]
-    #[doc = "included in the output. The input context is the collection of resources of the type specified in"]
-    #[doc = "the resource element. Constants defined in Reference({constant}) can be referenced as %\\[name\\]."]
-    pub path: Box<FHIRString>,
-    #[primitive]
-    #[doc = "A human-readable description of the above where constraint."]
-    pub description: Option<Box<FHIRString>>,
-}
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
     Default,
     haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
     haste_fhir_serialization_json :: derive :: FHIRSerdeDeserialize,
 )]
 #[fhir_type = "ViewDefinition"]
 #[fhir_serialize_type = "resource"]
-#[fhir_release(crate::shared::generated::Release::R4)]
+#[fhir_release(crate::shared::generated::FHIRRelease::R4)]
 #[doc = "A `ViewDefinition` represents a tabular projection of a FHIR resource, where the columns and"]
 #[doc = "inclusion"]
 #[doc = "criteria are defined by `FHIRPath` expressions."]
@@ -54530,15 +44990,329 @@ impl ViewDefinition {
         })
     }
 }
-#[derive(
-    Clone,
-    Reflect,
-    Debug,
-    haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize,
-    serde :: Deserialize,
-)]
+impl From<ParametersParameterValueTypeChoice>
+    for crate::shared::generated::types::ExtensionValueTypeChoice
+{
+    #[inline]
+    fn from(value: ParametersParameterValueTypeChoice) -> Self {
+        match value {
+            ParametersParameterValueTypeChoice::Base64Binary(value) => Self::Base64Binary(value),
+            ParametersParameterValueTypeChoice::Boolean(value) => Self::Boolean(value),
+            ParametersParameterValueTypeChoice::Canonical(value) => Self::Canonical(value),
+            ParametersParameterValueTypeChoice::Code(value) => Self::Code(value),
+            ParametersParameterValueTypeChoice::Date(value) => Self::Date(value),
+            ParametersParameterValueTypeChoice::DateTime(value) => Self::DateTime(value),
+            ParametersParameterValueTypeChoice::Decimal(value) => Self::Decimal(value),
+            ParametersParameterValueTypeChoice::Id(value) => Self::Id(value),
+            ParametersParameterValueTypeChoice::Instant(value) => Self::Instant(value),
+            ParametersParameterValueTypeChoice::Integer(value) => Self::Integer(value),
+            ParametersParameterValueTypeChoice::Markdown(value) => Self::Markdown(value),
+            ParametersParameterValueTypeChoice::Oid(value) => Self::Oid(value),
+            ParametersParameterValueTypeChoice::PositiveInt(value) => Self::PositiveInt(value),
+            ParametersParameterValueTypeChoice::String(value) => Self::String(value),
+            ParametersParameterValueTypeChoice::Time(value) => Self::Time(value),
+            ParametersParameterValueTypeChoice::UnsignedInt(value) => Self::UnsignedInt(value),
+            ParametersParameterValueTypeChoice::Uri(value) => Self::Uri(value),
+            ParametersParameterValueTypeChoice::Url(value) => Self::Url(value),
+            ParametersParameterValueTypeChoice::Uuid(value) => Self::Uuid(value),
+            ParametersParameterValueTypeChoice::Address(value) => Self::Address(value),
+            ParametersParameterValueTypeChoice::Age(value) => Self::Age(value),
+            ParametersParameterValueTypeChoice::Annotation(value) => {
+                Self::R4(ExtensionValue::Annotation(value))
+            }
+            ParametersParameterValueTypeChoice::Attachment(value) => {
+                Self::R4(ExtensionValue::Attachment(value))
+            }
+            ParametersParameterValueTypeChoice::CodeableConcept(value) => {
+                Self::CodeableConcept(value)
+            }
+            ParametersParameterValueTypeChoice::Coding(value) => Self::Coding(value),
+            ParametersParameterValueTypeChoice::ContactPoint(value) => Self::ContactPoint(value),
+            ParametersParameterValueTypeChoice::Count(value) => Self::Count(value),
+            ParametersParameterValueTypeChoice::Distance(value) => Self::Distance(value),
+            ParametersParameterValueTypeChoice::Duration(value) => Self::Duration(value),
+            ParametersParameterValueTypeChoice::HumanName(value) => Self::HumanName(value),
+            ParametersParameterValueTypeChoice::Identifier(value) => Self::Identifier(value),
+            ParametersParameterValueTypeChoice::Money(value) => Self::Money(value),
+            ParametersParameterValueTypeChoice::Period(value) => Self::Period(value),
+            ParametersParameterValueTypeChoice::Quantity(value) => Self::Quantity(value),
+            ParametersParameterValueTypeChoice::Range(value) => Self::Range(value),
+            ParametersParameterValueTypeChoice::Ratio(value) => Self::Ratio(value),
+            ParametersParameterValueTypeChoice::Reference(value) => Self::Reference(value),
+            ParametersParameterValueTypeChoice::SampledData(value) => {
+                Self::R4(ExtensionValue::SampledData(value))
+            }
+            ParametersParameterValueTypeChoice::Signature(value) => {
+                Self::R4(ExtensionValue::Signature(value))
+            }
+            ParametersParameterValueTypeChoice::Timing(value) => Self::Timing(value),
+            ParametersParameterValueTypeChoice::ContactDetail(value) => Self::ContactDetail(value),
+            ParametersParameterValueTypeChoice::Contributor(value) => {
+                Self::R4(ExtensionValue::Contributor(value))
+            }
+            ParametersParameterValueTypeChoice::DataRequirement(value) => {
+                Self::R4(ExtensionValue::DataRequirement(value))
+            }
+            ParametersParameterValueTypeChoice::Expression(value) => {
+                Self::R4(ExtensionValue::Expression(value))
+            }
+            ParametersParameterValueTypeChoice::ParameterDefinition(value) => {
+                Self::R4(ExtensionValue::ParameterDefinition(value))
+            }
+            ParametersParameterValueTypeChoice::RelatedArtifact(value) => {
+                Self::R4(ExtensionValue::RelatedArtifact(value))
+            }
+            ParametersParameterValueTypeChoice::TriggerDefinition(value) => {
+                Self::R4(ExtensionValue::TriggerDefinition(value))
+            }
+            ParametersParameterValueTypeChoice::UsageContext(value) => Self::UsageContext(value),
+            ParametersParameterValueTypeChoice::Dosage(value) => {
+                Self::R4(ExtensionValue::Dosage(value))
+            }
+            ParametersParameterValueTypeChoice::Meta(value) => Self::Meta(value),
+        }
+    }
+}
+impl ParametersParameterValueTypeChoice {
+    #[doc = r" `value` as this release's, or `None` if it is of another"]
+    #[doc = r" release or of a type a parameter of this release cannot be."]
+    #[must_use]
+    #[allow(clippy::match_same_arms)]
+    pub fn of_any_release(
+        value: crate::shared::generated::types::ExtensionValueTypeChoice,
+    ) -> Option<Self> {
+        match value {
+            crate::shared::generated::types::ExtensionValueTypeChoice::Base64Binary(value) => {
+                Some(Self::Base64Binary(value))
+            }
+            crate::shared::generated::types::ExtensionValueTypeChoice::Boolean(value) => {
+                Some(Self::Boolean(value))
+            }
+            crate::shared::generated::types::ExtensionValueTypeChoice::Canonical(value) => {
+                Some(Self::Canonical(value))
+            }
+            crate::shared::generated::types::ExtensionValueTypeChoice::Code(value) => {
+                Some(Self::Code(value))
+            }
+            crate::shared::generated::types::ExtensionValueTypeChoice::Date(value) => {
+                Some(Self::Date(value))
+            }
+            crate::shared::generated::types::ExtensionValueTypeChoice::DateTime(value) => {
+                Some(Self::DateTime(value))
+            }
+            crate::shared::generated::types::ExtensionValueTypeChoice::Decimal(value) => {
+                Some(Self::Decimal(value))
+            }
+            crate::shared::generated::types::ExtensionValueTypeChoice::Id(value) => {
+                Some(Self::Id(value))
+            }
+            crate::shared::generated::types::ExtensionValueTypeChoice::Instant(value) => {
+                Some(Self::Instant(value))
+            }
+            crate::shared::generated::types::ExtensionValueTypeChoice::Integer(value) => {
+                Some(Self::Integer(value))
+            }
+            crate::shared::generated::types::ExtensionValueTypeChoice::Markdown(value) => {
+                Some(Self::Markdown(value))
+            }
+            crate::shared::generated::types::ExtensionValueTypeChoice::Oid(value) => {
+                Some(Self::Oid(value))
+            }
+            crate::shared::generated::types::ExtensionValueTypeChoice::PositiveInt(value) => {
+                Some(Self::PositiveInt(value))
+            }
+            crate::shared::generated::types::ExtensionValueTypeChoice::String(value) => {
+                Some(Self::String(value))
+            }
+            crate::shared::generated::types::ExtensionValueTypeChoice::Time(value) => {
+                Some(Self::Time(value))
+            }
+            crate::shared::generated::types::ExtensionValueTypeChoice::UnsignedInt(value) => {
+                Some(Self::UnsignedInt(value))
+            }
+            crate::shared::generated::types::ExtensionValueTypeChoice::Uri(value) => {
+                Some(Self::Uri(value))
+            }
+            crate::shared::generated::types::ExtensionValueTypeChoice::Url(value) => {
+                Some(Self::Url(value))
+            }
+            crate::shared::generated::types::ExtensionValueTypeChoice::Uuid(value) => {
+                Some(Self::Uuid(value))
+            }
+            crate::shared::generated::types::ExtensionValueTypeChoice::Address(value) => {
+                Some(Self::Address(value))
+            }
+            crate::shared::generated::types::ExtensionValueTypeChoice::Age(value) => {
+                Some(Self::Age(value))
+            }
+            crate::shared::generated::types::ExtensionValueTypeChoice::CodeableConcept(value) => {
+                Some(Self::CodeableConcept(value))
+            }
+            crate::shared::generated::types::ExtensionValueTypeChoice::Coding(value) => {
+                Some(Self::Coding(value))
+            }
+            crate::shared::generated::types::ExtensionValueTypeChoice::ContactPoint(value) => {
+                Some(Self::ContactPoint(value))
+            }
+            crate::shared::generated::types::ExtensionValueTypeChoice::Count(value) => {
+                Some(Self::Count(value))
+            }
+            crate::shared::generated::types::ExtensionValueTypeChoice::Distance(value) => {
+                Some(Self::Distance(value))
+            }
+            crate::shared::generated::types::ExtensionValueTypeChoice::Duration(value) => {
+                Some(Self::Duration(value))
+            }
+            crate::shared::generated::types::ExtensionValueTypeChoice::HumanName(value) => {
+                Some(Self::HumanName(value))
+            }
+            crate::shared::generated::types::ExtensionValueTypeChoice::Identifier(value) => {
+                Some(Self::Identifier(value))
+            }
+            crate::shared::generated::types::ExtensionValueTypeChoice::Money(value) => {
+                Some(Self::Money(value))
+            }
+            crate::shared::generated::types::ExtensionValueTypeChoice::Period(value) => {
+                Some(Self::Period(value))
+            }
+            crate::shared::generated::types::ExtensionValueTypeChoice::Quantity(value) => {
+                Some(Self::Quantity(value))
+            }
+            crate::shared::generated::types::ExtensionValueTypeChoice::Range(value) => {
+                Some(Self::Range(value))
+            }
+            crate::shared::generated::types::ExtensionValueTypeChoice::Ratio(value) => {
+                Some(Self::Ratio(value))
+            }
+            crate::shared::generated::types::ExtensionValueTypeChoice::Reference(value) => {
+                Some(Self::Reference(value))
+            }
+            crate::shared::generated::types::ExtensionValueTypeChoice::Timing(value) => {
+                Some(Self::Timing(value))
+            }
+            crate::shared::generated::types::ExtensionValueTypeChoice::ContactDetail(value) => {
+                Some(Self::ContactDetail(value))
+            }
+            crate::shared::generated::types::ExtensionValueTypeChoice::UsageContext(value) => {
+                Some(Self::UsageContext(value))
+            }
+            crate::shared::generated::types::ExtensionValueTypeChoice::Meta(value) => {
+                Some(Self::Meta(value))
+            }
+            crate::shared::generated::types::ExtensionValueTypeChoice::R4(value) => match value {
+                ExtensionValue::Annotation(value) => Some(Self::Annotation(value)),
+                ExtensionValue::Attachment(value) => Some(Self::Attachment(value)),
+                ExtensionValue::SampledData(value) => Some(Self::SampledData(value)),
+                ExtensionValue::Signature(value) => Some(Self::Signature(value)),
+                ExtensionValue::Contributor(value) => Some(Self::Contributor(value)),
+                ExtensionValue::DataRequirement(value) => Some(Self::DataRequirement(value)),
+                ExtensionValue::Expression(value) => Some(Self::Expression(value)),
+                ExtensionValue::ParameterDefinition(value) => {
+                    Some(Self::ParameterDefinition(value))
+                }
+                ExtensionValue::RelatedArtifact(value) => Some(Self::RelatedArtifact(value)),
+                ExtensionValue::TriggerDefinition(value) => Some(Self::TriggerDefinition(value)),
+                ExtensionValue::Dosage(value) => Some(Self::Dosage(value)),
+            },
+            crate::shared::generated::types::ExtensionValueTypeChoice::R5(_) => None,
+        }
+    }
+}
+impl From<Parameters> for crate::shared::generated::types::Parameters {
+    #[doc = " r4's `Parameters`, its values and resources moved, not copied."]
+    fn from(parameters: Parameters) -> Self {
+        crate::shared::generated::types::Parameters {
+            id: parameters.id,
+            meta: parameters.meta,
+            implicitRules: parameters.implicitRules,
+            language: parameters.language,
+            parameter: parameters
+                .parameter
+                .map(|parameters| parameters.into_iter().map(Into::into).collect()),
+        }
+    }
+}
+impl From<ParametersParameter> for crate::shared::generated::types::ParametersParameter {
+    #[doc = " r4's parameter, its values and resources moved, not copied."]
+    fn from(parameter: ParametersParameter) -> Self {
+        crate::shared::generated::types::ParametersParameter {
+            id: parameter.id,
+            extension: parameter.extension,
+            modifierExtension: parameter.modifierExtension,
+            name: parameter.name,
+            value: parameter.value.map(Into::into),
+            resource: parameter
+                .resource
+                .map(|resource| Box::new(crate::Resource::R4(*resource))),
+            part: parameter
+                .part
+                .map(|parameters| parameters.into_iter().map(Into::into).collect()),
+        }
+    }
+}
+impl Parameters {
+    #[doc = r" `parameters` as this release's, their values and resources"]
+    #[doc = r" moved, not copied. `None` if a value or resource they hold is"]
+    #[doc = r" of another release."]
+    #[must_use]
+    #[allow(clippy::manual_map)]
+    pub fn of_any_release(parameters: crate::shared::generated::types::Parameters) -> Option<Self> {
+        Some(Parameters {
+            id: parameters.id,
+            meta: parameters.meta,
+            implicitRules: parameters.implicitRules,
+            language: parameters.language,
+            parameter: match parameters.parameter {
+                Some(parameters) => Some(
+                    parameters
+                        .into_iter()
+                        .map(ParametersParameter::of_any_release)
+                        .collect::<Option<Vec<_>>>()?,
+                ),
+                None => None,
+            },
+        })
+    }
+}
+impl ParametersParameter {
+    #[doc = r" `parameter` as this release's, its values and resources moved,"]
+    #[doc = r" not copied. `None` if a value or resource it holds is of"]
+    #[doc = r" another release."]
+    #[must_use]
+    #[allow(clippy::manual_map)]
+    pub fn of_any_release(
+        parameter: crate::shared::generated::types::ParametersParameter,
+    ) -> Option<Self> {
+        Some(ParametersParameter {
+            id: parameter.id,
+            extension: parameter.extension,
+            modifierExtension: parameter.modifierExtension,
+            name: parameter.name,
+            value: match parameter.value {
+                Some(value) => Some(ParametersParameterValueTypeChoice::of_any_release(value)?),
+                None => None,
+            },
+            resource: match parameter.resource {
+                Some(resource) => Some(Box::new(match *resource {
+                    crate::Resource::R4(resource) => resource,
+                    crate::Resource::R5(_) => return None,
+                })),
+                None => None,
+            },
+            part: match parameter.part {
+                Some(parameters) => Some(
+                    parameters
+                        .into_iter()
+                        .map(ParametersParameter::of_any_release)
+                        .collect::<Option<Vec<_>>>()?,
+                ),
+                None => None,
+            },
+        })
+    }
+}
+#[derive(Clone, Reflect, Debug, haste_fhir_serialization_json :: derive :: FHIRSerdeSerialize)]
 #[fhir_serialize_type = "enum-variant"]
-#[serde(tag = "resourceType")]
 pub enum Resource {
     AccessPolicyV2(AccessPolicyV2),
     AccessPolicyV2Assignment(AccessPolicyV2Assignment),
@@ -54698,6 +45472,176 @@ pub enum Resource {
     VerificationResult(VerificationResult),
     VisionPrescription(VisionPrescription),
     ViewDefinition(ViewDefinition),
+}
+#[derive(serde :: Deserialize)]
+#[serde(remote = "Resource", tag = "resourceType")]
+enum TaggedResource {
+    AccessPolicyV2(AccessPolicyV2),
+    AccessPolicyV2Assignment(AccessPolicyV2Assignment),
+    AccessPolicyV3(AccessPolicyV3),
+    AccessPolicyV3Assignment(AccessPolicyV3Assignment),
+    ClientApplication(ClientApplication),
+    DeidentificationPolicy(DeidentificationPolicy),
+    HL7V2(HL7V2),
+    IdentityProvider(IdentityProvider),
+    Membership(Membership),
+    Project(Project),
+    User(User),
+    Account(Account),
+    ActivityDefinition(ActivityDefinition),
+    AdverseEvent(AdverseEvent),
+    AllergyIntolerance(AllergyIntolerance),
+    Appointment(Appointment),
+    AppointmentResponse(AppointmentResponse),
+    AuditEvent(AuditEvent),
+    Basic(Basic),
+    Binary(Binary),
+    BiologicallyDerivedProduct(BiologicallyDerivedProduct),
+    BodyStructure(BodyStructure),
+    Bundle(Bundle),
+    CapabilityStatement(CapabilityStatement),
+    CarePlan(CarePlan),
+    CareTeam(CareTeam),
+    CatalogEntry(CatalogEntry),
+    ChargeItem(ChargeItem),
+    ChargeItemDefinition(ChargeItemDefinition),
+    Claim(Claim),
+    ClaimResponse(ClaimResponse),
+    ClinicalImpression(ClinicalImpression),
+    CodeSystem(CodeSystem),
+    Communication(Communication),
+    CommunicationRequest(CommunicationRequest),
+    CompartmentDefinition(CompartmentDefinition),
+    Composition(Composition),
+    ConceptMap(ConceptMap),
+    Condition(Condition),
+    Consent(Consent),
+    Contract(Contract),
+    Coverage(Coverage),
+    CoverageEligibilityRequest(CoverageEligibilityRequest),
+    CoverageEligibilityResponse(CoverageEligibilityResponse),
+    DetectedIssue(DetectedIssue),
+    Device(Device),
+    DeviceDefinition(DeviceDefinition),
+    DeviceMetric(DeviceMetric),
+    DeviceRequest(DeviceRequest),
+    DeviceUseStatement(DeviceUseStatement),
+    DiagnosticReport(DiagnosticReport),
+    DocumentManifest(DocumentManifest),
+    DocumentReference(DocumentReference),
+    EffectEvidenceSynthesis(EffectEvidenceSynthesis),
+    Encounter(Encounter),
+    Endpoint(Endpoint),
+    EnrollmentRequest(EnrollmentRequest),
+    EnrollmentResponse(EnrollmentResponse),
+    EpisodeOfCare(EpisodeOfCare),
+    EventDefinition(EventDefinition),
+    Evidence(Evidence),
+    EvidenceVariable(EvidenceVariable),
+    ExampleScenario(ExampleScenario),
+    ExplanationOfBenefit(ExplanationOfBenefit),
+    FamilyMemberHistory(FamilyMemberHistory),
+    Flag(Flag),
+    Goal(Goal),
+    GraphDefinition(GraphDefinition),
+    Group(Group),
+    GuidanceResponse(GuidanceResponse),
+    HealthcareService(HealthcareService),
+    ImagingStudy(ImagingStudy),
+    Immunization(Immunization),
+    ImmunizationEvaluation(ImmunizationEvaluation),
+    ImmunizationRecommendation(ImmunizationRecommendation),
+    ImplementationGuide(ImplementationGuide),
+    InsurancePlan(InsurancePlan),
+    Invoice(Invoice),
+    Library(Library),
+    Linkage(Linkage),
+    List(List),
+    Location(Location),
+    Measure(Measure),
+    MeasureReport(MeasureReport),
+    Media(Media),
+    Medication(Medication),
+    MedicationAdministration(MedicationAdministration),
+    MedicationDispense(MedicationDispense),
+    MedicationKnowledge(MedicationKnowledge),
+    MedicationRequest(MedicationRequest),
+    MedicationStatement(MedicationStatement),
+    MedicinalProduct(MedicinalProduct),
+    MedicinalProductAuthorization(MedicinalProductAuthorization),
+    MedicinalProductContraindication(MedicinalProductContraindication),
+    MedicinalProductIndication(MedicinalProductIndication),
+    MedicinalProductIngredient(MedicinalProductIngredient),
+    MedicinalProductInteraction(MedicinalProductInteraction),
+    MedicinalProductManufactured(MedicinalProductManufactured),
+    MedicinalProductPackaged(MedicinalProductPackaged),
+    MedicinalProductPharmaceutical(MedicinalProductPharmaceutical),
+    MedicinalProductUndesirableEffect(MedicinalProductUndesirableEffect),
+    MessageDefinition(MessageDefinition),
+    MessageHeader(MessageHeader),
+    MolecularSequence(MolecularSequence),
+    NamingSystem(NamingSystem),
+    NutritionOrder(NutritionOrder),
+    Observation(Observation),
+    ObservationDefinition(ObservationDefinition),
+    OperationDefinition(OperationDefinition),
+    OperationOutcome(OperationOutcome),
+    Organization(Organization),
+    OrganizationAffiliation(OrganizationAffiliation),
+    Parameters(Parameters),
+    Patient(Patient),
+    PaymentNotice(PaymentNotice),
+    PaymentReconciliation(PaymentReconciliation),
+    Person(Person),
+    PlanDefinition(PlanDefinition),
+    Practitioner(Practitioner),
+    PractitionerRole(PractitionerRole),
+    Procedure(Procedure),
+    Provenance(Provenance),
+    Questionnaire(Questionnaire),
+    QuestionnaireResponse(QuestionnaireResponse),
+    RelatedPerson(RelatedPerson),
+    RequestGroup(RequestGroup),
+    ResearchDefinition(ResearchDefinition),
+    ResearchElementDefinition(ResearchElementDefinition),
+    ResearchStudy(ResearchStudy),
+    ResearchSubject(ResearchSubject),
+    RiskAssessment(RiskAssessment),
+    RiskEvidenceSynthesis(RiskEvidenceSynthesis),
+    Schedule(Schedule),
+    SearchParameter(SearchParameter),
+    ServiceRequest(ServiceRequest),
+    Slot(Slot),
+    Specimen(Specimen),
+    SpecimenDefinition(SpecimenDefinition),
+    StructureDefinition(StructureDefinition),
+    StructureMap(StructureMap),
+    Subscription(Subscription),
+    Substance(Substance),
+    SubstanceNucleicAcid(SubstanceNucleicAcid),
+    SubstancePolymer(SubstancePolymer),
+    SubstanceProtein(SubstanceProtein),
+    SubstanceReferenceInformation(SubstanceReferenceInformation),
+    SubstanceSourceMaterial(SubstanceSourceMaterial),
+    SubstanceSpecification(SubstanceSpecification),
+    SupplyDelivery(SupplyDelivery),
+    SupplyRequest(SupplyRequest),
+    Task(Task),
+    TerminologyCapabilities(TerminologyCapabilities),
+    TestReport(TestReport),
+    TestScript(TestScript),
+    ValueSet(ValueSet),
+    VerificationResult(VerificationResult),
+    VisionPrescription(VisionPrescription),
+    ViewDefinition(ViewDefinition),
+}
+impl<'de> serde::Deserialize<'de> for Resource {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let _release = haste_fhir_serialization_json::release::enter(
+            crate::shared::generated::FHIRRelease::R4 as u8,
+        );
+        TaggedResource::deserialize(deserializer)
+    }
 }
 impl Resource {
     #[doc = r" Returns true if the resource is empty, false otherwise."]
@@ -55275,1095 +46219,2125 @@ impl Resource {
         }
     }
 }
-pub use crate::shared::generated::resources::{ResourceType, ResourceTypeError};
+pub use crate::shared::generated::resources::{
+    AccessPolicyV2, AccessPolicyV2Assignment, AccessPolicyV2Attribute,
+    AccessPolicyV2AttributeOperation, AccessPolicyV2Rule, AccessPolicyV2RuleCondition,
+    AccessPolicyV2RuleTarget, AccessPolicyV2RuleTargetExpression, AccessPolicyV2Target,
+    AccessPolicyV3, AccessPolicyV3Assignment, AccessPolicyV3Attribute,
+    AccessPolicyV3AttributeOperation, AccessPolicyV3Manifest, AccessPolicyV3ManifestAttribute,
+    AccessPolicyV3Rule, AccessPolicyV3RuleCondition, AccessPolicyV3RuleData,
+    AccessPolicyV3RuleField, AccessPolicyV3RuleObligation, AccessPolicyV3RuleTarget,
+    AccountCoverage, AccountGuarantor, AllergyIntoleranceOnsetTypeChoice, Binary,
+    BiologicallyDerivedProductCollection, BiologicallyDerivedProductCollectionCollectedTypeChoice,
+    BundleEntryRequest, BundleEntrySearch, CapabilityStatementDocument,
+    CapabilityStatementMessaging, CapabilityStatementMessagingEndpoint,
+    CapabilityStatementMessagingSupportedMessage, CapabilityStatementRestInteraction,
+    CapabilityStatementRestResourceInteraction, CapabilityStatementRestResourceOperation,
+    CapabilityStatementRestResourceSearchParam, CapabilityStatementRestSecurity,
+    CapabilityStatementSoftware, ChargeItemOccurrenceTypeChoice, ClaimAccident,
+    ClaimAccidentLocationTypeChoice, ClaimDiagnosisDiagnosisTypeChoice, ClaimInsurance,
+    ClaimItemLocationTypeChoice, ClaimItemServicedTypeChoice, ClaimPayee, ClaimProcedure,
+    ClaimProcedureProcedureTypeChoice, ClaimRelated, ClaimResponseAddItemLocationTypeChoice,
+    ClaimResponseAddItemServicedTypeChoice, ClaimResponseInsurance, ClaimResponsePayment,
+    ClaimResponseTotal, ClaimSupportingInfoTimingTypeChoice, ClientApplication,
+    ClinicalImpressionEffectiveTypeChoice, CodeSystemConceptProperty,
+    CodeSystemConceptPropertyValueTypeChoice, CodeSystemFilter, CodeSystemProperty,
+    CommunicationRequestOccurrenceTypeChoice, ConditionAbatementTypeChoice,
+    ConditionOnsetTypeChoice, ConditionStage, ConsentProvisionData, ContractContentDefinition,
+    ContractTermActionOccurrenceTypeChoice, ContractTermActionSubject, ContractTermAssetContext,
+    ContractTermAssetValuedItem, ContractTermAssetValuedItemEntityTypeChoice,
+    ContractTermOfferParty, ContractTermSecurityLabel, ContractTermTopicTypeChoice,
+    ContractTopicTypeChoice, CoverageCostToBeneficiaryException,
+    CoverageCostToBeneficiaryValueTypeChoice, CoverageEligibilityRequestInsurance,
+    CoverageEligibilityRequestItem, CoverageEligibilityRequestItemDiagnosis,
+    CoverageEligibilityRequestItemDiagnosisDiagnosisTypeChoice,
+    CoverageEligibilityRequestServicedTypeChoice, CoverageEligibilityRequestSupportingInfo,
+    CoverageEligibilityResponseInsurance, CoverageEligibilityResponseInsuranceItem,
+    CoverageEligibilityResponseInsuranceItemBenefit,
+    CoverageEligibilityResponseInsuranceItemBenefitAllowedTypeChoice,
+    CoverageEligibilityResponseInsuranceItemBenefitUsedTypeChoice,
+    CoverageEligibilityResponseServicedTypeChoice, DeidentificationPolicy,
+    DeidentificationPolicyRule, DeidentificationPolicyRuleParam,
+    DeidentificationPolicyRuleParamCase, DeidentificationPolicyRuleTarget, DetectedIssueEvidence,
+    DetectedIssueIdentifiedTypeChoice, DeviceDefinitionMaterial, DeviceMetricCalibration,
+    DeviceRequestOccurrenceTypeChoice, DeviceRequestParameter,
+    DeviceRequestParameterValueTypeChoice, DiagnosticReportEffectiveTypeChoice,
+    EpisodeOfCareStatusHistory, EventDefinitionSubjectTypeChoice, ExplanationOfBenefitAccident,
+    ExplanationOfBenefitAccidentLocationTypeChoice, ExplanationOfBenefitAddItemLocationTypeChoice,
+    ExplanationOfBenefitAddItemServicedTypeChoice, ExplanationOfBenefitBenefitBalance,
+    ExplanationOfBenefitBenefitBalanceFinancial,
+    ExplanationOfBenefitBenefitBalanceFinancialAllowedTypeChoice,
+    ExplanationOfBenefitBenefitBalanceFinancialUsedTypeChoice,
+    ExplanationOfBenefitDiagnosisDiagnosisTypeChoice, ExplanationOfBenefitInsurance,
+    ExplanationOfBenefitItemLocationTypeChoice, ExplanationOfBenefitItemServicedTypeChoice,
+    ExplanationOfBenefitPayee, ExplanationOfBenefitPayment, ExplanationOfBenefitProcedure,
+    ExplanationOfBenefitProcedureProcedureTypeChoice, ExplanationOfBenefitRelated,
+    ExplanationOfBenefitSupportingInfoTimingTypeChoice, ExplanationOfBenefitTotal,
+    FamilyMemberHistoryAgeTypeChoice, FamilyMemberHistoryBornTypeChoice,
+    FamilyMemberHistoryConditionOnsetTypeChoice, FamilyMemberHistoryDeceasedTypeChoice,
+    GoalStartTypeChoice, GoalTarget, GoalTargetDetailTypeChoice, GoalTargetDueTypeChoice,
+    GroupCharacteristic, GroupCharacteristicValueTypeChoice, GuidanceResponseModuleTypeChoice,
+    HL7V2, HL7V2Segments, HL7V2SegmentsFields, HL7V2SegmentsFieldsValue,
+    HL7V2SegmentsFieldsValueValue, HealthcareServiceEligibility, IdentityProvider,
+    IdentityProviderOidc, IdentityProviderOidcClient, IdentityProviderOidcPkce,
+    ImagingStudySeriesInstance, ImmunizationOccurrenceTypeChoice,
+    ImmunizationRecommendationRecommendationDateCriterion, ImplementationGuideDefinitionTemplate,
+    ImplementationGuideManifestPage, InsurancePlanCoverage, InsurancePlanCoverageBenefit,
+    InsurancePlanCoverageBenefitLimit, InsurancePlanPlan, InsurancePlanPlanGeneralCost,
+    InsurancePlanPlanSpecificCost, InsurancePlanPlanSpecificCostBenefit,
+    InsurancePlanPlanSpecificCostBenefitCost, InvoiceLineItemChargeItemTypeChoice,
+    InvoiceParticipant, LibrarySubjectTypeChoice, LinkageItem, ListEntry, LocationPosition,
+    MeasureSubjectTypeChoice, MedicationAdministrationDosage,
+    MedicationAdministrationDosageRateTypeChoice, MedicationBatch,
+    MedicationKnowledgeMonitoringProgram, MedicationKnowledgeRegulatoryMaxDispense,
+    MedicationKnowledgeRegulatorySubstitution, MedicationKnowledgeRelatedMedicationKnowledge,
+    MedicationRequestDispenseRequestInitialFill, MedicationRequestSubstitution,
+    MedicationRequestSubstitutionAllowedTypeChoice, Membership, MessageDefinitionAllowedResponse,
+    MessageDefinitionEventTypeChoice, NutritionOrderEnteralFormulaAdministrationRateTypeChoice,
+    NutritionOrderOralDietNutrient, NutritionOrderOralDietTexture, ObservationEffectiveTypeChoice,
+    OperationDefinitionOverload, OperationDefinitionParameterBinding,
+    OperationDefinitionParameterReferencedFrom, OperationOutcomeIssue, PatientCommunication,
+    PatientContact, PatientDeceasedTypeChoice, PatientLink, PatientMultipleBirthTypeChoice,
+    PaymentReconciliationProcessNote, PersonLink, PlanDefinitionActionDefinitionTypeChoice,
+    PlanDefinitionActionRelatedActionOffsetTypeChoice, PractitionerQualification,
+    ProcedureFocalDevice, Project, ProjectIdentityProviderSetting, ProvenanceOccurredTypeChoice,
+    QuestionnaireItemAnswerOption, QuestionnaireItemAnswerOptionValueTypeChoice,
+    QuestionnaireItemEnableWhen, QuestionnaireItemEnableWhenAnswerTypeChoice,
+    RelatedPersonCommunication, RiskAssessmentOccurrenceTypeChoice, RiskAssessmentPrediction,
+    RiskAssessmentPredictionProbabilityTypeChoice, RiskAssessmentPredictionWhenTypeChoice,
+    SearchParameterComponent, ServiceRequestAsNeededTypeChoice, ServiceRequestOccurrenceTypeChoice,
+    ServiceRequestQuantityTypeChoice, SpecimenCollectionCollectedTypeChoice,
+    SpecimenCollectionFastingStatusTypeChoice,
+    SpecimenDefinitionTypeTestedContainerMinimumVolumeTypeChoice, SpecimenProcessingTimeTypeChoice,
+    StructureDefinitionContext, StructureDefinitionMapping, StructureMapGroupInput,
+    StructureMapStructure, SubstanceIngredient, SubstanceIngredientSubstanceTypeChoice,
+    SubstanceNucleicAcidSubunitLinkage, SubstanceNucleicAcidSubunitSugar,
+    SubstanceReferenceInformationGene, SubstanceReferenceInformationGeneElement,
+    SubstanceReferenceInformationTarget, SubstanceReferenceInformationTargetAmountTypeChoice,
+    SubstanceSourceMaterialFractionDescription, SubstanceSourceMaterialOrganism,
+    SubstanceSourceMaterialOrganismAuthor, SubstanceSourceMaterialOrganismHybrid,
+    SubstanceSourceMaterialOrganismOrganismGeneral, SubstanceSourceMaterialPartDescription,
+    SupplyDeliveryOccurrenceTypeChoice, SupplyRequestOccurrenceTypeChoice, SupplyRequestParameter,
+    SupplyRequestParameterValueTypeChoice, TaskRestriction, TerminologyCapabilitiesClosure,
+    TerminologyCapabilitiesCodeSystemVersionFilter, TerminologyCapabilitiesExpansion,
+    TerminologyCapabilitiesExpansionParameter, TerminologyCapabilitiesImplementation,
+    TerminologyCapabilitiesSoftware, TerminologyCapabilitiesTranslation,
+    TerminologyCapabilitiesValidateCode, TestReportParticipant, TestReportSetupActionOperation,
+    TestReportTeardown, TestReportTeardownAction, TestScriptFixture, TestScriptMetadata,
+    TestScriptMetadataCapability, TestScriptMetadataLink,
+    TestScriptSetupActionOperationRequestHeader, TestScriptVariable, User,
+    ValueSetComposeIncludeFilter, ValueSetExpansionParameter,
+    ValueSetExpansionParameterValueTypeChoice, VerificationResultPrimarySource,
+    ViewDefinitionConstant, ViewDefinitionConstantValueTypeChoice, ViewDefinitionSelect,
+    ViewDefinitionSelectColumn, ViewDefinitionSelectColumnTag,
+    ViewDefinitionVersionAlgorithmTypeChoice, ViewDefinitionWhere,
+    VisionPrescriptionLensSpecificationPrism,
+};
+pub use crate::shared::generated::resources::{
+    AnyResourceType, FilterFieldsError, ResourceTypeError,
+};
+#[derive(
+    Debug,
+    Clone,
+    Copy,
+    PartialEq,
+    Eq,
+    Hash,
+    serde :: Deserialize,
+    serde :: Serialize,
+    PartialOrd,
+    Ord,
+)]
+pub enum ResourceType {
+    AccessPolicyV2,
+    AccessPolicyV2Assignment,
+    AccessPolicyV3,
+    AccessPolicyV3Assignment,
+    ClientApplication,
+    DeidentificationPolicy,
+    HL7V2,
+    IdentityProvider,
+    Membership,
+    Project,
+    User,
+    Account,
+    ActivityDefinition,
+    AdverseEvent,
+    AllergyIntolerance,
+    Appointment,
+    AppointmentResponse,
+    AuditEvent,
+    Basic,
+    Binary,
+    BiologicallyDerivedProduct,
+    BodyStructure,
+    Bundle,
+    CapabilityStatement,
+    CarePlan,
+    CareTeam,
+    CatalogEntry,
+    ChargeItem,
+    ChargeItemDefinition,
+    Claim,
+    ClaimResponse,
+    ClinicalImpression,
+    CodeSystem,
+    Communication,
+    CommunicationRequest,
+    CompartmentDefinition,
+    Composition,
+    ConceptMap,
+    Condition,
+    Consent,
+    Contract,
+    Coverage,
+    CoverageEligibilityRequest,
+    CoverageEligibilityResponse,
+    DetectedIssue,
+    Device,
+    DeviceDefinition,
+    DeviceMetric,
+    DeviceRequest,
+    DeviceUseStatement,
+    DiagnosticReport,
+    DocumentManifest,
+    DocumentReference,
+    EffectEvidenceSynthesis,
+    Encounter,
+    Endpoint,
+    EnrollmentRequest,
+    EnrollmentResponse,
+    EpisodeOfCare,
+    EventDefinition,
+    Evidence,
+    EvidenceVariable,
+    ExampleScenario,
+    ExplanationOfBenefit,
+    FamilyMemberHistory,
+    Flag,
+    Goal,
+    GraphDefinition,
+    Group,
+    GuidanceResponse,
+    HealthcareService,
+    ImagingStudy,
+    Immunization,
+    ImmunizationEvaluation,
+    ImmunizationRecommendation,
+    ImplementationGuide,
+    InsurancePlan,
+    Invoice,
+    Library,
+    Linkage,
+    List,
+    Location,
+    Measure,
+    MeasureReport,
+    Media,
+    Medication,
+    MedicationAdministration,
+    MedicationDispense,
+    MedicationKnowledge,
+    MedicationRequest,
+    MedicationStatement,
+    MedicinalProduct,
+    MedicinalProductAuthorization,
+    MedicinalProductContraindication,
+    MedicinalProductIndication,
+    MedicinalProductIngredient,
+    MedicinalProductInteraction,
+    MedicinalProductManufactured,
+    MedicinalProductPackaged,
+    MedicinalProductPharmaceutical,
+    MedicinalProductUndesirableEffect,
+    MessageDefinition,
+    MessageHeader,
+    MolecularSequence,
+    NamingSystem,
+    NutritionOrder,
+    Observation,
+    ObservationDefinition,
+    OperationDefinition,
+    OperationOutcome,
+    Organization,
+    OrganizationAffiliation,
+    Parameters,
+    Patient,
+    PaymentNotice,
+    PaymentReconciliation,
+    Person,
+    PlanDefinition,
+    Practitioner,
+    PractitionerRole,
+    Procedure,
+    Provenance,
+    Questionnaire,
+    QuestionnaireResponse,
+    RelatedPerson,
+    RequestGroup,
+    ResearchDefinition,
+    ResearchElementDefinition,
+    ResearchStudy,
+    ResearchSubject,
+    RiskAssessment,
+    RiskEvidenceSynthesis,
+    Schedule,
+    SearchParameter,
+    ServiceRequest,
+    Slot,
+    Specimen,
+    SpecimenDefinition,
+    StructureDefinition,
+    StructureMap,
+    Subscription,
+    Substance,
+    SubstanceNucleicAcid,
+    SubstancePolymer,
+    SubstanceProtein,
+    SubstanceReferenceInformation,
+    SubstanceSourceMaterial,
+    SubstanceSpecification,
+    SupplyDelivery,
+    SupplyRequest,
+    Task,
+    TerminologyCapabilities,
+    TestReport,
+    TestScript,
+    ValueSet,
+    VerificationResult,
+    VisionPrescription,
+    ViewDefinition,
+}
+impl ResourceType {
+    #[doc = r" The FHIR name of every resource type, as `as_ref` returns it."]
+    pub const NAMES: &'static [&'static str] = &[
+        "AccessPolicyV2",
+        "AccessPolicyV2Assignment",
+        "AccessPolicyV3",
+        "AccessPolicyV3Assignment",
+        "ClientApplication",
+        "DeidentificationPolicy",
+        "HL7V2",
+        "IdentityProvider",
+        "Membership",
+        "Project",
+        "User",
+        "Account",
+        "ActivityDefinition",
+        "AdverseEvent",
+        "AllergyIntolerance",
+        "Appointment",
+        "AppointmentResponse",
+        "AuditEvent",
+        "Basic",
+        "Binary",
+        "BiologicallyDerivedProduct",
+        "BodyStructure",
+        "Bundle",
+        "CapabilityStatement",
+        "CarePlan",
+        "CareTeam",
+        "CatalogEntry",
+        "ChargeItem",
+        "ChargeItemDefinition",
+        "Claim",
+        "ClaimResponse",
+        "ClinicalImpression",
+        "CodeSystem",
+        "Communication",
+        "CommunicationRequest",
+        "CompartmentDefinition",
+        "Composition",
+        "ConceptMap",
+        "Condition",
+        "Consent",
+        "Contract",
+        "Coverage",
+        "CoverageEligibilityRequest",
+        "CoverageEligibilityResponse",
+        "DetectedIssue",
+        "Device",
+        "DeviceDefinition",
+        "DeviceMetric",
+        "DeviceRequest",
+        "DeviceUseStatement",
+        "DiagnosticReport",
+        "DocumentManifest",
+        "DocumentReference",
+        "EffectEvidenceSynthesis",
+        "Encounter",
+        "Endpoint",
+        "EnrollmentRequest",
+        "EnrollmentResponse",
+        "EpisodeOfCare",
+        "EventDefinition",
+        "Evidence",
+        "EvidenceVariable",
+        "ExampleScenario",
+        "ExplanationOfBenefit",
+        "FamilyMemberHistory",
+        "Flag",
+        "Goal",
+        "GraphDefinition",
+        "Group",
+        "GuidanceResponse",
+        "HealthcareService",
+        "ImagingStudy",
+        "Immunization",
+        "ImmunizationEvaluation",
+        "ImmunizationRecommendation",
+        "ImplementationGuide",
+        "InsurancePlan",
+        "Invoice",
+        "Library",
+        "Linkage",
+        "List",
+        "Location",
+        "Measure",
+        "MeasureReport",
+        "Media",
+        "Medication",
+        "MedicationAdministration",
+        "MedicationDispense",
+        "MedicationKnowledge",
+        "MedicationRequest",
+        "MedicationStatement",
+        "MedicinalProduct",
+        "MedicinalProductAuthorization",
+        "MedicinalProductContraindication",
+        "MedicinalProductIndication",
+        "MedicinalProductIngredient",
+        "MedicinalProductInteraction",
+        "MedicinalProductManufactured",
+        "MedicinalProductPackaged",
+        "MedicinalProductPharmaceutical",
+        "MedicinalProductUndesirableEffect",
+        "MessageDefinition",
+        "MessageHeader",
+        "MolecularSequence",
+        "NamingSystem",
+        "NutritionOrder",
+        "Observation",
+        "ObservationDefinition",
+        "OperationDefinition",
+        "OperationOutcome",
+        "Organization",
+        "OrganizationAffiliation",
+        "Parameters",
+        "Patient",
+        "PaymentNotice",
+        "PaymentReconciliation",
+        "Person",
+        "PlanDefinition",
+        "Practitioner",
+        "PractitionerRole",
+        "Procedure",
+        "Provenance",
+        "Questionnaire",
+        "QuestionnaireResponse",
+        "RelatedPerson",
+        "RequestGroup",
+        "ResearchDefinition",
+        "ResearchElementDefinition",
+        "ResearchStudy",
+        "ResearchSubject",
+        "RiskAssessment",
+        "RiskEvidenceSynthesis",
+        "Schedule",
+        "SearchParameter",
+        "ServiceRequest",
+        "Slot",
+        "Specimen",
+        "SpecimenDefinition",
+        "StructureDefinition",
+        "StructureMap",
+        "Subscription",
+        "Substance",
+        "SubstanceNucleicAcid",
+        "SubstancePolymer",
+        "SubstanceProtein",
+        "SubstanceReferenceInformation",
+        "SubstanceSourceMaterial",
+        "SubstanceSpecification",
+        "SupplyDelivery",
+        "SupplyRequest",
+        "Task",
+        "TerminologyCapabilities",
+        "TestReport",
+        "TestScript",
+        "ValueSet",
+        "VerificationResult",
+        "VisionPrescription",
+        "ViewDefinition",
+    ];
+}
+impl AsRef<str> for ResourceType {
+    fn as_ref(&self) -> &str {
+        match self {
+            ResourceType::AccessPolicyV2 => "AccessPolicyV2",
+            ResourceType::AccessPolicyV2Assignment => "AccessPolicyV2Assignment",
+            ResourceType::AccessPolicyV3 => "AccessPolicyV3",
+            ResourceType::AccessPolicyV3Assignment => "AccessPolicyV3Assignment",
+            ResourceType::ClientApplication => "ClientApplication",
+            ResourceType::DeidentificationPolicy => "DeidentificationPolicy",
+            ResourceType::HL7V2 => "HL7V2",
+            ResourceType::IdentityProvider => "IdentityProvider",
+            ResourceType::Membership => "Membership",
+            ResourceType::Project => "Project",
+            ResourceType::User => "User",
+            ResourceType::Account => "Account",
+            ResourceType::ActivityDefinition => "ActivityDefinition",
+            ResourceType::AdverseEvent => "AdverseEvent",
+            ResourceType::AllergyIntolerance => "AllergyIntolerance",
+            ResourceType::Appointment => "Appointment",
+            ResourceType::AppointmentResponse => "AppointmentResponse",
+            ResourceType::AuditEvent => "AuditEvent",
+            ResourceType::Basic => "Basic",
+            ResourceType::Binary => "Binary",
+            ResourceType::BiologicallyDerivedProduct => "BiologicallyDerivedProduct",
+            ResourceType::BodyStructure => "BodyStructure",
+            ResourceType::Bundle => "Bundle",
+            ResourceType::CapabilityStatement => "CapabilityStatement",
+            ResourceType::CarePlan => "CarePlan",
+            ResourceType::CareTeam => "CareTeam",
+            ResourceType::CatalogEntry => "CatalogEntry",
+            ResourceType::ChargeItem => "ChargeItem",
+            ResourceType::ChargeItemDefinition => "ChargeItemDefinition",
+            ResourceType::Claim => "Claim",
+            ResourceType::ClaimResponse => "ClaimResponse",
+            ResourceType::ClinicalImpression => "ClinicalImpression",
+            ResourceType::CodeSystem => "CodeSystem",
+            ResourceType::Communication => "Communication",
+            ResourceType::CommunicationRequest => "CommunicationRequest",
+            ResourceType::CompartmentDefinition => "CompartmentDefinition",
+            ResourceType::Composition => "Composition",
+            ResourceType::ConceptMap => "ConceptMap",
+            ResourceType::Condition => "Condition",
+            ResourceType::Consent => "Consent",
+            ResourceType::Contract => "Contract",
+            ResourceType::Coverage => "Coverage",
+            ResourceType::CoverageEligibilityRequest => "CoverageEligibilityRequest",
+            ResourceType::CoverageEligibilityResponse => "CoverageEligibilityResponse",
+            ResourceType::DetectedIssue => "DetectedIssue",
+            ResourceType::Device => "Device",
+            ResourceType::DeviceDefinition => "DeviceDefinition",
+            ResourceType::DeviceMetric => "DeviceMetric",
+            ResourceType::DeviceRequest => "DeviceRequest",
+            ResourceType::DeviceUseStatement => "DeviceUseStatement",
+            ResourceType::DiagnosticReport => "DiagnosticReport",
+            ResourceType::DocumentManifest => "DocumentManifest",
+            ResourceType::DocumentReference => "DocumentReference",
+            ResourceType::EffectEvidenceSynthesis => "EffectEvidenceSynthesis",
+            ResourceType::Encounter => "Encounter",
+            ResourceType::Endpoint => "Endpoint",
+            ResourceType::EnrollmentRequest => "EnrollmentRequest",
+            ResourceType::EnrollmentResponse => "EnrollmentResponse",
+            ResourceType::EpisodeOfCare => "EpisodeOfCare",
+            ResourceType::EventDefinition => "EventDefinition",
+            ResourceType::Evidence => "Evidence",
+            ResourceType::EvidenceVariable => "EvidenceVariable",
+            ResourceType::ExampleScenario => "ExampleScenario",
+            ResourceType::ExplanationOfBenefit => "ExplanationOfBenefit",
+            ResourceType::FamilyMemberHistory => "FamilyMemberHistory",
+            ResourceType::Flag => "Flag",
+            ResourceType::Goal => "Goal",
+            ResourceType::GraphDefinition => "GraphDefinition",
+            ResourceType::Group => "Group",
+            ResourceType::GuidanceResponse => "GuidanceResponse",
+            ResourceType::HealthcareService => "HealthcareService",
+            ResourceType::ImagingStudy => "ImagingStudy",
+            ResourceType::Immunization => "Immunization",
+            ResourceType::ImmunizationEvaluation => "ImmunizationEvaluation",
+            ResourceType::ImmunizationRecommendation => "ImmunizationRecommendation",
+            ResourceType::ImplementationGuide => "ImplementationGuide",
+            ResourceType::InsurancePlan => "InsurancePlan",
+            ResourceType::Invoice => "Invoice",
+            ResourceType::Library => "Library",
+            ResourceType::Linkage => "Linkage",
+            ResourceType::List => "List",
+            ResourceType::Location => "Location",
+            ResourceType::Measure => "Measure",
+            ResourceType::MeasureReport => "MeasureReport",
+            ResourceType::Media => "Media",
+            ResourceType::Medication => "Medication",
+            ResourceType::MedicationAdministration => "MedicationAdministration",
+            ResourceType::MedicationDispense => "MedicationDispense",
+            ResourceType::MedicationKnowledge => "MedicationKnowledge",
+            ResourceType::MedicationRequest => "MedicationRequest",
+            ResourceType::MedicationStatement => "MedicationStatement",
+            ResourceType::MedicinalProduct => "MedicinalProduct",
+            ResourceType::MedicinalProductAuthorization => "MedicinalProductAuthorization",
+            ResourceType::MedicinalProductContraindication => "MedicinalProductContraindication",
+            ResourceType::MedicinalProductIndication => "MedicinalProductIndication",
+            ResourceType::MedicinalProductIngredient => "MedicinalProductIngredient",
+            ResourceType::MedicinalProductInteraction => "MedicinalProductInteraction",
+            ResourceType::MedicinalProductManufactured => "MedicinalProductManufactured",
+            ResourceType::MedicinalProductPackaged => "MedicinalProductPackaged",
+            ResourceType::MedicinalProductPharmaceutical => "MedicinalProductPharmaceutical",
+            ResourceType::MedicinalProductUndesirableEffect => "MedicinalProductUndesirableEffect",
+            ResourceType::MessageDefinition => "MessageDefinition",
+            ResourceType::MessageHeader => "MessageHeader",
+            ResourceType::MolecularSequence => "MolecularSequence",
+            ResourceType::NamingSystem => "NamingSystem",
+            ResourceType::NutritionOrder => "NutritionOrder",
+            ResourceType::Observation => "Observation",
+            ResourceType::ObservationDefinition => "ObservationDefinition",
+            ResourceType::OperationDefinition => "OperationDefinition",
+            ResourceType::OperationOutcome => "OperationOutcome",
+            ResourceType::Organization => "Organization",
+            ResourceType::OrganizationAffiliation => "OrganizationAffiliation",
+            ResourceType::Parameters => "Parameters",
+            ResourceType::Patient => "Patient",
+            ResourceType::PaymentNotice => "PaymentNotice",
+            ResourceType::PaymentReconciliation => "PaymentReconciliation",
+            ResourceType::Person => "Person",
+            ResourceType::PlanDefinition => "PlanDefinition",
+            ResourceType::Practitioner => "Practitioner",
+            ResourceType::PractitionerRole => "PractitionerRole",
+            ResourceType::Procedure => "Procedure",
+            ResourceType::Provenance => "Provenance",
+            ResourceType::Questionnaire => "Questionnaire",
+            ResourceType::QuestionnaireResponse => "QuestionnaireResponse",
+            ResourceType::RelatedPerson => "RelatedPerson",
+            ResourceType::RequestGroup => "RequestGroup",
+            ResourceType::ResearchDefinition => "ResearchDefinition",
+            ResourceType::ResearchElementDefinition => "ResearchElementDefinition",
+            ResourceType::ResearchStudy => "ResearchStudy",
+            ResourceType::ResearchSubject => "ResearchSubject",
+            ResourceType::RiskAssessment => "RiskAssessment",
+            ResourceType::RiskEvidenceSynthesis => "RiskEvidenceSynthesis",
+            ResourceType::Schedule => "Schedule",
+            ResourceType::SearchParameter => "SearchParameter",
+            ResourceType::ServiceRequest => "ServiceRequest",
+            ResourceType::Slot => "Slot",
+            ResourceType::Specimen => "Specimen",
+            ResourceType::SpecimenDefinition => "SpecimenDefinition",
+            ResourceType::StructureDefinition => "StructureDefinition",
+            ResourceType::StructureMap => "StructureMap",
+            ResourceType::Subscription => "Subscription",
+            ResourceType::Substance => "Substance",
+            ResourceType::SubstanceNucleicAcid => "SubstanceNucleicAcid",
+            ResourceType::SubstancePolymer => "SubstancePolymer",
+            ResourceType::SubstanceProtein => "SubstanceProtein",
+            ResourceType::SubstanceReferenceInformation => "SubstanceReferenceInformation",
+            ResourceType::SubstanceSourceMaterial => "SubstanceSourceMaterial",
+            ResourceType::SubstanceSpecification => "SubstanceSpecification",
+            ResourceType::SupplyDelivery => "SupplyDelivery",
+            ResourceType::SupplyRequest => "SupplyRequest",
+            ResourceType::Task => "Task",
+            ResourceType::TerminologyCapabilities => "TerminologyCapabilities",
+            ResourceType::TestReport => "TestReport",
+            ResourceType::TestScript => "TestScript",
+            ResourceType::ValueSet => "ValueSet",
+            ResourceType::VerificationResult => "VerificationResult",
+            ResourceType::VisionPrescription => "VisionPrescription",
+            ResourceType::ViewDefinition => "ViewDefinition",
+        }
+    }
+}
+impl TryFrom<String> for ResourceType {
+    type Error = ResourceTypeError;
+    fn try_from(s: String) -> Result<Self, Self::Error> {
+        Self::try_from(s.as_str())
+    }
+}
+impl TryFrom<&str> for ResourceType {
+    type Error = ResourceTypeError;
+    fn try_from(s: &str) -> Result<Self, Self::Error> {
+        match s {
+            "AccessPolicyV2" => Ok(ResourceType::AccessPolicyV2),
+            "AccessPolicyV2Assignment" => Ok(ResourceType::AccessPolicyV2Assignment),
+            "AccessPolicyV3" => Ok(ResourceType::AccessPolicyV3),
+            "AccessPolicyV3Assignment" => Ok(ResourceType::AccessPolicyV3Assignment),
+            "ClientApplication" => Ok(ResourceType::ClientApplication),
+            "DeidentificationPolicy" => Ok(ResourceType::DeidentificationPolicy),
+            "HL7V2" => Ok(ResourceType::HL7V2),
+            "IdentityProvider" => Ok(ResourceType::IdentityProvider),
+            "Membership" => Ok(ResourceType::Membership),
+            "Project" => Ok(ResourceType::Project),
+            "User" => Ok(ResourceType::User),
+            "Account" => Ok(ResourceType::Account),
+            "ActivityDefinition" => Ok(ResourceType::ActivityDefinition),
+            "AdverseEvent" => Ok(ResourceType::AdverseEvent),
+            "AllergyIntolerance" => Ok(ResourceType::AllergyIntolerance),
+            "Appointment" => Ok(ResourceType::Appointment),
+            "AppointmentResponse" => Ok(ResourceType::AppointmentResponse),
+            "AuditEvent" => Ok(ResourceType::AuditEvent),
+            "Basic" => Ok(ResourceType::Basic),
+            "Binary" => Ok(ResourceType::Binary),
+            "BiologicallyDerivedProduct" => Ok(ResourceType::BiologicallyDerivedProduct),
+            "BodyStructure" => Ok(ResourceType::BodyStructure),
+            "Bundle" => Ok(ResourceType::Bundle),
+            "CapabilityStatement" => Ok(ResourceType::CapabilityStatement),
+            "CarePlan" => Ok(ResourceType::CarePlan),
+            "CareTeam" => Ok(ResourceType::CareTeam),
+            "CatalogEntry" => Ok(ResourceType::CatalogEntry),
+            "ChargeItem" => Ok(ResourceType::ChargeItem),
+            "ChargeItemDefinition" => Ok(ResourceType::ChargeItemDefinition),
+            "Claim" => Ok(ResourceType::Claim),
+            "ClaimResponse" => Ok(ResourceType::ClaimResponse),
+            "ClinicalImpression" => Ok(ResourceType::ClinicalImpression),
+            "CodeSystem" => Ok(ResourceType::CodeSystem),
+            "Communication" => Ok(ResourceType::Communication),
+            "CommunicationRequest" => Ok(ResourceType::CommunicationRequest),
+            "CompartmentDefinition" => Ok(ResourceType::CompartmentDefinition),
+            "Composition" => Ok(ResourceType::Composition),
+            "ConceptMap" => Ok(ResourceType::ConceptMap),
+            "Condition" => Ok(ResourceType::Condition),
+            "Consent" => Ok(ResourceType::Consent),
+            "Contract" => Ok(ResourceType::Contract),
+            "Coverage" => Ok(ResourceType::Coverage),
+            "CoverageEligibilityRequest" => Ok(ResourceType::CoverageEligibilityRequest),
+            "CoverageEligibilityResponse" => Ok(ResourceType::CoverageEligibilityResponse),
+            "DetectedIssue" => Ok(ResourceType::DetectedIssue),
+            "Device" => Ok(ResourceType::Device),
+            "DeviceDefinition" => Ok(ResourceType::DeviceDefinition),
+            "DeviceMetric" => Ok(ResourceType::DeviceMetric),
+            "DeviceRequest" => Ok(ResourceType::DeviceRequest),
+            "DeviceUseStatement" => Ok(ResourceType::DeviceUseStatement),
+            "DiagnosticReport" => Ok(ResourceType::DiagnosticReport),
+            "DocumentManifest" => Ok(ResourceType::DocumentManifest),
+            "DocumentReference" => Ok(ResourceType::DocumentReference),
+            "EffectEvidenceSynthesis" => Ok(ResourceType::EffectEvidenceSynthesis),
+            "Encounter" => Ok(ResourceType::Encounter),
+            "Endpoint" => Ok(ResourceType::Endpoint),
+            "EnrollmentRequest" => Ok(ResourceType::EnrollmentRequest),
+            "EnrollmentResponse" => Ok(ResourceType::EnrollmentResponse),
+            "EpisodeOfCare" => Ok(ResourceType::EpisodeOfCare),
+            "EventDefinition" => Ok(ResourceType::EventDefinition),
+            "Evidence" => Ok(ResourceType::Evidence),
+            "EvidenceVariable" => Ok(ResourceType::EvidenceVariable),
+            "ExampleScenario" => Ok(ResourceType::ExampleScenario),
+            "ExplanationOfBenefit" => Ok(ResourceType::ExplanationOfBenefit),
+            "FamilyMemberHistory" => Ok(ResourceType::FamilyMemberHistory),
+            "Flag" => Ok(ResourceType::Flag),
+            "Goal" => Ok(ResourceType::Goal),
+            "GraphDefinition" => Ok(ResourceType::GraphDefinition),
+            "Group" => Ok(ResourceType::Group),
+            "GuidanceResponse" => Ok(ResourceType::GuidanceResponse),
+            "HealthcareService" => Ok(ResourceType::HealthcareService),
+            "ImagingStudy" => Ok(ResourceType::ImagingStudy),
+            "Immunization" => Ok(ResourceType::Immunization),
+            "ImmunizationEvaluation" => Ok(ResourceType::ImmunizationEvaluation),
+            "ImmunizationRecommendation" => Ok(ResourceType::ImmunizationRecommendation),
+            "ImplementationGuide" => Ok(ResourceType::ImplementationGuide),
+            "InsurancePlan" => Ok(ResourceType::InsurancePlan),
+            "Invoice" => Ok(ResourceType::Invoice),
+            "Library" => Ok(ResourceType::Library),
+            "Linkage" => Ok(ResourceType::Linkage),
+            "List" => Ok(ResourceType::List),
+            "Location" => Ok(ResourceType::Location),
+            "Measure" => Ok(ResourceType::Measure),
+            "MeasureReport" => Ok(ResourceType::MeasureReport),
+            "Media" => Ok(ResourceType::Media),
+            "Medication" => Ok(ResourceType::Medication),
+            "MedicationAdministration" => Ok(ResourceType::MedicationAdministration),
+            "MedicationDispense" => Ok(ResourceType::MedicationDispense),
+            "MedicationKnowledge" => Ok(ResourceType::MedicationKnowledge),
+            "MedicationRequest" => Ok(ResourceType::MedicationRequest),
+            "MedicationStatement" => Ok(ResourceType::MedicationStatement),
+            "MedicinalProduct" => Ok(ResourceType::MedicinalProduct),
+            "MedicinalProductAuthorization" => Ok(ResourceType::MedicinalProductAuthorization),
+            "MedicinalProductContraindication" => {
+                Ok(ResourceType::MedicinalProductContraindication)
+            }
+            "MedicinalProductIndication" => Ok(ResourceType::MedicinalProductIndication),
+            "MedicinalProductIngredient" => Ok(ResourceType::MedicinalProductIngredient),
+            "MedicinalProductInteraction" => Ok(ResourceType::MedicinalProductInteraction),
+            "MedicinalProductManufactured" => Ok(ResourceType::MedicinalProductManufactured),
+            "MedicinalProductPackaged" => Ok(ResourceType::MedicinalProductPackaged),
+            "MedicinalProductPharmaceutical" => Ok(ResourceType::MedicinalProductPharmaceutical),
+            "MedicinalProductUndesirableEffect" => {
+                Ok(ResourceType::MedicinalProductUndesirableEffect)
+            }
+            "MessageDefinition" => Ok(ResourceType::MessageDefinition),
+            "MessageHeader" => Ok(ResourceType::MessageHeader),
+            "MolecularSequence" => Ok(ResourceType::MolecularSequence),
+            "NamingSystem" => Ok(ResourceType::NamingSystem),
+            "NutritionOrder" => Ok(ResourceType::NutritionOrder),
+            "Observation" => Ok(ResourceType::Observation),
+            "ObservationDefinition" => Ok(ResourceType::ObservationDefinition),
+            "OperationDefinition" => Ok(ResourceType::OperationDefinition),
+            "OperationOutcome" => Ok(ResourceType::OperationOutcome),
+            "Organization" => Ok(ResourceType::Organization),
+            "OrganizationAffiliation" => Ok(ResourceType::OrganizationAffiliation),
+            "Parameters" => Ok(ResourceType::Parameters),
+            "Patient" => Ok(ResourceType::Patient),
+            "PaymentNotice" => Ok(ResourceType::PaymentNotice),
+            "PaymentReconciliation" => Ok(ResourceType::PaymentReconciliation),
+            "Person" => Ok(ResourceType::Person),
+            "PlanDefinition" => Ok(ResourceType::PlanDefinition),
+            "Practitioner" => Ok(ResourceType::Practitioner),
+            "PractitionerRole" => Ok(ResourceType::PractitionerRole),
+            "Procedure" => Ok(ResourceType::Procedure),
+            "Provenance" => Ok(ResourceType::Provenance),
+            "Questionnaire" => Ok(ResourceType::Questionnaire),
+            "QuestionnaireResponse" => Ok(ResourceType::QuestionnaireResponse),
+            "RelatedPerson" => Ok(ResourceType::RelatedPerson),
+            "RequestGroup" => Ok(ResourceType::RequestGroup),
+            "ResearchDefinition" => Ok(ResourceType::ResearchDefinition),
+            "ResearchElementDefinition" => Ok(ResourceType::ResearchElementDefinition),
+            "ResearchStudy" => Ok(ResourceType::ResearchStudy),
+            "ResearchSubject" => Ok(ResourceType::ResearchSubject),
+            "RiskAssessment" => Ok(ResourceType::RiskAssessment),
+            "RiskEvidenceSynthesis" => Ok(ResourceType::RiskEvidenceSynthesis),
+            "Schedule" => Ok(ResourceType::Schedule),
+            "SearchParameter" => Ok(ResourceType::SearchParameter),
+            "ServiceRequest" => Ok(ResourceType::ServiceRequest),
+            "Slot" => Ok(ResourceType::Slot),
+            "Specimen" => Ok(ResourceType::Specimen),
+            "SpecimenDefinition" => Ok(ResourceType::SpecimenDefinition),
+            "StructureDefinition" => Ok(ResourceType::StructureDefinition),
+            "StructureMap" => Ok(ResourceType::StructureMap),
+            "Subscription" => Ok(ResourceType::Subscription),
+            "Substance" => Ok(ResourceType::Substance),
+            "SubstanceNucleicAcid" => Ok(ResourceType::SubstanceNucleicAcid),
+            "SubstancePolymer" => Ok(ResourceType::SubstancePolymer),
+            "SubstanceProtein" => Ok(ResourceType::SubstanceProtein),
+            "SubstanceReferenceInformation" => Ok(ResourceType::SubstanceReferenceInformation),
+            "SubstanceSourceMaterial" => Ok(ResourceType::SubstanceSourceMaterial),
+            "SubstanceSpecification" => Ok(ResourceType::SubstanceSpecification),
+            "SupplyDelivery" => Ok(ResourceType::SupplyDelivery),
+            "SupplyRequest" => Ok(ResourceType::SupplyRequest),
+            "Task" => Ok(ResourceType::Task),
+            "TerminologyCapabilities" => Ok(ResourceType::TerminologyCapabilities),
+            "TestReport" => Ok(ResourceType::TestReport),
+            "TestScript" => Ok(ResourceType::TestScript),
+            "ValueSet" => Ok(ResourceType::ValueSet),
+            "VerificationResult" => Ok(ResourceType::VerificationResult),
+            "VisionPrescription" => Ok(ResourceType::VisionPrescription),
+            "ViewDefinition" => Ok(ResourceType::ViewDefinition),
+            _ => Err(ResourceTypeError::Invalid(s.to_string())),
+        }
+    }
+}
+impl From<ResourceType> for AnyResourceType {
+    fn from(resource_type: ResourceType) -> Self {
+        match resource_type {
+            ResourceType::AccessPolicyV2 => AnyResourceType::AccessPolicyV2,
+            ResourceType::AccessPolicyV2Assignment => AnyResourceType::AccessPolicyV2Assignment,
+            ResourceType::AccessPolicyV3 => AnyResourceType::AccessPolicyV3,
+            ResourceType::AccessPolicyV3Assignment => AnyResourceType::AccessPolicyV3Assignment,
+            ResourceType::ClientApplication => AnyResourceType::ClientApplication,
+            ResourceType::DeidentificationPolicy => AnyResourceType::DeidentificationPolicy,
+            ResourceType::HL7V2 => AnyResourceType::HL7V2,
+            ResourceType::IdentityProvider => AnyResourceType::IdentityProvider,
+            ResourceType::Membership => AnyResourceType::Membership,
+            ResourceType::Project => AnyResourceType::Project,
+            ResourceType::User => AnyResourceType::User,
+            ResourceType::Account => AnyResourceType::Account,
+            ResourceType::ActivityDefinition => AnyResourceType::ActivityDefinition,
+            ResourceType::AdverseEvent => AnyResourceType::AdverseEvent,
+            ResourceType::AllergyIntolerance => AnyResourceType::AllergyIntolerance,
+            ResourceType::Appointment => AnyResourceType::Appointment,
+            ResourceType::AppointmentResponse => AnyResourceType::AppointmentResponse,
+            ResourceType::AuditEvent => AnyResourceType::AuditEvent,
+            ResourceType::Basic => AnyResourceType::Basic,
+            ResourceType::Binary => AnyResourceType::Binary,
+            ResourceType::BiologicallyDerivedProduct => AnyResourceType::BiologicallyDerivedProduct,
+            ResourceType::BodyStructure => AnyResourceType::BodyStructure,
+            ResourceType::Bundle => AnyResourceType::Bundle,
+            ResourceType::CapabilityStatement => AnyResourceType::CapabilityStatement,
+            ResourceType::CarePlan => AnyResourceType::CarePlan,
+            ResourceType::CareTeam => AnyResourceType::CareTeam,
+            ResourceType::CatalogEntry => AnyResourceType::CatalogEntry,
+            ResourceType::ChargeItem => AnyResourceType::ChargeItem,
+            ResourceType::ChargeItemDefinition => AnyResourceType::ChargeItemDefinition,
+            ResourceType::Claim => AnyResourceType::Claim,
+            ResourceType::ClaimResponse => AnyResourceType::ClaimResponse,
+            ResourceType::ClinicalImpression => AnyResourceType::ClinicalImpression,
+            ResourceType::CodeSystem => AnyResourceType::CodeSystem,
+            ResourceType::Communication => AnyResourceType::Communication,
+            ResourceType::CommunicationRequest => AnyResourceType::CommunicationRequest,
+            ResourceType::CompartmentDefinition => AnyResourceType::CompartmentDefinition,
+            ResourceType::Composition => AnyResourceType::Composition,
+            ResourceType::ConceptMap => AnyResourceType::ConceptMap,
+            ResourceType::Condition => AnyResourceType::Condition,
+            ResourceType::Consent => AnyResourceType::Consent,
+            ResourceType::Contract => AnyResourceType::Contract,
+            ResourceType::Coverage => AnyResourceType::Coverage,
+            ResourceType::CoverageEligibilityRequest => AnyResourceType::CoverageEligibilityRequest,
+            ResourceType::CoverageEligibilityResponse => {
+                AnyResourceType::CoverageEligibilityResponse
+            }
+            ResourceType::DetectedIssue => AnyResourceType::DetectedIssue,
+            ResourceType::Device => AnyResourceType::Device,
+            ResourceType::DeviceDefinition => AnyResourceType::DeviceDefinition,
+            ResourceType::DeviceMetric => AnyResourceType::DeviceMetric,
+            ResourceType::DeviceRequest => AnyResourceType::DeviceRequest,
+            ResourceType::DeviceUseStatement => AnyResourceType::DeviceUseStatement,
+            ResourceType::DiagnosticReport => AnyResourceType::DiagnosticReport,
+            ResourceType::DocumentManifest => AnyResourceType::DocumentManifest,
+            ResourceType::DocumentReference => AnyResourceType::DocumentReference,
+            ResourceType::EffectEvidenceSynthesis => AnyResourceType::EffectEvidenceSynthesis,
+            ResourceType::Encounter => AnyResourceType::Encounter,
+            ResourceType::Endpoint => AnyResourceType::Endpoint,
+            ResourceType::EnrollmentRequest => AnyResourceType::EnrollmentRequest,
+            ResourceType::EnrollmentResponse => AnyResourceType::EnrollmentResponse,
+            ResourceType::EpisodeOfCare => AnyResourceType::EpisodeOfCare,
+            ResourceType::EventDefinition => AnyResourceType::EventDefinition,
+            ResourceType::Evidence => AnyResourceType::Evidence,
+            ResourceType::EvidenceVariable => AnyResourceType::EvidenceVariable,
+            ResourceType::ExampleScenario => AnyResourceType::ExampleScenario,
+            ResourceType::ExplanationOfBenefit => AnyResourceType::ExplanationOfBenefit,
+            ResourceType::FamilyMemberHistory => AnyResourceType::FamilyMemberHistory,
+            ResourceType::Flag => AnyResourceType::Flag,
+            ResourceType::Goal => AnyResourceType::Goal,
+            ResourceType::GraphDefinition => AnyResourceType::GraphDefinition,
+            ResourceType::Group => AnyResourceType::Group,
+            ResourceType::GuidanceResponse => AnyResourceType::GuidanceResponse,
+            ResourceType::HealthcareService => AnyResourceType::HealthcareService,
+            ResourceType::ImagingStudy => AnyResourceType::ImagingStudy,
+            ResourceType::Immunization => AnyResourceType::Immunization,
+            ResourceType::ImmunizationEvaluation => AnyResourceType::ImmunizationEvaluation,
+            ResourceType::ImmunizationRecommendation => AnyResourceType::ImmunizationRecommendation,
+            ResourceType::ImplementationGuide => AnyResourceType::ImplementationGuide,
+            ResourceType::InsurancePlan => AnyResourceType::InsurancePlan,
+            ResourceType::Invoice => AnyResourceType::Invoice,
+            ResourceType::Library => AnyResourceType::Library,
+            ResourceType::Linkage => AnyResourceType::Linkage,
+            ResourceType::List => AnyResourceType::List,
+            ResourceType::Location => AnyResourceType::Location,
+            ResourceType::Measure => AnyResourceType::Measure,
+            ResourceType::MeasureReport => AnyResourceType::MeasureReport,
+            ResourceType::Media => AnyResourceType::Media,
+            ResourceType::Medication => AnyResourceType::Medication,
+            ResourceType::MedicationAdministration => AnyResourceType::MedicationAdministration,
+            ResourceType::MedicationDispense => AnyResourceType::MedicationDispense,
+            ResourceType::MedicationKnowledge => AnyResourceType::MedicationKnowledge,
+            ResourceType::MedicationRequest => AnyResourceType::MedicationRequest,
+            ResourceType::MedicationStatement => AnyResourceType::MedicationStatement,
+            ResourceType::MedicinalProduct => AnyResourceType::MedicinalProduct,
+            ResourceType::MedicinalProductAuthorization => {
+                AnyResourceType::MedicinalProductAuthorization
+            }
+            ResourceType::MedicinalProductContraindication => {
+                AnyResourceType::MedicinalProductContraindication
+            }
+            ResourceType::MedicinalProductIndication => AnyResourceType::MedicinalProductIndication,
+            ResourceType::MedicinalProductIngredient => AnyResourceType::MedicinalProductIngredient,
+            ResourceType::MedicinalProductInteraction => {
+                AnyResourceType::MedicinalProductInteraction
+            }
+            ResourceType::MedicinalProductManufactured => {
+                AnyResourceType::MedicinalProductManufactured
+            }
+            ResourceType::MedicinalProductPackaged => AnyResourceType::MedicinalProductPackaged,
+            ResourceType::MedicinalProductPharmaceutical => {
+                AnyResourceType::MedicinalProductPharmaceutical
+            }
+            ResourceType::MedicinalProductUndesirableEffect => {
+                AnyResourceType::MedicinalProductUndesirableEffect
+            }
+            ResourceType::MessageDefinition => AnyResourceType::MessageDefinition,
+            ResourceType::MessageHeader => AnyResourceType::MessageHeader,
+            ResourceType::MolecularSequence => AnyResourceType::MolecularSequence,
+            ResourceType::NamingSystem => AnyResourceType::NamingSystem,
+            ResourceType::NutritionOrder => AnyResourceType::NutritionOrder,
+            ResourceType::Observation => AnyResourceType::Observation,
+            ResourceType::ObservationDefinition => AnyResourceType::ObservationDefinition,
+            ResourceType::OperationDefinition => AnyResourceType::OperationDefinition,
+            ResourceType::OperationOutcome => AnyResourceType::OperationOutcome,
+            ResourceType::Organization => AnyResourceType::Organization,
+            ResourceType::OrganizationAffiliation => AnyResourceType::OrganizationAffiliation,
+            ResourceType::Parameters => AnyResourceType::Parameters,
+            ResourceType::Patient => AnyResourceType::Patient,
+            ResourceType::PaymentNotice => AnyResourceType::PaymentNotice,
+            ResourceType::PaymentReconciliation => AnyResourceType::PaymentReconciliation,
+            ResourceType::Person => AnyResourceType::Person,
+            ResourceType::PlanDefinition => AnyResourceType::PlanDefinition,
+            ResourceType::Practitioner => AnyResourceType::Practitioner,
+            ResourceType::PractitionerRole => AnyResourceType::PractitionerRole,
+            ResourceType::Procedure => AnyResourceType::Procedure,
+            ResourceType::Provenance => AnyResourceType::Provenance,
+            ResourceType::Questionnaire => AnyResourceType::Questionnaire,
+            ResourceType::QuestionnaireResponse => AnyResourceType::QuestionnaireResponse,
+            ResourceType::RelatedPerson => AnyResourceType::RelatedPerson,
+            ResourceType::RequestGroup => AnyResourceType::RequestGroup,
+            ResourceType::ResearchDefinition => AnyResourceType::ResearchDefinition,
+            ResourceType::ResearchElementDefinition => AnyResourceType::ResearchElementDefinition,
+            ResourceType::ResearchStudy => AnyResourceType::ResearchStudy,
+            ResourceType::ResearchSubject => AnyResourceType::ResearchSubject,
+            ResourceType::RiskAssessment => AnyResourceType::RiskAssessment,
+            ResourceType::RiskEvidenceSynthesis => AnyResourceType::RiskEvidenceSynthesis,
+            ResourceType::Schedule => AnyResourceType::Schedule,
+            ResourceType::SearchParameter => AnyResourceType::SearchParameter,
+            ResourceType::ServiceRequest => AnyResourceType::ServiceRequest,
+            ResourceType::Slot => AnyResourceType::Slot,
+            ResourceType::Specimen => AnyResourceType::Specimen,
+            ResourceType::SpecimenDefinition => AnyResourceType::SpecimenDefinition,
+            ResourceType::StructureDefinition => AnyResourceType::StructureDefinition,
+            ResourceType::StructureMap => AnyResourceType::StructureMap,
+            ResourceType::Subscription => AnyResourceType::Subscription,
+            ResourceType::Substance => AnyResourceType::Substance,
+            ResourceType::SubstanceNucleicAcid => AnyResourceType::SubstanceNucleicAcid,
+            ResourceType::SubstancePolymer => AnyResourceType::SubstancePolymer,
+            ResourceType::SubstanceProtein => AnyResourceType::SubstanceProtein,
+            ResourceType::SubstanceReferenceInformation => {
+                AnyResourceType::SubstanceReferenceInformation
+            }
+            ResourceType::SubstanceSourceMaterial => AnyResourceType::SubstanceSourceMaterial,
+            ResourceType::SubstanceSpecification => AnyResourceType::SubstanceSpecification,
+            ResourceType::SupplyDelivery => AnyResourceType::SupplyDelivery,
+            ResourceType::SupplyRequest => AnyResourceType::SupplyRequest,
+            ResourceType::Task => AnyResourceType::Task,
+            ResourceType::TerminologyCapabilities => AnyResourceType::TerminologyCapabilities,
+            ResourceType::TestReport => AnyResourceType::TestReport,
+            ResourceType::TestScript => AnyResourceType::TestScript,
+            ResourceType::ValueSet => AnyResourceType::ValueSet,
+            ResourceType::VerificationResult => AnyResourceType::VerificationResult,
+            ResourceType::VisionPrescription => AnyResourceType::VisionPrescription,
+            ResourceType::ViewDefinition => AnyResourceType::ViewDefinition,
+        }
+    }
+}
+impl TryFrom<AnyResourceType> for ResourceType {
+    type Error = ResourceTypeError;
+    #[doc = r" # Errors"]
+    #[doc = r""]
+    #[doc = r" Returns [`ResourceTypeError::Invalid`] if this release does not"]
+    #[doc = r" define the type."]
+    fn try_from(resource_type: AnyResourceType) -> Result<Self, Self::Error> {
+        match resource_type {
+            AnyResourceType::AccessPolicyV2 => Ok(ResourceType::AccessPolicyV2),
+            AnyResourceType::AccessPolicyV2Assignment => Ok(ResourceType::AccessPolicyV2Assignment),
+            AnyResourceType::AccessPolicyV3 => Ok(ResourceType::AccessPolicyV3),
+            AnyResourceType::AccessPolicyV3Assignment => Ok(ResourceType::AccessPolicyV3Assignment),
+            AnyResourceType::ClientApplication => Ok(ResourceType::ClientApplication),
+            AnyResourceType::DeidentificationPolicy => Ok(ResourceType::DeidentificationPolicy),
+            AnyResourceType::HL7V2 => Ok(ResourceType::HL7V2),
+            AnyResourceType::IdentityProvider => Ok(ResourceType::IdentityProvider),
+            AnyResourceType::Membership => Ok(ResourceType::Membership),
+            AnyResourceType::Project => Ok(ResourceType::Project),
+            AnyResourceType::User => Ok(ResourceType::User),
+            AnyResourceType::Account => Ok(ResourceType::Account),
+            AnyResourceType::ActivityDefinition => Ok(ResourceType::ActivityDefinition),
+            AnyResourceType::AdverseEvent => Ok(ResourceType::AdverseEvent),
+            AnyResourceType::AllergyIntolerance => Ok(ResourceType::AllergyIntolerance),
+            AnyResourceType::Appointment => Ok(ResourceType::Appointment),
+            AnyResourceType::AppointmentResponse => Ok(ResourceType::AppointmentResponse),
+            AnyResourceType::AuditEvent => Ok(ResourceType::AuditEvent),
+            AnyResourceType::Basic => Ok(ResourceType::Basic),
+            AnyResourceType::Binary => Ok(ResourceType::Binary),
+            AnyResourceType::BiologicallyDerivedProduct => {
+                Ok(ResourceType::BiologicallyDerivedProduct)
+            }
+            AnyResourceType::BodyStructure => Ok(ResourceType::BodyStructure),
+            AnyResourceType::Bundle => Ok(ResourceType::Bundle),
+            AnyResourceType::CapabilityStatement => Ok(ResourceType::CapabilityStatement),
+            AnyResourceType::CarePlan => Ok(ResourceType::CarePlan),
+            AnyResourceType::CareTeam => Ok(ResourceType::CareTeam),
+            AnyResourceType::CatalogEntry => Ok(ResourceType::CatalogEntry),
+            AnyResourceType::ChargeItem => Ok(ResourceType::ChargeItem),
+            AnyResourceType::ChargeItemDefinition => Ok(ResourceType::ChargeItemDefinition),
+            AnyResourceType::Claim => Ok(ResourceType::Claim),
+            AnyResourceType::ClaimResponse => Ok(ResourceType::ClaimResponse),
+            AnyResourceType::ClinicalImpression => Ok(ResourceType::ClinicalImpression),
+            AnyResourceType::CodeSystem => Ok(ResourceType::CodeSystem),
+            AnyResourceType::Communication => Ok(ResourceType::Communication),
+            AnyResourceType::CommunicationRequest => Ok(ResourceType::CommunicationRequest),
+            AnyResourceType::CompartmentDefinition => Ok(ResourceType::CompartmentDefinition),
+            AnyResourceType::Composition => Ok(ResourceType::Composition),
+            AnyResourceType::ConceptMap => Ok(ResourceType::ConceptMap),
+            AnyResourceType::Condition => Ok(ResourceType::Condition),
+            AnyResourceType::Consent => Ok(ResourceType::Consent),
+            AnyResourceType::Contract => Ok(ResourceType::Contract),
+            AnyResourceType::Coverage => Ok(ResourceType::Coverage),
+            AnyResourceType::CoverageEligibilityRequest => {
+                Ok(ResourceType::CoverageEligibilityRequest)
+            }
+            AnyResourceType::CoverageEligibilityResponse => {
+                Ok(ResourceType::CoverageEligibilityResponse)
+            }
+            AnyResourceType::DetectedIssue => Ok(ResourceType::DetectedIssue),
+            AnyResourceType::Device => Ok(ResourceType::Device),
+            AnyResourceType::DeviceDefinition => Ok(ResourceType::DeviceDefinition),
+            AnyResourceType::DeviceMetric => Ok(ResourceType::DeviceMetric),
+            AnyResourceType::DeviceRequest => Ok(ResourceType::DeviceRequest),
+            AnyResourceType::DeviceUseStatement => Ok(ResourceType::DeviceUseStatement),
+            AnyResourceType::DiagnosticReport => Ok(ResourceType::DiagnosticReport),
+            AnyResourceType::DocumentManifest => Ok(ResourceType::DocumentManifest),
+            AnyResourceType::DocumentReference => Ok(ResourceType::DocumentReference),
+            AnyResourceType::EffectEvidenceSynthesis => Ok(ResourceType::EffectEvidenceSynthesis),
+            AnyResourceType::Encounter => Ok(ResourceType::Encounter),
+            AnyResourceType::Endpoint => Ok(ResourceType::Endpoint),
+            AnyResourceType::EnrollmentRequest => Ok(ResourceType::EnrollmentRequest),
+            AnyResourceType::EnrollmentResponse => Ok(ResourceType::EnrollmentResponse),
+            AnyResourceType::EpisodeOfCare => Ok(ResourceType::EpisodeOfCare),
+            AnyResourceType::EventDefinition => Ok(ResourceType::EventDefinition),
+            AnyResourceType::Evidence => Ok(ResourceType::Evidence),
+            AnyResourceType::EvidenceVariable => Ok(ResourceType::EvidenceVariable),
+            AnyResourceType::ExampleScenario => Ok(ResourceType::ExampleScenario),
+            AnyResourceType::ExplanationOfBenefit => Ok(ResourceType::ExplanationOfBenefit),
+            AnyResourceType::FamilyMemberHistory => Ok(ResourceType::FamilyMemberHistory),
+            AnyResourceType::Flag => Ok(ResourceType::Flag),
+            AnyResourceType::Goal => Ok(ResourceType::Goal),
+            AnyResourceType::GraphDefinition => Ok(ResourceType::GraphDefinition),
+            AnyResourceType::Group => Ok(ResourceType::Group),
+            AnyResourceType::GuidanceResponse => Ok(ResourceType::GuidanceResponse),
+            AnyResourceType::HealthcareService => Ok(ResourceType::HealthcareService),
+            AnyResourceType::ImagingStudy => Ok(ResourceType::ImagingStudy),
+            AnyResourceType::Immunization => Ok(ResourceType::Immunization),
+            AnyResourceType::ImmunizationEvaluation => Ok(ResourceType::ImmunizationEvaluation),
+            AnyResourceType::ImmunizationRecommendation => {
+                Ok(ResourceType::ImmunizationRecommendation)
+            }
+            AnyResourceType::ImplementationGuide => Ok(ResourceType::ImplementationGuide),
+            AnyResourceType::InsurancePlan => Ok(ResourceType::InsurancePlan),
+            AnyResourceType::Invoice => Ok(ResourceType::Invoice),
+            AnyResourceType::Library => Ok(ResourceType::Library),
+            AnyResourceType::Linkage => Ok(ResourceType::Linkage),
+            AnyResourceType::List => Ok(ResourceType::List),
+            AnyResourceType::Location => Ok(ResourceType::Location),
+            AnyResourceType::Measure => Ok(ResourceType::Measure),
+            AnyResourceType::MeasureReport => Ok(ResourceType::MeasureReport),
+            AnyResourceType::Media => Ok(ResourceType::Media),
+            AnyResourceType::Medication => Ok(ResourceType::Medication),
+            AnyResourceType::MedicationAdministration => Ok(ResourceType::MedicationAdministration),
+            AnyResourceType::MedicationDispense => Ok(ResourceType::MedicationDispense),
+            AnyResourceType::MedicationKnowledge => Ok(ResourceType::MedicationKnowledge),
+            AnyResourceType::MedicationRequest => Ok(ResourceType::MedicationRequest),
+            AnyResourceType::MedicationStatement => Ok(ResourceType::MedicationStatement),
+            AnyResourceType::MedicinalProduct => Ok(ResourceType::MedicinalProduct),
+            AnyResourceType::MedicinalProductAuthorization => {
+                Ok(ResourceType::MedicinalProductAuthorization)
+            }
+            AnyResourceType::MedicinalProductContraindication => {
+                Ok(ResourceType::MedicinalProductContraindication)
+            }
+            AnyResourceType::MedicinalProductIndication => {
+                Ok(ResourceType::MedicinalProductIndication)
+            }
+            AnyResourceType::MedicinalProductIngredient => {
+                Ok(ResourceType::MedicinalProductIngredient)
+            }
+            AnyResourceType::MedicinalProductInteraction => {
+                Ok(ResourceType::MedicinalProductInteraction)
+            }
+            AnyResourceType::MedicinalProductManufactured => {
+                Ok(ResourceType::MedicinalProductManufactured)
+            }
+            AnyResourceType::MedicinalProductPackaged => Ok(ResourceType::MedicinalProductPackaged),
+            AnyResourceType::MedicinalProductPharmaceutical => {
+                Ok(ResourceType::MedicinalProductPharmaceutical)
+            }
+            AnyResourceType::MedicinalProductUndesirableEffect => {
+                Ok(ResourceType::MedicinalProductUndesirableEffect)
+            }
+            AnyResourceType::MessageDefinition => Ok(ResourceType::MessageDefinition),
+            AnyResourceType::MessageHeader => Ok(ResourceType::MessageHeader),
+            AnyResourceType::MolecularSequence => Ok(ResourceType::MolecularSequence),
+            AnyResourceType::NamingSystem => Ok(ResourceType::NamingSystem),
+            AnyResourceType::NutritionOrder => Ok(ResourceType::NutritionOrder),
+            AnyResourceType::Observation => Ok(ResourceType::Observation),
+            AnyResourceType::ObservationDefinition => Ok(ResourceType::ObservationDefinition),
+            AnyResourceType::OperationDefinition => Ok(ResourceType::OperationDefinition),
+            AnyResourceType::OperationOutcome => Ok(ResourceType::OperationOutcome),
+            AnyResourceType::Organization => Ok(ResourceType::Organization),
+            AnyResourceType::OrganizationAffiliation => Ok(ResourceType::OrganizationAffiliation),
+            AnyResourceType::Parameters => Ok(ResourceType::Parameters),
+            AnyResourceType::Patient => Ok(ResourceType::Patient),
+            AnyResourceType::PaymentNotice => Ok(ResourceType::PaymentNotice),
+            AnyResourceType::PaymentReconciliation => Ok(ResourceType::PaymentReconciliation),
+            AnyResourceType::Person => Ok(ResourceType::Person),
+            AnyResourceType::PlanDefinition => Ok(ResourceType::PlanDefinition),
+            AnyResourceType::Practitioner => Ok(ResourceType::Practitioner),
+            AnyResourceType::PractitionerRole => Ok(ResourceType::PractitionerRole),
+            AnyResourceType::Procedure => Ok(ResourceType::Procedure),
+            AnyResourceType::Provenance => Ok(ResourceType::Provenance),
+            AnyResourceType::Questionnaire => Ok(ResourceType::Questionnaire),
+            AnyResourceType::QuestionnaireResponse => Ok(ResourceType::QuestionnaireResponse),
+            AnyResourceType::RelatedPerson => Ok(ResourceType::RelatedPerson),
+            AnyResourceType::RequestGroup => Ok(ResourceType::RequestGroup),
+            AnyResourceType::ResearchDefinition => Ok(ResourceType::ResearchDefinition),
+            AnyResourceType::ResearchElementDefinition => {
+                Ok(ResourceType::ResearchElementDefinition)
+            }
+            AnyResourceType::ResearchStudy => Ok(ResourceType::ResearchStudy),
+            AnyResourceType::ResearchSubject => Ok(ResourceType::ResearchSubject),
+            AnyResourceType::RiskAssessment => Ok(ResourceType::RiskAssessment),
+            AnyResourceType::RiskEvidenceSynthesis => Ok(ResourceType::RiskEvidenceSynthesis),
+            AnyResourceType::Schedule => Ok(ResourceType::Schedule),
+            AnyResourceType::SearchParameter => Ok(ResourceType::SearchParameter),
+            AnyResourceType::ServiceRequest => Ok(ResourceType::ServiceRequest),
+            AnyResourceType::Slot => Ok(ResourceType::Slot),
+            AnyResourceType::Specimen => Ok(ResourceType::Specimen),
+            AnyResourceType::SpecimenDefinition => Ok(ResourceType::SpecimenDefinition),
+            AnyResourceType::StructureDefinition => Ok(ResourceType::StructureDefinition),
+            AnyResourceType::StructureMap => Ok(ResourceType::StructureMap),
+            AnyResourceType::Subscription => Ok(ResourceType::Subscription),
+            AnyResourceType::Substance => Ok(ResourceType::Substance),
+            AnyResourceType::SubstanceNucleicAcid => Ok(ResourceType::SubstanceNucleicAcid),
+            AnyResourceType::SubstancePolymer => Ok(ResourceType::SubstancePolymer),
+            AnyResourceType::SubstanceProtein => Ok(ResourceType::SubstanceProtein),
+            AnyResourceType::SubstanceReferenceInformation => {
+                Ok(ResourceType::SubstanceReferenceInformation)
+            }
+            AnyResourceType::SubstanceSourceMaterial => Ok(ResourceType::SubstanceSourceMaterial),
+            AnyResourceType::SubstanceSpecification => Ok(ResourceType::SubstanceSpecification),
+            AnyResourceType::SupplyDelivery => Ok(ResourceType::SupplyDelivery),
+            AnyResourceType::SupplyRequest => Ok(ResourceType::SupplyRequest),
+            AnyResourceType::Task => Ok(ResourceType::Task),
+            AnyResourceType::TerminologyCapabilities => Ok(ResourceType::TerminologyCapabilities),
+            AnyResourceType::TestReport => Ok(ResourceType::TestReport),
+            AnyResourceType::TestScript => Ok(ResourceType::TestScript),
+            AnyResourceType::ValueSet => Ok(ResourceType::ValueSet),
+            AnyResourceType::VerificationResult => Ok(ResourceType::VerificationResult),
+            AnyResourceType::VisionPrescription => Ok(ResourceType::VisionPrescription),
+            AnyResourceType::ViewDefinition => Ok(ResourceType::ViewDefinition),
+            other => Err(ResourceTypeError::Invalid(other.as_ref().to_string())),
+        }
+    }
+}
 impl ResourceType {
     #[doc = r" Deserializes `data` as a resource of this type."]
     #[doc = r""]
+    #[doc = r" Not generic, so the readers of every resource type are compiled"]
+    #[doc = r" here once: a generic function is compiled again by each crate"]
+    #[doc = r" that calls it."]
+    #[doc = r""]
     #[doc = r" # Errors"]
     #[doc = r""]
-    #[doc = r" Returns a `DeserializeError` if `data` is not a valid resource of"]
-    #[doc = r" this type, or this release does not define the type."]
-    pub fn deserialize<D: AsRef<[u8]>>(
+    #[doc = r" Returns a `DeserializeError` if `data` is not a valid resource of this type."]
+    pub fn deserialize(
         self,
-        data: D,
+        data: &[u8],
     ) -> Result<Resource, haste_fhir_serialization_json::errors::DeserializeError> {
         match self {
             ResourceType::AccessPolicyV2 => {
+                let _release = haste_fhir_serialization_json::release::enter(
+                    crate::shared::generated::FHIRRelease::R4 as u8,
+                );
                 Ok(Resource::AccessPolicyV2(serde_json::from_slice::<
                     AccessPolicyV2,
-                >(data.as_ref())?))
+                >(data)?))
             }
-            ResourceType::AccessPolicyV2Assignment => Ok(Resource::AccessPolicyV2Assignment(
-                serde_json::from_slice::<AccessPolicyV2Assignment>(data.as_ref())?,
-            )),
+            ResourceType::AccessPolicyV2Assignment => {
+                let _release = haste_fhir_serialization_json::release::enter(
+                    crate::shared::generated::FHIRRelease::R4 as u8,
+                );
+                Ok(Resource::AccessPolicyV2Assignment(
+                    serde_json::from_slice::<AccessPolicyV2Assignment>(data)?,
+                ))
+            }
             ResourceType::AccessPolicyV3 => {
+                let _release = haste_fhir_serialization_json::release::enter(
+                    crate::shared::generated::FHIRRelease::R4 as u8,
+                );
                 Ok(Resource::AccessPolicyV3(serde_json::from_slice::<
                     AccessPolicyV3,
-                >(data.as_ref())?))
+                >(data)?))
             }
-            ResourceType::AccessPolicyV3Assignment => Ok(Resource::AccessPolicyV3Assignment(
-                serde_json::from_slice::<AccessPolicyV3Assignment>(data.as_ref())?,
-            )),
+            ResourceType::AccessPolicyV3Assignment => {
+                let _release = haste_fhir_serialization_json::release::enter(
+                    crate::shared::generated::FHIRRelease::R4 as u8,
+                );
+                Ok(Resource::AccessPolicyV3Assignment(
+                    serde_json::from_slice::<AccessPolicyV3Assignment>(data)?,
+                ))
+            }
             ResourceType::ClientApplication => {
+                let _release = haste_fhir_serialization_json::release::enter(
+                    crate::shared::generated::FHIRRelease::R4 as u8,
+                );
                 Ok(Resource::ClientApplication(serde_json::from_slice::<
                     ClientApplication,
-                >(
-                    data.as_ref()
-                )?))
+                >(data)?))
             }
             ResourceType::DeidentificationPolicy => {
+                let _release = haste_fhir_serialization_json::release::enter(
+                    crate::shared::generated::FHIRRelease::R4 as u8,
+                );
                 Ok(Resource::DeidentificationPolicy(serde_json::from_slice::<
                     DeidentificationPolicy,
-                >(
-                    data.as_ref()
-                )?))
+                >(data)?))
             }
-            ResourceType::HL7V2 => Ok(Resource::HL7V2(serde_json::from_slice::<HL7V2>(
-                data.as_ref(),
-            )?)),
+            ResourceType::HL7V2 => {
+                let _release = haste_fhir_serialization_json::release::enter(
+                    crate::shared::generated::FHIRRelease::R4 as u8,
+                );
+                Ok(Resource::HL7V2(serde_json::from_slice::<HL7V2>(data)?))
+            }
             ResourceType::IdentityProvider => {
+                let _release = haste_fhir_serialization_json::release::enter(
+                    crate::shared::generated::FHIRRelease::R4 as u8,
+                );
                 Ok(Resource::IdentityProvider(serde_json::from_slice::<
                     IdentityProvider,
-                >(data.as_ref())?))
+                >(data)?))
             }
-            ResourceType::Membership => Ok(Resource::Membership(serde_json::from_slice::<
-                Membership,
-            >(data.as_ref())?)),
-            ResourceType::Project => Ok(Resource::Project(serde_json::from_slice::<Project>(
-                data.as_ref(),
-            )?)),
-            ResourceType::User => Ok(Resource::User(serde_json::from_slice::<User>(
-                data.as_ref(),
-            )?)),
-            ResourceType::Account => Ok(Resource::Account(serde_json::from_slice::<Account>(
-                data.as_ref(),
-            )?)),
+            ResourceType::Membership => {
+                let _release = haste_fhir_serialization_json::release::enter(
+                    crate::shared::generated::FHIRRelease::R4 as u8,
+                );
+                Ok(Resource::Membership(serde_json::from_slice::<Membership>(
+                    data,
+                )?))
+            }
+            ResourceType::Project => {
+                let _release = haste_fhir_serialization_json::release::enter(
+                    crate::shared::generated::FHIRRelease::R4 as u8,
+                );
+                Ok(Resource::Project(serde_json::from_slice::<Project>(data)?))
+            }
+            ResourceType::User => {
+                let _release = haste_fhir_serialization_json::release::enter(
+                    crate::shared::generated::FHIRRelease::R4 as u8,
+                );
+                Ok(Resource::User(serde_json::from_slice::<User>(data)?))
+            }
+            ResourceType::Account => {
+                Ok(Resource::Account(serde_json::from_slice::<Account>(data)?))
+            }
             ResourceType::ActivityDefinition => {
                 Ok(Resource::ActivityDefinition(serde_json::from_slice::<
                     ActivityDefinition,
-                >(
-                    data.as_ref()
-                )?))
+                >(data)?))
             }
             ResourceType::AdverseEvent => Ok(Resource::AdverseEvent(serde_json::from_slice::<
                 AdverseEvent,
-            >(data.as_ref())?)),
+            >(data)?)),
             ResourceType::AllergyIntolerance => {
                 Ok(Resource::AllergyIntolerance(serde_json::from_slice::<
                     AllergyIntolerance,
-                >(
-                    data.as_ref()
-                )?))
+                >(data)?))
             }
             ResourceType::Appointment => Ok(Resource::Appointment(serde_json::from_slice::<
                 Appointment,
-            >(data.as_ref())?)),
+            >(data)?)),
             ResourceType::AppointmentResponse => {
                 Ok(Resource::AppointmentResponse(serde_json::from_slice::<
                     AppointmentResponse,
-                >(
-                    data.as_ref()
-                )?))
+                >(data)?))
             }
             ResourceType::AuditEvent => Ok(Resource::AuditEvent(serde_json::from_slice::<
                 AuditEvent,
-            >(data.as_ref())?)),
-            ResourceType::Basic => Ok(Resource::Basic(serde_json::from_slice::<Basic>(
-                data.as_ref(),
-            )?)),
-            ResourceType::Binary => Ok(Resource::Binary(serde_json::from_slice::<Binary>(
-                data.as_ref(),
-            )?)),
-            ResourceType::BiologicallyDerivedProduct => Ok(Resource::BiologicallyDerivedProduct(
-                serde_json::from_slice::<BiologicallyDerivedProduct>(data.as_ref())?,
-            )),
-            ResourceType::BodyStructure => {
-                Ok(Resource::BodyStructure(serde_json::from_slice::<
-                    BodyStructure,
-                >(data.as_ref())?))
+            >(data)?)),
+            ResourceType::Basic => Ok(Resource::Basic(serde_json::from_slice::<Basic>(data)?)),
+            ResourceType::Binary => {
+                let _release = haste_fhir_serialization_json::release::enter(
+                    crate::shared::generated::FHIRRelease::R4 as u8,
+                );
+                Ok(Resource::Binary(serde_json::from_slice::<Binary>(data)?))
             }
-            ResourceType::Bundle => Ok(Resource::Bundle(serde_json::from_slice::<Bundle>(
-                data.as_ref(),
-            )?)),
+            ResourceType::BiologicallyDerivedProduct => Ok(Resource::BiologicallyDerivedProduct(
+                serde_json::from_slice::<BiologicallyDerivedProduct>(data)?,
+            )),
+            ResourceType::BodyStructure => Ok(Resource::BodyStructure(serde_json::from_slice::<
+                BodyStructure,
+            >(data)?)),
+            ResourceType::Bundle => Ok(Resource::Bundle(serde_json::from_slice::<Bundle>(data)?)),
             ResourceType::CapabilityStatement => {
                 Ok(Resource::CapabilityStatement(serde_json::from_slice::<
                     CapabilityStatement,
-                >(
-                    data.as_ref()
-                )?))
+                >(data)?))
             }
             ResourceType::CarePlan => Ok(Resource::CarePlan(serde_json::from_slice::<CarePlan>(
-                data.as_ref(),
+                data,
             )?)),
             ResourceType::CareTeam => Ok(Resource::CareTeam(serde_json::from_slice::<CareTeam>(
-                data.as_ref(),
+                data,
             )?)),
             ResourceType::CatalogEntry => Ok(Resource::CatalogEntry(serde_json::from_slice::<
                 CatalogEntry,
-            >(data.as_ref())?)),
+            >(data)?)),
             ResourceType::ChargeItem => Ok(Resource::ChargeItem(serde_json::from_slice::<
                 ChargeItem,
-            >(data.as_ref())?)),
+            >(data)?)),
             ResourceType::ChargeItemDefinition => {
                 Ok(Resource::ChargeItemDefinition(serde_json::from_slice::<
                     ChargeItemDefinition,
-                >(
-                    data.as_ref()
-                )?))
+                >(data)?))
             }
-            ResourceType::Claim => Ok(Resource::Claim(serde_json::from_slice::<Claim>(
-                data.as_ref(),
-            )?)),
-            ResourceType::ClaimResponse => {
-                Ok(Resource::ClaimResponse(serde_json::from_slice::<
-                    ClaimResponse,
-                >(data.as_ref())?))
-            }
+            ResourceType::Claim => Ok(Resource::Claim(serde_json::from_slice::<Claim>(data)?)),
+            ResourceType::ClaimResponse => Ok(Resource::ClaimResponse(serde_json::from_slice::<
+                ClaimResponse,
+            >(data)?)),
             ResourceType::ClinicalImpression => {
                 Ok(Resource::ClinicalImpression(serde_json::from_slice::<
                     ClinicalImpression,
-                >(
-                    data.as_ref()
-                )?))
+                >(data)?))
             }
             ResourceType::CodeSystem => Ok(Resource::CodeSystem(serde_json::from_slice::<
                 CodeSystem,
-            >(data.as_ref())?)),
-            ResourceType::Communication => {
-                Ok(Resource::Communication(serde_json::from_slice::<
-                    Communication,
-                >(data.as_ref())?))
-            }
+            >(data)?)),
+            ResourceType::Communication => Ok(Resource::Communication(serde_json::from_slice::<
+                Communication,
+            >(data)?)),
             ResourceType::CommunicationRequest => {
                 Ok(Resource::CommunicationRequest(serde_json::from_slice::<
                     CommunicationRequest,
-                >(
-                    data.as_ref()
-                )?))
+                >(data)?))
             }
             ResourceType::CompartmentDefinition => {
                 Ok(Resource::CompartmentDefinition(serde_json::from_slice::<
                     CompartmentDefinition,
-                >(
-                    data.as_ref()
-                )?))
+                >(data)?))
             }
             ResourceType::Composition => Ok(Resource::Composition(serde_json::from_slice::<
                 Composition,
-            >(data.as_ref())?)),
+            >(data)?)),
             ResourceType::ConceptMap => Ok(Resource::ConceptMap(serde_json::from_slice::<
                 ConceptMap,
-            >(data.as_ref())?)),
+            >(data)?)),
             ResourceType::Condition => Ok(Resource::Condition(
-                serde_json::from_slice::<Condition>(data.as_ref())?,
+                serde_json::from_slice::<Condition>(data)?,
             )),
-            ResourceType::Consent => Ok(Resource::Consent(serde_json::from_slice::<Consent>(
-                data.as_ref(),
-            )?)),
+            ResourceType::Consent => {
+                Ok(Resource::Consent(serde_json::from_slice::<Consent>(data)?))
+            }
             ResourceType::Contract => Ok(Resource::Contract(serde_json::from_slice::<Contract>(
-                data.as_ref(),
+                data,
             )?)),
             ResourceType::Coverage => Ok(Resource::Coverage(serde_json::from_slice::<Coverage>(
-                data.as_ref(),
+                data,
             )?)),
             ResourceType::CoverageEligibilityRequest => Ok(Resource::CoverageEligibilityRequest(
-                serde_json::from_slice::<CoverageEligibilityRequest>(data.as_ref())?,
+                serde_json::from_slice::<CoverageEligibilityRequest>(data)?,
             )),
             ResourceType::CoverageEligibilityResponse => Ok(Resource::CoverageEligibilityResponse(
-                serde_json::from_slice::<CoverageEligibilityResponse>(data.as_ref())?,
+                serde_json::from_slice::<CoverageEligibilityResponse>(data)?,
             )),
-            ResourceType::DetectedIssue => {
-                Ok(Resource::DetectedIssue(serde_json::from_slice::<
-                    DetectedIssue,
-                >(data.as_ref())?))
-            }
-            ResourceType::Device => Ok(Resource::Device(serde_json::from_slice::<Device>(
-                data.as_ref(),
-            )?)),
+            ResourceType::DetectedIssue => Ok(Resource::DetectedIssue(serde_json::from_slice::<
+                DetectedIssue,
+            >(data)?)),
+            ResourceType::Device => Ok(Resource::Device(serde_json::from_slice::<Device>(data)?)),
             ResourceType::DeviceDefinition => {
                 Ok(Resource::DeviceDefinition(serde_json::from_slice::<
                     DeviceDefinition,
-                >(data.as_ref())?))
+                >(data)?))
             }
             ResourceType::DeviceMetric => Ok(Resource::DeviceMetric(serde_json::from_slice::<
                 DeviceMetric,
-            >(data.as_ref())?)),
-            ResourceType::DeviceRequest => {
-                Ok(Resource::DeviceRequest(serde_json::from_slice::<
-                    DeviceRequest,
-                >(data.as_ref())?))
-            }
+            >(data)?)),
+            ResourceType::DeviceRequest => Ok(Resource::DeviceRequest(serde_json::from_slice::<
+                DeviceRequest,
+            >(data)?)),
             ResourceType::DeviceUseStatement => {
                 Ok(Resource::DeviceUseStatement(serde_json::from_slice::<
                     DeviceUseStatement,
-                >(
-                    data.as_ref()
-                )?))
+                >(data)?))
             }
             ResourceType::DiagnosticReport => {
                 Ok(Resource::DiagnosticReport(serde_json::from_slice::<
                     DiagnosticReport,
-                >(data.as_ref())?))
+                >(data)?))
             }
             ResourceType::DocumentManifest => {
                 Ok(Resource::DocumentManifest(serde_json::from_slice::<
                     DocumentManifest,
-                >(data.as_ref())?))
+                >(data)?))
             }
             ResourceType::DocumentReference => {
                 Ok(Resource::DocumentReference(serde_json::from_slice::<
                     DocumentReference,
-                >(
-                    data.as_ref()
-                )?))
+                >(data)?))
             }
             ResourceType::EffectEvidenceSynthesis => {
                 Ok(Resource::EffectEvidenceSynthesis(serde_json::from_slice::<
                     EffectEvidenceSynthesis,
-                >(
-                    data.as_ref()
-                )?))
+                >(data)?))
             }
             ResourceType::Encounter => Ok(Resource::Encounter(
-                serde_json::from_slice::<Encounter>(data.as_ref())?,
+                serde_json::from_slice::<Encounter>(data)?,
             )),
             ResourceType::Endpoint => Ok(Resource::Endpoint(serde_json::from_slice::<Endpoint>(
-                data.as_ref(),
+                data,
             )?)),
             ResourceType::EnrollmentRequest => {
                 Ok(Resource::EnrollmentRequest(serde_json::from_slice::<
                     EnrollmentRequest,
-                >(
-                    data.as_ref()
-                )?))
+                >(data)?))
             }
             ResourceType::EnrollmentResponse => {
                 Ok(Resource::EnrollmentResponse(serde_json::from_slice::<
                     EnrollmentResponse,
-                >(
-                    data.as_ref()
-                )?))
+                >(data)?))
             }
-            ResourceType::EpisodeOfCare => {
-                Ok(Resource::EpisodeOfCare(serde_json::from_slice::<
-                    EpisodeOfCare,
-                >(data.as_ref())?))
-            }
+            ResourceType::EpisodeOfCare => Ok(Resource::EpisodeOfCare(serde_json::from_slice::<
+                EpisodeOfCare,
+            >(data)?)),
             ResourceType::EventDefinition => {
                 Ok(Resource::EventDefinition(serde_json::from_slice::<
                     EventDefinition,
-                >(data.as_ref())?))
+                >(data)?))
             }
             ResourceType::Evidence => Ok(Resource::Evidence(serde_json::from_slice::<Evidence>(
-                data.as_ref(),
+                data,
             )?)),
             ResourceType::EvidenceVariable => {
                 Ok(Resource::EvidenceVariable(serde_json::from_slice::<
                     EvidenceVariable,
-                >(data.as_ref())?))
+                >(data)?))
             }
             ResourceType::ExampleScenario => {
                 Ok(Resource::ExampleScenario(serde_json::from_slice::<
                     ExampleScenario,
-                >(data.as_ref())?))
+                >(data)?))
             }
             ResourceType::ExplanationOfBenefit => {
                 Ok(Resource::ExplanationOfBenefit(serde_json::from_slice::<
                     ExplanationOfBenefit,
-                >(
-                    data.as_ref()
-                )?))
+                >(data)?))
             }
             ResourceType::FamilyMemberHistory => {
                 Ok(Resource::FamilyMemberHistory(serde_json::from_slice::<
                     FamilyMemberHistory,
-                >(
-                    data.as_ref()
-                )?))
+                >(data)?))
             }
-            ResourceType::Flag => Ok(Resource::Flag(serde_json::from_slice::<Flag>(
-                data.as_ref(),
-            )?)),
-            ResourceType::Goal => Ok(Resource::Goal(serde_json::from_slice::<Goal>(
-                data.as_ref(),
-            )?)),
+            ResourceType::Flag => Ok(Resource::Flag(serde_json::from_slice::<Flag>(data)?)),
+            ResourceType::Goal => Ok(Resource::Goal(serde_json::from_slice::<Goal>(data)?)),
             ResourceType::GraphDefinition => {
                 Ok(Resource::GraphDefinition(serde_json::from_slice::<
                     GraphDefinition,
-                >(data.as_ref())?))
+                >(data)?))
             }
-            ResourceType::Group => Ok(Resource::Group(serde_json::from_slice::<Group>(
-                data.as_ref(),
-            )?)),
+            ResourceType::Group => Ok(Resource::Group(serde_json::from_slice::<Group>(data)?)),
             ResourceType::GuidanceResponse => {
                 Ok(Resource::GuidanceResponse(serde_json::from_slice::<
                     GuidanceResponse,
-                >(data.as_ref())?))
+                >(data)?))
             }
             ResourceType::HealthcareService => {
                 Ok(Resource::HealthcareService(serde_json::from_slice::<
                     HealthcareService,
-                >(
-                    data.as_ref()
-                )?))
+                >(data)?))
             }
             ResourceType::ImagingStudy => Ok(Resource::ImagingStudy(serde_json::from_slice::<
                 ImagingStudy,
-            >(data.as_ref())?)),
+            >(data)?)),
             ResourceType::Immunization => Ok(Resource::Immunization(serde_json::from_slice::<
                 Immunization,
-            >(data.as_ref())?)),
+            >(data)?)),
             ResourceType::ImmunizationEvaluation => {
                 Ok(Resource::ImmunizationEvaluation(serde_json::from_slice::<
                     ImmunizationEvaluation,
-                >(
-                    data.as_ref()
-                )?))
+                >(data)?))
             }
             ResourceType::ImmunizationRecommendation => Ok(Resource::ImmunizationRecommendation(
-                serde_json::from_slice::<ImmunizationRecommendation>(data.as_ref())?,
+                serde_json::from_slice::<ImmunizationRecommendation>(data)?,
             )),
             ResourceType::ImplementationGuide => {
                 Ok(Resource::ImplementationGuide(serde_json::from_slice::<
                     ImplementationGuide,
-                >(
-                    data.as_ref()
-                )?))
+                >(data)?))
             }
-            ResourceType::InsurancePlan => {
-                Ok(Resource::InsurancePlan(serde_json::from_slice::<
-                    InsurancePlan,
-                >(data.as_ref())?))
+            ResourceType::InsurancePlan => Ok(Resource::InsurancePlan(serde_json::from_slice::<
+                InsurancePlan,
+            >(data)?)),
+            ResourceType::Invoice => {
+                Ok(Resource::Invoice(serde_json::from_slice::<Invoice>(data)?))
             }
-            ResourceType::Invoice => Ok(Resource::Invoice(serde_json::from_slice::<Invoice>(
-                data.as_ref(),
-            )?)),
-            ResourceType::Library => Ok(Resource::Library(serde_json::from_slice::<Library>(
-                data.as_ref(),
-            )?)),
-            ResourceType::Linkage => Ok(Resource::Linkage(serde_json::from_slice::<Linkage>(
-                data.as_ref(),
-            )?)),
-            ResourceType::List => Ok(Resource::List(serde_json::from_slice::<List>(
-                data.as_ref(),
-            )?)),
+            ResourceType::Library => {
+                Ok(Resource::Library(serde_json::from_slice::<Library>(data)?))
+            }
+            ResourceType::Linkage => {
+                Ok(Resource::Linkage(serde_json::from_slice::<Linkage>(data)?))
+            }
+            ResourceType::List => Ok(Resource::List(serde_json::from_slice::<List>(data)?)),
             ResourceType::Location => Ok(Resource::Location(serde_json::from_slice::<Location>(
-                data.as_ref(),
+                data,
             )?)),
-            ResourceType::Measure => Ok(Resource::Measure(serde_json::from_slice::<Measure>(
-                data.as_ref(),
-            )?)),
-            ResourceType::MeasureReport => {
-                Ok(Resource::MeasureReport(serde_json::from_slice::<
-                    MeasureReport,
-                >(data.as_ref())?))
+            ResourceType::Measure => {
+                Ok(Resource::Measure(serde_json::from_slice::<Measure>(data)?))
             }
-            ResourceType::Media => Ok(Resource::Media(serde_json::from_slice::<Media>(
-                data.as_ref(),
-            )?)),
+            ResourceType::MeasureReport => Ok(Resource::MeasureReport(serde_json::from_slice::<
+                MeasureReport,
+            >(data)?)),
+            ResourceType::Media => Ok(Resource::Media(serde_json::from_slice::<Media>(data)?)),
             ResourceType::Medication => Ok(Resource::Medication(serde_json::from_slice::<
                 Medication,
-            >(data.as_ref())?)),
+            >(data)?)),
             ResourceType::MedicationAdministration => Ok(Resource::MedicationAdministration(
-                serde_json::from_slice::<MedicationAdministration>(data.as_ref())?,
+                serde_json::from_slice::<MedicationAdministration>(data)?,
             )),
             ResourceType::MedicationDispense => {
                 Ok(Resource::MedicationDispense(serde_json::from_slice::<
                     MedicationDispense,
-                >(
-                    data.as_ref()
-                )?))
+                >(data)?))
             }
             ResourceType::MedicationKnowledge => {
                 Ok(Resource::MedicationKnowledge(serde_json::from_slice::<
                     MedicationKnowledge,
-                >(
-                    data.as_ref()
-                )?))
+                >(data)?))
             }
             ResourceType::MedicationRequest => {
                 Ok(Resource::MedicationRequest(serde_json::from_slice::<
                     MedicationRequest,
-                >(
-                    data.as_ref()
-                )?))
+                >(data)?))
             }
             ResourceType::MedicationStatement => {
                 Ok(Resource::MedicationStatement(serde_json::from_slice::<
                     MedicationStatement,
-                >(
-                    data.as_ref()
-                )?))
+                >(data)?))
             }
             ResourceType::MedicinalProduct => {
                 Ok(Resource::MedicinalProduct(serde_json::from_slice::<
                     MedicinalProduct,
-                >(data.as_ref())?))
+                >(data)?))
             }
             ResourceType::MedicinalProductAuthorization => {
                 Ok(Resource::MedicinalProductAuthorization(
-                    serde_json::from_slice::<MedicinalProductAuthorization>(data.as_ref())?,
+                    serde_json::from_slice::<MedicinalProductAuthorization>(data)?,
                 ))
             }
             ResourceType::MedicinalProductContraindication => {
                 Ok(Resource::MedicinalProductContraindication(
-                    serde_json::from_slice::<MedicinalProductContraindication>(data.as_ref())?,
+                    serde_json::from_slice::<MedicinalProductContraindication>(data)?,
                 ))
             }
             ResourceType::MedicinalProductIndication => Ok(Resource::MedicinalProductIndication(
-                serde_json::from_slice::<MedicinalProductIndication>(data.as_ref())?,
+                serde_json::from_slice::<MedicinalProductIndication>(data)?,
             )),
             ResourceType::MedicinalProductIngredient => Ok(Resource::MedicinalProductIngredient(
-                serde_json::from_slice::<MedicinalProductIngredient>(data.as_ref())?,
+                serde_json::from_slice::<MedicinalProductIngredient>(data)?,
             )),
             ResourceType::MedicinalProductInteraction => Ok(Resource::MedicinalProductInteraction(
-                serde_json::from_slice::<MedicinalProductInteraction>(data.as_ref())?,
+                serde_json::from_slice::<MedicinalProductInteraction>(data)?,
             )),
             ResourceType::MedicinalProductManufactured => {
                 Ok(Resource::MedicinalProductManufactured(
-                    serde_json::from_slice::<MedicinalProductManufactured>(data.as_ref())?,
+                    serde_json::from_slice::<MedicinalProductManufactured>(data)?,
                 ))
             }
             ResourceType::MedicinalProductPackaged => Ok(Resource::MedicinalProductPackaged(
-                serde_json::from_slice::<MedicinalProductPackaged>(data.as_ref())?,
+                serde_json::from_slice::<MedicinalProductPackaged>(data)?,
             )),
             ResourceType::MedicinalProductPharmaceutical => {
                 Ok(Resource::MedicinalProductPharmaceutical(
-                    serde_json::from_slice::<MedicinalProductPharmaceutical>(data.as_ref())?,
+                    serde_json::from_slice::<MedicinalProductPharmaceutical>(data)?,
                 ))
             }
             ResourceType::MedicinalProductUndesirableEffect => {
                 Ok(Resource::MedicinalProductUndesirableEffect(
-                    serde_json::from_slice::<MedicinalProductUndesirableEffect>(data.as_ref())?,
+                    serde_json::from_slice::<MedicinalProductUndesirableEffect>(data)?,
                 ))
             }
             ResourceType::MessageDefinition => {
                 Ok(Resource::MessageDefinition(serde_json::from_slice::<
                     MessageDefinition,
-                >(
-                    data.as_ref()
-                )?))
+                >(data)?))
             }
-            ResourceType::MessageHeader => {
-                Ok(Resource::MessageHeader(serde_json::from_slice::<
-                    MessageHeader,
-                >(data.as_ref())?))
-            }
+            ResourceType::MessageHeader => Ok(Resource::MessageHeader(serde_json::from_slice::<
+                MessageHeader,
+            >(data)?)),
             ResourceType::MolecularSequence => {
                 Ok(Resource::MolecularSequence(serde_json::from_slice::<
                     MolecularSequence,
-                >(
-                    data.as_ref()
-                )?))
+                >(data)?))
             }
             ResourceType::NamingSystem => Ok(Resource::NamingSystem(serde_json::from_slice::<
                 NamingSystem,
-            >(data.as_ref())?)),
-            ResourceType::NutritionOrder => {
-                Ok(Resource::NutritionOrder(serde_json::from_slice::<
-                    NutritionOrder,
-                >(data.as_ref())?))
-            }
+            >(data)?)),
+            ResourceType::NutritionOrder => Ok(Resource::NutritionOrder(serde_json::from_slice::<
+                NutritionOrder,
+            >(data)?)),
             ResourceType::Observation => Ok(Resource::Observation(serde_json::from_slice::<
                 Observation,
-            >(data.as_ref())?)),
+            >(data)?)),
             ResourceType::ObservationDefinition => {
                 Ok(Resource::ObservationDefinition(serde_json::from_slice::<
                     ObservationDefinition,
-                >(
-                    data.as_ref()
-                )?))
+                >(data)?))
             }
             ResourceType::OperationDefinition => {
                 Ok(Resource::OperationDefinition(serde_json::from_slice::<
                     OperationDefinition,
-                >(
-                    data.as_ref()
-                )?))
+                >(data)?))
             }
             ResourceType::OperationOutcome => {
                 Ok(Resource::OperationOutcome(serde_json::from_slice::<
                     OperationOutcome,
-                >(data.as_ref())?))
+                >(data)?))
             }
             ResourceType::Organization => Ok(Resource::Organization(serde_json::from_slice::<
                 Organization,
-            >(data.as_ref())?)),
+            >(data)?)),
             ResourceType::OrganizationAffiliation => {
                 Ok(Resource::OrganizationAffiliation(serde_json::from_slice::<
                     OrganizationAffiliation,
-                >(
-                    data.as_ref()
-                )?))
+                >(data)?))
             }
             ResourceType::Parameters => Ok(Resource::Parameters(serde_json::from_slice::<
                 Parameters,
-            >(data.as_ref())?)),
-            ResourceType::Patient => Ok(Resource::Patient(serde_json::from_slice::<Patient>(
-                data.as_ref(),
-            )?)),
-            ResourceType::PaymentNotice => {
-                Ok(Resource::PaymentNotice(serde_json::from_slice::<
-                    PaymentNotice,
-                >(data.as_ref())?))
+            >(data)?)),
+            ResourceType::Patient => {
+                Ok(Resource::Patient(serde_json::from_slice::<Patient>(data)?))
             }
+            ResourceType::PaymentNotice => Ok(Resource::PaymentNotice(serde_json::from_slice::<
+                PaymentNotice,
+            >(data)?)),
             ResourceType::PaymentReconciliation => {
                 Ok(Resource::PaymentReconciliation(serde_json::from_slice::<
                     PaymentReconciliation,
-                >(
-                    data.as_ref()
-                )?))
+                >(data)?))
             }
-            ResourceType::Person => Ok(Resource::Person(serde_json::from_slice::<Person>(
-                data.as_ref(),
-            )?)),
-            ResourceType::PlanDefinition => {
-                Ok(Resource::PlanDefinition(serde_json::from_slice::<
-                    PlanDefinition,
-                >(data.as_ref())?))
-            }
+            ResourceType::Person => Ok(Resource::Person(serde_json::from_slice::<Person>(data)?)),
+            ResourceType::PlanDefinition => Ok(Resource::PlanDefinition(serde_json::from_slice::<
+                PlanDefinition,
+            >(data)?)),
             ResourceType::Practitioner => Ok(Resource::Practitioner(serde_json::from_slice::<
                 Practitioner,
-            >(data.as_ref())?)),
+            >(data)?)),
             ResourceType::PractitionerRole => {
                 Ok(Resource::PractitionerRole(serde_json::from_slice::<
                     PractitionerRole,
-                >(data.as_ref())?))
+                >(data)?))
             }
             ResourceType::Procedure => Ok(Resource::Procedure(
-                serde_json::from_slice::<Procedure>(data.as_ref())?,
+                serde_json::from_slice::<Procedure>(data)?,
             )),
             ResourceType::Provenance => Ok(Resource::Provenance(serde_json::from_slice::<
                 Provenance,
-            >(data.as_ref())?)),
-            ResourceType::Questionnaire => {
-                Ok(Resource::Questionnaire(serde_json::from_slice::<
-                    Questionnaire,
-                >(data.as_ref())?))
-            }
+            >(data)?)),
+            ResourceType::Questionnaire => Ok(Resource::Questionnaire(serde_json::from_slice::<
+                Questionnaire,
+            >(data)?)),
             ResourceType::QuestionnaireResponse => {
                 Ok(Resource::QuestionnaireResponse(serde_json::from_slice::<
                     QuestionnaireResponse,
-                >(
-                    data.as_ref()
-                )?))
+                >(data)?))
             }
-            ResourceType::RelatedPerson => {
-                Ok(Resource::RelatedPerson(serde_json::from_slice::<
-                    RelatedPerson,
-                >(data.as_ref())?))
-            }
+            ResourceType::RelatedPerson => Ok(Resource::RelatedPerson(serde_json::from_slice::<
+                RelatedPerson,
+            >(data)?)),
             ResourceType::RequestGroup => Ok(Resource::RequestGroup(serde_json::from_slice::<
                 RequestGroup,
-            >(data.as_ref())?)),
+            >(data)?)),
             ResourceType::ResearchDefinition => {
                 Ok(Resource::ResearchDefinition(serde_json::from_slice::<
                     ResearchDefinition,
-                >(
-                    data.as_ref()
-                )?))
+                >(data)?))
             }
             ResourceType::ResearchElementDefinition => Ok(Resource::ResearchElementDefinition(
-                serde_json::from_slice::<ResearchElementDefinition>(data.as_ref())?,
+                serde_json::from_slice::<ResearchElementDefinition>(data)?,
             )),
-            ResourceType::ResearchStudy => {
-                Ok(Resource::ResearchStudy(serde_json::from_slice::<
-                    ResearchStudy,
-                >(data.as_ref())?))
-            }
+            ResourceType::ResearchStudy => Ok(Resource::ResearchStudy(serde_json::from_slice::<
+                ResearchStudy,
+            >(data)?)),
             ResourceType::ResearchSubject => {
                 Ok(Resource::ResearchSubject(serde_json::from_slice::<
                     ResearchSubject,
-                >(data.as_ref())?))
+                >(data)?))
             }
-            ResourceType::RiskAssessment => {
-                Ok(Resource::RiskAssessment(serde_json::from_slice::<
-                    RiskAssessment,
-                >(data.as_ref())?))
-            }
+            ResourceType::RiskAssessment => Ok(Resource::RiskAssessment(serde_json::from_slice::<
+                RiskAssessment,
+            >(data)?)),
             ResourceType::RiskEvidenceSynthesis => {
                 Ok(Resource::RiskEvidenceSynthesis(serde_json::from_slice::<
                     RiskEvidenceSynthesis,
-                >(
-                    data.as_ref()
-                )?))
+                >(data)?))
             }
             ResourceType::Schedule => Ok(Resource::Schedule(serde_json::from_slice::<Schedule>(
-                data.as_ref(),
+                data,
             )?)),
             ResourceType::SearchParameter => {
                 Ok(Resource::SearchParameter(serde_json::from_slice::<
                     SearchParameter,
-                >(data.as_ref())?))
+                >(data)?))
             }
-            ResourceType::ServiceRequest => {
-                Ok(Resource::ServiceRequest(serde_json::from_slice::<
-                    ServiceRequest,
-                >(data.as_ref())?))
-            }
-            ResourceType::Slot => Ok(Resource::Slot(serde_json::from_slice::<Slot>(
-                data.as_ref(),
-            )?)),
+            ResourceType::ServiceRequest => Ok(Resource::ServiceRequest(serde_json::from_slice::<
+                ServiceRequest,
+            >(data)?)),
+            ResourceType::Slot => Ok(Resource::Slot(serde_json::from_slice::<Slot>(data)?)),
             ResourceType::Specimen => Ok(Resource::Specimen(serde_json::from_slice::<Specimen>(
-                data.as_ref(),
+                data,
             )?)),
             ResourceType::SpecimenDefinition => {
                 Ok(Resource::SpecimenDefinition(serde_json::from_slice::<
                     SpecimenDefinition,
-                >(
-                    data.as_ref()
-                )?))
+                >(data)?))
             }
             ResourceType::StructureDefinition => {
                 Ok(Resource::StructureDefinition(serde_json::from_slice::<
                     StructureDefinition,
-                >(
-                    data.as_ref()
-                )?))
+                >(data)?))
             }
             ResourceType::StructureMap => Ok(Resource::StructureMap(serde_json::from_slice::<
                 StructureMap,
-            >(data.as_ref())?)),
+            >(data)?)),
             ResourceType::Subscription => Ok(Resource::Subscription(serde_json::from_slice::<
                 Subscription,
-            >(data.as_ref())?)),
+            >(data)?)),
             ResourceType::Substance => Ok(Resource::Substance(
-                serde_json::from_slice::<Substance>(data.as_ref())?,
+                serde_json::from_slice::<Substance>(data)?,
             )),
             ResourceType::SubstanceNucleicAcid => {
                 Ok(Resource::SubstanceNucleicAcid(serde_json::from_slice::<
                     SubstanceNucleicAcid,
-                >(
-                    data.as_ref()
-                )?))
+                >(data)?))
             }
             ResourceType::SubstancePolymer => {
                 Ok(Resource::SubstancePolymer(serde_json::from_slice::<
                     SubstancePolymer,
-                >(data.as_ref())?))
+                >(data)?))
             }
             ResourceType::SubstanceProtein => {
                 Ok(Resource::SubstanceProtein(serde_json::from_slice::<
                     SubstanceProtein,
-                >(data.as_ref())?))
+                >(data)?))
             }
             ResourceType::SubstanceReferenceInformation => {
                 Ok(Resource::SubstanceReferenceInformation(
-                    serde_json::from_slice::<SubstanceReferenceInformation>(data.as_ref())?,
+                    serde_json::from_slice::<SubstanceReferenceInformation>(data)?,
                 ))
             }
             ResourceType::SubstanceSourceMaterial => {
                 Ok(Resource::SubstanceSourceMaterial(serde_json::from_slice::<
                     SubstanceSourceMaterial,
-                >(
-                    data.as_ref()
-                )?))
+                >(data)?))
             }
             ResourceType::SubstanceSpecification => {
                 Ok(Resource::SubstanceSpecification(serde_json::from_slice::<
                     SubstanceSpecification,
-                >(
-                    data.as_ref()
-                )?))
+                >(data)?))
             }
-            ResourceType::SupplyDelivery => {
-                Ok(Resource::SupplyDelivery(serde_json::from_slice::<
-                    SupplyDelivery,
-                >(data.as_ref())?))
-            }
-            ResourceType::SupplyRequest => {
-                Ok(Resource::SupplyRequest(serde_json::from_slice::<
-                    SupplyRequest,
-                >(data.as_ref())?))
-            }
-            ResourceType::Task => Ok(Resource::Task(serde_json::from_slice::<Task>(
-                data.as_ref(),
-            )?)),
+            ResourceType::SupplyDelivery => Ok(Resource::SupplyDelivery(serde_json::from_slice::<
+                SupplyDelivery,
+            >(data)?)),
+            ResourceType::SupplyRequest => Ok(Resource::SupplyRequest(serde_json::from_slice::<
+                SupplyRequest,
+            >(data)?)),
+            ResourceType::Task => Ok(Resource::Task(serde_json::from_slice::<Task>(data)?)),
             ResourceType::TerminologyCapabilities => {
                 Ok(Resource::TerminologyCapabilities(serde_json::from_slice::<
                     TerminologyCapabilities,
-                >(
-                    data.as_ref()
-                )?))
+                >(data)?))
             }
             ResourceType::TestReport => Ok(Resource::TestReport(serde_json::from_slice::<
                 TestReport,
-            >(data.as_ref())?)),
+            >(data)?)),
             ResourceType::TestScript => Ok(Resource::TestScript(serde_json::from_slice::<
                 TestScript,
-            >(data.as_ref())?)),
+            >(data)?)),
             ResourceType::ValueSet => Ok(Resource::ValueSet(serde_json::from_slice::<ValueSet>(
-                data.as_ref(),
+                data,
             )?)),
             ResourceType::VerificationResult => {
                 Ok(Resource::VerificationResult(serde_json::from_slice::<
                     VerificationResult,
-                >(
-                    data.as_ref()
-                )?))
+                >(data)?))
             }
             ResourceType::VisionPrescription => {
                 Ok(Resource::VisionPrescription(serde_json::from_slice::<
                     VisionPrescription,
-                >(
-                    data.as_ref()
-                )?))
+                >(data)?))
             }
-            ResourceType::ViewDefinition => {
-                Ok(Resource::ViewDefinition(serde_json::from_slice::<
-                    ViewDefinition,
-                >(data.as_ref())?))
-            }
-            other => Err(
-                haste_fhir_serialization_json::errors::DeserializeError::InvalidType(
-                    other.as_ref().to_string(),
-                ),
-            ),
+            ResourceType::ViewDefinition => Ok(Resource::ViewDefinition(serde_json::from_slice::<
+                ViewDefinition,
+            >(data)?)),
         }
     }
-    #[doc = r" A resource of this type with nothing set, as `Default` gives it,"]
-    #[doc = r" or `None` for a type this release does not define."]
+    #[doc = r" A resource of this type with nothing set, as `Default` gives it."]
     #[doc = r""]
     #[doc = r" It stands in for a resource in memory. Its required elements are"]
     #[doc = r" empty too and are left out when it is written as JSON, so what it"]
     #[doc = r" serializes to does not read back as the type."]
     #[must_use]
-    pub fn default_resource(self) -> Option<Resource> {
+    pub fn default_resource(self) -> Resource {
         match self {
-            ResourceType::AccessPolicyV2 => {
-                Some(Resource::AccessPolicyV2(AccessPolicyV2::default()))
+            ResourceType::AccessPolicyV2 => Resource::AccessPolicyV2(AccessPolicyV2::default()),
+            ResourceType::AccessPolicyV2Assignment => {
+                Resource::AccessPolicyV2Assignment(AccessPolicyV2Assignment::default())
             }
-            ResourceType::AccessPolicyV2Assignment => Some(Resource::AccessPolicyV2Assignment(
-                AccessPolicyV2Assignment::default(),
-            )),
-            ResourceType::AccessPolicyV3 => {
-                Some(Resource::AccessPolicyV3(AccessPolicyV3::default()))
+            ResourceType::AccessPolicyV3 => Resource::AccessPolicyV3(AccessPolicyV3::default()),
+            ResourceType::AccessPolicyV3Assignment => {
+                Resource::AccessPolicyV3Assignment(AccessPolicyV3Assignment::default())
             }
-            ResourceType::AccessPolicyV3Assignment => Some(Resource::AccessPolicyV3Assignment(
-                AccessPolicyV3Assignment::default(),
-            )),
             ResourceType::ClientApplication => {
-                Some(Resource::ClientApplication(ClientApplication::default()))
+                Resource::ClientApplication(ClientApplication::default())
             }
-            ResourceType::DeidentificationPolicy => Some(Resource::DeidentificationPolicy(
-                DeidentificationPolicy::default(),
-            )),
-            ResourceType::HL7V2 => Some(Resource::HL7V2(HL7V2::default())),
+            ResourceType::DeidentificationPolicy => {
+                Resource::DeidentificationPolicy(DeidentificationPolicy::default())
+            }
+            ResourceType::HL7V2 => Resource::HL7V2(HL7V2::default()),
             ResourceType::IdentityProvider => {
-                Some(Resource::IdentityProvider(IdentityProvider::default()))
+                Resource::IdentityProvider(IdentityProvider::default())
             }
-            ResourceType::Membership => Some(Resource::Membership(Membership::default())),
-            ResourceType::Project => Some(Resource::Project(Project::default())),
-            ResourceType::User => Some(Resource::User(User::default())),
-            ResourceType::Account => Some(Resource::Account(Account::default())),
+            ResourceType::Membership => Resource::Membership(Membership::default()),
+            ResourceType::Project => Resource::Project(Project::default()),
+            ResourceType::User => Resource::User(User::default()),
+            ResourceType::Account => Resource::Account(Account::default()),
             ResourceType::ActivityDefinition => {
-                Some(Resource::ActivityDefinition(ActivityDefinition::default()))
+                Resource::ActivityDefinition(ActivityDefinition::default())
             }
-            ResourceType::AdverseEvent => Some(Resource::AdverseEvent(AdverseEvent::default())),
+            ResourceType::AdverseEvent => Resource::AdverseEvent(AdverseEvent::default()),
             ResourceType::AllergyIntolerance => {
-                Some(Resource::AllergyIntolerance(AllergyIntolerance::default()))
+                Resource::AllergyIntolerance(AllergyIntolerance::default())
             }
-            ResourceType::Appointment => Some(Resource::Appointment(Appointment::default())),
+            ResourceType::Appointment => Resource::Appointment(Appointment::default()),
             ResourceType::AppointmentResponse => {
-                Some(Resource::AppointmentResponse(AppointmentResponse::default()))
+                Resource::AppointmentResponse(AppointmentResponse::default())
             }
-            ResourceType::AuditEvent => Some(Resource::AuditEvent(AuditEvent::default())),
-            ResourceType::Basic => Some(Resource::Basic(Basic::default())),
-            ResourceType::Binary => Some(Resource::Binary(Binary::default())),
-            ResourceType::BiologicallyDerivedProduct => Some(Resource::BiologicallyDerivedProduct(
-                BiologicallyDerivedProduct::default(),
-            )),
-            ResourceType::BodyStructure => Some(Resource::BodyStructure(BodyStructure::default())),
-            ResourceType::Bundle => Some(Resource::Bundle(Bundle::default())),
+            ResourceType::AuditEvent => Resource::AuditEvent(AuditEvent::default()),
+            ResourceType::Basic => Resource::Basic(Basic::default()),
+            ResourceType::Binary => Resource::Binary(Binary::default()),
+            ResourceType::BiologicallyDerivedProduct => {
+                Resource::BiologicallyDerivedProduct(BiologicallyDerivedProduct::default())
+            }
+            ResourceType::BodyStructure => Resource::BodyStructure(BodyStructure::default()),
+            ResourceType::Bundle => Resource::Bundle(Bundle::default()),
             ResourceType::CapabilityStatement => {
-                Some(Resource::CapabilityStatement(CapabilityStatement::default()))
+                Resource::CapabilityStatement(CapabilityStatement::default())
             }
-            ResourceType::CarePlan => Some(Resource::CarePlan(CarePlan::default())),
-            ResourceType::CareTeam => Some(Resource::CareTeam(CareTeam::default())),
-            ResourceType::CatalogEntry => Some(Resource::CatalogEntry(CatalogEntry::default())),
-            ResourceType::ChargeItem => Some(Resource::ChargeItem(ChargeItem::default())),
-            ResourceType::ChargeItemDefinition => Some(Resource::ChargeItemDefinition(
-                ChargeItemDefinition::default(),
-            )),
-            ResourceType::Claim => Some(Resource::Claim(Claim::default())),
-            ResourceType::ClaimResponse => Some(Resource::ClaimResponse(ClaimResponse::default())),
+            ResourceType::CarePlan => Resource::CarePlan(CarePlan::default()),
+            ResourceType::CareTeam => Resource::CareTeam(CareTeam::default()),
+            ResourceType::CatalogEntry => Resource::CatalogEntry(CatalogEntry::default()),
+            ResourceType::ChargeItem => Resource::ChargeItem(ChargeItem::default()),
+            ResourceType::ChargeItemDefinition => {
+                Resource::ChargeItemDefinition(ChargeItemDefinition::default())
+            }
+            ResourceType::Claim => Resource::Claim(Claim::default()),
+            ResourceType::ClaimResponse => Resource::ClaimResponse(ClaimResponse::default()),
             ResourceType::ClinicalImpression => {
-                Some(Resource::ClinicalImpression(ClinicalImpression::default()))
+                Resource::ClinicalImpression(ClinicalImpression::default())
             }
-            ResourceType::CodeSystem => Some(Resource::CodeSystem(CodeSystem::default())),
-            ResourceType::Communication => Some(Resource::Communication(Communication::default())),
-            ResourceType::CommunicationRequest => Some(Resource::CommunicationRequest(
-                CommunicationRequest::default(),
-            )),
-            ResourceType::CompartmentDefinition => Some(Resource::CompartmentDefinition(
-                CompartmentDefinition::default(),
-            )),
-            ResourceType::Composition => Some(Resource::Composition(Composition::default())),
-            ResourceType::ConceptMap => Some(Resource::ConceptMap(ConceptMap::default())),
-            ResourceType::Condition => Some(Resource::Condition(Condition::default())),
-            ResourceType::Consent => Some(Resource::Consent(Consent::default())),
-            ResourceType::Contract => Some(Resource::Contract(Contract::default())),
-            ResourceType::Coverage => Some(Resource::Coverage(Coverage::default())),
-            ResourceType::CoverageEligibilityRequest => Some(Resource::CoverageEligibilityRequest(
-                CoverageEligibilityRequest::default(),
-            )),
-            ResourceType::CoverageEligibilityResponse => Some(
-                Resource::CoverageEligibilityResponse(CoverageEligibilityResponse::default()),
-            ),
-            ResourceType::DetectedIssue => Some(Resource::DetectedIssue(DetectedIssue::default())),
-            ResourceType::Device => Some(Resource::Device(Device::default())),
+            ResourceType::CodeSystem => Resource::CodeSystem(CodeSystem::default()),
+            ResourceType::Communication => Resource::Communication(Communication::default()),
+            ResourceType::CommunicationRequest => {
+                Resource::CommunicationRequest(CommunicationRequest::default())
+            }
+            ResourceType::CompartmentDefinition => {
+                Resource::CompartmentDefinition(CompartmentDefinition::default())
+            }
+            ResourceType::Composition => Resource::Composition(Composition::default()),
+            ResourceType::ConceptMap => Resource::ConceptMap(ConceptMap::default()),
+            ResourceType::Condition => Resource::Condition(Condition::default()),
+            ResourceType::Consent => Resource::Consent(Consent::default()),
+            ResourceType::Contract => Resource::Contract(Contract::default()),
+            ResourceType::Coverage => Resource::Coverage(Coverage::default()),
+            ResourceType::CoverageEligibilityRequest => {
+                Resource::CoverageEligibilityRequest(CoverageEligibilityRequest::default())
+            }
+            ResourceType::CoverageEligibilityResponse => {
+                Resource::CoverageEligibilityResponse(CoverageEligibilityResponse::default())
+            }
+            ResourceType::DetectedIssue => Resource::DetectedIssue(DetectedIssue::default()),
+            ResourceType::Device => Resource::Device(Device::default()),
             ResourceType::DeviceDefinition => {
-                Some(Resource::DeviceDefinition(DeviceDefinition::default()))
+                Resource::DeviceDefinition(DeviceDefinition::default())
             }
-            ResourceType::DeviceMetric => Some(Resource::DeviceMetric(DeviceMetric::default())),
-            ResourceType::DeviceRequest => Some(Resource::DeviceRequest(DeviceRequest::default())),
+            ResourceType::DeviceMetric => Resource::DeviceMetric(DeviceMetric::default()),
+            ResourceType::DeviceRequest => Resource::DeviceRequest(DeviceRequest::default()),
             ResourceType::DeviceUseStatement => {
-                Some(Resource::DeviceUseStatement(DeviceUseStatement::default()))
+                Resource::DeviceUseStatement(DeviceUseStatement::default())
             }
             ResourceType::DiagnosticReport => {
-                Some(Resource::DiagnosticReport(DiagnosticReport::default()))
+                Resource::DiagnosticReport(DiagnosticReport::default())
             }
             ResourceType::DocumentManifest => {
-                Some(Resource::DocumentManifest(DocumentManifest::default()))
+                Resource::DocumentManifest(DocumentManifest::default())
             }
             ResourceType::DocumentReference => {
-                Some(Resource::DocumentReference(DocumentReference::default()))
+                Resource::DocumentReference(DocumentReference::default())
             }
-            ResourceType::EffectEvidenceSynthesis => Some(Resource::EffectEvidenceSynthesis(
-                EffectEvidenceSynthesis::default(),
-            )),
-            ResourceType::Encounter => Some(Resource::Encounter(Encounter::default())),
-            ResourceType::Endpoint => Some(Resource::Endpoint(Endpoint::default())),
+            ResourceType::EffectEvidenceSynthesis => {
+                Resource::EffectEvidenceSynthesis(EffectEvidenceSynthesis::default())
+            }
+            ResourceType::Encounter => Resource::Encounter(Encounter::default()),
+            ResourceType::Endpoint => Resource::Endpoint(Endpoint::default()),
             ResourceType::EnrollmentRequest => {
-                Some(Resource::EnrollmentRequest(EnrollmentRequest::default()))
+                Resource::EnrollmentRequest(EnrollmentRequest::default())
             }
             ResourceType::EnrollmentResponse => {
-                Some(Resource::EnrollmentResponse(EnrollmentResponse::default()))
+                Resource::EnrollmentResponse(EnrollmentResponse::default())
             }
-            ResourceType::EpisodeOfCare => Some(Resource::EpisodeOfCare(EpisodeOfCare::default())),
-            ResourceType::EventDefinition => {
-                Some(Resource::EventDefinition(EventDefinition::default()))
-            }
-            ResourceType::Evidence => Some(Resource::Evidence(Evidence::default())),
+            ResourceType::EpisodeOfCare => Resource::EpisodeOfCare(EpisodeOfCare::default()),
+            ResourceType::EventDefinition => Resource::EventDefinition(EventDefinition::default()),
+            ResourceType::Evidence => Resource::Evidence(Evidence::default()),
             ResourceType::EvidenceVariable => {
-                Some(Resource::EvidenceVariable(EvidenceVariable::default()))
+                Resource::EvidenceVariable(EvidenceVariable::default())
             }
-            ResourceType::ExampleScenario => {
-                Some(Resource::ExampleScenario(ExampleScenario::default()))
+            ResourceType::ExampleScenario => Resource::ExampleScenario(ExampleScenario::default()),
+            ResourceType::ExplanationOfBenefit => {
+                Resource::ExplanationOfBenefit(ExplanationOfBenefit::default())
             }
-            ResourceType::ExplanationOfBenefit => Some(Resource::ExplanationOfBenefit(
-                ExplanationOfBenefit::default(),
-            )),
             ResourceType::FamilyMemberHistory => {
-                Some(Resource::FamilyMemberHistory(FamilyMemberHistory::default()))
+                Resource::FamilyMemberHistory(FamilyMemberHistory::default())
             }
-            ResourceType::Flag => Some(Resource::Flag(Flag::default())),
-            ResourceType::Goal => Some(Resource::Goal(Goal::default())),
-            ResourceType::GraphDefinition => {
-                Some(Resource::GraphDefinition(GraphDefinition::default()))
-            }
-            ResourceType::Group => Some(Resource::Group(Group::default())),
+            ResourceType::Flag => Resource::Flag(Flag::default()),
+            ResourceType::Goal => Resource::Goal(Goal::default()),
+            ResourceType::GraphDefinition => Resource::GraphDefinition(GraphDefinition::default()),
+            ResourceType::Group => Resource::Group(Group::default()),
             ResourceType::GuidanceResponse => {
-                Some(Resource::GuidanceResponse(GuidanceResponse::default()))
+                Resource::GuidanceResponse(GuidanceResponse::default())
             }
             ResourceType::HealthcareService => {
-                Some(Resource::HealthcareService(HealthcareService::default()))
+                Resource::HealthcareService(HealthcareService::default())
             }
-            ResourceType::ImagingStudy => Some(Resource::ImagingStudy(ImagingStudy::default())),
-            ResourceType::Immunization => Some(Resource::Immunization(Immunization::default())),
-            ResourceType::ImmunizationEvaluation => Some(Resource::ImmunizationEvaluation(
-                ImmunizationEvaluation::default(),
-            )),
-            ResourceType::ImmunizationRecommendation => Some(Resource::ImmunizationRecommendation(
-                ImmunizationRecommendation::default(),
-            )),
+            ResourceType::ImagingStudy => Resource::ImagingStudy(ImagingStudy::default()),
+            ResourceType::Immunization => Resource::Immunization(Immunization::default()),
+            ResourceType::ImmunizationEvaluation => {
+                Resource::ImmunizationEvaluation(ImmunizationEvaluation::default())
+            }
+            ResourceType::ImmunizationRecommendation => {
+                Resource::ImmunizationRecommendation(ImmunizationRecommendation::default())
+            }
             ResourceType::ImplementationGuide => {
-                Some(Resource::ImplementationGuide(ImplementationGuide::default()))
+                Resource::ImplementationGuide(ImplementationGuide::default())
             }
-            ResourceType::InsurancePlan => Some(Resource::InsurancePlan(InsurancePlan::default())),
-            ResourceType::Invoice => Some(Resource::Invoice(Invoice::default())),
-            ResourceType::Library => Some(Resource::Library(Library::default())),
-            ResourceType::Linkage => Some(Resource::Linkage(Linkage::default())),
-            ResourceType::List => Some(Resource::List(List::default())),
-            ResourceType::Location => Some(Resource::Location(Location::default())),
-            ResourceType::Measure => Some(Resource::Measure(Measure::default())),
-            ResourceType::MeasureReport => Some(Resource::MeasureReport(MeasureReport::default())),
-            ResourceType::Media => Some(Resource::Media(Media::default())),
-            ResourceType::Medication => Some(Resource::Medication(Medication::default())),
-            ResourceType::MedicationAdministration => Some(Resource::MedicationAdministration(
-                MedicationAdministration::default(),
-            )),
+            ResourceType::InsurancePlan => Resource::InsurancePlan(InsurancePlan::default()),
+            ResourceType::Invoice => Resource::Invoice(Invoice::default()),
+            ResourceType::Library => Resource::Library(Library::default()),
+            ResourceType::Linkage => Resource::Linkage(Linkage::default()),
+            ResourceType::List => Resource::List(List::default()),
+            ResourceType::Location => Resource::Location(Location::default()),
+            ResourceType::Measure => Resource::Measure(Measure::default()),
+            ResourceType::MeasureReport => Resource::MeasureReport(MeasureReport::default()),
+            ResourceType::Media => Resource::Media(Media::default()),
+            ResourceType::Medication => Resource::Medication(Medication::default()),
+            ResourceType::MedicationAdministration => {
+                Resource::MedicationAdministration(MedicationAdministration::default())
+            }
             ResourceType::MedicationDispense => {
-                Some(Resource::MedicationDispense(MedicationDispense::default()))
+                Resource::MedicationDispense(MedicationDispense::default())
             }
             ResourceType::MedicationKnowledge => {
-                Some(Resource::MedicationKnowledge(MedicationKnowledge::default()))
+                Resource::MedicationKnowledge(MedicationKnowledge::default())
             }
             ResourceType::MedicationRequest => {
-                Some(Resource::MedicationRequest(MedicationRequest::default()))
+                Resource::MedicationRequest(MedicationRequest::default())
             }
             ResourceType::MedicationStatement => {
-                Some(Resource::MedicationStatement(MedicationStatement::default()))
+                Resource::MedicationStatement(MedicationStatement::default())
             }
             ResourceType::MedicinalProduct => {
-                Some(Resource::MedicinalProduct(MedicinalProduct::default()))
+                Resource::MedicinalProduct(MedicinalProduct::default())
             }
-            ResourceType::MedicinalProductAuthorization => Some(
-                Resource::MedicinalProductAuthorization(MedicinalProductAuthorization::default()),
-            ),
+            ResourceType::MedicinalProductAuthorization => {
+                Resource::MedicinalProductAuthorization(MedicinalProductAuthorization::default())
+            }
             ResourceType::MedicinalProductContraindication => {
-                Some(Resource::MedicinalProductContraindication(
+                Resource::MedicinalProductContraindication(
                     MedicinalProductContraindication::default(),
-                ))
+                )
             }
-            ResourceType::MedicinalProductIndication => Some(Resource::MedicinalProductIndication(
-                MedicinalProductIndication::default(),
-            )),
-            ResourceType::MedicinalProductIngredient => Some(Resource::MedicinalProductIngredient(
-                MedicinalProductIngredient::default(),
-            )),
-            ResourceType::MedicinalProductInteraction => Some(
-                Resource::MedicinalProductInteraction(MedicinalProductInteraction::default()),
-            ),
-            ResourceType::MedicinalProductManufactured => Some(
-                Resource::MedicinalProductManufactured(MedicinalProductManufactured::default()),
-            ),
-            ResourceType::MedicinalProductPackaged => Some(Resource::MedicinalProductPackaged(
-                MedicinalProductPackaged::default(),
-            )),
-            ResourceType::MedicinalProductPharmaceutical => Some(
-                Resource::MedicinalProductPharmaceutical(MedicinalProductPharmaceutical::default()),
-            ),
+            ResourceType::MedicinalProductIndication => {
+                Resource::MedicinalProductIndication(MedicinalProductIndication::default())
+            }
+            ResourceType::MedicinalProductIngredient => {
+                Resource::MedicinalProductIngredient(MedicinalProductIngredient::default())
+            }
+            ResourceType::MedicinalProductInteraction => {
+                Resource::MedicinalProductInteraction(MedicinalProductInteraction::default())
+            }
+            ResourceType::MedicinalProductManufactured => {
+                Resource::MedicinalProductManufactured(MedicinalProductManufactured::default())
+            }
+            ResourceType::MedicinalProductPackaged => {
+                Resource::MedicinalProductPackaged(MedicinalProductPackaged::default())
+            }
+            ResourceType::MedicinalProductPharmaceutical => {
+                Resource::MedicinalProductPharmaceutical(MedicinalProductPharmaceutical::default())
+            }
             ResourceType::MedicinalProductUndesirableEffect => {
-                Some(Resource::MedicinalProductUndesirableEffect(
+                Resource::MedicinalProductUndesirableEffect(
                     MedicinalProductUndesirableEffect::default(),
-                ))
+                )
             }
             ResourceType::MessageDefinition => {
-                Some(Resource::MessageDefinition(MessageDefinition::default()))
+                Resource::MessageDefinition(MessageDefinition::default())
             }
-            ResourceType::MessageHeader => Some(Resource::MessageHeader(MessageHeader::default())),
+            ResourceType::MessageHeader => Resource::MessageHeader(MessageHeader::default()),
             ResourceType::MolecularSequence => {
-                Some(Resource::MolecularSequence(MolecularSequence::default()))
+                Resource::MolecularSequence(MolecularSequence::default())
             }
-            ResourceType::NamingSystem => Some(Resource::NamingSystem(NamingSystem::default())),
-            ResourceType::NutritionOrder => {
-                Some(Resource::NutritionOrder(NutritionOrder::default()))
+            ResourceType::NamingSystem => Resource::NamingSystem(NamingSystem::default()),
+            ResourceType::NutritionOrder => Resource::NutritionOrder(NutritionOrder::default()),
+            ResourceType::Observation => Resource::Observation(Observation::default()),
+            ResourceType::ObservationDefinition => {
+                Resource::ObservationDefinition(ObservationDefinition::default())
             }
-            ResourceType::Observation => Some(Resource::Observation(Observation::default())),
-            ResourceType::ObservationDefinition => Some(Resource::ObservationDefinition(
-                ObservationDefinition::default(),
-            )),
             ResourceType::OperationDefinition => {
-                Some(Resource::OperationDefinition(OperationDefinition::default()))
+                Resource::OperationDefinition(OperationDefinition::default())
             }
             ResourceType::OperationOutcome => {
-                Some(Resource::OperationOutcome(OperationOutcome::default()))
+                Resource::OperationOutcome(OperationOutcome::default())
             }
-            ResourceType::Organization => Some(Resource::Organization(Organization::default())),
-            ResourceType::OrganizationAffiliation => Some(Resource::OrganizationAffiliation(
-                OrganizationAffiliation::default(),
-            )),
-            ResourceType::Parameters => Some(Resource::Parameters(Parameters::default())),
-            ResourceType::Patient => Some(Resource::Patient(Patient::default())),
-            ResourceType::PaymentNotice => Some(Resource::PaymentNotice(PaymentNotice::default())),
-            ResourceType::PaymentReconciliation => Some(Resource::PaymentReconciliation(
-                PaymentReconciliation::default(),
-            )),
-            ResourceType::Person => Some(Resource::Person(Person::default())),
-            ResourceType::PlanDefinition => {
-                Some(Resource::PlanDefinition(PlanDefinition::default()))
+            ResourceType::Organization => Resource::Organization(Organization::default()),
+            ResourceType::OrganizationAffiliation => {
+                Resource::OrganizationAffiliation(OrganizationAffiliation::default())
             }
-            ResourceType::Practitioner => Some(Resource::Practitioner(Practitioner::default())),
+            ResourceType::Parameters => Resource::Parameters(Parameters::default()),
+            ResourceType::Patient => Resource::Patient(Patient::default()),
+            ResourceType::PaymentNotice => Resource::PaymentNotice(PaymentNotice::default()),
+            ResourceType::PaymentReconciliation => {
+                Resource::PaymentReconciliation(PaymentReconciliation::default())
+            }
+            ResourceType::Person => Resource::Person(Person::default()),
+            ResourceType::PlanDefinition => Resource::PlanDefinition(PlanDefinition::default()),
+            ResourceType::Practitioner => Resource::Practitioner(Practitioner::default()),
             ResourceType::PractitionerRole => {
-                Some(Resource::PractitionerRole(PractitionerRole::default()))
+                Resource::PractitionerRole(PractitionerRole::default())
             }
-            ResourceType::Procedure => Some(Resource::Procedure(Procedure::default())),
-            ResourceType::Provenance => Some(Resource::Provenance(Provenance::default())),
-            ResourceType::Questionnaire => Some(Resource::Questionnaire(Questionnaire::default())),
-            ResourceType::QuestionnaireResponse => Some(Resource::QuestionnaireResponse(
-                QuestionnaireResponse::default(),
-            )),
-            ResourceType::RelatedPerson => Some(Resource::RelatedPerson(RelatedPerson::default())),
-            ResourceType::RequestGroup => Some(Resource::RequestGroup(RequestGroup::default())),
+            ResourceType::Procedure => Resource::Procedure(Procedure::default()),
+            ResourceType::Provenance => Resource::Provenance(Provenance::default()),
+            ResourceType::Questionnaire => Resource::Questionnaire(Questionnaire::default()),
+            ResourceType::QuestionnaireResponse => {
+                Resource::QuestionnaireResponse(QuestionnaireResponse::default())
+            }
+            ResourceType::RelatedPerson => Resource::RelatedPerson(RelatedPerson::default()),
+            ResourceType::RequestGroup => Resource::RequestGroup(RequestGroup::default()),
             ResourceType::ResearchDefinition => {
-                Some(Resource::ResearchDefinition(ResearchDefinition::default()))
+                Resource::ResearchDefinition(ResearchDefinition::default())
             }
-            ResourceType::ResearchElementDefinition => Some(Resource::ResearchElementDefinition(
-                ResearchElementDefinition::default(),
-            )),
-            ResourceType::ResearchStudy => Some(Resource::ResearchStudy(ResearchStudy::default())),
-            ResourceType::ResearchSubject => {
-                Some(Resource::ResearchSubject(ResearchSubject::default()))
+            ResourceType::ResearchElementDefinition => {
+                Resource::ResearchElementDefinition(ResearchElementDefinition::default())
             }
-            ResourceType::RiskAssessment => {
-                Some(Resource::RiskAssessment(RiskAssessment::default()))
+            ResourceType::ResearchStudy => Resource::ResearchStudy(ResearchStudy::default()),
+            ResourceType::ResearchSubject => Resource::ResearchSubject(ResearchSubject::default()),
+            ResourceType::RiskAssessment => Resource::RiskAssessment(RiskAssessment::default()),
+            ResourceType::RiskEvidenceSynthesis => {
+                Resource::RiskEvidenceSynthesis(RiskEvidenceSynthesis::default())
             }
-            ResourceType::RiskEvidenceSynthesis => Some(Resource::RiskEvidenceSynthesis(
-                RiskEvidenceSynthesis::default(),
-            )),
-            ResourceType::Schedule => Some(Resource::Schedule(Schedule::default())),
-            ResourceType::SearchParameter => {
-                Some(Resource::SearchParameter(SearchParameter::default()))
-            }
-            ResourceType::ServiceRequest => {
-                Some(Resource::ServiceRequest(ServiceRequest::default()))
-            }
-            ResourceType::Slot => Some(Resource::Slot(Slot::default())),
-            ResourceType::Specimen => Some(Resource::Specimen(Specimen::default())),
+            ResourceType::Schedule => Resource::Schedule(Schedule::default()),
+            ResourceType::SearchParameter => Resource::SearchParameter(SearchParameter::default()),
+            ResourceType::ServiceRequest => Resource::ServiceRequest(ServiceRequest::default()),
+            ResourceType::Slot => Resource::Slot(Slot::default()),
+            ResourceType::Specimen => Resource::Specimen(Specimen::default()),
             ResourceType::SpecimenDefinition => {
-                Some(Resource::SpecimenDefinition(SpecimenDefinition::default()))
+                Resource::SpecimenDefinition(SpecimenDefinition::default())
             }
             ResourceType::StructureDefinition => {
-                Some(Resource::StructureDefinition(StructureDefinition::default()))
+                Resource::StructureDefinition(StructureDefinition::default())
             }
-            ResourceType::StructureMap => Some(Resource::StructureMap(StructureMap::default())),
-            ResourceType::Subscription => Some(Resource::Subscription(Subscription::default())),
-            ResourceType::Substance => Some(Resource::Substance(Substance::default())),
-            ResourceType::SubstanceNucleicAcid => Some(Resource::SubstanceNucleicAcid(
-                SubstanceNucleicAcid::default(),
-            )),
+            ResourceType::StructureMap => Resource::StructureMap(StructureMap::default()),
+            ResourceType::Subscription => Resource::Subscription(Subscription::default()),
+            ResourceType::Substance => Resource::Substance(Substance::default()),
+            ResourceType::SubstanceNucleicAcid => {
+                Resource::SubstanceNucleicAcid(SubstanceNucleicAcid::default())
+            }
             ResourceType::SubstancePolymer => {
-                Some(Resource::SubstancePolymer(SubstancePolymer::default()))
+                Resource::SubstancePolymer(SubstancePolymer::default())
             }
             ResourceType::SubstanceProtein => {
-                Some(Resource::SubstanceProtein(SubstanceProtein::default()))
+                Resource::SubstanceProtein(SubstanceProtein::default())
             }
-            ResourceType::SubstanceReferenceInformation => Some(
-                Resource::SubstanceReferenceInformation(SubstanceReferenceInformation::default()),
-            ),
-            ResourceType::SubstanceSourceMaterial => Some(Resource::SubstanceSourceMaterial(
-                SubstanceSourceMaterial::default(),
-            )),
-            ResourceType::SubstanceSpecification => Some(Resource::SubstanceSpecification(
-                SubstanceSpecification::default(),
-            )),
-            ResourceType::SupplyDelivery => {
-                Some(Resource::SupplyDelivery(SupplyDelivery::default()))
+            ResourceType::SubstanceReferenceInformation => {
+                Resource::SubstanceReferenceInformation(SubstanceReferenceInformation::default())
             }
-            ResourceType::SupplyRequest => Some(Resource::SupplyRequest(SupplyRequest::default())),
-            ResourceType::Task => Some(Resource::Task(Task::default())),
-            ResourceType::TerminologyCapabilities => Some(Resource::TerminologyCapabilities(
-                TerminologyCapabilities::default(),
-            )),
-            ResourceType::TestReport => Some(Resource::TestReport(TestReport::default())),
-            ResourceType::TestScript => Some(Resource::TestScript(TestScript::default())),
-            ResourceType::ValueSet => Some(Resource::ValueSet(ValueSet::default())),
+            ResourceType::SubstanceSourceMaterial => {
+                Resource::SubstanceSourceMaterial(SubstanceSourceMaterial::default())
+            }
+            ResourceType::SubstanceSpecification => {
+                Resource::SubstanceSpecification(SubstanceSpecification::default())
+            }
+            ResourceType::SupplyDelivery => Resource::SupplyDelivery(SupplyDelivery::default()),
+            ResourceType::SupplyRequest => Resource::SupplyRequest(SupplyRequest::default()),
+            ResourceType::Task => Resource::Task(Task::default()),
+            ResourceType::TerminologyCapabilities => {
+                Resource::TerminologyCapabilities(TerminologyCapabilities::default())
+            }
+            ResourceType::TestReport => Resource::TestReport(TestReport::default()),
+            ResourceType::TestScript => Resource::TestScript(TestScript::default()),
+            ResourceType::ValueSet => Resource::ValueSet(ValueSet::default()),
             ResourceType::VerificationResult => {
-                Some(Resource::VerificationResult(VerificationResult::default()))
+                Resource::VerificationResult(VerificationResult::default())
             }
             ResourceType::VisionPrescription => {
-                Some(Resource::VisionPrescription(VisionPrescription::default()))
+                Resource::VisionPrescription(VisionPrescription::default())
             }
-            ResourceType::ViewDefinition => {
-                Some(Resource::ViewDefinition(ViewDefinition::default()))
-            }
-            _ => None,
+            ResourceType::ViewDefinition => Resource::ViewDefinition(ViewDefinition::default()),
         }
     }
-}
-#[derive(Error, Debug)]
-pub enum FilterFieldsError {
-    #[error("Unknown or unsupported _elements field '{0}' for resource type '{1}'")]
-    UnknownField(String, String),
 }

@@ -15,7 +15,8 @@ use crate::{
     pg::StoreError,
     types::{FHIRMethod, SupportedFHIRVersions},
 };
-use haste_fhir_model::r4::{generated::resources::Resource, sqlx::FHIRJsonRef};
+use haste_fhir_model::Resource;
+use haste_fhir_model::sqlx::FHIRJsonRef;
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_jwt::{AuthorId, AuthorKind, ProjectId, TenantId, claims::UserTokenClaims};
 use sqlx::{PgConnection, PgExecutor, PgPool, Postgres, QueryBuilder, query_builder::Separated};

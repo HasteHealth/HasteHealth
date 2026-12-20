@@ -1,5 +1,7 @@
 target
 backend/target
+# Test data, which no image is built from.
+backend/testdata
 .env
 env.json
 .aws-sam

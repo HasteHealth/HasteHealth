@@ -4,9 +4,9 @@ use crate::{
     Cardinality, Config, Context, FHIRPathError, ResolvedValue, boolean_result,
     evaluate_expression, parser::FunctionInvocation, singleton, validate_arguments,
 };
-use haste_fhir_model::r4::{
+use haste_fhir_model::{
     conversion::{PRIMITIVE_TYPES, STRING_TYPES, downcast_string},
-    generated::types::Extension,
+    types::Extension,
 };
 use haste_reflect::MetaValue;
 use std::{future::Future, pin::Pin, sync::Arc};
@@ -361,9 +361,9 @@ pub(crate) async fn evaluate_resolve<'a>(
 mod tests {
     use super::*;
     use crate::FPEngine;
-    use haste_fhir_model::r4::conversion::downcast_bool;
-    use haste_fhir_model::r4::generated::{
-        resources::Patient,
+    use haste_fhir_model::conversion::downcast_bool;
+    use haste_fhir_model::{
+        r4::generated::resources::Patient,
         types::{Coding, FHIRBoolean, FHIRCode, FHIRString},
     };
 

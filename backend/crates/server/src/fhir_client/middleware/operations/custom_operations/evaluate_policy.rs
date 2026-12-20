@@ -15,22 +15,24 @@ use crate::fhir_client::{
         custom_models::access_policy_v3::{check_draft, load_v2},
         operations::ServerOperationContext,
     },
+    version_agnostic_to_resource,
 };
 use haste_access_control::{
     request_reflection::{Channel, RequestReflection},
     v3::{self, Decision},
 };
 use haste_fhir_client::request::{FHIRCreateRequest, FHIRRequest, InvocationRequest};
-use haste_fhir_generated_ops::generated::HasteHealthEvaluatePolicy;
+use haste_fhir_generated_ops::shared::HasteHealthEvaluatePolicy;
 use haste_repository::{fhir::FHIRRepository, utilities::set_resource_id};
 use std::sync::Arc;
 
-use haste_fhir_model::r4::generated::{
-    resources::{
-        AccessPolicyV2, AccessPolicyV3, AccessPolicyV3RuleObligation, Bundle, BundleEntryRequest,
-        OperationOutcome, OperationOutcomeIssue, Resource, ResourceType,
+use haste_fhir_model::{AnyResourceType, Bundle, FHIRRelease, Resource, terminology::IssueType};
+use haste_fhir_model::{
+    shared::generated::resources::{
+        AccessPolicyV2, AccessPolicyV3, AccessPolicyV3RuleObligation, BundleEntryRequest,
+        Membership, OperationOutcomeIssue,
     },
-    terminology::{Accesspolicyv3attributescope, HttpVerb, IssueSeverity, IssueType},
+    terminology::{Accesspolicyv3attributescope, HttpVerb, IssueSeverity},
     types::{CodeableConcept, FHIRString, Reference},
 };
 use haste_fhir_operation_error::OperationOutcomeError;
@@ -65,18 +67,19 @@ async fn is_author<B: Backend>(
         return Ok(true);
     };
     let create = FHIRRequest::Create(FHIRCreateRequest {
-        resource_type: ResourceType::AccessPolicyV3,
-        resource: Resource::AccessPolicyV3(AccessPolicyV3::default()),
+        resource_type: AnyResourceType::AccessPolicyV3,
+        resource: version_agnostic_to_resource(
+            context.ctx.fhir_version.release(),
+            AccessPolicyV3::default(),
+        )?,
     });
     Ok(policies.check(&create).await.is_ok())
 }
 
 /// The practitioner `membership` links, as `%principal.practitioner` has it.
 fn practitioner(membership: &Resource) -> Option<String> {
-    let Resource::Membership(membership) = membership else {
-        return None;
-    };
     membership
+        .as_version_agnostic::<Membership>()?
         .link
         .as_ref()
         .and_then(|link| link.reference.as_ref())
@@ -97,7 +100,7 @@ async fn membership<B: Backend>(
         .read_latest(
             tenant,
             project,
-            &ResourceType::Membership,
+            &AnyResourceType::Membership,
             &ResourceId::new(id.to_string()),
         )
         .await
@@ -146,16 +149,17 @@ async fn principal<B: Backend>(
                     format!("Membership/{id} not found"),
                 ));
             };
-            let user = match &found {
-                Resource::Membership(membership) => membership
-                    .user
-                    .reference
-                    .as_ref()
-                    .and_then(|reference| reference.value.as_deref())
-                    .and_then(|reference| reference.strip_prefix("User/"))
-                    .map(ToString::to_string),
-                _ => None,
-            };
+            let user = found
+                .as_version_agnostic::<Membership>()
+                .and_then(|membership| {
+                    membership
+                        .user
+                        .reference
+                        .as_ref()
+                        .and_then(|reference| reference.value.as_deref())
+                        .and_then(|reference| reference.strip_prefix("User/"))
+                        .map(ToString::to_string)
+                });
             Ok(v3::Principal {
                 user: user.ok_or_else(|| invalid("The membership names no user"))?,
                 practitioner: practitioner(&found),
@@ -190,15 +194,6 @@ fn issue(
         diagnostics: diagnostics.map(|diagnostics| Box::new(string(diagnostics))),
         expression: expression.map(|expression| vec![string(expression)]),
         ..Default::default()
-    }
-}
-
-fn outcome(issue: Vec<OperationOutcomeIssue>) -> HasteHealthEvaluatePolicy::Output {
-    HasteHealthEvaluatePolicy::Output {
-        return_: OperationOutcome {
-            issue,
-            ..Default::default()
-        },
     }
 }
 
@@ -245,8 +240,9 @@ async fn decide<B: Backend>(
         context.ctx.rate_limit.clone(),
     ));
     let client = context.ctx.client.as_ref();
+    let release = context.ctx.fhir_version.release();
 
-    principal.attributes = v3::principal_attributes(&principal, [policy], |query| {
+    principal.attributes = v3::principal_attributes(release, &principal, [policy], |query| {
         let system_ctx = system_ctx.clone();
         async move {
             v3::run_attribute_query(client, system_ctx, &query, v3::Limits::PRINCIPAL)
@@ -262,6 +258,7 @@ async fn decide<B: Backend>(
         let request_attributes = v3::request_attributes(
             client,
             system_ctx.clone(),
+            release,
             &request,
             &principal,
             [policy],
@@ -303,7 +300,7 @@ async fn evaluate_v2<B: Backend>(
     request: FHIRRequest,
     principal: v3::Principal,
 ) -> Result<String, OperationOutcomeError> {
-    let policy = load_v2(policy)?;
+    let policy = load_v2(context.ctx.fhir_version.release(), policy)?;
     let (_, decided) = decide(
         context,
         tenant,
@@ -490,7 +487,7 @@ async fn evaluate_v3<B: Backend>(
 /// A resource is read strictly, so one that is given must have every element its
 /// type requires. A caller asking only whether a policy lets a type be written has
 /// no such resource, and need not make one up.
-fn placeholder(request: &BundleEntryRequest) -> Option<Resource> {
+fn placeholder(release: FHIRRelease, request: &BundleEntryRequest) -> Option<Resource> {
     let url = request.url.value.as_deref()?;
     let path = url.split_once('?').map_or(url, |(path, _)| path);
     let (resource_type, id) = match path.split_terminator('/').collect::<Vec<_>>()[..] {
@@ -502,9 +499,7 @@ fn placeholder(request: &BundleEntryRequest) -> Option<Resource> {
         [resource_type, id] if request.method == HttpVerb::put() => (resource_type, Some(id)),
         _ => return None,
     };
-    let mut resource = ResourceType::try_from(resource_type)
-        .ok()?
-        .default_resource()?;
+    let mut resource = release.empty(AnyResourceType::parse(release, resource_type).ok()?)?;
     if let Some(id) = id {
         set_resource_id(&mut resource, Some(id.to_string())).ok()?;
     }
@@ -515,19 +510,27 @@ fn placeholder(request: &BundleEntryRequest) -> Option<Resource> {
 /// update that gives no resource gets a [`placeholder`].
 async fn requests_of<B: Backend>(
     context: &ServerOperationContext<B>,
-    bundle: Bundle,
+    bundle: Resource,
 ) -> Result<Vec<FHIRRequest>, OperationOutcomeError> {
-    let entries = bundle.entry.unwrap_or_default();
+    let entries = Bundle::try_from(bundle)
+        .map_err(|_| invalid("EvaluatePolicy operation requires the requests as a Bundle"))?
+        .entry
+        .unwrap_or_default();
     if entries.is_empty() {
         return Err(OperationOutcomeError::fatal(
             IssueType::invalid(),
             "EvaluatePolicy operation requires a request entry".to_string(),
         ));
     }
+    let release = context.ctx.fhir_version.release();
     let mut requests = Vec::with_capacity(entries.len());
     for mut entry in entries {
         if entry.resource.is_none() {
-            entry.resource = entry.request.as_ref().and_then(placeholder).map(Box::new);
+            entry.resource = entry
+                .request
+                .as_ref()
+                .and_then(|request| placeholder(release, request))
+                .map(Box::new);
         }
         requests.push(bundle_entry_to_fhir_request(entry, &context.ctx).await?);
     }
@@ -539,7 +542,7 @@ async fn evaluate_stored<B: Backend>(
     context: &ServerOperationContext<B>,
     tenant: TenantId,
     project: ProjectId,
-    (resource_type, id): (&ResourceType, &str),
+    (resource_type, id): (&AnyResourceType, &str),
     requests: Vec<FHIRRequest>,
     principal: v3::Principal,
     explained: bool,
@@ -555,27 +558,31 @@ async fn evaluate_stored<B: Backend>(
         )
         .await?;
 
-    match policy {
-        Some(Resource::AccessPolicyV2(policy)) => {
-            let Some(first) = requests.into_iter().next() else {
-                return Err(invalid("EvaluatePolicy operation requires a request entry"));
-            };
-            let message =
-                evaluate_v2(context, tenant, project, &policy, first, principal).await?;
-            Ok(vec![issue(false, None, None, Some(message))])
-        }
-        Some(Resource::AccessPolicyV3(policy)) => Ok(evaluate_v3(
-            context, tenant, project, &policy, requests, principal, explained,
+    let Some(policy) = policy else {
+        return Err(OperationOutcomeError::fatal(
+            IssueType::not_found(),
+            format!(
+                "{} resource with id '{id}' not found",
+                resource_type.as_ref()
+            ),
+        ));
+    };
+    if let Some(policy) = policy.as_version_agnostic::<AccessPolicyV2>() {
+        let Some(first) = requests.into_iter().next() else {
+            return Err(invalid("EvaluatePolicy operation requires a request entry"));
+        };
+        let message = evaluate_v2(context, tenant, project, policy, first, principal).await?;
+        Ok(vec![issue(false, None, None, Some(message))])
+    } else if let Some(policy) = policy.as_version_agnostic::<AccessPolicyV3>() {
+        Ok(evaluate_v3(
+            context, tenant, project, policy, requests, principal, explained,
         )
-        .await),
-        Some(_) => Err(OperationOutcomeError::fatal(
+        .await)
+    } else {
+        Err(OperationOutcomeError::fatal(
             IssueType::invalid(),
             "EvaluatePolicy operation must be invoked on an AccessPolicyV2 or AccessPolicyV3 resource".to_string(),
-        )),
-        None => Err(OperationOutcomeError::fatal(
-            IssueType::not_found(),
-            format!("{} resource with id '{id}' not found", resource_type.as_ref()),
-        )),
+        ))
     }
 }
 
@@ -623,17 +630,25 @@ async fn run<B: Backend>(
         }
         // A draft, which the type has no id for.
         (InvocationRequest::Type(invocation), draft) => {
-            if invocation.resource_type != ResourceType::AccessPolicyV3 {
+            if invocation.resource_type != AnyResourceType::AccessPolicyV3 {
                 return Err(invalid(
                     "Only an AccessPolicyV3 can be evaluated as a draft",
                 ));
             }
-            let Some(mut policy) = draft else {
+            let Some(mut policy) = draft.and_then(|draft| AccessPolicyV3::try_from(draft).ok())
+            else {
                 return Err(invalid(
                     "Invoked on the type, EvaluatePolicy requires the draft as 'policy'",
                 ));
             };
-            check_draft(&context.state, &tenant, &project, &mut policy).await?;
+            check_draft(
+                &context.state,
+                &context.ctx.fhir_version,
+                &tenant,
+                &project,
+                &mut policy,
+            )
+            .await?;
             evaluate_v3(
                 &context, tenant, project, &policy, requests, principal, explained,
             )
@@ -647,7 +662,9 @@ async fn run<B: Backend>(
         }
     };
 
-    Ok(outcome(issues))
+    Ok(HasteHealthEvaluatePolicy::Output {
+        return_: context.outcome(issues),
+    })
 }
 
 pub fn evaluate_policy_op<B: Backend>() -> OperationExecutor<
@@ -673,7 +690,7 @@ pub fn evaluate_policy_op<B: Backend>() -> OperationExecutor<
 #[cfg(test)]
 mod tests {
     use super::*;
-    use haste_fhir_model::r4::generated::{terminology::BoundCode, types::FHIRUri};
+    use haste_fhir_model::{terminology::BoundCode, types::FHIRUri};
     use haste_reflect::MetaValue;
 
     fn request(method: BoundCode<HttpVerb>, url: &str) -> BundleEntryRequest {
@@ -689,7 +706,7 @@ mod tests {
 
     /// The type and id of the placeholder for `method url`.
     fn placeholder_of(method: BoundCode<HttpVerb>, url: &str) -> Option<(String, Option<String>)> {
-        placeholder(&request(method, url))
+        placeholder(FHIRRelease::R4, &request(method, url))
             .map(|resource| (resource.fhir_type().to_string(), resource.id().clone()))
     }
 

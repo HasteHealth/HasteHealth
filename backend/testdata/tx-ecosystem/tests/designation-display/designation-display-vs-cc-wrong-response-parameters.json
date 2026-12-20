@@ -1,0 +1,61 @@
+{
+  "resourceType" : "Parameters",
+  "parameter" : [{
+    "name" : "code",
+    "valueCode" : "beta"
+  },
+  {
+    "name" : "codeableConcept",
+    "valueCodeableConcept" : {
+      "coding" : [{
+        "system" : "http://hl7.org/fhir/test/CodeSystem/designation-display",
+        "code" : "beta",
+        "display" : "Wrong"
+      }]
+    }
+  },
+  {
+    "name" : "display",
+    "valueString" : "Beta"
+  },
+  {
+    "name" : "issues",
+    "resource" : {
+      "resourceType" : "OperationOutcome",
+      "issue" : [{
+        "extension" : [{
+          "$optional$" : "!tx.fhir.org",
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-message-id",
+          "valueString" : "Display_Name_for__should_be_one_of__instead_of"
+        }],
+        "severity" : "error",
+        "code" : "invalid",
+        "details" : {
+          "coding" : [{
+            "system" : "http://hl7.org/fhir/tools/CodeSystem/tx-issue-type",
+            "code" : "invalid-display"
+          }],
+          "text" : "$external:1:Wrong|Beta|Beta alt$"
+        },
+        "location" : ["CodeableConcept.coding[0].display"],
+        "expression" : ["CodeableConcept.coding[0].display"]
+      }]
+    }
+  },
+  {
+    "name" : "message",
+    "valueString" : "$external:1:Wrong|Beta|Beta alt$"
+  },
+  {
+    "name" : "result",
+    "valueBoolean" : false
+  },
+  {
+    "name" : "system",
+    "valueUri" : "http://hl7.org/fhir/test/CodeSystem/designation-display"
+  },
+  {
+    "name" : "version",
+    "valueString" : "1.0.0"
+  }]
+}

@@ -429,7 +429,7 @@ pub fn rebase_placeholders(sql: &str, param_count: usize, offset: usize) -> Stri
 
 /// The identity of a parameter's shared-table rows in this project.
 pub fn resolve_param_identity(
-    search_param: &haste_fhir_model::r4::generated::resources::SearchParameter,
+    search_param: &haste_fhir_model::views::SearchParameterView,
     tenant: &str,
     project: &str,
 ) -> i64 {

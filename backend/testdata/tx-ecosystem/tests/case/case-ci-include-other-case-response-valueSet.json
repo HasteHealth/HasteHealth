@@ -1,0 +1,47 @@
+{
+  "$optional-properties$" : ["id", "date", "publisher", "compose", "language", "experimental"],
+  "resourceType" : "ValueSet",
+  "id" : "$id$",
+  "url" : "http://hl7.org/fhir/test/ValueSet/case-ci-list-lower",
+  "version" : "5.0.0",
+  "name" : "CaseCiListLowerTestValueSet",
+  "title" : "Case test value set: a list of alpha (the code written in a different case)",
+  "status" : "active",
+  "experimental" : false,
+  "date" : "2026-12-01",
+  "publisher" : "FHIR Project",
+  "compose" : {
+    "include" : [{
+      "system" : "http://hl7.org/fhir/test/CodeSystem/case-insensitive-hierarchy",
+      "concept" : [{
+        "code" : "alpha"
+      }]
+    }]
+  },
+  "expansion" : {
+    "$optional-properties$" : ["id", "offset"],
+    "id" : "$id$",
+    "identifier" : "$uuid$",
+    "timestamp" : "$instant$",
+    "total" : 1,
+    "offset" : 0,
+    "parameter" : [{
+      "name" : "excludeNested",
+      "valueBoolean" : true
+    },
+    {
+      "name" : "used-codesystem",
+      "valueUri" : "http://hl7.org/fhir/test/CodeSystem/case-insensitive-hierarchy|0.1.0"
+    },
+    {
+      "$optional$" : true,
+      "name" : "displayLanguage",
+      "valueString" : "en"
+    }],
+    "contains" : [{
+      "system" : "http://hl7.org/fhir/test/CodeSystem/case-insensitive-hierarchy",
+      "code" : "Alpha",
+      "display" : "Alpha"
+    }]
+  }
+}

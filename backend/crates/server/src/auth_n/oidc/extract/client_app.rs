@@ -19,7 +19,8 @@ use axum::{
 };
 use axum_extra::extract::Cached;
 use haste_fhir_client::FHIRClient;
-use haste_fhir_model::r4::generated::resources::{ClientApplication, Resource, ResourceType};
+use haste_fhir_model::AnyResourceType;
+use haste_fhir_model::shared::generated::resources::ClientApplication;
 
 use haste_fhir_search::SearchEngine;
 use haste_fhir_terminology::FHIRTerminology;
@@ -70,6 +71,17 @@ pub async fn find_client_app<
         let fhir_version = project_fhir_version(state.repo.as_ref(), &tenant, &project)
             .await
             .map_err(not_retrieved)?;
+        // Nothing of a project the server does not serve is read, so it has
+        // no client either.
+        if state.config.fhir.check_served(&fhir_version).is_err() {
+            return Err(OIDCError::new(
+                OIDCErrorCode::InvalidRequest,
+                Some(format!(
+                    "Project '{project}' is FHIR {fhir_version}, which this server does not serve."
+                )),
+                None,
+            ));
+        }
         let client_app = state
             .fhir_client
             .read(
@@ -80,13 +92,15 @@ pub async fn find_client_app<
                     state.fhir_client.clone(),
                     state.rate_limit.clone(),
                 )),
-                ResourceType::ClientApplication,
+                AnyResourceType::ClientApplication,
                 client_id,
             )
             .await
             .map_err(not_retrieved)?;
 
-        if let Some(Resource::ClientApplication(client_app)) = client_app {
+        if let Some(client_app) =
+            client_app.and_then(|resource| ClientApplication::try_from(resource).ok())
+        {
             Ok(client_app)
         } else {
             Err(OIDCError::new(

@@ -7,10 +7,11 @@
 
 use std::fmt::Write as _;
 
-use haste_fhir_model::r4::generated::{
-    resources::{OperationOutcome, OperationOutcomeIssue},
+use haste_fhir_model::{
+    shared::generated::resources::OperationOutcomeIssue,
     terminology::{BoundCode, IssueSeverity, IssueType},
     types::FHIRString,
+    views::{FixedValue, PatternValue},
 };
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_reflect::MetaValue;
@@ -187,7 +188,7 @@ fn validate_item<'g>(
 
     validate_types(graph, state, profile, definition, item)?;
 
-    if let Some(pattern) = definition.pattern.as_ref()
+    if let Some(pattern) = definition.pattern.as_ref().map(PatternValue::value)
         && !validate_pattern(item, pattern)?
     {
         state.issues.push(issue(
@@ -198,7 +199,7 @@ fn validate_item<'g>(
         ));
     }
 
-    if let Some(fixed) = definition.fixed.as_ref()
+    if let Some(fixed) = definition.fixed.as_ref().map(FixedValue::value)
         && !is_equal(item, fixed)?
     {
         state.issues.push(issue(
@@ -416,18 +417,15 @@ fn unresolvable_value_set(
     url: &str,
     location: &str,
 ) -> OperationOutcomeError {
-    OperationOutcomeError::unprocessable(OperationOutcome {
-        issue: vec![issue(
-            location.to_string(),
-            IssueSeverity::error(),
-            IssueType::not_found(),
-            format!(
-                "Profile: '{}' Element: '{}' The slice's ValueSet '{url}' could not be resolved",
-                graph_profile.compiled.id, slice.element_id,
-            ),
-        )],
-        ..Default::default()
-    })
+    OperationOutcomeError::unprocessable(vec![issue(
+        location.to_string(),
+        IssueSeverity::error(),
+        IssueType::not_found(),
+        format!(
+            "Profile: '{}' Element: '{}' The slice's ValueSet '{url}' could not be resolved",
+            graph_profile.compiled.id, slice.element_id,
+        ),
+    )])
 }
 
 /// A slice's cardinality, read the way slices always were: a missing or

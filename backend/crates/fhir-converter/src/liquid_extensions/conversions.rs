@@ -1,11 +1,9 @@
-use haste_fhir_model::r4::{
+use haste_fhir_model::FHIRRelease;
+use haste_fhir_model::{
     conversion::{
         BOOLEAN_TYPES, NUMBER_TYPES, STRING_TYPES, downcast_bool, downcast_number, downcast_string,
     },
-    generated::{
-        resources::Resource,
-        types::{FHIRBoolean, FHIRDecimal, FHIRInteger, FHIRString},
-    },
+    types::{FHIRBoolean, FHIRDecimal, FHIRInteger, FHIRString},
 };
 use haste_reflect::MetaValue;
 use liquid::{Error, Object};
@@ -16,9 +14,12 @@ use liquid_core::Value;
 /// Scalars map to a single FHIR primitive. Arrays are flattened so each
 /// element becomes a separate context value, matching the `FHIRPath` collection
 /// model.
-/// Objects become a lazy `BackboneElement`-typed `MetaObject`. Nil
-/// produces an empty context.
-pub fn liquid_to_metavalue(value: Value) -> Result<Vec<Box<dyn MetaValue + Send + Sync>>, Error> {
+/// An object is read as a resource of `release`, the release of the
+/// conversion: a template value says none of its own.
+pub fn liquid_to_metavalue(
+    value: Value,
+    release: FHIRRelease,
+) -> Result<Vec<Box<dyn MetaValue + Send + Sync>>, Error> {
     match value {
         Value::Scalar(s) => {
             // Bool must be checked before integer/float since liquid booleans
@@ -47,24 +48,22 @@ pub fn liquid_to_metavalue(value: Value) -> Result<Vec<Box<dyn MetaValue + Send 
         }
         Value::Array(arr) => arr
             .into_iter()
-            .map(liquid_to_metavalue)
+            .map(|value| liquid_to_metavalue(value, release))
             .flat_map(|result| match result {
                 Ok(vec) => vec.into_iter().map(Ok).collect(),
                 Err(er) => vec![Err(er)],
             })
             .collect::<Result<Vec<Box<dyn MetaValue + Send + Sync>>, Error>>(),
         Value::Object(obj) => {
-            let k: Resource = serde_json::from_value(
-                serde_json::to_value(&obj).map_err(|e| Error::with_msg(format!("{e}")))?,
-            )
-            .map_err(|e| {
-                println!("{e}");
-                Error::with_msg(
-                    "Must be a valid resource type to use fhirpath filter on.".to_string(),
-                )
+            let json = serde_json::to_value(&obj).map_err(|e| Error::with_msg(format!("{e}")))?;
+            let resource = release.parse_any_type_value(json).map_err(|e| {
+                Error::with_msg(format!(
+                    "Must be a valid {} resource to use fhirpath filter on: {e}",
+                    release.name()
+                ))
             })?;
 
-            Ok(vec![Box::new(k)])
+            Ok(vec![Box::new(resource)])
         }
         _ => Err(Error::with_msg(
             "Unsupported liquid value type for conversion to FHIR MetaValue",
@@ -129,8 +128,30 @@ pub fn fhir_to_liquid(value: &dyn MetaValue) -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use haste_fhir_model::r4::generated::types::{FHIRUri, Reference};
+    use haste_fhir_model::types::{FHIRUri, Reference};
     use liquid_core::ValueView;
+    use serde_json::json;
+
+    fn object(json: &serde_json::Value) -> Value {
+        liquid_core::model::to_value(json).expect("JSON is a liquid value")
+    }
+
+    #[test]
+    fn an_object_is_read_as_a_resource_of_the_release_given() {
+        let patient = object(&json!({ "resourceType": "Patient", "id": "1" }));
+
+        let values = liquid_to_metavalue(patient, FHIRRelease::R4).expect("a patient is read");
+
+        assert_eq!(values.len(), 1);
+        assert_eq!(values[0].fhir_type(), "Patient");
+    }
+
+    #[test]
+    fn an_object_of_a_type_the_release_does_not_define_is_refused() {
+        let association = object(&json!({ "resourceType": "DeviceAssociation", "id": "1" }));
+
+        assert!(liquid_to_metavalue(association, FHIRRelease::R4).is_err());
+    }
 
     /// `Reference.type` is the Rust field `type_`: the object has it under the
     /// element's name, as it has every other element.
