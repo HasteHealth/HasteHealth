@@ -111,9 +111,11 @@ in an issue, a comment, a pull request or a file in the repository.
   shared-types.json in that directory lists what is shared, and why every other one is not shared:
   review its diff after `cargo codegen types`.
   Every release's model is compiled into every build (R5's is
-  backend/crates/fhir-model/src/r5/generated): no cargo feature turns a release on or off. Which
+  backend/crates/fhir-model/src/r5/generated): no cargo feature turns R4 or R5 on or off. Which
   versions a server creates and serves projects as is its `[fhir] versions` setting, every version
-  by default.
+  by default. A release still being written can be kept out of the builds that ship: `feature =
+  "<name>"` in its `release.<name>` table has the generator write what names it behind that cargo
+  feature (backend/crates/codegen/README.md).
 - backend testscripts - from backend/ `bash scripts/testscript_build.sh`
 - PG search migration - from backend/ `bash scripts/search_migration_build.sh`, then rebuild.
   The PG search schema is checked in as sqlx migrations under crates/migrations/sql/search.

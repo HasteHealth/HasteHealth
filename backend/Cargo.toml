@@ -76,6 +76,10 @@ edition = "2024"
 #
 # To add a release, add `release.<name>` tables, named after its module in
 # haste-fhir-model. A generator with no table is skipped for that release.
+# Every release listed is in every build. A release still being written can
+# be left out of them: `feature = "<name>"` in its `release.<name>` table puts
+# what is generated outside its own files and names it behind that cargo
+# feature of haste-fhir-model.
 # Paths are relative to this file.
 
 # Input order is output order: structs are generated file by file.

@@ -75,6 +75,15 @@ A value set a shared type binds may gain codes in a later release. Its bound cod
 
 The shared module also gets `FHIRRelease`, the releases oldest first. A resource of a release that shares types is generated with `#[fhir_release(FHIRRelease::R4)]`, so it is parsed as its release, and an extension value or an added code inside it is read by that release.
 
+A release with a model is in every build unless its table names a cargo feature. This is for a release still being written, whose model the builds that ship should not have to compile:
+
+```toml
+[workspace.metadata.codegen.release.r6]
+feature = "r6"
+```
+
+What is generated outside the release's own files and names it (its arm of a shared resource's conversions, its variant of the shared `Extension`'s value) is then written behind `#[cfg(feature = "r6")]`, and a build without the feature answers that it has no such resource. The feature itself, and the `#[cfg]` on the release's module and on its variant of `Resource`, are written by hand in the model.
+
 `shared-types.json` is the review surface when a release is added: it lists the shared types, the added codes, the extension values each release has of its own, the resource types some release lacks, and for every other data type the first element that differs.
 
 ## Install

@@ -398,13 +398,18 @@ fn create_type_choice(
     match ctx.extension_values(element) {
         Some(shared) => {
             let release_values = shared.generated_extension_values().map(|release| {
-                let ReleaseNames { variant, module } = Shared::names(release);
+                let names = shared.names(release);
+                let gate = names.gate();
+                let ReleaseNames {
+                    variant, module, ..
+                } = names;
                 let release = release_path(release);
 
                 // Not boxed: each value of a release is boxed already, so a
                 // box around them would be a second allocation for every one,
                 // and they are no larger than the shared values without it.
                 quote! {
+                    #gate
                     #[fhir_release(#release)]
                     #variant(crate::#module::generated::types::ExtensionValue)
                 }
@@ -1109,48 +1114,91 @@ fn shared_resources(shared: &Shared) -> TokenStream {
     }
 }
 
-/// The pattern that binds a resource matching any of `patterns` as `resource`.
-fn bound_as_resource(patterns: &[TokenStream]) -> TokenStream {
-    match patterns {
-        [only] => quote! { resource @ #only },
-        several => quote! { resource @ (#(#several)|*) },
-    }
+/// The arms that give `body` for a resource of any release with a model.
+/// `pattern` is what matches one release's, and `bound` binds the whole
+/// resource as `resource`. The releases every build compiles share one arm.
+/// A release behind a feature has its own, compiled with its model: an
+/// alternative of a pattern takes no attribute.
+fn resource_arms(
+    releases: &[ReleaseNames],
+    bound: bool,
+    pattern: impl Fn(&ReleaseNames) -> TokenStream,
+    body: &TokenStream,
+) -> TokenStream {
+    let binding = bound.then(|| quote! { resource @ });
+    let (gated, always): (Vec<_>, Vec<_>) = releases
+        .iter()
+        .partition(|release| release.gate().is_some());
+    let always = match always
+        .iter()
+        .map(|release| pattern(release))
+        .collect::<Vec<_>>()
+        .as_slice()
+    {
+        [] => quote! {},
+        [only] => quote! { #binding #only => #body, },
+        several if bound => quote! { #binding (#(#several)|*) => #body, },
+        several => quote! { #(#several)|* => #body, },
+    };
+    let gated = gated.iter().map(|release| {
+        let (gate, pattern) = (release.gate(), pattern(release));
+        quote! { #gate #binding #pattern => #body, }
+    });
+
+    quote! { #always #(#gated)* }
+}
+
+/// The arms that answer `None` for each release whose model a build may
+/// leave out: what stands in for the release's own arm in a build without
+/// its feature.
+fn not_compiled(releases: &[ReleaseNames], release: &TokenStream) -> TokenStream {
+    releases
+        .iter()
+        .filter_map(|names| {
+            let (variant, gate_off) = (&names.variant, names.gate_off()?);
+            Some(quote! { #gate_off #release::#variant => None, })
+        })
+        .collect()
 }
 
 /// `VersionAgnosticResource` and `TryFrom<Resource>` for each shared resource:
 /// the variant of its name in the `Resource` of each release with a model.
-fn version_agnostic_resources(shared: &Shared) -> TokenStream {
+pub(super) fn version_agnostic_resources(shared: &Shared) -> TokenStream {
     // An arm for each release with a model.
     let releases = shared.modeled();
+    let not_compiled = not_compiled(&releases, &quote! { FHIRRelease });
     let unmodeled = shared.unmodeled();
     let unmodeled =
         (!unmodeled.is_empty()).then(|| quote! { #(FHIRRelease::#unmodeled)|* => None, });
+    // Every release's resource, named: a wildcard would match a release
+    // `Resource` gains without the generator knowing it.
+    let other = |ReleaseNames {
+                     variant: release, ..
+                 }: &ReleaseNames| quote! { crate::Resource::#release(_) };
+    let none = resource_arms(&releases, false, other, &quote! { None });
+    let handed_back = resource_arms(&releases, true, other, &quote! { Err(resource) });
 
     let impls = shared.resources().map(|name| {
         let resource = type_ident(name);
         // The resource's variant of each release's `Resource`.
         let resource_variant = rust_resource_ident(name);
-        // The resource is one type in every release, so one arm holds them
-        // all.
-        let held: Vec<TokenStream> = releases
-            .iter()
-            .map(|ReleaseNames { variant: release, module }| quote! {
-                crate::Resource::#release(crate::#module::generated::resources::Resource::#resource_variant(resource))
-            })
-            .collect();
-        // Every release's resource, named: a wildcard would match a release
-        // `Resource` gains without the generator knowing it.
-        let other: Vec<TokenStream> = releases
-            .iter()
-            .map(|ReleaseNames { variant: release, .. }| quote! { crate::Resource::#release(_) })
-            .collect();
-        let handed_back = bound_as_resource(&other);
+        // The resource is one type in every release.
+        let held = |ReleaseNames { variant: release, module, .. }: &ReleaseNames| quote! {
+            crate::Resource::#release(crate::#module::generated::resources::Resource::#resource_variant(resource))
+        };
+        let some = resource_arms(&releases, false, held, &quote! { Some(resource) });
+        let ok = resource_arms(&releases, false, held, &quote! { Ok(resource) });
         let into_release: TokenStream = releases
             .iter()
-            .map(|ReleaseNames { variant: release, module }| quote! {
-                FHIRRelease::#release => Some(crate::Resource::#release(
-                    crate::#module::generated::resources::Resource::#resource_variant(self),
-                )),
+            .map(|names| {
+                let gate = names.gate();
+                let ReleaseNames { variant: release, module, .. } = names;
+
+                quote! {
+                    #gate FHIRRelease::#release => Some(crate::Resource::#release(
+                        crate::#module::generated::resources::Resource::#resource_variant(self),
+                    )),
+                }
             })
             .collect();
 
@@ -1159,16 +1207,16 @@ fn version_agnostic_resources(shared: &Shared) -> TokenStream {
                 #[inline]
                 fn of(resource: &crate::Resource) -> Option<&Self> {
                     match resource {
-                        #(#held)|* => Some(resource),
-                        #(#other)|* => None,
+                        #some
+                        #none
                     }
                 }
 
                 #[inline]
                 fn of_mut(resource: &mut crate::Resource) -> Option<&mut Self> {
                     match resource {
-                        #(#held)|* => Some(resource),
-                        #(#other)|* => None,
+                        #some
+                        #none
                     }
                 }
 
@@ -1176,6 +1224,7 @@ fn version_agnostic_resources(shared: &Shared) -> TokenStream {
                 fn into_release(self, release: FHIRRelease) -> Option<crate::Resource> {
                     match release {
                         #into_release
+                        #not_compiled
                         #unmodeled
                     }
                 }
@@ -1189,8 +1238,8 @@ fn version_agnostic_resources(shared: &Shared) -> TokenStream {
                 #[inline]
                 fn try_from(resource: crate::Resource) -> Result<Self, crate::Resource> {
                     match resource {
-                        #(#held)|* => Ok(resource),
-                        #handed_back => Err(resource),
+                        #ok
+                        #handed_back
                     }
                 }
             }

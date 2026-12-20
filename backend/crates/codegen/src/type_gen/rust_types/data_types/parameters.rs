@@ -183,7 +183,7 @@ pub(super) fn values(
             }) else {
                 return quote! {};
             };
-            let release = Shared::names(ctx.release).variant;
+            let release = shared.names(ctx.release).variant;
             let impls = own.iter().map(|fhir_type| {
                 let variant = rust_resource_ident(fhir_type);
                 let open = &open;
@@ -234,8 +234,9 @@ fn shared_open_values(shared: &Shared, element: &ElementDefinition, ctx: Context
         )
     });
     let release_arms = shared.generated_extension_values().map(|release| {
-        let ReleaseNames { variant, .. } = Shared::names(release);
-        quote! { ExtensionValueTypeChoice::#variant(value) => value.assign_to(slot), }
+        let names = shared.names(release);
+        let (gate, variant) = (names.gate(), &names.variant);
+        quote! { #gate ExtensionValueTypeChoice::#variant(value) => value.assign_to(slot), }
     });
 
     quote! {
@@ -355,30 +356,46 @@ fn release_choice(shared: &Shared) -> TokenStream {
     let releases = shared.modeled();
     let held: TokenStream = releases
         .iter()
-        .map(|ReleaseNames { variant: release, module: release_module }| quote! {
-            crate::Resource::#release(
-                crate::#release_module::generated::resources::Resource::Parameters(parameters),
-            ) => Ok(Parameters::from(parameters)),
+        .map(|names| {
+            let gate = names.gate();
+            let ReleaseNames {
+                variant: release,
+                module: release_module,
+                ..
+            } = names;
+
+            quote! {
+                #gate crate::Resource::#release(
+                    crate::#release_module::generated::resources::Resource::Parameters(parameters),
+                ) => Ok(Parameters::from(parameters)),
+            }
         })
         .collect();
     // Every release's resource, named: a wildcard would match a release
     // `Resource` gains without the generator knowing it.
-    let other: Vec<TokenStream> = releases
-        .iter()
-        .map(|ReleaseNames { variant, .. }| quote! { crate::Resource::#variant(_) })
-        .collect();
-    let other = super::bound_as_resource(&other);
+    let other = super::resource_arms(
+        &releases,
+        true,
+        |ReleaseNames { variant, .. }| quote! { crate::Resource::#variant(_) },
+        &quote! { Err(resource) },
+    );
     let to_release: TokenStream = releases
         .iter()
-        .map(|ReleaseNames { variant: release, module: release_module }| quote! {
-            #module::FHIRRelease::#release => {
-                crate::#release_module::generated::resources::Parameters::of_any_release(parameters)
-                    .map(|parameters| crate::Resource::#release(
-                        crate::#release_module::generated::resources::Resource::Parameters(parameters),
-                    ))
+        .map(|names| {
+            let gate = names.gate();
+            let ReleaseNames { variant: release, module: release_module, .. } = names;
+
+            quote! {
+                #gate #module::FHIRRelease::#release => {
+                    crate::#release_module::generated::resources::Parameters::of_any_release(parameters)
+                        .map(|parameters| crate::Resource::#release(
+                            crate::#release_module::generated::resources::Resource::Parameters(parameters),
+                        ))
+                }
             }
         })
         .collect();
+    let not_compiled = super::not_compiled(&releases, &quote! { #module::FHIRRelease });
     let unmodeled = shared.unmodeled();
     let unmodeled =
         (!unmodeled.is_empty()).then(|| quote! { #(#module::FHIRRelease::#unmodeled)|* => None, });
@@ -393,7 +410,7 @@ fn release_choice(shared: &Shared) -> TokenStream {
             fn try_from(resource: crate::Resource) -> Result<Self, crate::Resource> {
                 match resource {
                     #held
-                    #other => Err(resource),
+                    #other
                 }
             }
         }
@@ -407,6 +424,7 @@ fn release_choice(shared: &Shared) -> TokenStream {
             pub fn parameters(self, parameters: Parameters) -> Option<crate::Resource> {
                 match self {
                     #to_release
+                    #not_compiled
                     #unmodeled
                 }
             }
@@ -452,13 +470,13 @@ pub(super) fn conversions(
     let module = shared_module();
     let names = Names {
         any: quote! { #module::types },
-        release: Shared::names(ctx.release).variant,
+        release: shared.names(ctx.release).variant,
         choice: format_ident!("{}", generate::type_choice_name(sd, value)),
         others: shared
             .releases
             .iter()
             .filter(|other| *other != ctx.release && shared.has_model(other))
-            .map(|other| Shared::names(other))
+            .map(|other| shared.names(other))
             .collect(),
     };
     let values = value_conversions(&names, shared, ctx.release, &extract::field_types(value))?;
@@ -526,8 +544,9 @@ fn value_conversions(
         .generated_extension_values()
         .filter(|generated| *generated != release_name)
         .map(|other| {
-            let ReleaseNames { variant: other, .. } = Shared::names(other);
-            quote! { #any::ExtensionValueTypeChoice::#other(_) => None }
+            let names = shared.names(other);
+            let (gate, other) = (names.gate(), &names.variant);
+            quote! { #gate #any::ExtensionValueTypeChoice::#other(_) => None }
         });
     let from_open = shared_arms.chain(own_arm).chain(other_arms);
 
@@ -591,9 +610,10 @@ fn resource_of_any(names: &Names, value: &TokenStream, optional: bool) -> TokenS
             resource
         }}
     } else {
-        let others = others
-            .iter()
-            .map(|ReleaseNames { variant: other, .. }| quote! { crate::Resource::#other(_) => return None, });
+        let others = others.iter().map(|names| {
+            let (gate, other) = (names.gate(), &names.variant);
+            quote! { #gate crate::Resource::#other(_) => return None, }
+        });
         quote! {
             match *resource {
                 crate::Resource::#release(resource) => resource,
