@@ -58,7 +58,7 @@ members = [
 ]
 
 [workspace.package]
-version = "0.133.0"
+version = "0.134.0"
 authors = ["Haste Health"]
 license = "Apache-2.0"
 homepage = "https://haste.health"
@@ -264,7 +264,9 @@ sentry = { workspace = true, features = ["tracing"] }
 sha2 = { version = "0.11.3", default-features = false }
 similar = { version = "3.2.1", default-features = false, features = ["text"] }
 serde = { workspace = true }
-serde_json = { workspace = true }
+# `preserve_order`: the CLI indents a resource from its JSON value, which
+# keeps the keys in the order they were written.
+serde_json = { workspace = true, features = ["preserve_order"] }
 tokio = { workspace = true, features = [
     "fs",
     "io-util",

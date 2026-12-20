@@ -6,7 +6,7 @@ use crate::cli::{client::profile_release, state::CliState};
 use clap::Subcommand;
 use haste_fhir_client::http::{HeaderMap, HttpRequestHeaders, WithRequestHeaders};
 use haste_fhir_model::{
-    Bundle, BundleEntry, FHIRRelease,
+    Bundle, BundleEntry, FHIRRelease, Json,
     shared::generated::resources::BundleEntryRequest,
     terminology::{BundleType, HttpVerb, IssueType, ReportResultCodes},
     types::{Extension, ExtensionValueTypeChoice, FHIRBoolean, FHIRUri},
@@ -282,7 +282,7 @@ pub(crate) async fn run(
             if let Some(output) = output {
                 tokio::fs::write(
                     output,
-                    serde_json::to_string(&testreport_bundle).map_err(|e| {
+                    testreport_bundle.to_json_string().map_err(|e| {
                         OperationOutcomeError::fatal(
                             IssueType::exception(),
                             format!("Failed to serialize TestReport bundle: {}", e),
@@ -294,7 +294,7 @@ pub(crate) async fn run(
             } else {
                 println!(
                     "{}",
-                    serde_json::to_string(&testreport_bundle).map_err(|e| {
+                    testreport_bundle.to_json_string().map_err(|e| {
                         OperationOutcomeError::fatal(
                             IssueType::exception(),
                             format!("Failed to serialize TestReport bundle: {}", e),

@@ -1,3 +1,4 @@
+use crate::utilities::pretty_json;
 use clap::Subcommand;
 use figment::{
     Figment,
@@ -82,19 +83,17 @@ pub(crate) async fn run(command: &CodeGen) -> Result<(), OperationOutcomeError> 
                 .map_err(|e| OperationOutcomeError::error(IssueType::exception(), e))?;
 
             for testscript in &testscripts {
-                let id = testscript.id.clone().unwrap();
+                let id = testscript.id().clone().unwrap();
                 let id = id.replace("/", "_").replace(" ", "").replace(".", "_") + ".json";
                 let testscript_path = output_path.join(id);
 
                 println!("Writing TestScript to: {}", testscript_path.display());
 
-                tokio::fs::write(
-                    testscript_path,
-                    serde_json::to_string_pretty(testscript)
-                        .expect("Failed to serialize TestScript to JSON"),
-                )
-                .await
-                .map_err(|e| OperationOutcomeError::error(IssueType::exception(), e.to_string()))?;
+                tokio::fs::write(testscript_path, pretty_json(testscript))
+                    .await
+                    .map_err(|e| {
+                        OperationOutcomeError::error(IssueType::exception(), e.to_string())
+                    })?;
             }
 
             println!(

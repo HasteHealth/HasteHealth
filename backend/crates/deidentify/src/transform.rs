@@ -366,13 +366,18 @@ pub(crate) fn replacement(
         _ => Cow::Borrowed(value),
     };
     match type_name {
-        // Datatypes an extension's value cannot be.
-        "Extension" => serde_json::from_str::<Extension>(&json)
+        // Datatypes an extension's value cannot be. Read as `release` like
+        // every other: it decides the values an extension inside holds.
+        "Extension" => release
+            .parse_as::<Extension>(json.as_bytes())
             .map(assign)
             .map_err(not_a),
-        "Narrative" => serde_json::from_str::<Narrative>(&json)
-            .map(assign)
-            .map_err(not_a),
+        "Narrative" => {
+            let _release = release.enter();
+            serde_json::from_str::<Narrative>(&json)
+                .map(assign)
+                .map_err(not_a)
+        }
         // Any other type is read as an extension's value: its key
         // (`valueDate`, `valueAttachment`) names the type, and an extension
         // read as `release` reads every type a value can be, the release's
@@ -573,6 +578,20 @@ mod tests {
         // Read as another release it is that release's type, not this one's.
         let as_r5 = replacement(FHIRRelease::R5, "Attachment", r#"{"title":"Withheld"}"#).unwrap();
         assert!(!as_r5(&mut Attachment::default()));
+    }
+
+    #[test]
+    fn an_extension_and_a_narrative_are_read_as_the_release_too() {
+        // `valueInteger64` is a value only R5's extensions hold.
+        let extension = r#"{"url":"http://example.com/e","valueInteger64":"7"}"#;
+        let replace = replacement(FHIRRelease::R5, "Extension", extension).unwrap();
+        assert!(replace(&mut Extension::default()));
+        assert!(replacement(FHIRRelease::R4, "Extension", extension).is_err());
+
+        let narrative = r#"{"status":"generated","div":"<div>x</div>","extension":[{"url":"http://example.com/e","valueInteger64":"7"}]}"#;
+        let replace = replacement(FHIRRelease::R5, "Narrative", narrative).unwrap();
+        assert!(replace(&mut Narrative::default()));
+        assert!(replacement(FHIRRelease::R4, "Narrative", narrative).is_err());
     }
 
     #[test]

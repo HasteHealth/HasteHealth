@@ -27,6 +27,13 @@ use std::{
 /// shallower.
 const MAX_PATH_ELEMENTS: usize = 32;
 
+/// How many nodes a policy compiles to. Without path rules it is one for each
+/// type and backbone element: 704 in R4, 875 in R5. A path rule adds one for
+/// each element it passes, and again for every set of other path rules that
+/// reach the element with it: paths through each other's types (extensions in
+/// extensions) multiply, which is what this bounds.
+const MAX_NODES: usize = 10_000;
+
 pub(crate) type NodeId = usize;
 pub(crate) type ActionId = usize;
 
@@ -333,6 +340,13 @@ struct Builder<'a> {
     /// that hold themselves: under a rule as well, since the rules reaching
     /// into such a type repeat once the rule's path is used up.
     built: HashMap<(&'a str, Vec<*const PathRules>), NodeId>,
+    /// The nodes that have an id and no edges yet, with what [`node`](Self::node)
+    /// was given for them. A list, not recursion: paths through each other's
+    /// types nest nodes thousands deep.
+    pending: Vec<(NodeId, &'a str, Vec<&'a PathRules>)>,
+    /// The policy needs more than [`MAX_NODES`]: it is refused, and nothing
+    /// more is built.
+    exceeded: bool,
 }
 
 impl<'a> Builder<'a> {
@@ -350,8 +364,9 @@ impl<'a> Builder<'a> {
             .filter_map(move |name| rules.paths.get(name))
     }
 
-    /// Builds the node of `key` under the path rules that reach into it from
-    /// the elements above: `inherited`, most specific first.
+    /// The node of `key` under the path rules that reach into it from the
+    /// elements above: `inherited`, most specific first. A new one has no edges
+    /// until [`build`](Self::build) gives it them.
     fn node(&mut self, key: &'a str, inherited: &[&'a PathRules]) -> NodeId {
         let reached_by = inherited.iter().map(|rules| ptr::from_ref(*rules));
         let built = (key, reached_by.collect());
@@ -359,17 +374,31 @@ impl<'a> Builder<'a> {
             return *id;
         }
         let id = self.nodes.len();
+        if id == MAX_NODES {
+            self.exceeded = true;
+            return 0;
+        }
         self.nodes.push(Node::default());
         self.built.insert(built, id);
-        let reaching: Vec<&PathRules> = inherited.iter().copied().chain(self.rooted(key)).collect();
-        let schema = self.schema;
-        let edges = schema
-            .children(key)
-            .iter()
-            .map(|element| self.edge(key, element, &reaching))
-            .collect();
-        self.nodes[id].edges = edges;
+        self.pending.push((id, key, inherited.to_vec()));
         id
+    }
+
+    /// Gives every pending node its edges, and the nodes those lead to theirs.
+    fn build(&mut self) {
+        let schema = self.schema;
+        while let Some((id, key, inherited)) = self.pending.pop() {
+            if self.exceeded {
+                return;
+            }
+            let reaching: Vec<&PathRules> = inherited.into_iter().chain(self.rooted(key)).collect();
+            let edges = schema
+                .children(key)
+                .iter()
+                .map(|element| self.edge(key, element, &reaching))
+                .collect();
+            self.nodes[id].edges = edges;
+        }
     }
 
     fn edge(&mut self, key: &str, element: &'a Element, reaching: &[&'a PathRules]) -> Edge {
@@ -468,7 +497,8 @@ impl CompiledPolicy {
     /// A [`PolicyError`] naming the first rule that is wrong, and why: a
     /// target that names no element or datatype, a duplicate target, an action
     /// given a parameter that is missing, does not apply to it, or does not
-    /// fit the type of its target.
+    /// fit the type of its target. Or the rules together, when their paths
+    /// reach into more elements than a policy is compiled for.
     pub fn compile(schema: &Schema, policy: &DeidentificationPolicy) -> Result<Self, PolicyError> {
         let version = policy.version.value.as_deref().unwrap_or_default();
         if !policy::is_semver(version) {
@@ -493,6 +523,8 @@ impl CompiledPolicy {
             rules: &rules,
             nodes: Vec::new(),
             built: HashMap::new(),
+            pending: Vec::new(),
+            exceeded: false,
         };
         let roots = schema
             .resource_types()
@@ -510,6 +542,13 @@ impl CompiledPolicy {
                 kind: Kind::Node(builder.node("Extension", &[])),
             }),
         };
+        builder.build();
+        if builder.exceeded {
+            return Err(invalid(
+                "DeidentificationPolicy.rule",
+                "the path rules reach into too many elements: use fewer of them, or shorter paths",
+            ));
+        }
         let nodes = builder.nodes.into();
         Ok(Self {
             default,
