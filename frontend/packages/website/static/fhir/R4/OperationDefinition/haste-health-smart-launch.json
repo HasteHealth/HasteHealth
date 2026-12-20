@@ -9,6 +9,7 @@
   "date": "2026-10-07T00:00:00+00:00",
   "publisher": "HasteHealth",
   "description": "Starts a SMART App Launch EHR launch of this client application for a patient, and optionally one of the patient's encounters. Only a signed-in user can start a launch, and the same user must then authorize the app. Open the returned url to start the app.",
+  "affectsState": true,
   "code": "launch",
   "resource": [
     "ClientApplication"

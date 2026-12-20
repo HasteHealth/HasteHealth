@@ -57,16 +57,19 @@ function Types({ row }: Readonly<{ row: Row }>) {
   );
 }
 
-/** HL7 value sets link to their R4 page; others show their canonical URL. */
-function valueSetHref(url: string): string | undefined {
+/** HL7 value sets link to their page of the release's specification (`hl7`); others show their canonical URL. */
+function valueSetHref(url: string, hl7: string): string | undefined {
   const prefix = "http://hl7.org/fhir/ValueSet/";
   if (!url.startsWith(prefix)) return undefined;
-  return `https://hl7.org/fhir/R4/valueset-${url.slice(prefix.length)}.html`;
+  return `${hl7}valueset-${url.slice(prefix.length)}.html`;
 }
 
-function Binding({ binding }: Readonly<{ binding: NonNullable<Element["binding"]> }>) {
+function Binding({
+  binding,
+  hl7,
+}: Readonly<{ binding: NonNullable<Element["binding"]>; hl7: string }>) {
   const name = binding.valueSet.split("/").pop();
-  const href = valueSetHref(binding.valueSet);
+  const href = valueSetHref(binding.valueSet, hl7);
   return (
     <span className={styles.binding}>
       Binding ({binding.strength}):{" "}
@@ -123,8 +126,14 @@ function Chevron({ open }: Readonly<{ open: boolean }>) {
 function ElementRow({
   row,
   open,
+  hl7,
   onToggle,
-}: Readonly<{ row: Row; open: boolean; onToggle: (path: string) => void }>) {
+}: Readonly<{
+  row: Row;
+  open: boolean;
+  hl7: string;
+  onToggle: (path: string) => void;
+}>) {
   return (
     <tr
       id={anchor(row.path)}
@@ -162,7 +171,7 @@ function ElementRow({
       </td>
       <td className={styles.descriptionCell}>
         {row.short}
-        {row.binding && <Binding binding={row.binding} />}
+        {row.binding && <Binding binding={row.binding} hl7={hl7} />}
       </td>
     </tr>
   );
@@ -227,7 +236,13 @@ export default function ElementTree({ data }: Readonly<{ data: ModelData }>) {
           </thead>
           <tbody>
             {visible.map((row) => (
-              <ElementRow key={row.path} row={row} open={!collapsed.has(row.path)} onToggle={toggle} />
+              <ElementRow
+                key={row.path}
+                row={row}
+                open={!collapsed.has(row.path)}
+                hl7={data.release.hl7}
+                onToggle={toggle}
+              />
             ))}
           </tbody>
         </table>

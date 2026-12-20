@@ -44,7 +44,7 @@ export default function SearchParameters({ data }: Readonly<{ data: ModelData }>
       <p>
         Query with <code>GET [base]/{data.name}?[parameter]=[value]</code>. Type decides which
         modifiers and prefixes apply, see{" "}
-        <a href="/docs/reference/conformance/test-coverage#search-features">search features</a>.
+        <a href={`${data.release.coverage}#search-features`}>search features</a>.
       </p>
       {parameters.length > 8 && (
         <div className={styles.toolbar}>

@@ -63,7 +63,7 @@ The generated files carry a `@generated` header. Regenerate them from the `front
 - [API reference](https://typescript.haste.health/modules/_haste-health_fhir-types.html)
 - [Source](https://github.com/HasteHealth/HasteHealth/tree/main/frontend/packages/fhir-types)
 - [TypeScript SDK overview](https://haste.health/docs/api/sdks/typescript)
-- [FHIR R4 model reference](https://haste.health/docs/reference/fhir/model/resources/Patient) on haste.health, one page per resource
+- [FHIR R4 model reference](https://haste.health/docs/reference/fhir/model/resources/Patient) and [FHIR R5 model reference](https://haste.health/docs/reference/fhir/r5/model/resources/Patient) on haste.health, one page per resource
 - Rust equivalent: [haste-fhir-model](https://crates.io/crates/haste-fhir-model)
 
 Part of [Haste Health](https://haste.health), licensed under [Apache-2.0](https://github.com/HasteHealth/HasteHealth/blob/main/LICENSE).
