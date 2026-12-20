@@ -18,7 +18,7 @@ import {
   toOutcome,
 } from "@haste-health/components";
 import { Resource, id } from "@haste-health/fhir-types/r4/types";
-import { R4, ResourceType } from "@haste-health/fhir-types/versions";
+import { FHIR_VERSION, ResourceType } from "@haste-health/fhir-types/versions";
 
 import { getClient } from "../../db/client";
 import { useRequest } from "../../hooks/useRequest";
@@ -32,6 +32,7 @@ import { resourceViews } from "./registry";
 import { GeneratedForm } from "./GeneratedForm";
 import { useViewTabs } from "./useViewTabs";
 import "./views";
+import { getFHIRVersion } from "../../db/fhirVersion";
 
 export interface ResourcePanelProps {
   target: Extract<Target, { level: "instance" }>;
@@ -192,6 +193,7 @@ function Elements({
  */
 export function ResourcePanel({ target }: Readonly<ResourcePanelProps>) {
   const client = useAtomValue(getClient);
+  const fhirVersion = useAtomValue(getFHIRVersion);
   const navigate = useNavigate();
   const [draft, setDraft] = useState<Resource>();
   const [saving, setSaving] = useState(false);
@@ -209,15 +211,15 @@ export function ResourcePanel({ target }: Readonly<ResourcePanelProps>) {
       (versionId
         ? client.vread(
             {},
-            R4,
-            resourceType as ResourceType<R4>,
+            fhirVersion,
+            resourceType as ResourceType<FHIR_VERSION>,
             resourceId as id,
             versionId as id,
           )
         : client.read(
             {},
-            R4,
-            resourceType as ResourceType<R4>,
+            fhirVersion,
+            resourceType as ResourceType<FHIR_VERSION>,
             resourceId as id,
           )) as Promise<Resource>,
     [client, resourceType, resourceId, versionId],
@@ -255,8 +257,8 @@ export function ResourcePanel({ target }: Readonly<ResourcePanelProps>) {
       client
         .update(
           {},
-          R4,
-          resourceType as ResourceType<R4>,
+          fhirVersion,
+          resourceType as ResourceType<FHIR_VERSION>,
           resourceId as id,
           draft,
         )

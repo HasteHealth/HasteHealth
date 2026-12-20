@@ -22,12 +22,12 @@ import {
   OperationDefinition,
   Resource,
 } from "@haste-health/fhir-types/r4/types";
-import { R4 } from "@haste-health/fhir-types/versions";
 
 import { getClient } from "../../../db/client";
 import { useRequest } from "../../../hooks/useRequest";
 import { registerResourceViews } from "../registry";
 import { Chip, EDITOR_THEME, PanelHint } from "./shared";
+import { getFHIRVersion } from "../../../db/fhirVersion";
 
 /** Where an operation's source code is stored on the resource. */
 const CODE_URL = "https://haste.health/Extension/custom-code";
@@ -84,6 +84,7 @@ function CodeView({
   onChange: (resource: Resource) => void;
 }>) {
   const client = useAtomValue(getClient);
+  const fhirVersion = useAtomValue(getFHIRVersion);
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -114,7 +115,7 @@ function CodeView({
         <div className="flex h-[40rem] shrink-0 flex-col overflow-hidden rounded-md border border-line xl:h-auto xl:w-[26rem]">
           <OperationInvocationPanel
             client={client}
-            fhirVersion={R4}
+            fhirVersion={fhirVersion}
             operationDefinition={operation}
             // The server runs the stored operation, so there is nothing to
             // run until it has been created.
@@ -140,6 +141,7 @@ function CodeView({
 /** Recent executions of this operation, newest first. */
 function LogsView({ operationId }: Readonly<{ operationId: string }>) {
   const client = useAtomValue(getClient);
+  const fhirVersion = useAtomValue(getFHIRVersion);
   const {
     data: events,
     loading,
@@ -147,7 +149,7 @@ function LogsView({ operationId }: Readonly<{ operationId: string }>) {
   } = useRequest<AuditEvent[]>(
     () =>
       client
-        .search_type({}, R4, "AuditEvent", [
+        .search_type({}, fhirVersion, "AuditEvent", [
           { name: "entity", value: [operationId] },
           { name: "_sort", value: ["-date"] },
           { name: "_count", value: ["50"] },
@@ -179,7 +181,7 @@ function LogsView({ operationId }: Readonly<{ operationId: string }>) {
         </p>
       ) : (
         <Table
-          fhirVersion={R4}
+          fhirVersion={fhirVersion}
           isLoading={loading}
           data={events ?? []}
           columns={columns}

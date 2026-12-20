@@ -29,15 +29,12 @@ import {
   code,
   id,
 } from "@haste-health/fhir-types/r4/types";
-import { R4 } from "@haste-health/fhir-types/versions";
-import {
-  HasteHealthDeleteRefreshToken,
-  HasteHealthDeleteScope,
+import type {
   HasteHealthListRefreshTokens,
   HasteHealthListScopes,
-  HasteHealthTenantBranding,
   HasteHealthTenantCustomization,
-} from "@haste-health/generated-ops/lib/r4/ops";
+} from "@haste-health/generated-ops/r4";
+import { releaseName } from "@haste-health/fhir-types/versions";
 import { IDTokenPayload } from "@haste-health/jwt/types";
 
 import { VITE_FHIR_BASE_URL } from "../../config";
@@ -45,6 +42,7 @@ import { getClient } from "../../db/client";
 import { getEndpointMetadata } from "../../db/endpointMeta";
 import { ThemePreference, useTheme } from "../../theme/ThemeProvider";
 import { getErrorMessage } from "../../utilities";
+import { getFHIRVersion, operations } from "../../db/fhirVersion";
 
 type SettingsProps = {
   user?: IDTokenPayload<string>;
@@ -211,6 +209,7 @@ function readFileAsBase64(file: File): Promise<string> {
 
 function TenantBranding({ isOwner }: Readonly<{ isOwner: boolean }>) {
   const client = useAtomValue(getClient);
+  const fhirVersion = useAtomValue(getFHIRVersion);
 
   const [tenantName, setTenantName] = useState("");
   const [logo, setLogo] = useState<Binary>();
@@ -241,7 +240,12 @@ function TenantBranding({ isOwner }: Readonly<{ isOwner: boolean }>) {
     setLoadingBranding(true);
 
     client
-      .invoke_system(HasteHealthTenantBranding.Op, {}, R4, {})
+      .invoke_system(
+        operations(fhirVersion).HasteHealthTenantBranding.Op,
+        {},
+        fhirVersion,
+        {},
+      )
       .then((res) => {
         setTenantName(res.name ?? "");
         setLogo(res.logo);
@@ -325,7 +329,12 @@ function TenantBranding({ isOwner }: Readonly<{ isOwner: boolean }>) {
       };
 
     const savePromise = buildInput().then((input) =>
-      client.invoke_system(HasteHealthTenantCustomization.Op, {}, R4, input),
+      client.invoke_system(
+        operations(fhirVersion).HasteHealthTenantCustomization.Op,
+        {},
+        fhirVersion,
+        input,
+      ),
     );
 
     Toaster.promise(savePromise, {
@@ -452,6 +461,7 @@ function TenantBranding({ isOwner }: Readonly<{ isOwner: boolean }>) {
 
 function SettingsContent({ user, scope }: Readonly<SettingsProps>) {
   const client = useAtomValue(getClient);
+  const fhirVersion = useAtomValue(getFHIRVersion);
   const endpointMetadata = useAtomValue(getEndpointMetadata);
 
   const [scopes, setScopes] = useState<HasteHealthListScopes.Output["scopes"]>(
@@ -467,7 +477,12 @@ function SettingsContent({ user, scope }: Readonly<SettingsProps>) {
     setLoadingScopes(true);
 
     client
-      .invoke_system(HasteHealthListScopes.Op, {}, R4, {})
+      .invoke_system(
+        operations(fhirVersion).HasteHealthListScopes.Op,
+        {},
+        fhirVersion,
+        {},
+      )
       .then((res) => {
         setScopes(res.scopes ?? []);
       })
@@ -483,7 +498,12 @@ function SettingsContent({ user, scope }: Readonly<SettingsProps>) {
     setLoadingRefreshTokens(true);
 
     client
-      .invoke_system(HasteHealthListRefreshTokens.Op, {}, R4, {})
+      .invoke_system(
+        operations(fhirVersion).HasteHealthListRefreshTokens.Op,
+        {},
+        fhirVersion,
+        {},
+      )
       .then((res) => {
         setRefreshTokens(res["refresh-tokens"] ?? []);
       })
@@ -503,9 +523,14 @@ function SettingsContent({ user, scope }: Readonly<SettingsProps>) {
   const revokeScope = useCallback(
     (clientId: id) => {
       const deletePromise = client
-        .invoke_system(HasteHealthDeleteScope.Op, {}, R4, {
-          client_id: clientId,
-        })
+        .invoke_system(
+          operations(fhirVersion).HasteHealthDeleteScope.Op,
+          {},
+          fhirVersion,
+          {
+            client_id: clientId,
+          },
+        )
         .then((res) => {
           if (res.issue[0]?.code !== "informational") {
             throw new Error("Failed to revoke authorized app");
@@ -529,10 +554,15 @@ function SettingsContent({ user, scope }: Readonly<SettingsProps>) {
   const revokeRefreshToken = useCallback(
     (clientId: id, userAgent: string) => {
       const deletePromise = client
-        .invoke_system(HasteHealthDeleteRefreshToken.Op, {}, R4, {
-          client_id: clientId,
-          user_agent: userAgent,
-        })
+        .invoke_system(
+          operations(fhirVersion).HasteHealthDeleteRefreshToken.Op,
+          {},
+          fhirVersion,
+          {
+            client_id: clientId,
+            user_agent: userAgent,
+          },
+        )
         .then((res) => {
           if (res.issue[0]?.code !== "informational") {
             throw new Error("Failed to revoke refresh token");
@@ -684,7 +714,7 @@ function SettingsContent({ user, scope }: Readonly<SettingsProps>) {
         >
           <div className="flex flex-col space-y-2">
             <CopyField
-              label="FHIR R4 Base URL"
+              label={`FHIR ${releaseName(fhirVersion).toUpperCase()} Base URL`}
               value={endpointMetadata?.["fhir-r4-base-url"]}
             />
             <CopyField
@@ -729,7 +759,7 @@ function SettingsContent({ user, scope }: Readonly<SettingsProps>) {
             </div>
           ) : (
             <Table
-              fhirVersion={R4}
+              fhirVersion={fhirVersion}
               columns={[
                 {
                   id: "client_id",
@@ -794,7 +824,7 @@ function SettingsContent({ user, scope }: Readonly<SettingsProps>) {
           </div>
         ) : (
           <Table
-            fhirVersion={R4}
+            fhirVersion={fhirVersion}
             columns={[
               {
                 id: "client_id",

@@ -21,8 +21,6 @@ import {
   id,
   uri,
 } from "@haste-health/fhir-types/r4/types";
-import { R4 } from "@haste-health/fhir-types/versions";
-import { HasteHealthEvaluatePolicy } from "@haste-health/generated-ops/lib/r4/ops";
 
 import ResourceEditorComponent, {
   AdditionalContent,
@@ -30,6 +28,7 @@ import ResourceEditorComponent, {
 import { getClient } from "../../db/client";
 import { getErrorMessage } from "../../utilities";
 import AccessPolicyAssignments from "./AccessPolicyAssignments";
+import { getFHIRVersion, operations } from "../../db/fhirVersion";
 
 interface AccessPolicyV2EditorProps extends AdditionalContent {
   resource: AccessPolicyV2 | undefined;
@@ -44,6 +43,7 @@ const AccessPolicyInvoke = ({
   setOpen: React.Dispatch<React.SetStateAction<boolean>>;
 }) => {
   const client = useAtomValue(getClient);
+  const fhirVersion = useAtomValue(getFHIRVersion);
   const [output, setOutput] = useState<unknown | undefined>(undefined);
   const [userReference, setUserReference] = useState<Reference | undefined>();
   const [requestType, setRequestType] = useState<code | undefined>();
@@ -64,7 +64,7 @@ const AccessPolicyInvoke = ({
                     <FHIRReferenceEditable
                       label="User"
                       resourceTypesAllowed={["User"]}
-                      fhirVersion={R4}
+                      fhirVersion={fhirVersion}
                       client={client}
                       value={userReference}
                       onChange={(ref) => {
@@ -78,7 +78,7 @@ const AccessPolicyInvoke = ({
                     <FHIRCodeEditable
                       label="Request"
                       client={client}
-                      fhirVersion={R4}
+                      fhirVersion={fhirVersion}
                       system={
                         "http://hl7.org/fhir/ValueSet/http-operations" as uri
                       }
@@ -142,9 +142,9 @@ const AccessPolicyInvoke = ({
             e.preventDefault();
             try {
               const invocation = client.invoke_instance(
-                HasteHealthEvaluatePolicy.Op,
+                operations(fhirVersion).HasteHealthEvaluatePolicy.Op,
                 {},
-                R4,
+                fhirVersion,
                 "AccessPolicyV2",
                 accessPolicy?.id as id,
                 {
