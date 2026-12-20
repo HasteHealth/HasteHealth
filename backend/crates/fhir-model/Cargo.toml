@@ -29,7 +29,8 @@ chrono = { workspace = true }
 proptest = { workspace = true, optional = true }
 regex = { workspace = true }
 serde = { workspace = true, features = ["derive"] }
-serde_json = { workspace = true }
+# `std`: `to_writer`, which `implement_json!` calls for `Json::write_json`.
+serde_json = { workspace = true, features = ["std"] }
 sqlx = { workspace = true, optional = true, features = ["postgres"] }
 thiserror = { workspace = true }
 

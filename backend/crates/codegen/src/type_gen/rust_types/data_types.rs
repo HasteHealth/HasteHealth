@@ -1316,7 +1316,7 @@ fn resource_type_resources(
         quote! {
             ResourceType::#variant => {
                 #scope
-                Ok(Resource::#variant(serde_json::from_slice::<#variant>(data.as_ref())?))
+                Ok(Resource::#variant(serde_json::from_slice::<#variant>(data)?))
             }
         }
     });
@@ -1329,10 +1329,14 @@ fn resource_type_resources(
         impl ResourceType {
             /// Deserializes `data` as a resource of this type.
             ///
+            /// Not generic, so the readers of every resource type are compiled
+            /// here once: a generic function is compiled again by each crate
+            /// that calls it.
+            ///
             /// # Errors
             ///
             /// Returns a `DeserializeError` if `data` is not a valid resource of this type.
-            pub fn deserialize<D: AsRef<[u8]>>(self, data: D) -> Result<Resource, haste_fhir_serialization_json::errors::DeserializeError> {
+            pub fn deserialize(self, data: &[u8]) -> Result<Resource, haste_fhir_serialization_json::errors::DeserializeError> {
                 match self {
                     #(#deserialize_arms)*
                 }

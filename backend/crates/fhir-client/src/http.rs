@@ -17,7 +17,9 @@ use crate::{
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use derivative::Derivative;
 use haste_fhir_model::Parameters;
-use haste_fhir_model::{AnyResourceType, Bundle, FHIRRelease, Resource, terminology::IssueType};
+use haste_fhir_model::{
+    AnyResourceType, Bundle, FHIRRelease, Json, Resource, terminology::IssueType,
+};
 use haste_fhir_operation_error::{OperationOutcomeError, derive::OperationOutcomeError};
 use haste_jwt::VersionId;
 pub use http::{HeaderMap, HeaderName, HeaderValue, Method, StatusCode, header};
@@ -188,8 +190,10 @@ fn build_delete(
     build_request(state.client.delete(url))
 }
 
-fn serialize_json<T: serde::Serialize>(value: &T) -> Result<String, OperationOutcomeError> {
-    serde_json::to_string(value)
+/// The JSON text of a resource, a bundle or parameters.
+fn serialize_json<T: Json>(value: &T) -> Result<String, OperationOutcomeError> {
+    value
+        .to_json_string()
         .map_err(FHIRHTTPError::from)
         .map_err(Into::into)
 }
@@ -332,7 +336,7 @@ fn request_from_patch(
         ))
         .map_err(|_| FHIRHTTPError::UrlParseError("Patch request".to_string()))?;
 
-    let body = serialize_json(&patch_request.patch)?;
+    let body = serde_json::to_string(&patch_request.patch).map_err(FHIRHTTPError::from)?;
 
     build_patch(state, patch_request_url, body)
 }

@@ -212,3 +212,56 @@ fn refuses_a_path_of_too_many_elements() {
     let error = refused(&rule(33));
     assert!(error.contains("at most 32 elements"), "{error}");
 }
+
+/// `count` rules, each a path through the values of three nested extensions
+/// and `tail` more extensions, no two through the same three types.
+fn paths_through_extensions(count: usize, tail: usize) -> String {
+    const TYPES: [&str; 22] = [
+        "Address",
+        "Age",
+        "Annotation",
+        "Attachment",
+        "CodeableConcept",
+        "Coding",
+        "ContactPoint",
+        "Count",
+        "Distance",
+        "Duration",
+        "HumanName",
+        "Identifier",
+        "Money",
+        "Period",
+        "Quantity",
+        "Range",
+        "Ratio",
+        "Reference",
+        "SampledData",
+        "Signature",
+        "Timing",
+        "Dosage",
+    ];
+    let tail = ".extension".repeat(tail);
+    (0..count)
+        .map(|n| {
+            let [a, b, c] = [n, n / 22, n / 22 / 22].map(|n| TYPES[n % 22]);
+            format!(
+                r#"{{"target":{{"path":"Extension.value{a}.extension.value{b}.extension.value{c}{tail}"}},"action":"keep"}}"#
+            )
+        })
+        .collect::<Vec<_>>()
+        .join(",")
+}
+
+/// Paths through each other's types are compiled for every combination of
+/// them, nodes thousands deep in one another. A policy is held to what it may
+/// build, however deep, and is refused past it.
+#[test]
+fn refuses_path_rules_that_reach_into_too_many_elements() {
+    assert!(compile("redact", &paths_through_extensions(10_000, 0)).is_ok());
+    assert!(compile("redact", &paths_through_extensions(100, 27)).is_ok());
+
+    assert_eq!(
+        refused(&paths_through_extensions(7000, 27)),
+        "DeidentificationPolicy.rule: the path rules reach into too many elements: use fewer of them, or shorter paths."
+    );
+}

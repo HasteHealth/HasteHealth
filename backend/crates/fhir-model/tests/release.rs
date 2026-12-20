@@ -64,7 +64,7 @@ fn a_release_reads_what_its_own_resource_type_reads() {
         "not json",
     ] {
         let through_release = FHIRRelease::R4.parse(AnyResourceType::Observation, json.as_bytes());
-        let through_type = ResourceType::Observation.deserialize(json);
+        let through_type = ResourceType::Observation.deserialize(json.as_bytes());
 
         assert_eq!(
             through_release

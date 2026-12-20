@@ -58,6 +58,17 @@ jobs:
 
           echo "image_id=$IMAGE_ID" >> "$GITHUB_OUTPUT"
           echo "gcp_image_id=$GCP_IMAGE_ID" >> "$GITHUB_OUTPUT"
+      # The model crate takes 10 GB to compile and the server crate 5 GB,
+      # partly at the same time, and the final link 14 GB: about all the
+      # memory a runner has. Swap keeps a build that passes it for a few
+      # minutes from ending the job.
+      - name: Add swap
+        run: |
+          sudo fallocate -l 8G /mnt/build-swap
+          sudo chmod 600 /mnt/build-swap
+          sudo mkswap /mnt/build-swap
+          sudo swapon /mnt/build-swap
+          free -h
       - name: Build and Publish Image
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
