@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797735058871,
+  "lastUpdate": 1797744857050,
   "repoUrl": "https://github.com/HasteHealth/HasteHealth",
   "entries": {
     "Coverage": [
@@ -4680,6 +4680,36 @@ window.BENCHMARK_DATA = {
             "value": 54.8,
             "unit": "%",
             "extra": "45817 of 83670 lines"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "ralph@haste.health",
+            "name": "RP",
+            "username": "confused-moniker"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "66aa1214d578e270cee6ec4a693942f4cabf4bae",
+          "message": "Flip On R5 by default (#1753)",
+          "timestamp": "2026-12-19T23:13:01-06:00",
+          "tree_id": "adc280751e83b8374092f487af533b6f637ad557",
+          "url": "https://github.com/HasteHealth/HasteHealth/commit/66aa1214d578e270cee6ec4a693942f4cabf4bae"
+        },
+        "date": 1797744855772,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "Unit test line coverage",
+            "value": 55.3,
+            "unit": "%",
+            "extra": "46651 of 84363 lines"
           }
         ]
       }
