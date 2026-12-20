@@ -15,6 +15,13 @@ sqlx = ["dep:sqlx"]
 # other crates' dev-dependencies.
 testing = ["dep:proptest"]
 
+# The crate's tests are under tests/. A unit test in src/ would have Cargo
+# compile the whole generated model a second time, next to the library, as its
+# test harness: with R5 that is 9 GB of memory twice at once, more than CI's
+# runners have. `.github/workflows/test_units.yml` fails on one.
+[lib]
+test = false
+
 [dependencies]
 haste-fhir-serialization-json = { path = "../fhir-serialization-json", version = "0.*", features = [
     "derive",
@@ -30,6 +37,8 @@ sqlx = { workspace = true, optional = true, features = ["postgres"] }
 thiserror = { workspace = true }
 
 [dev-dependencies]
+# `strategies`, for the property tests under tests/.
+haste-fhir-model = { path = ".", features = ["testing"] }
 criterion = { workspace = true }
 proptest = { workspace = true }
 # `from_reader`, for the tests that read a resource from a reader.

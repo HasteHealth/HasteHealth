@@ -9,8 +9,10 @@ use proptest::prelude::*;
 use proptest::test_runner::TestCaseError;
 use serde::{Serialize, de::DeserializeOwned};
 
-use super::{Date, DateTime, parse_date, parse_datetime, parse_instant, parse_time};
-use crate::strategies::{
+use haste_fhir_model::datetime::{
+    Date, DateTime, Instant, parse_date, parse_datetime, parse_instant, parse_time,
+};
+use haste_fhir_model::strategies::{
     date_string, date_time_string, days_in_month, instant_string, time_string,
 };
 
@@ -73,7 +75,7 @@ proptest! {
         };
         let datetime = chrono::DateTime::from_timestamp(seconds, nanoseconds).expect("a timestamp");
         prop_assert_eq!(DateTime::Iso8601(datetime).to_string(), datetime.to_rfc3339());
-        prop_assert_eq!(super::Instant::Iso8601(datetime).to_string(), datetime.to_rfc3339());
+        prop_assert_eq!(Instant::Iso8601(datetime).to_string(), datetime.to_rfc3339());
     }
 
     /// A date is written in zero-padded fields, whatever it was built with.
