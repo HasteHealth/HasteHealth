@@ -182,27 +182,18 @@ fn patient_with(extension: &str) -> String {
 
 /// A release's own values are held inline, each one boxed as a shared value
 /// is: an extension with one costs the allocations one with a shared value
-/// does. With one release's own values, neither `Extension` nor its value
-/// grows for them. A second release's (R5's, with its feature) costs the value
-/// a tag of its own: 8 bytes more, and still no allocation.
+/// does. One release's own values alone would grow neither `Extension` nor
+/// its value. A second release's (R5's) costs the value a tag of its own: 8
+/// bytes more, and still no allocation.
 #[test]
 fn a_releases_own_extension_values_add_no_allocation_and_no_size() {
     use haste_fhir_model::shared::generated::types::Extension;
     use std::mem::size_of;
 
     assert_eq!(size_of::<r4::types::ExtensionValue>(), 16);
-    #[cfg(not(feature = "r5"))]
-    {
-        assert_eq!(size_of::<ExtensionValueTypeChoice>(), 16);
-        assert_eq!(size_of::<Option<ExtensionValueTypeChoice>>(), 16);
-        assert_eq!(size_of::<Extension>(), 88);
-    }
-    #[cfg(feature = "r5")]
-    {
-        assert_eq!(size_of::<ExtensionValueTypeChoice>(), 24);
-        assert_eq!(size_of::<Option<ExtensionValueTypeChoice>>(), 24);
-        assert_eq!(size_of::<Extension>(), 96);
-    }
+    assert_eq!(size_of::<ExtensionValueTypeChoice>(), 24);
+    assert_eq!(size_of::<Option<ExtensionValueTypeChoice>>(), 24);
+    assert_eq!(size_of::<Extension>(), 96);
 }
 
 /// `Dosage` differs between releases, so a `valueDosage` is R4's `Dosage` in
@@ -253,17 +244,13 @@ fn an_extension_outside_a_resource_holds_shared_values_only() {
         "{error}"
     );
 
-    // Parsed as R4 it is R4's. Built without R5's model, R5 has no values of
-    // its own to read it as; with it, it is R5's own `Dosage`.
+    // Parsed as R4 it is R4's; as R5, R5's own `Dosage`.
     {
         let _r4 = FHIRRelease::R4.enter();
         assert!(serde_json::from_str::<Extension>(DOSAGE).is_ok());
     }
     {
         let _r5 = FHIRRelease::R5.enter();
-        #[cfg(not(feature = "r5"))]
-        assert!(serde_json::from_str::<Extension>(DOSAGE).is_err());
-        #[cfg(feature = "r5")]
         assert!(matches!(
             serde_json::from_str::<Extension>(DOSAGE).unwrap().value,
             Some(ExtensionValueTypeChoice::R5(_))
@@ -289,7 +276,6 @@ fn a_shared_type_one_release_cannot_hold_is_a_value_of_the_others_only() {
     ));
     assert_eq!(serde_json::to_string(&patient).unwrap(), json);
 
-    #[cfg(feature = "r5")]
     {
         let error =
             serde_json::from_str::<haste_fhir_model::r5::generated::resources::Patient>(&json)
@@ -363,9 +349,6 @@ fn a_shared_resource_element_reads_extensions_as_its_resources_release() {
     }
     {
         let _r5 = FHIRRelease::R5.enter();
-        #[cfg(not(feature = "r5"))]
-        assert!(serde_json::from_str::<Issue>(&issue).is_err());
-        #[cfg(feature = "r5")]
         assert!(matches!(
             &serde_json::from_str::<Issue>(&issue)
                 .unwrap()
@@ -541,11 +524,7 @@ fn a_version_agnostic_resource_is_read_out_of_and_into_a_release() {
     let resource = Membership::try_from(resource).unwrap_err();
     assert_eq!(User::try_from(resource).unwrap().id.as_deref(), Some("v"));
 
-    // A release without a model has none to put it in; with one, it is that
-    // release's resource.
-    #[cfg(not(feature = "r5"))]
-    assert!(FHIRRelease::R5.resource(User::default()).is_none());
-    #[cfg(feature = "r5")]
+    // Put in as another release, it is that release's resource.
     assert_eq!(
         FHIRRelease::R5
             .resource(User::default())

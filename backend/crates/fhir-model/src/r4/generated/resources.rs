@@ -45214,7 +45214,6 @@ impl ParametersParameterValueTypeChoice {
                 ExtensionValue::TriggerDefinition(value) => Some(Self::TriggerDefinition(value)),
                 ExtensionValue::Dosage(value) => Some(Self::Dosage(value)),
             },
-            #[cfg(feature = "r5")]
             crate::shared::generated::types::ExtensionValueTypeChoice::R5(_) => None,
         }
     }
@@ -45296,7 +45295,6 @@ impl ParametersParameter {
             resource: match parameter.resource {
                 Some(resource) => Some(Box::new(match *resource {
                     crate::Resource::R4(resource) => resource,
-                    #[cfg(feature = "r5")]
                     crate::Resource::R5(_) => return None,
                 })),
                 None => None,

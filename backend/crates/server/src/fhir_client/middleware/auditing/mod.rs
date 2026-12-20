@@ -23,7 +23,6 @@ use std::sync::Arc;
 use tracing::instrument;
 
 mod r4;
-#[cfg(feature = "r5")]
 mod r5;
 
 /// A request, as its AuditEvent records it in every release.
@@ -391,15 +390,11 @@ impl Audit {
 /// Builds the AuditEvent of a release from an audit and how its request ended.
 type Build = fn(Audit, Outcome) -> Resource;
 
-/// How the AuditEvent of `release` is built, or `None` for a release this
-/// build has no model of, which records none.
-fn builder(release: FHIRRelease) -> Option<Build> {
+/// How the AuditEvent of `release` is built.
+fn builder(release: FHIRRelease) -> Build {
     match release {
-        FHIRRelease::R4 => Some(r4::audit_event),
-        #[cfg(feature = "r5")]
-        FHIRRelease::R5 => Some(r5::audit_event),
-        #[cfg(not(feature = "r5"))]
-        FHIRRelease::R5 => None,
+        FHIRRelease::R4 => r4::audit_event,
+        FHIRRelease::R5 => r5::audit_event,
     }
 }
 
@@ -423,12 +418,10 @@ impl<B: Backend> Middleware<B> for Auditing {
         };
 
         Box::pin(async move {
-            // A release with no AuditEvent describes nothing.
-            let Some((build, audit)) = builder(ctx.fhir_version.release())
-                .and_then(|build| Some((build, Audit::of(&ctx, &request)?)))
-            else {
+            let Some(audit) = Audit::of(&ctx, &request) else {
                 return next.run(state, ctx, request).await;
             };
+            let build = builder(ctx.fhir_version.release());
 
             let tenant = ctx.tenant.clone();
             let project = ctx.project.clone();

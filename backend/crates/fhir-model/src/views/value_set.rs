@@ -1,6 +1,5 @@
 use crate::Resource;
 use crate::r4::generated::resources as r4;
-#[cfg(feature = "r5")]
 use crate::r5::generated::resources as r5;
 use crate::shared::generated::types::{
     Coding, Extension, FHIRCode, FHIRDateTime, FHIRString, FHIRUri,
@@ -81,11 +80,8 @@ impl Resource {
     pub fn as_value_set(&self) -> Option<&dyn ValueSetView> {
         match self {
             Resource::R4(r4::Resource::ValueSet(value_set)) => Some(value_set),
-            #[cfg(feature = "r5")]
             Resource::R5(r5::Resource::ValueSet(value_set)) => Some(value_set),
-            Resource::R4(_) => None,
-            #[cfg(feature = "r5")]
-            Resource::R5(_) => None,
+            Resource::R4(_) | Resource::R5(_) => None,
         }
     }
 }
@@ -181,5 +177,4 @@ macro_rules! value_set_views {
 }
 
 value_set_views!(R4, r4);
-#[cfg(feature = "r5")]
 value_set_views!(R5, r5);

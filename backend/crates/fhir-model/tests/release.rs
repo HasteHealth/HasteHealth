@@ -92,21 +92,6 @@ fn an_empty_resource_is_of_its_type_for_every_type_the_release_defines() {
     }
 }
 
-/// Built without the `r5` feature, R5 has no model: nothing is read as it,
-/// not even a type it defines.
-#[cfg(not(feature = "r5"))]
-#[test]
-fn a_release_without_a_model_reads_nothing() {
-    assert!(FHIRRelease::R5.empty(AnyResourceType::Patient).is_none());
-    assert_eq!(
-        FHIRRelease::R5
-            .parse(AnyResourceType::Patient, br#"{"resourceType":"Patient"}"#)
-            .unwrap_err()
-            .to_string(),
-        "Invalid type encountered: Patient"
-    );
-}
-
 const PATIENT: &str = r#"{"resourceType":"Patient","id":"p1","active":true}"#;
 
 /// JSON that names its own type is read as the release's resource of it.
@@ -142,8 +127,6 @@ fn json_that_is_not_one_resource_of_the_release_is_refused() {
             "{json}"
         );
     }
-    #[cfg(not(feature = "r5"))]
-    assert!(FHIRRelease::R5.parse_any_type(PATIENT.as_bytes()).is_err());
 }
 
 /// The any-release resource is written, and reflected, as the resource it

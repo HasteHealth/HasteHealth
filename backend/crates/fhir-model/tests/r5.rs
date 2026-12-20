@@ -1,6 +1,5 @@
-//! R5's model, built with the `r5` feature: R5's resources read and written
-//! as R5, through the same any-release types as R4's.
-#![cfg(feature = "r5")]
+//! R5's model: R5's resources read and written as R5, through the same
+//! any-release types as R4's.
 
 use haste_fhir_model::{
     AnyResourceType, Bundle, FHIRRelease, Resource, r5::generated::resources as r5,
@@ -151,7 +150,7 @@ fn an_r5_link_relation_is_one_of_r5s_codes() {
 /// A failed entry of an R5 batch holds R5's `OperationOutcome`.
 #[test]
 fn an_outcome_is_the_releases() {
-    let outcome = FHIRRelease::R5.outcome(Vec::new()).unwrap();
+    let outcome = FHIRRelease::R5.outcome(Vec::new());
 
     assert_eq!(outcome.release(), FHIRRelease::R5);
     assert_eq!(outcome.resource_type(), AnyResourceType::OperationOutcome);

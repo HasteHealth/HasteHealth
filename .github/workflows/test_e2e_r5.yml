@@ -11,8 +11,7 @@ name: <Test> R5 TestScripts
 # them. They run with `--allow-failure`: their TestReports stay `fail`, marked
 # as expected, and they don't fail the job.
 #
-# Called by test_e2e.yml, which builds the binary this downloads with the `r5`
-# feature (`build-r5`).
+# Called by test_e2e.yml, which builds the binary this downloads.
 on:
   workflow_call: {}
 
@@ -31,8 +30,6 @@ jobs:
       HASTE_CERTIFICATION_DIR: certifications
       HASTE_ADMIN_APP_REDIRECT_URI: http://*.localhost:3001
       HASTE_API_URI: http://localhost:3000
-      # R5 projects are created and served only when the configuration lists r5.
-      HASTE_FHIR.versions: "[r4, r5]"
       HASTE_REPO.backend: postgres
       HASTE_REPO.database_url: postgresql://postgres:postgres@localhost:5432/haste_health
       RUST_LOG: none
@@ -74,7 +71,7 @@ jobs:
 
       - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
         with:
-          name: haste-health-binary-r5
+          name: haste-health-binary
 
       - name: Install binary
         run: |

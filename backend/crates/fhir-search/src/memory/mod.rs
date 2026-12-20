@@ -202,8 +202,7 @@ pub fn create_index_map(
 mod tests {
     use super::*;
 
-    /// Each release has the parameters its own definitions give it. R5's are
-    /// not embedded yet, so it has none: not R4's.
+    /// Each release has the parameters its own definitions give it.
     #[test]
     fn a_release_has_its_own_system_parameters() {
         let r4 = system_parameters(FHIRRelease::R4);
@@ -217,18 +216,14 @@ mod tests {
         // Haste Health's own are among them.
         assert!(r4.get(Some(&AnyResourceType::Membership), "user").is_some());
 
-        // R5 has its own when the model is built with it (`r5` feature).
-        assert_eq!(
-            system_parameters(FHIRRelease::R5)
-                .all_parameters()
-                .is_empty(),
-            !r5_is_built()
-        );
-    }
-
-    /// Whether the model is built with R5's (its `r5` feature).
-    fn r5_is_built() -> bool {
-        FHIRRelease::R5.empty(AnyResourceType::Patient).is_some()
+        // R5 has its own: Encounter's `subject-status` is R5's alone, and
+        // its `diagnosis` R4's alone.
+        let r5 = system_parameters(FHIRRelease::R5);
+        let encounter = AnyResourceType::Encounter;
+        assert!(r5.get(Some(&encounter), "subject-status").is_some());
+        assert!(r4.get(Some(&encounter), "subject-status").is_none());
+        assert!(r4.get(Some(&encounter), "diagnosis").is_some());
+        assert!(r5.get(Some(&encounter), "diagnosis").is_none());
     }
 
     /// The resolver answers with the parameters of the release it is asked
@@ -251,7 +246,7 @@ mod tests {
                 .unwrap()
         };
         assert!(by_name(FHIRRelease::R4).await.is_some());
-        assert_eq!(by_name(FHIRRelease::R5).await.is_some(), r5_is_built());
+        assert!(by_name(FHIRRelease::R5).await.is_some());
 
         let of_type = SystemParameters
             .by_resource_type(FHIRRelease::R4, &tenant, &project, &patient)
@@ -263,13 +258,12 @@ mod tests {
                 .of_resource_type(&patient)
                 .len()
         );
-        assert_eq!(
-            SystemParameters
+        assert!(
+            !SystemParameters
                 .all(FHIRRelease::R5, &tenant, &project)
                 .await
                 .unwrap()
-                .is_empty(),
-            !r5_is_built()
+                .is_empty()
         );
     }
 }

@@ -238,14 +238,11 @@ async fn migrate_search(config: Arc<ServerConfig>) -> Result<(), OperationOutcom
             haste_migrations::search::migrate(&pool).await
         }
         // No SQL to run: the engine brings the index's mappings up to date,
-        // of every release the build has a model of, served or not, as the
-        // PG search migrations create every release's tables.
+        // of every version, served or not, as the PG search migrations create
+        // every version's tables.
         SearchConfig::Elasticsearch(_) => {
             let services = services::create_services(config).await?;
-            for fhir_version in SupportedFHIRVersions::ALL
-                .iter()
-                .filter(|version| version.release().has_model())
-            {
+            for fhir_version in SupportedFHIRVersions::ALL {
                 services.search.migrate(fhir_version).await?;
             }
             Ok(())

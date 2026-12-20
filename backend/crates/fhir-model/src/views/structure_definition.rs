@@ -2,7 +2,6 @@ use haste_reflect::MetaValue;
 
 use crate::Resource;
 use crate::r4::generated::{resources as r4, types as r4_types};
-#[cfg(feature = "r5")]
 use crate::r5::generated::{resources as r5, types as r5_types};
 use crate::shared::generated::terminology::{
     BindingStrength, BoundCode, DiscriminatorType, StructureDefinitionKind, TypeDerivationRule,
@@ -58,7 +57,6 @@ pub trait ElementDefinitionView: Send + Sync {
 #[derive(Clone, Debug)]
 pub enum FixedValue {
     R4(r4_types::ElementDefinitionFixedTypeChoice),
-    #[cfg(feature = "r5")]
     R5(r5_types::ElementDefinitionFixedTypeChoice),
 }
 
@@ -69,7 +67,6 @@ impl FixedValue {
     pub fn value(&self) -> &dyn MetaValue {
         match self {
             FixedValue::R4(value) => value,
-            #[cfg(feature = "r5")]
             FixedValue::R5(value) => value,
         }
     }
@@ -80,7 +77,6 @@ impl FixedValue {
 #[derive(Clone, Debug)]
 pub enum PatternValue {
     R4(r4_types::ElementDefinitionPatternTypeChoice),
-    #[cfg(feature = "r5")]
     R5(r5_types::ElementDefinitionPatternTypeChoice),
 }
 
@@ -91,7 +87,6 @@ impl PatternValue {
     pub fn value(&self) -> &dyn MetaValue {
         match self {
             PatternValue::R4(value) => value,
-            #[cfg(feature = "r5")]
             PatternValue::R5(value) => value,
         }
     }
@@ -130,11 +125,8 @@ impl Resource {
     pub fn as_structure_definition(&self) -> Option<&dyn StructureDefinitionView> {
         match self {
             Resource::R4(r4::Resource::StructureDefinition(definition)) => Some(definition),
-            #[cfg(feature = "r5")]
             Resource::R5(r5::Resource::StructureDefinition(definition)) => Some(definition),
-            Resource::R4(_) => None,
-            #[cfg(feature = "r5")]
-            Resource::R5(_) => None,
+            Resource::R4(_) | Resource::R5(_) => None,
         }
     }
 }
@@ -265,5 +257,4 @@ macro_rules! structure_definition_views {
 }
 
 structure_definition_views!(R4, r4, r4_types);
-#[cfg(feature = "r5")]
 structure_definition_views!(R5, r5, r5_types);

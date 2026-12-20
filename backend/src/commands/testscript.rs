@@ -243,14 +243,7 @@ pub(crate) async fn run(
                             "TestReport/{}",
                             test_report.id.as_deref().unwrap_or_default()
                         );
-                        let Some(test_report) = test_report.into_resource() else {
-                            status_code = 1;
-                            error!(
-                                "TestScript '{testscript_name}' ERRORED (file: {testscript_file}): its TestReport cannot be written as {}",
-                                release.name()
-                            );
-                            continue;
-                        };
+                        let test_report = test_report.into_resource();
                         testreport_entries.push(BundleEntry {
                             request: Some(BundleEntryRequest {
                                 method: HttpVerb::put(),

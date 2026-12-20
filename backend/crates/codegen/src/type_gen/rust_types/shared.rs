@@ -67,14 +67,6 @@ pub(super) struct ReleaseNames {
     pub(super) variant: Ident,
     /// Its module of the model: `r5`.
     pub(super) module: Ident,
-    /// The attribute on code that names its model. Every release but the
-    /// oldest is a cargo feature of the model named for it, so its model is
-    /// compiled only when asked for: `#[cfg(feature = "r5")]`. Nothing for the
-    /// oldest, which is always compiled.
-    pub(super) gate: TokenStream,
-    /// The attribute on the arm that stands in for it while its model is not
-    /// compiled: `#[cfg(not(feature = "r5"))]`. `None` for the oldest.
-    pub(super) gate_off: Option<TokenStream>,
 }
 
 /// A release whose data types are compared with the others'.
@@ -545,21 +537,10 @@ impl Shared {
     }
 
     /// How generated code names `release`.
-    pub(super) fn names(&self, release: &str) -> ReleaseNames {
-        let oldest = self
-            .releases
-            .first()
-            .is_some_and(|oldest| oldest == release);
-
+    pub(super) fn names(release: &str) -> ReleaseNames {
         ReleaseNames {
             variant: format_ident!("{}", release_variant(release)),
             module: format_ident!("{release}"),
-            gate: if oldest {
-                quote! {}
-            } else {
-                quote! { #[cfg(feature = #release)] }
-            },
-            gate_off: (!oldest).then(|| quote! { #[cfg(not(feature = #release))] }),
         }
     }
 
@@ -569,7 +550,7 @@ impl Shared {
         self.releases
             .iter()
             .filter(|release| self.has_model(release))
-            .map(|release| self.names(release))
+            .map(|release| Self::names(release))
             .collect()
     }
 

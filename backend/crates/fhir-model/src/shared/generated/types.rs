@@ -1278,7 +1278,6 @@ pub enum ExtensionValueTypeChoice {
     Meta(Box<Meta>),
     #[fhir_release(crate::shared::generated::FHIRRelease::R4)]
     R4(crate::r4::generated::types::ExtensionValue),
-    #[cfg(feature = "r5")]
     #[fhir_release(crate::shared::generated::FHIRRelease::R5)]
     R5(crate::r5::generated::types::ExtensionValue),
 }
@@ -2669,7 +2668,6 @@ impl ExtensionValueTypeChoice {
                 .map(|slot| slot.clone_from(value))
                 .is_some(),
             ExtensionValueTypeChoice::R4(value) => value.assign_to(slot),
-            #[cfg(feature = "r5")]
             ExtensionValueTypeChoice::R5(value) => value.assign_to(slot),
         }
     }
@@ -2758,13 +2756,10 @@ impl TryFrom<crate::Resource> for Parameters {
             crate::Resource::R4(crate::r4::generated::resources::Resource::Parameters(
                 parameters,
             )) => Ok(Parameters::from(parameters)),
-            #[cfg(feature = "r5")]
             crate::Resource::R5(crate::r5::generated::resources::Resource::Parameters(
                 parameters,
             )) => Ok(Parameters::from(parameters)),
-            resource @ crate::Resource::R4(_) => Err(resource),
-            #[cfg(feature = "r5")]
-            resource @ crate::Resource::R5(_) => Err(resource),
+            resource @ (crate::Resource::R4(_) | crate::Resource::R5(_)) => Err(resource),
         }
     }
 }
@@ -2785,7 +2780,6 @@ impl crate::shared::generated::FHIRRelease {
                     },
                 )
             }
-            #[cfg(feature = "r5")]
             crate::shared::generated::FHIRRelease::R5 => {
                 crate::r5::generated::resources::Parameters::of_any_release(parameters).map(
                     |parameters| {
@@ -2795,8 +2789,6 @@ impl crate::shared::generated::FHIRRelease {
                     },
                 )
             }
-            #[cfg(not(feature = "r5"))]
-            crate::shared::generated::FHIRRelease::R5 => None,
         }
     }
 }

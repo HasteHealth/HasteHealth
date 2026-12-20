@@ -7,9 +7,6 @@ license = { workspace = true }
 homepage = { workspace = true }
 
 [features]
-# R5's model. R4's is always compiled; a later release is a feature of its own
-# (`r5`), so a build compiles only the models it serves.
-r5 = []
 sqlx = ["dep:sqlx"]
 # Exposes `strategies`, the proptest generators for FHIR primitives, to
 # other crates' dev-dependencies.
@@ -17,8 +14,8 @@ testing = ["dep:proptest"]
 
 # The crate's tests are under tests/. A unit test in src/ would have Cargo
 # compile the whole generated model a second time, next to the library, as its
-# test harness: with R5 that is 9 GB of memory twice at once, more than CI's
-# runners have. `.github/workflows/test_units.yml` fails on one.
+# test harness: that is 9 GB of memory twice at once, more than CI's runners
+# have. `.github/workflows/test_units.yml` fails on one.
 [lib]
 test = false
 

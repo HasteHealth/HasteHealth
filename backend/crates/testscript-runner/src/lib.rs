@@ -5,7 +5,6 @@
 
 mod conversion;
 pub mod r4;
-#[cfg(feature = "r5")]
 mod r5;
 mod runner;
 mod script;

@@ -32,7 +32,7 @@ impl Definition {
     }
 
     /// The definition as a resource of `release`. `None` if it is not defined
-    /// for that release, or the release has no model.
+    /// for that release.
     #[must_use]
     pub fn resource(&self, release: FHIRRelease) -> Option<&Resource> {
         if self.release.is_some_and(|own| own != release) {

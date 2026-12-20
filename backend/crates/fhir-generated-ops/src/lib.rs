@@ -3,15 +3,13 @@
 //! [`shared`] holds the operations that belong to no release, Haste Health's
 //! own and SQL on FHIR's: a project of any release invokes them, and their
 //! definitions are read as the project's release. Each release's module
-//! ([`r4`], and `r5` with the `r5` feature) holds the operations its
-//! specification defines.
+//! ([`r4`], [`r5`]) holds the operations its specification defines.
 //!
 //! An operation's `Input` and `Output` are read from and written as
 //! `Parameters` of any release. A parameter that is a resource is the
 //! any-release `Resource`, checked to be of the type the definition names.
 
 pub mod r4;
-#[cfg(feature = "r5")]
 pub mod r5;
 pub mod shared;
 
@@ -32,7 +30,6 @@ mod tests {
         })
     }
 
-    #[cfg(feature = "r5")]
     #[test]
     fn every_r5_definition_reads_as_r5_alone() {
         for definition in r5::DEFINITIONS {

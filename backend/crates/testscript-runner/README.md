@@ -1,6 +1,6 @@
 # haste-testscript-runner
 
-Runs FHIR `TestScript` resources against a FHIR server and produces a `TestReport`. It is the engine behind `haste-health testscript run`, which executes Haste Health's conformance suites (core resources, US Core, ONC (g)(10), access control, SQL on FHIR) in CI and feeds the conformance pages on the website. It is server-agnostic: anything reachable through a [`haste-fhir-client`](https://crates.io/crates/haste-fhir-client) HTTP client can be tested. A TestScript and a TestReport are resources each FHIR release defines in its own way, so the runner reads a release's `TestScript` as its own release-neutral `TestScript` and returns its own `TestReport`, which `into_resource` writes as that release's. R4's are always read and written; R5's with the `r5` feature.
+Runs FHIR `TestScript` resources against a FHIR server and produces a `TestReport`. It is the engine behind `haste-health testscript run`, which executes Haste Health's conformance suites (core resources, US Core, ONC (g)(10), access control, SQL on FHIR) in CI and feeds the conformance pages on the website. It is server-agnostic: anything reachable through a [`haste-fhir-client`](https://crates.io/crates/haste-fhir-client) HTTP client can be tested. A TestScript and a TestReport are resources each FHIR release defines in its own way, so the runner reads a release's `TestScript` as its own release-neutral `TestScript` and returns its own `TestReport`, which `into_resource` writes as that release's.
 
 What a run covers:
 

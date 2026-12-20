@@ -11,7 +11,6 @@ mod indexing_errors;
 mod patient_everything;
 mod project_information;
 pub mod r4;
-#[cfg(feature = "r5")]
 pub mod r5;
 mod smart_launch;
 mod tenant_customization;

@@ -48,7 +48,6 @@ use std::{
 use tokio::sync::{Semaphore, SemaphorePermit};
 
 mod r4;
-#[cfg(feature = "r5")]
 mod r5;
 
 /// The `meta.tag` system marking a resource as installed from a package.
@@ -1121,13 +1120,10 @@ fn package_record(
     own_guide: Option<Resource>,
     written: &[(Key, bool)],
     canonicals: &HashMap<String, String>,
-) -> Result<Resource, OperationOutcomeError> {
+) -> Resource {
     match release {
-        FHIRRelease::R4 => Ok(r4::package_record(manifest, own_guide, written, canonicals)),
-        #[cfg(feature = "r5")]
-        FHIRRelease::R5 => Ok(r5::package_record(manifest, own_guide, written, canonicals)),
-        #[cfg(not(feature = "r5"))]
-        FHIRRelease::R5 => Err(crate::fhir_client::no_model(release)),
+        FHIRRelease::R4 => r4::package_record(manifest, own_guide, written, canonicals),
+        FHIRRelease::R5 => r5::package_record(manifest, own_guide, written, canonicals),
     }
 }
 
@@ -1363,7 +1359,7 @@ async fn install<B: Backend>(
             ));
         }
 
-        let record = package_record(release, manifest, own_guide, &written, &canonicals)?;
+        let record = package_record(release, manifest, own_guide, &written, &canonicals);
         let record_key = (
             AnyResourceType::ImplementationGuide,
             record_id(&manifest.name),
@@ -1441,7 +1437,7 @@ async fn install<B: Backend>(
         outcome: if report.issues.is_empty() {
             None
         } else {
-            Some(context.outcome(report.issues)?)
+            Some(context.outcome(report.issues))
         },
     })
 }
@@ -1517,7 +1513,7 @@ async fn uninstall<B: Backend>(
                 "Uninstalled {name}@{installed_version}: deleted {deleted} resources."
             ))),
             ..Default::default()
-        }])?,
+        }]),
     })
 }
 
@@ -1595,8 +1591,7 @@ mod tests {
             None,
             &written,
             &HashMap::new(),
-        )
-        .unwrap();
+        );
 
         assert_eq!(record.id().as_deref(), Some("example.package"));
         assert_eq!(installed_by(&record), Some("example.package"));
@@ -1605,7 +1600,6 @@ mod tests {
             record_resources(release, &record),
             written.into_iter().map(|(key, _)| key).collect::<Vec<_>>()
         );
-        assert!(package_record(release, &manifest(&[]), None, &[], &HashMap::new()).is_ok());
     }
 
     #[test]
@@ -1620,7 +1614,6 @@ mod tests {
 
     /// R5's record is R5's, names the versions R5 has, and lists what it
     /// installed as R4's does.
-    #[cfg(feature = "r5")]
     #[test]
     fn an_r5_record_is_r5s() {
         use haste_fhir_model::r5::generated::resources as r5;
@@ -1635,8 +1628,7 @@ mod tests {
             None,
             &written,
             &HashMap::new(),
-        )
-        .unwrap();
+        );
 
         let Resource::R5(r5::Resource::ImplementationGuide(guide)) = &record else {
             panic!("not R5's ImplementationGuide: {record:?}");
@@ -1662,7 +1654,7 @@ mod tests {
         );
 
         // A package naming no version is recorded as the release's.
-        let unnamed = package_record(release, &manifest(&[]), None, &[], &HashMap::new()).unwrap();
+        let unnamed = package_record(release, &manifest(&[]), None, &[], &HashMap::new());
         let Resource::R5(r5::Resource::ImplementationGuide(unnamed)) = unnamed else {
             panic!("not R5's ImplementationGuide");
         };

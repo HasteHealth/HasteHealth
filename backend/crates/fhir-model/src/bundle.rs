@@ -22,7 +22,6 @@ use serde::{Deserialize, Deserializer, de::Error};
 
 use crate::Resource;
 use crate::r4::generated::{resources as r4, types as r4_types};
-#[cfg(feature = "r5")]
 use crate::r5::generated::{resources as r5, terminology::IanaLinkRelations, types as r5_types};
 use crate::shared::generated::{
     FHIRRelease,
@@ -70,7 +69,6 @@ pub struct Bundle {
 #[fhir_serialize_type = "enum-variant"]
 pub enum BundleSignature {
     R4(Box<r4_types::Signature>),
-    #[cfg(feature = "r5")]
     R5(Box<r5_types::Signature>),
 }
 
@@ -81,7 +79,6 @@ impl BundleSignature {
     pub fn empty(&self) -> bool {
         match self {
             BundleSignature::R4(signature) => signature.empty(),
-            #[cfg(feature = "r5")]
             BundleSignature::R5(signature) => signature.empty(),
         }
     }
@@ -92,11 +89,8 @@ impl<'de> Deserialize<'de> for BundleSignature {
         match FHIRRelease::current() {
             Some(FHIRRelease::R4) => r4_types::Signature::deserialize(deserializer)
                 .map(|s| BundleSignature::R4(Box::new(s))),
-            #[cfg(feature = "r5")]
             Some(FHIRRelease::R5) => r5_types::Signature::deserialize(deserializer)
                 .map(|s| BundleSignature::R5(Box::new(s))),
-            #[cfg(not(feature = "r5"))]
-            Some(FHIRRelease::R5) => Err(D::Error::custom("this build has no R5 model")),
             None => Err(D::Error::custom(
                 "a signature is read as a FHIR release, and none is being read",
             )),
@@ -247,7 +241,6 @@ fn into_r4(bundle: Bundle) -> Option<r4::Bundle> {
     }
     let signature = match bundle.signature {
         Some(BundleSignature::R4(signature)) => Some(signature),
-        #[cfg(feature = "r5")]
         Some(BundleSignature::R5(_)) => return None,
         None => None,
     };
@@ -303,7 +296,6 @@ fn into_r4(bundle: Bundle) -> Option<r4::Bundle> {
     })
 }
 
-#[cfg(feature = "r5")]
 impl From<r5::BundleLink> for BundleLink {
     fn from(link: r5::BundleLink) -> Self {
         BundleLink {
@@ -317,7 +309,6 @@ impl From<r5::BundleLink> for BundleLink {
 }
 
 /// R5's link relation, a code, as the string any release's link holds.
-#[cfg(feature = "r5")]
 fn relation_of_r5(mut relation: BoundCode<IanaLinkRelations>) -> FHIRString {
     let Element { id, extension } = std::mem::take(relation.element_mut());
     FHIRString {
@@ -328,7 +319,6 @@ fn relation_of_r5(mut relation: BoundCode<IanaLinkRelations>) -> FHIRString {
 }
 
 /// `link` as R5's, or `None` if its relation is not one of R5's codes.
-#[cfg(feature = "r5")]
 fn link_to_r5(link: BundleLink) -> Option<r5::BundleLink> {
     let FHIRString {
         id,
@@ -353,7 +343,6 @@ fn link_to_r5(link: BundleLink) -> Option<r5::BundleLink> {
 }
 
 /// Links as R5's, or `Err` if one of them cannot be.
-#[cfg(feature = "r5")]
 fn links_to_r5(links: Option<Vec<BundleLink>>) -> Result<Option<Vec<r5::BundleLink>>, ()> {
     links
         .map(|links| {
@@ -367,20 +356,17 @@ fn links_to_r5(links: Option<Vec<BundleLink>>) -> Result<Option<Vec<r5::BundleLi
 }
 
 /// An R5 resource held in an R5 Bundle, as any release's.
-#[cfg(feature = "r5")]
 fn any_of_r5(resource: Option<Box<r5::Resource>>) -> Option<Box<Resource>> {
     resource.map(|resource| Box::new(Resource::R5(*resource)))
 }
 
 /// A resource of any release, held in an R5 Bundle: `Err` if it is not R5's.
-#[cfg(feature = "r5")]
 fn r5_only(resource: Option<Box<Resource>>) -> Result<Option<Box<r5::Resource>>, ()> {
     resource
         .map(|resource| resource.into_r5().map(Box::new).map_err(drop))
         .transpose()
 }
 
-#[cfg(feature = "r5")]
 impl From<r5::Bundle> for Bundle {
     /// R5's Bundle, its resources moved, not copied.
     fn from(bundle: r5::Bundle) -> Self {
@@ -427,7 +413,6 @@ impl From<r5::Bundle> for Bundle {
 
 /// `bundle` as R5's, or `None` if a resource or the signature it holds is of
 /// another release, or a link's relation is not one of R5's codes.
-#[cfg(feature = "r5")]
 fn into_r5(bundle: Bundle) -> Option<r5::Bundle> {
     let signature = match bundle.signature {
         Some(BundleSignature::R5(signature)) => Some(signature),
@@ -495,11 +480,8 @@ impl TryFrom<Resource> for Bundle {
     fn try_from(resource: Resource) -> Result<Self, Resource> {
         match resource {
             Resource::R4(r4::Resource::Bundle(bundle)) => Ok(Bundle::from(bundle)),
-            #[cfg(feature = "r5")]
             Resource::R5(r5::Resource::Bundle(bundle)) => Ok(Bundle::from(bundle)),
-            resource @ Resource::R4(_) => Err(resource),
-            #[cfg(feature = "r5")]
-            resource @ Resource::R5(_) => Err(resource),
+            resource @ (Resource::R4(_) | Resource::R5(_)) => Err(resource),
         }
     }
 }
@@ -511,55 +493,41 @@ impl Resource {
     pub fn outcome_issues(&self) -> Option<&[OperationOutcomeIssue]> {
         match self {
             Resource::R4(r4::Resource::OperationOutcome(outcome)) => Some(&outcome.issue),
-            #[cfg(feature = "r5")]
             Resource::R5(r5::Resource::OperationOutcome(outcome)) => Some(&outcome.issue),
-            Resource::R4(_) => None,
-            #[cfg(feature = "r5")]
-            Resource::R5(_) => None,
+            Resource::R4(_) | Resource::R5(_) => None,
         }
     }
 }
 
 impl FHIRRelease {
     /// This release's `OperationOutcome` of `issue`: what an entry of a
-    /// [`Bundle`] holds when its request failed. `None` if the release has no
-    /// model.
+    /// [`Bundle`] holds when its request failed.
     #[must_use]
-    pub fn outcome(self, issue: Vec<OperationOutcomeIssue>) -> Option<Resource> {
+    pub fn outcome(self, issue: Vec<OperationOutcomeIssue>) -> Resource {
         match self {
-            FHIRRelease::R4 => Some(Resource::R4(r4::Resource::OperationOutcome(
-                r4::OperationOutcome {
-                    issue,
-                    ..Default::default()
-                },
-            ))),
-            #[cfg(feature = "r5")]
-            FHIRRelease::R5 => Some(Resource::R5(r5::Resource::OperationOutcome(
-                r5::OperationOutcome {
-                    issue,
-                    ..Default::default()
-                },
-            ))),
-            #[cfg(not(feature = "r5"))]
-            FHIRRelease::R5 => None,
+            FHIRRelease::R4 => Resource::R4(r4::Resource::OperationOutcome(r4::OperationOutcome {
+                issue,
+                ..Default::default()
+            })),
+            FHIRRelease::R5 => Resource::R5(r5::Resource::OperationOutcome(r5::OperationOutcome {
+                issue,
+                ..Default::default()
+            })),
         }
     }
 
     /// `bundle` as this release's Bundle resource, its resources moved, not
-    /// copied. `None` if the release has no model, or a resource or the
-    /// signature `bundle` holds is of another release.
+    /// copied. `None` if a resource or the signature `bundle` holds is of
+    /// another release.
     #[must_use]
     pub fn bundle(self, bundle: Bundle) -> Option<Resource> {
         match self {
             FHIRRelease::R4 => {
                 into_r4(bundle).map(|bundle| Resource::R4(r4::Resource::Bundle(bundle)))
             }
-            #[cfg(feature = "r5")]
             FHIRRelease::R5 => {
                 into_r5(bundle).map(|bundle| Resource::R5(r5::Resource::Bundle(bundle)))
             }
-            #[cfg(not(feature = "r5"))]
-            FHIRRelease::R5 => None,
         }
     }
 }

@@ -36,7 +36,7 @@ use std::{collections::HashMap, ptr::NonNull, str::FromStr, sync::Arc};
 fn error_entry(release: FHIRRelease, error: &OperationOutcomeError) -> BundleEntry {
     BundleEntry {
         response: Some(BundleEntryResponse {
-            outcome: release.outcome(error.outcome().issue.clone()).map(Box::new),
+            outcome: Some(Box::new(release.outcome(error.outcome().issue.clone()))),
             ..Default::default()
         }),
         ..Default::default()

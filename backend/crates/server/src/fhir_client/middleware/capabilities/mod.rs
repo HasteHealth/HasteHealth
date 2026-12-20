@@ -40,7 +40,6 @@ use std::time::Duration;
 use tracing::instrument;
 
 mod r4;
-#[cfg(feature = "r5")]
 mod r5;
 
 /// How long a generated statement is served before profiles and search
@@ -289,10 +288,7 @@ use capability_statement;
 fn build(release: FHIRRelease, statement: &Statement) -> Result<Resource, OperationOutcomeError> {
     match release {
         FHIRRelease::R4 => r4::capability_statement(statement),
-        #[cfg(feature = "r5")]
         FHIRRelease::R5 => r5::capability_statement(statement),
-        #[cfg(not(feature = "r5"))]
-        FHIRRelease::R5 => Err(crate::fhir_client::utilities::no_model(release)),
     }
 }
 
@@ -532,7 +528,6 @@ mod tests {
         }
     }
 
-    #[cfg(feature = "r5")]
     #[test]
     fn an_r5_statement_is_r5s() {
         use haste_fhir_model::r5::generated::resources as r5;
@@ -552,17 +547,5 @@ mod tests {
             [Some("Patient"), Some("ActorDefinition")]
         );
         assert_eq!(resources[0].search_params.map(<[_]>::len), Some(1));
-    }
-
-    #[cfg(not(feature = "r5"))]
-    #[test]
-    fn a_build_without_r5s_model_has_no_r5_statement() {
-        assert!(
-            build(
-                FHIRRelease::R5,
-                &statement_of(FHIRRelease::R4, "Membership")
-            )
-            .is_err()
-        );
     }
 }

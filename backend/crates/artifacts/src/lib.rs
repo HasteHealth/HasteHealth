@@ -37,7 +37,6 @@ fn files(release: FHIRRelease) -> Vec<(Option<EmbeddedFile>, String)> {
                     .map(|path| (EmbededResourceAssets::get(path.as_ref()), path.to_string())),
             )
             .collect(),
-        #[cfg(feature = "r5")]
         FHIRRelease::R5 => EmbededHasteResourceAssets::iter()
             .map(|path| {
                 (
@@ -52,8 +51,6 @@ fn files(release: FHIRRelease) -> Vec<(Option<EmbeddedFile>, String)> {
                 )
             }))
             .collect(),
-        #[cfg(not(feature = "r5"))]
-        FHIRRelease::R5 => Vec::new(),
     }
 }
 
@@ -92,7 +89,7 @@ fn load_resources(release: FHIRRelease) -> Vec<Resource> {
 static RESOURCES: PerRelease<Vec<Resource>> = PerRelease::new();
 
 /// The definitions every project of `release` has, read once: Haste Health's
-/// own and the release's. A release without a model has none yet.
+/// own and the release's.
 ///
 /// # Panics
 ///
@@ -200,8 +197,7 @@ struct EmbededHasteResourceAssets;
 #[exclude = "**/.index.json"]
 struct EmbededResourceAssets;
 
-/// R5's definitions: HL7's. Embedded only with the `r5` feature.
-#[cfg(feature = "r5")]
+/// R5's definitions: HL7's.
 #[derive(Embed)]
 #[folder = "../../../artifacts/r5"]
 #[include = "hl7-core/definitions/hl7/*.min.json"]
@@ -220,7 +216,7 @@ const HL7_SEARCH_PARAMETERS: &str = "hl7-core/definitions/hl7/search-parameters.
 /// embedded files; the subscription backport's are not searched.
 ///
 /// Reads the embedded definitions each time it is called, so its caller keeps
-/// what it returns. A release without a model has none.
+/// what it returns.
 ///
 /// # Panics
 ///
@@ -236,12 +232,9 @@ pub fn search_parameters(release: FHIRRelease) -> Vec<SearchParameterView> {
         FHIRRelease::R4 => haste()
             .chain([EmbededResourceAssets::get(HL7_SEARCH_PARAMETERS)])
             .collect(),
-        #[cfg(feature = "r5")]
         FHIRRelease::R5 => haste()
             .chain([EmbededR5ResourceAssets::get(HL7_SEARCH_PARAMETERS)])
             .collect(),
-        #[cfg(not(feature = "r5"))]
-        FHIRRelease::R5 => Vec::new(),
     };
 
     files

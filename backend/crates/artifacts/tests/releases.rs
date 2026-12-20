@@ -30,7 +30,6 @@ fn r4s_search_parameters_are_haste_healths_then_hl7s() {
     }));
 }
 
-#[cfg(feature = "r5")]
 mod r5 {
     use haste_artifacts::{compartment, resources, search_parameters};
     use haste_fhir_model::{AnyResourceType, FHIRRelease, Resource};

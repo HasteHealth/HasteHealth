@@ -382,11 +382,10 @@ pub struct FHIRConfig {
     /// Kept below `search.max_connections` (default 20) so one transaction
     /// cannot monopolize the shared search pool. 0 is treated as 1.
     pub conditional_reference_concurrency: usize,
-    /// The FHIR versions projects are created and served as, `["r4"]` by
-    /// default; `["r4", "r5"]` serves R5 as well. A project of a version not
-    /// listed is refused. The list must hold `r4`, the version of every
-    /// `system` project, and only versions the build has a model of: R5's
-    /// needs the `r5` feature. Otherwise the server does not start.
+    /// The FHIR versions projects are created and served as: every version,
+    /// `["r4", "r5"]`, by default; `["r4"]` serves R4 alone. A project of a
+    /// version not listed is refused. The list must hold `r4`, the version of
+    /// every `system` project, or the server does not start.
     pub versions: Vec<SupportedFHIRVersions>,
 }
 
@@ -417,31 +416,21 @@ impl FHIRConfig {
         }
     }
 
-    /// Checks that `versions` holds the `system` project's, and that the
-    /// build has a model of each.
+    /// Checks that `versions` holds the `system` project's.
     ///
     /// # Errors
     ///
-    /// Names the version that cannot be served.
+    /// Names the version that is missing.
     pub fn check_versions(&self) -> Result<(), OperationOutcomeError> {
         let system = SupportedFHIRVersions::SYSTEM_PROJECT;
-        let problem = if self.versions.contains(&system) {
-            self.versions
-                .iter()
-                .find(|version| !version.release().has_model())
-                .map(|version| {
-                    format!(
-                        "fhir.versions lists {version}, which this build has no model of: build it with the `{version}` feature."
-                    )
-                })
+        if self.versions.contains(&system) {
+            Ok(())
         } else {
-            Some(format!(
-                "fhir.versions must list {system}, the version of every system project."
+            Err(OperationOutcomeError::error(
+                IssueType::invalid(),
+                format!("fhir.versions must list {system}, the version of every system project."),
             ))
-        };
-        problem.map_or(Ok(()), |problem| {
-            Err(OperationOutcomeError::error(IssueType::invalid(), problem))
-        })
+        }
     }
 }
 
@@ -482,7 +471,7 @@ impl Default for FHIRConfig {
             delete_limit: 100,
             max_conditional_references: 100,
             conditional_reference_concurrency: 12,
-            versions: vec![SupportedFHIRVersions::default()],
+            versions: SupportedFHIRVersions::ALL.to_vec(),
         }
     }
 }
@@ -578,7 +567,6 @@ impl Default for SecretProviderConfig {
 mod tests {
     use super::*;
     use SupportedFHIRVersions::{R4, R5};
-    use haste_fhir_model::shared::generated::FHIRRelease;
 
     fn fhir(versions: &[SupportedFHIRVersions]) -> FHIRConfig {
         FHIRConfig {
@@ -588,22 +576,29 @@ mod tests {
     }
 
     #[test]
-    fn r4_alone_is_served_by_default() {
+    fn every_version_is_served_by_default() {
         let config = FHIRConfig::default();
 
         assert!(config.check_versions().is_ok());
-        assert_eq!(config.served().collect::<Vec<_>>(), [&R4]);
+        assert_eq!(config.served().collect::<Vec<_>>(), [&R4, &R5]);
         assert!(config.check_served(&R4).is_ok());
+        assert!(config.check_served(&R5).is_ok());
+    }
+
+    #[test]
+    fn a_version_left_out_is_not_served() {
+        let config = fhir(&[R4]);
+
+        assert!(config.check_versions().is_ok());
+        assert_eq!(config.served().collect::<Vec<_>>(), [&R4]);
         assert!(config.check_served(&R5).is_err());
     }
 
     #[test]
-    fn r5_is_served_only_by_a_build_with_its_model() {
+    fn versions_are_served_oldest_first_whatever_the_order_listed() {
         let config = fhir(&[R5, R4]);
 
-        assert_eq!(config.check_versions().is_ok(), FHIRRelease::R5.has_model());
-        assert!(config.check_served(&R5).is_ok());
-        // Oldest first, whatever the order listed.
+        assert!(config.check_versions().is_ok());
         assert_eq!(config.served().collect::<Vec<_>>(), [&R4, &R5]);
     }
 

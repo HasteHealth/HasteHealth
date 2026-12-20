@@ -116,7 +116,7 @@ mod tests {
         };
 
         assert_eq!(
-            serde_json::to_value(report.into_resource().unwrap()).unwrap(),
+            serde_json::to_value(report.into_resource()).unwrap(),
             json!({
                 "resourceType": "TestReport",
                 "id": "t",

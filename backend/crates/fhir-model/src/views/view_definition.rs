@@ -3,7 +3,6 @@
 
 use crate::Resource;
 use crate::r4::generated::resources as r4;
-#[cfg(feature = "r5")]
 use crate::r5::generated::resources as r5;
 use crate::shared::generated::{
     resources::{ViewDefinitionConstant, ViewDefinitionSelect, ViewDefinitionWhere},
@@ -43,11 +42,8 @@ impl Resource {
     pub fn as_view_definition(&self) -> Option<&dyn ViewDefinitionView> {
         match self {
             Resource::R4(r4::Resource::ViewDefinition(definition)) => Some(definition),
-            #[cfg(feature = "r5")]
             Resource::R5(r5::Resource::ViewDefinition(definition)) => Some(definition),
-            Resource::R4(_) => None,
-            #[cfg(feature = "r5")]
-            Resource::R5(_) => None,
+            Resource::R4(_) | Resource::R5(_) => None,
         }
     }
 
@@ -56,11 +52,8 @@ impl Resource {
     pub fn as_group(&self) -> Option<&dyn GroupView> {
         match self {
             Resource::R4(r4::Resource::Group(group)) => Some(group),
-            #[cfg(feature = "r5")]
             Resource::R5(r5::Resource::Group(group)) => Some(group),
-            Resource::R4(_) => None,
-            #[cfg(feature = "r5")]
-            Resource::R5(_) => None,
+            Resource::R4(_) | Resource::R5(_) => None,
         }
     }
 }
@@ -102,5 +95,4 @@ macro_rules! view_definition_views {
 }
 
 view_definition_views!(R4, r4);
-#[cfg(feature = "r5")]
 view_definition_views!(R5, r5);

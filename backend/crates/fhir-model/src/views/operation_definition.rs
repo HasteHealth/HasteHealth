@@ -3,7 +3,6 @@
 
 use crate::Resource;
 use crate::r4::generated::resources as r4;
-#[cfg(feature = "r5")]
 use crate::r5::generated::resources as r5;
 use crate::shared::generated::{
     terminology::{BoundCode, OperationParameterUse},
@@ -63,11 +62,8 @@ impl Resource {
     pub fn as_operation_definition(&self) -> Option<&dyn OperationDefinitionView> {
         match self {
             Resource::R4(r4::Resource::OperationDefinition(definition)) => Some(definition),
-            #[cfg(feature = "r5")]
             Resource::R5(r5::Resource::OperationDefinition(definition)) => Some(definition),
-            Resource::R4(_) => None,
-            #[cfg(feature = "r5")]
-            Resource::R5(_) => None,
+            Resource::R4(_) | Resource::R5(_) => None,
         }
     }
 
@@ -81,11 +77,8 @@ impl Resource {
     pub fn into_operation_definition(self) -> Result<Box<dyn OperationDefinitionView>, Resource> {
         match self {
             Resource::R4(r4::Resource::OperationDefinition(definition)) => Ok(Box::new(definition)),
-            #[cfg(feature = "r5")]
             Resource::R5(r5::Resource::OperationDefinition(definition)) => Ok(Box::new(definition)),
-            resource @ Resource::R4(_) => Err(resource),
-            #[cfg(feature = "r5")]
-            resource @ Resource::R5(_) => Err(resource),
+            resource @ (Resource::R4(_) | Resource::R5(_)) => Err(resource),
         }
     }
 }
@@ -208,5 +201,4 @@ macro_rules! operation_definition_views {
 }
 
 operation_definition_views!(R4, r4);
-#[cfg(feature = "r5")]
 operation_definition_views!(R5, r5);

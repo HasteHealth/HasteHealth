@@ -94,7 +94,6 @@ pub struct TestReport {
     pub(crate) release: FHIRRelease,
     /// The script run: R4's `TestReport` names it by id, R5's by `url`.
     pub(crate) script_id: Option<String>,
-    #[cfg_attr(not(feature = "r5"), allow(dead_code))]
     pub(crate) script_url: Option<String>,
     pub(crate) setup: Option<Vec<ActionResult>>,
     /// Each test's actions.
@@ -124,10 +123,7 @@ impl TryFrom<Resource> for TestScript {
     fn try_from(resource: Resource) -> Result<Self, Resource> {
         match resource.release() {
             FHIRRelease::R4 => crate::r4::test_script(resource),
-            #[cfg(feature = "r5")]
             FHIRRelease::R5 => crate::r5::test_script(resource),
-            #[cfg(not(feature = "r5"))]
-            FHIRRelease::R5 => Err(resource),
         }
     }
 }
@@ -142,16 +138,12 @@ impl TestReport {
         )
     }
 
-    /// The report as its script's release's `TestReport`. `None` if the
-    /// release has no model.
+    /// The report as its script's release's `TestReport`.
     #[must_use]
-    pub fn into_resource(self) -> Option<Resource> {
+    pub fn into_resource(self) -> Resource {
         match self.release {
-            FHIRRelease::R4 => Some(crate::r4::test_report(self)),
-            #[cfg(feature = "r5")]
-            FHIRRelease::R5 => Some(crate::r5::test_report(self)),
-            #[cfg(not(feature = "r5"))]
-            FHIRRelease::R5 => None,
+            FHIRRelease::R4 => crate::r4::test_report(self),
+            FHIRRelease::R5 => crate::r5::test_report(self),
         }
     }
 }
