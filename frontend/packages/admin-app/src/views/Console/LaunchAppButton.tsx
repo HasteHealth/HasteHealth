@@ -25,11 +25,10 @@ import {
   Resource,
   id,
 } from "@haste-health/fhir-types/r4/types";
-import { R4 } from "@haste-health/fhir-types/versions";
-import { HasteHealthSmartLaunch } from "@haste-health/generated-ops/lib/r4/ops";
 
 import { getClient } from "../../db/client";
 import { RequestState, useRequest } from "../../hooks/useRequest";
+import { getFHIRVersion, operations } from "../../db/fhirVersion";
 
 /** The resource types a launch can be started from. */
 export function canLaunchFrom(resourceType: string): boolean {
@@ -118,6 +117,7 @@ function LaunchDialog({
   close,
 }: Readonly<{ resource: Resource; close: () => void }>) {
   const client = useAtomValue(getClient);
+  const fhirVersion = useAtomValue(getFHIRVersion);
   const subject = launchSubject(resource);
   const [selected, setSelected] = useState<string>();
   const [launching, setLaunching] = useState(false);
@@ -127,7 +127,7 @@ function LaunchDialog({
   const apps = useRequest<ClientApplication[]>(
     () =>
       client
-        .search_type({}, R4, "ClientApplication", [
+        .search_type({}, fhirVersion, "ClientApplication", [
           { name: "_count", value: ["200"] },
           { name: "_sort", value: ["name"] },
         ])
@@ -148,9 +148,9 @@ function LaunchDialog({
     const tab = window.open("", "_blank");
     try {
       const output = await client.invoke_instance(
-        HasteHealthSmartLaunch.Op,
+        operations(fhirVersion).HasteHealthSmartLaunch.Op,
         {},
-        R4,
+        fhirVersion,
         "ClientApplication",
         app.id as id,
         {

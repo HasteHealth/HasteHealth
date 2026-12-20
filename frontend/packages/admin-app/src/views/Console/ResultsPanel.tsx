@@ -10,13 +10,14 @@ import {
 } from "@haste-health/components";
 import {
   AllResourceTypes,
-  R4,
+  FHIR_VERSION,
   Resource,
 } from "@haste-health/fhir-types/versions";
 
 import { getClient } from "../../db/client";
 import { Command, describeRequest } from "../../query/model";
 import { columnsAtom, setColumnsAtom } from "../../query/atoms";
+import { getFHIRVersion } from "../../db/fhirVersion";
 
 const PAGE_SIZE = 20;
 
@@ -91,6 +92,7 @@ export function ResultsPanel({
   sort,
 }: Readonly<ResultsPanelProps>) {
   const client = useAtomValue(getClient);
+  const fhirVersion = useAtomValue(getFHIRVersion);
   const navigate = useNavigate();
 
   const {
@@ -103,7 +105,7 @@ export function ResultsPanel({
     searchParameters,
   } = useSearch({
     client,
-    fhirVersion: R4,
+    fhirVersion: fhirVersion,
     resourceType,
     query: search,
     pageSize: PAGE_SIZE,
@@ -142,7 +144,7 @@ export function ResultsPanel({
 
   return (
     <FHIRResultsTable
-      fhirVersion={R4}
+      fhirVersion={fhirVersion}
       searchParameters={searchParameters}
       visibleColumns={columns}
       onVisibleColumnsChange={onColumnsChange}
@@ -156,7 +158,7 @@ export function ResultsPanel({
       sort={sort}
       onSortChange={onSortChange}
       onRowClick={(row) => {
-        const id = (row as Resource<R4, AllResourceTypes>).id;
+        const id = (row as Resource<FHIR_VERSION, AllResourceTypes>).id;
         if (id) navigate(`/r/${resourceType}/${id}`);
       }}
     />

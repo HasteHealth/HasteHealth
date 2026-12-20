@@ -3,10 +3,10 @@ import { useAtomValue } from "jotai";
 import React, { useCallback, useEffect, useState } from "react";
 
 import { Loading, Table, Toaster } from "@haste-health/components";
-import { R4 } from "@haste-health/fhir-types/versions";
-import { HasteHealthIndexingErrors } from "@haste-health/generated-ops/lib/r4/ops";
+import type { HasteHealthIndexingErrors } from "@haste-health/generated-ops/r4";
 
 import { getClient } from "../../db/client";
+import { getFHIRVersion, operations } from "../../db/fhirVersion";
 
 type ErrorRecord = NonNullable<
   HasteHealthIndexingErrors.Output["errors"]
@@ -75,6 +75,8 @@ function FailedResources({
   loading: boolean;
   errors: ErrorRecord[];
 }>) {
+  const fhirVersion = useAtomValue(getFHIRVersion);
+
   if (loading) {
     return (
       <div className="flex items-center gap-2 py-4 text-sm text-ink-muted">
@@ -95,7 +97,7 @@ function FailedResources({
 
   return (
     <Table
-      fhirVersion={R4}
+      fhirVersion={fhirVersion}
       columns={[
         {
           id: "id",
@@ -163,6 +165,7 @@ function FailedResources({
 
 export default function IndexingErrors() {
   const client = useAtomValue(getClient);
+  const fhirVersion = useAtomValue(getFHIRVersion);
 
   const [errors, setErrors] = useState<
     HasteHealthIndexingErrors.Output["errors"]
@@ -174,7 +177,12 @@ export default function IndexingErrors() {
     setLoading(true);
 
     client
-      .invoke_system(HasteHealthIndexingErrors.Op, {}, R4, {})
+      .invoke_system(
+        operations(fhirVersion).HasteHealthIndexingErrors.Op,
+        {},
+        fhirVersion,
+        {},
+      )
       .then((res) => {
         setErrors(res.errors ?? []);
       })
@@ -194,7 +202,12 @@ export default function IndexingErrors() {
     setResolving(true);
 
     const resolvePromise = client
-      .invoke_system(HasteHealthIndexingErrors.Op, {}, R4, { resolve: true })
+      .invoke_system(
+        operations(fhirVersion).HasteHealthIndexingErrors.Op,
+        {},
+        fhirVersion,
+        { resolve: true },
+      )
       .then((res) => {
         setErrors(res.errors ?? []);
       })
