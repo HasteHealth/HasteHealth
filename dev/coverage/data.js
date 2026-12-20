@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797726996744,
+  "lastUpdate": 1797727847827,
   "repoUrl": "https://github.com/HasteHealth/HasteHealth",
   "entries": {
     "Coverage": [
@@ -4590,6 +4590,36 @@ window.BENCHMARK_DATA = {
             "value": 54.8,
             "unit": "%",
             "extra": "45819 of 83670 lines"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "ralph@haste.health",
+            "name": "RP",
+            "username": "confused-moniker"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "95859670f4fd071f3db219548677f28447ac66c3",
+          "message": "The MCP documentation covers R5 projects (#1749)",
+          "timestamp": "2026-12-19T18:35:15-06:00",
+          "tree_id": "3e515dffbe6a69dcbe620e7131e8b384418b5101",
+          "url": "https://github.com/HasteHealth/HasteHealth/commit/95859670f4fd071f3db219548677f28447ac66c3"
+        },
+        "date": 1797727846506,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "Unit test line coverage",
+            "value": 54.8,
+            "unit": "%",
+            "extra": "45824 of 83670 lines"
           }
         ]
       }
