@@ -193,6 +193,14 @@ impl<Repo: AsyncJobProvider + Send + Sync + 'static> AsyncJobWorker<Repo> {
     }
 }
 
+/// `error`'s outcome as the JSON a failed job records.
+fn outcome_json(error: &OperationOutcomeError) -> serde_json::Value {
+    error
+        .outcome()
+        .to_json_value()
+        .unwrap_or(serde_json::Value::Null)
+}
+
 /// The outcome recorded on a job whose worker stopped renewing and which has
 /// no attempts left.
 fn abandoned_outcome() -> serde_json::Value {
@@ -203,7 +211,7 @@ fn abandoned_outcome() -> serde_json::Value {
             .to_string(),
     );
 
-    serde_json::to_value(error.outcome()).unwrap_or(serde_json::Value::Null)
+    outcome_json(&error)
 }
 
 /// Failing a job after a panic: the panic is logged with the job, the client
@@ -214,7 +222,7 @@ fn panicked_outcome() -> serde_json::Value {
         "The job failed with an internal error.".to_string(),
     );
 
-    serde_json::to_value(error.outcome()).unwrap_or(serde_json::Value::Null)
+    outcome_json(&error)
 }
 
 /// Runs one claimed job: the handler in its own task (so a panic is caught
@@ -259,8 +267,7 @@ async fn run_job<Repo: AsyncJobProvider + Send + Sync + 'static>(
             match tokio::spawn(async move { handler.run(&handler_context).await }).await {
                 Ok(Ok(output)) => output.into_result(),
                 Ok(Err(error)) => Ok(JobResult::Failed {
-                    outcome: serde_json::to_value(error.outcome())
-                        .unwrap_or(serde_json::Value::Null),
+                    outcome: outcome_json(&error),
                 }),
                 Err(join_error) => {
                     tracing::error!(job = %job_id, kind = %kind, "Job panicked: {join_error:?}");
@@ -273,14 +280,10 @@ async fn run_job<Repo: AsyncJobProvider + Send + Sync + 'static>(
         // Only registered kinds are claimed, so this cannot happen; if it
         // does, the job must not sit in-progress until its lease lapses.
         None => Ok(JobResult::Failed {
-            outcome: serde_json::to_value(
-                OperationOutcomeError::fatal(
-                    IssueType::not_supported(),
-                    format!("No handler for job kind '{kind}'."),
-                )
-                .outcome(),
-            )
-            .unwrap_or(serde_json::Value::Null),
+            outcome: outcome_json(&OperationOutcomeError::fatal(
+                IssueType::not_supported(),
+                format!("No handler for job kind '{kind}'."),
+            )),
         }),
     };
 
@@ -298,7 +301,7 @@ async fn run_job<Repo: AsyncJobProvider + Send + Sync + 'static>(
     let result = match outcome {
         Ok(result) => result,
         Err(error) => JobResult::Failed {
-            outcome: serde_json::to_value(error.outcome()).unwrap_or(serde_json::Value::Null),
+            outcome: outcome_json(&error),
         },
     };
     let status = match &result {

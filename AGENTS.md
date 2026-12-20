@@ -221,20 +221,24 @@ in an issue, a comment, a pull request or a file in the repository.
   `r4/`), reached by matching the project's release. Outside the model, `r4` modules and tests, no code
   names `haste_fhir_model::r4`, `haste_fhir_generated_ops::r4`, `Resource::R4`, `as_r4` or `into_r4`:
   `.github/scripts/r4_modules.sh`, run in CI, fails on it.
-- A type that holds a resource (`Resource`, `Bundle`, `Parameters`, an `Outcome`) is read and written
-  as JSON by functions that are not generic: `haste_fhir_model::Json` (`to_json`, `to_json_string`,
-  `write_json`, `to_json_value`, `from_json`, `from_json_value`) and `FHIRRelease::parse`,
-  `parse_any_type`, `parse_any_type_value`, `parse_as` and `parse_value_as`. Outside the model, do not
-  call a `serde_json` function (`to_vec`, `to_value`, `to_string_pretty`, `from_slice`, ...) on such a
-  type, and do not derive `Serialize` or `Deserialize` on a struct that holds one (give the field
-  `#[serde(with = ...)]` functions that call `Json`, as `StoredInvocation` does). A generic function is
-  compiled by every crate that calls it, and a resource can hold any other, so one such call makes its
-  crate compile the readers or the writers of every resource type of every release again: about 4 GB
-  of compiler memory and minutes of a release build for each crate, which ended the 0.133.0 release
-  builds. `implement_json!` writes `Json` for a type in the crate that defines it: a type that holds a
-  resource, and any other value read through `parse_as` or `parse_value_as` (a `BoundCode<FHIRVersion>`,
-  the server's `StoredInvocation`). The one exception is a serializer no other crate uses (the
-  converter's template values).
+- A resource, or a type that holds one (`Resource`, `Bundle`, `Parameters`, an `Outcome`), is read
+  and written as JSON by functions that are not generic: `haste_fhir_model::Json` (`to_json`,
+  `to_json_string`, `write_json`, `to_json_value`, `from_json`, `from_json_value`) and
+  `FHIRRelease::parse`, `parse_any_type`, `parse_any_type_value`, `parse_as` and `parse_value_as`.
+  Outside the model, do not call a `serde_json` function (`to_vec`, `to_value`, `to_string_pretty`,
+  `from_slice`, ...) on such a type or on any other that has `Json`, and do not derive `Serialize`
+  or `Deserialize` on a struct that holds one (give the field `#[serde(with = ...)]` functions that
+  call `Json`, as `StoredInvocation` does). A value whose reading depends on the release (an
+  `Extension`, a `Narrative`, a bound code) is read as the project's release, by `release.parse_as`
+  or, for a type without `Json`, with `release.enter()` held, never by `serde_json` outside one:
+  outside a release only what every release has is accepted. A generic function is compiled by every
+  crate that calls it, and a resource can hold any other, so one such call makes its crate compile
+  the readers or the writers of every resource type of every release again: about 4 GB of compiler
+  memory and minutes of a release build for each crate, which ended the 0.133.0 release builds.
+  `implement_json!` writes `Json` for a type in the crate that defines it: a type that holds a
+  resource, and any other value read through `parse_as` or `parse_value_as` (an `Extension`, a
+  `BoundCode<FHIRVersion>`, the server's `StoredInvocation`). The one exception is a serializer no
+  other crate uses (the converter's template values).
 - Database migrations are sqlx migrations, and all of them live in backend/crates/migrations
   (`haste-migrations`, not published): the repository's under `sql/repository`, the PG search index's
   under `sql/search`, the Postgres document storage's under `sql/document-storage`. The crates that use
