@@ -9,6 +9,7 @@ use crate::{
     sequence::ResourceSequential,
     tenant_key::TenantKeyProvider,
     tenant_secret::TenantSecretProvider,
+    totp_step::TotpStepProvider,
     types::{
         authorization_code::{
             AuthorizationCode, AuthorizationCodeSearchClaims, CreateAuthorizationCode,
@@ -37,6 +38,7 @@ pub mod pg;
 pub mod sequence;
 pub mod tenant_key;
 pub mod tenant_secret;
+pub mod totp_step;
 pub mod types;
 pub mod utilities;
 
@@ -74,6 +76,7 @@ pub trait Repository:
     + CodeRedemptionProvider
     + TenantKeyProvider
     + TenantSecretProvider
+    + TotpStepProvider
     + Login
     + ResourceSequential
 {
