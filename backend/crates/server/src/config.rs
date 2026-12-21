@@ -107,8 +107,9 @@ impl Default for AccessControlConfig {
 pub struct TerminologyConfig {
     /// Most concepts one expansion holds, nested `contains` counted.
     pub max_expansion_concepts: usize,
-    /// Most bytes the concepts of one expansion take as JSON. A concept can
-    /// be large, and one included twice is copied twice.
+    /// Most bytes the concepts of one expansion take as JSON, a character
+    /// JSON escapes counted once. A concept can be large, and one included
+    /// twice is copied twice.
     pub max_expansion_bytes: usize,
     /// Most value sets one expansion resolves through
     /// `compose.include.valueSet`, one resolved twice counted twice. Each can

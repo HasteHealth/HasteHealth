@@ -23,7 +23,9 @@ pub struct ExpansionLimits {
     /// without the concepts nested in it. The concepts don't bound the bytes:
     /// a concept is as large as its code system or value set makes it, each
     /// repeats its system and version, and each include of a code system
-    /// copies its concepts again.
+    /// copies its concepts again. A character JSON writes as an escape counts
+    /// once in a concept that holds only values: its strings are not read to
+    /// be measured.
     pub max_expansion_bytes: usize,
     /// Most value sets an expansion resolves through `compose.include.valueSet`,
     /// one resolved twice counted twice.
@@ -110,7 +112,8 @@ struct ExpansionState {
     /// The code systems resolved so far by canonical, `None` where the
     /// canonical names none.
     code_systems: HashMap<String, Option<Arc<Resource>>>,
-    /// Where a concept is written to be measured, kept from one to the next.
+    /// Where a concept that holds more than values is written to be
+    /// measured, kept from one to the next.
     json: Vec<u8>,
 }
 
@@ -179,15 +182,22 @@ impl ExpansionState {
     /// concepts nested in it are copied. Past the limit the expansion holds
     /// at most this one concept too many.
     fn add_bytes(&mut self, concept: &ExpansionConcept) -> Result<(), OperationOutcomeError> {
-        self.json.clear();
-        concept.write_json(&mut self.json).map_err(|error| {
-            OperationOutcomeError::fatal(
-                IssueType::exception(),
-                format!("Failed to measure a concept of the expansion: {error}"),
-            )
-        })?;
+        // Nearly every concept holds only values, and writing one to measure
+        // it costs half as much again as expanding it.
+        let bytes = if let Some(bytes) = values_json_len(concept) {
+            bytes
+        } else {
+            self.json.clear();
+            concept.write_json(&mut self.json).map_err(|error| {
+                OperationOutcomeError::fatal(
+                    IssueType::exception(),
+                    format!("Failed to measure a concept of the expansion: {error}"),
+                )
+            })?;
+            self.json.len()
+        };
 
-        self.bytes = self.bytes.saturating_add(self.json.len());
+        self.bytes = self.bytes.saturating_add(bytes);
         if self.bytes > self.limits.max_expansion_bytes {
             return Err(too_costly(format!(
                 "ValueSet expands to more than {} bytes",
@@ -221,6 +231,35 @@ impl ExpansionState {
             .insert(canonical.to_string(), code_system.clone());
         Ok(code_system)
     }
+}
+
+/// The bytes `concept` takes as JSON when it holds only values, from their
+/// lengths: a character JSON writes as an escape counts once. `None` when it
+/// holds an id, an extension, a designation or a nested concept.
+fn values_json_len(concept: &ExpansionConcept) -> Option<usize> {
+    if concept.designation.is_some() || concept.contains.is_some() {
+        return None;
+    }
+    // The opening brace, then each value with its key, their quotes, the
+    // colon and the comma or brace after it. An empty value is not written.
+    let mut bytes = 1;
+    macro_rules! value {
+        ($key:ident) => {
+            if let Some(primitive) = concept.$key.as_deref() {
+                if primitive.id.is_some() || primitive.extension.is_some() {
+                    return None;
+                }
+                if let Some(value) = primitive.value.as_deref().filter(|value| !value.is_empty()) {
+                    bytes += stringify!($key).len() + value.len() + 6;
+                }
+            }
+        };
+    }
+    value!(system);
+    value!(version);
+    value!(code);
+    value!(display);
+    Some(bytes.max(2))
 }
 
 fn are_codes_inline(include: &ComposeRuleView<'_>) -> bool {
@@ -286,39 +325,38 @@ fn code_system_concept_to_valueset_expansion(
     state: &mut ExpansionState,
 ) -> Result<Vec<ExpansionConcept>, OperationOutcomeError> {
     // Borrows the concepts and copies only what the expansion keeps, so a
-    // concept's definition and properties are never cloned.
-    codesystem_concept
-        .iter()
-        .map(|c| {
-            let mut concept = ExpansionConcept {
-                system: url.map(|url| {
-                    Box::new(FHIRUri {
-                        value: Some(url.to_string()),
-                        ..Default::default()
-                    })
-                }),
-                version: version.map(|v| {
-                    Box::new(FHIRString {
-                        value: Some(v.to_string()),
-                        ..Default::default()
-                    })
-                }),
-                code: Some(Box::new(c.code().clone())),
-                display: c.display().map(|display| Box::new(display.clone())),
-                designation: c.designations(),
-                ..Default::default()
-            };
-            state.add_bytes(&concept)?;
-
-            concept.contains = c
-                .concepts()
-                .map(|concepts| {
-                    code_system_concept_to_valueset_expansion(url, version, &concepts, state)
+    // concept's definition and properties are never cloned. Collecting
+    // results would grow the list as it goes: its length is known.
+    let mut expansion = Vec::with_capacity(codesystem_concept.len());
+    for c in codesystem_concept {
+        let mut concept = ExpansionConcept {
+            system: url.map(|url| {
+                Box::new(FHIRUri {
+                    value: Some(url.to_string()),
+                    ..Default::default()
                 })
-                .transpose()?;
-            Ok(concept)
-        })
-        .collect()
+            }),
+            version: version.map(|v| {
+                Box::new(FHIRString {
+                    value: Some(v.to_string()),
+                    ..Default::default()
+                })
+            }),
+            code: Some(Box::new(c.code().clone())),
+            display: c.display().map(|display| Box::new(display.clone())),
+            designation: c.designations(),
+            ..Default::default()
+        };
+        state.add_bytes(&concept)?;
+
+        if let Some(concepts) = c.concepts() {
+            concept.contains = Some(code_system_concept_to_valueset_expansion(
+                url, version, &concepts, state,
+            )?);
+        }
+        expansion.push(concept);
+    }
+    Ok(expansion)
 }
 
 async fn get_valueset_expansion_contains<
@@ -1135,6 +1173,28 @@ mod tests {
         assert!(serde_json::to_string(&contains).unwrap().len() > bytes);
 
         assert_eq!(within(bytes).await.unwrap(), 4);
+        assert_too_costly(
+            within(bytes - 1).await,
+            &format!("ValueSet expands to more than {} bytes", bytes - 1),
+        );
+    }
+
+    #[tokio::test]
+    async fn counts_a_character_json_escapes_once() {
+        let url = "http://example.org/vs/inline";
+        let resolver = Canonicals::new(vec![value_set(url, vec![include_codes(&["a\"b"])])]);
+        let within = |max_expansion_bytes: usize| {
+            let limits = ExpansionLimits {
+                max_expansion_bytes,
+                ..ExpansionLimits::default()
+            };
+            expand_within(limits, resolver.clone(), url)
+        };
+
+        // As JSON the quote takes two bytes.
+        let bytes = bytes(&contains(resolver.clone(), url).await) - 1;
+
+        assert_eq!(within(bytes).await.unwrap(), 1);
         assert_too_costly(
             within(bytes - 1).await,
             &format!("ValueSet expands to more than {} bytes", bytes - 1),
