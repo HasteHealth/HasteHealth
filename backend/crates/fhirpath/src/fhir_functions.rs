@@ -73,17 +73,19 @@ pub(crate) async fn evaluate_extension<'a>(
         return Ok(context.new_context_from(vec![]));
     };
 
-    let matches = context
-        .values
-        .iter()
-        .filter_map(|value| value.get_field("extension"))
-        .flat_map(MetaValue::flatten)
-        .filter(|ext| {
-            ext.as_any()
-                .downcast_ref::<Extension>()
-                .is_some_and(|ext| ext.url == url)
-        })
-        .collect();
+    let matches = context.items_of(&context.values, |value, matches| {
+        matches.extend(
+            value
+                .get_field("extension")
+                .into_iter()
+                .flat_map(MetaValue::flatten)
+                .filter(|ext| {
+                    ext.as_any()
+                        .downcast_ref::<Extension>()
+                        .is_some_and(|ext| ext.url == url)
+                }),
+        );
+    })?;
 
     Ok(context.new_context_from(matches))
 }

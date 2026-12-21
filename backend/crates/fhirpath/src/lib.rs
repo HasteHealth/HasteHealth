@@ -207,17 +207,22 @@ fn is_plain(term: &Term) -> bool {
     )
 }
 
-/// What `evaluate_singular` gives for terms that are all `is_plain`, without a future.
+/// What `evaluate_singular` gives for terms that are all `is_plain`, without a future. Each
+/// term's collection is counted as there.
 fn evaluate_plain<'a>(terms: &[Term], context: Context<'a>) -> Result<Context<'a>, FHIRPathError> {
-    (terms.iter().enumerate()).try_fold(context, |context, (position, term)| match term {
-        Term::Literal(literal) => evaluate_literal(literal, &context),
-        Term::Invocation(Invocation::IndexAccessor) => Ok(index_accessor(&context)),
-        Term::Invocation(Invocation::Identifier(Identifier(name))) if position == 0 => {
-            Ok(first_member(name, &context))
-        }
-        Term::Invocation(Invocation::Identifier(Identifier(name))) => Ok(member(name, &context)),
-        // `$this`: `is_plain` lets nothing else through.
-        _ => Ok(context),
+    (terms.iter().enumerate()).try_fold(context, |context, (position, term)| {
+        let context = match term {
+            Term::Literal(literal) => evaluate_literal(literal, &context)?,
+            Term::Invocation(Invocation::IndexAccessor) => index_accessor(&context),
+            Term::Invocation(Invocation::Identifier(Identifier(name))) if position == 0 => {
+                first_member(name, &context)
+            }
+            Term::Invocation(Invocation::Identifier(Identifier(name))) => member(name, &context),
+            // `$this`: `is_plain` lets nothing else through.
+            _ => context,
+        };
+        context.count_collection()?;
+        Ok(context)
     })
 }
 
@@ -312,10 +317,12 @@ async fn evaluate_singular<'a>(
     let first_term = term_iterator.next();
     if let Some(first_term) = first_term {
         current_context = evaluate_first_term(first_term, current_context, config.clone()).await?;
+        current_context.count_collection()?;
     }
 
     for term in term_iterator {
         current_context = evaluate_term(term, current_context, config.clone()).await?;
+        current_context.count_collection()?;
     }
 
     Ok(current_context)
@@ -543,7 +550,7 @@ async fn evaluate_function<'a>(
         "exists" => evaluate_exists(function, context, config).await,
         "children" => evaluate_children(function, &context),
         "repeat" => evaluate_repeat(function, context, config).await,
-        "descendants" => Ok(evaluate_descendants(&context)),
+        "descendants" => evaluate_descendants(&context),
         "type" => evaluate_type(function, &context),
         "first" => evaluate_first(function, &context),
         "single" | "last" | "tail" => evaluate_subsetting(function, &context),
@@ -907,16 +914,13 @@ async fn evaluate_exists<'a>(
     )
 }
 
-fn children_of<'a>(values: &[&'a dyn MetaValue]) -> Vec<&'a dyn MetaValue> {
-    let mut children = Vec::new();
-    for value in values {
-        for field in value.fields() {
-            if let Some(child) = value.get_field(field) {
-                child.flatten_into(&mut children);
-            }
+/// Adds the children of `value` to `children`.
+fn children_of<'a>(value: &'a dyn MetaValue, children: &mut Vec<&'a dyn MetaValue>) {
+    for field in value.fields() {
+        if let Some(child) = value.get_field(field) {
+            child.flatten_into(children);
         }
     }
-    children
 }
 
 fn evaluate_children<'a>(
@@ -925,7 +929,7 @@ fn evaluate_children<'a>(
 ) -> Result<Context<'a>, FHIRPathError> {
     validate_arguments(&function.arguments, &Cardinality::Zero)?;
 
-    Ok(context.new_context_from(children_of(&context.values)))
+    Ok(context.new_context_from(context.items_of(&context.values, children_of)?))
 }
 
 /// Most items the `repeat()` calls of one evaluation may produce. A projection can
@@ -996,16 +1000,17 @@ async fn evaluate_repeat<'a>(
 /// `repeat(children())` without removing equal items, so two equal values at
 /// different places in the resource are both returned. A resource is a finite
 /// tree, so this ends.
-fn evaluate_descendants<'a>(context: &Context<'a>) -> Context<'a> {
+fn evaluate_descendants<'a>(context: &Context<'a>) -> Result<Context<'a>, FHIRPathError> {
     let mut end_result = vec![];
-    let mut children = children_of(&context.values);
+    let mut children = context.items_of(&context.values, children_of)?;
 
     while !children.is_empty() {
         end_result.extend_from_slice(&children);
-        children = children_of(&children);
+        context.check_bytes(size_of_val(end_result.as_slice()))?;
+        children = context.items_of(&children, children_of)?;
     }
 
-    context.new_context_from(end_result)
+    Ok(context.new_context_from(end_result))
 }
 
 fn evaluate_type<'a>(
@@ -3381,24 +3386,25 @@ impl ResolvedValue {
     }
 }
 
-/// Most memory the values one evaluation creates may take, in bytes. An expression can
-/// create far more than it is given: a string function's result can be many times its
-/// input (`'a'.replace('a', 'aaaaaaaaaa')`) and be the input of the next call, and nested
-/// iterations multiply what they evaluate. Evaluation fails past this.
+/// Most memory the values one evaluation creates and the collections its terms give may
+/// take, in bytes. An expression can create far more than it is given: a string function's
+/// result can be many times its input (`'a'.replace('a', 'aaaaaaaaaa')`) and be the input of
+/// the next call, a collection can hold an item many times over (`$this.combine($this)`),
+/// and nested iterations multiply what they evaluate. Evaluation fails past this.
 const VALUE_BYTE_LIMIT: usize = 16 * 1024 * 1024;
 
-/// Refuses an evaluation whose values exceed [`VALUE_BYTE_LIMIT`].
+/// Refuses an evaluation whose values and collections exceed [`VALUE_BYTE_LIMIT`].
 fn values_too_costly() -> FHIRPathError {
     FHIRPathError::TooCostly(format!(
-        "the values an evaluation creates may take at most {VALUE_BYTE_LIMIT} bytes"
+        "the values and collections an evaluation creates may take at most {VALUE_BYTE_LIMIT} bytes"
     ))
 }
 
 /// What the contexts of one evaluation share.
 struct Evaluation {
     allocator: Mutex<allocators::bumpalo::Allocator>,
-    // The memory the values created so far take, in bytes. Outside the lock, as every
-    // expression evaluated reads it.
+    // The memory the values created and the collections given so far take, in bytes.
+    // Outside the lock, as every expression evaluated reads it.
     bytes: AtomicUsize,
 }
 
@@ -3579,6 +3585,35 @@ impl<'a> Context<'a> {
             return Err(values_too_costly());
         }
         Ok(())
+    }
+
+    /// Counts the collection a term gave as the memory of its items, and as that of one item
+    /// when it has none, so that every term evaluated counts. Fails if it takes the
+    /// evaluation past [`VALUE_BYTE_LIMIT`]. A collection is counted for good, as the values
+    /// are: the limit bounds what an evaluation does, not only what it holds at once.
+    fn count_collection(&self) -> Result<(), FHIRPathError> {
+        let bytes = size_of_val(self.values.as_slice()).max(size_of::<&dyn MetaValue>());
+        self.check_bytes(bytes)?;
+        self.evaluation
+            .bytes
+            .fetch_add(bytes, AtomicOrdering::Relaxed);
+        Ok(())
+    }
+
+    /// What `items` adds for each of `values`, in their order. A value can give many items
+    /// and be in `values` many times, so the result is checked against [`VALUE_BYTE_LIMIT`]
+    /// as it grows, not once it is built.
+    fn items_of(
+        &self,
+        values: &[&'a dyn MetaValue],
+        items: impl Fn(&'a dyn MetaValue, &mut Vec<&'a dyn MetaValue>),
+    ) -> Result<Vec<&'a dyn MetaValue>, FHIRPathError> {
+        let mut all = Vec::new();
+        for value in values {
+            items(*value, &mut all);
+            self.check_bytes(size_of_val(all.as_slice()))?;
+        }
+        Ok(all)
     }
 
     /// Allocates a string the evaluation created, unless it takes the evaluation's values
@@ -5484,6 +5519,115 @@ mod tests {
 
         // 10,000,000 integers.
         assert!(too_costly(&selected(6)).await);
+    }
+
+    /// `expression`, then `doublings` calls that each give the collection twice over.
+    fn doubled(expression: &str, doublings: usize) -> String {
+        format!("{expression}{}", ".combine($this)".repeat(doublings))
+    }
+
+    /// How many items `expression` gives for `value`, unless it is refused for what it
+    /// creates.
+    async fn count_of(expression: &str, value: &dyn MetaValue) -> Option<usize> {
+        match FPEngine::new().evaluate(expression, vec![value]).await {
+            Ok(context) => Some(context.values.len()),
+            Err(FHIRPathError::TooCostly(_)) => None,
+            Err(error) => panic!("{expression}: {error}"),
+        }
+    }
+
+    /// A patient whose one name has `given` given names.
+    fn patient_named(given: usize) -> Patient {
+        let name = FHIRString {
+            value: Some("a".to_string()),
+            ..Default::default()
+        };
+        Patient {
+            name: Some(vec![HumanName {
+                given: Some(vec![name; given]),
+                ..Default::default()
+            }]),
+            ..Default::default()
+        }
+    }
+
+    /// A patient with an extension in an extension, `depth` of them.
+    fn patient_extended(depth: usize) -> Patient {
+        let extension = (0..depth).fold(None, |extension, _| {
+            Some(vec![Extension {
+                url: "u".to_string(),
+                extension,
+                ..Default::default()
+            }])
+        });
+        Patient {
+            extension,
+            ..Default::default()
+        }
+    }
+
+    #[tokio::test]
+    async fn collections_within_the_limit_are_built() {
+        // 65,536 items, by a call and by a call for each item.
+        let count = format!("{}.count()", doubled("'a'", 16));
+        assert_eq!(number(&count).await, 65_536.0);
+        let each = ".select($this.combine($this))".repeat(12);
+        assert_eq!(number(&format!("'a'{each}.count()")).await, 4_096.0);
+
+        // 10,000 names, 64 times over.
+        let patient = patient_named(10_000);
+        assert_eq!(count_of("name.given", &patient).await, Some(10_000));
+        assert_eq!(count_of("descendants()", &patient).await, Some(20_001));
+        let names = format!("{}.given", doubled("name", 6));
+        assert_eq!(count_of(&names, &patient).await, Some(640_000));
+
+        // The 60 extensions and their URLs, and what is under each of those.
+        let patient = patient_extended(60);
+        assert_eq!(count_of("descendants()", &patient).await, Some(120));
+        assert_eq!(
+            count_of("descendants().descendants()", &patient).await,
+            Some(3_600)
+        );
+    }
+
+    #[tokio::test]
+    async fn a_collection_that_grows_past_the_limit_is_refused() {
+        // Twice as many items with every call: 2^20, and 2^60.
+        assert!(too_costly(&doubled("'a'", 20)).await);
+        assert!(too_costly(&doubled("'a'", 60)).await);
+        for doublings in [20, 25, 60] {
+            let each = ".select($this.combine($this))".repeat(doublings);
+            assert!(too_costly(&format!("'a'{each}.count() < 0")).await);
+        }
+
+        // 10,000 names for each of 1,024 items, in one step.
+        let patient = patient_named(10_000);
+        for names in ["given", "children()", "descendants()"] {
+            let names = format!("{}.{names}", doubled("name", 10));
+            assert_eq!(count_of(&names, &patient).await, None);
+        }
+        let patient = patient_extended(10_000);
+        let extensions = format!("{}.extension('u')", doubled("descendants()", 10));
+        assert_eq!(count_of(&extensions, &patient).await, None);
+
+        // Every item under each item, five times over: 60 extensions give 10^7 items.
+        let patient = patient_extended(60);
+        let under = vec!["descendants()"; 5].join(".");
+        assert_eq!(count_of(&under, &patient).await, None);
+    }
+
+    #[tokio::test]
+    async fn terms_that_create_nothing_are_counted() {
+        // 100 terms for each of 65,536 items, each term the item it was given or nothing.
+        let items = doubled("'a'", 16);
+        let this = ".$this".repeat(100);
+        assert!(too_costly(&format!("{items}.select($this{this})")).await);
+        let nothing = ".a".repeat(100);
+        assert!(too_costly(&format!("{items}.select({{}}{nothing})")).await);
+
+        // As few terms as an expression has for each item are not refused.
+        let count = format!("{items}.select($this.$this).count()");
+        assert_eq!(number(&count).await, 65_536.0);
     }
 
     /// A value that owns memory outside an evaluation's arena.
