@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797881830253,
+  "lastUpdate": 1797886403329,
   "repoUrl": "https://github.com/HasteHealth/HasteHealth",
   "entries": {
     "Coverage": [
@@ -4980,6 +4980,36 @@ window.BENCHMARK_DATA = {
             "value": 55.4,
             "unit": "%",
             "extra": "46912 of 84627 lines"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "ralph@haste.health",
+            "name": "RP",
+            "username": "confused-moniker"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "a3ca26aad56602586ad4f209a42135d669fd389d",
+          "message": "FHIRPath: the collection limit test's extensions are side by side (#1767)",
+          "timestamp": "2026-12-21T14:36:52-06:00",
+          "tree_id": "e0e852f9dacb57c24daa1ee82e018faaaff71bde",
+          "url": "https://github.com/HasteHealth/HasteHealth/commit/a3ca26aad56602586ad4f209a42135d669fd389d"
+        },
+        "date": 1797886402444,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "Unit test line coverage",
+            "value": 55.5,
+            "unit": "%",
+            "extra": "47045 of 84749 lines"
           }
         ]
       }
