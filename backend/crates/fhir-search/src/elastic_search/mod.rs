@@ -1,6 +1,6 @@
 use crate::{
-    AnyOf, expression_branches, IndexFailure, IndexOutcome, IndexResource, ParameterLevel, ResolvedParameter,
-    SearchEngine, SearchOptions, SearchParameterResolve, SearchReturn,
+    AnyOf, IndexFailure, IndexOutcome, IndexResource, ParameterLevel, ResolvedParameter,
+    SearchEngine, SearchOptions, SearchParameterResolve, SearchReturn, expression_branches,
     indexing_conversion::{self, DynamicParameterEntry, InsertableIndex},
 };
 use bytes::{Bytes, BytesMut};
