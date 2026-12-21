@@ -431,6 +431,17 @@ async fn principal_facts<Source: PolicySource>(
         id: id.to_string(),
     };
 
+    // The principal is looked for as the resource type its reference names,
+    // so a kind of principal added later is read as itself. A reference that
+    // names no resource type has nothing stored, and so no policy.
+    let (kind, principal_id) = principal.split_once('/').unwrap_or_default();
+    let Ok(principal_type) = AnyResourceType::parse(fhir_version.release(), kind) else {
+        return Ok(PrincipalFacts {
+            policies: Box::default(),
+            practitioner: None,
+        });
+    };
+
     let mut assignments = Vec::new();
     let mut policies = Vec::new();
     for (resource_type, id) in source
@@ -450,14 +461,8 @@ async fn principal_facts<Source: PolicySource>(
 
     // The index can lag behind writes, so the stored assignment decides
     // whether it still links the principal, and to which policy. The principal
-    // is read with them: a membership for the practitioner it links, and either
+    // is read with them: a membership for the practitioner it links, and any
     // kind because one that is no longer stored holds no policy.
-    let (kind, principal_id) = principal.split_once('/').unwrap_or_default();
-    let principal_type = if kind == AnyResourceType::Membership.as_ref() {
-        AnyResourceType::Membership
-    } else {
-        AnyResourceType::ClientApplication
-    };
     let mut keys = assignments;
     keys.push((principal_type, ResourceId::new(principal_id.to_string())));
     let mut principal_exists = false;
@@ -575,7 +580,7 @@ mod tests {
     use super::*;
     use haste_fhir_model::r4::generated::resources as r4;
     use haste_fhir_model::{
-        r4::generated::resources::CareTeam,
+        r4::generated::resources::{CareTeam, OperationDefinition},
         shared::generated::resources::{
             AccessPolicyV2, AccessPolicyV2Assignment, AccessPolicyV3Assignment, ClientApplication,
             Membership,
@@ -1113,6 +1118,56 @@ mod tests {
             .delete(AnyResourceType::ClientApplication, "agent");
 
         assert!(resolve(&cache, &agent).await.is_empty());
+    }
+
+    /// The ids of the policies `principal` holds, read without the cache.
+    async fn policy_ids_of(source: &FakeSource, principal: &str) -> Vec<String> {
+        principal_facts(
+            source,
+            &tenant(),
+            &project("project"),
+            &SupportedFHIRVersions::R4,
+            principal,
+        )
+        .await
+        .unwrap()
+        .policies
+        .iter()
+        .map(|policy| policy.id.clone())
+        .collect()
+    }
+
+    /// No kind of principal is assumed: a client application of the same id
+    /// does not stand in for it.
+    #[tokio::test]
+    async fn a_principal_is_looked_for_as_the_type_its_reference_names() {
+        const OPERATION: &str = "OperationDefinition/op";
+        let source = FakeSource::default();
+        source.index(OPERATION, AnyResourceType::AccessPolicyV3Assignment, "a");
+        source.store(v3_assignment("a", "p", OPERATION));
+        source.store(client_application("op"));
+        assert!(policy_ids_of(&source, OPERATION).await.is_empty());
+
+        source.store(Resource::R4(r4::Resource::OperationDefinition(
+            OperationDefinition {
+                id: Some("op".to_string()),
+                meta: Some(Box::new(meta("1"))),
+                ..Default::default()
+            },
+        )));
+
+        assert_eq!(policy_ids_of(&source, OPERATION).await, ["p"]);
+    }
+
+    #[tokio::test]
+    async fn a_principal_that_names_no_resource_type_has_no_policies() {
+        const UNKNOWN: &str = "Nothing/x";
+        let source = FakeSource::default();
+        source.index(UNKNOWN, AnyResourceType::AccessPolicyV3Assignment, "a");
+        source.store(v3_assignment("a", "p", UNKNOWN));
+
+        assert!(policy_ids_of(&source, UNKNOWN).await.is_empty());
+        assert_eq!(source.reads(), 0);
     }
 
     fn care_teams_of(practitioner: &str) -> AttributeQuery {
