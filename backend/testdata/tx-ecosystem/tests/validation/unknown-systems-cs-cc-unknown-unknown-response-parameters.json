@@ -1,0 +1,104 @@
+{
+  "resourceType" : "Parameters",
+  "parameter" : [
+    {
+      "name" : "codeableConcept",
+      "valueCodeableConcept" : {
+        "coding" : [
+          {
+            "system" : "http://hl7.org/fhir/test/CodeSystem/simplex",
+            "code" : "code1",
+            "$optional$" : true
+          },
+          {
+            "system" : "http://hl7.org/fhir/test/CodeSystem/simpley",
+            "code" : "code1",
+            "$optional$" : true
+          }
+        ]
+      }
+    },
+    {
+      "name" : "issues",
+      "resource" : {
+        "resourceType" : "OperationOutcome",
+        "issue" : [
+          {
+            "$optional-properties$" : [
+              "location"
+            ],
+            "extension" : [
+              {
+                "$optional$" : "!tx.fhir.org",
+                "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-message-id",
+                "valueString" : "UNKNOWN_CODESYSTEM"
+              }
+            ],
+            "severity" : "error",
+            "code" : "not-found",
+            "details" : {
+              "coding" : [
+                {
+                  "system" : "http://hl7.org/fhir/tools/CodeSystem/tx-issue-type",
+                  "code" : "not-found"
+                }
+              ],
+              "text" : "$external:1:http://hl7.org/fhir/test/CodeSystem/simplex$"
+            },
+            "location" : [
+              "CodeableConcept.coding[0].system"
+            ],
+            "expression" : [
+              "CodeableConcept.coding[0].system"
+            ]
+          },
+          {
+            "$optional-properties$" : [
+              "location"
+            ],
+            "extension" : [
+              {
+                "$optional$" : "!tx.fhir.org",
+                "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-message-id",
+                "valueString" : "UNKNOWN_CODESYSTEM"
+              }
+            ],
+            "severity" : "error",
+            "code" : "not-found",
+            "details" : {
+              "coding" : [
+                {
+                  "system" : "http://hl7.org/fhir/tools/CodeSystem/tx-issue-type",
+                  "code" : "not-found"
+                }
+              ],
+              "text" : "$external:2:http://hl7.org/fhir/test/CodeSystem/simpley$"
+            },
+            "location" : [
+              "CodeableConcept.coding[1].system"
+            ],
+            "expression" : [
+              "CodeableConcept.coding[1].system"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name" : "message",
+      "valueString" : "$external:3:http://hl7.org/fhir/test/CodeSystem/simplex$"
+    },
+    {
+      "name" : "result",
+      "valueBoolean" : false
+    },
+    {
+      "name" : "x-caused-by-unknown-system",
+      "valueCanonical" : "http://hl7.org/fhir/test/CodeSystem/simplex"
+    },
+    {
+      "name" : "x-caused-by-unknown-system",
+      "valueCanonical" : "http://hl7.org/fhir/test/CodeSystem/simpley"
+    }
+  ]
+}

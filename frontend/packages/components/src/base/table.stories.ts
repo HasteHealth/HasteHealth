@@ -1,5 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-webpack5";
 
+import { R4 } from "@haste-health/fhir-types/versions";
+
 import { Table } from "./table";
 
 const meta = {
@@ -18,6 +20,7 @@ type Story = StoryObj<typeof meta>;
 
 export const ClosedSelect: Story = {
   args: {
+    fhirVersion: R4,
     data: [
       { name: "Bob" },
       { name: "Bob2" },

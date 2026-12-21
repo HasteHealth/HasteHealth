@@ -18,7 +18,7 @@ use std::sync::Arc;
 use haste_fhir_client::FHIRClient;
 use haste_fhir_client::http::{FHIRHttpAuthenticationMethod, FHIRHttpClient, FHIRHttpState};
 use haste_fhir_client::url::ParsedParameters;
-use haste_fhir_model::r4::generated::resources::ResourceType;
+use haste_fhir_model::AnyResourceType;
 
 let token = std::env::var("ACCESS_TOKEN")?;
 let state = FHIRHttpState::new(
@@ -30,9 +30,9 @@ let state = FHIRHttpState::new(
 )?;
 let client: FHIRHttpClient<()> = FHIRHttpClient::new(state);
 
-let patient = client.read((), ResourceType::Patient, "123".to_string()).await?;
+let patient = client.read((), AnyResourceType::Patient, "123".to_string()).await?;
 let bundle = client
-    .search_type((), ResourceType::Patient, ParsedParameters::try_from("name=Smith&_count=10")?)
+    .search_type((), AnyResourceType::Patient, ParsedParameters::try_from("name=Smith&_count=10")?)
     .await?;
 ```
 

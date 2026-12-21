@@ -1,0 +1,21 @@
+{
+  "resourceType" : "Parameters",
+  "parameter" : [
+    {
+      "name" : "sourceSystem",
+      "valueUri" : "http://hl7.org/fhir/test/CodeSystem/source"
+    },
+    {
+      "name" : "sourceCode",
+      "valueCode" : "code-2"
+    },
+    {
+      "name" : "url",
+      "valueUri" : "http://hl7.org/fhir/test/ConceptMap/full"
+    },
+    {
+      "name" : "targetScope",
+      "valueUri" : "http://hl7.org/fhir/test/ValueSet/target-some"
+    }
+  ]
+}

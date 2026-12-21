@@ -5,7 +5,7 @@ use haste_codegen::{
     traversal,
     utilities::{self, conditionals::is_typechoice, extract::Max},
 };
-use haste_fhir_model::r4::generated::{resources, terminology::IssueType};
+use haste_fhir_model::{terminology::IssueType, views::StructureDefinitionView};
 use haste_fhir_operation_error::OperationOutcomeError;
 use serde_json::json;
 
@@ -237,31 +237,25 @@ fn process_complex(
 
 /// The parts of `sd` a schema is built from, as the traversal and naming
 /// helpers shared with code generation read them.
-fn definition(sd: &resources::StructureDefinition) -> StructureDefinition {
-    let elements = sd
-        .snapshot
-        .as_ref()
-        .map_or(&[][..], |snapshot| snapshot.element.as_slice());
-
+fn definition(sd: &dyn StructureDefinitionView) -> StructureDefinition {
     StructureDefinition {
-        id: sd.id.clone(),
-        type_: sd.type_.value.clone(),
-        kind: sd.kind.as_str().map(ToString::to_string),
-        snapshot: sd.snapshot.as_ref().map(|_| Snapshot {
+        id: sd.id().map(ToString::to_string),
+        type_: sd.type_().map(ToString::to_string),
+        kind: sd.kind().as_str().map(ToString::to_string),
+        snapshot: sd.snapshot().map(|elements| Snapshot {
             element: elements
-                .iter()
+                .into_iter()
                 .map(|element| ElementDefinition {
-                    id: element.id.clone(),
-                    path: element.path.value.clone(),
-                    min: element.min.as_ref().and_then(|min| min.value),
-                    max: element.max.as_ref().and_then(|max| max.value.clone()),
+                    id: element.id().map(ToString::to_string),
+                    path: element.path().map(ToString::to_string),
+                    min: element.min(),
+                    max: element.max().map(ToString::to_string),
                     type_: element
-                        .type_
-                        .as_deref()
+                        .types()
                         .unwrap_or_default()
-                        .iter()
+                        .into_iter()
                         .map(|element_type| ElementType {
-                            code: element_type.code.value.clone(),
+                            code: element_type.code.map(ToString::to_string),
                             ..Default::default()
                         })
                         .collect(),
@@ -273,7 +267,8 @@ fn definition(sd: &resources::StructureDefinition) -> StructureDefinition {
     }
 }
 
-/// Generates an isolated JSON Schema from a FHIR [`resources::StructureDefinition`].
+/// Generates an isolated JSON Schema from a FHIR `StructureDefinition` of any
+/// release.
 ///
 /// Traverses the structure definition and converts leaf elements into
 /// primitive schemas and complex elements into nested schemas. Returns an
@@ -282,7 +277,7 @@ fn definition(sd: &resources::StructureDefinition) -> StructureDefinition {
 /// # Arguments
 ///
 /// * `schema_loc` - The location used when generating the schema.
-/// * `sd` - The FHIR [`resources::StructureDefinition`] to convert.
+/// * `sd` - The FHIR `StructureDefinition` to convert.
 ///
 /// # Errors
 ///
@@ -290,7 +285,7 @@ fn definition(sd: &resources::StructureDefinition) -> StructureDefinition {
 /// be traversed or does not produce a schema.
 pub fn isolated_schema(
     schema_loc: &str,
-    sd: &resources::StructureDefinition,
+    sd: &dyn StructureDefinitionView,
 ) -> Result<serde_json::Value, OperationOutcomeError> {
     let sd = &definition(sd);
 
@@ -359,8 +354,8 @@ pub fn bundle_of_resource(resource_schema: &serde_json::Value) -> serde_json::Va
 mod test {
     use std::sync::LazyLock;
 
-    use haste_fhir_model::r4::generated::{
-        resources::{Bundle, Patient, StructureDefinition},
+    use haste_fhir_model::{
+        r4::generated::resources::{Bundle, Patient, StructureDefinition},
         terminology::StructureDefinitionKind,
         types::{FHIRString, HumanName},
     };
@@ -410,31 +405,26 @@ mod test {
                 serde_json::from_str(sd_str).expect("Failed to parse StructureDefinitions");
 
             bundle
-            .entry
-            .unwrap_or_default()
-            .into_iter()
-            .filter_map(|entry| entry.resource)
-            .filter_map(|resource| {
-                if let haste_fhir_model::r4::generated::resources::Resource::StructureDefinition(
-                    sd,
-                ) = *resource
-                {
-                    Some(sd)
-                } else {
-                    None
-                }
-            })
-            .filter(|sd|
-                sd.kind  == StructureDefinitionKind::complex_type()
-            )
-            .map(|sd| {
-                let type_name = sd.type_.value.clone().unwrap();
-                (
-                    format!("{TEST_SCHEMA_BASE_URL}/{type_name}"),
-                    isolated_schema(TEST_SCHEMA_BASE_URL, &sd).unwrap(),
-                )
-            })
-            .collect::<HashMap<String, _>>()
+                .entry
+                .unwrap_or_default()
+                .into_iter()
+                .filter_map(|entry| entry.resource)
+                .filter_map(|resource| {
+                    if let haste_fhir_model::r4::generated::resources::Resource::StructureDefinition(sd) = *resource {
+                        Some(sd)
+                    } else {
+                        None
+                    }
+                })
+                .filter(|sd| sd.kind == StructureDefinitionKind::complex_type())
+                .map(|sd| {
+                    let type_name = sd.type_.value.clone().unwrap();
+                    (
+                        format!("{TEST_SCHEMA_BASE_URL}/{type_name}"),
+                        isolated_schema(TEST_SCHEMA_BASE_URL, &sd).unwrap(),
+                    )
+                })
+                .collect::<HashMap<String, _>>()
         });
 
     /// Resolves the external `$ref`s complex types are generated with by

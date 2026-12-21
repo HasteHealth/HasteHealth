@@ -1,6 +1,6 @@
-use haste_fhir_model::r4::generated::resources::{
-    Bundle, CapabilityStatement, Parameters, Resource, ResourceType,
-};
+use haste_fhir_model::Bundle;
+use haste_fhir_model::Parameters;
+use haste_fhir_model::{AnyResourceType, Resource};
 use haste_fhir_operation_error::OperationOutcomeError;
 use json_patch::Patch;
 
@@ -29,10 +29,11 @@ pub trait FHIRClient<CTX, Error>: Send + Sync {
         request: FHIRRequest,
     ) -> impl Future<Output = Result<FHIRResponse, Error>> + Send;
 
+    /// The project's `CapabilityStatement`, of its release.
     fn capabilities(
         &self,
         ctx: CTX,
-    ) -> impl Future<Output = Result<CapabilityStatement, OperationOutcomeError>> + Send;
+    ) -> impl Future<Output = Result<Resource, OperationOutcomeError>> + Send;
 
     fn search_system(
         &self,
@@ -42,21 +43,21 @@ pub trait FHIRClient<CTX, Error>: Send + Sync {
     fn search_type(
         &self,
         ctx: CTX,
-        resource_type: ResourceType,
+        resource_type: AnyResourceType,
         parameters: ParsedParameters,
     ) -> impl Future<Output = Result<Bundle, Error>> + Send;
 
     fn create(
         &self,
         ctx: CTX,
-        resource_type: ResourceType,
+        resource_type: AnyResourceType,
         resource: Resource,
     ) -> impl Future<Output = Result<Resource, Error>> + Send;
 
     fn update(
         &self,
         ctx: CTX,
-        resource_type: ResourceType,
+        resource_type: AnyResourceType,
         id: String,
         resource: Resource,
     ) -> impl Future<Output = Result<Resource, Error>> + Send;
@@ -64,7 +65,7 @@ pub trait FHIRClient<CTX, Error>: Send + Sync {
     fn conditional_update(
         &self,
         ctx: CTX,
-        resource_type: ResourceType,
+        resource_type: AnyResourceType,
         parameters: ParsedParameters,
         resource: Resource,
     ) -> impl Future<Output = Result<Resource, Error>> + Send;
@@ -72,7 +73,7 @@ pub trait FHIRClient<CTX, Error>: Send + Sync {
     fn patch(
         &self,
         ctx: CTX,
-        resource_type: ResourceType,
+        resource_type: AnyResourceType,
         id: String,
         patches: Patch,
     ) -> impl Future<Output = Result<Resource, Error>> + Send;
@@ -80,14 +81,14 @@ pub trait FHIRClient<CTX, Error>: Send + Sync {
     fn read(
         &self,
         ctx: CTX,
-        resource_type: ResourceType,
+        resource_type: AnyResourceType,
         id: String,
     ) -> impl Future<Output = Result<Option<Resource>, Error>> + Send;
 
     fn vread(
         &self,
         ctx: CTX,
-        resource_type: ResourceType,
+        resource_type: AnyResourceType,
         id: String,
         version_id: String,
     ) -> impl Future<Output = Result<Option<Resource>, Error>> + Send;
@@ -95,14 +96,14 @@ pub trait FHIRClient<CTX, Error>: Send + Sync {
     fn delete_instance(
         &self,
         ctx: CTX,
-        resource_type: ResourceType,
+        resource_type: AnyResourceType,
         id: String,
     ) -> impl Future<Output = Result<(), Error>> + Send;
 
     fn delete_type(
         &self,
         ctx: CTX,
-        resource_type: ResourceType,
+        resource_type: AnyResourceType,
         parameters: ParsedParameters,
     ) -> impl Future<Output = Result<(), Error>> + Send;
 
@@ -121,14 +122,14 @@ pub trait FHIRClient<CTX, Error>: Send + Sync {
     fn history_type(
         &self,
         ctx: CTX,
-        resource_type: ResourceType,
+        resource_type: AnyResourceType,
         parameters: ParsedParameters,
     ) -> impl Future<Output = Result<Bundle, Error>> + Send;
 
     fn history_instance(
         &self,
         ctx: CTX,
-        resource_type: ResourceType,
+        resource_type: AnyResourceType,
         id: String,
         parameters: ParsedParameters,
     ) -> impl Future<Output = Result<Bundle, Error>> + Send;
@@ -136,7 +137,7 @@ pub trait FHIRClient<CTX, Error>: Send + Sync {
     fn invoke_instance(
         &self,
         ctx: CTX,
-        resource_type: ResourceType,
+        resource_type: AnyResourceType,
         id: String,
         operation: String,
         parameters: Parameters,
@@ -145,7 +146,7 @@ pub trait FHIRClient<CTX, Error>: Send + Sync {
     fn invoke_type(
         &self,
         ctx: CTX,
-        resource_type: ResourceType,
+        resource_type: AnyResourceType,
         operation: String,
         parameters: Parameters,
     ) -> impl Future<Output = Result<Resource, Error>> + Send;

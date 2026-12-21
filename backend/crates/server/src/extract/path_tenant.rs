@@ -8,7 +8,7 @@ use axum::{
     http::request::Parts,
     response::{IntoResponse, Response},
 };
-use haste_fhir_model::r4::generated::resources::{Resource, ResourceType};
+use haste_fhir_model::{AnyResourceType, shared::generated::resources::Project as ProjectResource};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_search::SearchEngine;
 use haste_fhir_terminology::FHIRTerminology;
@@ -18,7 +18,7 @@ use serde::Deserialize;
 use std::sync::Arc;
 
 #[derive(Clone)]
-pub struct Project(pub haste_fhir_model::r4::generated::resources::Project);
+pub struct Project(pub ProjectResource);
 
 impl<Repo, Search, Terminology> FromRequestParts<Arc<ServerState<Repo, Search, Terminology>>>
     for Project
@@ -46,19 +46,19 @@ where
             .read_latest(
                 &tenant,
                 &ProjectId::System,
-                &ResourceType::Project,
+                &AnyResourceType::Project,
                 &ResourceId::new(project.as_ref().to_string()),
             )
             .await
             .map_err(|err| err.into_response())?;
 
-        if let Some(resource) = project_resource
-            && let Resource::Project(project) = resource
+        if let Some(project) =
+            project_resource.and_then(|resource| ProjectResource::try_from(resource).ok())
         {
             Ok(Self(project))
         } else {
             Err(OperationOutcomeError::fatal(
-                haste_fhir_model::r4::generated::terminology::IssueType::not_found(),
+                haste_fhir_model::terminology::IssueType::not_found(),
                 format!(
                     "Project resource '{}' not found for tenant '{}'",
                     project.as_ref(),

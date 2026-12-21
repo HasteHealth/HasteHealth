@@ -1,0 +1,314 @@
+{
+    "id": "cross-release-r5-plandefinition",
+    "url": "https://haste.health/fhir/TestScript/cross-release-r5-plandefinition",
+    "title": "R5 refuses R4's PlanDefinition elements",
+    "name": "R5 refuses R4's PlanDefinition elements",
+    "status": "active",
+    "description": "Every element only R4's PlanDefinition has is refused by a R5 project: each is added by a JSON Patch to a PlanDefinition the project accepted, and the patch is refused.",
+    "resourceType": "TestScript",
+    "contained": [
+        {
+            "status": "draft",
+            "id": "plandefinition-accepted-1",
+            "resourceType": "PlanDefinition",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "cross-release-r5-plandefinition-test"
+                    }
+                ]
+            }
+        },
+        {
+            "id": "patch-1",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2FjdGlvbiIsICJ2YWx1ZSI6IFt7InJlbGF0ZWRBY3Rpb24iOiBbeyJ0YXJnZXRJZCI6ICJleGFtcGxlIiwgInJlbGF0aW9uc2hpcCI6ICJiZWZvcmUiLCAiYWN0aW9uSWQiOiAiZXhhbXBsZSJ9XX1dfV0="
+        },
+        {
+            "id": "patch-2",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2FjdGlvbiIsICJ2YWx1ZSI6IFt7InRpbWluZ0RhdGVUaW1lIjogIjIwMjAtMDEtMDFUMDA6MDA6MDBaIn1dfV0="
+        },
+        {
+            "id": "patch-3",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2FjdGlvbiIsICJ2YWx1ZSI6IFt7InRpbWluZ1BlcmlvZCI6IHsic3RhcnQiOiAiMjAyMC0wMS0wMSJ9fV19XQ=="
+        }
+    ],
+    "fixture": [
+        {
+            "id": "fixture-plandefinition-accepted-1",
+            "resource": {
+                "reference": "#plandefinition-accepted-1"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-1",
+            "resource": {
+                "reference": "#patch-1"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-2",
+            "resource": {
+                "reference": "#patch-2"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-3",
+            "resource": {
+                "reference": "#patch-3"
+            },
+            "autocreate": false,
+            "autodelete": false
+        }
+    ],
+    "test": [
+        {
+            "id": "01-create-plandefinition",
+            "name": "An R5 PlanDefinition is accepted",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "create"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "create"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "PlanDefinition",
+                        "sourceId": "fixture-plandefinition-accepted-1",
+                        "responseId": "plandefinition-accepted-1-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "resource": "PlanDefinition",
+                        "direction": "response",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "plandefinition-accepted-1-created"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "02-refuse-1",
+            "name": "PlanDefinition.action.relatedAction.actionId (R4 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "PlanDefinition",
+                        "targetId": "plandefinition-accepted-1-response",
+                        "sourceId": "fixture-patch-1",
+                        "responseId": "patch-1-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "patch-1-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]actionId[^A-Za-z0-9].*')",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "patch-1-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "03-refuse-2",
+            "name": "PlanDefinition.action.timingDateTime (R4 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "PlanDefinition",
+                        "targetId": "plandefinition-accepted-1-response",
+                        "sourceId": "fixture-patch-2",
+                        "responseId": "patch-2-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "patch-2-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]timingDateTime[^A-Za-z0-9].*')",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "patch-2-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "04-refuse-3",
+            "name": "PlanDefinition.action.timingPeriod (R4 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "PlanDefinition",
+                        "targetId": "plandefinition-accepted-1-response",
+                        "sourceId": "fixture-patch-3",
+                        "responseId": "patch-3-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "patch-3-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]timingPeriod[^A-Za-z0-9].*')",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "patch-3-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "05-unchanged-plandefinition",
+            "name": "The PlanDefinition is as it was created",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "read"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "read"
+                                    }
+                                ]
+                            }
+                        ],
+                        "targetId": "plandefinition-accepted-1-response",
+                        "responseId": "plandefinition-accepted-1-response-read"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "PlanDefinition.meta.versionId",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "plandefinition-accepted-1-response-unchanged",
+                        "operator": "equals",
+                        "compareToSourceId": "plandefinition-accepted-1-response",
+                        "compareToSourceExpression": "PlanDefinition.meta.versionId"
+                    }
+                }
+            ]
+        }
+    ],
+    "teardown": {
+        "action": [
+            {
+                "operation": {
+                    "type": {
+                        "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                        "code": "deleteCondMultiple"
+                    },
+                    "resource": "PlanDefinition",
+                    "params": "_tag=cross-release-r5-plandefinition-test",
+                    "description": "Delete PlanDefinition resources created in test.",
+                    "encodeRequestUrl": false
+                }
+            }
+        ]
+    }
+}

@@ -3,7 +3,7 @@
 //! JSON; segment terminators are interchangeable; and the parser rejects
 //! anything else without panicking.
 
-use haste_fhir_model::r4::generated::resources::HL7V2;
+use haste_fhir_model::shared::generated::resources::HL7V2;
 use proptest::prelude::*;
 use proptest::string::string_regex;
 use proptest::test_runner::TestCaseError;

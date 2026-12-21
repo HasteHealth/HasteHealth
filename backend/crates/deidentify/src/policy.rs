@@ -1,8 +1,8 @@
 //! The rules of a `DeidentificationPolicy`: how they are identified, ordered,
 //! merged over a parent policy, and what each action may be given.
 
-use haste_fhir_model::r4::generated::{
-    resources::{
+use haste_fhir_model::{
+    shared::generated::resources::{
         DeidentificationPolicy, DeidentificationPolicyRule, DeidentificationPolicyRuleParam,
     },
     terminology::Deidentificationpolicyaction as ActionCode,
@@ -347,7 +347,7 @@ pub(crate) fn action(rule: &DeidentificationPolicyRule, at: &str) -> Result<Acti
 #[cfg(test)]
 mod tests {
     use super::*;
-    use haste_fhir_model::r4::generated::terminology::BoundCode;
+    use haste_fhir_model::terminology::BoundCode;
 
     fn policy(rules: &str) -> DeidentificationPolicy {
         serde_json::from_str(&format!(

@@ -1,0 +1,43 @@
+{
+  "resourceType" : "Parameters",
+  "parameter" : [
+    {
+      "name" : "valueSet",
+      "resource" : {
+        "resourceType" : "ValueSet",
+        "id" : "stored-expansion-sct",
+        "url" : "http://hl7.org/fhir/test/ValueSet/stored-expansion-sct",
+        "version" : "1.0.0",
+        "name" : "StoredExpansionSctTest",
+        "title" : "Value set with a stored expansion of SNOMED CT codes",
+        "status" : "active",
+        "experimental" : false,
+        "date" : "2026-12-05",
+        "publisher" : "FHIR Project",
+        "expansion" : {
+          "identifier" : "urn:uuid:7d1b2c3e-4f50-4a61-9b72-8c93d0a4e5f6",
+          "timestamp" : "2026-12-01T00:00:00Z",
+          "total" : 1,
+          "parameter" : [
+            {
+              "name" : "used-codesystem",
+              "valueUri" : "http://snomed.info/sct|http://snomed.info/sct/32506021000036107/version/20261130"
+            }
+          ],
+          "contains" : [
+            {
+              "system" : "http://snomed.info/sct",
+              "version" : "http://snomed.info/sct/32506021000036107/version/20261130",
+              "code" : "22298006",
+              "display" : "Myocardial infarction"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name" : "system-version",
+      "valueCanonical" : "http://snomed.info/sct|http://snomed.info/sct/900000000000207008"
+    }
+  ]
+}

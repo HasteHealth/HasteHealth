@@ -1,0 +1,19 @@
+{
+  "resourceType" : "Parameters",
+  "parameter" : [{
+    "name" : "url",
+    "valueUri" : "http://hl7.org/fhir/test/ValueSet/designation-display"
+  },
+  {
+    "name" : "code",
+    "valueCode" : "beta"
+  },
+  {
+    "name" : "system",
+    "valueUri" : "http://hl7.org/fhir/test/CodeSystem/designation-display"
+  },
+  {
+    "name" : "display",
+    "valueString" : "Beta alt"
+  }]
+}

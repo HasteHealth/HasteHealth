@@ -29,8 +29,9 @@ use haste_fhir_client::{
     FHIRClient,
     request::{FHIRReadRequest, FHIRRequest, FHIRResponse},
 };
-use haste_fhir_model::r4::generated::{
-    resources::{ClientApplication, Resource, ResourceType},
+use haste_fhir_model::AnyResourceType;
+use haste_fhir_model::{
+    shared::generated::resources::{ClientApplication, Membership as MembershipResource},
     terminology::{BoundCode, ClientapplicationGrantType},
     types::FHIRUrl,
 };
@@ -990,7 +991,7 @@ async fn membership_link<
                 state.rate_limit.clone(),
             )),
             FHIRRequest::Read(FHIRReadRequest {
-                resource_type: ResourceType::Membership,
+                resource_type: AnyResourceType::Membership,
                 id: membership_id.to_string(),
             }),
         )
@@ -1004,16 +1005,14 @@ async fn membership_link<
         })?;
 
     let membership_link_reference = match response {
-        FHIRResponse::Read(read_response) => {
-            read_response.resource.and_then(|resource| match resource {
-                Resource::Membership(membership) => membership
-                    .link
-                    .as_ref()
-                    .and_then(|reference| reference.reference.as_ref())
-                    .and_then(|reference| reference.value.clone()),
-                _ => None,
-            })
-        }
+        FHIRResponse::Read(read_response) => read_response.resource.and_then(|resource| {
+            resource
+                .as_version_agnostic::<MembershipResource>()?
+                .link
+                .as_ref()
+                .and_then(|reference| reference.reference.as_ref())
+                .and_then(|reference| reference.value.clone())
+        }),
         _ => None,
     };
 
@@ -1446,12 +1445,10 @@ mod tests {
     #[test]
     fn a_grant_needs_its_approved_scopes_to_be_the_clients_still() {
         let client = |scope: &str| ClientApplication {
-            scope: Some(Box::new(
-                haste_fhir_model::r4::generated::types::FHIRString {
-                    value: Some(scope.to_string()),
-                    ..Default::default()
-                },
-            )),
+            scope: Some(Box::new(haste_fhir_model::types::FHIRString {
+                value: Some(scope.to_string()),
+                ..Default::default()
+            })),
             ..Default::default()
         };
         let approved = Scopes::try_from("openid offline_access user/*.*").unwrap();

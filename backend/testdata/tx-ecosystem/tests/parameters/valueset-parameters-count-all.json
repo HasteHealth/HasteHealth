@@ -1,0 +1,17 @@
+{
+  "resourceType" : "ValueSet",
+  "id" : "parameters-count-all",
+  "url" : "http://hl7.org/fhir/test/ValueSet/parameters-count-all",
+  "version" : "1.0.0",
+  "name" : "ParametersCountAll",
+  "title" : "All of the count code system",
+  "status" : "active",
+  "experimental" : false,
+  "date" : "2026-12-03",
+  "publisher" : "FHIR Project",
+  "compose" : {
+    "include" : [{
+      "system" : "http://hl7.org/fhir/test/CodeSystem/parameters-count"
+    }]
+  }
+}

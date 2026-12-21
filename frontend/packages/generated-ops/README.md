@@ -1,6 +1,6 @@
 # @haste-health/generated-ops
 
-Typed operation objects for every FHIR R4 OperationDefinition that Haste Health ships: the HL7 core operations (`$expand`, `$validate-code`, `$lookup`, `$everything`, `$validate`, `$lastn`, `$match`, `$snapshot`, ...) and the Haste Health operations (`$invite-user`, `$evaluate-policy`, `$hl7v2-parse`, `$run` on a ViewDefinition, `$tenant-branding`, ...). Each is an `Operation` from [`@haste-health/operation-execution`](https://www.npmjs.com/package/@haste-health/operation-execution), so its `Input` and `Output` types are known at compile time and its parameters are validated before and after the call.
+Typed operation objects for every FHIR R4 and R5 OperationDefinition that Haste Health ships: the HL7 core operations (`$expand`, `$validate-code`, `$lookup`, `$everything`, `$validate`, `$lastn`, `$match`, `$snapshot`, ...) and the Haste Health operations (`$invite-user`, `$evaluate-policy`, `$hl7v2-parse`, `$run` on a ViewDefinition, `$tenant-branding`, ...). Each is an `Operation` from [`@haste-health/operation-execution`](https://www.npmjs.com/package/@haste-health/operation-execution), so its `Input` and `Output` types are known at compile time and its parameters are validated before and after the call.
 
 [`@haste-health/client`](https://www.npmjs.com/package/@haste-health/client) accepts these objects in `invoke_system`, `invoke_type` and `invoke_instance`. The Haste Health admin app, CLI and [`@haste-health/components`](https://www.npmjs.com/package/@haste-health/components) call the server through them.
 
@@ -58,11 +58,13 @@ Every export is a namespace named after the OperationDefinition `id` in PascalCa
 | `Op`     | The `Operation<Input, Output>` instance, with the full `operationDefinition`     |
 | `IOp`    | `IOperation<Input, Output>`, for functions that take the operation as a value    |
 
+R5's operations are under `@haste-health/generated-ops/r5`, typed with R5's types: R5's own (`SubscriptionStatus`, `PatientMerge`, ...) and the same Haste Health operations. Use an operation from the module of the project's FHIR version: `Op.fhirVersion` names it.
+
 For an operation the server supports but this package does not define, the client's `invoke_*` methods also accept the operation code as a string, without typing or validation.
 
 ## Regenerating
 
-`src/r4/ops.ts` is generated. From `frontend/`, `pnpm --filter @haste-health/generated-ops run generate` runs the `generate operations` command of the Haste Health CLI over the OperationDefinitions in the FHIR artifact packages (`@haste-health/hl7.fhir.r4.core` and `@haste-health/haste-health.fhir.r4.core`) and rewrites the file. Add or change an OperationDefinition in the artifacts and regenerate rather than editing it by hand. Only R4 is generated at present.
+`src/r4/ops.ts` and `src/r5/ops.ts` are generated. From `frontend/`, `pnpm --filter @haste-health/generated-ops run generate` runs the `generate operations` command of the Haste Health CLI over each FHIR version's OperationDefinitions in the FHIR artifact packages (`@haste-health/hl7.fhir.r4.core`, `@haste-health/hl7.fhir.r5.core` and, for both, `@haste-health/haste-health.fhir.r4.core`) and rewrites the files. Add or change an OperationDefinition in the artifacts and regenerate rather than editing them by hand.
 
 ## Links
 

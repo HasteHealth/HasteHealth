@@ -1,15 +1,13 @@
 /// Reference of conversions found here <https://www.hl7.org/fhir/R4/search.html#table>
-use haste_fhir_model::r4::{
+use haste_fhir_model::{AnyResourceType, FHIRRelease, ResourceTypeError};
+use haste_fhir_model::{
     datetime::{Date, DateTime, Instant},
-    generated::{
-        resources::{ResourceType, ResourceTypeError},
-        terminology::SearchParamType,
-        types::{
-            Address, Age, CodeableConcept, Coding, ContactPoint, Duration, FHIRBoolean,
-            FHIRCanonical, FHIRDate, FHIRDateTime, FHIRDecimal, FHIRId, FHIRInstant, FHIRInteger,
-            FHIRMarkdown, FHIRPositiveInt, FHIRString, FHIRUnsignedInt, FHIRUri, FHIRUrl, FHIRUuid,
-            HumanName, Identifier, Money, Period, Quantity, Range, Reference, Timing,
-        },
+    terminology::SearchParamType,
+    types::{
+        Address, Age, CodeableConcept, Coding, ContactPoint, Duration, FHIRBoolean, FHIRCanonical,
+        FHIRDate, FHIRDateTime, FHIRDecimal, FHIRId, FHIRInstant, FHIRInteger, FHIRMarkdown,
+        FHIRPositiveInt, FHIRString, FHIRUnsignedInt, FHIRUri, FHIRUrl, FHIRUuid, HumanName,
+        Identifier, Money, Period, Quantity, Range, Reference, Timing,
     },
 };
 use haste_fhir_operation_error::{OperationOutcomeError, derive::OperationOutcomeError};
@@ -986,14 +984,20 @@ fn index_date(value: &dyn MetaValue) -> Result<Vec<DateRange>, InsertableIndexEr
     }
 }
 
-/// The references one evaluated value carries, for callers resolving
-/// `_include` and `_revinclude` outside the indexing path.
+/// The references one evaluated value of a resource of `release` carries,
+/// for callers resolving `_include` and `_revinclude` outside the indexing
+/// path.
 #[must_use]
-pub fn index_reference_values(value: &dyn MetaValue) -> Vec<ReferenceIndex> {
-    index_reference(value).unwrap_or_default()
+pub fn index_reference_values(release: FHIRRelease, value: &dyn MetaValue) -> Vec<ReferenceIndex> {
+    index_reference(release, value).unwrap_or_default()
 }
 
-fn index_reference(value: &dyn MetaValue) -> Result<Vec<ReferenceIndex>, InsertableIndexError> {
+/// A reference names its target by a resource type of `release`, the release
+/// of the resource it is in.
+fn index_reference(
+    release: FHIRRelease,
+    value: &dyn MetaValue,
+) -> Result<Vec<ReferenceIndex>, InsertableIndexError> {
     match value.fhir_type() {
         "Reference" => {
             let fp_reference = value.as_any().downcast_ref::<Reference>().ok_or_else(|| {
@@ -1007,7 +1011,7 @@ fn index_reference(value: &dyn MetaValue) -> Result<Vec<ReferenceIndex>, Inserta
             {
                 let parts: Vec<&str> = reference.split('/').collect();
                 if parts.len() == 2 {
-                    let resource_type = ResourceType::try_from(parts[0])?;
+                    let resource_type = AnyResourceType::parse(release, parts[0])?;
                     let id = parts[1].to_string();
                     return Ok(vec![ReferenceIndex {
                         resource_type: Some(resource_type.as_ref().to_string()),
@@ -1031,7 +1035,7 @@ fn index_reference(value: &dyn MetaValue) -> Result<Vec<ReferenceIndex>, Inserta
                 // it also matches a `Type/id` search (the resource author).
                 let (resource_type, id) = parse_haste_canonical(canonical)
                     .and_then(|(resource_type, id)| {
-                        let resource_type = ResourceType::try_from(resource_type).ok()?;
+                        let resource_type = AnyResourceType::parse(release, resource_type).ok()?;
                         Some((resource_type.as_ref().to_string(), id.to_string()))
                     })
                     .unzip();
@@ -1059,7 +1063,7 @@ fn index_reference(value: &dyn MetaValue) -> Result<Vec<ReferenceIndex>, Inserta
         // An embedded resource, as Bundle `composition` and `message` select
         // (`Bundle.entry[0].resource`), is indexed as its own type and id.
         fhir_type => {
-            let resource_type = ResourceType::try_from(fhir_type)
+            let resource_type = AnyResourceType::parse(release, fhir_type)
                 .map_err(|_| InsertableIndexError::FailedDowncast(fhir_type.to_string()))?;
             let id = value
                 .get_field("id")
@@ -1076,7 +1080,8 @@ fn index_reference(value: &dyn MetaValue) -> Result<Vec<ReferenceIndex>, Inserta
     }
 }
 
-/// Converts resolved search parameter values into an indexable representation.
+/// Converts resolved search parameter values, of a resource of `release`, into
+/// an indexable representation.
 ///
 /// Values that cannot be converted to the corresponding index type are
 /// skipped.
@@ -1086,6 +1091,7 @@ fn index_reference(value: &dyn MetaValue) -> Result<Vec<ReferenceIndex>, Inserta
 /// Returns [`OperationOutcomeError`](struct@OperationOutcomeError) if the search parameter has an
 /// unsupported or invalid type.
 pub fn to_insertable_index(
+    release: FHIRRelease,
     parameter: &ResolvedParameter,
     result: &[&dyn MetaValue],
 ) -> Result<InsertableIndex, OperationOutcomeError> {
@@ -1134,7 +1140,7 @@ pub fn to_insertable_index(
         param_type if param_type == &SearchParamType::reference() => {
             let references = result
                 .iter()
-                .filter_map(|v: &&dyn MetaValue| index_reference(*v).ok())
+                .filter_map(|v: &&dyn MetaValue| index_reference(release, *v).ok())
                 .flatten()
                 .collect();
             Ok(InsertableIndex::Reference(references))
@@ -1167,9 +1173,7 @@ pub fn to_insertable_index(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use haste_fhir_model::r4::generated::types::{
-        FHIRDate, FHIRDateTime, Period, Reference, Timing,
-    };
+    use haste_fhir_model::types::{FHIRDate, FHIRDateTime, Period, Reference, Timing};
 
     #[test]
     fn test_year_month_to_daterange() {
@@ -1472,7 +1476,7 @@ mod tests {
             })),
         };
 
-        let result = index_reference(&reference).unwrap();
+        let result = index_reference(FHIRRelease::R4, &reference).unwrap();
         assert_eq!(result.len(), 1);
         assert_eq!(result[0].resource_type, Some("Patient".to_string()));
         assert_eq!(result[0].id, Some("123".to_string()));
@@ -1494,9 +1498,27 @@ mod tests {
             })),
         };
 
-        let result = index_reference(&reference);
+        let result = index_reference(FHIRRelease::R4, &reference);
 
         assert!(result.is_err());
+    }
+
+    /// R5 added `DeviceAssociation`: a reference to one is a reference in an
+    /// R5 resource, and names no resource type in an R4 one.
+    #[test]
+    fn a_reference_names_a_type_of_its_resources_release() {
+        let reference = Reference {
+            reference: Some(Box::new(FHIRString {
+                value: Some("DeviceAssociation/123".to_string()),
+                ..Default::default()
+            })),
+            ..Default::default()
+        };
+
+        assert!(index_reference(FHIRRelease::R4, &reference).is_err());
+        let indexed = index_reference(FHIRRelease::R5, &reference).unwrap();
+        assert_eq!(indexed[0].resource_type(), Some("DeviceAssociation"));
+        assert_eq!(indexed[0].id(), Some("123"));
     }
 
     #[test]
@@ -1506,7 +1528,7 @@ mod tests {
             extension: None,
             value: Some("http://example.com/CanonicalResource".to_string()),
         };
-        let result = index_reference(&canonical).unwrap();
+        let result = index_reference(FHIRRelease::R4, &canonical).unwrap();
         assert_eq!(result.len(), 1);
         assert!(result[0].id.is_none());
         assert!(result[0].resource_type.is_none());
@@ -1523,7 +1545,7 @@ mod tests {
             extension: None,
             value: Some("http://example.com/URIResource".to_string()),
         };
-        let result = index_reference(&uri).unwrap();
+        let result = index_reference(FHIRRelease::R4, &uri).unwrap();
         assert_eq!(result.len(), 1);
         assert!(result[0].id.is_none());
         assert!(result[0].resource_type.is_none());

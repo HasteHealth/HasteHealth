@@ -1,10 +1,10 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { Loc, get, toJSONPointer } from "@haste-health/fhir-pointer";
 import {
-  ElementDefinition,
   OperationOutcomeIssue,
 } from "@haste-health/fhir-types/r4/types";
 import { issueError } from "@haste-health/operation-outcomes";
+import { ElementDefinition } from "../../types.js";
 
 /**
  * Returns whether the value should be respresented as an array given max cardinality

@@ -1,0 +1,33 @@
+{
+  "resourceType" : "ValueSet",
+  "id" : "designation-display-custom",
+  "url" : "http://hl7.org/fhir/test/ValueSet/designation-display-custom",
+  "version" : "1.0.0",
+  "name" : "TestValueSetDesignationDisplayCustom",
+  "title" : "Test Value Set: value set displays for enumerated codes",
+  "status" : "active",
+  "experimental" : false,
+  "date" : "2026-12-08",
+  "publisher" : "FHIR Project",
+  "compose" : {
+    "include" : [{
+      "system" : "http://hl7.org/fhir/test/CodeSystem/simple",
+      "concept" : [{
+        "code" : "code1",
+        "display" : "Custom Display 1"
+      },
+      {
+        "code" : "code2a",
+        "display" : "Custom Display 2a"
+      },
+      {
+        "code" : "code2b",
+        "display" : "Display 2b"
+      },
+      {
+        "code" : "code3",
+        "display" : "Custom Display 3"
+      }]
+    }]
+  }
+}

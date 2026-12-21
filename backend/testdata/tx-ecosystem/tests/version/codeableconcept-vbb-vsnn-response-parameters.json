@@ -1,0 +1,84 @@
+{
+  "resourceType" : "Parameters",
+  "parameter" : [{
+      "name" : "code",
+      "valueCode" : "code1"
+    },
+    {
+      "name" : "codeableConcept",
+      "valueCodeableConcept" : {
+        "coding" : [{
+            "system" : "http://hl7.org/fhir/test/CodeSystem/version",
+            "version" : "2.4.0",
+            "code" : "code1"
+          }]
+      }
+    },
+    {
+      "name" : "display",
+      "valueString" : "Display 1 (1.2)"
+    },
+    {
+      "name" : "issues",
+      "resource" : {
+        "resourceType" : "OperationOutcome",
+        "issue" : [{
+            "extension" : [{
+                "$optional$" : "!tx.fhir.org",
+                "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-message-id",
+                "valueString" : "UNKNOWN_CODESYSTEM_VERSION"
+              }],
+            "severity" : "error",
+            "code" : "not-found",
+            "details" : {
+              "coding" : [{
+                  "system" : "http://hl7.org/fhir/tools/CodeSystem/tx-issue-type",
+                  "code" : "not-found"
+                }],
+              "text" : "$external:1:http://hl7.org/fhir/test/CodeSystem/version|2.4.0|1.0.0|1.2.0$"
+            },
+            "location" : ["CodeableConcept.coding[0].system"],
+            "expression" : ["CodeableConcept.coding[0].system"]
+          },
+          {
+            "extension" : [{
+                "$optional$" : "!tx.fhir.org",
+                "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-message-id",
+                "valueString" : "VALUESET_VALUE_MISMATCH_DEFAULT"
+              }],
+            "severity" : "warning",
+            "code" : "invalid",
+            "details" : {
+              "coding" : [{
+                  "system" : "http://hl7.org/fhir/tools/CodeSystem/tx-issue-type",
+                  "code" : "vs-invalid"
+                }],
+              "text" : "$external:2:http://hl7.org/fhir/test/CodeSystem/version|1.2.0|2.4.0$"
+            },
+            "location" : ["CodeableConcept.coding[0].version"],
+            "expression" : ["CodeableConcept.coding[0].version"]
+          }]
+      }
+    },
+    {
+      "name" : "message",
+      "valueString" : "$external:1:http://hl7.org/fhir/test/CodeSystem/version|2.4.0|1.0.0|1.2.0$"
+    },
+    {
+      "name" : "result",
+      "valueBoolean" : false
+    },
+    {
+      "name" : "system",
+      "valueUri" : "http://hl7.org/fhir/test/CodeSystem/version"
+    },
+    {
+      "name" : "version",
+      "valueString" : "1.2.0",
+      "$optional$" : "warning:version"
+    },
+    {
+      "name" : "x-caused-by-unknown-system",
+      "valueCanonical" : "http://hl7.org/fhir/test/CodeSystem/version|2.4.0"
+    }]
+}

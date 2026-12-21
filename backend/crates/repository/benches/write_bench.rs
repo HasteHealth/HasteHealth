@@ -10,7 +10,7 @@
 //! ```
 
 use criterion::{Criterion, criterion_group, criterion_main};
-use haste_fhir_model::r4::generated::resources::{Resource, ResourceType};
+use haste_fhir_model::{AnyResourceType, FHIRRelease, Resource};
 use haste_jwt::{
     AuthorId, AuthorKind, ProjectId, TenantId, UserRole,
     claims::{SubscriptionTier, UserTokenClaims},
@@ -47,8 +47,9 @@ fn claims(tenant: &TenantId) -> UserTokenClaims {
 }
 
 fn observation() -> Resource {
-    ResourceType::Observation
-        .deserialize(
+    FHIRRelease::R4
+        .parse(
+            AnyResourceType::Observation,
             br#"{"resourceType":"Observation","status":"final",
             "category":[{"coding":[{"system":"http://terminology.hl7.org/CodeSystem/observation-category","code":"vital-signs"}]}],
             "code":{"coding":[{"system":"http://loinc.org","code":"8867-4","display":"Heart rate"}]},

@@ -1,14 +1,15 @@
+use crate::utilities::pretty_json;
 use clap::Subcommand;
 use figment::{
     Figment,
     providers::{Env, Format, Toml},
 };
-use haste_fhir_model::r4::generated::terminology::IssueType;
+use haste_fhir_model::terminology::IssueType;
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_search::{config::SearchConfig, pg_search::create_pg_search_pool};
 use haste_migrations::search::pending_migration;
 use haste_server::config::ServerConfig;
-use haste_testscript_runner::generate::generate_testscripts;
+use haste_testscript_runner::r4::generate::generate_testscripts;
 use std::path::Path;
 
 /// Generators that need the server: the search index migration and TestScripts.
@@ -82,19 +83,17 @@ pub(crate) async fn run(command: &CodeGen) -> Result<(), OperationOutcomeError> 
                 .map_err(|e| OperationOutcomeError::error(IssueType::exception(), e))?;
 
             for testscript in &testscripts {
-                let id = testscript.id.clone().unwrap();
+                let id = testscript.id().clone().unwrap();
                 let id = id.replace("/", "_").replace(" ", "").replace(".", "_") + ".json";
                 let testscript_path = output_path.join(id);
 
                 println!("Writing TestScript to: {}", testscript_path.display());
 
-                tokio::fs::write(
-                    testscript_path,
-                    serde_json::to_string_pretty(testscript)
-                        .expect("Failed to serialize TestScript to JSON"),
-                )
-                .await
-                .map_err(|e| OperationOutcomeError::error(IssueType::exception(), e.to_string()))?;
+                tokio::fs::write(testscript_path, pretty_json(testscript))
+                    .await
+                    .map_err(|e| {
+                        OperationOutcomeError::error(IssueType::exception(), e.to_string())
+                    })?;
             }
 
             println!(

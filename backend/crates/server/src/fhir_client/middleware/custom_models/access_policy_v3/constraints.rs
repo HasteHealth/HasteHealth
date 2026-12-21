@@ -23,12 +23,14 @@
 
 use super::invalid;
 use haste_fhir_client::url::{Parameter, ParsedParameter};
-use haste_fhir_model::r4::generated::resources::{
-    AccessPolicyV3, AccessPolicyV3Rule, AccessPolicyV3RuleData, ResourceType,
+use haste_fhir_model::AnyResourceType;
+use haste_fhir_model::shared::generated::resources::{
+    AccessPolicyV3, AccessPolicyV3Rule, AccessPolicyV3RuleData,
 };
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_search::{AllOf, AnyOf, SearchEngine};
 use haste_jwt::{ProjectId, TenantId};
+use haste_repository::types::SupportedFHIRVersions;
 use haste_x_fhir_query::SearchTemplate;
 use std::collections::HashMap;
 
@@ -41,6 +43,8 @@ const STAND_IN: &str = "2000";
 /// project whose search parameters it may name.
 pub(super) struct Planner<'a, Search> {
     pub(super) search: &'a Search,
+    /// The FHIR version of the project the policy is in.
+    pub(super) fhir_version: &'a SupportedFHIRVersions,
     pub(super) tenant: &'a TenantId,
     pub(super) project: &'a ProjectId,
 }
@@ -91,12 +95,13 @@ async fn check_entry<Search: SearchEngine>(
     data: &AccessPolicyV3RuleData,
 ) -> Result<(), OperationOutcomeError> {
     let code = data.resourceType.value.as_deref().unwrap_or_default();
-    let resource_type = ResourceType::try_from(code).map_err(|_| {
-        invalid(
-            &format!("{path}.resourceType"),
-            &format!("'{code}' is not a resource type"),
-        )
-    })?;
+    let resource_type =
+        AnyResourceType::parse(planner.fhir_version.release(), code).map_err(|_| {
+            invalid(
+                &format!("{path}.resourceType"),
+                &format!("'{code}' is not a resource type"),
+            )
+        })?;
 
     let search = data.search.value.as_deref().unwrap_or_default();
     let refuse = |message: &str| invalid(&format!("{path}.search"), message);
@@ -104,6 +109,7 @@ async fn check_entry<Search: SearchEngine>(
     planner
         .search
         .check_filter(
+            planner.fhir_version,
             planner.tenant,
             planner.project,
             &resource_type,
@@ -162,12 +168,12 @@ fn diagnostics(error: &OperationOutcomeError) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use haste_fhir_model::r4::generated::{
+    use haste_fhir_model::{
         terminology::{Accesspolicyv3rulekind, Accesspolicyv3ruletype},
         types::{FHIRCode, FHIRString},
     };
     use haste_fhir_search::{
-        memory::{R4_SEARCH_PARAMETERS_INDEX, SearchParametersIndex, search::MemorySearch},
+        memory::{SystemParameters, search::MemorySearch},
         pg_search::PgSearchEngine,
     };
     use haste_fhirpath::FPEngine;
@@ -176,15 +182,11 @@ mod tests {
 
     /// The `PostgreSQL` backend over the system's own search parameters. Its pool never
     /// connects: checking a filter plans it and runs nothing.
-    fn postgres() -> PgSearchEngine<SearchParametersIndex> {
+    fn postgres() -> PgSearchEngine<SystemParameters> {
         let pool = PgPoolOptions::new()
             .connect_lazy("postgres://unused@localhost/unused")
             .expect("a lazy pool");
-        PgSearchEngine::new(
-            R4_SEARCH_PARAMETERS_INDEX.clone(),
-            Arc::new(FPEngine::new()),
-            pool,
-        )
+        PgSearchEngine::new(Arc::new(SystemParameters), Arc::new(FPEngine::new()), pool)
     }
 
     /// `policy` checked on `search`.
@@ -193,6 +195,7 @@ mod tests {
         policy: &AccessPolicyV3,
     ) -> Result<(), OperationOutcomeError> {
         let planner = Planner {
+            fhir_version: &SupportedFHIRVersions::R4,
             search,
             tenant: &TenantId::System,
             project: &ProjectId::System,

@@ -1,5 +1,5 @@
-use haste_fhir_model::r4::generated::{resources::ResourceType, terminology::IssueType};
-use haste_fhir_model::shared::generated::Release;
+use haste_fhir_model::shared::generated::FHIRRelease;
+use haste_fhir_model::{AnyResourceType, terminology::IssueType};
 use haste_fhir_operation_error::OperationOutcomeError;
 use serde::{Deserialize, Serialize};
 
@@ -129,7 +129,7 @@ impl TryFrom<&str> for SmartResourceScopeUser {
 
 #[derive(Debug, PartialEq, Eq, Clone)]
 pub enum SmartResourceScopeLevel {
-    ResourceType(ResourceType),
+    ResourceType(AnyResourceType),
     AllResources,
 }
 
@@ -140,7 +140,9 @@ impl TryFrom<&str> for SmartResourceScopeLevel {
         match value {
             "*" => Ok(SmartResourceScopeLevel::AllResources),
             resource_type => {
-                let resource_type = ResourceType::try_from(value).map_err(|_e| {
+                // A scope is read before its project is known. A token is refused a
+                // type its project's release lacks (`resource_type_not_in`).
+                let resource_type = AnyResourceType::parse_any_release(value).map_err(|_e| {
                     OperationOutcomeError::error(
                         IssueType::not_supported(),
                         format!(
@@ -625,10 +627,10 @@ pub struct Scopes(pub Vec<Scope>);
 
 impl Scopes {
     /// The first resource type a scope names that `release` does not define.
-    /// `ResourceType` has the types of every release, and a scope for a type
+    /// `AnyResourceType` has the types of every release, and a scope for a type
     /// a project's release lacks reaches nothing in the project.
     #[must_use]
-    pub fn resource_type_not_in(&self, release: Release) -> Option<ResourceType> {
+    pub fn resource_type_not_in(&self, release: FHIRRelease) -> Option<AnyResourceType> {
         self.0.iter().find_map(|scope| match scope {
             Scope::SMART(SmartScope::Resource(SMARTResourceScope {
                 level: SmartResourceScopeLevel::ResourceType(resource_type),
@@ -728,7 +730,7 @@ impl Serialize for Scopes {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use haste_fhir_model::r4::generated::resources::ResourceType;
+    use haste_fhir_model::AnyResourceType;
 
     /// A scope parses for a resource type of any release, and is asked which
     /// release it is for where a project is known.
@@ -738,19 +740,19 @@ mod tests {
 
         let r5_only = scopes("openid user/Patient.read user/DeviceAssociation.read");
         assert_eq!(
-            r5_only.resource_type_not_in(Release::R4),
-            Some(ResourceType::DeviceAssociation)
+            r5_only.resource_type_not_in(FHIRRelease::R4),
+            Some(AnyResourceType::DeviceAssociation)
         );
-        assert_eq!(r5_only.resource_type_not_in(Release::R5), None);
+        assert_eq!(r5_only.resource_type_not_in(FHIRRelease::R5), None);
 
         // R5 dropped `CatalogEntry`.
         assert_eq!(
-            scopes("system/CatalogEntry.rs").resource_type_not_in(Release::R5),
-            Some(ResourceType::CatalogEntry)
+            scopes("system/CatalogEntry.rs").resource_type_not_in(FHIRRelease::R5),
+            Some(AnyResourceType::CatalogEntry)
         );
 
         for every_release in ["openid fhirUser", "user/*.cruds", "patient/Observation.rs"] {
-            for release in Release::ALL {
+            for release in FHIRRelease::ALL {
                 assert_eq!(scopes(every_release).resource_type_not_in(*release), None);
             }
         }
@@ -843,7 +845,7 @@ mod tests {
                 })),
                 Scope::SMART(SmartScope::Resource(SMARTResourceScope {
                     user: SmartResourceScopeUser::System,
-                    level: SmartResourceScopeLevel::ResourceType(ResourceType::Patient),
+                    level: SmartResourceScopeLevel::ResourceType(AnyResourceType::Patient),
                     permissions: SmartResourceScopePermissions::new(vec![
                         SmartResourceScopePermission::Create,
                         SmartResourceScopePermission::Update,
@@ -866,7 +868,7 @@ mod tests {
             Scopes(vec![Scope::SMART(SmartScope::Resource(
                 SMARTResourceScope {
                     user: SmartResourceScopeUser::Patient,
-                    level: SmartResourceScopeLevel::ResourceType(ResourceType::Observation),
+                    level: SmartResourceScopeLevel::ResourceType(AnyResourceType::Observation),
                     permissions: SmartResourceScopePermissions::new(vec![
                         SmartResourceScopePermission::Read,
                         SmartResourceScopePermission::Search,

@@ -8,7 +8,7 @@ use std::borrow::Cow;
 
 pub fn message_html(
     tenant: Option<&TenantId>,
-    project: Option<&haste_fhir_model::r4::generated::resources::Project>,
+    project: Option<&haste_fhir_model::shared::generated::resources::Project>,
     message: &Markup,
     branding: Option<&TenantName>,
 ) -> Markup {

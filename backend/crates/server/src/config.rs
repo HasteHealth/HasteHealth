@@ -1,6 +1,9 @@
 use crate::document_storage::DocumentStorageConfig;
 use derivative::Derivative;
+use haste_fhir_model::terminology::IssueType;
+use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_search::config::SearchConfig;
+use haste_jwt::SupportedFHIRVersions;
 use haste_repository::config::RepoConfig;
 use haste_worker::async_jobs::AsyncJobWorkerConfig;
 use serde::{Deserialize, Serialize};
@@ -11,9 +14,6 @@ use std::{path::PathBuf, time::Duration};
 pub struct ServerConfig {
     /// Port on which the server listens.
     pub port: u16,
-    /// Whether artifact mutations are allowed. If `false`, any attempt to
-    /// create, update, or delete artifacts will be rejected.
-    pub allow_artifact_mutations: bool,
     /// Used for JWT signing/verification.
     pub certification_dir: PathBuf,
     /// Main root where the FHIR server is hosted.
@@ -382,6 +382,56 @@ pub struct FHIRConfig {
     /// Kept below `search.max_connections` (default 20) so one transaction
     /// cannot monopolize the shared search pool. 0 is treated as 1.
     pub conditional_reference_concurrency: usize,
+    /// The FHIR versions projects are created and served as: every version,
+    /// `["r4", "r5"]`, by default; `["r4"]` serves R4 alone. A project of a
+    /// version not listed is refused. The list must hold `r4`, the version of
+    /// every `system` project, or the server does not start.
+    pub versions: Vec<SupportedFHIRVersions>,
+}
+
+impl FHIRConfig {
+    /// The versions served, oldest first: the routes of each are registered.
+    pub fn served(&self) -> impl Iterator<Item = &'static SupportedFHIRVersions> + '_ {
+        SupportedFHIRVersions::ALL
+            .iter()
+            .filter(|version| self.versions.contains(version))
+    }
+
+    /// `Ok` when projects of `version` are created and served.
+    ///
+    /// # Errors
+    ///
+    /// `not-supported` when `versions` does not list it.
+    pub fn check_served(
+        &self,
+        version: &SupportedFHIRVersions,
+    ) -> Result<(), OperationOutcomeError> {
+        if self.versions.contains(version) {
+            Ok(())
+        } else {
+            Err(OperationOutcomeError::error(
+                IssueType::not_supported(),
+                format!("FHIR {version} is not served by this server."),
+            ))
+        }
+    }
+
+    /// Checks that `versions` holds the `system` project's.
+    ///
+    /// # Errors
+    ///
+    /// Names the version that is missing.
+    pub fn check_versions(&self) -> Result<(), OperationOutcomeError> {
+        let system = SupportedFHIRVersions::SYSTEM_PROJECT;
+        if self.versions.contains(&system) {
+            Ok(())
+        } else {
+            Err(OperationOutcomeError::error(
+                IssueType::invalid(),
+                format!("fhir.versions must list {system}, the version of every system project."),
+            ))
+        }
+    }
 }
 
 #[derive(Derivative, Clone, Deserialize, Serialize)]
@@ -421,6 +471,7 @@ impl Default for FHIRConfig {
             delete_limit: 100,
             max_conditional_references: 100,
             conditional_reference_concurrency: 12,
+            versions: SupportedFHIRVersions::ALL.to_vec(),
         }
     }
 }
@@ -429,7 +480,6 @@ impl Default for ServerConfig {
     fn default() -> Self {
         Self {
             port: 3000,
-            allow_artifact_mutations: false,
             certification_dir: PathBuf::from("certifications"),
             api_uri: "http://localhost:3000".into(),
             admin_app_redirect_uri: "http://*.localhost:3001".into(),
@@ -510,5 +560,60 @@ impl Default for SecretProviderConfig {
         Self::Environment {
             prefix: Some("HASTE_SECRET_".to_string()),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use SupportedFHIRVersions::{R4, R5};
+
+    fn fhir(versions: &[SupportedFHIRVersions]) -> FHIRConfig {
+        FHIRConfig {
+            versions: versions.to_vec(),
+            ..FHIRConfig::default()
+        }
+    }
+
+    #[test]
+    fn every_version_is_served_by_default() {
+        let config = FHIRConfig::default();
+
+        assert!(config.check_versions().is_ok());
+        assert_eq!(config.served().collect::<Vec<_>>(), [&R4, &R5]);
+        assert!(config.check_served(&R4).is_ok());
+        assert!(config.check_served(&R5).is_ok());
+    }
+
+    #[test]
+    fn a_version_left_out_is_not_served() {
+        let config = fhir(&[R4]);
+
+        assert!(config.check_versions().is_ok());
+        assert_eq!(config.served().collect::<Vec<_>>(), [&R4]);
+        assert!(config.check_served(&R5).is_err());
+    }
+
+    #[test]
+    fn versions_are_served_oldest_first_whatever_the_order_listed() {
+        let config = fhir(&[R5, R4]);
+
+        assert!(config.check_versions().is_ok());
+        assert_eq!(config.served().collect::<Vec<_>>(), [&R4, &R5]);
+    }
+
+    #[test]
+    fn the_system_projects_version_must_be_served() {
+        assert!(fhir(&[]).check_versions().is_err());
+        assert!(fhir(&[R5]).check_versions().is_err());
+    }
+
+    #[test]
+    fn versions_are_read_by_name() {
+        let config: FHIRConfig =
+            serde_json::from_value(serde_json::json!({ "versions": ["r4", "r5"] })).unwrap();
+
+        assert_eq!(config.versions, [R4, R5]);
+        assert_eq!(config.delete_limit, FHIRConfig::default().delete_limit);
     }
 }

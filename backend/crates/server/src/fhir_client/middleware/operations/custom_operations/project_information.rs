@@ -1,9 +1,11 @@
-use crate::fhir_client::middleware::{Backend, operations::ServerOperationContext};
+use crate::fhir_client::{
+    middleware::{Backend, operations::ServerOperationContext},
+    version_agnostic_to_resource,
+};
 use haste_fhir_client::request::InvocationRequest;
-use haste_fhir_generated_ops::generated::ProjectInformation;
-use haste_fhir_model::r4::generated::{
-    resources::{Resource, ResourceType},
-    terminology::IssueType,
+use haste_fhir_generated_ops::shared::ProjectInformation;
+use haste_fhir_model::{
+    AnyResourceType, shared::generated::resources::Project, terminology::IssueType,
 };
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_ops::OperationExecutor;
@@ -30,15 +32,22 @@ pub fn project_information_op<B: Backend>() -> OperationExecutor<
                         .read_latest(
                             &tenant,
                             &ProjectId::System,
-                            &ResourceType::Project,
+                            &AnyResourceType::Project,
                             &ResourceId::new(project.to_string()),
                         )
                         .await?;
 
-                    if let Some(resource) = output
-                        && let Resource::Project(project) = resource
+                    // Read from the tenant's system project, and answered as the
+                    // release of the project it describes.
+                    if let Some(project) =
+                        output.and_then(|resource| Project::try_from(resource).ok())
                     {
-                        Ok(ProjectInformation::Output { project })
+                        Ok(ProjectInformation::Output {
+                            project: version_agnostic_to_resource(
+                                context.ctx.fhir_version.release(),
+                                project,
+                            )?,
+                        })
                     } else {
                         Err(OperationOutcomeError::fatal(
                             IssueType::not_found(),

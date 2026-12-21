@@ -3,22 +3,22 @@ pub mod structs;
 pub mod traits;
 pub mod validate;
 
-use haste_fhir_model::r4::generated::resources::OperationDefinition;
-use haste_fhir_model::r4::generated::types::{Extension, ExtensionValueTypeChoice};
+use haste_fhir_model::types::{Extension, ExtensionValueTypeChoice};
+use haste_fhir_model::views::OperationDefinitionView;
 
 pub const CUSTOM_CODE_EXTENSION_URL: &str = "https://haste.health/Extension/custom-code";
 pub const CUSTOM_CODE_TYPE_EXTENSION_URL: &str = "https://haste.health/Extension/custom-code-type";
 
 /// Whether `operation` runs code its author wrote rather than the server's own.
 #[must_use]
-pub fn has_custom_code(operation: &OperationDefinition) -> bool {
+pub fn has_custom_code(operation: &dyn OperationDefinitionView) -> bool {
     extract_code_from_operation_definition(operation).is_some()
 }
 
 pub(crate) fn extract_code_from_operation_definition(
-    operation: &OperationDefinition,
+    operation: &dyn OperationDefinitionView,
 ) -> Option<(&str, &str)> {
-    let code_extension = operation.extension.as_ref()?.iter().find(|extension| {
+    let code_extension = operation.extension().iter().find(|extension| {
         extension.url == CUSTOM_CODE_EXTENSION_URL && extension_value_as_string(extension).is_some()
     })?;
 

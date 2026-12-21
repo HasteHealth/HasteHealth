@@ -1,5 +1,6 @@
 use haste_fhir_client::FHIRClient;
-use haste_fhir_model::r4::generated::resources::{AccessPolicyV3, Resource, ResourceType};
+use haste_fhir_model::shared::generated::resources::AccessPolicyV3;
+use haste_fhir_model::{AnyResourceType, Resource};
 use haste_fhir_operation_error::OperationOutcomeError;
 use std::sync::Arc;
 use v3::Decision;
@@ -65,7 +66,10 @@ pub async fn evaluate_search<
     context: context::PolicyContext<CTX, Client>,
     principal: &v3::Principal,
     policies: &'p AssignedPolicies,
-) -> (v3::Evaluation<'p>, Option<Vec<(ResourceType, v3::Visible)>>) {
+) -> (
+    v3::Evaluation<'p>,
+    Option<Vec<(AnyResourceType, v3::Visible)>>,
+) {
     let mut granting = Vec::new();
     let evaluation = decide(&context, principal, policies, None, Some(&mut granting)).await;
     if evaluation.0 != Decision::Permit {
@@ -78,7 +82,10 @@ pub async fn evaluate_search<
         principal,
         request_attributes: &request_attributes,
     };
-    let types = v3::constrained_types(policies.v3.iter().map(AsRef::as_ref));
+    let types = v3::constrained_types(
+        context.environment.release,
+        policies.v3.iter().map(AsRef::as_ref),
+    );
     let mut visible = Vec::with_capacity(types.len());
     for resource_type in types {
         let rows = v3::visible(
@@ -148,6 +155,7 @@ async fn request_attributes<
     v3::request_attributes(
         context.client.as_ref(),
         context.client_context.clone(),
+        context.environment.release,
         &context.environment.request,
         principal,
         policies.iter().map(AsRef::as_ref),

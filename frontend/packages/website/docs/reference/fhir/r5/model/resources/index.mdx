@@ -1,0 +1,25 @@
+---
+title: FHIR R5 resources
+sidebar_label: All resources
+description: Every FHIR R5 resource Haste Health stores and searches, grouped by HL7 category, with elements, search parameters and tested support.
+hide_table_of_contents: true
+---
+
+import { ModelIndex } from '@site/src/components/FhirModel';
+import index from '@site/src/fhir-model/r5/index.json';
+
+# FHIR R5 resources
+
+Every resource type an R5 project serves: the HL7 FHIR R5 core resources, plus
+the resources Haste Health adds for its own configuration (access policies,
+client applications, memberships). Users, projects and identity providers are
+listed too, but they are written in the tenant's `system` project, which is
+always R4: an R5 project reads its users and projects from there. See
+[FHIR versions](/docs/core_concepts/fhir_versions).
+
+Each page lists the resource's elements, search parameters and operations. A
+check mark means the resource passes its conformance TestScript on both search
+backends, a warning sign that some of its checks are known to fail, see
+[tested FHIR R5 support](/docs/reference/conformance/test-coverage-r5).
+
+<ModelIndex kind="resources" entries={index} />

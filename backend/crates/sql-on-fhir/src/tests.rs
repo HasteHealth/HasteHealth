@@ -2,10 +2,12 @@
 //! takes no more than `max_steps` steps, whether or not they give rows.
 
 use super::*;
+use haste_fhir_model::r4::generated::resources as r4;
+use haste_fhir_model::r4::generated::resources::ViewDefinition;
 use serde_json::{Value, json};
 
 /// A Patient with two names, no contact and `identifiers` identifiers, valued `v0`, `v1`, ...
-fn patient(id: &str, identifiers: usize) -> Resource {
+fn patient(id: &str, identifiers: usize) -> r4::Resource {
     let identifier = (0..identifiers)
         .map(|i| json!({"value": format!("v{i}")}))
         .collect::<Vec<_>>();
@@ -30,6 +32,24 @@ fn view(selects: &Value) -> ViewDefinition {
         "select": selects,
     }))
     .unwrap()
+}
+
+/// R5 has no `CatalogEntry`, which R4 defines: a view over it runs in an R4 project only.
+#[test]
+fn a_view_runs_over_a_resource_type_of_the_release() {
+    let view: ViewDefinition = serde_json::from_value(json!({
+        "resourceType": "ViewDefinition",
+        "resource": "CatalogEntry",
+        "status": "active",
+        "select": [no_rows()],
+    }))
+    .unwrap();
+
+    assert_eq!(
+        view_resource_type(FHIRRelease::R4, &view).unwrap(),
+        AnyResourceType::CatalogEntry
+    );
+    assert!(view_resource_type(FHIRRelease::R5, &view).is_err());
 }
 
 /// A select with a row per identifier: its value, in column `name`.
@@ -81,7 +101,7 @@ fn nested_without_rows(depth: usize) -> Value {
 /// took.
 async fn run(
     view: &ViewDefinition,
-    resources: &[Resource],
+    resources: &[r4::Resource],
     limit: Option<usize>,
     limits: RunLimits,
 ) -> (Result<Vec<String>, OperationOutcomeError>, usize) {
@@ -91,13 +111,15 @@ async fn run(
         variables: Arc::new(build_hashmap_fp_variables(view)),
         view_definition: view,
         where_clauses: Vec::new(),
-        resource_type: view_resource_type(view).unwrap(),
+        release: FHIRRelease::R4,
+        resource_type: view_resource_type(FHIRRelease::R4, view).unwrap(),
         limit,
         limits,
         steps: Steps::new(limits.max_steps),
     };
 
     let mut rows = Vec::new();
+    let resources = resources.iter().map(|resource| resource as &dyn MetaValue);
     let result = add_rows(&run, resources, &mut rows).await.map(|_| {
         rows.iter()
             .map(|row| serde_json::to_string(row).unwrap())
@@ -110,7 +132,7 @@ async fn run(
 /// The view's rows over `resources`, each as the JSON output writes it.
 async fn rows(
     view: &ViewDefinition,
-    resources: &[Resource],
+    resources: &[r4::Resource],
     limit: Option<usize>,
     max_rows: usize,
 ) -> Result<Vec<String>, OperationOutcomeError> {
@@ -125,7 +147,7 @@ async fn rows(
 /// The run of the view over `resources`, with at most `max_steps` steps.
 async fn run_within(
     view: &ViewDefinition,
-    resources: &[Resource],
+    resources: &[r4::Resource],
     max_steps: usize,
 ) -> (Result<Vec<String>, OperationOutcomeError>, usize) {
     let limits = RunLimits {

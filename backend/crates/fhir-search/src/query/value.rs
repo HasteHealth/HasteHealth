@@ -14,12 +14,10 @@
 use std::{borrow::Cow, collections::HashMap, hash::Hash};
 
 use haste_fhir_client::url::{Parameter, Prefix, Segments, parse_prefix};
-use haste_fhir_model::r4::{
+use haste_fhir_model::{AnyResourceType, FHIRRelease};
+use haste_fhir_model::{
     datetime::parse_datetime,
-    generated::{
-        resources::ResourceType,
-        terminology::{BoundCode, SearchParamType},
-    },
+    terminology::{BoundCode, SearchParamType},
 };
 use haste_repository::utilities::parse_haste_canonical;
 
@@ -216,7 +214,8 @@ impl Indexed {
 }
 
 impl<'a> Values<'a> {
-    /// `parameter`'s values parsed by `param_type`, under its modifier.
+    /// `parameter`'s values parsed by `param_type`, under its modifier. A
+    /// reference's `:[type]` names a resource type of `release`.
     ///
     /// # Errors
     ///
@@ -224,6 +223,7 @@ impl<'a> Values<'a> {
     /// specification doesn't define for the type, no values, and a value the
     /// type or modifier can't read.
     pub fn parse(
+        release: FHIRRelease,
         parameter: &'a Parameter,
         param_type: &BoundCode<SearchParamType>,
     ) -> Result<Self, QueryBuildError> {
@@ -248,7 +248,7 @@ impl<'a> Values<'a> {
             (Indexed::Token, _) => Values::Token(TokenValues::parse(modifier, parameter)?),
             (Indexed::Uri, _) => Values::Uri(UriValues::parse(modifier, parameter)?),
             (Indexed::Reference, _) => {
-                Values::Reference(ReferenceValues::parse(modifier, parameter)?)
+                Values::Reference(ReferenceValues::parse(release, modifier, parameter)?)
             }
             (Indexed::Date, None) => Values::Date(each(parameter, |v| DateValue::parse(&v))?),
             (Indexed::Number, None) => Values::Number(each(parameter, |v| NumberValue::parse(&v))?),
@@ -405,22 +405,16 @@ impl<'a> UriValues<'a> {
             Some(other) => return Err(invalid_modifier(other)),
         })
     }
-
-    /// The modifier as written after the colon; empty when there is none.
-    #[must_use]
-    pub fn modifier(&self) -> &'static str {
-        match self {
-            UriValues::Uris(_) => "",
-            UriValues::Above(_) => "above",
-            UriValues::Below(_) => "below",
-        }
-    }
 }
 
 impl<'a> ReferenceValues<'a> {
     /// `:above`, `:below`, `:identifier` or `:[type]`, the name of a resource
-    /// type.
-    fn parse(modifier: Option<&'a str>, parameter: &'a Parameter) -> Result<Self, QueryBuildError> {
+    /// type of `release`.
+    fn parse(
+        release: FHIRRelease,
+        modifier: Option<&'a str>,
+        parameter: &'a Parameter,
+    ) -> Result<Self, QueryBuildError> {
         let references =
             |type_name| each(parameter, |value| ReferenceValue::parse(value, type_name));
         Ok(match modifier {
@@ -430,7 +424,7 @@ impl<'a> ReferenceValues<'a> {
             Some("identifier") => {
                 ReferenceValues::Identifier(segments(parameter, TokenValue::parse)?)
             }
-            Some(name) if ResourceType::try_from(name).is_ok() => {
+            Some(name) if AnyResourceType::parse(release, name).is_ok() => {
                 ReferenceValues::References(references(Some(name))?)
             }
             Some(other) => return Err(invalid_modifier(other)),
@@ -676,7 +670,25 @@ mod tests {
             value: values.iter().map(|v| (*v).to_string()).collect(),
             chains: Vec::new(),
         }));
-        Values::parse(parameter, type_)
+        Values::parse(FHIRRelease::R4, parameter, type_)
+    }
+
+    /// R5 added `DeviceAssociation`, which is no `:[type]` to an R4 search.
+    #[test]
+    fn a_reference_type_modifier_is_a_type_of_the_searched_release() {
+        let parameter = Parameter {
+            name: "subject".to_string(),
+            modifier: Some("DeviceAssociation".to_string()),
+            value: vec!["1".to_string()],
+            chains: Vec::new(),
+        };
+        let reference = SearchParamType::reference();
+
+        assert!(Values::parse(FHIRRelease::R4, &parameter, &reference).is_err());
+        assert!(matches!(
+            Values::parse(FHIRRelease::R5, &parameter, &reference),
+            Ok(Values::Reference(_))
+        ));
     }
 
     fn parse_token(value: &str) -> Result<TokenValue<'_>, QueryBuildError> {

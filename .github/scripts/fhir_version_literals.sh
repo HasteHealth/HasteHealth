@@ -37,12 +37,10 @@ fi
 # - jwt: the enum's own list of versions, the `system` project's version,
 #   each version's name in a URL and its release of the model.
 # - project.rs: the `Project.fhirVersion` code, mapped each way.
-# - pg_search: the Postgres search registry, until there is one per version.
 allowed() {
   cat <<'EOF'
 4 crates/jwt/src/lib.rs
 2 crates/server/src/fhir_client/middleware/custom_models/project.rs
-1 crates/fhir-search/src/pg_search/mod.rs
 EOF
 }
 

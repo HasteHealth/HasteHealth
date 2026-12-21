@@ -11,18 +11,16 @@ use crate::{
     },
 };
 pub use error::FHIRPathError;
-use haste_fhir_model::r4::{
+use haste_fhir_model::AnyResourceType;
+use haste_fhir_model::{
     conversion::{
-        BOOLEAN_TYPES, DATE_TIME_TYPES, NUMBER_TYPES, STRING_TYPES, downcast_bool,
+        BOOLEAN_TYPES, DATE_TIME_TYPES, DowncastError, NUMBER_TYPES, STRING_TYPES, downcast_bool,
         downcast_datetime, downcast_number, downcast_string,
     },
     datetime::{Date, DateTime, Time, parse_date, parse_partial_time, parse_time},
-    generated::{
-        resources::ResourceType,
-        types::{
-            FHIRBoolean, FHIRCode, FHIRDate, FHIRDateTime, FHIRDecimal, FHIRId, FHIRInteger,
-            FHIRPositiveInt, FHIRString, FHIRTime, FHIRUnsignedInt, FHIRUri, Quantity, Reference,
-        },
+    types::{
+        FHIRBoolean, FHIRCode, FHIRDate, FHIRDateTime, FHIRDecimal, FHIRId, FHIRInteger,
+        FHIRPositiveInt, FHIRString, FHIRTime, FHIRUnsignedInt, FHIRUri, Quantity, Reference,
     },
 };
 use haste_reflect::MetaValue;
@@ -156,6 +154,73 @@ fn datetime_result<'b>(context: &Context<'b>, value: AnyDateTime) -> Context<'b>
     }])
 }
 
+/// `$index`: the position of the item an iteration function is on.
+fn index_accessor<'a>(context: &Context<'a>) -> Context<'a> {
+    context.new_context_from(
+        context
+            .index
+            .map(|index| {
+                context.allocate_literal(FHIRInteger {
+                    value: Some(i64::try_from(index).unwrap_or(i64::MAX)),
+                    ..Default::default()
+                })
+            })
+            .into_iter()
+            .collect(),
+    )
+}
+
+/// The `name` member of every item.
+fn member<'a>(name: &str, context: &Context<'a>) -> Context<'a> {
+    let mut values = Vec::new();
+    for value in &context.values {
+        if let Some(field) = value.get_field(name) {
+            field.flatten_into(&mut values);
+        }
+    }
+    context.new_context_from(values)
+}
+
+/// A name that starts an expression: a type filter when it is the type of an
+/// item, as in `Patient.name`, else a member.
+fn first_member<'a>(name: &str, context: &Context<'a>) -> Context<'a> {
+    let spec = TypeSpecifier {
+        model: TypeModel::Fhir,
+        name,
+    };
+    let type_filter = filter_by_type(&spec, context);
+    if type_filter.values.is_empty() {
+        member(name, context)
+    } else {
+        type_filter
+    }
+}
+
+/// Whether evaluating `term` awaits nothing: a literal, `$this`, `$index` or a member.
+fn is_plain(term: &Term) -> bool {
+    matches!(
+        term,
+        Term::Literal(_)
+            | Term::Invocation(
+                Invocation::This | Invocation::IndexAccessor | Invocation::Identifier(_)
+            )
+    )
+}
+
+/// What `evaluate_singular` gives for terms that are all `is_plain`, without a future.
+fn evaluate_plain<'a>(terms: &[Term], context: Context<'a>) -> Result<Context<'a>, FHIRPathError> {
+    (terms.iter().enumerate()).try_fold(context, |context, (position, term)| match term {
+        Term::Literal(literal) => evaluate_literal(literal, &context),
+        Term::Invocation(Invocation::IndexAccessor) => Ok(index_accessor(&context)),
+        Term::Invocation(Invocation::Identifier(Identifier(name))) if position == 0 => {
+            Ok(first_member(name, &context))
+        }
+        Term::Invocation(Invocation::Identifier(Identifier(name))) => Ok(member(name, &context)),
+        // `$this`: `is_plain` lets nothing else through.
+        _ => Ok(context),
+    })
+}
+
 async fn evaluate_invocation<'a>(
     invocation: &Invocation,
     context: Context<'a>,
@@ -194,28 +259,9 @@ async fn evaluate_invocation<'a>(
                 Ok(context.new_context_from(vec![]))
             }
         }
-        Invocation::IndexAccessor => Ok(context.new_context_from(
-            context
-                .index
-                .map(|index| {
-                    context.allocate_literal(FHIRInteger {
-                        value: Some(i64::try_from(index).unwrap_or(i64::MAX)),
-                        ..Default::default()
-                    })
-                })
-                .into_iter()
-                .collect(),
-        )),
+        Invocation::IndexAccessor => Ok(index_accessor(&context)),
         Invocation::Total => Err(FHIRPathError::NotImplemented("total".to_string())),
-        Invocation::Identifier(Identifier(id)) => {
-            let mut values = Vec::new();
-            for value in &context.values {
-                if let Some(field) = value.get_field(id) {
-                    field.flatten_into(&mut values);
-                }
-            }
-            Ok(context.new_context_from(values))
-        }
+        Invocation::Identifier(Identifier(id)) => Ok(member(id, &context)),
         Invocation::Function(function) => evaluate_function(function, context, config).await,
     }
 }
@@ -248,21 +294,9 @@ async fn evaluate_first_term<'a>(
     config: Option<Arc<Config<'a>>>,
 ) -> Result<Context<'a>, FHIRPathError> {
     match term {
-        Term::Invocation(invocation) => match invocation {
-            Invocation::Identifier(identifier) => {
-                let spec = TypeSpecifier {
-                    model: TypeModel::Fhir,
-                    name: &identifier.0,
-                };
-                let type_filter = filter_by_type(&spec, &context);
-                if type_filter.values.is_empty() {
-                    evaluate_invocation(invocation, context, config).await
-                } else {
-                    Ok(type_filter)
-                }
-            }
-            _ => evaluate_invocation(invocation, context, config).await,
-        },
+        Term::Invocation(Invocation::Identifier(Identifier(name))) => {
+            Ok(first_member(name, &context))
+        }
         _ => evaluate_term(term, context, config).await,
     }
 }
@@ -439,7 +473,8 @@ fn system_type_name(type_name: &str) -> Option<&str> {
 /// does not tell them apart from the input data.
 fn check_type_name(type_name: &str, spec: &TypeSpecifier) -> bool {
     let fhir = || match spec.name {
-        "Resource" | "DomainResource" => ResourceType::try_from(type_name).is_ok(),
+        // A value is of its own release, whichever that is.
+        "Resource" | "DomainResource" => AnyResourceType::parse_any_release(type_name).is_ok(),
         name => type_name == name,
     };
     let system = || system_type_name(type_name) == Some(spec.name);
@@ -2541,6 +2576,58 @@ fn quantity_order(left: &Quantity, right: &Quantity) -> Option<Ordering> {
         .and_then(|(left, right)| left.partial_cmp(&right))
 }
 
+/// What `=` compares by value, whichever FHIR or System type holds it.
+#[derive(Clone, Copy, PartialEq)]
+enum Primitive {
+    Number,
+    String,
+    Boolean,
+}
+
+impl Primitive {
+    /// The kind of a `fhir_type`: the members of `NUMBER_TYPES`,
+    /// `STRING_TYPES` and `BOOLEAN_TYPES`, matched instead of hashed.
+    fn of(fhir_type: &str) -> Option<Self> {
+        match fhir_type {
+            "integer"
+            | "decimal"
+            | "positiveInt"
+            | "unsignedInt"
+            | "http://hl7.org/fhirpath/System.Decimal"
+            | "http://hl7.org/fhirpath/System.Integer" => Some(Self::Number),
+            "base64Binary"
+            | "canonical"
+            | "id"
+            | "code"
+            | "string"
+            | "oid"
+            | "uri"
+            | "url"
+            | "uuid"
+            | "xhtml"
+            | "http://hl7.org/fhirpath/System.String" => Some(Self::String),
+            "boolean" | "http://hl7.org/fhirpath/System.Boolean" => Some(Self::Boolean),
+            _ => None,
+        }
+    }
+}
+
+/// The text `downcast_string` copies, borrowed from the value. A primitive
+/// without a value reads as the empty string.
+fn string_text(value: &dyn MetaValue) -> Result<&str, FHIRPathError> {
+    let text = match value.fhir_type() {
+        "http://hl7.org/fhirpath/System.String" => value,
+        _ => match value.get_field("value") {
+            Some(text) => text,
+            None => return Ok(""),
+        },
+    };
+    text.as_any()
+        .downcast_ref::<String>()
+        .map(String::as_str)
+        .ok_or_else(|| DowncastError::FailedDowncast(text.fhir_type().to_string()).into())
+}
+
 /// `=` on two items, `None` for dates and times that cannot be compared.
 fn equality(left: &dyn MetaValue, right: &dyn MetaValue) -> Result<Option<bool>, FHIRPathError> {
     // An element equals itself. Other complex values are unequal until
@@ -2549,17 +2636,18 @@ fn equality(left: &dyn MetaValue, right: &dyn MetaValue) -> Result<Option<bool>,
         return Ok(Some(true));
     }
 
-    if NUMBER_TYPES.contains(left.fhir_type()) && NUMBER_TYPES.contains(right.fhir_type()) {
+    // The kind both sides share, if they share one.
+    let kind = Primitive::of(left.fhir_type())
+        .filter(|kind| Primitive::of(right.fhir_type()) == Some(*kind));
+
+    if kind == Some(Primitive::Number) {
         let left_value = downcast_number(left)?;
         let right_value = downcast_number(right)?;
         #[allow(clippy::float_cmp)]
         Ok(Some(left_value == right_value))
-    } else if STRING_TYPES.contains(left.fhir_type()) && STRING_TYPES.contains(right.fhir_type()) {
-        let left_value = downcast_string(left)?;
-        let right_value = downcast_string(right)?;
-        Ok(Some(left_value == right_value))
-    } else if BOOLEAN_TYPES.contains(left.fhir_type()) && BOOLEAN_TYPES.contains(right.fhir_type())
-    {
+    } else if kind == Some(Primitive::String) {
+        Ok(Some(string_text(left)? == string_text(right)?))
+    } else if kind == Some(Primitive::Boolean) {
         let left_value = downcast_bool(left)?;
         let right_value = downcast_bool(right)?;
         // Suppress clippy warning because strict equality comparison for float values
@@ -3251,13 +3339,25 @@ async fn evaluate_as<'a>(
     evaluate_type_operation(expression, type_name, context, config, true).await
 }
 
-fn evaluate_expression<'a>(
+async fn evaluate_expression<'a>(
+    ast: &Expression,
+    context: Context<'a>,
+    config: Option<Arc<Config<'a>>>,
+) -> Result<Context<'a>, FHIRPathError> {
+    context.check_bytes(0)?;
+    match ast {
+        Expression::Singular(terms) if terms.iter().all(is_plain) => evaluate_plain(terms, context),
+        _ => evaluate_boxed(ast, context, config).await,
+    }
+}
+
+/// An expression that can await, in the box the recursion goes through.
+fn evaluate_boxed<'a>(
     ast: &Expression,
     context: Context<'a>,
     config: Option<Arc<Config<'a>>>,
 ) -> Pin<Box<impl Future<Output = Result<Context<'a>, FHIRPathError>>>> {
     Box::pin(async move {
-        context.check_bytes(0)?;
         match ast {
             Expression::Operation(operation) => {
                 evaluate_operation(operation, context, config).await
@@ -3659,17 +3759,14 @@ impl FPEngine {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use haste_fhir_model::r4::{
+    use haste_fhir_model::r4::generated::resources as r4;
+    use haste_fhir_model::{
         datetime::DateTime,
-        generated::{
-            resources::{
-                Bundle, Group, GroupMember, Patient, PatientDeceasedTypeChoice, PatientLink,
-                Resource, SearchParameter,
-            },
-            types::{
-                Extension, ExtensionValueTypeChoice, FHIRDateTime, FHIRString, FHIRUri, HumanName,
-                Identifier, Reference,
-            },
+        r4::generated::resources::{Bundle, Group, GroupMember, Patient, SearchParameter},
+        shared::generated::resources::{PatientDeceasedTypeChoice, PatientLink},
+        types::{
+            Extension, ExtensionValueTypeChoice, FHIRDateTime, FHIRString, FHIRUri, HumanName,
+            Identifier, Reference,
         },
     };
 
@@ -3705,7 +3802,7 @@ mod tests {
             .into_iter()
             .filter_map(|e| e.resource)
             .filter_map(|e| match *e {
-                Resource::SearchParameter(sp) => Some(sp),
+                r4::Resource::SearchParameter(sp) => Some(sp),
                 _ => None,
             })
             .collect()
@@ -4169,6 +4266,34 @@ mod tests {
         }
     }
 
+    /// `=` compares the text of two string types, whichever they are, and
+    /// reads a primitive without a value as the empty string.
+    #[tokio::test]
+    async fn equality_compares_text_across_string_types() {
+        let engine = FPEngine::new();
+        let mut patient: Patient =
+            serde_json::from_str(r#"{"resourceType":"Patient","gender":"male"}"#).unwrap();
+        patient.name = Some(vec![HumanName {
+            family: Some(Box::new(FHIRString::default())),
+            ..Default::default()
+        }]);
+
+        for (expression, expected) in [
+            ("Patient.gender = 'male'", true),
+            ("Patient.gender != 'male'", false),
+            ("Patient.gender = 'female'", false),
+            ("Patient.name.family = ''", true),
+            ("Patient.name.family != 'Chalmers'", true),
+        ] {
+            let result = engine.evaluate(expression, vec![&patient]).await.unwrap();
+            let truth: Vec<bool> = result
+                .iter()
+                .map(|value| downcast_bool(value).unwrap())
+                .collect();
+            assert_eq!(truth, [expected], "{expression}");
+        }
+    }
+
     #[tokio::test]
     async fn test_string_concat() {
         let engine = FPEngine::new();
@@ -4193,7 +4318,7 @@ mod tests {
     #[tokio::test]
     async fn test_positive_and_unsigned_int() {
         let engine = FPEngine::new();
-        let study = serde_json::from_str::<Resource>(
+        let study = serde_json::from_str::<r4::Resource>(
             r#"{"resourceType":"ImagingStudy","status":"available","subject":{"reference":"Patient/1"},"numberOfSeries":9,"numberOfInstances":4}"#,
         )
         .unwrap();
@@ -4288,9 +4413,10 @@ mod tests {
     async fn domain_resource_filter() {
         let engine = FPEngine::new();
 
-        let patient =
-            serde_json::from_str::<Resource>(r#"{"id": "patient-id", "resourceType": "Patient"}"#)
-                .unwrap();
+        let patient = serde_json::from_str::<r4::Resource>(
+            r#"{"id": "patient-id", "resourceType": "Patient"}"#,
+        )
+        .unwrap();
         let result = engine
             .evaluate("Resource.id", vec![&patient])
             .await
@@ -4336,7 +4462,7 @@ mod tests {
     #[tokio::test]
     async fn resolve_test() {
         let engine = FPEngine::new();
-        let observation = serde_json::from_str::<Resource>(r#"
+        let observation = serde_json::from_str::<r4::Resource>(r#"
              {
                 "resourceType": "Observation",
                 "id": "f001",

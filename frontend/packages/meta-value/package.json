@@ -1,6 +1,6 @@
 {
   "name": "@haste-health/meta-value",
-  "version": "0.131.14",
+  "version": "0.134.1",
   "homepage": "https://haste.health",
   "repository": {
     "type": "git",
@@ -11,8 +11,8 @@
   "types": "lib/index.d.ts",
   "type": "module",
   "scripts": {
-    "_generate_meta": "pnpm node ../cli/lib/hastehealth.js generate meta --output src/v2/generated/meta/r4.ts && pnpm node ../cli/lib/hastehealth.js generate meta --version 4.3 --output src/v2/generated/meta/r4b.ts",
-    "_generate_type_canonical": "pnpm node ../cli/lib/hastehealth.js generate type-to-canonical --output src/v2/generated/type-canonical/r4.ts && pnpm node ../cli/lib/hastehealth.js generate type-to-canonical --version 4.3 --output src/v2/generated/type-canonical/r4b.ts",
+    "_generate_meta": "pnpm node ../cli/lib/hastehealth.js generate meta --output src/v2/generated/meta",
+    "_generate_type_canonical": "pnpm node ../cli/lib/hastehealth.js generate type-to-canonical --output src/v2/generated/type-canonical",
     "generate": "pnpm _generate_meta && pnpm _generate_type_canonical",
     "build": "tsc",
     "test": "pnpm node --experimental-vm-modules $(pnpm bin jest)",

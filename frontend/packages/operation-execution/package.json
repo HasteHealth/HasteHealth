@@ -1,6 +1,6 @@
 {
   "name": "@haste-health/operation-execution",
-  "version": "0.131.14",
+  "version": "0.134.1",
   "homepage": "https://haste.health",
   "repository": {
     "type": "git",
@@ -19,6 +19,7 @@
     "@haste-health/fhir-pointer": "workspace:^",
     "@haste-health/fhir-types": "workspace:^",
     "@haste-health/fhir-validation": "workspace:^",
+    "@haste-health/meta-value": "workspace:^",
     "@haste-health/operation-outcomes": "workspace:^"
   },
   "devDependencies": {

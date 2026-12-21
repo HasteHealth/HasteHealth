@@ -2,15 +2,10 @@ import React from "react";
 
 /*
  * FHIR definitions are short markdown: paragraphs, `*` lists, links, bold and
- * code. Their links are relative to the HL7 R4 spec ("patient.html"). This
- * renders that subset without pulling a markdown parser into every page.
+ * code. This renders that subset without pulling a markdown parser into every
+ * page. The links arrive absolute: the generator resolves the ones relative to
+ * a release's specification (scripts/generate/fhir.mjs).
  */
-
-const HL7_BASE = "https://hl7.org/fhir/R4/";
-
-function resolve(href: string): string {
-  return /^[a-z]+:/i.test(href) || href.startsWith("#") ? href : HL7_BASE + href;
-}
 
 type Token = { at: number; end: number; node: React.ReactNode };
 
@@ -25,7 +20,7 @@ function tokenAt(text: string, at: number): Token | undefined {
         at,
         end: end + 1,
         node: (
-          <a key={at} href={resolve(href)} target="_blank" rel="noopener noreferrer">
+          <a key={at} href={href} target="_blank" rel="noopener noreferrer">
             {text.slice(at + 1, close)}
           </a>
         ),

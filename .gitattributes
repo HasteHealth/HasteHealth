@@ -3,3 +3,8 @@ frontend/.yarn/**            linguist-vendored
 frontend/.yarn/releases/*    binary
 frontend/.yarn/plugins/**/*  binary
 frontend/.pnp.*              binary linguist-generated
+
+# The HL7 terminology tests are upstream's files, byte for byte: never
+# normalised (some have CRLF endings, many no final newline), and not counted
+# as this repository's code.
+backend/testdata/tx-ecosystem/**  -text linguist-vendored

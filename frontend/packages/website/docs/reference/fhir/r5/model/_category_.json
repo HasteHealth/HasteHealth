@@ -1,0 +1,10 @@
+{
+    "label": "Model",
+    "position": 1,
+    "key": "reference-fhir-r5-model",
+    "link": {
+        "type": "generated-index",
+        "slug": "/category/r5-model",
+        "description": "Reference documentation for Haste Health's FHIR R5 data model, including standard resources and primitive types."
+    }
+}

@@ -1,4 +1,4 @@
-use super::Part;
+use super::GenerationTarget;
 use super::shared::{release_variant, shared_module};
 use crate::definitions::{CodeSystem, CodeSystemConcept, ResourceTypes, ValueSet, ValueSetInclude};
 use crate::documentation::{format_documentation, generate_doc_attributes};
@@ -6,7 +6,7 @@ use crate::utilities::{RUST_KEYWORDS, generate::capitalize};
 use proc_macro2::TokenStream;
 use quote::{format_ident, quote};
 use regex::Regex;
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 #[derive(Clone, Debug, Hash, Ord, PartialOrd, Eq, PartialEq)]
 pub(super) struct Code {
@@ -57,6 +57,13 @@ fn camelcase_with_split(identifier: &str, split: char, join: Option<&str>) -> St
 }
 
 fn identifier_encode_special_characters(identifier: &str) -> String {
+    // `-` separates words in a code, so a code of it alone (R5's optical
+    // activity, beside `+`) is named for the sign.
+    let identifier = if identifier == "-" {
+        "Minus"
+    } else {
+        identifier
+    };
     let safe_string = camelcase_with_split(identifier, ':', Some("_"));
     let safe_string = camelcase_with_split(&safe_string, '/', Some("_"));
 
@@ -72,6 +79,8 @@ fn identifier_encode_special_characters(identifier: &str) -> String {
         .replace('%', "Percent")
         .replace('!', "Not")
         .replace(';', "Semicolon")
+        // R5's MIME types (`application/fhir+json`).
+        .replace('+', "Plus")
         .split('.')
         .map(capitalize)
         .collect::<String>();
@@ -103,6 +112,33 @@ fn format_const_code_name(identifier: &str) -> String {
     camelcase_with_split(&safe_string, '-', Some("_"))
 }
 
+/// The name of each code's constructor, in the order of `codes`. Two codes can
+/// make one name, as R5's `PHF` and `PhF` do: the later is told apart by its
+/// place in `CODES`.
+fn code_names<'a>(codes: impl Iterator<Item = &'a str>) -> Vec<String> {
+    // In event of concurrent `_` characters, replace with a single `_`.
+    let repeated_underscores = Regex::new(r"_+").unwrap();
+    let mut taken = HashSet::new();
+
+    codes
+        .enumerate()
+        .map(|(i, code)| {
+            let mut name = repeated_underscores
+                .replace_all(&format_const_code_name(code).to_lowercase(), "_")
+                .to_string();
+
+            if RUST_KEYWORDS.contains(name.as_str()) {
+                name.push('_');
+            }
+            if !taken.insert(name.clone()) {
+                name = format!("{name}_{i}");
+                taken.insert(name.clone());
+            }
+            name
+        })
+        .collect()
+}
+
 /// The codes of a bound code type, sorted and each once, or `None` when the
 /// expansion is empty or too large to be worth a type.
 fn bound_codes(expansion: Vec<Code>) -> Option<Vec<Code>> {
@@ -121,43 +157,41 @@ fn generate_const_variants(
     terminology_url: &str,
     resource_types: &ResourceTypes,
 ) -> TokenStream {
-    let codes = &value_set.codes;
+    // The oldest release's codes come first, so reading one of them never
+    // looks at the codes later releases added. Both runs stay sorted.
+    let (later, oldest): (Vec<&Code>, Vec<&Code>) = value_set
+        .codes
+        .iter()
+        .partition(|c| value_set.added.contains_key(&c.code));
+    let codes: Vec<&Code> = oldest.into_iter().chain(later).collect();
+
     let terminology_enum_name_str = value_set.type_name();
     let terminology_enum_name = format_ident!("{terminology_enum_name_str}");
 
     let code_vec = codes.iter().map(|c| &c.code).collect::<Vec<_>>();
 
-    // The codes the oldest release lacks, by index, with the release that adds them.
+    // The release that adds each code the oldest release lacks.
     let added = codes
         .iter()
-        .enumerate()
-        .filter_map(|(i, c)| {
+        .filter_map(|c| {
             let release = format_ident!("{}", release_variant(value_set.added.get(&c.code)?));
-            let index = u16::try_from(i).expect("too many code variants");
 
-            Some(quote! { (#index, Release::#release as u8) })
+            Some(quote! { FHIRRelease::#release as u8 })
         })
         .collect::<Vec<_>>();
 
     let added = if added.is_empty() {
         quote! {}
     } else {
-        quote! { const ADDED: &[(u16, u8)] = &[#(#added),*]; }
+        quote! { const ADDED: &[u8] = &[#(#added),*]; }
     };
 
     let type_name_snake_case = camelcase_to_snake_case(&terminology_enum_name_str).to_lowercase();
 
-    // In event of concurrent `_` characters, replace with a single `_`.
-    let repeated_underscores = Regex::new(r"_+").unwrap();
+    let names = code_names(codes.iter().map(|c| c.code.as_str()));
 
-    let code_fn_variants = codes.iter().enumerate().map(|(i, c)| {
-        let mut variant_name_str = repeated_underscores
-            .replace_all(&format_const_code_name(&c.code).to_lowercase(), "_")
-            .to_string();
-
-        if RUST_KEYWORDS.contains(variant_name_str.as_str()) {
-            variant_name_str.push('_');
-        }
+    let code_fn_variants = codes.iter().zip(&names).enumerate().map(|(i, (c, name))| {
+        let variant_name_str = name.as_str();
 
         // A code named like its ValueSet (`MeasurePopulation::measure_population`)
         // keeps its name, like every other code.
@@ -417,6 +451,7 @@ fn prebuilt_code(types: &TokenStream) -> TokenStream {
     let imports = prebuilt_code_imports(types);
     let structure = prebuilt_code_struct();
     let implementation = prebuilt_code_impl();
+    let constant = prebuilt_code_const();
     let traits = prebuilt_code_traits();
     let serde = prebuilt_code_serde();
 
@@ -424,6 +459,7 @@ fn prebuilt_code(types: &TokenStream) -> TokenStream {
         #imports
         #structure
         #implementation
+        #constant
         #traits
         #serde
     }
@@ -442,12 +478,13 @@ fn prebuilt_code_struct() -> TokenStream {
     quote! {
         pub trait ValueSetDef: 'static + Send + Sync {
             const URL: &str;
-            /// The codes, sorted. For a value set shared between FHIR releases,
-            /// the codes of every release.
+            /// The codes, sorted. For a value set shared between FHIR releases:
+            /// the oldest release's, sorted, then the ones later releases
+            /// added, sorted.
             const CODES: &[&str];
-            /// The codes the oldest release lacks: the index in `CODES`, and the
-            /// number of the first release that has the code.
-            const ADDED: &[(u16, u8)] = &[];
+            /// For each code a later release added, the number of the first
+            /// release that has it. They are the last `ADDED.len()` of `CODES`.
+            const ADDED: &[u8] = &[];
         }
 
         pub struct BoundCode<VS: ValueSetDef> {
@@ -455,6 +492,37 @@ fn prebuilt_code_struct() -> TokenStream {
             element: Option<Element>,
             value_cache: OnceLock<String>,
             _vs: PhantomData<VS>,
+        }
+    }
+}
+
+/// `BoundCode::every_release_has`: what `BoundCode::new` answers, asked where
+/// a constant is evaluated.
+fn prebuilt_code_const() -> TokenStream {
+    quote! {
+        impl<VS: ValueSetDef> BoundCode<VS> {
+            /// Whether every release has the code `s`: whether [`Self::new`]
+            /// reads it. `const`, so that source which names a code can
+            /// assert it where it is compiled.
+            #[must_use]
+            pub const fn every_release_has(s: &str) -> bool {
+                let s = s.as_bytes();
+                let mut code = VS::CODES.len() - VS::ADDED.len();
+                while code > 0 {
+                    code -= 1;
+                    let candidate = VS::CODES[code].as_bytes();
+                    let mut same = candidate.len() == s.len();
+                    let mut byte = 0;
+                    while same && byte < s.len() {
+                        same = candidate[byte] == s[byte];
+                        byte += 1;
+                    }
+                    if same {
+                        return true;
+                    }
+                }
+                false
+            }
         }
     }
 }
@@ -488,11 +556,10 @@ fn prebuilt_code_impl() -> TokenStream {
             /// codes of the resource's release.
             #[must_use]
             pub fn new(s: &str) -> Option<Self> {
-                VS::CODES
+                VS::CODES[..VS::CODES.len() - VS::ADDED.len()]
                     .binary_search(&s)
                     .ok()
                     .and_then(|i| u16::try_from(i).ok())
-                    .filter(|i| VS::ADDED.iter().all(|(added, _)| added != i))
                     .map(Self::from_index)
             }
 
@@ -500,12 +567,9 @@ fn prebuilt_code_impl() -> TokenStream {
             /// oldest release lacks it.
             #[must_use]
             pub fn added_in_release(&self) -> Option<u8> {
-                let code = self.code?;
-
-                VS::ADDED
-                    .iter()
-                    .find(|(added, _)| *added == code)
-                    .map(|(_, release)| *release)
+                usize::from(self.code?)
+                    .checked_sub(VS::CODES.len() - VS::ADDED.len())
+                    .map(|added| VS::ADDED[added])
             }
 
             pub fn as_str(&self) -> Option<&'static str> {
@@ -710,28 +774,36 @@ fn prebuilt_code_serde() -> TokenStream {
         // Non-generic over VS — monomorphizes per Deserializer, i.e. ~once.
         fn parse_code<E: serde::de::Error>(
             codes: &[&str],
-            added: &[(u16, u8)],
+            added: &[u8],
             url: &str,
             s: &str,
         ) -> Result<u16, E> {
             // A ValueSet has fewer than 400 codes, so every index fits a u16.
-            codes
+            codes[..codes.len() - added.len()]
                 .binary_search(&s)
                 .ok()
+                .or_else(|| added_code(codes, added, s))
                 .and_then(|i| u16::try_from(i).ok())
-                // A code a later release added is valid in a resource of that
-                // release or a newer one. Outside a resource only the codes
-                // every release has are.
-                .filter(|i| {
-                    added.iter().all(|(added, since)| {
-                        added != i
-                            || haste_fhir_serialization_json::release::current()
-                                .is_some_and(|release| release >= *since)
-                    })
-                })
                 .ok_or_else(|| {
                     E::custom(format_args!("'{s}' is not a valid code in ValueSet {url}"))
                 })
+        }
+
+        /// The index of `s` among the codes later releases added, when the
+        /// release being parsed has it. A code a later release added is valid
+        /// in a resource of that release or a newer one. Outside a resource
+        /// only the codes every release has are.
+        ///
+        /// Out of line: reading a code of the oldest release never gets here.
+        #[cold]
+        #[inline(never)]
+        fn added_code(codes: &[&str], added: &[u8], s: &str) -> Option<usize> {
+            let oldest = codes.len() - added.len();
+            let i = codes[oldest..].binary_search(&s).ok()?;
+
+            haste_fhir_serialization_json::release::current()
+                .is_some_and(|release| release >= added[i])
+                .then_some(oldest + i)
         }
 
         struct BoundCodeVisitor<VS>(PhantomData<VS>);
@@ -820,7 +892,7 @@ pub(super) fn bound_value_sets(
     Ok(bound)
 }
 
-/// Generates the terminology module of `part`: a bound code type for each of
+/// Generates the terminology module of `target`: a bound code type for each of
 /// its value sets, on `BoundCode` and `ValueSetDef`, which the shared module
 /// defines when there is one.
 ///
@@ -829,11 +901,11 @@ pub(super) fn bound_value_sets(
 pub(super) fn generate(
     release: &str,
     bound: &BTreeMap<String, BoundValueSet>,
-    part: Part,
+    target: GenerationTarget,
     resource_types: &ResourceTypes,
 ) -> GeneratedTerminologies {
-    let (prelude, value_sets): (TokenStream, Vec<(&String, &BoundValueSet)>) = match part {
-        Part::Everything => {
+    let (prelude, value_sets): (TokenStream, Vec<(&String, &BoundValueSet)>) = match target {
+        GenerationTarget::WholeModel => {
             let release = format_ident!("{release}");
 
             (
@@ -841,35 +913,41 @@ pub(super) fn generate(
                 bound.iter().collect(),
             )
         }
-        Part::Shared(shared) => {
+        GenerationTarget::SharedAcrossReleases(shared) => {
             let prebuilt = prebuilt_code(&quote! { super::types });
 
             (
                 quote! {
-                    use super::Release;
+                    use super::FHIRRelease;
                     #prebuilt
 
                     impl<VS: ValueSetDef> BoundCode<VS> {
                         /// The first release that has the code, when the
                         /// oldest release lacks it.
                         #[must_use]
-                        pub fn added_in(&self) -> Option<Release> {
-                            self.added_in_release().and_then(Release::from_number)
+                        pub fn added_in(&self) -> Option<FHIRRelease> {
+                            self.added_in_release().and_then(FHIRRelease::from_number)
                         }
                     }
                 },
                 shared.value_sets.iter().collect(),
             )
         }
-        Part::Release(shared) => {
+        GenerationTarget::OwnToRelease(shared) => {
             let module = shared_module();
             let names = shared
                 .value_sets
                 .values()
                 .map(|value_set| format_ident!("{}", value_set.type_name()));
 
+            // For the release's own generated code only, which binds some of
+            // them: code outside it imports what is shared from the shared
+            // module.
             (
-                quote! { pub use #module::terminology::{BoundCode, ValueSetDef, #(#names),*}; },
+                quote! {
+                    #[allow(unused_imports)]
+                    pub(super) use #module::terminology::{BoundCode, ValueSetDef, #(#names),*};
+                },
                 bound
                     .iter()
                     .filter(|(url, _)| !shared.value_sets.contains_key(*url))
@@ -884,9 +962,9 @@ pub(super) fn generate(
 
     // A shared type binds only shared value sets; the rest of a release sees
     // every value set of the release.
-    let inlined = match part {
-        Part::Shared(shared) => &shared.value_sets,
-        Part::Everything | Part::Release(_) => bound,
+    let inlined = match target {
+        GenerationTarget::SharedAcrossReleases(shared) => &shared.value_sets,
+        GenerationTarget::WholeModel | GenerationTarget::OwnToRelease(_) => bound,
     };
 
     GeneratedTerminologies {
@@ -909,6 +987,16 @@ pub(super) fn generate(
 mod tests {
     use super::*;
     use crate::definitions::{ValueSetCompose, ValueSetConcept};
+
+    /// R5's codes that are signs, or differ only in case, still make names a
+    /// constructor can have, each its own.
+    #[test]
+    fn every_code_gets_a_name_of_its_own() {
+        assert_eq!(
+            code_names(["PHF", "PhF", "+", "-", "application/fhir+json"].into_iter()),
+            ["phf", "phf_1", "plus", "minus", "application_fhir_plusjson"]
+        );
+    }
 
     const VALUE_SET: &str = "http://example.org/ValueSet/a";
     const CODE_SYSTEM: &str = "http://example.org/CodeSystem/a";
@@ -1123,13 +1211,28 @@ mod tests {
     }
 
     #[test]
-    fn a_code_a_later_release_added_is_listed_with_that_release() {
-        let codes = vec![code("<", "Less than"), code("ad", "Sufficient")];
+    fn a_code_a_later_release_added_is_listed_after_the_oldest_releases() {
+        let codes = vec![
+            code("a", "Added"),
+            code("b", "Before"),
+            code("c", "Added too"),
+            code("d", "Before too"),
+        ];
 
-        let generated = bound_code_type("quantity-comparator", codes.clone(), &[("ad", "r5")]);
+        let generated = bound_code_type(
+            "quantity-comparator",
+            codes.clone(),
+            &[("a", "r5"), ("c", "r5")],
+        );
 
         assert!(
-            generated.contains("const ADDED : & [(u16 , u8)] = & [(1u16 , Release :: R5 as u8)]"),
+            generated.contains(r#"& ["b" , "d" , "a" , "c"]"#),
+            "{generated}"
+        );
+        assert!(
+            generated.contains(
+                "const ADDED : & [u8] = & [FHIRRelease :: R5 as u8 , FHIRRelease :: R5 as u8]"
+            ),
             "{generated}"
         );
         assert!(generated.contains("Not in releases before `r5`."));

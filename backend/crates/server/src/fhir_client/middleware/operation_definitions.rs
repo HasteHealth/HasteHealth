@@ -12,7 +12,11 @@
 use crate::{
     fhir_client::{
         ClientState, ServerCTX,
-        middleware::{Backend, Middleware, Next, Output, storage::to_bundle_entry},
+        middleware::{
+            Backend, Middleware, Next, Output,
+            release_definitions::{requested_page, with_page},
+            storage::to_bundle_entry,
+        },
     },
     route_path::api_fhir_root_url,
 };
@@ -20,46 +24,54 @@ use haste_fhir_client::request::{
     DeleteRequest, FHIRReadResponse, FHIRRequest, FHIRResponse, FHIRSearchTypeRequest,
     SearchRequest, SearchResponse, UpdateRequest,
 };
-use haste_fhir_client::url::{Parameter, ParsedParameter, ParsedParameters};
-use haste_fhir_model::r4::generated::{
-    resources::{BundleEntry, BundleEntrySearch, OperationDefinition, Resource, ResourceType},
-    terminology::{IssueType, SearchEntryMode},
+use haste_fhir_client::url::ParsedParameters;
+use haste_fhir_model::{
+    AnyResourceType, FHIRRelease, PerRelease, Resource, terminology::IssueType,
+};
+use haste_fhir_model::{
+    BundleEntry, shared::generated::resources::BundleEntrySearch, terminology::SearchEntryMode,
 };
 use haste_fhir_operation_error::OperationOutcomeError;
-use haste_fhir_ops::overlaps;
-use haste_fhir_search::{
-    DEFAULT_COUNT, MAX_COUNT, SearchEngine, SearchReturn, memory::search::MemorySearch,
-};
+use haste_fhir_ops::{Definition, overlaps};
+use haste_fhir_search::{SearchEngine, SearchReturn, memory::search::MemorySearch};
 use std::sync::Arc;
 
-/// The OperationDefinitions of the server's built-in operations.
-pub type Builtins = Arc<[&'static OperationDefinition]>;
+/// The OperationDefinitions of the server's built-in operations, each read
+/// as the release that asks.
+pub type Builtins = Arc<[&'static Definition]>;
 
 pub struct OperationDefinitions {
     builtins: Builtins,
-    search: MemorySearch,
+    /// The built-ins of each release, searched in memory, built when one is
+    /// first searched.
+    searches: PerRelease<MemorySearch>,
 }
 
 impl OperationDefinitions {
     pub fn new(builtins: Builtins) -> Self {
-        let search = MemorySearch::new(
-            builtins
-                .iter()
-                .map(|builtin| Resource::OperationDefinition((*builtin).clone())),
-        );
-        OperationDefinitions { builtins, search }
+        OperationDefinitions {
+            builtins,
+            searches: PerRelease::new(),
+        }
+    }
+
+    fn search(&self, release: FHIRRelease) -> &MemorySearch {
+        self.searches.get_or_init(release, || {
+            MemorySearch::shipped(
+                self.builtins
+                    .iter()
+                    .filter_map(|builtin| builtin.resource(release)),
+            )
+        })
     }
 }
 
-fn by_id(builtins: &Builtins, id: &str) -> Option<&'static OperationDefinition> {
+/// The built-in of `release` with `id`, as a resource of that release.
+fn by_id(builtins: &Builtins, release: FHIRRelease, id: &str) -> Option<&'static Resource> {
     builtins
         .iter()
-        .copied()
-        .find(|builtin| builtin.id.as_deref() == Some(id))
-}
-
-fn canonical(definition: &OperationDefinition) -> Option<&str> {
-    definition.url.as_ref().and_then(|url| url.value.as_deref())
+        .filter_map(|builtin| builtin.resource(release))
+        .find(|builtin| builtin.id().as_deref() == Some(id))
 }
 
 fn conflict(message: String) -> OperationOutcomeError {
@@ -67,8 +79,12 @@ fn conflict(message: String) -> OperationOutcomeError {
 }
 
 /// Refuses a write to a built-in's id.
-fn check_id(builtins: &Builtins, id: &str) -> Result<(), OperationOutcomeError> {
-    match by_id(builtins, id) {
+fn check_id(
+    builtins: &Builtins,
+    release: FHIRRelease,
+    id: &str,
+) -> Result<(), OperationOutcomeError> {
+    match by_id(builtins, release, id) {
         Some(_) => Err(conflict(format!(
             "OperationDefinition '{id}' is built in and cannot be changed or deleted."
         ))),
@@ -76,29 +92,33 @@ fn check_id(builtins: &Builtins, id: &str) -> Result<(), OperationOutcomeError> 
     }
 }
 
-/// Refuses an OperationDefinition that overlaps a built-in or shares its url.
+/// Refuses an OperationDefinition, of any release, that overlaps a built-in
+/// of that release or shares its url.
 fn check_definition(builtins: &Builtins, resource: &Resource) -> Result<(), OperationOutcomeError> {
-    let Resource::OperationDefinition(definition) = resource else {
+    let Some(definition) = resource.as_operation_definition() else {
         return Ok(());
     };
+    let release = resource.release();
 
     if let Some(builtin) = builtins
         .iter()
-        .find(|builtin| overlaps(builtin, definition))
+        .filter_map(|builtin| builtin.view(release))
+        .find(|builtin| overlaps(*builtin, definition))
     {
         return Err(conflict(format!(
             "The built-in operation '{}' already handles code '{}' at a level and on a \
              resource type this definition allows. Use a different code, or narrow the \
              definition's levels or resource types.",
-            builtin.id.as_deref().unwrap_or_default(),
-            definition.code.value.as_deref().unwrap_or_default(),
+            builtin.id().unwrap_or_default(),
+            definition.code().unwrap_or_default(),
         )));
     }
 
-    if let Some(url) = canonical(definition)
+    if let Some(url) = definition.url()
         && builtins
             .iter()
-            .any(|builtin| canonical(builtin) == Some(url))
+            .filter_map(|builtin| builtin.view(release))
+            .any(|builtin| builtin.url() == Some(url))
     {
         return Err(conflict(format!(
             "The url '{url}' belongs to a built-in operation. Use a different url."
@@ -109,8 +129,7 @@ fn check_definition(builtins: &Builtins, resource: &Resource) -> Result<(), Oper
 }
 
 /// Whether `error` only says the memory backend can't run the search (a
-/// chain, `_sort`, a composite), which the project search then runs or
-/// reports.
+/// chain, a composite), which the project search then runs or reports.
 fn not_supported(error: &OperationOutcomeError) -> bool {
     error
         .outcome()
@@ -122,30 +141,11 @@ fn not_supported(error: &OperationOutcomeError) -> bool {
 /// The parameters for the project's share of the page: the client's, with
 /// `_offset` and `_count` reduced by the built-in matches before and on it.
 fn rest(parameters: &ParsedParameters, builtins: u64, shown: u64) -> ParsedParameters {
-    let number = |name: &str| match parameters.get(name) {
-        Some(ParsedParameter::Result(parameter)) => parameter
-            .value
-            .first()
-            .and_then(|value| value.parse::<u64>().ok()),
-        _ => None,
-    };
-    let offset = number("_offset").unwrap_or(0);
-    let count = number("_count").map_or(DEFAULT_COUNT, |count| count.min(MAX_COUNT));
-
-    let result = |name: &str, value: u64| {
-        ParsedParameter::Result(Parameter::from((name.to_string(), vec![value.to_string()])))
-    };
-    ParsedParameters::new(
-        parameters
-            .parameters()
-            .iter()
-            .filter(|parameter| !matches!(parameter.name(), "_offset" | "_count"))
-            .cloned()
-            .chain([
-                result("_offset", offset.saturating_sub(builtins)),
-                result("_count", count.saturating_sub(shown)),
-            ])
-            .collect(),
+    let (offset, count) = requested_page(parameters);
+    with_page(
+        parameters,
+        offset.saturating_sub(builtins),
+        count.saturating_sub(shown),
     )
 }
 
@@ -158,28 +158,29 @@ impl<B: Backend> Middleware<B> for OperationDefinitions {
         next: Next<'a, B>,
     ) -> Output<'a> {
         Box::pin(async move {
+            let release = ctx.fhir_version.release();
             match &request {
                 FHIRRequest::Create(create) => check_definition(&self.builtins, &create.resource)?,
                 FHIRRequest::Update(UpdateRequest::Instance(update)) => {
-                    check_id(&self.builtins, &update.id)?;
+                    check_id(&self.builtins, release, &update.id)?;
                     check_definition(&self.builtins, &update.resource)?;
                 }
                 FHIRRequest::Update(UpdateRequest::Conditional(update)) => {
                     check_definition(&self.builtins, &update.resource)?;
                 }
                 FHIRRequest::Delete(DeleteRequest::Instance(delete)) => {
-                    check_id(&self.builtins, &delete.id)?;
+                    check_id(&self.builtins, release, &delete.id)?;
                 }
                 FHIRRequest::Read(read) => {
-                    if let Some(builtin) = by_id(&self.builtins, &read.id) {
+                    if let Some(builtin) = by_id(&self.builtins, release, &read.id) {
                         return Ok(FHIRResponse::Read(FHIRReadResponse {
-                            resource: Some(Resource::OperationDefinition(builtin.clone())),
+                            resource: Some(builtin.clone()),
                         }));
                     }
                 }
                 FHIRRequest::Search(search @ SearchRequest::Type(type_request)) => {
                     let found = match self
-                        .search
+                        .search(release)
                         .search(&ctx.fhir_version, &ctx.tenant, &ctx.project, search, None)
                         .await
                     {
@@ -205,24 +206,22 @@ impl<B: Backend> Middleware<B> for OperationDefinitions {
                     let builtin_entries = found
                         .entries
                         .iter()
-                        .filter_map(|entry| by_id(&self.builtins, entry.id.as_ref()))
-                        .map(|builtin| BundleEntry {
-                            search: Some(BundleEntrySearch {
-                                mode: Some(SearchEntryMode::match_()),
-                                ..Default::default()
-                            }),
-                            ..to_bundle_entry(
-                                &fhir_api_root,
-                                Resource::OperationDefinition(builtin.clone()),
-                                None,
-                            )
+                        .filter_map(|entry| by_id(&self.builtins, release, entry.id.as_ref()))
+                        .map(|builtin| {
+                            Ok(BundleEntry {
+                                search: Some(BundleEntrySearch {
+                                    mode: Some(SearchEntryMode::match_()),
+                                    ..Default::default()
+                                }),
+                                ..to_bundle_entry(&fhir_api_root, builtin.clone(), None)?
+                            })
                         })
-                        .collect::<Vec<_>>();
+                        .collect::<Result<Vec<_>, OperationOutcomeError>>()?;
 
                     // The project's share of the page.
                     let project_search =
                         FHIRRequest::Search(SearchRequest::Type(FHIRSearchTypeRequest {
-                            resource_type: ResourceType::OperationDefinition,
+                            resource_type: AnyResourceType::OperationDefinition,
                             parameters: project_parameters,
                         }));
                     let mut response = next.run(state, ctx, project_search).await?;

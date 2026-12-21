@@ -2,13 +2,36 @@ use haste_fhir_client::request::{
     DeleteRequest, FHIRRequest, FHIRResponse, HistoryRequest, InvocationRequest, SearchRequest,
     SearchResponse, UpdateRequest,
 };
-use haste_fhir_model::r4::generated::{
-    resources::{BundleEntry, ResourceType},
-    terminology::SearchEntryMode,
+use haste_fhir_model::AnyResourceType;
+use haste_fhir_model::{
+    BundleEntry, FHIRRelease, Resource, VersionAgnosticResource,
+    terminology::{IssueType, SearchEntryMode},
 };
+use haste_fhir_operation_error::OperationOutcomeError;
 
-/// Converts a FHIRRequest to its corresponding ResourceType if applicable.
-pub fn request_to_resource_type(request: &FHIRRequest) -> Option<&ResourceType> {
+/// The error for what needs a model of `release`, which the server lacks.
+fn no_model(release: FHIRRelease) -> OperationOutcomeError {
+    OperationOutcomeError::error(
+        IssueType::not_supported(),
+        format!("The server has no model of FHIR {}.", release.name()),
+    )
+}
+
+/// `resource`, which every release defines alike, as a resource of
+/// `release`.
+///
+/// # Errors
+///
+/// Not supported if the server has no model of `release`.
+pub fn version_agnostic_to_resource<T: VersionAgnosticResource>(
+    release: FHIRRelease,
+    resource: T,
+) -> Result<Resource, OperationOutcomeError> {
+    release.resource(resource).ok_or_else(|| no_model(release))
+}
+
+/// Converts a FHIRRequest to its corresponding AnyResourceType if applicable.
+pub fn request_to_resource_type(request: &FHIRRequest) -> Option<&AnyResourceType> {
     match request {
         FHIRRequest::Create(req) => Some(&req.resource_type),
         // Instance Operations

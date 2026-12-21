@@ -1,0 +1,48 @@
+{
+  "resourceType" : "CodeSystem",
+  "id" : "designation-display",
+  "url" : "http://hl7.org/fhir/test/CodeSystem/designation-display",
+  "version" : "1.0.0",
+  "name" : "TestCodeSystemDesignationDisplay",
+  "title" : "Test Code System: displays in designations",
+  "status" : "active",
+  "experimental" : false,
+  "date" : "2026-12-04",
+  "publisher" : "FHIR Project",
+  "description" : "Codes with designations whose use is designation-usage#display, which are displays as much as the concept's own display is",
+  "caseSensitive" : true,
+  "content" : "complete",
+  "concept" : [{
+    "code" : "beta",
+    "display" : "Beta",
+    "designation" : [{
+      "use" : {
+        "system" : "http://terminology.hl7.org/CodeSystem/designation-usage",
+        "code" : "display"
+      },
+      "value" : "Beta alt"
+    }]
+  },
+  {
+    "code" : "gamma",
+    "display" : "Gamma",
+    "designation" : [{
+      "language" : "de",
+      "use" : {
+        "system" : "http://terminology.hl7.org/CodeSystem/designation-usage",
+        "code" : "display"
+      },
+      "value" : "Gamma (de)"
+    }]
+  },
+  {
+    "code" : "delta",
+    "designation" : [{
+      "use" : {
+        "system" : "http://terminology.hl7.org/CodeSystem/designation-usage",
+        "code" : "display"
+      },
+      "value" : "Delta alt"
+    }]
+  }]
+}

@@ -11,7 +11,8 @@ export type ParamType =
   | "date"
   | "number"
   | "quantity"
-  | "uri";
+  | "uri"
+  | "special";
 
 export type Assertion = {
   label: string;
@@ -57,16 +58,28 @@ export const INTERACTIONS: readonly Interaction[] = [
 ];
 
 // ---------------------------------------------------------------------------
-// Loading: every section on the page shares one request.
+// Loading: every section on a release's page shares one request.
 // ---------------------------------------------------------------------------
 
-let request: Promise<SupportData> | undefined;
+/** The FHIR releases that have a conformance report (scripts/generate/test-support.mjs). */
+export type Release = "r4" | "r5";
 
-function load(): Promise<SupportData> {
-  request ??= fetch("/test-reports/support.json").then((response) => {
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    return response.json() as Promise<SupportData>;
-  });
+const REPORTS: Record<Release, string> = {
+  r4: "/test-reports/support.json",
+  r5: "/test-reports/support-r5.json",
+};
+
+const requests = new Map<Release, Promise<SupportData>>();
+
+function load(release: Release): Promise<SupportData> {
+  let request = requests.get(release);
+  if (!request) {
+    request = fetch(REPORTS[release]).then((response) => {
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      return response.json() as Promise<SupportData>;
+    });
+    requests.set(release, request);
+  }
   return request;
 }
 
@@ -75,21 +88,21 @@ export type LoadState =
   | { status: "error" }
   | { status: "ready"; data: SupportData };
 
-export function useSupportData(): LoadState {
+export function useSupportData(release: Release): LoadState {
   const [state, setState] = useState<LoadState>({ status: "loading" });
   useEffect(() => {
     let active = true;
-    load().then(
+    load(release).then(
       (data) => active && setState({ status: "ready", data }),
       () => {
-        request = undefined;
+        requests.delete(release);
         if (active) setState({ status: "error" });
       },
     );
     return () => {
       active = false;
     };
-  }, []);
+  }, [release]);
   return state;
 }
 

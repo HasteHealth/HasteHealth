@@ -5,7 +5,6 @@ import { useAtomValue } from "jotai";
 import React, { useEffect, useMemo, useState } from "react";
 
 import { FHIRSearchInput } from "@haste-health/components";
-import { R4 } from "@haste-health/fhir-types/versions";
 
 import { getClient } from "../db/client";
 import {
@@ -18,6 +17,7 @@ import {
   parseCommand,
   targetPath,
 } from "../query/model";
+import { getFHIRVersion } from "../db/fhirVersion";
 
 export interface CommandBarProps {
   /** The command currently shown, used to seed the input. */
@@ -64,6 +64,7 @@ export function CommandBar({
   busy,
 }: Readonly<CommandBarProps>) {
   const client = useAtomValue(getClient);
+  const fhirVersion = useAtomValue(getFHIRVersion);
   const [verb, setVerb] = useState<Verb>(command?.verb ?? "GET");
   const [text, setText] = useState(command ? targetPath(command) : "");
 
@@ -134,7 +135,7 @@ export function CommandBar({
             path
             autoFocus
             client={client}
-            fhirVersion={R4}
+            fhirVersion={fhirVersion}
             value={text}
             onChange={setText}
             onSubmit={run}

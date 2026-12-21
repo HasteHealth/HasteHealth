@@ -1,0 +1,33 @@
+{
+  "description": "Include Haste Health's own resource types (artifacts/haste/hastehealth-core/definitions/haste-health/terminology/resource_types.json) wherever FHIR resource types are allowed, as R4's package does. R5's value sets of types are resource-types, all-resource-types (which version-independent-all-resource-types includes), fhir-types and concrete-fhir-types.",
+  "patches": [
+    {
+      "target": { "resourceType": "ValueSet", "id": "resource-types" },
+      "operations": [
+        { "op": "test", "path": "/compose/include/0/system", "value": "http://hl7.org/fhir/fhir-types" },
+        { "op": "add", "path": "/compose/include/-", "value": { "system": "https://haste.health/fhir/resource-types" } }
+      ]
+    },
+    {
+      "target": { "resourceType": "ValueSet", "id": "all-resource-types" },
+      "operations": [
+        { "op": "test", "path": "/compose/include/0/system", "value": "http://hl7.org/fhir/fhir-types" },
+        { "op": "add", "path": "/compose/include/-", "value": { "system": "https://haste.health/fhir/resource-types" } }
+      ]
+    },
+    {
+      "target": { "resourceType": "ValueSet", "id": "fhir-types" },
+      "operations": [
+        { "op": "test", "path": "/compose/include/0/system", "value": "http://hl7.org/fhir/fhir-types" },
+        { "op": "add", "path": "/compose/include/-", "value": { "system": "https://haste.health/fhir/resource-types" } }
+      ]
+    },
+    {
+      "target": { "resourceType": "ValueSet", "id": "concrete-fhir-types" },
+      "operations": [
+        { "op": "test", "path": "/compose/include/0/system", "value": "http://hl7.org/fhir/fhir-types" },
+        { "op": "add", "path": "/compose/include/-", "value": { "system": "https://haste.health/fhir/resource-types" } }
+      ]
+    }
+  ]
+}
