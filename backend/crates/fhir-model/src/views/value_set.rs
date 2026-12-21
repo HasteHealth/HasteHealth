@@ -52,25 +52,51 @@ pub struct ComposeConceptView<'a> {
 /// One concept of an expansion, with the concepts nested in it, as an engine
 /// computes it for any release. [`ValueSetView::expanded`] makes it the
 /// release's `ValueSet.expansion.contains`.
-#[derive(Clone, Debug, Default)]
+///
+/// It is written as JSON the way each release writes those elements, so an
+/// engine can measure a concept before the release's resource is built.
+#[derive(Clone, Debug, Default, haste_fhir_serialization_json::derive::FHIRSerdeSerialize)]
+#[fhir_serialize_type = "complex"]
 pub struct ExpansionConcept {
+    #[primitive]
     pub system: Option<Box<FHIRUri>>,
+    #[primitive]
     pub version: Option<Box<FHIRString>>,
+    #[primitive]
     pub code: Option<Box<FHIRCode>>,
+    #[primitive]
     pub display: Option<Box<FHIRString>>,
     pub designation: Option<Vec<ConceptDesignation>>,
     pub contains: Option<Vec<ExpansionConcept>>,
 }
 
+impl ExpansionConcept {
+    /// Writes the concept as JSON at the end of `json`, with the concepts
+    /// nested in it.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if a value inside refuses to be written.
+    #[inline(never)]
+    pub fn write_json(&self, json: &mut Vec<u8>) -> Result<(), serde_json::Error> {
+        serde_json::to_writer(json, self)
+    }
+}
+
 /// A designation of a concept: another way of saying it, in a language or for
 /// a use.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, haste_fhir_serialization_json::derive::FHIRSerdeSerialize)]
+#[fhir_serialize_type = "complex"]
 pub struct ConceptDesignation {
     pub id: Option<String>,
     pub extension: Option<Vec<Extension>>,
+    #[rename_field = "modifierExtension"]
     pub modifier_extension: Option<Vec<Extension>>,
+    #[primitive]
     pub language: Option<Box<FHIRCode>>,
+    #[rename_field = "use"]
     pub use_: Option<Box<Coding>>,
+    #[primitive]
     pub value: Box<FHIRString>,
 }
 
