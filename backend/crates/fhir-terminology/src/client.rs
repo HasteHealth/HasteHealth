@@ -112,9 +112,11 @@ struct ExpansionState {
     /// The code systems resolved so far by canonical, `None` where the
     /// canonical names none.
     code_systems: HashMap<String, Option<Arc<Resource>>>,
-    /// Where a concept that holds more than values is written to be
-    /// measured, kept from one to the next.
-    json: Vec<u8>,
+    /// A buffer a concept that holds more than values is written into as
+    /// JSON to be measured. Only its length is read. It is cleared and used
+    /// again for the next such concept, so that measuring one does not
+    /// allocate a new buffer each time.
+    concept_buffer: Vec<u8>,
 }
 
 impl ExpansionState {
@@ -127,7 +129,7 @@ impl ExpansionState {
             concepts: 0,
             bytes: 0,
             code_systems: HashMap::new(),
-            json: Vec::new(),
+            concept_buffer: Vec::new(),
         }
     }
 
@@ -187,14 +189,16 @@ impl ExpansionState {
         let bytes = if let Some(bytes) = values_json_len(concept) {
             bytes
         } else {
-            self.json.clear();
-            concept.write_json(&mut self.json).map_err(|error| {
-                OperationOutcomeError::fatal(
-                    IssueType::exception(),
-                    format!("Failed to measure a concept of the expansion: {error}"),
-                )
-            })?;
-            self.json.len()
+            self.concept_buffer.clear();
+            concept
+                .write_json(&mut self.concept_buffer)
+                .map_err(|error| {
+                    OperationOutcomeError::fatal(
+                        IssueType::exception(),
+                        format!("Failed to measure a concept of the expansion: {error}"),
+                    )
+                })?;
+            self.concept_buffer.len()
         };
 
         self.bytes = self.bytes.saturating_add(bytes);
