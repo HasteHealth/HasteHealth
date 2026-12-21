@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797894418402,
+  "lastUpdate": 1797894639743,
   "repoUrl": "https://github.com/HasteHealth/HasteHealth",
   "entries": {
     "Coverage": [
@@ -5100,6 +5100,36 @@ window.BENCHMARK_DATA = {
             "value": 55.7,
             "unit": "%",
             "extra": "47533 of 85348 lines"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "ralph@haste.health",
+            "name": "RP",
+            "username": "confused-moniker"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "5a54aa39ce91d95063ba879936ea1e31c6b8084c",
+          "message": "[Performance] fhir-search Elasticsearch indexing: evaluate only the branches of a shared parameter that can select from the resource type (#1769)\n\nCo-authored-by: Claude <noreply@anthropic.com>",
+          "timestamp": "2026-12-21T16:44:33-06:00",
+          "tree_id": "d9cad8ee3ead2a5a5e0e7a58882b9671985e8561",
+          "url": "https://github.com/HasteHealth/HasteHealth/commit/5a54aa39ce91d95063ba879936ea1e31c6b8084c"
+        },
+        "date": 1797894638472,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "Unit test line coverage",
+            "value": 55.6,
+            "unit": "%",
+            "extra": "47430 of 85238 lines"
           }
         ]
       }
