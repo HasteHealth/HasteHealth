@@ -178,8 +178,8 @@ struct ConvertedWrite {
     type_row: Option<Vec<Option<ColumnValue>>>,
     /// One slot per anchor column.
     anchor_row: Vec<Option<ColumnValue>>,
-    /// Shared-table values, keyed by parameter URL.
-    dynamic: Vec<(String, InsertableIndex)>,
+    /// Shared-table values, keyed by parameter identity.
+    dynamic: Vec<(i64, InsertableIndex)>,
 }
 
 /// A column's single value.
@@ -208,6 +208,8 @@ struct ParameterSet {
     /// type, `None` when it selects nothing.
     expressions: Vec<Option<Arc<str>>>,
     url_by_code: HashMap<String, String>,
+    /// URL → shared-table identity, hashed once per set.
+    identity_by_url: HashMap<String, i64>,
 }
 
 /// Resolves each distinct group once. Deletes evaluate nothing and are
@@ -273,6 +275,16 @@ fn parameter_set(
         })
         .collect();
 
+    let identity_by_url = parameters
+        .iter()
+        .filter_map(|p| {
+            let url = p.search_parameter.url.value.as_deref()?;
+            let identity =
+                keys::param_identity(resource.tenant.as_ref(), resource.project.as_ref(), url);
+            Some((url.to_string(), identity))
+        })
+        .collect();
+
     let resource_type = resource.resource_type.as_ref();
     let expressions = parameters
         .iter()
@@ -293,6 +305,7 @@ fn parameter_set(
         parameters,
         expressions,
         url_by_code,
+        identity_by_url,
     })
 }
 
@@ -428,16 +441,22 @@ async fn convert_write(
         .system_entries
         .into_iter()
         .filter(|(code, _)| !has_column(code))
-        .filter_map(|(code, insertable)| Some((set.url_by_code.get(&code)?.clone(), insertable)));
+        .filter_map(|(code, insertable)| {
+            let url = set.url_by_code.get(&code)?;
+            Some((*set.identity_by_url.get(url)?, insertable))
+        });
+    // A URL outside the set is hashed as before.
+    let dynamic_entries = index.dynamic_entries.into_iter().map(|(url, insertable)| {
+        let identity = set.identity_by_url.get(&url).copied().unwrap_or_else(|| {
+            keys::param_identity(resource.tenant.as_ref(), resource.project.as_ref(), &url)
+        });
+        (identity, insertable)
+    });
 
     Ok(ConvertedWrite {
         type_row,
         anchor_row,
-        dynamic: index
-            .dynamic_entries
-            .into_iter()
-            .chain(column_less)
-            .collect(),
+        dynamic: dynamic_entries.chain(column_less).collect(),
     })
 }
 
@@ -667,10 +686,13 @@ fn add_parameter_rows(
     rows: &mut SharedRows,
     res_key: i64,
     resource: &ResourceKey,
-    param_url: &str,
+    param_identity: i64,
     insertable: &InsertableIndex,
 ) {
-    let key = || row_key(res_key, resource, param_url);
+    let key = || RowKey {
+        res_key,
+        param_identity,
+    };
 
     match insertable {
         InsertableIndex::String(values) => extend_text(&mut rows.string, key(), values),
@@ -933,6 +955,44 @@ struct AnchorKey {
     existed: bool,
 }
 
+/// Lays the batch out as shared-table rows and per-type rows.
+fn assemble_rows<'a>(
+    writes: &[&'a Converted],
+    anchors: &HashMap<ResourceKey, AnchorKey>,
+) -> (SharedRows, HashMap<&'a str, Vec<TypeRow<'a>>>) {
+    writes
+        .iter()
+        .filter_map(|entry| Some((entry, entry.write.as_ref()?, anchors.get(&entry.key)?)))
+        .fold(
+            (
+                SharedRows::default(),
+                HashMap::<&str, Vec<TypeRow<'_>>>::new(),
+            ),
+            |(mut shared_rows, mut type_rows), (entry, write, anchor)| {
+                for (param_identity, insertable) in &write.dynamic {
+                    add_parameter_rows(
+                        &mut shared_rows,
+                        anchor.res_key,
+                        &entry.key,
+                        *param_identity,
+                        insertable,
+                    );
+                }
+                if let Some(slots) = &write.type_row {
+                    type_rows
+                        .entry(entry.key.resource_type.as_str())
+                        .or_default()
+                        .push(TypeRow {
+                            res_key: anchor.res_key,
+                            key: &entry.key,
+                            slots,
+                        });
+                }
+                (shared_rows, type_rows)
+            },
+        )
+}
+
 /// Writes the batch in one transaction.
 ///
 /// The anchor goes first: its upsert allocates or keeps each `res_key` and
@@ -971,37 +1031,7 @@ async fn write_batch(
 
     // A resource missing from `anchors` has a newer version already indexed
     // and keeps its rows.
-    let (shared_rows, type_rows) = writes
-        .iter()
-        .filter_map(|entry| Some((entry, entry.write.as_ref()?, anchors.get(&entry.key)?)))
-        .fold(
-            (
-                SharedRows::default(),
-                HashMap::<&str, Vec<TypeRow<'_>>>::new(),
-            ),
-            |(mut shared_rows, mut type_rows), (entry, write, anchor)| {
-                for (param_url, insertable) in &write.dynamic {
-                    add_parameter_rows(
-                        &mut shared_rows,
-                        anchor.res_key,
-                        &entry.key,
-                        param_url,
-                        insertable,
-                    );
-                }
-                if let Some(slots) = &write.type_row {
-                    type_rows
-                        .entry(entry.key.resource_type.as_str())
-                        .or_default()
-                        .push(TypeRow {
-                            res_key: anchor.res_key,
-                            key: &entry.key,
-                            slots,
-                        });
-                }
-                (shared_rows, type_rows)
-            },
-        );
+    let (shared_rows, type_rows) = assemble_rows(&writes, &anchors);
 
     for (resource_type, rows) in &type_rows {
         if let Some(schema) = schema_registry.schemas.get(*resource_type) {
@@ -1362,6 +1392,7 @@ async fn insert_type_rows(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use haste_jwt::{ProjectId, ResourceId, TenantId, VersionId};
 
     /// The columns of `INSERT INTO <table> (...)`.
     fn inserted_columns(sql: &str) -> Vec<String> {
@@ -1426,5 +1457,72 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    #[ignore = "timing probe: cargo test --release -p haste-fhir-search --lib probe_assemble -- --ignored --nocapture"]
+    async fn probe_assemble() {
+        static RESOURCES: &[&str] = &[
+            include_str!("../../../fhirpath/test_data/synthea_patient.json"),
+            include_str!(
+                "../../../../../artifacts/r4/test-data/examples-json/observation-example.json"
+            ),
+            include_str!(
+                "../../../../../artifacts/r4/test-data/examples-json/encounter-example.json"
+            ),
+        ];
+        let registry = crate::pg_search::schema_registry(FHIRRelease::R4).clone();
+        let resources: Vec<IndexResource> = (0..1000)
+            .map(|i| {
+                let resource = FHIRRelease::R4
+                    .parse_any_type(RESOURCES[i % RESOURCES.len()].as_bytes())
+                    .unwrap();
+                IndexResource {
+                    id: ResourceId::new(format!("r{i}")),
+                    version_id: VersionId::new(format!("v{i}")),
+                    tenant: TenantId::new("tenant-a".to_string()).unwrap(),
+                    project: ProjectId::new("project-a".to_string()).unwrap(),
+                    fhir_method: FHIRMethod::Create,
+                    resource_type: resource.resource_type(),
+                    resource,
+                    sequence: i as i64,
+                }
+            })
+            .collect();
+        let sets = resolve_parameter_sets(
+            &crate::memory::SystemParameters,
+            FHIRRelease::R4,
+            &resources,
+        )
+        .await
+        .unwrap();
+        let (kept, superseded) = dedupe_keep_last(resources);
+        let (converted, failed) =
+            convert_batch(Arc::new(FPEngine::new()), registry, &sets, kept, superseded)
+                .await
+                .unwrap();
+        assert!(failed.is_empty());
+        let writes: Vec<&Converted> = converted.iter().collect();
+        let anchors: HashMap<ResourceKey, AnchorKey> = converted
+            .iter()
+            .enumerate()
+            .map(|(i, c)| {
+                let anchor = AnchorKey {
+                    res_key: i as i64,
+                    resource_type: c.key.resource_type.clone(),
+                    existed: false,
+                };
+                (c.key.clone(), anchor)
+            })
+            .collect();
+        let mut samples: Vec<_> = (0..41)
+            .map(|_| {
+                let start = std::time::Instant::now();
+                std::hint::black_box(assemble_rows(&writes, &anchors));
+                start.elapsed()
+            })
+            .collect();
+        samples.sort();
+        println!("assemble_rows median={:?}", samples[samples.len() / 2]);
     }
 }
