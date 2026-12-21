@@ -24,6 +24,7 @@
 use super::{
     Cx, Environment, Gate, PolicyPrincipal, RulePath, attributes::substitute, config, gate,
 };
+use crate::request_reflection::RequestReflection;
 use haste_fhir_client::url::{Parameter, ParsedParameter, ParsedParameters};
 use haste_fhir_model::{AnyResourceType, FHIRRelease};
 use haste_fhir_model::{
@@ -31,7 +32,12 @@ use haste_fhir_model::{
     terminology::{Accesspolicyv3rulekind, Accesspolicyv3ruletype},
 };
 use haste_fhirpath::Config;
-use std::{future::Future, pin::Pin, ptr, sync::Arc};
+use std::{
+    future::Future,
+    pin::Pin,
+    ptr,
+    sync::{Arc, OnceLock},
+};
 
 /// Parameters a row matches every one of. With none it matches every row.
 pub type Branch = Vec<Parameter>;
@@ -117,6 +123,12 @@ impl Visible {
 /// `environment`: what the policies in `granting`, those that grant the search, make
 /// visible, less what the constraint rules of `policies` and `granting` hide. See the
 /// module documentation.
+///
+/// A request returns rows of a type it is not a request for (what a search includes,
+/// say), and for those it also stands for a search of that type
+/// ([`RequestReflection::search_of`]): a constraint applies when its gates hold for
+/// either, so a rule written for requests on the type holds the rows another request
+/// brings along too.
 pub async fn visible<'p>(
     environment: &Environment<'_>,
     policies: impl IntoIterator<Item = &'p AccessPolicyV3>,
@@ -128,13 +140,15 @@ pub async fn visible<'p>(
         .iter()
         .copied()
         .filter(|policy| !policies.iter().any(|known| ptr::eq(*known, *policy)));
-    let resource_type = resource_type.as_ref();
+    // The search of the type the request stands for, worked out when a policy first
+    // needs it.
+    let as_search = OnceLock::new();
 
     let mut permit = Some(Vec::new());
     let mut deny = Vec::new();
     for policy in policies.iter().copied().chain(others) {
         let grants = granting.iter().any(|granter| ptr::eq(*granter, policy));
-        let found = constrained(environment, policy, resource_type, grants).await;
+        let found = constrained(environment, &as_search, policy, resource_type, grants).await;
         deny.extend(found.deny);
         if grants {
             permit = match (permit, found.permit) {
@@ -194,16 +208,19 @@ struct Found {
 }
 
 /// What `policy`'s constraint rules reaching the request say of `resource_type`. Its
-/// permit constraints are read only when it `grants` the search.
+/// permit constraints are read only when it `grants` the search. `as_search` is the
+/// search of the type the request stands for, once a policy has needed it.
 async fn constrained(
     environment: &Environment<'_>,
+    as_search: &OnceLock<Option<RequestReflection>>,
     policy: &AccessPolicyV3,
-    resource_type: &str,
+    resource_type: AnyResourceType,
     grants: bool,
 ) -> Found {
+    let type_name = resource_type.as_ref();
     let rules = policy.rule.as_deref().unwrap_or_default();
     // Most policies have no constraint on the type: nothing is evaluated for them.
-    if !rules.iter().any(|rule| mentions(rule, resource_type)) {
+    if !rules.iter().any(|rule| mentions(rule, type_name)) {
         return Found {
             permit: None,
             deny: Vec::new(),
@@ -211,15 +228,38 @@ async fn constrained(
     }
 
     let principal = PolicyPrincipal::of(environment.principal, policy);
+    let substitution = config(None, &principal);
+    let mut reached = Reached::default();
     let walk = Walk {
         cx: Cx::new(environment, policy, &principal),
         principal: &principal,
-        substitution: config(None, &principal),
-        resource_type,
+        substitution: substitution.clone(),
+        resource_type: type_name,
         grants,
     };
-    let mut reached = Reached::default();
     walk.rules(rules, None, false, &mut reached).await;
+
+    // A rule the request did not reach may be one for requests on the type itself, which
+    // the rows are held to as well when the request is not for the type. Where it
+    // reached every rule there is nothing more to find, and the search is not made.
+    if reached.unreached
+        && let Some(request) =
+            as_search.get_or_init(|| environment.request.search_of(resource_type))
+    {
+        let environment = Environment {
+            request,
+            principal: environment.principal,
+            request_attributes: environment.request_attributes,
+        };
+        let walk = Walk {
+            cx: Cx::new(&environment, policy, &principal),
+            principal: &principal,
+            substitution,
+            resource_type: type_name,
+            grants,
+        };
+        walk.rules(rules, None, false, &mut reached).await;
+    }
     Found {
         permit: reached.narrows.then_some(reached.permit),
         deny: reached.deny,
@@ -255,6 +295,9 @@ struct Walk<'e> {
 /// What a walk has found so far.
 #[derive(Default)]
 struct Reached {
+    /// Whether the request did not reach, or may not have reached, a rule that holds a
+    /// constraint for the type.
+    unreached: bool,
     /// Whether a permit constraint for the type applies, or may.
     narrows: bool,
     permit: Vec<Branch>,
@@ -278,9 +321,15 @@ impl Walk<'_> {
                 }
                 let path = RulePath { parent, index };
                 let uncertain = match gate(&self.cx, rule, &path).await {
-                    Gate::Closed(_) => continue,
+                    Gate::Closed(_) => {
+                        reached.unreached = true;
+                        continue;
+                    }
                     Gate::Open => uncertain,
-                    Gate::Unknown(_) => true,
+                    Gate::Unknown(_) => {
+                        reached.unreached = true;
+                        true
+                    }
                 };
                 if rule.kind == Accesspolicyv3rulekind::constraint() {
                     self.constraint(rule, &path, uncertain, reached).await;

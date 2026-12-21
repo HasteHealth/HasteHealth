@@ -358,3 +358,132 @@ fn the_predicate_is_normalized() {
     );
     assert_eq!(not.permit.as_ref().map(Vec::len), Some(2));
 }
+
+/// The Observations user-1's `request` may return, under the policy alone and granted
+/// by it.
+async fn observations_brought_along(
+    policy: &AccessPolicyV3,
+    request: &RequestReflection,
+) -> Visible {
+    let principal = Principal {
+        user: "user-1".to_string(),
+        ..Default::default()
+    };
+    let request_attributes = AttributeValues::default();
+    let environment = Environment {
+        request,
+        principal: &principal,
+        request_attributes: &request_attributes,
+    };
+    visible(
+        &environment,
+        [policy],
+        &[policy],
+        AnyResourceType::Observation,
+    )
+    .await
+}
+
+/// Regression test: a constraint under a rule for requests on its own type was not
+/// reached by a search of another type, whose includes then got every row.
+#[tokio::test]
+async fn a_constraint_under_a_rule_for_its_type_holds_what_another_search_includes() {
+    let nested = policy(
+        "nested",
+        vec![
+            decision("permit", "%request.resource_type = 'Patient'", vec![]),
+            decision(
+                "permit",
+                "%request.resource_type = 'Observation'",
+                vec![
+                    decision("permit", "true", vec![]),
+                    constraint("permit", "Observation", "patient=Patient/A"),
+                    constraint("deny", "Observation", "_tag=hidden"),
+                ],
+            ),
+        ],
+    );
+    let narrowed = (
+        Some(strings(&[&["patient=Patient/A"]])),
+        strings(&[&["_tag=hidden"]]),
+    );
+
+    // A search of Observations, and a search of Patients that includes them.
+    for searched in [AnyResourceType::Observation, AnyResourceType::Patient] {
+        let rows = observations_brought_along(&nested, &search(searched)).await;
+        assert_eq!(read(&rows), narrowed, "{}", searched.as_ref());
+    }
+}
+
+#[tokio::test]
+async fn a_constraint_for_the_request_itself_still_holds_what_it_includes() {
+    // Written for searches of Patients: it holds the Observations they include, and
+    // says nothing of a search of Observations.
+    let for_patients = policy(
+        "for-patients",
+        vec![
+            decision("permit", "true", vec![]),
+            targeted(
+                constraint("permit", "Observation", "patient=Patient/A"),
+                "%request.resource_type = 'Patient'",
+            ),
+        ],
+    );
+    let included =
+        observations_brought_along(&for_patients, &search(AnyResourceType::Patient)).await;
+    assert_eq!(
+        read(&included),
+        (Some(strings(&[&["patient=Patient/A"]])), vec![])
+    );
+    let searched =
+        observations_brought_along(&for_patients, &search(AnyResourceType::Observation)).await;
+    assert!(searched.is_everything());
+
+    // With one written for each, an include gets the rows of both.
+    let both = policy(
+        "both",
+        vec![
+            decision("permit", "true", vec![]),
+            targeted(
+                constraint("permit", "Observation", "patient=Patient/A"),
+                "%request.resource_type = 'Patient'",
+            ),
+            targeted(
+                constraint("permit", "Observation", "patient=Patient/B"),
+                "%request.resource_type = 'Observation'",
+            ),
+        ],
+    );
+    let included = observations_brought_along(&both, &search(AnyResourceType::Patient)).await;
+    assert_eq!(
+        read(&included),
+        (
+            Some(strings(&[&["patient=Patient/A"], &["patient=Patient/B"]])),
+            vec![]
+        )
+    );
+}
+
+#[test]
+fn a_request_stands_for_a_search_of_the_other_types_it_returns() {
+    use haste_reflect::MetaValue;
+
+    let patients = search(AnyResourceType::Patient);
+    assert!(patients.search_of(AnyResourceType::Patient).is_none());
+
+    let observations = patients.search_of(AnyResourceType::Observation).unwrap();
+    let field = |name: &str| {
+        observations
+            .get_field(name)
+            .and_then(|value| value.as_any().downcast_ref::<String>().cloned())
+    };
+    assert_eq!(field("type").as_deref(), Some("search"));
+    assert_eq!(field("level").as_deref(), Some("type"));
+    assert_eq!(field("resource_type").as_deref(), Some("Observation"));
+    assert_eq!(
+        field("channel"),
+        patients
+            .get_field("channel")
+            .and_then(|value| value.as_any().downcast_ref::<String>().cloned())
+    );
+}

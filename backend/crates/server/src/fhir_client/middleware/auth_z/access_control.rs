@@ -2019,6 +2019,47 @@ mod tests {
         assert!(refused.check_search(&search).await.is_err());
     }
 
+    /// The Observations a search of Patients includes are held to what a search of
+    /// Observations is, also where the constraint is under a rule for requests on
+    /// Observation, which a search of Patients is not.
+    #[tokio::test]
+    async fn an_include_is_held_to_a_constraint_under_a_rule_for_its_type() {
+        use haste_fhir_search::memory::search::satisfies;
+
+        let rule = |target: &str| v3_policy("rule", "permit", target).rule.unwrap().remove(0);
+        let mut for_observations = rule("%request.resource_type = 'Observation'");
+        for_observations.combining = Some(Accesspolicyv3combining::deny_overrides());
+        for_observations.rule = Some(vec![
+            rule("true"),
+            observation_constraint("permit", "patient=Patient/A"),
+        ]);
+        let mut policy = v3_policy("nested", "permit", "%request.resource_type = 'Patient'");
+        policy.rule.as_mut().unwrap().push(for_observations);
+
+        let search = SearchRequest::Type(FHIRSearchTypeRequest {
+            resource_type: AnyResourceType::Patient,
+            parameters: ParsedParameters::try_from("_revinclude=Observation:patient").unwrap(),
+        });
+        let narrowed = request_policy(v3_only(vec![policy]))
+            .check_search(&search)
+            .await
+            .unwrap();
+        let observations = Rows::of(&narrowed, &AnyResourceType::Observation)
+            .expect("the Observations the search includes are narrowed");
+        let permit = observations.permit.as_ref().expect("to a patient's");
+
+        let mut included = Vec::new();
+        for row in rows() {
+            if satisfies(haste_fhir_model::FHIRRelease::R4, &row, permit)
+                .await
+                .unwrap()
+            {
+                included.extend(row.id().clone());
+            }
+        }
+        assert_eq!(included, ["obs-a"]);
+    }
+
     /// A write is held to the rows of the types its policies constrain, as a
     /// search is: storage checks the versions it changes against them.
     #[tokio::test]

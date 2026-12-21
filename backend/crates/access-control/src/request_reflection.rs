@@ -1,5 +1,9 @@
-use haste_fhir_client::request::{
-    DeleteRequest, FHIRRequest, HistoryRequest, InvocationRequest, SearchRequest, UpdateRequest,
+use haste_fhir_client::{
+    request::{
+        DeleteRequest, FHIRRequest, FHIRSearchTypeRequest, HistoryRequest, InvocationRequest,
+        SearchRequest, UpdateRequest,
+    },
+    url::ParsedParameters,
 };
 use haste_fhir_model::AnyResourceType;
 use haste_reflect::MetaValue;
@@ -49,6 +53,31 @@ impl RequestReflection {
         };
 
         RequestReflection(request, local_data)
+    }
+
+    /// The search of every `resource_type` this request stands for where it
+    /// returns rows of that type without being a request for it: what a search
+    /// includes, or an operation or a request across types reads. It arrived
+    /// as this request did. `None` when the request is for `resource_type`
+    /// itself.
+    #[must_use]
+    pub fn search_of(&self, resource_type: AnyResourceType) -> Option<Self> {
+        if self.1.resource_type.as_deref() == Some(resource_type.as_ref()) {
+            return None;
+        }
+        let search = FHIRRequest::Search(SearchRequest::Type(FHIRSearchTypeRequest {
+            resource_type,
+            parameters: ParsedParameters::new(Vec::new()),
+        }));
+        Some(RequestReflection(
+            search,
+            LocalData {
+                request_type: "search".to_string(),
+                request_level: "type".to_string(),
+                resource_type: Some(resource_type.as_ref().to_string()),
+                channel: self.1.channel.clone(),
+            },
+        ))
     }
 
     /// The resource type the request names, as the request carries it.
