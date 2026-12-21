@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797894639743,
+  "lastUpdate": 1797894646040,
   "repoUrl": "https://github.com/HasteHealth/HasteHealth",
   "entries": {
     "Coverage": [
@@ -5130,6 +5130,36 @@ window.BENCHMARK_DATA = {
             "value": 55.6,
             "unit": "%",
             "extra": "47430 of 85238 lines"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "ralph@haste.health",
+            "name": "RP",
+            "username": "confused-moniker"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "479983d4f3f74ee4297441cfbecc4f8777713911",
+          "message": "cargo audit no longer ignores the crypto-bigint advisory (#1772)",
+          "timestamp": "2026-12-21T16:47:55-06:00",
+          "tree_id": "eed8002b464e1bf36a4367d2d6565e99b2129720",
+          "url": "https://github.com/HasteHealth/HasteHealth/commit/479983d4f3f74ee4297441cfbecc4f8777713911"
+        },
+        "date": 1797894644111,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "Unit test line coverage",
+            "value": 55.7,
+            "unit": "%",
+            "extra": "47525 of 85348 lines"
           }
         ]
       }
