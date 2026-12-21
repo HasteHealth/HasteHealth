@@ -54,11 +54,15 @@ jobs:
           } >> "$GITHUB_OUTPUT"
 
       # The pull request merged into its base, as <Test> Testing checks it out.
+      # With its history and the base branch: the scanner compares the two to
+      # find the lines the pull request changed. Without them it counts every
+      # line of a changed file as new.
       - name: Check out the pull request
         if: steps.pr.outputs.number
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: refs/pull/${{ steps.pr.outputs.number }}/merge
+          fetch-depth: 0
           persist-credentials: false
           path: source
 
