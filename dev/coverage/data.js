@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797800358008,
+  "lastUpdate": 1797877773660,
   "repoUrl": "https://github.com/HasteHealth/HasteHealth",
   "entries": {
     "Coverage": [
@@ -4860,6 +4860,36 @@ window.BENCHMARK_DATA = {
             "value": 55.4,
             "unit": "%",
             "extra": "46811 of 84504 lines"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "ralph@haste.health",
+            "name": "RP",
+            "username": "confused-moniker"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "bbf386b0b2ed62397afb83e6d2f1214feb05d2cb",
+          "message": "Delete cached policies on principal deletion (#1761)",
+          "timestamp": "2026-12-21T12:14:57-06:00",
+          "tree_id": "68d738c23c437d94d12fff9fdf2c1c5e53b924d1",
+          "url": "https://github.com/HasteHealth/HasteHealth/commit/bbf386b0b2ed62397afb83e6d2f1214feb05d2cb"
+        },
+        "date": 1797877771452,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "Unit test line coverage",
+            "value": 55.4,
+            "unit": "%",
+            "extra": "46889 of 84591 lines"
           }
         ]
       }
