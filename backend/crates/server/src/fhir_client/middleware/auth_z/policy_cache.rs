@@ -460,11 +460,11 @@ async fn principal_facts<Source: PolicySource>(
     };
     let mut keys = assignments;
     keys.push((principal_type, ResourceId::new(principal_id.to_string())));
-    let mut stored_principal = false;
+    let mut principal_exists = false;
     let mut practitioner = None;
     for resource in source.read_current(tenant, project, &keys).await? {
         let (link, access_policy, policy_type) = if resource.resource_type() == principal_type {
-            stored_principal = true;
+            principal_exists = true;
             practitioner = resource
                 .as_version_agnostic::<Membership>()
                 .and_then(|membership| membership.link.as_deref())
@@ -501,7 +501,7 @@ async fn principal_facts<Source: PolicySource>(
     }
 
     // Deleted since its token was issued: what still names it applies to no one.
-    if !stored_principal {
+    if !principal_exists {
         policies.clear();
     }
     let mut seen = HashSet::new();
