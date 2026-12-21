@@ -70,6 +70,10 @@ overrides:
   # the same exports and is ESM only: these CommonJS packages require() it, which needs Node
   # 22.12 or later.
   css-what@<8.1.0: ^8.1.0
+  # cheerio (under Docusaurus's blog plugin, which writes the feeds with it) and its
+  # parse5-htmlparser2-tree-adapter ask for ^7, but only 8.1.1 is patched. 8 is ESM only, as
+  # css-what above.
+  parse5@>=7.0.0 <8.1.1: ^8.1.1
   # flat-cache 3 (under Storybook's react-docgen-typescript-plugin) deletes with rimraf 3, which
   # brings glob 7. 4.0.1 has the same API and deletes with fs.
   flat-cache@<4.0.1: ^4.0.1
