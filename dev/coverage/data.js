@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797894646040,
+  "lastUpdate": 1797895164043,
   "repoUrl": "https://github.com/HasteHealth/HasteHealth",
   "entries": {
     "Coverage": [
@@ -5160,6 +5160,36 @@ window.BENCHMARK_DATA = {
             "value": 55.7,
             "unit": "%",
             "extra": "47525 of 85348 lines"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "ralph@haste.health",
+            "name": "RP",
+            "username": "confused-moniker"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "0208c402d0873a0b7774d5bc0dc12e9331f84412",
+          "message": "pnpm audit: parse5 is held to the patched 8.1.1 (#1773)",
+          "timestamp": "2026-12-21T17:00:55-06:00",
+          "tree_id": "0c6999e1eb8ad70c6015d8b8564e3752c8b41859",
+          "url": "https://github.com/HasteHealth/HasteHealth/commit/0208c402d0873a0b7774d5bc0dc12e9331f84412"
+        },
+        "date": 1797895162492,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "Unit test line coverage",
+            "value": 55.7,
+            "unit": "%",
+            "extra": "47531 of 85348 lines"
           }
         ]
       }
