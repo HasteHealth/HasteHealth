@@ -32,7 +32,7 @@ let expanded = terminology.expand(resolver, input).await?.return_;
 
 `expand` resolves the value set by `url` (or takes it inline as `valueSet`), then walks `compose.include`: inline concepts are copied, included value sets are expanded recursively, and a bare `system` pulls every concept of the resolved `CodeSystem` (content `complete`, `fragment` or `supplement`; `not-present` is an error). `validate` expands the same way and looks for the `code`.
 
-An expansion is bounded by `client::ExpansionLimits`: by default 100,000 concepts, 1,000 included value sets and 32 levels of value sets including one another. One that would pass a limit fails with a `too-costly` error, and a value set that includes itself, directly or through others, with an `invalid` one. `FHIRCanonicalTerminology::with_limits` takes other limits:
+An expansion is bounded by `client::ExpansionLimits`: by default 100,000 concepts, 32 MiB of JSON for them, 1,000 included value sets, 1,000 included code systems and 32 levels of value sets including one another. One that would pass a limit fails with a `too-costly` error, and a value set that includes itself, directly or through others, with an `invalid` one. `FHIRCanonicalTerminology::with_limits` takes other limits:
 
 ```rust
 use haste_fhir_terminology::client::{ExpansionLimits, FHIRCanonicalTerminology};

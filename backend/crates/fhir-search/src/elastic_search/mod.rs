@@ -1,6 +1,6 @@
 use crate::{
     AnyOf, IndexFailure, IndexOutcome, IndexResource, ParameterLevel, ResolvedParameter,
-    SearchEngine, SearchOptions, SearchParameterResolve, SearchReturn,
+    SearchEngine, SearchOptions, SearchParameterResolve, SearchReturn, expression_branches,
     indexing_conversion::{self, DynamicParameterEntry, InsertableIndex},
 };
 use bytes::{Bytes, BytesMut};
@@ -668,6 +668,7 @@ async fn resource_to_elastic_index(
 ) -> Result<HashMap<String, InsertableIndex>, OperationOutcomeError> {
     let mut map = HashMap::new();
     let mut dynamic_parameters = Vec::new();
+    let resource_type = resource.resource_type();
     for param in parameters {
         if let Some(expression) = param
             .search_parameter
@@ -685,6 +686,24 @@ async fn resource_to_elastic_index(
             {
                 continue;
             }
+
+            // A shared system parameter is a union with a branch per type: only
+            // the branches that can select from this type are evaluated, and a
+            // parameter with none has no value. A project's is evaluated as written.
+            let pruned = match param.level {
+                ParameterLevel::System => {
+                    let Some(pruned) = expression_branches::for_system_parameter(
+                        release,
+                        expression,
+                        resource_type.as_ref(),
+                    ) else {
+                        continue;
+                    };
+                    Some(pruned)
+                }
+                ParameterLevel::Project => None,
+            };
+            let expression = pruned.as_deref().unwrap_or(expression);
 
             let result = fp_engine
                 .evaluate(expression, vec![resource])
@@ -744,6 +763,40 @@ async fn resource_to_elastic_index(
     }
 
     Ok(map)
+}
+
+/// Entry points for the crate's benches; not part of the public API.
+#[doc(hidden)]
+pub mod bench_support {
+    use super::{ElasticSearchEngine, IndexResource, index_name};
+    use crate::memory::SystemParameters;
+    use bytes::Bytes;
+    use haste_fhir_model::FHIRRelease;
+    use haste_fhir_operation_error::OperationOutcomeError;
+    use haste_fhirpath::FPEngine;
+    use std::sync::Arc;
+
+    /// The `_bulk` lines `resource` is indexed with by a project that has only
+    /// the system parameters: what `index` builds for it before sending.
+    ///
+    /// # Errors
+    ///
+    /// A parameter's expression fails on the resource, or its value cannot be
+    /// indexed.
+    pub async fn bulk_lines(
+        engine: Arc<FPEngine>,
+        release: FHIRRelease,
+        resource: &IndexResource,
+    ) -> Result<Bytes, OperationOutcomeError> {
+        ElasticSearchEngine::<SystemParameters>::build_index_operation(
+            engine,
+            Arc::new(SystemParameters),
+            release,
+            resource,
+            index_name(release),
+        )
+        .await
+    }
 }
 
 /// The index that holds `release`'s resources. Each release has its own,
@@ -915,6 +968,63 @@ mod tests {
         // The example's project has no parameters of its own.
         assert!(!document.contains_key(DYNAMIC_PARAMETER_INDEX_FIELD));
         assert!(document.len() < parameters.len() / 2, "{}", document.len());
+    }
+
+    /// Pruning a shared parameter's union to the resource's type changes
+    /// nothing in the document: it is what the full expressions index.
+    #[tokio::test]
+    async fn a_document_is_what_the_full_expressions_index() {
+        let engine = Arc::new(FPEngine::new());
+        let bundle: serde_json::Value = serde_json::from_str(include_str!(
+            "../../../fhir-model/benches/fixtures/synthea_transaction_bundle.json"
+        ))
+        .unwrap();
+        let entries = bundle["entry"].as_array().unwrap();
+        assert_eq!(entries.len(), 744);
+
+        for entry in entries {
+            let resource = FHIRRelease::R4
+                .parse_any_type_value(entry["resource"].clone())
+                .unwrap();
+            let parameters = crate::memory::system_parameters(FHIRRelease::R4)
+                .of_resource_type(&resource.resource_type());
+
+            let mut expected = HashMap::new();
+            for param in &parameters {
+                let search_parameter = &param.search_parameter;
+                let (Some(expression), Some(url)) = (
+                    search_parameter
+                        .expression
+                        .as_ref()
+                        .and_then(|e| e.value.as_ref()),
+                    search_parameter.url.value.as_ref(),
+                ) else {
+                    continue;
+                };
+                if !is_mapped_search_parameter_type(&search_parameter.type_) {
+                    continue;
+                }
+                let values = engine.evaluate(expression, vec![&resource]).await.unwrap();
+                let index = indexing_conversion::to_insertable_index(
+                    FHIRRelease::R4,
+                    param,
+                    &values.iter().collect::<Vec<_>>(),
+                )
+                .unwrap();
+                if !index.is_empty() {
+                    expected.insert(flatten_parameter_field_name(url), index);
+                }
+            }
+
+            let document =
+                resource_to_elastic_index(engine.clone(), FHIRRelease::R4, &parameters, &resource)
+                    .await
+                    .unwrap();
+            assert_eq!(
+                serde_json::to_value(&document).unwrap(),
+                serde_json::to_value(&expected).unwrap()
+            );
+        }
     }
 
     /// A CA certificate made for these tests. It signs nothing in use.
