@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797893837772,
+  "lastUpdate": 1797894418402,
   "repoUrl": "https://github.com/HasteHealth/HasteHealth",
   "entries": {
     "Coverage": [
@@ -5070,6 +5070,36 @@ window.BENCHMARK_DATA = {
             "value": 55.6,
             "unit": "%",
             "extra": "47314 of 85125 lines"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "ralph@haste.health",
+            "name": "RP",
+            "username": "confused-moniker"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "96947dfbe388735efc1386ba0961ba32068b8bb6",
+          "message": "Join with repeated references so postgres selects fastest path over nested exists (#1771)",
+          "timestamp": "2026-12-21T16:46:13-06:00",
+          "tree_id": "15bc9fbe9edeaa4f57fc264c9538a269441e0dd4",
+          "url": "https://github.com/HasteHealth/HasteHealth/commit/96947dfbe388735efc1386ba0961ba32068b8bb6"
+        },
+        "date": 1797894417184,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "Unit test line coverage",
+            "value": 55.7,
+            "unit": "%",
+            "extra": "47533 of 85348 lines"
           }
         ]
       }
