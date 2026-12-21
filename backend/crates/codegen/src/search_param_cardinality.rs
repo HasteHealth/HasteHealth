@@ -30,8 +30,7 @@
 use std::collections::HashMap;
 use std::fmt::Write as _;
 
-use haste_fhir_model::r4::generated::{resources::StructureDefinition, types::ElementDefinition};
-
+use crate::definitions::{ElementDefinition, SearchParameter, StructureDefinition};
 use crate::utilities::extract::{self, Max};
 
 /// What walking a path against the snapshots established.
@@ -78,7 +77,7 @@ impl<'a> SnapshotIndex<'a> {
             if sd.snapshot.is_none() {
                 continue;
             }
-            if let Some(type_name) = sd.type_.value.as_deref() {
+            if let Some(type_name) = sd.type_.as_deref() {
                 by_type.insert(type_name, sd);
             }
         }
@@ -101,7 +100,7 @@ impl<'a> SnapshotIndex<'a> {
 
         self.elements(type_name)?
             .iter()
-            .find(|element| element.path.value.as_deref() == Some(path))
+            .find(|element| element.path.as_deref() == Some(path))
     }
 }
 
@@ -217,9 +216,8 @@ fn step<'a>(
     // Recursive structures carry their children by reference rather than
     // repeating them, so the walk continues wherever the reference points.
     if let Some(target) = current
-        .contentReference
-        .as_ref()
-        .and_then(|r| r.value.as_deref())
+        .content_reference
+        .as_deref()
         .and_then(|r| r.strip_prefix('#'))
     {
         let referenced = format!("{target}.{segment}");
@@ -447,86 +445,18 @@ pub fn is_single_valued_for(index: &SnapshotIndex, expression: &str, base: &str)
             .any(|leaf| FANNING_OUT_TYPES.contains(leaf))
 }
 
-/// Reads every `StructureDefinition` under the given files or directories,
-/// following the same JSON-file walk the other generators use. Bundles are
-/// unwrapped, so a `profiles-resources.min.json` can be passed directly.
+/// Emits the Rust source of one release's lookup table: a module of the
+/// module that reads it, which is why its table is `pub(super)`.
 ///
-/// # Errors
-///
-/// Returns an error if a path cannot be read or a file is not valid JSON.
-pub fn load_definitions(paths: &[String]) -> Result<Vec<StructureDefinition>, String> {
-    load_resources(paths, |resource| match resource {
-        haste_fhir_model::r4::generated::resources::Resource::StructureDefinition(sd) => Some(sd),
-        _ => None,
-    })
-}
-
-/// Reads every `SearchParameter` under the given files or directories.
-///
-/// # Errors
-///
-/// Returns an error if a path cannot be read or a file is not valid JSON.
-pub fn load_search_parameters(
-    paths: &[String],
-) -> Result<Vec<haste_fhir_model::r4::generated::resources::SearchParameter>, String> {
-    load_resources(paths, |resource| match resource {
-        haste_fhir_model::r4::generated::resources::Resource::SearchParameter(sp) => Some(sp),
-        _ => None,
-    })
-}
-
-fn load_resources<T>(
-    paths: &[String],
-    pick: impl Fn(haste_fhir_model::r4::generated::resources::Resource) -> Option<T> + Copy,
-) -> Result<Vec<T>, String> {
-    use haste_fhir_model::r4::generated::resources::Resource;
-
-    let mut collected = Vec::new();
-
-    for path in paths {
-        for entry in walkdir::WalkDir::new(path)
-            .sort_by_file_name()
-            .into_iter()
-            .filter_map(Result::ok)
-            .filter(|e| e.metadata().is_ok_and(|m| m.is_file()))
-            .filter(|e| e.path().extension().is_some_and(|ext| ext == "json"))
-        {
-            let contents = std::fs::read_to_string(entry.path())
-                .map_err(|e| format!("{}: {e}", entry.path().display()))?;
-
-            let resource: Resource = serde_json::from_str(&contents)
-                .map_err(|e| format!("{}: {e}", entry.path().display()))?;
-
-            match resource {
-                // A bundle of definitions, as the HL7 packages ship them.
-                Resource::Bundle(bundle) => {
-                    collected.extend(
-                        bundle
-                            .entry
-                            .unwrap_or_default()
-                            .into_iter()
-                            .filter_map(|e| e.resource)
-                            .filter_map(|r| pick(*r)),
-                    );
-                }
-                resource => collected.extend(pick(resource)),
-            }
-        }
-    }
-
-    Ok(collected)
-}
-
-/// Emits the Rust source for the compiled lookup table.
-///
-/// The table is the sorted set of canonical URLs whose parameters are single
-/// valued, so a lookup is a binary search over static data with no
-/// initialisation. Absence means "not known to be single", which is the answer
-/// a caller should act on anyway for a URL it has never heard of.
+/// The table is the sorted set of (canonical URL, base) pairs whose
+/// parameters are single valued, so a lookup is a binary search over static
+/// data with no initialisation. Absence means "not known to be single", which
+/// is the answer a caller should act on anyway for a URL it has never heard
+/// of.
 #[must_use]
 pub fn generate_lookup(
     definitions: &[StructureDefinition],
-    search_parameters: &[haste_fhir_model::r4::generated::resources::SearchParameter],
+    search_parameters: &[SearchParameter],
 ) -> String {
     let index = SnapshotIndex::new(definitions.iter());
     let index = &index;
@@ -534,14 +464,11 @@ pub fn generate_lookup(
     let mut pairs: Vec<(&str, &str)> = search_parameters
         .iter()
         .flat_map(|parameter| {
-            let url = parameter.url.value.as_deref();
-            let expression = parameter
-                .expression
-                .as_ref()
-                .and_then(|e| e.value.as_deref());
+            let url = parameter.url.as_deref();
+            let expression = parameter.expression.as_deref();
 
             parameter.base.iter().filter_map(move |base| {
-                let (url, expression, base) = (url?, expression?, base.as_str()?);
+                let (url, expression, base) = (url?, expression?, base.as_str());
                 is_single_valued_for(index, expression, base).then_some((url, base))
             })
         })
@@ -558,45 +485,16 @@ pub fn generate_lookup(
         });
 
     format!(
-        r#"//! Search parameters that produce at most one index value per resource.
+        r"//! The parameters of one release that produce at most one index value per
+//! resource, read by its parent module's `is_single_valued`.
 //!
-//! @generated by `bash scripts/search_param_cardinality_build.sh` — do not edit.
-//!
-//! A parameter listed here for a resource type selects at most one value from
-//! a resource of that type, and converts it to at most one index entry, so it
-//! can be stored as a scalar column, which is what lets an index answer an
-//! ordered comparison, a prefix match or a sort. The answer is per type:
-//! a shared parameter like `clinical-patient` takes one branch of its union
-//! per type, and can be single for some and repeating for others.
-//!
-//! Absence means "not known to be single". A parameter whose expression needs
-//! the `FHIRPath` engine to resolve, or that the schema walk could not follow,
-//! is absent for the same reason a genuinely repeating one is: storing several
-//! values in a scalar column keeps the first and drops the rest.
+//! @generated by `cargo codegen search-param-cardinality` — do not edit.
 
 /// (canonical URL, base) pairs of the single-valued parameters, sorted for
 /// binary search.
-static SINGLE_VALUED: [(&str, &str); {count}] = [
+pub(super) static SINGLE_VALUED: [(&str, &str); {count}] = [
 {entries}];
-
-/// Whether the parameter `url` produces at most one index value for a
-/// resource of type `resource_type` — as a parameter of that type, or of
-/// every type (`Resource`, `DomainResource`).
-///
-/// Unknown pairs answer `false`, which is the safe direction: a caller that
-/// treats an unclassified parameter as multi valued is slower, one that treats
-/// it as single loses data.
-#[must_use]
-pub fn is_single_valued(url: &str, resource_type: &str) -> bool {{
-    let listed = |base: &str| {{
-        SINGLE_VALUED
-            .binary_search_by(|(u, b)| (*u, *b).cmp(&(url, base)))
-            .is_ok()
-    }};
-
-    listed(resource_type) || listed("Resource") || listed("DomainResource")
-}}
-"#,
+",
         count = pairs.len(),
         entries = entries,
     )
@@ -605,47 +503,26 @@ pub fn is_single_valued(url: &str, resource_type: &str) -> bool {{
 #[cfg(test)]
 mod tests {
     use super::*;
-    use haste_fhir_model::r4::generated::resources::{Bundle, Resource, SearchParameter};
+    use crate::definitions::Definitions;
     use std::sync::LazyLock;
 
-    fn definitions_from(json: &str) -> Vec<StructureDefinition> {
-        serde_json::from_str::<Bundle>(json)
-            .expect("bundle parses")
-            .entry
-            .unwrap_or_default()
-            .into_iter()
-            .filter_map(|e| e.resource)
-            .filter_map(|r| match *r {
-                Resource::StructureDefinition(sd) => Some(sd),
-                _ => None,
-            })
-            .collect()
-    }
+    const HL7: &str = "../../../artifacts/r4/hl7-core/definitions/hl7";
 
     static DEFINITIONS: LazyLock<Vec<StructureDefinition>> = LazyLock::new(|| {
-        let mut all = definitions_from(include_str!(
-            "../../../../artifacts/r4/hl7-core/definitions/hl7/profiles-resources.min.json"
-        ));
-        all.extend(definitions_from(include_str!(
-            "../../../../artifacts/r4/hl7-core/definitions/hl7/profiles-types.min.json"
-        )));
-        all
+        Definitions::load(&[
+            format!("{HL7}/profiles-resources.min.json"),
+            format!("{HL7}/profiles-types.min.json"),
+        ])
+        .expect("definitions load")
+        .of_type()
+        .expect("StructureDefinitions read")
     });
 
     static SEARCH_PARAMETERS: LazyLock<Vec<SearchParameter>> = LazyLock::new(|| {
-        serde_json::from_str::<Bundle>(include_str!(
-            "../../../../artifacts/r4/hl7-core/definitions/hl7/search-parameters.min.json"
-        ))
-        .expect("bundle parses")
-        .entry
-        .unwrap_or_default()
-        .into_iter()
-        .filter_map(|e| e.resource)
-        .filter_map(|r| match *r {
-            Resource::SearchParameter(sp) => Some(sp),
-            _ => None,
-        })
-        .collect()
+        Definitions::load(&[format!("{HL7}/search-parameters.min.json")])
+            .expect("search parameters load")
+            .of_type()
+            .expect("SearchParameters read")
     });
 
     /// The single (parameter, type) pairs in the HL7 base corpus. Below this,
@@ -691,7 +568,7 @@ mod tests {
         assert!(resolved("Patient.contact.name.family").repeats);
     }
 
-    /// Cardinality is not fan-out. This selects one CodeableConcept, which
+    /// Cardinality is not fan-out. This selects one `CodeableConcept`, which
     /// `indexing_conversion` turns into one token per coding — the caller has
     /// to combine the two, which is why the leaf types are reported.
     #[test]
@@ -876,8 +753,7 @@ mod tests {
             SEARCH_PARAMETERS
                 .iter()
                 .find(|p| p.id.as_deref() == Some(id))
-                .and_then(|p| p.expression.as_ref())
-                .and_then(|e| e.value.clone())
+                .and_then(|p| p.expression.clone())
                 .unwrap_or_else(|| panic!("{id} has an expression"))
         };
 
@@ -916,15 +792,11 @@ mod tests {
         let (mut pairs, mut single) = (0, 0);
 
         for parameter in SEARCH_PARAMETERS.iter() {
-            let Some(expression) = parameter
-                .expression
-                .as_ref()
-                .and_then(|e| e.value.as_deref())
-            else {
+            let Some(expression) = parameter.expression.as_deref() else {
                 continue;
             };
 
-            for base in parameter.base.iter().filter_map(|b| b.as_str()) {
+            for base in &parameter.base {
                 pairs += 1;
                 if is_single_valued_for(&index, expression, base) {
                     single += 1;

@@ -1,0 +1,1152 @@
+{
+    "id": "cross-release-r4-paymentreconciliation",
+    "url": "https://haste.health/fhir/TestScript/cross-release-r4-paymentreconciliation",
+    "title": "R4 refuses R5's PaymentReconciliation elements",
+    "name": "R4 refuses R5's PaymentReconciliation elements",
+    "status": "active",
+    "description": "Every element only R5's PaymentReconciliation has is refused by a R4 project: each is added by a JSON Patch to a PaymentReconciliation the project accepted, and the patch is refused.",
+    "resourceType": "TestScript",
+    "contained": [
+        {
+            "status": "active",
+            "created": "2020-01-01T00:00:00Z",
+            "paymentDate": "2020-01-01",
+            "paymentAmount": {
+                "value": 1,
+                "currency": "USD"
+            },
+            "id": "paymentreconciliation-accepted-1",
+            "resourceType": "PaymentReconciliation",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "cross-release-r4-paymentreconciliation-test"
+                    }
+                ]
+            }
+        },
+        {
+            "id": "patch-1",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2FjY291bnROdW1iZXIiLCAidmFsdWUiOiAiZXhhbXBsZSJ9XQ=="
+        },
+        {
+            "id": "patch-2",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2FsbG9jYXRpb24iLCAidmFsdWUiOiBbeyJpZCI6ICJleGFtcGxlIn1dfV0="
+        },
+        {
+            "id": "patch-3",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2Ftb3VudCIsICJ2YWx1ZSI6IHsidmFsdWUiOiAxLCAiY3VycmVuY3kiOiAiVVNEIn19XQ=="
+        },
+        {
+            "id": "patch-4",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2F1dGhvcml6YXRpb24iLCAidmFsdWUiOiAiZXhhbXBsZSJ9XQ=="
+        },
+        {
+            "id": "patch-5",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2NhcmRCcmFuZCIsICJ2YWx1ZSI6ICJleGFtcGxlIn1d"
+        },
+        {
+            "id": "patch-6",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2RhdGUiLCAidmFsdWUiOiAiMjAyMC0wMS0wMSJ9XQ=="
+        },
+        {
+            "id": "patch-7",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2VudGVyZXIiLCAidmFsdWUiOiB7ImRpc3BsYXkiOiAiZXhhbXBsZSJ9fV0="
+        },
+        {
+            "id": "patch-8",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2V4cGlyYXRpb25EYXRlIiwgInZhbHVlIjogIjIwMjAtMDEtMDEifV0="
+        },
+        {
+            "id": "patch-9",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2lzc3VlclR5cGUiLCAidmFsdWUiOiB7InRleHQiOiAiZXhhbXBsZSJ9fV0="
+        },
+        {
+            "id": "patch-10",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2tpbmQiLCAidmFsdWUiOiB7InRleHQiOiAiZXhhbXBsZSJ9fV0="
+        },
+        {
+            "id": "patch-11",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2xvY2F0aW9uIiwgInZhbHVlIjogeyJkaXNwbGF5IjogImV4YW1wbGUifX1d"
+        },
+        {
+            "id": "patch-12",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL21ldGhvZCIsICJ2YWx1ZSI6IHsidGV4dCI6ICJleGFtcGxlIn19XQ=="
+        },
+        {
+            "id": "patch-13",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL3Byb2Nlc3NvciIsICJ2YWx1ZSI6ICJleGFtcGxlIn1d"
+        },
+        {
+            "id": "patch-14",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL3JlZmVyZW5jZU51bWJlciIsICJ2YWx1ZSI6ICJleGFtcGxlIn1d"
+        },
+        {
+            "id": "patch-15",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL3JldHVybmVkQW1vdW50IiwgInZhbHVlIjogeyJ2YWx1ZSI6IDEsICJjdXJyZW5jeSI6ICJVU0QifX1d"
+        },
+        {
+            "id": "patch-16",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL3RlbmRlcmVkQW1vdW50IiwgInZhbHVlIjogeyJ2YWx1ZSI6IDEsICJjdXJyZW5jeSI6ICJVU0QifX1d"
+        },
+        {
+            "id": "patch-17",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL3R5cGUiLCAidmFsdWUiOiB7InRleHQiOiAiZXhhbXBsZSJ9fV0="
+        }
+    ],
+    "fixture": [
+        {
+            "id": "fixture-paymentreconciliation-accepted-1",
+            "resource": {
+                "reference": "#paymentreconciliation-accepted-1"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-1",
+            "resource": {
+                "reference": "#patch-1"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-2",
+            "resource": {
+                "reference": "#patch-2"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-3",
+            "resource": {
+                "reference": "#patch-3"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-4",
+            "resource": {
+                "reference": "#patch-4"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-5",
+            "resource": {
+                "reference": "#patch-5"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-6",
+            "resource": {
+                "reference": "#patch-6"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-7",
+            "resource": {
+                "reference": "#patch-7"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-8",
+            "resource": {
+                "reference": "#patch-8"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-9",
+            "resource": {
+                "reference": "#patch-9"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-10",
+            "resource": {
+                "reference": "#patch-10"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-11",
+            "resource": {
+                "reference": "#patch-11"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-12",
+            "resource": {
+                "reference": "#patch-12"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-13",
+            "resource": {
+                "reference": "#patch-13"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-14",
+            "resource": {
+                "reference": "#patch-14"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-15",
+            "resource": {
+                "reference": "#patch-15"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-16",
+            "resource": {
+                "reference": "#patch-16"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-17",
+            "resource": {
+                "reference": "#patch-17"
+            },
+            "autocreate": false,
+            "autodelete": false
+        }
+    ],
+    "test": [
+        {
+            "id": "01-create-paymentreconciliation",
+            "name": "An R4 PaymentReconciliation is accepted",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "create"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "create"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "PaymentReconciliation",
+                        "sourceId": "fixture-paymentreconciliation-accepted-1",
+                        "responseId": "paymentreconciliation-accepted-1-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "resource": "PaymentReconciliation",
+                        "direction": "response",
+                        "warningOnly": false,
+                        "label": "paymentreconciliation-accepted-1-created"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "02-refuse-1",
+            "name": "PaymentReconciliation.accountNumber (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "PaymentReconciliation",
+                        "targetId": "paymentreconciliation-accepted-1-response",
+                        "sourceId": "fixture-patch-1",
+                        "responseId": "patch-1-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "patch-1-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]accountNumber[^A-Za-z0-9].*')",
+                        "warningOnly": false,
+                        "label": "patch-1-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "03-refuse-2",
+            "name": "PaymentReconciliation.allocation (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "PaymentReconciliation",
+                        "targetId": "paymentreconciliation-accepted-1-response",
+                        "sourceId": "fixture-patch-2",
+                        "responseId": "patch-2-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "patch-2-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]allocation[^A-Za-z0-9].*')",
+                        "warningOnly": false,
+                        "label": "patch-2-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "04-refuse-3",
+            "name": "PaymentReconciliation.amount (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "PaymentReconciliation",
+                        "targetId": "paymentreconciliation-accepted-1-response",
+                        "sourceId": "fixture-patch-3",
+                        "responseId": "patch-3-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "patch-3-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]amount[^A-Za-z0-9].*')",
+                        "warningOnly": false,
+                        "label": "patch-3-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "05-refuse-4",
+            "name": "PaymentReconciliation.authorization (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "PaymentReconciliation",
+                        "targetId": "paymentreconciliation-accepted-1-response",
+                        "sourceId": "fixture-patch-4",
+                        "responseId": "patch-4-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "patch-4-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]authorization[^A-Za-z0-9].*')",
+                        "warningOnly": false,
+                        "label": "patch-4-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "06-refuse-5",
+            "name": "PaymentReconciliation.cardBrand (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "PaymentReconciliation",
+                        "targetId": "paymentreconciliation-accepted-1-response",
+                        "sourceId": "fixture-patch-5",
+                        "responseId": "patch-5-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "patch-5-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]cardBrand[^A-Za-z0-9].*')",
+                        "warningOnly": false,
+                        "label": "patch-5-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "07-refuse-6",
+            "name": "PaymentReconciliation.date (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "PaymentReconciliation",
+                        "targetId": "paymentreconciliation-accepted-1-response",
+                        "sourceId": "fixture-patch-6",
+                        "responseId": "patch-6-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "patch-6-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]date[^A-Za-z0-9].*')",
+                        "warningOnly": false,
+                        "label": "patch-6-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "08-refuse-7",
+            "name": "PaymentReconciliation.enterer (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "PaymentReconciliation",
+                        "targetId": "paymentreconciliation-accepted-1-response",
+                        "sourceId": "fixture-patch-7",
+                        "responseId": "patch-7-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "patch-7-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]enterer[^A-Za-z0-9].*')",
+                        "warningOnly": false,
+                        "label": "patch-7-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "09-refuse-8",
+            "name": "PaymentReconciliation.expirationDate (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "PaymentReconciliation",
+                        "targetId": "paymentreconciliation-accepted-1-response",
+                        "sourceId": "fixture-patch-8",
+                        "responseId": "patch-8-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "patch-8-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]expirationDate[^A-Za-z0-9].*')",
+                        "warningOnly": false,
+                        "label": "patch-8-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "10-refuse-9",
+            "name": "PaymentReconciliation.issuerType (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "PaymentReconciliation",
+                        "targetId": "paymentreconciliation-accepted-1-response",
+                        "sourceId": "fixture-patch-9",
+                        "responseId": "patch-9-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "patch-9-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]issuerType[^A-Za-z0-9].*')",
+                        "warningOnly": false,
+                        "label": "patch-9-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "11-refuse-10",
+            "name": "PaymentReconciliation.kind (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "PaymentReconciliation",
+                        "targetId": "paymentreconciliation-accepted-1-response",
+                        "sourceId": "fixture-patch-10",
+                        "responseId": "patch-10-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "patch-10-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]kind[^A-Za-z0-9].*')",
+                        "warningOnly": false,
+                        "label": "patch-10-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "12-refuse-11",
+            "name": "PaymentReconciliation.location (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "PaymentReconciliation",
+                        "targetId": "paymentreconciliation-accepted-1-response",
+                        "sourceId": "fixture-patch-11",
+                        "responseId": "patch-11-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "patch-11-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]location[^A-Za-z0-9].*')",
+                        "warningOnly": false,
+                        "label": "patch-11-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "13-refuse-12",
+            "name": "PaymentReconciliation.method (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "PaymentReconciliation",
+                        "targetId": "paymentreconciliation-accepted-1-response",
+                        "sourceId": "fixture-patch-12",
+                        "responseId": "patch-12-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "patch-12-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]method[^A-Za-z0-9].*')",
+                        "warningOnly": false,
+                        "label": "patch-12-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "14-refuse-13",
+            "name": "PaymentReconciliation.processor (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "PaymentReconciliation",
+                        "targetId": "paymentreconciliation-accepted-1-response",
+                        "sourceId": "fixture-patch-13",
+                        "responseId": "patch-13-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "patch-13-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]processor[^A-Za-z0-9].*')",
+                        "warningOnly": false,
+                        "label": "patch-13-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "15-refuse-14",
+            "name": "PaymentReconciliation.referenceNumber (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "PaymentReconciliation",
+                        "targetId": "paymentreconciliation-accepted-1-response",
+                        "sourceId": "fixture-patch-14",
+                        "responseId": "patch-14-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "patch-14-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]referenceNumber[^A-Za-z0-9].*')",
+                        "warningOnly": false,
+                        "label": "patch-14-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "16-refuse-15",
+            "name": "PaymentReconciliation.returnedAmount (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "PaymentReconciliation",
+                        "targetId": "paymentreconciliation-accepted-1-response",
+                        "sourceId": "fixture-patch-15",
+                        "responseId": "patch-15-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "patch-15-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]returnedAmount[^A-Za-z0-9].*')",
+                        "warningOnly": false,
+                        "label": "patch-15-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "17-refuse-16",
+            "name": "PaymentReconciliation.tenderedAmount (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "PaymentReconciliation",
+                        "targetId": "paymentreconciliation-accepted-1-response",
+                        "sourceId": "fixture-patch-16",
+                        "responseId": "patch-16-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "patch-16-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]tenderedAmount[^A-Za-z0-9].*')",
+                        "warningOnly": false,
+                        "label": "patch-16-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "18-refuse-17",
+            "name": "PaymentReconciliation.type (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "PaymentReconciliation",
+                        "targetId": "paymentreconciliation-accepted-1-response",
+                        "sourceId": "fixture-patch-17",
+                        "responseId": "patch-17-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "patch-17-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]type[^A-Za-z0-9].*')",
+                        "warningOnly": false,
+                        "label": "patch-17-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "19-unchanged-paymentreconciliation",
+            "name": "The PaymentReconciliation is as it was created",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "read"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "read"
+                                    }
+                                ]
+                            }
+                        ],
+                        "targetId": "paymentreconciliation-accepted-1-response",
+                        "responseId": "paymentreconciliation-accepted-1-response-read"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "PaymentReconciliation.meta.versionId",
+                        "warningOnly": false,
+                        "label": "paymentreconciliation-accepted-1-response-unchanged",
+                        "operator": "equals",
+                        "compareToSourceId": "paymentreconciliation-accepted-1-response",
+                        "compareToSourceExpression": "PaymentReconciliation.meta.versionId"
+                    }
+                }
+            ]
+        }
+    ],
+    "teardown": {
+        "action": [
+            {
+                "operation": {
+                    "type": {
+                        "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                        "code": "deleteCondMultiple"
+                    },
+                    "resource": "PaymentReconciliation",
+                    "params": "_tag=cross-release-r4-paymentreconciliation-test",
+                    "description": "Delete PaymentReconciliation resources created in test.",
+                    "encodeRequestUrl": false
+                }
+            }
+        ]
+    }
+}

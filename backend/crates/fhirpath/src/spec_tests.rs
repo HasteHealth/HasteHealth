@@ -2,15 +2,13 @@
 //! operator, linked per test. <https://hl7.org/fhirpath/N1/>
 
 use crate::FPEngine;
-use haste_fhir_model::r4::{
+use haste_fhir_model::{
     conversion::{downcast_datetime, downcast_string},
     datetime::Date,
-    generated::{
-        resources::Patient,
-        types::{
-            FHIRBoolean, FHIRDate, FHIRDateTime, FHIRDecimal, FHIRInteger, FHIRTime, HumanName,
-            Quantity,
-        },
+    r4::generated::resources::Patient,
+    types::{
+        FHIRBoolean, FHIRDate, FHIRDateTime, FHIRDecimal, FHIRInteger, FHIRTime, HumanName,
+        Quantity,
     },
 };
 use haste_reflect::MetaValue;

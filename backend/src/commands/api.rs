@@ -1,10 +1,15 @@
-use crate::{cli::state::CliState, utilities};
+use crate::{
+    cli::{
+        client::{fhir_client, profile_release},
+        state::CliState,
+    },
+    utilities::{self, pretty_json},
+};
 use clap::Subcommand;
 use clap_complete::engine::{ArgValueCandidates, CompletionCandidate};
 use haste_fhir_client::{FHIRClient, url::ParsedParameters};
-use haste_fhir_model::r4::generated::{
-    resources::{Bundle, Resource, ResourceType},
-    terminology::IssueType,
+use haste_fhir_model::{
+    AnyResourceType, Bundle, FHIRRelease, Json, Parameters, Resource, terminology::IssueType,
 };
 use haste_fhir_operation_error::OperationOutcomeError;
 use std::sync::Arc;
@@ -26,19 +31,19 @@ pub(crate) enum ApiCommands {
         file: Option<String>,
         /// FHIR resource type to create.
         #[arg(value_parser = parse_resource_type, add = ArgValueCandidates::new(resource_type_names))]
-        resource_type: ResourceType,
+        resource_type: AnyResourceType,
     },
     /// Read the current version of a resource (`GET [base]/[type]/[id]`).
     Read {
         #[arg(value_parser = parse_resource_type, add = ArgValueCandidates::new(resource_type_names))]
-        resource_type: ResourceType,
+        resource_type: AnyResourceType,
         id: String,
     },
 
     /// Read a specific historical version of a resource (`GET [base]/[type]/[id]/_history/[vid]`).
     VersionRead {
         #[arg(value_parser = parse_resource_type, add = ArgValueCandidates::new(resource_type_names))]
-        resource_type: ResourceType,
+        resource_type: AnyResourceType,
         id: String,
         version_id: String,
     },
@@ -52,7 +57,7 @@ pub(crate) enum ApiCommands {
         #[arg(short, long)]
         file: Option<String>,
         #[arg(value_parser = parse_resource_type, add = ArgValueCandidates::new(resource_type_names))]
-        resource_type: ResourceType,
+        resource_type: AnyResourceType,
         id: String,
     },
     /// Create or replace a resource at a known ID (`PUT [base]/[type]/[id]`).
@@ -64,7 +69,7 @@ pub(crate) enum ApiCommands {
         #[arg(short, long)]
         file: Option<String>,
         #[arg(value_parser = parse_resource_type, add = ArgValueCandidates::new(resource_type_names))]
-        resource_type: ResourceType,
+        resource_type: AnyResourceType,
         id: String,
     },
     /// Submit a transaction Bundle (`POST [base]`, type `transaction`).
@@ -104,7 +109,7 @@ pub(crate) enum ApiCommands {
     /// Fetch the history of a resource type (`GET [base]/[type]/_history`).
     HistoryType {
         #[arg(value_parser = parse_resource_type, add = ArgValueCandidates::new(resource_type_names))]
-        resource_type: ResourceType,
+        resource_type: AnyResourceType,
         /// FHIR search-style parameters, e.g. `_since=2024-01-01`.
         parameters: Option<String>,
     },
@@ -112,7 +117,7 @@ pub(crate) enum ApiCommands {
     /// Fetch the history of a single resource instance (`GET [base]/[type]/[id]/_history`).
     HistoryInstance {
         #[arg(value_parser = parse_resource_type, add = ArgValueCandidates::new(resource_type_names))]
-        resource_type: ResourceType,
+        resource_type: AnyResourceType,
         id: String,
         /// FHIR search-style parameters, e.g. `_since=2024-01-01`.
         parameters: Option<String>,
@@ -121,7 +126,7 @@ pub(crate) enum ApiCommands {
     /// Search a resource type (`GET [base]/[type]?...`).
     SearchType {
         #[arg(value_parser = parse_resource_type, add = ArgValueCandidates::new(resource_type_names))]
-        resource_type: ResourceType,
+        resource_type: AnyResourceType,
         /// FHIR search parameters, e.g. `name=eve&_count=20`.
         parameters: Option<String>,
     },
@@ -152,7 +157,7 @@ pub(crate) enum ApiCommands {
         #[arg(short, long)]
         file: Option<String>,
         #[arg(value_parser = parse_resource_type, add = ArgValueCandidates::new(resource_type_names))]
-        resource_type: ResourceType,
+        resource_type: AnyResourceType,
         operation_name: String,
     },
 
@@ -162,14 +167,14 @@ pub(crate) enum ApiCommands {
     /// Delete a single resource instance (`DELETE [base]/[type]/[id]`).
     DeleteInstance {
         #[arg(value_parser = parse_resource_type, add = ArgValueCandidates::new(resource_type_names))]
-        resource_type: ResourceType,
+        resource_type: AnyResourceType,
         id: String,
     },
 
     /// Delete all resources of a type matching search parameters (`DELETE [base]/[type]?...`).
     DeleteType {
         #[arg(value_parser = parse_resource_type, add = ArgValueCandidates::new(resource_type_names))]
-        resource_type: ResourceType,
+        resource_type: AnyResourceType,
         /// FHIR search parameters selecting which resources to delete.
         parameters: Option<String>,
     },
@@ -189,34 +194,37 @@ pub(crate) enum ApiCommands {
         #[arg(short, long)]
         file: Option<String>,
         #[arg(value_parser = parse_resource_type, add = ArgValueCandidates::new(resource_type_names))]
-        resource_type: ResourceType,
+        resource_type: AnyResourceType,
         id: String,
         operation_name: String,
     },
 }
 
 /// Parses a `resource_type` argument, so clap rejects an unknown type before the command runs.
-fn parse_resource_type(value: &str) -> Result<ResourceType, String> {
-    ResourceType::try_from(value).map_err(|_| "not a valid FHIR resource type".to_string())
+fn parse_resource_type(value: &str) -> Result<AnyResourceType, String> {
+    AnyResourceType::parse_any_release(value)
+        .map_err(|_| "not a valid FHIR resource type".to_string())
 }
 
 /// Shell completion candidates for a `resource_type` argument.
 fn resource_type_names() -> Vec<CompletionCandidate> {
-    ResourceType::NAMES
+    AnyResourceType::NAMES
         .iter()
         .map(|name| CompletionCandidate::new(*name))
         .collect()
 }
 
-async fn derive_resource_data_arg_file_arg_or_stdin<Type: serde::de::DeserializeOwned>(
+/// `Type` read, as the profile's release, from `--data`, `--file` or stdin.
+async fn derive_resource_data_arg_file_arg_or_stdin<Type: Json>(
+    release: FHIRRelease,
     data_arg: &Option<String>,
     file_path: &Option<String>,
 ) -> Result<Type, OperationOutcomeError> {
     if let Some(data) = data_arg {
-        serde_json::from_str::<Type>(data).map_err(|e| {
+        release.parse_as::<Type>(data.as_bytes()).map_err(|e| {
             OperationOutcomeError::error(
                 IssueType::exception(),
-                format!("Failed to parse transaction data: {}", e),
+                format!("Failed to parse transaction data: {e}"),
             )
         })
     } else if let Some(file_path) = file_path {
@@ -227,21 +235,23 @@ async fn derive_resource_data_arg_file_arg_or_stdin<Type: serde::de::Deserialize
             )
         })?;
 
-        serde_json::from_str::<Type>(&file_content).map_err(|e| {
-            OperationOutcomeError::error(
-                IssueType::exception(),
-                format!("Failed to parse file: {}", e),
-            )
-        })
+        release
+            .parse_as::<Type>(file_content.as_bytes())
+            .map_err(|e| {
+                OperationOutcomeError::error(
+                    IssueType::exception(),
+                    format!("Failed to parse file: {e}"),
+                )
+            })
     } else {
         // Read from stdin
         let mut buffer = String::new();
         utilities::read_stdin(&mut buffer)?;
 
-        serde_json::from_str::<Type>(&buffer).map_err(|e| {
+        release.parse_as::<Type>(buffer.as_bytes()).map_err(|e| {
             OperationOutcomeError::error(
                 IssueType::exception(),
-                format!("Failed to parse transaction from stdin: {}", e),
+                format!("Failed to parse transaction from stdin: {e}"),
             )
         })
     }
@@ -252,7 +262,8 @@ pub(crate) async fn run(
     state: Arc<Mutex<CliState>>,
     command: &ApiCommands,
 ) -> Result<(), OperationOutcomeError> {
-    let fhir_client = crate::cli::client::fhir_client(state).await?;
+    let release = profile_release(&state).await?;
+    let fhir_client = fhir_client(state).await?;
 
     match command {
         ApiCommands::Create {
@@ -262,15 +273,12 @@ pub(crate) async fn run(
         } => {
             let resource_type = *resource_type;
 
-            let resource =
-                derive_resource_data_arg_file_arg_or_stdin::<Resource>(data, file).await?;
+            let resource: Resource =
+                derive_resource_data_arg_file_arg_or_stdin(release, data, file).await?;
 
             let result = fhir_client.create((), resource_type, resource).await?;
 
-            println!(
-                "{}",
-                serde_json::to_string_pretty(&result).expect("Failed to serialize response")
-            );
+            println!("{}", pretty_json(&result));
 
             Ok(())
         }
@@ -279,9 +287,12 @@ pub(crate) async fn run(
 
             let result = fhir_client.read((), resource_type, id.clone()).await?;
 
+            // A resource that is not there prints as JSON's `null`.
             println!(
                 "{}",
-                serde_json::to_string_pretty(&result).expect("Failed to serialize response")
+                result
+                    .as_ref()
+                    .map_or_else(|| "null".to_string(), pretty_json)
             );
 
             Ok(())
@@ -326,10 +337,7 @@ pub(crate) async fn run(
                 .patch((), resource_type, id.clone(), patches)
                 .await?;
 
-            println!(
-                "{}",
-                serde_json::to_string_pretty(&result).expect("Failed to serialize response")
-            );
+            println!("{}", pretty_json(&result));
 
             Ok(())
         }
@@ -341,17 +349,14 @@ pub(crate) async fn run(
         } => {
             let resource_type = *resource_type;
 
-            let resource =
-                derive_resource_data_arg_file_arg_or_stdin::<Resource>(data, file).await?;
+            let resource: Resource =
+                derive_resource_data_arg_file_arg_or_stdin(release, data, file).await?;
 
             let result = fhir_client
                 .update((), resource_type, id.clone(), resource)
                 .await?;
 
-            println!(
-                "{}",
-                serde_json::to_string_pretty(&result).expect("Failed to serialize response")
-            );
+            println!("{}", pretty_json(&result));
             Ok(())
         }
         ApiCommands::Transaction {
@@ -360,7 +365,8 @@ pub(crate) async fn run(
             output,
             parallel,
         } => {
-            let bundle = derive_resource_data_arg_file_arg_or_stdin::<Bundle>(data, file).await?;
+            let bundle: Bundle =
+                derive_resource_data_arg_file_arg_or_stdin(release, data, file).await?;
 
             let parallel = parallel.unwrap_or(1);
 
@@ -378,11 +384,7 @@ pub(crate) async fn run(
             for bundle_result in res {
                 let bundle = bundle_result?;
                 if let Some(true) = output {
-                    println!(
-                        "{}",
-                        serde_json::to_string_pretty(&bundle)
-                            .expect("Failed to serialize response")
-                    );
+                    println!("{}", pretty_json(&bundle));
                 }
             }
 
@@ -401,21 +403,21 @@ pub(crate) async fn run(
 
             println!(
                 "{}",
-                serde_json::to_string_pretty(&result).expect("Failed to serialize response")
+                result
+                    .as_ref()
+                    .map_or_else(|| "null".to_string(), pretty_json)
             );
 
             Ok(())
         }
         ApiCommands::Batch { data, file, output } => {
-            let bundle = derive_resource_data_arg_file_arg_or_stdin::<Bundle>(data, file).await?;
+            let bundle: Bundle =
+                derive_resource_data_arg_file_arg_or_stdin(release, data, file).await?;
 
             let result = fhir_client.batch((), bundle).await?;
 
             if let Some(true) = output {
-                println!(
-                    "{}",
-                    serde_json::to_string_pretty(&result).expect("Failed to serialize response")
-                );
+                println!("{}", pretty_json(&result));
             }
 
             Ok(())
@@ -428,10 +430,7 @@ pub(crate) async fn run(
                 )
                 .await?;
 
-            println!(
-                "{}",
-                serde_json::to_string_pretty(&result).expect("Failed to serialize response")
-            );
+            println!("{}", pretty_json(&result));
 
             Ok(())
         }
@@ -449,10 +448,7 @@ pub(crate) async fn run(
                 )
                 .await?;
 
-            println!(
-                "{}",
-                serde_json::to_string_pretty(&result).expect("Failed to serialize response")
-            );
+            println!("{}", pretty_json(&result));
 
             Ok(())
         }
@@ -472,10 +468,7 @@ pub(crate) async fn run(
                 )
                 .await?;
 
-            println!(
-                "{}",
-                serde_json::to_string_pretty(&result).expect("Failed to serialize response")
-            );
+            println!("{}", pretty_json(&result));
 
             Ok(())
         }
@@ -493,10 +486,7 @@ pub(crate) async fn run(
                 )
                 .await?;
 
-            println!(
-                "{}",
-                serde_json::to_string_pretty(&result).expect("Failed to serialize response")
-            );
+            println!("{}", pretty_json(&result));
 
             Ok(())
         }
@@ -508,10 +498,7 @@ pub(crate) async fn run(
                 )
                 .await?;
 
-            println!(
-                "{}",
-                serde_json::to_string_pretty(&result).expect("Failed to serialize response")
-            );
+            println!("{}", pretty_json(&result));
 
             Ok(())
         }
@@ -520,19 +507,14 @@ pub(crate) async fn run(
             file,
             data,
         } => {
-            let parameters = derive_resource_data_arg_file_arg_or_stdin::<
-                haste_fhir_model::r4::generated::resources::Parameters,
-            >(data, file)
-            .await?;
+            let parameters: Parameters =
+                derive_resource_data_arg_file_arg_or_stdin(release, data, file).await?;
 
             let result = fhir_client
                 .invoke_system((), operation_name.clone(), parameters)
                 .await?;
 
-            println!(
-                "{}",
-                serde_json::to_string_pretty(&result).expect("Failed to serialize response")
-            );
+            println!("{}", pretty_json(&result));
 
             Ok(())
         }
@@ -544,19 +526,14 @@ pub(crate) async fn run(
         } => {
             let resource_type = *resource_type;
 
-            let parameters = derive_resource_data_arg_file_arg_or_stdin::<
-                haste_fhir_model::r4::generated::resources::Parameters,
-            >(data, file)
-            .await?;
+            let parameters: Parameters =
+                derive_resource_data_arg_file_arg_or_stdin(release, data, file).await?;
 
             let result = fhir_client
                 .invoke_type((), resource_type, operation_name.clone(), parameters)
                 .await?;
 
-            println!(
-                "{}",
-                serde_json::to_string_pretty(&result).expect("Failed to serialize response")
-            );
+            println!("{}", pretty_json(&result));
 
             Ok(())
         }
@@ -569,10 +546,8 @@ pub(crate) async fn run(
         } => {
             let resource_type = *resource_type;
 
-            let parameters = derive_resource_data_arg_file_arg_or_stdin::<
-                haste_fhir_model::r4::generated::resources::Parameters,
-            >(data, file)
-            .await?;
+            let parameters: Parameters =
+                derive_resource_data_arg_file_arg_or_stdin(release, data, file).await?;
 
             let result = fhir_client
                 .invoke_instance(
@@ -584,20 +559,14 @@ pub(crate) async fn run(
                 )
                 .await?;
 
-            println!(
-                "{}",
-                serde_json::to_string_pretty(&result).expect("Failed to serialize response")
-            );
+            println!("{}", pretty_json(&result));
 
             Ok(())
         }
         ApiCommands::Capabilities {} => {
             let result = fhir_client.capabilities(()).await?;
 
-            println!(
-                "{}",
-                serde_json::to_string_pretty(&result).expect("Failed to serialize response")
-            );
+            println!("{}", pretty_json(&result));
 
             Ok(())
         }

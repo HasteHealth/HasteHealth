@@ -82,7 +82,6 @@ const VALUE_EDITORS = new Map<string, React.ComponentType<ValueEditorProps>>([
   ["Address", Complex.FHIRAddressEditable],
   ["Annotation", Complex.FHIRAnnotationEditable],
   ["Attachment", Complex.FHIRAttachmentEditable],
-  ["Expression", Complex.FHIRExpressionEditable],
   ["Timing", Complex.FHIRTimingEditable],
   ["SampledData", Complex.FHIRSampledDataEditable],
 ]);
@@ -191,7 +190,7 @@ export function ParameterValueEditor({
   client,
   fhirVersion,
 }: Readonly<ParameterValueEditorProps>) {
-  if (isResourceParameter(definition)) {
+  if (isResourceParameter(fhirVersion, definition)) {
     return (
       <div className="flex h-56 flex-col">
         <JSONResourceEditor
@@ -226,6 +225,10 @@ export function ParameterValueEditor({
         />
       ) : (
         <Primitives.FHIRStringEditable {...shared} />
+      );
+    case "Expression":
+      return (
+        <Complex.FHIRExpressionEditable {...shared} fhirVersion={fhirVersion} />
       );
     case "Reference":
       return (

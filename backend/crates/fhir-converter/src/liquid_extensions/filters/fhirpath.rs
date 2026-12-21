@@ -1,9 +1,9 @@
+use haste_fhir_model::FHIRRelease;
 use haste_reflect::MetaValue;
 use liquid_core::Expression;
 use liquid_core::Runtime;
-use liquid_core::{
-    Display_filter, Filter, FilterParameters, FilterReflection, FromFilterParameters, ParseFilter,
-};
+use liquid_core::parser::FilterArguments;
+use liquid_core::{Display_filter, Filter, FilterParameters, FilterReflection, ParseFilter};
 use liquid_core::{Error, Result};
 use liquid_core::{Value, ValueView};
 use tokio::runtime::Handle;
@@ -16,20 +16,44 @@ struct FHIRPathArgs {
     fhirpath: Expression,
 }
 
-#[derive(Clone, ParseFilter, FilterReflection)]
+/// The `fhirpath` filter of a conversion: it reads an object as a resource of
+/// the conversion's release.
+#[derive(Clone, FilterReflection)]
 #[filter(
     name = "fhirpath",
     description = "Evaluates a FHIRPath expression.",
     parameters(FHIRPathArgs),
     parsed(FHIRPathFilter)
 )]
-pub struct FHIRPath;
+pub struct FHIRPath {
+    release: FHIRRelease,
+}
 
-#[derive(Debug, FromFilterParameters, Display_filter)]
+impl FHIRPath {
+    pub fn new(release: FHIRRelease) -> Self {
+        Self { release }
+    }
+}
+
+impl ParseFilter for FHIRPath {
+    fn parse(&self, arguments: FilterArguments) -> Result<Box<dyn Filter>> {
+        Ok(Box::new(FHIRPathFilter {
+            args: FHIRPathArgs::from_args(arguments)?,
+            release: self.release,
+        }))
+    }
+
+    fn reflection(&self) -> &dyn FilterReflection {
+        self
+    }
+}
+
+#[derive(Debug, Display_filter)]
 #[name = "fhirpath"]
 struct FHIRPathFilter {
     #[parameters]
     args: FHIRPathArgs,
+    release: FHIRRelease,
 }
 
 impl Filter for FHIRPathFilter {
@@ -41,7 +65,7 @@ impl Filter for FHIRPathFilter {
             return Err(Error::with_msg("FHIRPath expression cannot be empty"));
         }
 
-        let owned = liquid_to_metavalue(input.to_value())?;
+        let owned = liquid_to_metavalue(input.to_value(), self.release)?;
 
         let values = tokio::task::block_in_place(|| {
             Handle::current().block_on(async {

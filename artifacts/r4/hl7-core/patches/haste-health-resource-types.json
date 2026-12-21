@@ -1,5 +1,5 @@
 {
-  "description": "Include Haste Health's own resource types (artifacts/r4/hastehealth-core/definitions/haste-health/terminology/resource_types.json) wherever FHIR resource types are allowed.",
+  "description": "Include Haste Health's own resource types (artifacts/haste/hastehealth-core/definitions/haste-health/terminology/resource_types.json) wherever FHIR resource types are allowed.",
   "patches": [
     {
       "target": { "resourceType": "ValueSet", "id": "resource-types" },

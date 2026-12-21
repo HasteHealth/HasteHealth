@@ -28,14 +28,14 @@ mod visible;
 use crate::request_reflection::RequestReflection;
 use attributes::{PolicyValues, Reference};
 use combining::{finish, step};
-use haste_fhir_model::r4::{
+use haste_fhir_model::{
     conversion::downcast_bool,
-    generated::{
-        resources::{AccessPolicyV3, AccessPolicyV3Rule, AccessPolicyV3RuleObligation},
-        terminology::{
-            Accesspolicyv3attributescope, Accesspolicyv3combining, Accesspolicyv3rulekind,
-            Accesspolicyv3ruletype, BoundCode,
-        },
+    shared::generated::resources::{
+        AccessPolicyV3, AccessPolicyV3Rule, AccessPolicyV3RuleObligation,
+    },
+    terminology::{
+        Accesspolicyv3attributescope, Accesspolicyv3combining, Accesspolicyv3rulekind,
+        Accesspolicyv3ruletype, BoundCode,
     },
 };
 use haste_fhir_operation_error::{OperationOutcomeError, derive::OperationOutcomeError};
@@ -126,8 +126,8 @@ impl PolicyPrincipal {
 }
 
 impl MetaValue for PolicyPrincipal {
-    fn fields(&self) -> Vec<&'static str> {
-        vec!["user", "practitioner"]
+    fn fields(&self) -> &'static [&'static str] {
+        &["user", "practitioner"]
     }
 
     fn get_field<'a>(&'a self, field: &str) -> Option<&'a dyn MetaValue> {
@@ -155,6 +155,10 @@ impl MetaValue for PolicyPrincipal {
 
     fn flatten(&self) -> Vec<&dyn MetaValue> {
         vec![self]
+    }
+
+    fn flatten_into<'a>(&'a self, out: &mut Vec<&'a dyn MetaValue>) {
+        out.push(self);
     }
 
     fn as_any(&self) -> &dyn Any {

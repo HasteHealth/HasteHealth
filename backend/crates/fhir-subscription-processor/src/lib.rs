@@ -1,10 +1,7 @@
 use std::sync::Arc;
 
 use haste_fhir_client::url::{ParsedParameter, ParsedParameters};
-use haste_fhir_model::r4::generated::{
-    resources::{Resource, ResourceType, Subscription},
-    terminology::IssueType,
-};
+use haste_fhir_model::{AnyResourceType, FHIRRelease, Resource, terminology::IssueType};
 use haste_fhir_operation_error::{OperationOutcomeError, derive::OperationOutcomeError};
 use haste_fhir_search::{
     ResolvedParameter, SearchParameterResolve,
@@ -34,7 +31,7 @@ pub struct SubscriptionParameter {
 pub enum SubscriptionTrigger {
     // Based around simple Subscription.criteria.
     QueryFilter {
-        resource_type: ResourceType,
+        resource_type: AnyResourceType,
         parameters: Vec<SubscriptionParameter>,
     },
     // This could come from a subscriptiontopic which
@@ -49,6 +46,8 @@ pub enum SubscriptionTrigger {
 #[allow(dead_code)]
 pub struct MemorySubscriptionFilter {
     fp_engine: haste_fhirpath::FPEngine,
+    /// The FHIR release of the project the subscription is in.
+    release: FHIRRelease,
     triggers: Vec<SubscriptionTrigger>,
 }
 
@@ -71,17 +70,20 @@ impl MemorySubscriptionFilter {
     ///
     /// # Arguments
     ///
+    /// * `release` - The FHIR release of the project owning the subscription.
     /// * `tenant_id` - The tenant owning the subscription.
     /// * `project_id` - The project owning the subscription.
     /// * `resolver` - Resolver used to look up search parameters.
-    /// * `value` - The subscription from which to construct the filter.
+    /// * `criteria` - The subscription's criteria, a search such as
+    ///   `Patient?name=Smith`: R4's `Subscription.criteria`.
     pub async fn new<Resolver: SearchParameterResolve>(
+        release: FHIRRelease,
         tenant_id: &TenantId,
         project_id: &ProjectId,
         resolver: Arc<Resolver>,
-        value: Subscription,
+        criteria: Option<&str>,
     ) -> Result<Self, OperationOutcomeError> {
-        if let Some(criteria) = value.criteria.value {
+        if let Some(criteria) = criteria {
             let criteria_pieces = criteria.split('?').collect::<Vec<_>>();
             let [path, parameters] = criteria_pieces.as_slice() else {
                 return Err(OperationOutcomeError::error(
@@ -90,7 +92,7 @@ impl MemorySubscriptionFilter {
                 ));
             };
 
-            let resource_type = ResourceType::try_from(*path).map_err(|_| {
+            let resource_type = AnyResourceType::parse(release, path).map_err(|_| {
                 OperationOutcomeError::error(
                     IssueType::exception(),
                     "Invalid resource type".to_string(),
@@ -105,6 +107,7 @@ impl MemorySubscriptionFilter {
                     ParsedParameter::Resource(resource_param) => {
                         let Some(parameter) = resolver
                             .by_name(
+                                release,
                                 tenant_id,
                                 project_id,
                                 Some(&resource_type),
@@ -166,6 +169,7 @@ impl MemorySubscriptionFilter {
             }
 
             Ok(MemorySubscriptionFilter {
+                release,
                 fp_engine: haste_fhirpath::FPEngine::new(),
                 triggers: vec![SubscriptionTrigger::QueryFilter {
                     resource_type,
@@ -183,6 +187,7 @@ impl MemorySubscriptionFilter {
 
 async fn fits_subscription_parameter(
     fp_engine: &haste_fhirpath::FPEngine,
+    release: FHIRRelease,
     subscription_parameter: &SubscriptionParameter,
     resource: &Resource,
 ) -> Result<bool, OperationOutcomeError> {
@@ -195,6 +200,7 @@ async fn fits_subscription_parameter(
         .map_err(SubscriptionFilterError::from)?;
 
     let conversions = indexing_conversion::to_insertable_index(
+        release,
         &subscription_parameter.parameter,
         &result.iter().collect::<Vec<_>>(),
     )?;
@@ -268,9 +274,13 @@ impl traits::SubscriptionFilter for MemorySubscriptionFilter {
                     }
 
                     for sub_parameter in parameters {
-                        let fits_criteria =
-                            fits_subscription_parameter(&self.fp_engine, sub_parameter, resource)
-                                .await?;
+                        let fits_criteria = fits_subscription_parameter(
+                            &self.fp_engine,
+                            self.release,
+                            sub_parameter,
+                            resource,
+                        )
+                        .await?;
                         if !fits_criteria {
                             return Ok(false);
                         }
@@ -293,11 +303,12 @@ impl traits::SubscriptionFilter for MemorySubscriptionFilter {
 
 #[cfg(test)]
 mod tests {
-    use haste_fhir_model::r4::generated::{
-        resources::Patient,
+    use haste_fhir_model::r4::generated::resources as r4;
+    use haste_fhir_model::{
+        r4::generated::resources::Patient,
         types::{FHIRString, HumanName},
     };
-    use haste_fhir_search::memory::R4_SEARCH_PARAMETERS_INDEX;
+    use haste_fhir_search::memory::SystemParameters;
 
     use crate::traits::SubscriptionFilter;
 
@@ -305,21 +316,16 @@ mod tests {
 
     #[tokio::test]
     async fn quick_test_derive() {
-        let subscription = Subscription {
-            criteria: Box::new(FHIRString {
-                value: Some("Patient?name=Smith".to_string()),
-                ..Default::default()
-            }),
-            ..Default::default()
-        };
+        let criteria = Some("Patient?name=Smith");
 
-        let resolver = R4_SEARCH_PARAMETERS_INDEX.clone();
+        let resolver = Arc::new(SystemParameters);
 
         let sub_filter = MemorySubscriptionFilter::new(
+            FHIRRelease::R4,
             &TenantId::System,
             &ProjectId::System,
             resolver,
-            subscription,
+            criteria,
         )
         .await
         .unwrap();
@@ -331,7 +337,7 @@ mod tests {
                 resource_type,
                 parameters,
             } => {
-                assert_eq!(resource_type, &ResourceType::Patient);
+                assert_eq!(resource_type, &AnyResourceType::Patient);
                 assert_eq!(parameters[0].fp_extract_expression, "Patient.name");
                 assert_eq!(parameters[0].value, vec!["Smith".to_string()]);
             }
@@ -341,20 +347,15 @@ mod tests {
 
     #[tokio::test]
     async fn modifier_check() {
-        let subscription = Subscription {
-            criteria: Box::new(FHIRString {
-                value: Some("Observation?category:missing=true".to_string()),
-                ..Default::default()
-            }),
-            ..Default::default()
-        };
+        let criteria = Some("Observation?category:missing=true");
 
-        let resolver = R4_SEARCH_PARAMETERS_INDEX.clone();
+        let resolver = Arc::new(SystemParameters);
         let sub_filter = MemorySubscriptionFilter::new(
+            FHIRRelease::R4,
             &TenantId::System,
             &ProjectId::System,
             resolver,
-            subscription,
+            criteria,
         )
         .await
         .unwrap();
@@ -366,7 +367,7 @@ mod tests {
                 resource_type,
                 parameters,
             } => {
-                assert_eq!(resource_type, &ResourceType::Observation);
+                assert_eq!(resource_type, &AnyResourceType::Observation);
                 assert_eq!(parameters[0].fp_extract_expression, "Observation.category");
                 assert_eq!(parameters[0].value, vec!["true".to_string()]);
                 assert_eq!(parameters[0].modifier, Some("missing".to_string()));
@@ -377,22 +378,17 @@ mod tests {
 
     #[tokio::test]
     async fn test_run_fhirpath() {
-        let resolver = R4_SEARCH_PARAMETERS_INDEX.clone();
+        let resolver = Arc::new(SystemParameters);
         let sub_filter = MemorySubscriptionFilter::new(
+            FHIRRelease::R4,
             &TenantId::System,
             &ProjectId::System,
             resolver.clone(),
-            Subscription {
-                criteria: Box::new(FHIRString {
-                    value: Some("Patient?name=Smith".to_string()),
-                    ..Default::default()
-                }),
-                ..Default::default()
-            },
+            Some("Patient?name=Smith"),
         )
         .await
         .unwrap();
-        let patient = Resource::Patient(Patient {
+        let patient = Resource::R4(r4::Resource::Patient(Patient {
             name: Some(vec![HumanName {
                 family: Some(Box::new(FHIRString {
                     value: Some("Smith".to_string()),
@@ -401,21 +397,16 @@ mod tests {
                 ..Default::default()
             }]),
             ..Default::default()
-        });
+        }));
 
         assert!(sub_filter.matches(&patient).await.unwrap());
 
         let sub_filter_partial = MemorySubscriptionFilter::new(
+            FHIRRelease::R4,
             &TenantId::System,
             &ProjectId::System,
             resolver.clone(),
-            Subscription {
-                criteria: Box::new(FHIRString {
-                    value: Some("Patient?name=Sm".to_string()),
-                    ..Default::default()
-                }),
-                ..Default::default()
-            },
+            Some("Patient?name=Sm"),
         )
         .await
         .unwrap();
@@ -423,23 +414,18 @@ mod tests {
         assert!(sub_filter_partial.matches(&patient).await.unwrap());
 
         let sub_filter_casing = MemorySubscriptionFilter::new(
+            FHIRRelease::R4,
             &TenantId::System,
             &ProjectId::System,
             resolver.clone(),
-            Subscription {
-                criteria: Box::new(FHIRString {
-                    value: Some("Patient?name=sm".to_string()),
-                    ..Default::default()
-                }),
-                ..Default::default()
-            },
+            Some("Patient?name=sm"),
         )
         .await
         .unwrap();
 
         assert!(sub_filter_casing.matches(&patient).await.unwrap());
 
-        let patient = Resource::Patient(Patient {
+        let patient = Resource::R4(r4::Resource::Patient(Patient {
             name: Some(vec![HumanName {
                 family: Some(Box::new(FHIRString {
                     value: Some("NotSmith".to_string()),
@@ -448,7 +434,7 @@ mod tests {
                 ..Default::default()
             }]),
             ..Default::default()
-        });
+        }));
 
         assert!(!sub_filter.matches(&patient).await.unwrap());
     }

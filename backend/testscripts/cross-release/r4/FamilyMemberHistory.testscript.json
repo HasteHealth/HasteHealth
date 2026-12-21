@@ -1,0 +1,312 @@
+{
+    "id": "cross-release-r4-familymemberhistory",
+    "url": "https://haste.health/fhir/TestScript/cross-release-r4-familymemberhistory",
+    "title": "R4 refuses R5's FamilyMemberHistory elements",
+    "name": "R4 refuses R5's FamilyMemberHistory elements",
+    "status": "active",
+    "description": "Every element only R5's FamilyMemberHistory has is refused by a R4 project: each is added by a JSON Patch to a FamilyMemberHistory the project accepted, and the patch is refused.",
+    "resourceType": "TestScript",
+    "contained": [
+        {
+            "status": "partial",
+            "patient": {
+                "reference": "Patient/example"
+            },
+            "relationship": {
+                "text": "example"
+            },
+            "id": "familymemberhistory-accepted-1",
+            "resourceType": "FamilyMemberHistory",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "cross-release-r4-familymemberhistory-test"
+                    }
+                ]
+            }
+        },
+        {
+            "id": "patch-1",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL3BhcnRpY2lwYW50IiwgInZhbHVlIjogW3siYWN0b3IiOiB7ImRpc3BsYXkiOiAiZXhhbXBsZSJ9fV19XQ=="
+        },
+        {
+            "id": "patch-2",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL3Byb2NlZHVyZSIsICJ2YWx1ZSI6IFt7ImNvZGUiOiB7InRleHQiOiAiZXhhbXBsZSJ9fV19XQ=="
+        },
+        {
+            "id": "patch-3",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL3JlYXNvbiIsICJ2YWx1ZSI6IFt7ImNvbmNlcHQiOiB7InRleHQiOiAiZXhhbXBsZSJ9fV19XQ=="
+        }
+    ],
+    "fixture": [
+        {
+            "id": "fixture-familymemberhistory-accepted-1",
+            "resource": {
+                "reference": "#familymemberhistory-accepted-1"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-1",
+            "resource": {
+                "reference": "#patch-1"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-2",
+            "resource": {
+                "reference": "#patch-2"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-3",
+            "resource": {
+                "reference": "#patch-3"
+            },
+            "autocreate": false,
+            "autodelete": false
+        }
+    ],
+    "test": [
+        {
+            "id": "01-create-familymemberhistory",
+            "name": "An R4 FamilyMemberHistory is accepted",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "create"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "create"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "FamilyMemberHistory",
+                        "sourceId": "fixture-familymemberhistory-accepted-1",
+                        "responseId": "familymemberhistory-accepted-1-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "resource": "FamilyMemberHistory",
+                        "direction": "response",
+                        "warningOnly": false,
+                        "label": "familymemberhistory-accepted-1-created"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "02-refuse-1",
+            "name": "FamilyMemberHistory.participant (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "FamilyMemberHistory",
+                        "targetId": "familymemberhistory-accepted-1-response",
+                        "sourceId": "fixture-patch-1",
+                        "responseId": "patch-1-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "patch-1-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]participant[^A-Za-z0-9].*')",
+                        "warningOnly": false,
+                        "label": "patch-1-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "03-refuse-2",
+            "name": "FamilyMemberHistory.procedure (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "FamilyMemberHistory",
+                        "targetId": "familymemberhistory-accepted-1-response",
+                        "sourceId": "fixture-patch-2",
+                        "responseId": "patch-2-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "patch-2-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]procedure[^A-Za-z0-9].*')",
+                        "warningOnly": false,
+                        "label": "patch-2-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "04-refuse-3",
+            "name": "FamilyMemberHistory.reason (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "FamilyMemberHistory",
+                        "targetId": "familymemberhistory-accepted-1-response",
+                        "sourceId": "fixture-patch-3",
+                        "responseId": "patch-3-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "patch-3-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]reason[^A-Za-z0-9].*')",
+                        "warningOnly": false,
+                        "label": "patch-3-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "05-unchanged-familymemberhistory",
+            "name": "The FamilyMemberHistory is as it was created",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "read"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "read"
+                                    }
+                                ]
+                            }
+                        ],
+                        "targetId": "familymemberhistory-accepted-1-response",
+                        "responseId": "familymemberhistory-accepted-1-response-read"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "FamilyMemberHistory.meta.versionId",
+                        "warningOnly": false,
+                        "label": "familymemberhistory-accepted-1-response-unchanged",
+                        "operator": "equals",
+                        "compareToSourceId": "familymemberhistory-accepted-1-response",
+                        "compareToSourceExpression": "FamilyMemberHistory.meta.versionId"
+                    }
+                }
+            ]
+        }
+    ],
+    "teardown": {
+        "action": [
+            {
+                "operation": {
+                    "type": {
+                        "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                        "code": "deleteCondMultiple"
+                    },
+                    "resource": "FamilyMemberHistory",
+                    "params": "_tag=cross-release-r4-familymemberhistory-test",
+                    "description": "Delete FamilyMemberHistory resources created in test.",
+                    "encodeRequestUrl": false
+                }
+            }
+        ]
+    }
+}

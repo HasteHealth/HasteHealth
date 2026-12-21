@@ -1,0 +1,24 @@
+{
+  "resourceType" : "CodeSystem",
+  "id" : "hierarchy-part-of",
+  "url" : "http://hl7.org/fhir/test/CodeSystem/hierarchy-part-of",
+  "version" : "1.0.0",
+  "name" : "TestCodeSystemHierarchyPartOf",
+  "title" : "Test Code System: hierarchyMeaning part-of",
+  "status" : "active",
+  "experimental" : false,
+  "date" : "2026-12-04",
+  "publisher" : "FHIR Project",
+  "description" : "A code with a code nested in it, in a code system whose hierarchyMeaning is part-of",
+  "caseSensitive" : true,
+  "hierarchyMeaning" : "part-of",
+  "content" : "complete",
+  "concept" : [{
+    "code" : "parent",
+    "display" : "Parent",
+    "concept" : [{
+      "code" : "child",
+      "display" : "Child"
+    }]
+  }]
+}

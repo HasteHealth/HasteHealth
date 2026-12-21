@@ -100,7 +100,8 @@ DELETE /w/{tenant}/system/api/v1/fhir/Project/cardiology
 ```
 
 Projects are managed through the System Project's API, but each one is a
-fully separate data container once created.
+fully separate data container once created. `fhirVersion` is `r4` or `r5` and
+cannot be changed afterwards, see [FHIR versions](/docs/core_concepts/fhir_versions).
 
 ## Choosing project boundaries
 

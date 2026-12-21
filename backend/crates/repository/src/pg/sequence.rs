@@ -1,4 +1,4 @@
-use haste_fhir_model::r4::sqlx::FHIRJson;
+use haste_fhir_model::sqlx::FHIRJson;
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_jwt::{ProjectId, ResourceId, TenantId};
 use sqlx::{PgConnection, Row, postgres::PgRow};
@@ -36,7 +36,8 @@ async fn get_sequence_helper(
 ) -> Result<Vec<ResourcePollingValue>, OperationOutcomeError> {
     sqlx::query(
         r"
-            SELECT id, tenant, project, version_id, resource_type, fhir_method, sequence, resource
+            SELECT id, tenant, project, version_id, resource_type, fhir_method, sequence, resource,
+                fhir_version
             FROM resources
             WHERE tenant = $1 AND project = $2 AND sequence > $3 AND sequence <= $4
             ORDER BY sequence

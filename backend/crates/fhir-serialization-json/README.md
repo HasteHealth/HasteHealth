@@ -55,6 +55,13 @@ assert_eq!(patient.active.as_ref().unwrap().id.as_deref(), Some("a1"));
 | `reference`                                      | The resource types a `Reference` may point at, checked on read                                                                    |
 | `fhir_resource_type`                             | The `resourceType` value when it is not the struct name                                                                           |
 | `determine_by`                                   | How an enum variant is chosen while deserializing                                                                                 |
+| `fhir_release`                                   | On a resource: the release it is parsed as. On a type choice variant: the release whose own type choice the variant holds         |
+
+## Releases
+
+Types that several FHIR releases share are one Rust type, and a few things about them still depend on the release: which values an extension can hold, which codes a value set has. The `release` module carries the release being parsed. A resource struct with `#[fhir_release(Release::R4)]` enters its release for as long as it is being read (`release::enter`), and what is read inside asks for it (`release::current`). The expression is cast to a `u8`: the release's number, oldest lowest. A resource inside another enters its own release and leaves its container's in place.
+
+A type choice variant with `#[fhir_release(Release::R4)]` holds another type choice, boxed: the values only that release has. Its keys are read while that release is being parsed, and are an error otherwise.
 
 Errors are reported as `DeserializeError` variants: `UnknownField`, `MissingRequiredField`, `InvalidType`, `InvalidResourceType`, `InvalidEnumVariant`, `InvalidTypeChoiceVariant`, `DuplicateTypeChoiceVariant`, `CardinalityViolation` and `ReferenceTargetValidationFailed`, alongside the underlying `serde_json::Error`.
 

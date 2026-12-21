@@ -1,26 +1,21 @@
 use crate::error::ServerError;
+use crate::openapi::schema_base_url;
 use crate::{
     fhir_client::ServerCTX,
     mcp::{
         error::{MCPError, MCPErrorDetail, issue_line},
         operations::{
-            GET_RESOURCE_SCHEMA_TOOL_NAME, GET_SEARCH_PARAMETERS_TOOL_NAME, OPERATION_TOOL_PREFIX,
-            R4_BATCH_TOOL_NAME, R4_CAPABILITIES_TOOL_NAME, R4_CREATE_TOOL_NAME,
-            R4_DELETE_TOOL_NAME, R4_HISTORY_INSTANCE_TOOL_NAME, R4_HISTORY_TYPE_TOOL_NAME,
-            R4_PATCH_TOOL_NAME, R4_READ_TOOL_NAME, R4_SEARCH_TOOL_NAME, R4_TRANSACTION_TOOL_NAME,
-            R4_UPDATE_TOOL_NAME, R4_VREAD_TOOL_NAME, discover_operations, invoke_operation,
-            schema_base_url, search_tool_parameters,
+            OPERATION_TOOL_PREFIX, RestTool, discover_operations, invoke_operation,
+            search_tool_parameters,
         },
         request::CallToolRequest,
         schemas::types::{CallToolResult, ContentBlock, TextContent},
     },
 };
 use haste_fhir_client::{FHIRClient, url::ParsedParameters};
-use haste_fhir_model::r4::generated::{
-    resources::{Bundle, OperationOutcome, Resource, ResourceType},
-    terminology::IssueType,
-};
-use haste_fhir_operation_error::OperationOutcomeError;
+use haste_fhir_model::Bundle;
+use haste_fhir_model::{AnyResourceType, FHIRRelease, Json, Resource, terminology::IssueType};
+use haste_fhir_operation_error::{OperationOutcomeError, Outcome};
 use json_patch::Patch;
 use std::{collections::HashMap, sync::Arc};
 
@@ -155,20 +150,29 @@ enum CallError {
     Fhir(OperationOutcomeError),
 }
 
-impl From<MCPError<serde_json::Value>> for CallError {
-    fn from(error: MCPError<serde_json::Value>) -> Self {
-        // An MCPError made from a FHIR error carries its OperationOutcome as
-        // `data`. Kept a FHIR error, it is reported like any other.
+impl CallError {
+    /// `error`, which a tool of a project of `release` returned. An MCPError
+    /// made from a FHIR error carries its `Outcome` as `data`. Kept a FHIR
+    /// error, it is reported like any other.
+    fn of(release: FHIRRelease, error: MCPError<serde_json::Value>) -> Self {
         if let Some(outcome) = error
             .error
             .data
             .as_ref()
             .and_then(serde_json::Value::as_str)
-            .and_then(|outcome| serde_json::from_str::<OperationOutcome>(outcome).ok())
+            .and_then(|outcome| release.parse_as::<Outcome>(outcome.as_bytes()).ok())
         {
             return CallError::Fhir(OperationOutcomeError::new(None, outcome));
         }
 
+        CallError::Failed(error)
+    }
+}
+
+/// An MCPError the tool built itself, which carries no FHIR error. One a FHIR
+/// error made is read with [`CallError::of`].
+impl From<MCPError<serde_json::Value>> for CallError {
+    fn from(error: MCPError<serde_json::Value>) -> Self {
         CallError::Failed(error)
     }
 }
@@ -197,13 +201,15 @@ async fn supported_resource_types<
     };
 
     capabilities
-        .rest
+        .as_capability_statement()
+        .map(|statement| {
+            statement
+                .resources()
+                .into_iter()
+                .filter_map(|resource| resource.type_.map(str::to_string))
+                .collect()
+        })
         .unwrap_or_default()
-        .into_iter()
-        .filter_map(|rest| rest.resource)
-        .flatten()
-        .filter_map(|resource| resource.type_.as_str().map(str::to_string))
-        .collect()
 }
 
 /// Levenshtein distance between two names.
@@ -248,7 +254,7 @@ fn closest_resource_type<'a>(requested: &str, candidates: &'a [String]) -> Optio
         .map(|(_, candidate)| candidate.as_str())
 }
 
-/// Helper: parse resource type string into `ResourceType`. A miss names the
+/// Helper: parse resource type string into `AnyResourceType`. A miss names the
 /// closest supported type, since the argument schema no longer lists them.
 async fn parse_resource_type<
     Client: FHIRClient<Arc<ServerCTX<Client>>, OperationOutcomeError> + 'static,
@@ -256,8 +262,9 @@ async fn parse_resource_type<
     ctx: &Arc<ServerCTX<Client>>,
     resource_type: &str,
     request_id: &Option<crate::mcp::schemas::types::RequestId>,
-) -> Result<ResourceType, CallError> {
-    if let Ok(parsed) = ResourceType::try_from(resource_type) {
+) -> Result<AnyResourceType, CallError> {
+    let release = ctx.fhir_version.release();
+    if let Ok(parsed) = AnyResourceType::parse(release, resource_type) {
         return Ok(parsed);
     }
 
@@ -268,8 +275,10 @@ async fn parse_resource_type<
              Resource types are case-sensitive."
         ),
         None => format!(
-            "Invalid resource type '{resource_type}'. Use a FHIR R4 type such as Patient; \
-             the '{R4_CAPABILITIES_TOOL_NAME}' tool lists every type this project supports."
+            "Invalid resource type '{resource_type}'. Use a FHIR {} type such as Patient; \
+             the '{}' tool lists every type this project supports.",
+            release.name().to_uppercase(),
+            RestTool::Capabilities.name(release)
         ),
     };
 
@@ -312,8 +321,8 @@ fn parse_arguments<T: serde::de::DeserializeOwned>(
     })
 }
 
-/// A deserialization error with the path of the element it happened at, so
-/// "invalid FHIR date" says which date (`birthDate`, `name[0].period.start`).
+/// A deserialization error of a tool's arguments, with the path of the
+/// argument it happened at.
 fn describe_json_error(error: serde_path_to_error::Error<serde_json::Error>) -> String {
     let path = error.path().to_string();
     let inner = error.into_inner();
@@ -340,18 +349,24 @@ fn success_result(value: &serde_json::Value) -> Result<CallToolResult, CallError
 
 /// Helper: serialize a Resource to JSON value.
 fn resource_to_json(resource: &Resource) -> Result<serde_json::Value, CallError> {
-    serde_json::to_value(resource).map_err(|e| CallError::Fhir(ServerError::Serialize(e).into()))
+    resource
+        .to_json_value()
+        .map_err(|e| CallError::Fhir(ServerError::Serialize(e).into()))
 }
 
-/// Helper: deserialize a JSON value into a FHIR Resource.
-fn json_to_resource(value: serde_json::Value) -> Result<Resource, CallError> {
-    serde_path_to_error::deserialize::<_, Resource>(value).map_err(|e| {
+/// Helper: deserialize a JSON value into a resource of the project's release.
+///
+/// Read by the model's own reader. A resource is read by its `resourceType`
+/// from a buffered copy, which a path tracker does not follow: tracking here
+/// named no element inside the resource, and compiled every resource type's
+/// reader again.
+fn json_to_resource(release: FHIRRelease, value: serde_json::Value) -> Result<Resource, CallError> {
+    release.parse_any_type_value(value).map_err(|e| {
         OperationOutcomeError::error(
             IssueType::invalid(),
             format!(
-                "Invalid 'resource': {}. The '{GET_RESOURCE_SCHEMA_TOOL_NAME}' tool gives the \
-                 exact schema of a resource type",
-                describe_json_error(e)
+                "Invalid 'resource': {e}. The '{}' tool gives the exact schema of a resource type",
+                RestTool::GetResourceSchema.name(release)
             ),
         )
         .into()
@@ -387,10 +402,12 @@ async fn call_tool<Client: FHIRClient<Arc<ServerCTX<Client>>, OperationOutcomeEr
     request: CallToolRequest,
     api_uri: &str,
 ) -> Result<CallToolResult, CallError> {
-    match request.params.name.as_str() {
-        R4_SEARCH_TOOL_NAME => {
+    let release = ctx.fhir_version.release();
+    let name = request.params.name.clone();
+    match RestTool::parse(release, &name) {
+        Some(RestTool::Search) => {
             let args: FHIRSearchArguments = parse_arguments(
-                R4_SEARCH_TOOL_NAME,
+                &name,
                 request.params.arguments,
                 serde_json::json!({"resourceType": "Observation", "search_parameters": {"code": "http://loinc.org|8867-4", "_count": "20"}}),
             )?;
@@ -421,30 +438,27 @@ async fn call_tool<Client: FHIRClient<Arc<ServerCTX<Client>>, OperationOutcomeEr
                 .search_type(ctx.clone(), resource_type, parsed_parameters)
                 .await?;
 
-            let json_value = serde_json::to_value(&result).map_err(ServerError::from)?;
+            let json_value = result.to_json_value().map_err(ServerError::from)?;
 
             success_result(&json_value)
         }
-        GET_SEARCH_PARAMETERS_TOOL_NAME => {
+        Some(RestTool::GetSearchParameters) => {
             let args: FHIRGetSearchParametersArguments = parse_arguments(
-                GET_SEARCH_PARAMETERS_TOOL_NAME,
+                &name,
                 request.params.arguments,
                 serde_json::json!({"resourceType": "Patient"}),
             )?;
             parse_resource_type(&ctx, &args.resource_type, &request.id).await?;
 
             let capabilities = ctx.client.capabilities(ctx.clone()).await?;
-            let resource_capability_statement = capabilities
-                .rest
-                .unwrap_or_default()
-                .into_iter()
-                .filter_map(|rest| rest.resource)
-                .flatten()
-                .find(|r| r.type_.as_str() == Some(args.resource_type.as_str()));
-
-            let Some(resource_capability_statement_params) = resource_capability_statement
-                .as_ref()
-                .and_then(|rc| rc.searchParam.as_ref())
+            let served = capabilities
+                .as_capability_statement()
+                .map(|statement| statement.resources())
+                .unwrap_or_default();
+            let Some(resource_capability_statement_params) = served
+                .iter()
+                .find(|resource| resource.type_ == Some(args.resource_type.as_str()))
+                .and_then(|resource| resource.search_params)
             else {
                 return Err(CallError::Failed(MCPError {
                     id: request.id.clone(),
@@ -454,7 +468,8 @@ async fn call_tool<Client: FHIRClient<Arc<ServerCTX<Client>>, OperationOutcomeEr
                         message: format!(
                             "Resource type '{}' is not served by this project; the '{}' tool \
                              lists the supported types",
-                            args.resource_type, R4_CAPABILITIES_TOOL_NAME
+                            args.resource_type,
+                            RestTool::Capabilities.name(release)
                         ),
                         data: None,
                     },
@@ -464,16 +479,21 @@ async fn call_tool<Client: FHIRClient<Arc<ServerCTX<Client>>, OperationOutcomeEr
             let parameters = search_tool_parameters(resource_capability_statement_params);
             success_result(&parameters)
         }
-        GET_RESOURCE_SCHEMA_TOOL_NAME => {
+        Some(RestTool::GetResourceSchema) => {
             let args: FHIRGetResourceSchemaArguments = parse_arguments(
-                GET_RESOURCE_SCHEMA_TOOL_NAME,
+                &name,
                 request.params.arguments,
                 serde_json::json!({"resourceType": "Patient"}),
             )?;
             // Validate it's a real resource type before fetching.
             parse_resource_type(&ctx, &args.resource_type, &request.id).await?;
 
-            let url = format!("{}/{}", schema_base_url(api_uri), args.resource_type);
+            // The schema of the type of the project's release.
+            let url = format!(
+                "{}/{}",
+                schema_base_url(api_uri, &ctx.fhir_version),
+                args.resource_type
+            );
 
             let response = reqwest::get(&url).await.map_err(|e| MCPError {
                 id: request.id.clone(),
@@ -516,9 +536,9 @@ async fn call_tool<Client: FHIRClient<Arc<ServerCTX<Client>>, OperationOutcomeEr
 
             success_result(&schema)
         }
-        R4_READ_TOOL_NAME => {
+        Some(RestTool::Read) => {
             let args: FHIRReadArguments = parse_arguments(
-                R4_READ_TOOL_NAME,
+                &name,
                 request.params.arguments,
                 serde_json::json!({"resourceType": "Patient", "id": "123"}),
             )?;
@@ -545,9 +565,9 @@ async fn call_tool<Client: FHIRClient<Arc<ServerCTX<Client>>, OperationOutcomeEr
                 })),
             }
         }
-        R4_VREAD_TOOL_NAME => {
+        Some(RestTool::VRead) => {
             let args: FHIRVReadArguments = parse_arguments(
-                R4_VREAD_TOOL_NAME,
+                &name,
                 request.params.arguments,
                 serde_json::json!({"resourceType": "Patient", "id": "123", "versionId": "2"}),
             )?;
@@ -582,14 +602,14 @@ async fn call_tool<Client: FHIRClient<Arc<ServerCTX<Client>>, OperationOutcomeEr
                 })),
             }
         }
-        R4_CREATE_TOOL_NAME => {
+        Some(RestTool::Create) => {
             let args: FHIRCreateArguments = parse_arguments(
-                R4_CREATE_TOOL_NAME,
+                &name,
                 request.params.arguments,
                 serde_json::json!({"resourceType": "Patient", "resource": {"resourceType": "Patient", "name": [{"family": "Smith"}]}}),
             )?;
             let resource_type = parse_resource_type(&ctx, &args.resource_type, &request.id).await?;
-            let resource = json_to_resource(args.resource)?;
+            let resource = json_to_resource(ctx.fhir_version.release(), args.resource)?;
 
             let result = ctx
                 .client
@@ -599,14 +619,14 @@ async fn call_tool<Client: FHIRClient<Arc<ServerCTX<Client>>, OperationOutcomeEr
             let json_value = resource_to_json(&result)?;
             success_result(&json_value)
         }
-        R4_UPDATE_TOOL_NAME => {
+        Some(RestTool::Update) => {
             let args: FHIRUpdateArguments = parse_arguments(
-                R4_UPDATE_TOOL_NAME,
+                &name,
                 request.params.arguments,
                 serde_json::json!({"resourceType": "Patient", "id": "123", "resource": {"resourceType": "Patient", "id": "123", "active": true}}),
             )?;
             let resource_type = parse_resource_type(&ctx, &args.resource_type, &request.id).await?;
-            let resource = json_to_resource(args.resource)?;
+            let resource = json_to_resource(ctx.fhir_version.release(), args.resource)?;
 
             let result = ctx
                 .client
@@ -616,9 +636,9 @@ async fn call_tool<Client: FHIRClient<Arc<ServerCTX<Client>>, OperationOutcomeEr
             let json_value = resource_to_json(&result)?;
             success_result(&json_value)
         }
-        R4_PATCH_TOOL_NAME => {
+        Some(RestTool::Patch) => {
             let args: FHIRPatchArguments = parse_arguments(
-                R4_PATCH_TOOL_NAME,
+                &name,
                 request.params.arguments,
                 serde_json::json!({"resourceType": "Patient", "id": "123", "patches": [{"op": "replace", "path": "/active", "value": false}]}),
             )?;
@@ -645,9 +665,9 @@ async fn call_tool<Client: FHIRClient<Arc<ServerCTX<Client>>, OperationOutcomeEr
             let json_value = resource_to_json(&result)?;
             success_result(&json_value)
         }
-        R4_DELETE_TOOL_NAME => {
+        Some(RestTool::Delete) => {
             let args: FHIRDeleteArguments = parse_arguments(
-                R4_DELETE_TOOL_NAME,
+                &name,
                 request.params.arguments,
                 serde_json::json!({"resourceType": "Patient", "id": "123"}),
             )?;
@@ -662,9 +682,9 @@ async fn call_tool<Client: FHIRClient<Arc<ServerCTX<Client>>, OperationOutcomeEr
                 "message": format!("Resource {}/{} deleted successfully", args.resource_type, args.id),
             }))
         }
-        R4_HISTORY_INSTANCE_TOOL_NAME => {
+        Some(RestTool::HistoryInstance) => {
             let args: FHIRHistoryInstanceArguments = parse_arguments(
-                R4_HISTORY_INSTANCE_TOOL_NAME,
+                &name,
                 request.params.arguments,
                 serde_json::json!({"resourceType": "Patient", "id": "123", "_count": "10"}),
             )?;
@@ -676,13 +696,13 @@ async fn call_tool<Client: FHIRClient<Arc<ServerCTX<Client>>, OperationOutcomeEr
                 .history_instance(ctx.clone(), resource_type, args.id, params)
                 .await?;
 
-            let json_value = serde_json::to_value(&result).map_err(ServerError::from)?;
+            let json_value = result.to_json_value().map_err(ServerError::from)?;
 
             success_result(&json_value)
         }
-        R4_HISTORY_TYPE_TOOL_NAME => {
+        Some(RestTool::HistoryType) => {
             let args: FHIRHistoryTypeArguments = parse_arguments(
-                R4_HISTORY_TYPE_TOOL_NAME,
+                &name,
                 request.params.arguments,
                 serde_json::json!({"resourceType": "Patient", "_since": "2024-01-01T00:00:00Z"}),
             )?;
@@ -694,25 +714,30 @@ async fn call_tool<Client: FHIRClient<Arc<ServerCTX<Client>>, OperationOutcomeEr
                 .history_type(ctx.clone(), resource_type, params)
                 .await?;
 
-            let json_value = serde_json::to_value(&result).map_err(ServerError::from)?;
+            let json_value = result.to_json_value().map_err(ServerError::from)?;
 
             success_result(&json_value)
         }
-        R4_CAPABILITIES_TOOL_NAME => {
+        Some(RestTool::Capabilities) => {
             let capabilities = ctx.client.capabilities(ctx.clone()).await?;
 
-            let json_value = serde_json::to_value(&capabilities).map_err(ServerError::from)?;
+            let json_value = capabilities.to_json_value().map_err(ServerError::from)?;
 
             success_result(&json_value)
         }
-        R4_TRANSACTION_TOOL_NAME => {
+        Some(RestTool::Transaction) => {
             let args: FHIRBundleArguments = parse_arguments(
-                R4_TRANSACTION_TOOL_NAME,
+                &name,
                 request.params.arguments,
                 serde_json::json!({"bundle": {"resourceType": "Bundle", "type": "transaction", "entry": [{"request": {"method": "POST", "url": "Patient"}, "resource": {"resourceType": "Patient"}}]}}),
             )?;
 
-            let bundle: Bundle = serde_json::from_value(args.bundle).map_err(|e| MCPError {
+            // Its resources are of the project's release.
+            let bundle: Bundle = ctx
+                .fhir_version
+                .release()
+                .parse_value_as(args.bundle)
+                .map_err(|e| MCPError {
                 id: request.id.clone(),
                 jsonrpc: "2.0".to_string(),
                 error: MCPErrorDetail {
@@ -728,41 +753,48 @@ async fn call_tool<Client: FHIRClient<Arc<ServerCTX<Client>>, OperationOutcomeEr
 
             let result = ctx.client.transaction(ctx.clone(), bundle).await?;
 
-            let json_value = serde_json::to_value(&result).map_err(ServerError::from)?;
+            let json_value = result.to_json_value().map_err(ServerError::from)?;
 
             success_result(&json_value)
         }
-        R4_BATCH_TOOL_NAME => {
+        Some(RestTool::Batch) => {
             let args: FHIRBundleArguments = parse_arguments(
-                R4_BATCH_TOOL_NAME,
+                &name,
                 request.params.arguments,
                 serde_json::json!({"bundle": {"resourceType": "Bundle", "type": "batch", "entry": [{"request": {"method": "GET", "url": "Patient/123"}}]}}),
             )?;
 
-            let bundle: Bundle = serde_json::from_value(args.bundle).map_err(|e| MCPError {
-                id: request.id.clone(),
-                jsonrpc: "2.0".to_string(),
-                error: MCPErrorDetail {
-                    code: 400,
-                    message: format!(
-                        "Invalid 'bundle': {e}. Expected a FHIR Bundle of type 'batch' whose \
+            // Its resources are of the project's release.
+            let bundle: Bundle = ctx
+                .fhir_version
+                .release()
+                .parse_value_as(args.bundle)
+                .map_err(|e| MCPError {
+                    id: request.id.clone(),
+                    jsonrpc: "2.0".to_string(),
+                    error: MCPErrorDetail {
+                        code: 400,
+                        message: format!(
+                            "Invalid 'bundle': {e}. Expected a FHIR Bundle of type 'batch' whose \
                          entries each carry request.method and request.url, plus a resource for \
                          POST and PUT"
-                    ),
-                    data: None,
-                },
-            })?;
+                        ),
+                        data: None,
+                    },
+                })?;
 
             let result = ctx.client.batch(ctx.clone(), bundle).await?;
 
-            let json_value = serde_json::to_value(&result).map_err(ServerError::from)?;
+            let json_value = result.to_json_value().map_err(ServerError::from)?;
 
             success_result(&json_value)
         }
         // Anything else is either a FHIR operation exposed as a tool -- built-in
         // or user-created -- or genuinely unknown.
-        name if name.starts_with(OPERATION_TOOL_PREFIX) => {
-            let operations = discover_operations(ctx.clone()).await?;
+        None if name.starts_with(OPERATION_TOOL_PREFIX) => {
+            let operations = discover_operations(ctx.clone())
+                .await
+                .map_err(|error| CallError::of(release, error))?;
 
             let Some(operation) = operations.iter().find(|o| o.tool_name == name) else {
                 return Err(CallError::UnknownTool(MCPError {
@@ -782,17 +814,18 @@ async fn call_tool<Client: FHIRClient<Arc<ServerCTX<Client>>, OperationOutcomeEr
                 request.params.arguments.clone(),
                 &request.id,
             )
-            .await?;
+            .await
+            .map_err(|error| CallError::of(release, error))?;
 
             let json_value = resource_to_json(&result)?;
             success_result(&json_value)
         }
-        _ => Err(CallError::UnknownTool(MCPError {
+        None => Err(CallError::UnknownTool(MCPError {
             id: request.id.clone(),
             jsonrpc: "2.0".to_string(),
             error: MCPErrorDetail {
                 code: 400,
-                message: format!("Unknown tool name: '{}'", request.params.name),
+                message: format!("Unknown tool name: '{name}'"),
                 data: None,
             },
         })),

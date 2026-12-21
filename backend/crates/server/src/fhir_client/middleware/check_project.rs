@@ -7,9 +7,9 @@ use haste_fhir_client::{
     request::{FHIRRequest, FHIRSearchTypeRequest, SearchRequest},
     url::ParsedParameters,
 };
-use haste_fhir_model::r4::generated::{resources::ResourceType, terminology::IssueType};
+use haste_fhir_model::{AnyResourceType, terminology::IssueType};
 use haste_fhir_operation_error::OperationOutcomeError;
-use haste_jwt::ProjectId;
+use haste_jwt::{ProjectId, SupportedFHIRVersions};
 use std::sync::Arc;
 use tracing::instrument;
 
@@ -50,21 +50,28 @@ impl<B: Backend> Middleware<B> for CheckProject {
     }
 }
 
-/// Reads of `resource_types` run in `project_id` whichever project the caller
-/// is in; writes, and reads of any other type, stay where they are.
+/// Reads of `resource_types` run in `project_id`, as its `fhir_version`,
+/// whichever project the caller is in; writes, and reads of any other type,
+/// stay where they are.
 ///
 /// A search moved from another project returns its matches alone: its
 /// `_include` and `_revinclude` would be resolved in `project_id` as well,
 /// where they reach types other than `resource_types`.
 pub struct MoveReadsToProject {
     project_id: ProjectId,
-    resource_types: Vec<ResourceType>,
+    fhir_version: SupportedFHIRVersions,
+    resource_types: Vec<AnyResourceType>,
 }
 
 impl MoveReadsToProject {
-    pub fn new(project_id: ProjectId, resource_types: Vec<ResourceType>) -> Self {
+    pub fn new(
+        project_id: ProjectId,
+        fhir_version: SupportedFHIRVersions,
+        resource_types: Vec<AnyResourceType>,
+    ) -> Self {
         Self {
             project_id,
+            fhir_version,
             resource_types,
         }
     }
@@ -117,17 +124,11 @@ impl<B: Backend> Middleware<B> for MoveReadsToProject {
         } else {
             without_includes(request)
         };
-        let ctx = Arc::new(
-            ServerCTX::new(
-                ctx.tenant.clone(),
-                self.project_id.clone(),
-                ctx.fhir_version.clone(),
-                ctx.user.clone(),
-                ctx.client.clone(),
-                ctx.rate_limit.clone(),
-            )
-            .with_tracing_id(ctx.tracing_id.clone()),
-        );
+        let ctx = Arc::new(ctx.moved_to(
+            ctx.tenant.clone(),
+            self.project_id.clone(),
+            self.fhir_version.clone(),
+        ));
         next.run(state, ctx, request)
     }
 }
@@ -136,24 +137,27 @@ impl<B: Backend> Middleware<B> for MoveReadsToProject {
 mod tests {
     use super::*;
     use haste_fhir_client::request::{FHIRCreateRequest, FHIRReadRequest, FHIRVersionReadRequest};
-    use haste_fhir_model::r4::generated::resources::{Resource, User};
+    use haste_fhir_model::Resource;
+    use haste_fhir_model::r4::generated::resources as r4;
+    use haste_fhir_model::shared::generated::resources::User;
     use haste_jwt::VersionId;
 
     fn tenant_auth() -> MoveReadsToProject {
         MoveReadsToProject::new(
             ProjectId::System,
-            vec![ResourceType::User, ResourceType::Project],
+            SupportedFHIRVersions::SYSTEM_PROJECT,
+            vec![AnyResourceType::User, AnyResourceType::Project],
         )
     }
 
-    fn read(resource_type: ResourceType) -> FHIRRequest {
+    fn read(resource_type: AnyResourceType) -> FHIRRequest {
         FHIRRequest::Read(FHIRReadRequest {
             resource_type,
             id: "id".to_string(),
         })
     }
 
-    fn search(resource_type: ResourceType, query: &str) -> FHIRRequest {
+    fn search(resource_type: AnyResourceType, query: &str) -> FHIRRequest {
         FHIRRequest::Search(SearchRequest::Type(FHIRSearchTypeRequest {
             resource_type,
             parameters: ParsedParameters::try_from(query).expect("query parses"),
@@ -164,34 +168,34 @@ mod tests {
     fn reads_of_the_named_types_move() {
         let middleware = tenant_auth();
 
-        assert!(middleware.moves(&read(ResourceType::User)));
-        assert!(middleware.moves(&read(ResourceType::Project)));
+        assert!(middleware.moves(&read(AnyResourceType::User)));
+        assert!(middleware.moves(&read(AnyResourceType::Project)));
         assert!(
             middleware.moves(&FHIRRequest::VersionRead(FHIRVersionReadRequest {
-                resource_type: ResourceType::User,
+                resource_type: AnyResourceType::User,
                 id: "id".to_string(),
                 version_id: VersionId::new("1".to_string()),
             }))
         );
-        assert!(middleware.moves(&search(ResourceType::User, "email=a@example.org")));
+        assert!(middleware.moves(&search(AnyResourceType::User, "email=a@example.org")));
     }
 
     #[test]
     fn reads_of_other_types_and_writes_stay() {
         let middleware = tenant_auth();
 
-        assert!(!middleware.moves(&read(ResourceType::IdentityProvider)));
-        assert!(!middleware.moves(&search(ResourceType::IdentityProvider, "name=idp")));
+        assert!(!middleware.moves(&read(AnyResourceType::IdentityProvider)));
+        assert!(!middleware.moves(&search(AnyResourceType::IdentityProvider, "name=idp")));
         assert!(!middleware.moves(&FHIRRequest::Create(FHIRCreateRequest {
-            resource_type: ResourceType::User,
-            resource: Resource::User(User::default()),
+            resource_type: AnyResourceType::User,
+            resource: Resource::R4(r4::Resource::User(User::default())),
         })));
     }
 
     #[test]
     fn a_moved_search_keeps_every_parameter_but_its_includes() {
         let FHIRRequest::Search(SearchRequest::Type(moved)) = without_includes(search(
-            ResourceType::User,
+            AnyResourceType::User,
             "email=a@example.org&_include=User:identityProvider\
              &_revinclude=Membership:user&_include:iterate=*&_count=5",
         )) else {
@@ -204,7 +208,7 @@ mod tests {
             .iter()
             .map(|parameter| parameter.name())
             .collect();
-        assert_eq!(moved.resource_type, ResourceType::User);
+        assert_eq!(moved.resource_type, AnyResourceType::User);
         assert_eq!(names, vec!["email", "_count"]);
     }
 }

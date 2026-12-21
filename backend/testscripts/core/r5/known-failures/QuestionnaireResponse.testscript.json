@@ -1,0 +1,198 @@
+{
+    "id": "core-r5-questionnaireresponse-known-failures",
+    "url": "https://haste.health/fhir/TestScript/core-r5-questionnaireresponse-known-failures",
+    "title": "Core R5 QuestionnaireResponse TestScript: known failures",
+    "name": "Core R5 QuestionnaireResponse TestScript: known failures",
+    "status": "active",
+    "description": "Search parameters of the R5 QuestionnaireResponse resource that fail today. A reference search parameter over a canonical element cannot be searched by the canonical URL: the search is refused with 400 \"Invalid parameter value\". `:missing` works and is tested in the type's own script.",
+    "resourceType": "TestScript",
+    "contained": [
+        {
+            "questionnaire": "http://example.org/fhir/questionnaire",
+            "status": "in-progress",
+            "id": "questionnaireresponse-questionnaire-match-1",
+            "resourceType": "QuestionnaireResponse",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "core-questionnaireresponse-known-test"
+                    },
+                    {
+                        "code": "known-scope-questionnaire"
+                    }
+                ]
+            }
+        },
+        {
+            "questionnaire": "http://example.org/fhir/questionnaire-other",
+            "status": "in-progress",
+            "id": "questionnaireresponse-questionnaire-other-2",
+            "resourceType": "QuestionnaireResponse",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "core-questionnaireresponse-known-test"
+                    },
+                    {
+                        "code": "known-scope-questionnaire"
+                    }
+                ]
+            }
+        }
+    ],
+    "fixture": [
+        {
+            "id": "fixture-questionnaireresponse-questionnaire-match-1",
+            "resource": {
+                "reference": "#questionnaireresponse-questionnaire-match-1"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-questionnaireresponse-questionnaire-other-2",
+            "resource": {
+                "reference": "#questionnaireresponse-questionnaire-other-2"
+            },
+            "autocreate": false,
+            "autodelete": false
+        }
+    ],
+    "test": [
+        {
+            "id": "01-search-questionnaire",
+            "name": "Search QuestionnaireResponse by questionnaire (reference)",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "create"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "create"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "QuestionnaireResponse",
+                        "sourceId": "fixture-questionnaireresponse-questionnaire-match-1",
+                        "responseId": "questionnaire-response"
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "create"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "create"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "QuestionnaireResponse",
+                        "sourceId": "fixture-questionnaireresponse-questionnaire-other-2",
+                        "responseId": "questionnaire-other-response"
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "search"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "search"
+                                    },
+                                    {
+                                        "url": "searchParameterUrl",
+                                        "valueUri": "http://hl7.org/fhir/SearchParameter/QuestionnaireResponse-questionnaire"
+                                    },
+                                    {
+                                        "url": "searchParameterCode",
+                                        "valueCode": "questionnaire"
+                                    },
+                                    {
+                                        "url": "variant",
+                                        "valueCode": "url"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "QuestionnaireResponse",
+                        "params": "questionnaire=http://example.org/fhir/questionnaire&_tag=core-questionnaireresponse-known-test&_tag=known-scope-questionnaire"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "Bundle.entry.count()",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "questionnaire-url",
+                        "operator": "equals",
+                        "value": "1",
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "search"
+                                    },
+                                    {
+                                        "url": "searchParameterUrl",
+                                        "valueUri": "http://hl7.org/fhir/SearchParameter/QuestionnaireResponse-questionnaire"
+                                    },
+                                    {
+                                        "url": "searchParameterCode",
+                                        "valueCode": "questionnaire"
+                                    },
+                                    {
+                                        "url": "variant",
+                                        "valueCode": "url"
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                }
+            ]
+        }
+    ],
+    "teardown": {
+        "action": [
+            {
+                "operation": {
+                    "type": {
+                        "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                        "code": "deleteCondMultiple"
+                    },
+                    "resource": "QuestionnaireResponse",
+                    "params": "_tag=core-questionnaireresponse-known-test",
+                    "description": "Delete QuestionnaireResponse resources created in test.",
+                    "encodeRequestUrl": false
+                }
+            }
+        ]
+    }
+}

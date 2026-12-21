@@ -1,5 +1,6 @@
 import { createContext } from "react";
 
+import { FHIR_VERSION } from "@haste-health/fhir-types/versions";
 import {
   TenantId,
   AccessToken,
@@ -23,6 +24,12 @@ export type AccessTokenResponse = {
 export type HasteHealthContextState = {
   tenant?: TenantId;
   project?: ProjectId;
+  /**
+   * The FHIR version of the project signed in to, from the access token.
+   * Undefined until signed in, and when the token names no version this
+   * build knows.
+   */
+  fhirVersion?: FHIR_VERSION;
   rootURL?: string;
   well_known_uri?: string;
   well_known?: OIDC_WELL_KNOWN;
@@ -47,6 +54,7 @@ const stub = (): never => {
 export const InitialContext: HasteHealthContextState = {
   tenant: undefined,
   project: undefined,
+  fhirVersion: undefined,
   logout: stub,
   reAuthenticate: stub,
   well_known_uri: undefined,

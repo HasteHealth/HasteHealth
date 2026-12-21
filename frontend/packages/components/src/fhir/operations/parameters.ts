@@ -1,10 +1,12 @@
-import { resourceTypes } from "@haste-health/fhir-types/r4/sets";
 import {
   OperationDefinition,
   OperationDefinitionParameter,
   Parameters,
   ParametersParameter,
+  uri,
 } from "@haste-health/fhir-types/r4/types";
+import { FHIR_VERSION } from "@haste-health/fhir-types/versions";
+import { isResourceType } from "@haste-health/meta-value/utilities";
 
 export type ParameterUse = "in" | "out";
 
@@ -70,8 +72,12 @@ export function isTargetComplete(target: InvocationTarget): boolean {
   }
 }
 
-/** Whether a parameter is carried in `resource` rather than `value[x]`. */
+/**
+ * Whether a parameter is carried in `resource` rather than `value[x]`: its
+ * type is a resource in the operation's FHIR version.
+ */
 export function isResourceParameter(
+  fhirVersion: FHIR_VERSION,
   definition: OperationDefinitionParameter,
 ): boolean {
   const type = definition.type;
@@ -79,7 +85,7 @@ export function isResourceParameter(
     type === "Any" ||
     type === "Resource" ||
     type === "DomainResource" ||
-    (type !== undefined && resourceTypes.has(type))
+    (type !== undefined && isResourceType(fhirVersion, type as string as uri))
   );
 }
 
@@ -128,11 +134,12 @@ export function isEmptyValue(value: unknown): boolean {
 
 /** The value an entry carries for its definition. */
 export function entryValue(
+  fhirVersion: FHIR_VERSION,
   definition: OperationDefinitionParameter,
   entry: ParametersParameter | undefined,
 ): unknown {
   if (!entry) return undefined;
-  if (isResourceParameter(definition)) return entry.resource;
+  if (isResourceParameter(fhirVersion, definition)) return entry.resource;
   if (definition.type) return entry[valueField(definition.type)];
   return entry.part;
 }
@@ -142,6 +149,7 @@ export function entryValue(
  * value, resource or part is dropped, since a parameter carries exactly one.
  */
 export function withEntryValue(
+  fhirVersion: FHIR_VERSION,
   definition: OperationDefinitionParameter,
   entry: ParametersParameter | undefined,
   value: unknown,
@@ -150,7 +158,7 @@ export function withEntryValue(
   if (entry?.id) kept.id = entry.id;
   if (entry?.extension) kept.extension = entry.extension;
 
-  if (isResourceParameter(definition)) {
+  if (isResourceParameter(fhirVersion, definition)) {
     return { ...kept, resource: value as ParametersParameter["resource"] };
   }
   if (definition.type) {

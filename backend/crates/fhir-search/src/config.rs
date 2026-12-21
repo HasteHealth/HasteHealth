@@ -8,7 +8,7 @@
 
 use std::{path::PathBuf, sync::Arc};
 
-use haste_fhir_model::r4::generated::{resources::ResourceType, terminology::IssueType};
+use haste_fhir_model::{AnyResourceType, terminology::IssueType};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhirpath::FPEngine;
 use haste_repository::pg::PGConnection;
@@ -170,17 +170,20 @@ impl SearchEngine for SearchEngineBackend {
 
     async fn check_filter(
         &self,
+        fhir_version: &haste_repository::types::SupportedFHIRVersions,
         tenant: &haste_jwt::TenantId,
         project: &haste_jwt::ProjectId,
-        resource_type: &ResourceType,
+        resource_type: &AnyResourceType,
         filter: &AnyOf,
     ) -> Result<(), OperationOutcomeError> {
         match self {
             SearchEngineBackend::Elasticsearch(e) => {
-                e.check_filter(tenant, project, resource_type, filter).await
+                e.check_filter(fhir_version, tenant, project, resource_type, filter)
+                    .await
             }
             SearchEngineBackend::Postgres(e) => {
-                e.check_filter(tenant, project, resource_type, filter).await
+                e.check_filter(fhir_version, tenant, project, resource_type, filter)
+                    .await
             }
         }
     }

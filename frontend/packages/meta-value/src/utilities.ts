@@ -1,7 +1,7 @@
 import * as r4sets from "@haste-health/fhir-types/r4/sets";
 import { Element, uri } from "@haste-health/fhir-types/r4/types";
-import * as r4bsets from "@haste-health/fhir-types/r4b/sets";
-import { FHIR_VERSION, R4, R4B } from "@haste-health/fhir-types/versions";
+import * as r5sets from "@haste-health/fhir-types/r5/sets";
+import { FHIR_VERSION, R4, R5 } from "@haste-health/fhir-types/versions";
 
 import { IMetaValue, IMetaValueArray } from "./interface.js";
 
@@ -16,8 +16,8 @@ export function isResourceType(version: FHIR_VERSION, type: uri) {
     case R4: {
       return r4sets.resourceTypes.has(type);
     }
-    case R4B: {
-      return r4bsets.resourceTypes.has(type);
+    case R5: {
+      return r5sets.resourceTypes.has(type);
     }
     default: {
       throw new Error(`Unsupported FHIR version: ${version}`);
@@ -30,8 +30,8 @@ export function isPrimitiveType(version: FHIR_VERSION, type: string) {
     case R4: {
       return r4sets.primitiveTypes.has(type);
     }
-    case R4B: {
-      return r4bsets.primitiveTypes.has(type);
+    case R5: {
+      return r5sets.primitiveTypes.has(type);
     }
     default: {
       throw new Error(`Unsupported FHIR version: ${version}`);

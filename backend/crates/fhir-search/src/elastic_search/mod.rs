@@ -16,9 +16,9 @@ use elasticsearch::{
     params::Refresh,
 };
 use haste_fhir_client::request::SearchRequest;
-use haste_fhir_model::r4::generated::{
-    resources::{Resource, ResourceType},
-    terminology::{BoundCode, IssueType, SearchParamType},
+use haste_fhir_model::terminology::{BoundCode, SearchParamType};
+use haste_fhir_model::{
+    AnyResourceType, FHIRRelease, PerRelease, Resource, terminology::IssueType,
 };
 use haste_fhir_operation_error::{OperationOutcomeError, derive::OperationOutcomeError};
 use haste_fhirpath::FPEngine;
@@ -34,7 +34,7 @@ pub mod search_parameter_resolver;
 #[derive(Deserialize, Debug)]
 struct SearchEntryPrivate {
     pub id: Vec<ResourceId>,
-    pub resource_type: Vec<ResourceType>,
+    pub resource_type: Vec<AnyResourceType>,
     pub version_id: Vec<VersionId>,
     pub project: Vec<ProjectId>,
 }
@@ -423,11 +423,12 @@ impl<SearchParameterResolver: SearchParameterResolve + 'static>
     /// [`Self::send_bulk_operations`].
     async fn index_part(
         &self,
+        release: FHIRRelease,
         resources: Vec<IndexResource>,
         searchable: bool,
     ) -> Result<IndexOutcome, OperationOutcomeError> {
         let resources_total = resources.len();
-        let search_index_name = get_index_name();
+        let search_index_name = index_name(release);
 
         tracing::trace!(
             "Indexing {} resources into index: '{}'",
@@ -435,7 +436,7 @@ impl<SearchParameterResolver: SearchParameterResolve + 'static>
             search_index_name
         );
 
-        let tasks = self.spawn_index_tasks(resources, search_index_name);
+        let tasks = self.spawn_index_tasks(release, resources, search_index_name);
         let CollectedOperations {
             bulk_lines,
             sent_resources,
@@ -472,6 +473,7 @@ impl<SearchParameterResolver: SearchParameterResolve + 'static>
 
     fn spawn_index_tasks(
         &self,
+        release: FHIRRelease,
         resources: Vec<IndexResource>,
         search_index_name: &'static str,
     ) -> Vec<Tasks> {
@@ -482,8 +484,14 @@ impl<SearchParameterResolver: SearchParameterResolve + 'static>
                 let parameter_resolver = self.parameter_resolver.clone();
 
                 tokio::spawn(async move {
-                    Self::build_bulk_operation(engine, parameter_resolver, r, search_index_name)
-                        .await
+                    Self::build_bulk_operation(
+                        engine,
+                        parameter_resolver,
+                        release,
+                        r,
+                        search_index_name,
+                    )
+                    .await
                 })
             })
             .collect()
@@ -529,6 +537,7 @@ impl<SearchParameterResolver: SearchParameterResolve + 'static>
     async fn build_bulk_operation<ParameterResolver: SearchParameterResolve>(
         engine: Arc<FPEngine>,
         parameter_resolver: Arc<ParameterResolver>,
+        release: FHIRRelease,
         resource: IndexResource,
         search_index_name: &'static str,
     ) -> (IndexResource, Result<Bytes, OperationOutcomeError>) {
@@ -537,6 +546,7 @@ impl<SearchParameterResolver: SearchParameterResolve + 'static>
                 Self::build_index_operation(
                     engine,
                     parameter_resolver,
+                    release,
                     &resource,
                     search_index_name,
                 )
@@ -569,6 +579,7 @@ impl<SearchParameterResolver: SearchParameterResolve + 'static>
     async fn build_index_operation<ParameterResolver: SearchParameterResolve>(
         engine: Arc<FPEngine>,
         parameter_resolver: Arc<ParameterResolver>,
+        release: FHIRRelease,
         resource: &IndexResource,
         search_index_name: &'static str,
     ) -> Result<Bytes, OperationOutcomeError> {
@@ -582,11 +593,16 @@ impl<SearchParameterResolver: SearchParameterResolve + 'static>
         );
 
         let params = parameter_resolver
-            .by_resource_type(&resource.tenant, &resource.project, &resource.resource_type)
+            .by_resource_type(
+                release,
+                &resource.tenant,
+                &resource.project,
+                &resource.resource_type,
+            )
             .await?;
 
         let mut elastic_index =
-            resource_to_elastic_index(engine, &params, &resource.resource).await?;
+            resource_to_elastic_index(engine, release, &params, &resource.resource).await?;
 
         Self::add_index_metadata(&mut elastic_index, resource);
 
@@ -646,6 +662,7 @@ pub(crate) fn is_mapped_search_parameter_type(type_: &BoundCode<SearchParamType>
 
 async fn resource_to_elastic_index(
     fp_engine: Arc<FPEngine>,
+    release: FHIRRelease,
     parameters: &[ResolvedParameter],
     resource: &Resource,
 ) -> Result<HashMap<String, InsertableIndex>, OperationOutcomeError> {
@@ -684,9 +701,19 @@ async fn resource_to_elastic_index(
             }
 
             let result_vec = indexing_conversion::to_insertable_index(
+                release,
                 param,
                 &result?.iter().collect::<Vec<_>>(),
             )?;
+
+            // A parameter without a value is left out of the document.
+            // Elasticsearch treats an empty array as an absent field
+            // (`exists`, `nested` and sorting all see no value), and most
+            // parameters of a resource have none: written as `[]` under their
+            // URLs they are about half of the document.
+            if result_vec.is_empty() {
+                continue;
+            }
 
             match param.level {
                 ParameterLevel::System => {
@@ -709,28 +736,30 @@ async fn resource_to_elastic_index(
     }
 
     // Various project level parameters. These are indexed under a single field in elasticsearch as a nested type with url and indexed value..
-    map.insert(
-        DYNAMIC_PARAMETER_INDEX_FIELD.to_string(),
-        InsertableIndex::DynamicParameters(dynamic_parameters),
-    );
+    if !dynamic_parameters.is_empty() {
+        map.insert(
+            DYNAMIC_PARAMETER_INDEX_FIELD.to_string(),
+            InsertableIndex::DynamicParameters(dynamic_parameters),
+        );
+    }
 
     Ok(map)
 }
 
-#[allow(dead_code)]
-static R4_FHIR_INDEX_V1: &str = "r4_search_index";
-static R4_FHIR_INDEX_V2: &str = "r4_search_index_v2";
-
+/// The index that holds `release`'s resources. Each release has its own,
+/// named for it (`r4_search_index_v2`): its parameters decide the index's
+/// fields. `v2` is the layout's generation; the first was `r4_search_index`.
 #[must_use]
-pub const fn get_index_name() -> &'static str {
-    R4_FHIR_INDEX_V2
+pub fn index_name(release: FHIRRelease) -> &'static str {
+    static NAMES: PerRelease<String> = PerRelease::new();
+
+    NAMES.get_or_init(release, || format!("{}_search_index_v2", release.name()))
 }
 
 #[derive(serde::Deserialize, Debug)]
 struct ElasticSearchHitResult {
-    _index: String,
-    _id: String,
-    _score: Option<f64>,
+    /// The doc values the query asks for. A hit carries no `_id`: the query
+    /// reads no stored fields.
     fields: SearchEntryPrivate,
 }
 
@@ -754,7 +783,7 @@ struct ElasticSearchResponse {
 fn unique_index_id(
     tenant: &TenantId,
     project: &ProjectId,
-    resource_type: ResourceType,
+    resource_type: AnyResourceType,
     id: &ResourceId,
 ) -> String {
     let unique_index_id = format!(
@@ -773,7 +802,7 @@ impl<SearchParameterResolver: SearchParameterResolve> SearchEngine
 {
     async fn search(
         &self,
-        _fhir_version: &SupportedFHIRVersions,
+        fhir_version: &SupportedFHIRVersions,
         tenant: &TenantId,
         project: &ProjectId,
         search_request: &SearchRequest,
@@ -784,6 +813,7 @@ impl<SearchParameterResolver: SearchParameterResolve> SearchEngine
             self.parameter_resolver.clone(),
             tenant,
             project,
+            fhir_version.release(),
             search_request,
             options.as_ref(),
         )
@@ -792,15 +822,17 @@ impl<SearchParameterResolver: SearchParameterResolve> SearchEngine
 
     async fn check_filter(
         &self,
+        fhir_version: &SupportedFHIRVersions,
         tenant: &TenantId,
         project: &ProjectId,
-        resource_type: &ResourceType,
+        resource_type: &AnyResourceType,
         filter: &AnyOf,
     ) -> Result<(), OperationOutcomeError> {
         search::check_filter(
             &self.parameter_resolver,
             tenant,
             project,
+            fhir_version.release(),
             resource_type,
             filter,
         )
@@ -809,25 +841,25 @@ impl<SearchParameterResolver: SearchParameterResolve> SearchEngine
 
     async fn index(
         &self,
-        _fhir_version: SupportedFHIRVersions,
+        fhir_version: SupportedFHIRVersions,
         resources: Vec<IndexResource>,
     ) -> Result<IndexOutcome, OperationOutcomeError> {
         crate::project_parameters::index_search_parameters_first(
             self.parameter_resolver.as_ref(),
             resources,
-            |resources, searchable| self.index_part(resources, searchable),
+            |resources, searchable| self.index_part(fhir_version.release(), resources, searchable),
         )
         .await
     }
 
     async fn migrate(
         &self,
-        _fhir_version: &SupportedFHIRVersions,
+        fhir_version: &SupportedFHIRVersions,
     ) -> Result<(), haste_fhir_operation_error::OperationOutcomeError> {
         migration::create_mapping(
             self.parameter_resolver.clone(),
             &self.client,
-            get_index_name(),
+            fhir_version.release(),
             self.prune_removed_search_parameters,
         )
         .await?;
@@ -838,6 +870,52 @@ impl<SearchParameterResolver: SearchParameterResolve> SearchEngine
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// R4's index keeps the name it has in every deployment, and each
+    /// release has an index of its own.
+    #[test]
+    fn each_release_has_its_own_index() {
+        assert_eq!(index_name(FHIRRelease::R4), "r4_search_index_v2");
+        assert_eq!(index_name(FHIRRelease::R5), "r5_search_index_v2");
+    }
+
+    /// A parameter the resource has no value for is not written as `[]`.
+    #[tokio::test]
+    async fn a_document_holds_only_the_parameters_that_have_a_value() {
+        let resource = FHIRRelease::R4
+            .parse_any_type(include_bytes!(
+                "../../../../../artifacts/r4/test-data/examples-json/observation-example.json"
+            ))
+            .expect("the example parses");
+        let parameters = crate::memory::system_parameters(FHIRRelease::R4)
+            .of_resource_type(&AnyResourceType::Observation);
+
+        let document = resource_to_elastic_index(
+            Arc::new(FPEngine::new()),
+            FHIRRelease::R4,
+            &parameters,
+            &resource,
+        )
+        .await
+        .expect("the document builds");
+
+        assert!(
+            document.contains_key(&flatten_parameter_field_name(
+                "http://hl7.org/fhir/SearchParameter/clinical-code"
+            )),
+            "{:?}",
+            document.keys()
+        );
+        let empty: Vec<_> = document
+            .iter()
+            .filter(|(_, value)| value.is_empty())
+            .map(|(field, _)| field)
+            .collect();
+        assert!(empty.is_empty(), "{empty:?}");
+        // The example's project has no parameters of its own.
+        assert!(!document.contains_key(DYNAMIC_PARAMETER_INDEX_FIELD));
+        assert!(document.len() < parameters.len() / 2, "{}", document.len());
+    }
 
     /// A CA certificate made for these tests. It signs nothing in use.
     const TEST_CA: &str = "-----BEGIN CERTIFICATE-----\n\
@@ -981,5 +1059,35 @@ WiqMJDeiOPDQ1AIgIz42qTedyb4B+Hl7coBkQWEy7YXIQ71RNWfWkJGp6vQ=\n\
         assert_eq!(lines.len(), 1);
         assert!(lines[0].contains(r#""delete""#));
         assert!(text.ends_with('\n'));
+    }
+
+    /// What Elasticsearch answers for `docvalue_fields` with no stored
+    /// fields: each value in an array under `fields`, and no `_id`.
+    #[test]
+    fn a_hit_is_read_from_its_doc_values() {
+        let response: ElasticSearchResponse = serde_json::from_value(serde_json::json!({
+            "hits": {
+                "total": { "value": 1, "relation": "eq" },
+                "max_score": null,
+                "hits": [{
+                    "_index": "r4_search_index",
+                    "_score": null,
+                    "fields": {
+                        "version_id": ["7"],
+                        "id": ["123"],
+                        "resource_type": ["Patient"],
+                        "project": ["p"]
+                    },
+                    "sort": [1]
+                }]
+            }
+        }))
+        .expect("the hit decodes");
+
+        let fields = &response.hits.hits[0].fields;
+        assert_eq!(fields.id[0].as_ref(), "123");
+        assert_eq!(fields.version_id[0].as_ref(), "7");
+        assert_eq!(fields.resource_type[0], AnyResourceType::Patient);
+        assert_eq!(fields.project[0].as_ref(), "p");
     }
 }

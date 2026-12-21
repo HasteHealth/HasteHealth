@@ -1,7 +1,7 @@
 //! Per-tier resource caps. The numbers live in the `haste-subscription` crate;
 //! this decides which cap a given request is held to.
 
-use haste_fhir_model::r4::generated::resources::ResourceType;
+use haste_fhir_model::AnyResourceType;
 use haste_jwt::claims::SubscriptionTier;
 use haste_subscription::ResourceLimit;
 
@@ -10,7 +10,7 @@ pub enum TenantResourceLimit {
     /// At most `limit` resources of `resource_type`. Counting `None` means
     /// counting every resource type — the tenant's total footprint.
     Count {
-        resource_type: Option<ResourceType>,
+        resource_type: Option<AnyResourceType>,
         limit: u64,
     },
     Unlimited,
@@ -24,7 +24,7 @@ pub enum TenantResourceLimit {
 /// clearer error message.
 pub fn get_tenant_resource_limits(
     tier: &SubscriptionTier,
-    resource_type: &ResourceType,
+    resource_type: &AnyResourceType,
 ) -> Vec<TenantResourceLimit> {
     let mut limits = Vec::with_capacity(2);
 
@@ -63,7 +63,7 @@ mod tests {
     #[test]
     fn free_tier_checks_the_type_cap_before_the_total() {
         let limits =
-            get_tenant_resource_limits(&SubscriptionTier::Free, &ResourceType::SearchParameter);
+            get_tenant_resource_limits(&SubscriptionTier::Free, &AnyResourceType::SearchParameter);
 
         assert_eq!(limits.len(), 2);
         match &limits[0] {
@@ -71,7 +71,10 @@ mod tests {
                 resource_type,
                 limit,
             } => {
-                assert_eq!(resource_type.as_ref(), Some(&ResourceType::SearchParameter));
+                assert_eq!(
+                    resource_type.as_ref(),
+                    Some(&AnyResourceType::SearchParameter)
+                );
                 assert_eq!(*limit, 0);
             }
             TenantResourceLimit::Unlimited => panic!("expected the SearchParameter cap"),
@@ -91,7 +94,7 @@ mod tests {
     /// An uncapped type on the free tier still counts against the total.
     #[test]
     fn free_tier_holds_uncapped_types_to_the_total() {
-        let limits = get_tenant_resource_limits(&SubscriptionTier::Free, &ResourceType::Patient);
+        let limits = get_tenant_resource_limits(&SubscriptionTier::Free, &AnyResourceType::Patient);
 
         assert_eq!(limits.len(), 1);
         match &limits[0] {
@@ -113,7 +116,7 @@ mod tests {
             SubscriptionTier::Team,
             SubscriptionTier::Unlimited,
         ] {
-            for resource_type in [ResourceType::Patient, ResourceType::SearchParameter] {
+            for resource_type in [AnyResourceType::Patient, AnyResourceType::SearchParameter] {
                 let limits = get_tenant_resource_limits(&tier, &resource_type);
 
                 assert_eq!(limits.len(), 1);

@@ -1,0 +1,55 @@
+# Core R5 TestScripts that fail against Haste Health today, by cause (README.md explains
+# each). Every search parameter the server gets wrong is tested in its resource type's script
+# under known-failures/, so the type's own script passes. CI runs these with `--allow-failure`:
+# their TestReports stay `fail`, marked as expected, and they don't fail the job. One TestScript
+# id per line; a script that fails for several causes is listed under each, and the run warns
+# when a listed one passes. `#` starts a comment.
+
+# A reference search parameter over a canonical element cannot be searched by the canonical URL: the
+# search is refused with 400 "Invalid parameter value". `:missing` works and is tested in the type's
+# own script.
+core-r5-activitydefinition-known-failures                  # composed-of, depends-on, derived-from, predecessor, successor
+core-r5-capabilitystatement-known-failures                 # guide, resource-profile, supported-profile
+core-r5-careplan-known-failures                            # instantiates-canonical
+core-r5-codesystem-known-failures                          # derived-from, predecessor, supplements
+core-r5-communication-known-failures                       # instantiates-canonical
+core-r5-conceptmap-known-failures                          # derived-from, other-map, predecessor, source-group-system, source-scope, target-group-system, target-scope
+core-r5-devicerequest-known-failures                       # instantiates-canonical
+core-r5-documentreference-known-failures                   # format-canonical
+core-r5-eventdefinition-known-failures                     # composed-of, depends-on, derived-from, predecessor, successor
+core-r5-evidencevariable-known-failures                    # composed-of, depends-on, derived-from, predecessor, successor
+core-r5-familymemberhistory-known-failures                 # instantiates-canonical
+core-r5-implementationguide-known-failures                 # depends-on, global
+core-r5-library-known-failures                             # composed-of, depends-on, derived-from, predecessor, successor
+core-r5-measure-known-failures                             # composed-of, depends-on, derived-from, predecessor, successor
+core-r5-measurereport-known-failures                       # measure
+core-r5-messagedefinition-known-failures                   # parent
+core-r5-namingsystem-known-failures                        # derived-from, predecessor
+core-r5-operationdefinition-known-failures                 # base, input-profile, output-profile
+core-r5-plandefinition-known-failures                      # composed-of, definition, depends-on, derived-from, predecessor, successor
+core-r5-procedure-known-failures                           # instantiates-canonical
+core-r5-questionnaireresponse-known-failures               # questionnaire
+core-r5-requestorchestration-known-failures                # instantiates-canonical
+core-r5-requirements-known-failures                        # actor, derived-from
+core-r5-resource-known-failures                            # _profile
+core-r5-searchparameter-known-failures                     # component, derived-from
+core-r5-servicerequest-known-failures                      # instantiates-canonical
+core-r5-structuredefinition-known-failures                 # base, valueset
+core-r5-testreport-known-failures                          # testscript
+core-r5-testscript-known-failures                          # scope-artifact
+core-r5-valueset-known-failures                            # derived-from, predecessor
+
+# Special search parameters (Location near and contains, Composition section-text, _content,
+# _filter) are not supported: the search is refused with 501 "Unsupported parameter".
+core-r5-composition-known-failures                         # section-text
+core-r5-location-known-failures                            # contains, near
+core-r5-resource-known-failures                            # _content, _filter
+
+# `_in` is accepted and matches nothing: membership of a Group, List or CareTeam is not resolved.
+core-r5-resource-known-failures                            # _in
+
+# `_text` is accepted and matches nothing: the narrative is not indexed.
+core-r5-resource-known-failures                            # _text
+
+# Reverse chaining is not supported: a `_has` search is refused with 400 "Invalid query parameter".
+core-r5-resource-known-failures                            # _has

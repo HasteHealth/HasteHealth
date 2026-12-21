@@ -15,12 +15,15 @@ npm install @haste-health/operation-execution
 ```ts
 import { Operation, OpCTX } from "@haste-health/operation-execution";
 import type { ValueSet, uri } from "@haste-health/fhir-types/r4/types";
+import { R4 } from "@haste-health/fhir-types/versions";
 
 type Input = { url: uri; filter?: string };
 type Output = ValueSet;
 
 // valueSetExpandDefinition is the OperationDefinition resource for ValueSet/$expand.
-const expand = new Operation<Input, Output>(valueSetExpandDefinition);
+// The version says which types are resources: a parameter of one is carried as
+// `resource`, any other as `value[x]`.
+const expand = new Operation<Input, Output>(R4, valueSetExpandDefinition);
 
 // Plain object -> Parameters resource, following the definition's "in" parameters.
 const parameters = expand.parseToParameters("in", {
@@ -48,8 +51,8 @@ const issues = await expand.validate(ctx, "in", input);
 
 | Export                                                                                         | Purpose                                                                                                                    |
 | ---------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `Operation<I, O>`, `IOperation<I, O>`                                                          | The class and the interface it implements: `code`, `operationDefinition`, `parseToObject`, `parseToParameters`, `validate` |
-| `parseParameters(definition, use, parameters)`, `toParametersResource(definition, use, value)` | The converters behind `Operation`, usable on their own                                                                     |
+| `Operation<I, O>`, `IOperation<I, O>`                                                          | The class and the interface it implements: `code`, `fhirVersion`, `operationDefinition`, `parseToObject`, `parseToParameters`, `validate` |
+| `parseParameters(fhirVersion, definition, use, parameters)`, `toParametersResource(fhirVersion, definition, use, value)` | The converters behind `Operation`, usable on their own                                           |
 | `OPMetadata<Op>`                                                                               | Extracts `{ Input, Output }` from an operation type; the client's `invoke_*` signatures are built on it                    |
 | `Invocation`, `Executor<CTX, I, O>`, `OpCTX`, `isParameters`                                   | Types and helpers for writing an operation handler                                                                         |
 

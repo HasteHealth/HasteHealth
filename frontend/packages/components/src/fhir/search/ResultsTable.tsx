@@ -5,12 +5,16 @@ import {
 } from "@heroicons/react/24/outline";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 
+import { FHIR_VERSION } from "@haste-health/fhir-types/versions";
+
 import { Pagination } from "../../base/pagination";
 import { Table, TableProps } from "../../base/table";
 import { DataDisplay } from "../generative/searchTable";
 import { SearchParameterResource } from "./metadata";
 
 export interface FHIRResultsTableProps {
+  /** The FHIR version of the resources. */
+  fhirVersion: FHIR_VERSION;
   /** Search parameters for the searched type; the columns come from these. */
   searchParameters: SearchParameterResource[];
   /** Codes to show as columns, in order. The rest stay in the picker. */
@@ -66,6 +70,7 @@ function sortLabel(code: string, current: string | undefined) {
  * Which columns are shown is the caller's to persist.
  */
 export function FHIRResultsTable({
+  fhirVersion,
   searchParameters,
   visibleColumns,
   onVisibleColumnsChange,
@@ -163,6 +168,7 @@ export function FHIRResultsTable({
         </div>
       ) : (
         <Table
+          fhirVersion={fhirVersion}
           isLoading={loading}
           data={resources}
           onRowClick={onRowClick}

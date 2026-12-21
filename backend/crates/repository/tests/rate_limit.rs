@@ -86,3 +86,36 @@ async fn counts_each_key_separately(pool: PgPool) -> sqlx::Result<()> {
     assert_eq!((spent, exceeded), (100, false));
     Ok(())
 }
+
+/// `check` asks Postgres with one statement and `check_uncached` inside a
+/// transaction; both spend from the same window and count the same way.
+#[sqlx::test(migrations = "../migrations/sql/repository")]
+async fn a_check_on_the_pool_counts_with_an_uncached_one(pool: PgPool) {
+    use haste_rate_limit::{RateLimit, RateLimitError};
+    use haste_repository::pg::PGConnection;
+
+    let limiter = PGConnection::pool(pool);
+    // Keys of this test's own: the cache `check` answers from is per process.
+    let key = "a_check_on_the_pool_counts_with_an_uncached_one";
+
+    assert_eq!(limiter.check(key, 100, 40, 900).await.ok(), Some(40));
+    assert_eq!(
+        limiter.check_uncached(key, 100, 30, 900).await.ok(),
+        Some(70)
+    );
+    assert!(matches!(
+        limiter.check_uncached(key, 100, 40, 900).await,
+        Err(RateLimitError::Exceeded { .. })
+    ));
+
+    // A key `check` has not seen is asked of Postgres, which refuses it.
+    let refused = "a_check_on_the_pool_counts_with_an_uncached_one/refused";
+    assert_eq!(
+        limiter.check_uncached(refused, 10, 10, 900).await.ok(),
+        Some(10)
+    );
+    assert!(matches!(
+        limiter.check(refused, 10, 1, 900).await,
+        Err(RateLimitError::Exceeded { .. })
+    ));
+}

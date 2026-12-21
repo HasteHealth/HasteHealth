@@ -27,8 +27,8 @@
       "use": "out",
       "min": 0,
       "max": "1",
-      "documentation": "Logo for the tenant, if one has been set.",
-      "type": "Attachment"
+      "documentation": "Logo for the tenant as a PNG Binary, if one has been set.",
+      "type": "Binary"
     }
   ]
 }

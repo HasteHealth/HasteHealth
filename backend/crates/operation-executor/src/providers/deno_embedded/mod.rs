@@ -11,7 +11,9 @@ use deno_core::{
 use deno_core::error::AnyError;
 use haste_fhir_client::FHIRClient;
 use haste_fhir_client::url::ParsedParameters;
-use haste_fhir_model::r4::generated::resources::{Bundle, Parameters, Resource, ResourceType};
+use haste_fhir_model::Bundle;
+use haste_fhir_model::Parameters;
+use haste_fhir_model::{AnyResourceType, FHIRRelease, Json, Resource};
 use haste_fhir_operation_error::OperationOutcomeError;
 use json_patch::Patch;
 use std::alloc::Layout;
@@ -321,6 +323,8 @@ static ARRAY_BUFFER_ALLOCATOR_VTABLE: v8::RustAllocatorVtable<ArrayBufferBudget>
         allocate_uninitialized: array_buffer_allocate,
         free: array_buffer_free,
         drop: array_buffer_budget_drop,
+        // V8's own ceiling; the budget above is what refuses an allocation.
+        max_allocation_size: None,
     };
 
 /// Builds the `ArrayBuffer` allocator for one isolate: it refuses any
@@ -339,6 +343,9 @@ fn limited_array_buffer_allocator(limit: usize) -> v8::UniqueRef<v8::Allocator> 
 struct JSRuntimeState<CTX, Client: FHIRClient<CTX, OperationOutcomeError>> {
     fhir_client: Arc<Client>,
     ctx: CTX,
+    /// The FHIR release of the project the script runs for: a resource the
+    /// script hands over is read as this release's.
+    release: FHIRRelease,
     return_value: Option<serde_json::Value>,
     input: Rc<serde_json::Value>,
 }
@@ -400,8 +407,10 @@ fn runtime_state<CTX: Clone + 'static, Client: FHIRClient<CTX, OperationOutcomeE
         .clone()
 }
 
-fn parse_resource_type(resource_type: String) -> Result<ResourceType, JsErrorBox> {
-    ResourceType::try_from(resource_type)
+/// A type a script names. The request made with it is held to the project's
+/// release by the client it goes through.
+fn parse_resource_type(resource_type: &str) -> Result<AnyResourceType, JsErrorBox> {
+    AnyResourceType::parse_any_release(resource_type)
         .map_err(|_| JsErrorBox::type_error("Invalid resource type"))
 }
 
@@ -420,8 +429,36 @@ fn parse_body<T: serde::de::DeserializeOwned>(
         .map_err(|error| JsErrorBox::type_error(format!("Invalid {what}: {error}")))
 }
 
-fn to_json<T: serde::Serialize>(value: &T) -> Result<serde_json::Value, JsErrorBox> {
-    serde_json::to_value(value).map_err(|_| JsErrorBox::type_error("Failed to serialize response"))
+/// Reads a Bundle a script hands over: its resources are the project's
+/// release.
+fn parse_bundle(release: FHIRRelease, value: serde_json::Value) -> Result<Bundle, JsErrorBox> {
+    release
+        .parse_value_as(value)
+        .map_err(|error| JsErrorBox::type_error(format!("Invalid bundle: {error}")))
+}
+
+/// Reads `Parameters` a script hands over: their resources and values are
+/// the project's release.
+fn parse_parameters(
+    release: FHIRRelease,
+    value: serde_json::Value,
+) -> Result<Parameters, JsErrorBox> {
+    release
+        .parse_value_as(value)
+        .map_err(|error| JsErrorBox::type_error(format!("Invalid parameters: {error}")))
+}
+
+/// Reads a resource a script hands over as the project's release.
+fn parse_resource(release: FHIRRelease, value: serde_json::Value) -> Result<Resource, JsErrorBox> {
+    release
+        .parse_any_type_value(value)
+        .map_err(|error| JsErrorBox::type_error(format!("Invalid resource: {error}")))
+}
+
+fn to_json<T: Json>(value: &T) -> Result<serde_json::Value, JsErrorBox> {
+    value
+        .to_json_value()
+        .map_err(|_| JsErrorBox::type_error("Failed to serialize response"))
 }
 
 /// Logs the underlying `OperationOutcomeError` and surfaces its diagnostics
@@ -465,7 +502,7 @@ pub async fn fhir_search_type<
     #[string] resource_type: String,
     #[string] query: String,
 ) -> Result<serde_json::Value, JsErrorBox> {
-    let resource_type = parse_resource_type(resource_type)?;
+    let resource_type = parse_resource_type(&resource_type)?;
     let query = parse_query(&query)?;
     let app_state = runtime_state::<CTX, Client>(&state);
     let app_state = app_state.lock().await;
@@ -511,10 +548,10 @@ pub async fn fhir_create<
     #[string] resource_type: String,
     #[serde] resource: serde_json::Value,
 ) -> Result<serde_json::Value, JsErrorBox> {
-    let resource_type = parse_resource_type(resource_type)?;
-    let resource: Resource = parse_body(resource, "resource")?;
+    let resource_type = parse_resource_type(&resource_type)?;
     let app_state = runtime_state::<CTX, Client>(&state);
     let app_state = app_state.lock().await;
+    let resource = parse_resource(app_state.release, resource)?;
 
     let created = app_state
         .fhir_client
@@ -536,10 +573,10 @@ pub async fn fhir_update<
     #[string] id: String,
     #[serde] resource: serde_json::Value,
 ) -> Result<serde_json::Value, JsErrorBox> {
-    let resource_type = parse_resource_type(resource_type)?;
-    let resource: Resource = parse_body(resource, "resource")?;
+    let resource_type = parse_resource_type(&resource_type)?;
     let app_state = runtime_state::<CTX, Client>(&state);
     let app_state = app_state.lock().await;
+    let resource = parse_resource(app_state.release, resource)?;
 
     let updated = app_state
         .fhir_client
@@ -561,11 +598,11 @@ pub async fn fhir_conditional_update<
     #[string] query: String,
     #[serde] resource: serde_json::Value,
 ) -> Result<serde_json::Value, JsErrorBox> {
-    let resource_type = parse_resource_type(resource_type)?;
+    let resource_type = parse_resource_type(&resource_type)?;
     let query = parse_query(&query)?;
-    let resource: Resource = parse_body(resource, "resource")?;
     let app_state = runtime_state::<CTX, Client>(&state);
     let app_state = app_state.lock().await;
+    let resource = parse_resource(app_state.release, resource)?;
 
     let updated = app_state
         .fhir_client
@@ -587,7 +624,7 @@ pub async fn fhir_patch<
     #[string] id: String,
     #[serde] patch: serde_json::Value,
 ) -> Result<serde_json::Value, JsErrorBox> {
-    let resource_type = parse_resource_type(resource_type)?;
+    let resource_type = parse_resource_type(&resource_type)?;
     let patch: Patch = parse_body(patch, "patch")?;
     let app_state = runtime_state::<CTX, Client>(&state);
     let app_state = app_state.lock().await;
@@ -611,7 +648,7 @@ pub async fn fhir_read<
     #[string] resource_type: String,
     #[string] id: String,
 ) -> Result<serde_json::Value, JsErrorBox> {
-    let resource_type = parse_resource_type(resource_type)?;
+    let resource_type = parse_resource_type(&resource_type)?;
     let app_state = runtime_state::<CTX, Client>(&state);
     let app_state = app_state.lock().await;
 
@@ -638,7 +675,7 @@ pub async fn fhir_vread<
     #[string] id: String,
     #[string] version_id: String,
 ) -> Result<serde_json::Value, JsErrorBox> {
-    let resource_type = parse_resource_type(resource_type)?;
+    let resource_type = parse_resource_type(&resource_type)?;
     let app_state = runtime_state::<CTX, Client>(&state);
     let app_state = app_state.lock().await;
 
@@ -663,7 +700,7 @@ pub async fn fhir_delete_instance<
     #[string] resource_type: String,
     #[string] id: String,
 ) -> Result<(), JsErrorBox> {
-    let resource_type = parse_resource_type(resource_type)?;
+    let resource_type = parse_resource_type(&resource_type)?;
     let app_state = runtime_state::<CTX, Client>(&state);
     let app_state = app_state.lock().await;
 
@@ -683,7 +720,7 @@ pub async fn fhir_delete_type<
     #[string] resource_type: String,
     #[string] query: String,
 ) -> Result<(), JsErrorBox> {
-    let resource_type = parse_resource_type(resource_type)?;
+    let resource_type = parse_resource_type(&resource_type)?;
     let query = parse_query(&query)?;
     let app_state = runtime_state::<CTX, Client>(&state);
     let app_state = app_state.lock().await;
@@ -725,7 +762,7 @@ pub async fn fhir_history_instance<
     #[string] id: String,
     #[string] query: String,
 ) -> Result<serde_json::Value, JsErrorBox> {
-    let resource_type = parse_resource_type(resource_type)?;
+    let resource_type = parse_resource_type(&resource_type)?;
     let query = parse_query(&query)?;
     let app_state = runtime_state::<CTX, Client>(&state);
     let app_state = app_state.lock().await;
@@ -749,7 +786,7 @@ pub async fn fhir_history_type<
     #[string] resource_type: String,
     #[string] query: String,
 ) -> Result<serde_json::Value, JsErrorBox> {
-    let resource_type = parse_resource_type(resource_type)?;
+    let resource_type = parse_resource_type(&resource_type)?;
     let query = parse_query(&query)?;
     let app_state = runtime_state::<CTX, Client>(&state);
     let app_state = app_state.lock().await;
@@ -797,10 +834,10 @@ pub async fn fhir_invoke_instance<
     #[string] operation: String,
     #[serde] parameters: serde_json::Value,
 ) -> Result<serde_json::Value, JsErrorBox> {
-    let resource_type = parse_resource_type(resource_type)?;
-    let parameters: Parameters = parse_body(parameters, "parameters")?;
+    let resource_type = parse_resource_type(&resource_type)?;
     let app_state = runtime_state::<CTX, Client>(&state);
     let app_state = app_state.lock().await;
+    let parameters = parse_parameters(app_state.release, parameters)?;
 
     let result = app_state
         .fhir_client
@@ -828,10 +865,10 @@ pub async fn fhir_invoke_type<
     #[string] operation: String,
     #[serde] parameters: serde_json::Value,
 ) -> Result<serde_json::Value, JsErrorBox> {
-    let resource_type = parse_resource_type(resource_type)?;
-    let parameters: Parameters = parse_body(parameters, "parameters")?;
+    let resource_type = parse_resource_type(&resource_type)?;
     let app_state = runtime_state::<CTX, Client>(&state);
     let app_state = app_state.lock().await;
+    let parameters = parse_parameters(app_state.release, parameters)?;
 
     let result = app_state
         .fhir_client
@@ -852,9 +889,9 @@ pub async fn fhir_invoke_system<
     #[string] operation: String,
     #[serde] parameters: serde_json::Value,
 ) -> Result<serde_json::Value, JsErrorBox> {
-    let parameters: Parameters = parse_body(parameters, "parameters")?;
     let app_state = runtime_state::<CTX, Client>(&state);
     let app_state = app_state.lock().await;
+    let parameters = parse_parameters(app_state.release, parameters)?;
 
     let result = app_state
         .fhir_client
@@ -874,9 +911,9 @@ pub async fn fhir_transaction<
     state: Rc<RefCell<OpState>>,
     #[serde] bundle: serde_json::Value,
 ) -> Result<serde_json::Value, JsErrorBox> {
-    let bundle: Bundle = parse_body(bundle, "bundle")?;
     let app_state = runtime_state::<CTX, Client>(&state);
     let app_state = app_state.lock().await;
+    let bundle = parse_bundle(app_state.release, bundle)?;
 
     let result = app_state
         .fhir_client
@@ -896,9 +933,9 @@ pub async fn fhir_batch<
     state: Rc<RefCell<OpState>>,
     #[serde] bundle: serde_json::Value,
 ) -> Result<serde_json::Value, JsErrorBox> {
-    let bundle: Bundle = parse_body(bundle, "bundle")?;
     let app_state = runtime_state::<CTX, Client>(&state);
     let app_state = app_state.lock().await;
+    let bundle = parse_bundle(app_state.release, bundle)?;
 
     let result = app_state
         .fhir_client
@@ -998,12 +1035,14 @@ fn build_deno_runtime<
     deno_runtime
 }
 
+#[allow(clippy::too_many_arguments)]
 async fn run_code<
     CTX: Clone + 'static,
     Client: FHIRClient<CTX, OperationOutcomeError> + 'static,
 >(
     mut deno_runtime: deno_core::JsRuntime,
     ctx: CTX,
+    release: FHIRRelease,
     client: Arc<Client>,
     media_type: PluginCodeType,
     code: &str,
@@ -1029,6 +1068,7 @@ async fn run_code<
     let js_runtime_state = Arc::new(Mutex::new(JSRuntimeState {
         fhir_client: client,
         ctx,
+        release,
         return_value: None,
         input: Rc::new(input),
     }));
@@ -1087,10 +1127,8 @@ pub(crate) mod tests {
     use deno_core::serde_json::json;
     use haste_fhir_client::request::{FHIRRequest, FHIRResponse};
     use haste_fhir_client::url::ParsedParameters;
-    use haste_fhir_model::r4::generated::resources::{
-        Bundle, CapabilityStatement, Parameters, Resource,
-    };
-    use haste_fhir_model::r4::generated::terminology::IssueType;
+    use haste_fhir_model::{Parameters, r4::generated::resources::CapabilityStatement};
+    use haste_fhir_model::{Resource, terminology::IssueType};
     use json_patch::Patch;
     use std::time::Instant;
 
@@ -1111,11 +1149,12 @@ pub(crate) mod tests {
             unimplemented!("not used by these tests")
         }
 
-        async fn capabilities(
-            &self,
-            _ctx: TestCtx,
-        ) -> Result<CapabilityStatement, OperationOutcomeError> {
-            Ok(CapabilityStatement::default())
+        async fn capabilities(&self, _ctx: TestCtx) -> Result<Resource, OperationOutcomeError> {
+            Ok(Resource::from(
+                haste_fhir_model::r4::generated::resources::Resource::CapabilityStatement(
+                    CapabilityStatement::default(),
+                ),
+            ))
         }
 
         async fn search_system(
@@ -1129,7 +1168,7 @@ pub(crate) mod tests {
         async fn search_type(
             &self,
             _ctx: TestCtx,
-            _resource_type: ResourceType,
+            _resource_type: AnyResourceType,
             _parameters: ParsedParameters,
         ) -> Result<Bundle, OperationOutcomeError> {
             Ok(Bundle::default())
@@ -1138,7 +1177,7 @@ pub(crate) mod tests {
         async fn create(
             &self,
             _ctx: TestCtx,
-            _resource_type: ResourceType,
+            _resource_type: AnyResourceType,
             resource: Resource,
         ) -> Result<Resource, OperationOutcomeError> {
             Ok(resource)
@@ -1147,7 +1186,7 @@ pub(crate) mod tests {
         async fn update(
             &self,
             _ctx: TestCtx,
-            _resource_type: ResourceType,
+            _resource_type: AnyResourceType,
             _id: String,
             _resource: Resource,
         ) -> Result<Resource, OperationOutcomeError> {
@@ -1157,7 +1196,7 @@ pub(crate) mod tests {
         async fn conditional_update(
             &self,
             _ctx: TestCtx,
-            _resource_type: ResourceType,
+            _resource_type: AnyResourceType,
             _parameters: ParsedParameters,
             _resource: Resource,
         ) -> Result<Resource, OperationOutcomeError> {
@@ -1167,7 +1206,7 @@ pub(crate) mod tests {
         async fn patch(
             &self,
             _ctx: TestCtx,
-            _resource_type: ResourceType,
+            _resource_type: AnyResourceType,
             _id: String,
             _patches: Patch,
         ) -> Result<Resource, OperationOutcomeError> {
@@ -1177,7 +1216,7 @@ pub(crate) mod tests {
         async fn read(
             &self,
             _ctx: TestCtx,
-            _resource_type: ResourceType,
+            _resource_type: AnyResourceType,
             _id: String,
         ) -> Result<Option<Resource>, OperationOutcomeError> {
             Ok(None)
@@ -1186,7 +1225,7 @@ pub(crate) mod tests {
         async fn vread(
             &self,
             _ctx: TestCtx,
-            _resource_type: ResourceType,
+            _resource_type: AnyResourceType,
             _id: String,
             _version_id: String,
         ) -> Result<Option<Resource>, OperationOutcomeError> {
@@ -1196,7 +1235,7 @@ pub(crate) mod tests {
         async fn delete_instance(
             &self,
             _ctx: TestCtx,
-            _resource_type: ResourceType,
+            _resource_type: AnyResourceType,
             _id: String,
         ) -> Result<(), OperationOutcomeError> {
             Ok(())
@@ -1205,7 +1244,7 @@ pub(crate) mod tests {
         async fn delete_type(
             &self,
             _ctx: TestCtx,
-            _resource_type: ResourceType,
+            _resource_type: AnyResourceType,
             _parameters: ParsedParameters,
         ) -> Result<(), OperationOutcomeError> {
             unimplemented!("not used by these tests")
@@ -1230,7 +1269,7 @@ pub(crate) mod tests {
         async fn history_type(
             &self,
             _ctx: TestCtx,
-            _resource_type: ResourceType,
+            _resource_type: AnyResourceType,
             _parameters: ParsedParameters,
         ) -> Result<Bundle, OperationOutcomeError> {
             unimplemented!("not used by these tests")
@@ -1239,7 +1278,7 @@ pub(crate) mod tests {
         async fn history_instance(
             &self,
             _ctx: TestCtx,
-            _resource_type: ResourceType,
+            _resource_type: AnyResourceType,
             _id: String,
             _parameters: ParsedParameters,
         ) -> Result<Bundle, OperationOutcomeError> {
@@ -1249,7 +1288,7 @@ pub(crate) mod tests {
         async fn invoke_instance(
             &self,
             _ctx: TestCtx,
-            _resource_type: ResourceType,
+            _resource_type: AnyResourceType,
             _id: String,
             _operation: String,
             _parameters: Parameters,
@@ -1260,7 +1299,7 @@ pub(crate) mod tests {
         async fn invoke_type(
             &self,
             _ctx: TestCtx,
-            _resource_type: ResourceType,
+            _resource_type: AnyResourceType,
             _operation: String,
             _parameters: Parameters,
         ) -> Result<Resource, OperationOutcomeError> {
@@ -1273,7 +1312,8 @@ pub(crate) mod tests {
             operation: String,
             _parameters: Parameters,
         ) -> Result<Resource, OperationOutcomeError> {
-            serde_json::from_value(json!({ "resourceType": "Parameters", "id": operation }))
+            FHIRRelease::R4
+                .parse_any_type_value(json!({ "resourceType": "Parameters", "id": operation }))
                 .map_err(|error| {
                     OperationOutcomeError::error(IssueType::invalid(), error.to_string())
                 })
@@ -1302,6 +1342,7 @@ pub(crate) mod tests {
         let result = run_code(
             deno_runtime,
             TestCtx,
+            FHIRRelease::R4,
             Arc::new(MockClient),
             PluginCodeType::JavaScript,
             "export default async function () { return { answer: 42 }; }",
@@ -1320,6 +1361,7 @@ pub(crate) mod tests {
         let result = run_code(
             deno_runtime,
             TestCtx,
+            FHIRRelease::R4,
             Arc::new(MockClient),
             PluginCodeType::TypeScript,
             "export default async function (): Promise<{ answer: number }> { return { answer: 42 }; }",
@@ -1338,6 +1380,7 @@ pub(crate) mod tests {
         let result = run_code(
             deno_runtime,
             TestCtx,
+            FHIRRelease::R4,
             Arc::new(MockClient),
             PluginCodeType::JavaScript,
             "export default async function () { return await fhir.create('Patient', { resourceType: 'Patient', id: 'example' }); }",
@@ -1359,6 +1402,7 @@ pub(crate) mod tests {
         let result = run_code(
             deno_runtime,
             TestCtx,
+            FHIRRelease::R4,
             Arc::new(MockClient),
             PluginCodeType::JavaScript,
             "export default async function () { return await fhir.searchType('Patient', { name: 'Smith', _count: 10 }); }",
@@ -1377,6 +1421,7 @@ pub(crate) mod tests {
         let result = run_code(
             deno_runtime,
             TestCtx,
+            FHIRRelease::R4,
             Arc::new(MockClient),
             PluginCodeType::JavaScript,
             "export default async function () { await fhir.deleteInstance('Patient', 'example'); return { deleted: true }; }",
@@ -1395,6 +1440,7 @@ pub(crate) mod tests {
         let result = run_code(
             deno_runtime,
             TestCtx,
+            FHIRRelease::R4,
             Arc::new(MockClient),
             PluginCodeType::JavaScript,
             "export default async function () { return await fhir.invokeSystem('everything'); }",
@@ -1416,6 +1462,7 @@ pub(crate) mod tests {
         let result = run_code(
             deno_runtime,
             TestCtx,
+            FHIRRelease::R4,
             Arc::new(MockClient),
             PluginCodeType::JavaScript,
             "export default async function () { return await fhir.capabilities(); }",
@@ -1440,6 +1487,7 @@ pub(crate) mod tests {
         let result = run_code(
             deno_runtime,
             TestCtx,
+            FHIRRelease::R4,
             Arc::new(MockClient),
             PluginCodeType::JavaScript,
             "import secret from 'file:///etc/passwd'; export default async function () { return secret; }",
@@ -1463,6 +1511,7 @@ pub(crate) mod tests {
         let result = run_code(
             deno_runtime,
             TestCtx,
+            FHIRRelease::R4,
             Arc::new(MockClient),
             PluginCodeType::JavaScript,
             "export default async function () { while (true) {} }",
@@ -1507,6 +1556,7 @@ pub(crate) mod tests {
         run_code(
             build_deno_runtime::<TestCtx, MockClient>(),
             TestCtx,
+            FHIRRelease::R4,
             Arc::new(MockClient),
             PluginCodeType::JavaScript,
             &format!("export default async function () {{ {body} }}"),
@@ -1572,6 +1622,7 @@ pub(crate) mod tests {
         let result = run_code(
             deno_runtime,
             TestCtx,
+            FHIRRelease::R4,
             Arc::new(MockClient),
             PluginCodeType::JavaScript,
             &hold_buffers_script(3),
@@ -1596,6 +1647,7 @@ pub(crate) mod tests {
         let result = run_code(
             deno_runtime,
             TestCtx,
+            FHIRRelease::R4,
             Arc::new(MockClient),
             PluginCodeType::JavaScript,
             &hold_buffers_script(64),
@@ -1620,6 +1672,7 @@ pub(crate) mod tests {
         let result = run_code(
             deno_runtime,
             TestCtx,
+            FHIRRelease::R4,
             Arc::new(MockClient),
             PluginCodeType::JavaScript,
             "export default async function () {
@@ -1646,6 +1699,7 @@ pub(crate) mod tests {
         let result = run_code(
             deno_runtime,
             TestCtx,
+            FHIRRelease::R4,
             Arc::new(MockClient),
             PluginCodeType::JavaScript,
             "export default async function () {

@@ -32,7 +32,7 @@ See the [CLI setup guide](https://haste.health/docs/tutorials/cli#shell-completi
 
     tokio::fs::write(output, markdown).await.map_err(|e| {
         OperationOutcomeError::error(
-            haste_fhir_model::r4::generated::terminology::IssueType::exception(),
+            haste_fhir_model::terminology::IssueType::exception(),
             e.to_string(),
         )
     })?;

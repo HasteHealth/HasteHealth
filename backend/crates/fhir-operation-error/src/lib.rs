@@ -1,5 +1,8 @@
 //! The error type of the Haste Health Rust stack: a FHIR `OperationOutcome`
 //! for the client, plus what a log needs to trace the failure to its origin.
+//!
+//! The outcome is an [`Outcome`]: its issues, which every FHIR release defines
+//! the same way. So an error names no release, and answers a project of any.
 
 use std::{
     backtrace::Backtrace,
@@ -10,17 +13,40 @@ use std::{
     sync::atomic::{AtomicBool, Ordering},
 };
 
-use haste_fhir_model::r4::generated::{
-    resources::{OperationOutcome, OperationOutcomeIssue},
+use haste_fhir_model::{
+    shared::generated::{resources::OperationOutcomeIssue, types::FHIRString},
     terminology::{BoundCode, IssueSeverity, IssueType},
-    types::FHIRString,
 };
+use haste_fhir_serialization_json::derive::{FHIRSerdeDeserialize, FHIRSerdeSerialize};
+use haste_reflect::{MetaValue, derive::Reflect};
 
 #[cfg(feature = "derive")]
 pub mod derive;
 
 #[cfg(feature = "axum")]
 pub mod axum;
+
+/// An `OperationOutcome` of any FHIR release: its issues.
+///
+/// An issue is the same type in every release, so an outcome that holds
+/// nothing else is too. It is written as JSON and reflected as the
+/// `OperationOutcome` of whichever release answers. Read back as a release
+/// (`FHIRRelease::parse_value_as`), it is what was written.
+#[derive(Clone, Debug, Default, Reflect, FHIRSerdeSerialize, FHIRSerdeDeserialize)]
+#[fhir_type = "OperationOutcome"]
+#[fhir_resource_type = "OperationOutcome"]
+#[fhir_serialize_type = "resource"]
+pub struct Outcome {
+    pub issue: Vec<OperationOutcomeIssue>,
+}
+
+haste_fhir_model::implement_json!(Outcome);
+
+impl From<Vec<OperationOutcomeIssue>> for Outcome {
+    fn from(issue: Vec<OperationOutcomeIssue>) -> Self {
+        Outcome { issue }
+    }
+}
 
 /// The error an [`OperationOutcomeError`] wraps.
 pub type Source = Box<dyn Error + Send + Sync + 'static>;
@@ -58,7 +84,7 @@ impl Debug for Hop {
 }
 
 struct Inner {
-    outcome: OperationOutcome,
+    outcome: Outcome,
     source: Option<Source>,
     status_override: Option<StatusOverride>,
     /// Where the error was built, or where a `?` turned a foreign error into one.
@@ -84,8 +110,8 @@ fn create_operation_outcome(
     severity: BoundCode<IssueSeverity>,
     code: BoundCode<IssueType>,
     diagnostic: String,
-) -> OperationOutcome {
-    OperationOutcome {
+) -> Outcome {
+    Outcome {
         issue: vec![OperationOutcomeIssue {
             severity,
             code,
@@ -95,7 +121,6 @@ fn create_operation_outcome(
             })),
             ..Default::default()
         }],
-        ..Default::default()
     }
 }
 
@@ -128,7 +153,7 @@ impl OperationOutcomeError {
 
     fn build(
         source: Option<Source>,
-        outcome: OperationOutcome,
+        outcome: Outcome,
         status_override: Option<StatusOverride>,
         origin: &'static Location<'static>,
     ) -> Self {
@@ -146,10 +171,11 @@ impl OperationOutcomeError {
         OperationOutcomeError(inner)
     }
 
+    /// An error that answers with `outcome`: an [`Outcome`], or its issues.
     #[must_use]
     #[track_caller]
-    pub fn new(source: Option<Source>, outcome: OperationOutcome) -> Self {
-        Self::build(source, outcome, None, Location::caller())
+    pub fn new(source: Option<Source>, outcome: impl Into<Outcome>) -> Self {
+        Self::build(source, outcome.into(), None, Location::caller())
     }
 
     /// An error that answers 422 Unprocessable Entity whatever its issue codes:
@@ -157,10 +183,10 @@ impl OperationOutcomeError {
     /// resource that violates an applicable profile.
     #[must_use]
     #[track_caller]
-    pub fn unprocessable(outcome: OperationOutcome) -> Self {
+    pub fn unprocessable(outcome: impl Into<Outcome>) -> Self {
         Self::build(
             None,
-            outcome,
+            outcome.into(),
             Some(StatusOverride::UnprocessableEntity),
             Location::caller(),
         )
@@ -231,8 +257,9 @@ impl OperationOutcomeError {
         self
     }
 
+    /// What the error answers with.
     #[must_use]
-    pub fn outcome(&self) -> &OperationOutcome {
+    pub fn outcome(&self) -> &Outcome {
         &self.0.outcome
     }
 

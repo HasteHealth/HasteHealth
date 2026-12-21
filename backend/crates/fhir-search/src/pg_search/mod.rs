@@ -1,12 +1,8 @@
-use std::{
-    str::FromStr,
-    sync::{Arc, LazyLock},
-};
+use std::{str::FromStr, sync::Arc};
 
 use haste_fhir_client::request::SearchRequest;
-use haste_fhir_model::r4::generated::{
-    resources::{Resource, ResourceType},
-    terminology::IssueType,
+use haste_fhir_model::{
+    AnyResourceType, FHIRRelease, PerRelease, Resource, terminology::IssueType,
 };
 use haste_fhir_operation_error::{OperationOutcomeError, derive::OperationOutcomeError};
 use haste_fhirpath::FPEngine;
@@ -23,7 +19,7 @@ use crate::{
     SearchOptions, SearchParameterResolve, SearchReturn,
     elastic_search::is_mapped_search_parameter_type,
     indexing_conversion::{self, InsertableIndex},
-    memory::R4_SEARCH_PARAMETERS_INDEX,
+    memory::system_parameters,
     pg_search::schema::{SchemaRegistry, generate_schemas},
 };
 
@@ -64,17 +60,24 @@ pub struct PgSearchEngine<SearchParameterResolver: SearchParameterResolve + 'sta
     parameter_resolver: Arc<SearchParameterResolver>,
     fp_engine: Arc<FPEngine>,
     pool: Pool<Postgres>,
-    /// Built from the same R4 parameters the migration uses, so the two agree.
-    schema_registry: Arc<SchemaRegistry>,
 }
 
-/// Built once per process; it walks every HL7 `SearchParameter`.
-pub(crate) static R4_SCHEMA_REGISTRY: LazyLock<Arc<SchemaRegistry>> = LazyLock::new(|| {
-    Arc::new(generate_schemas(
-        SupportedFHIRVersions::R4,
-        &R4_SEARCH_PARAMETERS_INDEX.all_parameters(),
-    ))
-});
+/// The schema of every release, each built the first time it is asked for:
+/// building one walks every `SearchParameter` the release embeds.
+static SCHEMA_REGISTRIES: PerRelease<Arc<SchemaRegistry>> = PerRelease::new();
+
+/// The tables that hold `release`'s search index. Built from the same system
+/// parameters the migration uses, so the two agree. A project is searched and
+/// indexed in the tables of its own release, and a type name is read as one
+/// of that release's.
+pub(crate) fn schema_registry(release: FHIRRelease) -> &'static Arc<SchemaRegistry> {
+    SCHEMA_REGISTRIES.get_or_init(release, || {
+        Arc::new(generate_schemas(
+            release,
+            &system_parameters(release).all_parameters(),
+        ))
+    })
+}
 
 impl<Resolver: SearchParameterResolve + 'static> PgSearchEngine<Resolver> {
     pub fn new(
@@ -86,7 +89,6 @@ impl<Resolver: SearchParameterResolve + 'static> PgSearchEngine<Resolver> {
             parameter_resolver,
             fp_engine,
             pool,
-            schema_registry: R4_SCHEMA_REGISTRY.clone(),
         }
     }
 
@@ -114,6 +116,14 @@ impl<Resolver: SearchParameterResolve + 'static> PgSearchEngine<Resolver> {
 /// with its bind values.
 const PLAN_CACHE_MODE: &str = "plan_cache_mode";
 
+/// The session setting that lets Postgres compile a statement with LLVM.
+const JIT: &str = "jit";
+
+/// What the search pool's sessions run with, unless the URL's `options` name
+/// the setting themselves.
+const SEARCH_SESSION_SETTINGS: [(&str, &str); 2] =
+    [(PLAN_CACHE_MODE, "force_custom_plan"), (JIT, "off")];
+
 /// Creates the search index's own connection pool.
 ///
 /// # Errors
@@ -139,23 +149,35 @@ pub async fn create_pg_search_pool(
 }
 
 /// Connection options for the search pool: the URL's, plus
-/// `plan_cache_mode = force_custom_plan`.
+/// `plan_cache_mode = force_custom_plan` and `jit = off`.
 ///
 /// Postgres otherwise moves a prepared statement to one generic plan from its
 /// sixth execution. That plan cannot see the bind values, and a search's plan
 /// depends on them: the shared tables' statistics are per parameter value, and
-/// a prefix `LIKE` reaches its index only when the pattern is known. A URL
-/// whose `options` set the mode keeps its own value.
+/// a prefix `LIKE` reaches its index only when the pattern is known.
+///
+/// JIT compiles a statement whose estimated cost is high, on every execution.
+/// A search with a `_sort` on a repeating parameter is costed that high (a
+/// subquery per matching row) and then spends more time being compiled than
+/// running: searches are short lookups, with nothing for compiled expressions
+/// to pay back.
+///
+/// A URL whose `options` set the mode, or any `jit` setting, keeps its own.
 fn search_connect_options(database_url: &str) -> Result<PgConnectOptions, sqlx::Error> {
     let options = PgConnectOptions::from_str(database_url)?;
-    let url_sets_mode = options
-        .get_options()
-        .is_some_and(|set| set.contains(PLAN_CACHE_MODE));
+    let unset: Vec<_> = SEARCH_SESSION_SETTINGS
+        .into_iter()
+        .filter(|(setting, _)| {
+            !options
+                .get_options()
+                .is_some_and(|set| set.contains(setting))
+        })
+        .collect();
 
-    Ok(if url_sets_mode {
+    Ok(if unset.is_empty() {
         options
     } else {
-        options.options([(PLAN_CACHE_MODE, "force_custom_plan")])
+        options.options(unset)
     })
 }
 
@@ -173,6 +195,7 @@ pub(crate) struct ResourceSearchIndex {
 /// splits the results by where they are stored.
 pub(crate) async fn resource_to_search_index(
     fp_engine: Arc<FPEngine>,
+    release: FHIRRelease,
     parameters: &[ResolvedParameter],
     expressions: &[Option<Arc<str>>],
     resource: &Resource,
@@ -198,16 +221,20 @@ pub(crate) async fn resource_to_search_index(
                     );
                     PgSearchError::from(e)
                 })?;
-            indexing_conversion::to_insertable_index(param, &evaluated.iter().collect::<Vec<_>>())?
+            indexing_conversion::to_insertable_index(
+                release,
+                param,
+                &evaluated.iter().collect::<Vec<_>>(),
+            )?
         } else {
-            indexing_conversion::to_insertable_index(param, &[])?
+            indexing_conversion::to_insertable_index(release, param, &[])?
         };
 
         // Cardinality, not level, decides the destination: a column only
         // exists where a second value is impossible.
         match param.level {
             ParameterLevel::System
-                if search_parameter_cardinality::is_single_valued(url, resource_type) =>
+                if search_parameter_cardinality::is_single_valued(release, url, resource_type) =>
             {
                 if let Some(code) = param.search_parameter.code.value.as_ref() {
                     index.system_entries.push((code.clone(), insertable));
@@ -237,7 +264,7 @@ impl<SearchParameterResolver: SearchParameterResolve> SearchEngine
 {
     async fn search(
         &self,
-        _fhir_version: &SupportedFHIRVersions,
+        fhir_version: &SupportedFHIRVersions,
         tenant: &TenantId,
         project: &ProjectId,
         search_request: &SearchRequest,
@@ -246,7 +273,7 @@ impl<SearchParameterResolver: SearchParameterResolve> SearchEngine
         search::execute_search(
             &self.pool,
             self.parameter_resolver.clone(),
-            &self.schema_registry,
+            schema_registry(fhir_version.release()),
             tenant,
             project,
             search_request,
@@ -257,14 +284,15 @@ impl<SearchParameterResolver: SearchParameterResolve> SearchEngine
 
     async fn check_filter(
         &self,
+        fhir_version: &SupportedFHIRVersions,
         tenant: &TenantId,
         project: &ProjectId,
-        resource_type: &ResourceType,
+        resource_type: &AnyResourceType,
         filter: &AnyOf,
     ) -> Result<(), OperationOutcomeError> {
         search::plan_filter(
             &self.parameter_resolver,
-            &self.schema_registry,
+            schema_registry(fhir_version.release()),
             tenant,
             project,
             resource_type,
@@ -276,9 +304,10 @@ impl<SearchParameterResolver: SearchParameterResolve> SearchEngine
 
     async fn index(
         &self,
-        _fhir_version: SupportedFHIRVersions,
+        fhir_version: SupportedFHIRVersions,
         resources: Vec<IndexResource>,
     ) -> Result<IndexOutcome, OperationOutcomeError> {
+        let schema_registry = schema_registry(fhir_version.release());
         // Each part commits before it returns, so it is searchable at once.
         crate::project_parameters::index_search_parameters_first(
             self.parameter_resolver.as_ref(),
@@ -287,7 +316,7 @@ impl<SearchParameterResolver: SearchParameterResolve> SearchEngine
                 indexing::index_resources(
                     &self.pool,
                     &self.parameter_resolver,
-                    &self.schema_registry,
+                    schema_registry,
                     self.fp_engine.clone(),
                     resources,
                 )
@@ -304,5 +333,73 @@ impl<SearchParameterResolver: SearchParameterResolve> SearchEngine
         _fhir_version: &SupportedFHIRVersions,
     ) -> Result<(), OperationOutcomeError> {
         migration::check(&self.pool).await
+    }
+}
+
+#[cfg(test)]
+mod registry_tests {
+    use super::{FHIRRelease, schema_registry};
+
+    /// Each release has the schema of its own parameters, in tables named
+    /// for it.
+    #[test]
+    fn a_release_has_its_own_registry() {
+        for release in FHIRRelease::ALL {
+            let registry = schema_registry(*release);
+
+            assert_eq!(registry.release, *release);
+            assert_eq!(
+                registry.anchor.table_name,
+                format!("{}_resource_idx", release.name())
+            );
+        }
+        assert!(
+            schema_registry(FHIRRelease::R4)
+                .schemas
+                .contains_key("Patient")
+        );
+    }
+}
+
+#[cfg(test)]
+mod connect_option_tests {
+    use super::search_connect_options;
+
+    /// A URL that sets a setting keeps its own value for it.
+    #[test]
+    fn the_search_pool_sets_what_the_url_leaves_unset() {
+        let options_of = |url: &str| {
+            search_connect_options(url)
+                .expect("the URL parses")
+                .get_options()
+                .unwrap_or_default()
+                .to_string()
+        };
+
+        let default = options_of("postgres://u:p@localhost/search");
+        assert!(default.contains("jit=off"), "{default}");
+        assert!(
+            default.contains("plan_cache_mode=force_custom_plan"),
+            "{default}"
+        );
+
+        let own_jit = options_of("postgres://u:p@localhost/search?options=-c%20jit%3Don");
+        assert!(
+            own_jit.contains("jit=on") && !own_jit.contains("jit=off"),
+            "{own_jit}"
+        );
+        assert!(
+            own_jit.contains("plan_cache_mode=force_custom_plan"),
+            "{own_jit}"
+        );
+
+        let own_mode =
+            options_of("postgres://u:p@localhost/search?options=-c%20plan_cache_mode%3Dauto");
+        assert!(
+            own_mode.contains("plan_cache_mode=auto")
+                && !own_mode.contains("force_custom_plan")
+                && own_mode.contains("jit=off"),
+            "{own_mode}"
+        );
     }
 }

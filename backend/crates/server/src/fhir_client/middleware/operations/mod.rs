@@ -6,16 +6,16 @@ use haste_fhir_client::request::{
     FHIRInvokeInstanceResponse, FHIRInvokeSystemResponse, FHIRInvokeTypeResponse, FHIRRequest,
     FHIRResponse, InvocationRequest, InvokeResponse,
 };
-use haste_fhir_model::r4::generated::{
-    resources::{OperationDefinition, Resource, ResourceType},
-    terminology::IssueType,
+use haste_fhir_model::{
+    AnyResourceType, FHIRRelease, Resource, shared::generated::resources::OperationOutcomeIssue,
+    terminology::IssueType, views::OperationDefinitionView,
 };
 use haste_fhir_operation_error::OperationOutcomeError;
-use haste_fhir_ops::{OperationInvocation, defines};
+use haste_fhir_ops::{OperationInvocation, OperationOutput, defines};
 use haste_operation_executor::{
     providers::deno_embedded::pool::DenoPool, traits::OperationExecutor,
 };
-use std::{borrow::Cow, sync::Arc};
+use std::{ops::Deref, sync::Arc};
 
 mod custom_operations;
 
@@ -24,6 +24,13 @@ mod custom_operations;
 pub struct ServerOperationContext<B: Backend> {
     pub ctx: Arc<ServerCTX<B>>,
     pub state: ClientState<B>,
+}
+
+impl<B: Backend> ServerOperationContext<B> {
+    /// The `OperationOutcome` of `issue`, of the project's release.
+    pub fn outcome(&self, issue: Vec<OperationOutcomeIssue>) -> Resource {
+        self.ctx.fhir_version.release().outcome(issue)
+    }
 }
 
 type BuiltinOperation<B> = Box<dyn OperationInvocation<ServerOperationContext<B>>>;
@@ -42,7 +49,7 @@ impl<B: Backend> Operations<B> {
     pub fn new(deno_pool: Arc<DenoPool>) -> Self {
         let builtins: Vec<BuiltinOperation<B>> = vec![
             Box::new(custom_operations::view_definition_run()),
-            Box::new(custom_operations::valueset_expand_op()),
+            Box::new(custom_operations::r4::valueset_expand_op()),
             Box::new(custom_operations::project_information_op()),
             Box::new(custom_operations::active_refresh_tokens_op()),
             Box::new(custom_operations::approved_scopes_op()),
@@ -51,12 +58,15 @@ impl<B: Backend> Operations<B> {
             Box::new(custom_operations::endpoint_metadata_op()),
             Box::new(custom_operations::idp_registration_info_op()),
             Box::new(custom_operations::evaluate_policy_op()),
-            Box::new(custom_operations::valueset_validate_code_op()),
+            Box::new(custom_operations::r4::valueset_validate_code_op()),
             Box::new(custom_operations::hl7v2_parse_op()),
             Box::new(custom_operations::indexing_errors_op()),
             Box::new(custom_operations::tenant_customization_op()),
             Box::new(custom_operations::tenant_branding_op()),
-            Box::new(custom_operations::patient_everything()),
+            Box::new(custom_operations::r4::patient_everything()),
+            Box::new(custom_operations::r5::patient_everything()),
+            Box::new(custom_operations::r5::valueset_expand_op()),
+            Box::new(custom_operations::r5::valueset_validate_code_op()),
             Box::new(custom_operations::smart_launch_op()),
             Box::new(custom_operations::implementation_guide_install_op()),
             Box::new(custom_operations::implementation_guide_uninstall_op()),
@@ -73,36 +83,43 @@ impl<B: Backend> Operations<B> {
     pub fn operation_definitions(&self) -> operation_definitions::Builtins {
         self.builtins
             .iter()
-            .map(|operation| operation.operation_definition())
+            .map(|operation| operation.definition())
             .collect()
     }
 
-    /// The built-in operation whose definition defines `request`: its code,
-    /// at that level, on that resource type.
+    /// The built-in operation whose definition, as `release` reads it,
+    /// defines `request`: its code, at that level, on that resource type.
     fn find_operation(
         &self,
+        release: FHIRRelease,
         request: &InvocationRequest,
     ) -> Option<&dyn OperationInvocation<ServerOperationContext<B>>> {
         self.builtins
             .iter()
-            .find(|operation| defines(operation.operation_definition(), request))
+            .find(|operation| {
+                operation
+                    .definition()
+                    .view(release)
+                    .is_some_and(|definition| defines(definition, request))
+            })
             .map(|operation| operation.as_ref())
     }
 }
 
 /// The project's (custom, tenant-authored) `OperationDefinition` that defines
-/// `request`, if there is one. The search lists built-ins too, but none
-/// defines the request or the caller would have run it instead.
+/// `request`, if there is one, of the project's release. The search lists
+/// built-ins too, but none defines the request or the caller would have run it
+/// instead.
 async fn find_custom_operation<B: Backend>(
     ctx: &Arc<ServerCTX<B>>,
     request: &InvocationRequest,
-) -> Result<Option<OperationDefinition>, OperationOutcomeError> {
+) -> Result<Option<Box<dyn OperationDefinitionView>>, OperationOutcomeError> {
     let (code, level, _) = invocation(request);
     let bundle = ctx
         .client
         .search_type(
             ctx.clone(),
-            ResourceType::OperationDefinition,
+            AnyResourceType::OperationDefinition,
             vec![
                 ("code".to_string(), vec![code.to_string()]),
                 (level.to_string(), vec!["true".to_string()]),
@@ -113,15 +130,33 @@ async fn find_custom_operation<B: Backend>(
 
     Ok(bundle
         .entry
-        .as_deref()
         .unwrap_or_default()
-        .iter()
-        .filter_map(|entry| match entry.resource.as_deref() {
-            Some(Resource::OperationDefinition(definition)) => Some(definition),
-            _ => None,
+        .into_iter()
+        .filter_map(|entry| entry.resource)
+        .find(|resource| {
+            resource
+                .as_operation_definition()
+                .is_some_and(|definition| defines(definition, request))
         })
-        .find(|definition| defines(definition, request))
-        .cloned())
+        .and_then(|resource| Resource::into_operation_definition(*resource).ok()))
+}
+
+/// The `OperationDefinition` an invocation names, of the project's release: a
+/// built-in's, or the project's own.
+enum Definition {
+    Builtin(&'static dyn OperationDefinitionView),
+    Project(Box<dyn OperationDefinitionView>),
+}
+
+impl Deref for Definition {
+    type Target = dyn OperationDefinitionView;
+
+    fn deref(&self) -> &Self::Target {
+        match self {
+            Definition::Builtin(definition) => *definition,
+            Definition::Project(definition) => definition.as_ref(),
+        }
+    }
 }
 
 /// The OperationDefinition that defines `request`: a built-in's, or else the
@@ -129,14 +164,20 @@ async fn find_custom_operation<B: Backend>(
 pub async fn operation_definition<B: Backend>(
     ctx: &Arc<ServerCTX<B>>,
     request: &InvocationRequest,
-) -> Result<Cow<'static, OperationDefinition>, OperationOutcomeError> {
-    let builtins = ctx.client.builtin_operations();
-    if let Some(builtin) = builtins.iter().find(|builtin| defines(builtin, request)) {
-        return Ok(Cow::Borrowed(*builtin));
+) -> Result<impl Deref<Target = dyn OperationDefinitionView>, OperationOutcomeError> {
+    let release = ctx.fhir_version.release();
+    if let Some(builtin) = ctx
+        .client
+        .builtin_operations()
+        .iter()
+        .filter_map(|builtin| builtin.view(release))
+        .find(|builtin| defines(*builtin, request))
+    {
+        return Ok(Definition::Builtin(builtin));
     }
     find_custom_operation(ctx, request)
         .await?
-        .map(Cow::Owned)
+        .map(Definition::Project)
         .ok_or_else(|| not_defined(request))
 }
 
@@ -200,7 +241,8 @@ impl<B: Backend> Handler<B> for Operations<B> {
                 ));
             };
 
-            let builtin = self.find_operation(invoke_request);
+            let release = ctx.fhir_version.release();
+            let builtin = self.find_operation(release, invoke_request);
             let custom = match builtin {
                 Some(_) => None,
                 None => Some(
@@ -232,6 +274,7 @@ impl<B: Backend> Handler<B> for Operations<B> {
                         },
                         ctx.tenant.clone(),
                         ctx.project.clone(),
+                        release,
                         invoke_request,
                     )
                     .await?;
@@ -244,16 +287,15 @@ impl<B: Backend> Handler<B> for Operations<B> {
                 .deno_pool
                 .execute_operation(
                     ctx.clone(),
+                    release,
                     ctx.client.clone(),
-                    &operation_definition,
+                    operation_definition.as_ref(),
                     invoke_request,
                 )
                 .await?;
 
-            Ok(invoke_response(
-                invoke_request,
-                Resource::Parameters(output),
-            ))
+            let output = OperationOutput::Parameters(output).into_resource(release)?;
+            Ok(invoke_response(invoke_request, output))
         })
     }
 }

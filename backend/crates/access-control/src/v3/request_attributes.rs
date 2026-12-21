@@ -34,15 +34,13 @@ use super::{
 use crate::request_reflection::RequestReflection;
 use futures_util::future::join_all;
 use haste_fhir_client::FHIRClient;
-use haste_fhir_model::r4::{
+use haste_fhir_model::{AnyResourceType, FHIRRelease, Resource};
+use haste_fhir_model::{
     conversion::downcast_bool,
-    generated::{
-        resources::{
-            AccessPolicyV3, AccessPolicyV3Attribute, AccessPolicyV3Manifest, AccessPolicyV3Rule,
-            Resource, ResourceType,
-        },
-        terminology::{Accesspolicyv3attributescope, Accesspolicyv3rulekind},
+    shared::generated::resources::{
+        AccessPolicyV3, AccessPolicyV3Attribute, AccessPolicyV3Manifest, AccessPolicyV3Rule,
     },
+    terminology::{Accesspolicyv3attributescope, Accesspolicyv3rulekind},
 };
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhirpath::{Config, FPEngine};
@@ -61,6 +59,7 @@ const TARGET: &str = "target";
 pub async fn request_attributes<'p, CTX, Client>(
     client: &Client,
     ctx: CTX,
+    release: FHIRRelease,
     request: &RequestReflection,
     principal: &Principal,
     policies: impl IntoIterator<Item = &'p AccessPolicyV3>,
@@ -81,7 +80,7 @@ where
             .is_some()
     });
     let plans: Vec<Plan<'p>> =
-        join_all(referencing.map(|policy| Plan::of(policy, request, principal)))
+        join_all(referencing.map(|policy| Plan::of(release, policy, request, principal)))
             .await
             .into_iter()
             .flatten()
@@ -125,8 +124,8 @@ where
 
 /// `%target`: the instance an instance-level request reads or writes.
 struct Target<'r> {
-    /// The request's `resource_type` and `id`.
-    resource_type: &'r str,
+    /// The request's resource type and `id`.
+    resource_type: AnyResourceType,
     id: &'r str,
     /// The instance, when the caller already holds it.
     held: Option<&'r Resource>,
@@ -146,7 +145,7 @@ impl<'r> Target<'r> {
             return None;
         }
         Some(Target {
-            resource_type: field("resource_type")?,
+            resource_type: request.resource_type()?,
             id: field("id")?,
             held,
             value: OnceLock::new(),
@@ -156,20 +155,16 @@ impl<'r> Target<'r> {
     /// How `%target` comes by its value: it is the instance the caller holds, or a
     /// read of the one the request names.
     fn pending(&self) -> Pending {
-        match (self.held, ResourceType::try_from(self.resource_type)) {
-            (Some(instance), _) => Pending::Known(
+        match self.held {
+            Some(instance) => Pending::Known(
                 self.value
                     .get_or_init(|| Arc::new(vec![instance.clone()]))
                     .clone(),
             ),
-            (None, Ok(resource_type)) => Pending::Query(AttributeQuery::Read {
-                resource_type,
+            None => Pending::Query(AttributeQuery::Read {
+                resource_type: self.resource_type,
                 id: self.id.to_string(),
             }),
-            (None, Err(_)) => Pending::Failed(format!(
-                "Attribute '{TARGET}': unknown resource type '{}'.",
-                self.resource_type
-            )),
         }
     }
 }
@@ -188,6 +183,7 @@ impl<'p> Plan<'p> {
     /// decision rules reaching the request reference, and those these read. `None` when
     /// it needs none.
     async fn of(
+        release: FHIRRelease,
         policy: &'p AccessPolicyV3,
         request: &RequestReflection,
         principal: &Principal,
@@ -227,7 +223,7 @@ impl<'p> Plan<'p> {
 
         let reached: Vec<Needed<'p>> = reached
             .into_iter()
-            .map(|attribute| Needed::new(policy, attribute))
+            .map(|attribute| Needed::new(release, policy, attribute))
             .collect();
         // What these read is needed as well, unless it reads another itself: that is a
         // second hop, and the attribute reading it is left without a value.
@@ -237,7 +233,7 @@ impl<'p> Plan<'p> {
             .filter(|(id, _)| !reached.iter().any(|needed| needed.id == *id))
             .fold(Vec::new(), unique)
             .into_iter()
-            .map(|attribute| Needed::new(policy, attribute))
+            .map(|attribute| Needed::new(release, policy, attribute))
             .filter(|needed| needed.reads.is_empty());
 
         let (first, second): (Vec<_>, Vec<_>) = reached
@@ -313,8 +309,12 @@ struct Needed<'p> {
 }
 
 impl<'p> Needed<'p> {
-    fn new(policy: &'p AccessPolicyV3, (id, attribute): Declared<'p>) -> Self {
-        let operation = attribute.map(Operation::parse);
+    fn new(
+        release: FHIRRelease,
+        policy: &'p AccessPolicyV3,
+        (id, attribute): Declared<'p>,
+    ) -> Self {
+        let operation = attribute.map(|attribute| Operation::parse(release, attribute));
         let reads = operation
             .iter()
             .flatten()
@@ -429,8 +429,8 @@ fn steps(path: &str) -> impl Iterator<Item = (&str, Option<usize>)> {
 mod tests {
     use super::*;
     use haste_fhir_client::request::{FHIRReadRequest, FHIRRequest};
-    use haste_fhir_model::r4::generated::{
-        resources::{
+    use haste_fhir_model::{
+        shared::generated::resources::{
             AccessPolicyV3AttributeOperation, AccessPolicyV3Manifest,
             AccessPolicyV3ManifestAttribute, AccessPolicyV3RuleTarget,
         },
@@ -493,10 +493,10 @@ mod tests {
     /// The ids `policy` looks up first, and second, for a read of a Patient.
     async fn planned(policy: &AccessPolicyV3) -> Option<(Vec<&str>, Vec<&str>)> {
         let request = RequestReflection::from(FHIRRequest::Read(FHIRReadRequest {
-            resource_type: ResourceType::Patient,
+            resource_type: AnyResourceType::Patient,
             id: "p1".to_string(),
         }));
-        let plan = Plan::of(policy, &request, &Principal::default()).await?;
+        let plan = Plan::of(FHIRRelease::R4, policy, &request, &Principal::default()).await?;
         Some((ids(&plan.first), ids(&plan.second)))
     }
 

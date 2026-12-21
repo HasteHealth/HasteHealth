@@ -1,19 +1,22 @@
 use crate::{
     auth_n::{invitations::set_resource_email_verified, oidc::utilities::set_user_password},
-    fhir_client::ServerCTX,
+    fhir_client::{ServerCTX, fhir_version_code, version_agnostic_to_resource},
     services::ServerState,
     ui::components::TenantName,
 };
 use haste_fhir_client::FHIRClient;
-use haste_fhir_model::r4::generated::{
-    resources::{Project, Resource, ResourceType, User},
-    terminology::{IssueType, SupportedFhirVersion, UserRole},
+use haste_fhir_model::{AnyResourceType, terminology::IssueType};
+use haste_fhir_model::{
+    shared::generated::resources::{Project, User},
+    terminology::UserRole,
     types::FHIRString,
 };
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_search::SearchEngine;
 use haste_fhir_terminology::FHIRTerminology;
-use haste_jwt::{ProjectId, TenantId, claims::SubscriptionTier, random_hostname_id};
+use haste_jwt::{
+    ProjectId, SupportedFHIRVersions, TenantId, claims::SubscriptionTier, random_hostname_id,
+};
 use haste_repository::{
     Repository,
     admin::TenantModelAdmin,
@@ -44,18 +47,22 @@ pub async fn create_user<
     let ctx = Arc::new(ServerCTX::system(
         tenant.clone(),
         ProjectId::System,
+        SupportedFHIRVersions::SYSTEM_PROJECT,
         services.fhir_client.clone(),
         services.rate_limit.clone(),
     ));
 
+    let user = version_agnostic_to_resource(
+        SupportedFHIRVersions::SYSTEM_PROJECT.release(),
+        user_resource,
+    )?;
     let user = services
         .fhir_client
-        .create(ctx, ResourceType::User, Resource::User(user_resource))
+        .create(ctx, AnyResourceType::User, user)
         .await?;
 
-    let user = match user {
-        Resource::User(user) => user,
-        _ => panic!("Created resource is not a User"),
+    let Ok(user) = User::try_from(user) else {
+        panic!("Created resource is not a User")
     };
 
     let user_id = user.id.clone().unwrap();
@@ -227,7 +234,7 @@ pub async fn create_tenant<
     services: &ServerState<Repo, Search, Terminology>,
     tenant_id: Option<String>,
     subscription_tier: &SubscriptionTier,
-    owner: haste_fhir_model::r4::generated::resources::User,
+    owner: User,
     owner_password: Option<&str>,
 ) -> Result<CreateTenantOutput, OperationOutcomeError> {
     let id = match tenant_id {
@@ -256,19 +263,23 @@ pub async fn create_tenant<
             Arc::new(ServerCTX::system(
                 new_tenant.id.clone(),
                 ProjectId::System,
+                SupportedFHIRVersions::SYSTEM_PROJECT,
                 services.fhir_client.clone(),
                 services.rate_limit.clone(),
             )),
-            ResourceType::Project,
-            Resource::Project(Project {
-                id: Some(ProjectId::System.to_string()),
-                name: Box::new(FHIRString {
-                    value: Some(ProjectId::System.to_string()),
+            AnyResourceType::Project,
+            version_agnostic_to_resource(
+                SupportedFHIRVersions::SYSTEM_PROJECT.release(),
+                Project {
+                    id: Some(ProjectId::System.to_string()),
+                    name: Box::new(FHIRString {
+                        value: Some(ProjectId::System.to_string()),
+                        ..Default::default()
+                    }),
+                    fhirVersion: fhir_version_code(&SupportedFHIRVersions::SYSTEM_PROJECT),
                     ..Default::default()
-                }),
-                fhirVersion: SupportedFhirVersion::r4(),
-                ..Default::default()
-            }),
+                },
+            )?,
         )
         .await?;
 

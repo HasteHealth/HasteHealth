@@ -25,8 +25,9 @@ use super::{
     Cx, Environment, Gate, PolicyPrincipal, RulePath, attributes::substitute, config, gate,
 };
 use haste_fhir_client::url::{Parameter, ParsedParameter, ParsedParameters};
-use haste_fhir_model::r4::generated::{
-    resources::{AccessPolicyV3, AccessPolicyV3Rule, ResourceType},
+use haste_fhir_model::{AnyResourceType, FHIRRelease};
+use haste_fhir_model::{
+    shared::generated::resources::{AccessPolicyV3, AccessPolicyV3Rule},
     terminology::{Accesspolicyv3rulekind, Accesspolicyv3ruletype},
 };
 use haste_fhirpath::Config;
@@ -120,7 +121,7 @@ pub async fn visible<'p>(
     environment: &Environment<'_>,
     policies: impl IntoIterator<Item = &'p AccessPolicyV3>,
     granting: &[&'p AccessPolicyV3],
-    resource_type: ResourceType,
+    resource_type: AnyResourceType,
 ) -> Visible {
     let policies: Vec<&AccessPolicyV3> = policies.into_iter().collect();
     let others = granting
@@ -148,12 +149,14 @@ pub async fn visible<'p>(
     Visible::new(permit, deny)
 }
 
-/// The resource types the constraint rules of `policies` name, each once, in the order
-/// they are first named. A type none names is not narrowed for anyone they grant.
+/// The resource types of `release` the constraint rules of `policies` name, each once,
+/// in the order they are first named. A type none names is not narrowed for anyone they
+/// grant.
 pub fn constrained_types<'p>(
+    release: FHIRRelease,
     policies: impl IntoIterator<Item = &'p AccessPolicyV3>,
-) -> Vec<ResourceType> {
-    fn named(rules: &[AccessPolicyV3Rule], types: &mut Vec<ResourceType>) {
+) -> Vec<AnyResourceType> {
+    fn named(release: FHIRRelease, rules: &[AccessPolicyV3Rule], types: &mut Vec<AnyResourceType>) {
         for rule in rules {
             if rule.kind == Accesspolicyv3rulekind::constraint() {
                 let codes = rule
@@ -161,19 +164,23 @@ pub fn constrained_types<'p>(
                     .iter()
                     .flatten()
                     .filter_map(|data| data.resourceType.value.as_deref())
-                    .filter_map(|code| ResourceType::try_from(code).ok());
+                    .filter_map(|code| AnyResourceType::parse(release, code).ok());
                 for resource_type in codes {
                     if !types.contains(&resource_type) {
                         types.push(resource_type);
                     }
                 }
             }
-            named(rule.rule.as_deref().unwrap_or_default(), types);
+            named(release, rule.rule.as_deref().unwrap_or_default(), types);
         }
     }
     let mut types = Vec::new();
     for policy in policies {
-        named(policy.rule.as_deref().unwrap_or_default(), &mut types);
+        named(
+            release,
+            policy.rule.as_deref().unwrap_or_default(),
+            &mut types,
+        );
     }
     types
 }

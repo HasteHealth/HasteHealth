@@ -13,7 +13,7 @@ cargo add haste-subscription
 ## Usage
 
 ```rust
-use haste_fhir_model::r4::generated::resources::ResourceType;
+use haste_fhir_model::AnyResourceType;
 use haste_jwt::claims::SubscriptionTier;
 use haste_subscription::{OPERATION_POINTS, ResourceLimit, limits_for, resource_limit_for};
 
@@ -21,7 +21,7 @@ let limits = limits_for(&SubscriptionTier::Free);
 println!("{} allows {:?} projects", limits.display_name, limits.projects);
 
 // Per-type caps exist for a few meta resources; every other type is Unlimited.
-let cap = resource_limit_for(&SubscriptionTier::Free, &ResourceType::Subscription);
+let cap = resource_limit_for(&SubscriptionTier::Free, &AnyResourceType::Subscription);
 if cap.is_exceeded_at(current_subscription_count) {
     // refuse the create
 }

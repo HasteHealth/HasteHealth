@@ -1,15 +1,16 @@
 import { Loc } from "@haste-health/fhir-pointer";
+import { canonical } from "@haste-health/fhir-types/r4/types";
 import {
-  ElementDefinition,
-  StructureDefinition,
-  canonical,
-} from "@haste-health/fhir-types/r4/types";
-import * as r4b from "@haste-health/fhir-types/r4b/types";
-import {
+  Data,
   FHIR_VERSION,
   Resource,
   ResourceType,
 } from "@haste-health/fhir-types/versions";
+
+/** An ElementDefinition of any FHIR version. */
+export type ElementDefinition = Data<FHIR_VERSION, "ElementDefinition">;
+/** A StructureDefinition of any FHIR version. */
+export type StructureDefinition = Resource<FHIR_VERSION, "StructureDefinition">;
 
 type IsTemplateKey<Pattern, T> = T extends Pattern ? T : never;
 
@@ -26,12 +27,9 @@ type ElementDefinitionPatternTypes = TypesByTemplate<
 >;
 
 export type ElementLoc = Loc<
-  StructureDefinition | r4b.StructureDefinition,
-  ElementDefinition | r4b.ElementDefinition | undefined,
-  Loc<
-    StructureDefinition | r4b.StructureDefinition,
-    r4b.ElementDefinition[] | ElementDefinition[]
-  >
+  StructureDefinition,
+  ElementDefinition | undefined,
+  Loc<StructureDefinition, ElementDefinition[]>
 >;
 
 export interface ValidationCTX {

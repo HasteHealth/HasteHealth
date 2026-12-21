@@ -13,13 +13,8 @@ use haste_fhir_client::{
     request::HistoryRequest,
     url::{ParsedParameter, ParsedParameters},
 };
-use haste_fhir_model::r4::{
-    datetime::parse_datetime,
-    generated::{
-        resources::{Resource, ResourceType},
-        terminology::IssueType,
-    },
-};
+use haste_fhir_model::datetime::parse_datetime;
+use haste_fhir_model::{AnyResourceType, Resource, terminology::IssueType};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_jwt::{ProjectId, ResourceId, TenantId, VersionId, claims::UserTokenClaims};
 use sqlx::{
@@ -203,7 +198,7 @@ impl FHIRRepository for PGConnection {
         &self,
         tenant_id: &TenantId,
         project_id: &ProjectId,
-        resource_type: &ResourceType,
+        resource_type: &AnyResourceType,
         resource_id: &ResourceId,
         version_id: &VersionId,
     ) -> Result<Option<Resource>, OperationOutcomeError> {
@@ -239,7 +234,7 @@ impl FHIRRepository for PGConnection {
         &self,
         tenant_id: &TenantId,
         project_id: &ProjectId,
-        resource_type: &ResourceType,
+        resource_type: &AnyResourceType,
         resource_id: &ResourceId,
     ) -> Result<Option<Resource>, OperationOutcomeError> {
         match self {
@@ -268,7 +263,7 @@ impl FHIRRepository for PGConnection {
         &self,
         tenant_id: &TenantId,
         project_id: &ProjectId,
-        keys: &[(ResourceType, ResourceId)],
+        keys: &[(AnyResourceType, ResourceId)],
     ) -> Result<Vec<Resource>, OperationOutcomeError> {
         if keys.is_empty() {
             return Ok(Vec::new());
@@ -346,7 +341,8 @@ impl FHIRRepository for PGConnection {
 /// create/update/delete and hands the resource back to the caller. The
 /// `resource` argument must already be mutated (`id`/`meta` set) by the
 /// caller. A `Pool` write is never buffered, so it's inserted straight from
-/// a borrow of `resource` with no clone; a `Transaction` write is queued via
+/// a borrow of `resource` with no clone, in one statement that also registers
+/// it with the sequence guard; a `Transaction` write is queued via
 /// `PendingRows::push`, which needs its own owned copy since it must outlive
 /// this call until flush/commit.
 #[allow(clippy::too_many_arguments)]
@@ -362,24 +358,19 @@ async fn write_resource(
     fhir_method: FHIRMethod,
 ) -> Result<Resource, OperationOutcomeError> {
     match conn {
-        PGConnection::Pool(_pool, _) => {
-            let tx = create_transaction(conn, true).await?;
-            {
-                let mut c = tx.lock().await;
-                pending::execute(
-                    &mut **c,
-                    tenant,
-                    project,
-                    author,
-                    fhir_version,
-                    &resource,
-                    deleted,
-                    request_method,
-                    fhir_method,
-                )
-                .await?;
-            }
-            commit_transaction(tx).await?;
+        PGConnection::Pool(pool, _) => {
+            pending::execute_registered(
+                pool,
+                tenant,
+                project,
+                author,
+                fhir_version,
+                &resource,
+                deleted,
+                request_method,
+                fhir_method,
+            )
+            .await?;
         }
         PGConnection::Transaction(_tx, _, pending) => {
             pending
@@ -418,7 +409,7 @@ where
     // server sending the rest of the result.
     let mut response = sqlx::query(
         r"
-            SELECT resource, resource_type, version_id
+            SELECT resource, fhir_version, resource_type, version_id
             FROM resources
             WHERE tenant = $1 AND project = $2 AND version_id = ANY($3::text[])
         ",
@@ -463,7 +454,7 @@ async fn read_version<'a, 'e, E>(
     executor: E,
     tenant_id: &'a TenantId,
     project_id: &'a ProjectId,
-    resource_type: &'a ResourceType,
+    resource_type: &'a AnyResourceType,
     resource_id: &'a ResourceId,
     version_id: &'a VersionId,
 ) -> Result<Option<Resource>, OperationOutcomeError>
@@ -472,7 +463,7 @@ where
 {
     let response = sqlx::query(
         r"
-            SELECT resource
+            SELECT resource, fhir_version
             FROM resources
             WHERE tenant = $1 AND project = $2 AND version_id = $3
                 AND resource_type = $4 AND id = $5
@@ -495,7 +486,7 @@ async fn read_latest<'a, 'e, E>(
     executor: E,
     tenant_id: &'a TenantId,
     project_id: &'a ProjectId,
-    resource_type: &'a ResourceType,
+    resource_type: &'a AnyResourceType,
     resource_id: &'a ResourceId,
 ) -> Result<Option<Resource>, OperationOutcomeError>
 where
@@ -503,7 +494,7 @@ where
 {
     let response = sqlx::query(
         r"
-            SELECT resource, deleted
+            SELECT resource, fhir_version, deleted
             FROM resources
             WHERE tenant = $1 AND project = $2 AND id = $3 AND resource_type = $4
             ORDER BY sequence DESC
@@ -535,7 +526,7 @@ async fn read_latest_many<'a, 'e, E>(
     executor: E,
     tenant_id: &'a TenantId,
     project_id: &'a ProjectId,
-    keys: &'a [(ResourceType, ResourceId)],
+    keys: &'a [(AnyResourceType, ResourceId)],
 ) -> Result<Vec<Resource>, OperationOutcomeError>
 where
     E: PgExecutor<'e>,
@@ -545,10 +536,10 @@ where
 
     let rows = sqlx::query(
         r"
-            SELECT r.resource, r.deleted, k.resource_type
+            SELECT r.resource, r.fhir_version, r.deleted, k.resource_type
             FROM unnest($3::text[], $4::text[]) AS k(resource_type, id)
             CROSS JOIN LATERAL (
-                SELECT resource, deleted
+                SELECT resource, fhir_version, deleted
                 FROM resources
                 WHERE tenant = $1 AND project = $2
                   AND resource_type = k.resource_type AND id = k.id
@@ -639,8 +630,9 @@ async fn history<'a, 'e, E>(
 where
     E: PgExecutor<'e>,
 {
-    let mut query_builder: QueryBuilder<sqlx::Postgres> =
-        QueryBuilder::new(r"SELECT resource, resource_type, request_method FROM resources WHERE ");
+    let mut query_builder: QueryBuilder<sqlx::Postgres> = QueryBuilder::new(
+        r"SELECT resource, fhir_version, resource_type, request_method FROM resources WHERE ",
+    );
 
     let mut clauses = query_builder.separated(" AND ");
     clauses

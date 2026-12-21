@@ -263,11 +263,13 @@ where
             .push_bind_unseparated(email_verified);
     }
 
-    update_clauses
-        .push(" tenant = ")
-        .push_bind_unseparated(tenant.as_ref());
+    // Its own value: the list is never empty, whatever the model leaves out.
+    update_clauses.push(" tenant = tenant");
 
-    query_builder.push(" WHERE id = ");
+    // A user is `(tenant, id)`; another tenant may hold the same id.
+    query_builder.push(" WHERE tenant = ");
+    query_builder.push_bind(tenant.as_ref());
+    query_builder.push(" AND id = ");
     query_builder.push_bind(model.id);
 
     query_builder.push(r" RETURNING id, tenant, provider_id, email, role, method, email_verified");

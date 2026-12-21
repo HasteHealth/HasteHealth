@@ -1,0 +1,47 @@
+{
+  "resourceType" : "Parameters",
+  "parameter" : [{
+    "fhir_comments" : "the same code, the same subtree, but descendent-of excludes the code named in the filter - this pair is the whole difference between the two operators",
+    "name" : "code",
+    "valueCode" : "_ActClassRecordOrganizer"
+  },
+  {
+    "name" : "display",
+    "valueString" : "record organizer"
+  },
+  {
+    "name" : "issues",
+    "resource" : {
+      "resourceType" : "OperationOutcome",
+      "issue" : [{
+        "extension" : [{
+          "$optional$" : "!tx.fhir.org",
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-message-id",
+          "valueString" : "None_of_the_provided_codes_are_in_the_value_set_one"
+        }],
+        "severity" : "error",
+        "code" : "code-invalid",
+        "details" : {
+          "coding" : [{
+            "system" : "http://hl7.org/fhir/tools/CodeSystem/tx-issue-type",
+            "code" : "not-in-vs"
+          }],
+          "text" : "$external:1:http://hl7.org/fhir/tests/CodeSystem/act-class#_ActClassRecordOrganizer|http://hl7.org/fhir/tests/ValueSet/act-class-descendent-of|0.1.0$"
+        },
+        "expression" : ["code"]
+      }]
+    }
+  },
+  {
+    "name" : "message",
+    "valueString" : "$external:1:http://hl7.org/fhir/tests/CodeSystem/act-class#_ActClassRecordOrganizer|http://hl7.org/fhir/tests/ValueSet/act-class-descendent-of|0.1.0$"
+  },
+  {
+    "name" : "result",
+    "valueBoolean" : false
+  },
+  {
+    "name" : "system",
+    "valueUri" : "http://hl7.org/fhir/tests/CodeSystem/act-class"
+  }]
+}

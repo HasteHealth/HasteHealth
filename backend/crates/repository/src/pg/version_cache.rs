@@ -1,6 +1,6 @@
 //! The cache of resource versions read by version id.
 
-use haste_fhir_model::r4::generated::resources::Resource;
+use haste_fhir_model::Resource;
 use haste_jwt::{ProjectId, TenantId, VersionId};
 use moka::future::Cache;
 use std::sync::Arc;
@@ -72,7 +72,7 @@ mod tests {
 
     fn patient(id: &str) -> Resource {
         let json = format!(r#"{{"resourceType":"Patient","id":"{id}"}}"#);
-        ResourceType::Patient.deserialize(json.as_bytes()).unwrap()
+        Resource::R4(ResourceType::Patient.deserialize(json.as_bytes()).unwrap())
     }
 
     async fn cached() -> (VersionCache, VersionId) {

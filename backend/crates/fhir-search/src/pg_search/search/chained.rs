@@ -5,7 +5,7 @@
 //! parameter's clause innermost:
 //!
 //! ```sql
-//! EXISTS (SELECT 1 FROM r4_resource_idx c0 JOIN r4_patient ct0 ON ...
+//! EXISTS (SELECT 1 FROM r4_resource_idx c0 [JOIN r4_patient_idx ct0 ON ...]
 //!         WHERE c0.tenant = sr.tenant AND c0.project = sr.project
 //!           AND c0.resource_type = 'Patient'
 //!           AND (rt."subject_id" = c0.resource_id AND rt."subject_type" = 'Patient')
@@ -33,14 +33,12 @@
 use std::{borrow::Cow, fmt::Write as _};
 
 use haste_fhir_client::url::Parameter;
-use haste_fhir_model::r4::generated::{
-    resources::{ResourceType, SearchParameter},
-    terminology::BoundCode,
-};
+use haste_fhir_model::views::SearchParameterView;
+use haste_fhir_model::{AnyResourceType, FHIRRelease};
 use haste_fhir_operation_error::OperationOutcomeError;
 
 use crate::{
-    SearchParameterResolve,
+    ResolvedParameter, SearchParameterResolve,
     pg_search::{keys, schema::resource_table_name},
     query::QueryBuildError,
 };
@@ -83,29 +81,24 @@ pub(super) async fn chained_clause<ParameterResolver: SearchParameterResolve>(
             .map(|link| (link.name.as_str(), link.modifier.as_deref())),
     );
 
-    let anchor_table = resource_table_name(&scope.registry.version);
+    // Every link and the final parameter are resolved before any SQL is
+    // written: whether a level joins its type table depends on what reads it.
+    let (resolved, parameter) = resolve_chain(scope, links, &last.name).await?;
+
+    let anchor_table = resource_table_name(scope.registry.release);
     let scope_key = keys::scope_key(scope.tenant.as_ref(), scope.project.as_ref());
 
     let mut sql = String::new();
     let mut params: Vec<SqlParam> = Vec::new();
     // The row holding the next reference: the searched row, then each level.
     let mut row = scope.root_row();
-    let mut resource_type = scope.resource_type.copied();
 
-    for (level, (name, modifier)) in links.enumerate() {
-        let reference = resolve_parameter(scope, resource_type.as_ref(), name).await?;
-        if reference.search_parameter.type_.as_str() != Some("reference") {
-            return Err(QueryBuildError::UnsupportedParameter(format!(
-                "'{name}' is not a reference, so it cannot be chained"
-            ))
-            .into());
-        }
-        let target_type = link_target_type(&reference.search_parameter, modifier)?;
+    for (level, (reference, target_type)) in resolved.iter().enumerate() {
         let target = target_type.as_ref();
         let alias = format!("c{level}");
 
         // The reference, read on the row holding it, names this level's row.
-        let reference_target = clause_target(scope, &row, &reference);
+        let reference_target = clause_target(scope, &row, reference);
         let (from, correlation_sql) = level_rows(
             &reference_target,
             &anchor_table,
@@ -114,11 +107,26 @@ pub(super) async fn chained_clause<ParameterResolver: SearchParameterResolve>(
             &mut params,
         )?;
 
-        // The type table holds the level's singular parameters.
+        // The type table holds the level's singular parameters. It is joined
+        // only when what is read on this level, the next link or the final
+        // parameter, is one of them: the join filters nothing (every resource
+        // of the type has a row there), and a parameter that repeats is in a
+        // shared table.
         let schema = scope.registry.schemas.get(target);
         let type_alias = format!("ct{level}");
+        let level_row = ClauseRow {
+            anchor: Cow::Owned(alias.clone()),
+            type_table: schema.map(|schema| (Cow::Owned(type_alias.clone()), schema)),
+        };
+        let read_here = resolved
+            .get(level + 1)
+            .map_or(&parameter, |(reference, _)| reference);
+        let reads_type_table = matches!(
+            clause_target(scope, &level_row, read_here),
+            ClauseTarget::DirectColumn { alias, .. } if alias == type_alias
+        );
         let type_join = match schema {
-            Some(schema) => {
+            Some(schema) if reads_type_table => {
                 params.push(SqlParam::Int64(scope_key));
                 format!(
                     " JOIN {table} {type_alias} ON {type_alias}.res_key = {alias}.res_key \
@@ -127,7 +135,7 @@ pub(super) async fn chained_clause<ParameterResolver: SearchParameterResolve>(
                     bind = params.len(),
                 )
             }
-            None => String::new(),
+            _ => String::new(),
         };
 
         // Tenant and project come from the searched row, so a chain cannot
@@ -141,17 +149,13 @@ pub(super) async fn chained_clause<ParameterResolver: SearchParameterResolve>(
              AND {correlation_sql} AND ("
         );
 
-        row = ClauseRow {
-            anchor: Cow::Owned(alias),
-            type_table: schema.map(|schema| (Cow::Owned(type_alias), schema)),
-        };
-        resource_type = Some(target_type);
+        row = level_row;
     }
 
     // The final parameter, searched on the innermost level's row.
-    let parameter = resolve_parameter(scope, resource_type.as_ref(), &last.name).await?;
     let target = clause_target(scope, &row, &parameter);
     let clause = parameter_to_sql_clause(
+        scope.release,
         &parameter,
         &target,
         &Parameter {
@@ -221,20 +225,42 @@ fn level_rows(
     })
 }
 
-/// The type a reference is followed into: its `:Type` modifier, or its only
-/// target. A modifier must be one of the declared targets, and a reference
-/// with several targets needs one.
+/// Each link's reference parameter with the type it is followed into, and
+/// the final parameter, searched on the last of those types.
+async fn resolve_chain<'a, ParameterResolver: SearchParameterResolve>(
+    scope: &SearchScope<'_, ParameterResolver>,
+    links: impl Iterator<Item = (&'a str, Option<&'a str>)>,
+    last: &str,
+) -> Result<(Vec<(ResolvedParameter, AnyResourceType)>, ResolvedParameter), OperationOutcomeError> {
+    let mut resolved = Vec::new();
+    let mut resource_type = scope.resource_type.copied();
+    for (name, modifier) in links {
+        let reference = resolve_parameter(scope, resource_type.as_ref(), name).await?;
+        if reference.search_parameter.type_.as_str() != Some("reference") {
+            return Err(QueryBuildError::UnsupportedParameter(format!(
+                "'{name}' is not a reference, so it cannot be chained"
+            ))
+            .into());
+        }
+        let target_type = link_target_type(scope.release, &reference.search_parameter, modifier)?;
+        resource_type = Some(target_type);
+        resolved.push((reference, target_type));
+    }
+    let parameter = resolve_parameter(scope, resource_type.as_ref(), last).await?;
+
+    Ok((resolved, parameter))
+}
+
+/// The type of `release` a reference is followed into: its `:Type` modifier,
+/// or its only target. A modifier must be one of the declared targets, and a
+/// reference with several targets needs one.
 fn link_target_type(
-    reference: &SearchParameter,
+    release: FHIRRelease,
+    reference: &SearchParameterView,
     modifier: Option<&str>,
-) -> Result<ResourceType, QueryBuildError> {
+) -> Result<AnyResourceType, QueryBuildError> {
     let code = reference.code.value.as_deref().unwrap_or_default();
-    let targets: Vec<&str> = reference
-        .target
-        .iter()
-        .flatten()
-        .filter_map(BoundCode::as_str)
-        .collect();
+    let targets = &reference.target;
 
     let target = match (modifier, targets.as_slice()) {
         (Some(modifier), _) if targets.is_empty() || targets.contains(&modifier) => modifier,
@@ -256,7 +282,7 @@ fn link_target_type(
         }
     };
 
-    ResourceType::try_from(target).map_err(|_| {
+    AnyResourceType::parse(release, target).map_err(|_| {
         QueryBuildError::InvalidParameterValue(format!("'{target}' is not a resource type"))
     })
 }

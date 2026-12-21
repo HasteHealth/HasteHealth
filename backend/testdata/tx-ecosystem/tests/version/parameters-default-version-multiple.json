@@ -1,0 +1,10 @@
+{
+  "resourceType" : "Parameters",
+  "parameter" : [{
+    "name" : "system-version",
+    "valueCanonical" : "http://hl7.org/fhir/test/CodeSystem/version|1.0.0"
+  },{
+    "name" : "system-version",
+    "valueCanonical" : "http://hl7.org/fhir/test/CodeSystem/version|1.2.0"
+  }]
+}

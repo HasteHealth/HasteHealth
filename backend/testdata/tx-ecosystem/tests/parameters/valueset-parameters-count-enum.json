@@ -1,0 +1,28 @@
+{
+  "resourceType" : "ValueSet",
+  "id" : "parameters-count-enum",
+  "url" : "http://hl7.org/fhir/test/ValueSet/parameters-count-enum",
+  "version" : "1.0.0",
+  "name" : "ParametersCountEnum",
+  "title" : "Listed codes: a, b (inactive), c (abstract), d (inactive and abstract), e",
+  "status" : "active",
+  "experimental" : false,
+  "date" : "2026-12-03",
+  "publisher" : "FHIR Project",
+  "compose" : {
+    "include" : [{
+      "system" : "http://hl7.org/fhir/test/CodeSystem/parameters-count",
+      "concept" : [{
+        "code" : "a"
+      },{
+        "code" : "b"
+      },{
+        "code" : "c"
+      },{
+        "code" : "d"
+      },{
+        "code" : "e"
+      }]
+    }]
+  }
+}

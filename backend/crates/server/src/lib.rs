@@ -2,16 +2,17 @@ pub(crate) const SERVER_VERSION: &str = env!("CARGO_PKG_VERSION");
 
 pub mod auth_n;
 pub mod config;
+mod definitions;
 pub mod document_storage;
 pub mod error;
 mod extract;
 pub mod fhir_client;
 mod fhir_http;
 pub mod jobs;
-pub mod load_artifacts;
 mod mcp;
 mod middleware;
 mod openapi;
+pub mod project_version;
 mod route_path;
 mod safe_fetch;
 pub mod server;

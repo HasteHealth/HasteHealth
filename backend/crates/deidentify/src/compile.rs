@@ -11,8 +11,9 @@ use crate::{
     schema::{Element, Schema, TypeKind, is_system_type},
     transform::{Assign, replacement},
 };
-use haste_fhir_model::r4::generated::{
-    resources::DeidentificationPolicy, terminology::Deidentificationpolicydefault as DefaultCode,
+use haste_fhir_model::{
+    FHIRRelease, shared::generated::resources::DeidentificationPolicy,
+    terminology::Deidentificationpolicydefault as DefaultCode,
 };
 use haste_reflect::MetaValue;
 use std::{
@@ -25,6 +26,13 @@ use std::{
 /// a path is as deep as the path, and the elements FHIR defines are far
 /// shallower.
 const MAX_PATH_ELEMENTS: usize = 32;
+
+/// How many nodes a policy compiles to. Without path rules it is one for each
+/// type and backbone element: 704 in R4, 875 in R5. A path rule adds one for
+/// each element it passes, and again for every set of other path rules that
+/// reach the element with it: paths through each other's types (extensions in
+/// extensions) multiply, which is what this bounds.
+const MAX_NODES: usize = 10_000;
 
 pub(crate) type NodeId = usize;
 pub(crate) type ActionId = usize;
@@ -204,7 +212,12 @@ struct Rules {
 
 /// Fits an action to the types its target can take: a replacement has to be
 /// of the one type it replaces, and a reduction has to apply to at least one.
-fn fit(action: Action, types: &[Arc<str>], at: &str) -> Result<Act, PolicyError> {
+fn fit(
+    release: FHIRRelease,
+    action: Action,
+    types: &[Arc<str>],
+    at: &str,
+) -> Result<Act, PolicyError> {
     Ok(match action {
         Action::Keep => Act::Keep,
         Action::Redact => Act::Redact,
@@ -216,7 +229,9 @@ fn fit(action: Action, types: &[Arc<str>], at: &str) -> Result<Act, PolicyError>
                     "substitute needs a target of one type: name the type of a choice element, as in valueString",
                 ));
             };
-            Act::Substitute(replacement(type_name, &value).map_err(|error| invalid(at, error))?)
+            Act::Substitute(
+                replacement(release, type_name, &value).map_err(|error| invalid(at, error))?,
+            )
         }
         Action::Generalize(generalize) => {
             if let Some(reduce) = generalize
@@ -271,7 +286,7 @@ fn rules(
                         "the url of an extension is what tells extensions apart and stays as it is: target the extension by its url",
                     ));
                 }
-                actions.push(fit(action, &resolved.types(), &at)?);
+                actions.push(fit(schema.release(), action, &resolved.types(), &at)?);
                 let root = rules.paths.entry(resolved.root.clone()).or_default();
                 resolved
                     .steps
@@ -290,11 +305,21 @@ fn rules(
                     return Err(invalid(&at, format!("unknown datatype '{kind}'")));
                 }
                 let kind = Arc::<str>::from(kind.as_str());
-                actions.push(fit(action, std::slice::from_ref(&kind), &at)?);
+                actions.push(fit(
+                    schema.release(),
+                    action,
+                    std::slice::from_ref(&kind),
+                    &at,
+                )?);
                 rules.types.insert(kind, id);
             }
             TargetKey::Extension(url) => {
-                actions.push(fit(action, &[Arc::from("Extension")], &at)?);
+                actions.push(fit(
+                    schema.release(),
+                    action,
+                    &[Arc::from("Extension")],
+                    &at,
+                )?);
                 rules.extensions.insert(url.clone(), id);
             }
         }
@@ -315,6 +340,13 @@ struct Builder<'a> {
     /// that hold themselves: under a rule as well, since the rules reaching
     /// into such a type repeat once the rule's path is used up.
     built: HashMap<(&'a str, Vec<*const PathRules>), NodeId>,
+    /// The nodes that have an id and no edges yet, with what [`node`](Self::node)
+    /// was given for them. A list, not recursion: paths through each other's
+    /// types nest nodes thousands deep.
+    pending: Vec<(NodeId, &'a str, Vec<&'a PathRules>)>,
+    /// The policy needs more than [`MAX_NODES`]: it is refused, and nothing
+    /// more is built.
+    exceeded: bool,
 }
 
 impl<'a> Builder<'a> {
@@ -332,8 +364,9 @@ impl<'a> Builder<'a> {
             .filter_map(move |name| rules.paths.get(name))
     }
 
-    /// Builds the node of `key` under the path rules that reach into it from
-    /// the elements above: `inherited`, most specific first.
+    /// The node of `key` under the path rules that reach into it from the
+    /// elements above: `inherited`, most specific first. A new one has no edges
+    /// until [`build`](Self::build) gives it them.
     fn node(&mut self, key: &'a str, inherited: &[&'a PathRules]) -> NodeId {
         let reached_by = inherited.iter().map(|rules| ptr::from_ref(*rules));
         let built = (key, reached_by.collect());
@@ -341,17 +374,31 @@ impl<'a> Builder<'a> {
             return *id;
         }
         let id = self.nodes.len();
+        if id == MAX_NODES {
+            self.exceeded = true;
+            return 0;
+        }
         self.nodes.push(Node::default());
         self.built.insert(built, id);
-        let reaching: Vec<&PathRules> = inherited.iter().copied().chain(self.rooted(key)).collect();
-        let schema = self.schema;
-        let edges = schema
-            .children(key)
-            .iter()
-            .map(|element| self.edge(key, element, &reaching))
-            .collect();
-        self.nodes[id].edges = edges;
+        self.pending.push((id, key, inherited.to_vec()));
         id
+    }
+
+    /// Gives every pending node its edges, and the nodes those lead to theirs.
+    fn build(&mut self) {
+        let schema = self.schema;
+        while let Some((id, key, inherited)) = self.pending.pop() {
+            if self.exceeded {
+                return;
+            }
+            let reaching: Vec<&PathRules> = inherited.into_iter().chain(self.rooted(key)).collect();
+            let edges = schema
+                .children(key)
+                .iter()
+                .map(|element| self.edge(key, element, &reaching))
+                .collect();
+            self.nodes[id].edges = edges;
+        }
     }
 
     fn edge(&mut self, key: &str, element: &'a Element, reaching: &[&'a PathRules]) -> Edge {
@@ -450,7 +497,8 @@ impl CompiledPolicy {
     /// A [`PolicyError`] naming the first rule that is wrong, and why: a
     /// target that names no element or datatype, a duplicate target, an action
     /// given a parameter that is missing, does not apply to it, or does not
-    /// fit the type of its target.
+    /// fit the type of its target. Or the rules together, when their paths
+    /// reach into more elements than a policy is compiled for.
     pub fn compile(schema: &Schema, policy: &DeidentificationPolicy) -> Result<Self, PolicyError> {
         let version = policy.version.value.as_deref().unwrap_or_default();
         if !policy::is_semver(version) {
@@ -475,6 +523,8 @@ impl CompiledPolicy {
             rules: &rules,
             nodes: Vec::new(),
             built: HashMap::new(),
+            pending: Vec::new(),
+            exceeded: false,
         };
         let roots = schema
             .resource_types()
@@ -492,6 +542,13 @@ impl CompiledPolicy {
                 kind: Kind::Node(builder.node("Extension", &[])),
             }),
         };
+        builder.build();
+        if builder.exceeded {
+            return Err(invalid(
+                "DeidentificationPolicy.rule",
+                "the path rules reach into too many elements: use fewer of them, or shorter paths",
+            ));
+        }
         let nodes = builder.nodes.into();
         Ok(Self {
             default,

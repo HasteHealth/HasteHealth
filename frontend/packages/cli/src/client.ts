@@ -1,5 +1,5 @@
 import httpClient from "@haste-health/client/http";
-import { R4, R4B } from "@haste-health/fhir-types/versions";
+import { R4, R5 } from "@haste-health/fhir-types/versions";
 
 import { Tenant, getCurrentTenant, loadConfig } from "./config.js";
 
@@ -52,8 +52,8 @@ export async function createClient(location: string) {
       switch (fhirversion) {
         case R4:
           return tenant.r4_url;
-        case R4B:
-          return tenant.r4b_url;
+        case R5:
+          return tenant.r5_url;
         default:
           throw new Error(`Unsupported FHIR version: ${fhirversion}`);
       }

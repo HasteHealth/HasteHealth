@@ -1,8 +1,8 @@
 use std::collections::{HashMap, HashSet};
 
-use haste_fhir_model::r4::generated::{
-    resources::{SearchParameter, StructureDefinition},
+use haste_fhir_model::{
     terminology::{IssueType, SearchParamType, StructureDefinitionKind},
+    views::{SearchParameterView, StructureDefinitionView},
 };
 use haste_fhir_operation_error::OperationOutcomeError;
 use serde::{Deserialize, Serialize};
@@ -301,18 +301,15 @@ fn delete_resource_operation(parameters: Vec<serde_json::Value>) -> OpenAPIOpera
 
 fn resource_search_parameters_schema(
     resource_name: &str,
-    search_parameters: &[SearchParameter],
+    search_parameters: &[&SearchParameterView],
 ) -> Vec<serde_json::Value> {
     search_parameters
         .iter()
         .filter(|sp| {
-            sp.base.iter().any(|b| {
-                let base = b.as_str();
-
-                base == Some(resource_name)
-                    || base == Some("Resource")
-                    || base == Some("DomainResource")
-            }) && sp.type_ != SearchParamType::composite()
+            sp.base
+                .iter()
+                .any(|base| [resource_name, "Resource", "DomainResource"].contains(base))
+                && sp.type_ != SearchParamType::composite()
         })
         .map(|sp| {
             let search_type = if sp.type_ == SearchParamType::number() {
@@ -348,10 +345,10 @@ fn resource_search_parameters_schema(
 /// * `server_root` - The root URL of the FHIR server.
 /// * `api_version` - The version of the API represented by the generated document.
 /// * `schema_base_url` - The base URL from which individual FHIR schemas are served
-///   (e.g. `/schemas/fhir`).
-/// * `sds` - All available [`StructureDefinition`]s, including resource and complex-type
+///   (e.g. `/schemas/fhir/r4`).
+/// * `sds` - All available `StructureDefinition`s, including resource and complex-type
 ///   definitions.
-/// * `search_parameters` - All available [`SearchParameter`]s used to generate resource
+/// * `search_parameters` - All available `SearchParameter`s used to generate resource
 ///   search operations.
 /// * `supported_resource_names` - The set of FHIR resource type names supported by the
 ///   server. Resource definitions not present in this set are excluded from the generated
@@ -360,7 +357,7 @@ fn resource_search_parameters_schema(
 /// # Errors
 ///
 /// Returns an [`OperationOutcomeError`] if a supported resource
-/// [`StructureDefinition`] does not contain a type name.
+/// `StructureDefinition` does not contain a type name.
 ///
 /// # Returns
 ///
@@ -370,8 +367,8 @@ pub fn open_api_schema_generator<S: std::hash::BuildHasher>(
     server_root: &str,
     api_version: &str,
     schema_base_url: &str,
-    sds: &[StructureDefinition],
-    search_parameters: &[SearchParameter],
+    sds: &[&dyn StructureDefinitionView],
+    search_parameters: &[&SearchParameterView],
     supported_resource_names: &HashSet<String, S>,
 ) -> Result<OpenAPI, OperationOutcomeError> {
     let mut openapi_schema = create_openapi_schema(server_root, api_version);
@@ -433,28 +430,26 @@ fn create_openapi_schema(server_root: &str, api_version: &str) -> OpenAPI {
 
 fn add_resource_schemas<S: std::hash::BuildHasher>(
     openapi_schema: &mut OpenAPI,
-    sds: &[StructureDefinition],
-    search_parameters: &[SearchParameter],
+    sds: &[&dyn StructureDefinitionView],
+    search_parameters: &[&SearchParameterView],
     supported_resource_names: &HashSet<String, S>,
     schema_base_url: &str,
 ) -> Result<(), OperationOutcomeError> {
     let resource_sds = sds
         .iter()
-        .filter(|sd| sd.kind == StructureDefinitionKind::resource())
+        .filter(|sd| *sd.kind() == StructureDefinitionKind::resource())
         .filter(|sd| {
-            sd.type_
-                .value
-                .as_ref()
+            sd.type_()
                 .is_some_and(|name| supported_resource_names.contains(name))
         });
 
     for sd in resource_sds {
-        let resource_name = sd.type_.value.as_ref().ok_or_else(|| {
+        let resource_name = sd.type_().ok_or_else(|| {
             OperationOutcomeError::error(
                 IssueType::structure(),
                 format!(
                     "StructureDefinition missing type for id {}",
-                    sd.id.as_ref().unwrap_or(&"unknown".to_string())
+                    sd.id().unwrap_or("unknown")
                 ),
             )
         })?;
@@ -473,7 +468,7 @@ fn add_resource_schemas<S: std::hash::BuildHasher>(
 fn add_resource_schema(
     openapi_schema: &mut OpenAPI,
     resource_name: &str,
-    search_parameters: &[SearchParameter],
+    search_parameters: &[&SearchParameterView],
     schema_base_url: &str,
 ) {
     // Use external $ref for the resource schema — individual schemas are served
@@ -518,7 +513,7 @@ fn add_resource_schema(
 
 fn add_complex_type_schemas(
     openapi_schema: &mut OpenAPI,
-    sds: &[StructureDefinition],
+    sds: &[&dyn StructureDefinitionView],
     schema_base_url: &str,
 ) {
     // Complex types (datatypes) get the same external-$ref treatment as
@@ -528,15 +523,14 @@ fn add_complex_type_schemas(
     // "Element" is matched by name too since it's FHIR's abstract base type
     // and isn't always loaded with `kind: complex-type`.
     for sd in sds.iter().filter(|sd| {
-        sd.kind == StructureDefinitionKind::complex_type()
-            || sd.name.value.as_deref() == Some("Element")
+        *sd.kind() == StructureDefinitionKind::complex_type() || sd.name() == Some("Element")
     }) {
-        let Some(type_name) = sd.type_.value.as_ref() else {
+        let Some(type_name) = sd.type_() else {
             continue;
         };
 
         openapi_schema.components.schemas.insert(
-            type_name.clone(),
+            type_name.to_string(),
             json!({
                 "$ref": format!("{}/{}", schema_base_url, type_name)
             }),
@@ -545,12 +539,12 @@ fn add_complex_type_schemas(
 }
 
 /// Returns the set of resource type names from the given
-/// [`StructureDefinition`]s.
+/// `StructureDefinition`s.
 /// Useful for getting the full unfiltered set when no `CapabilityStatement`
 /// filtering is desired.
-pub fn all_resource_names(sds: &[StructureDefinition]) -> HashSet<String> {
+pub fn all_resource_names(sds: &[&dyn StructureDefinitionView]) -> HashSet<String> {
     sds.iter()
-        .filter(|sd| sd.kind == StructureDefinitionKind::resource())
-        .filter_map(|sd| sd.type_.value.clone())
+        .filter(|sd| *sd.kind() == StructureDefinitionKind::resource())
+        .filter_map(|sd| sd.type_().map(ToString::to_string))
         .collect()
 }

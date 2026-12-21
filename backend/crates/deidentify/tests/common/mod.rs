@@ -4,17 +4,19 @@
 #![allow(dead_code, reason = "each test binary uses a part of this")]
 
 use chrono::NaiveDate;
-use haste_artifacts::ARTIFACT_RESOURCES;
 use haste_deidentify::{CompiledPolicy, PolicyError, Schema, Trace};
-use haste_fhir_model::r4::generated::resources::{DeidentificationPolicy, Resource};
+use haste_fhir_model::shared::generated::resources::DeidentificationPolicy;
+use haste_fhir_model::{FHIRRelease, Resource};
 use serde_json::Value;
 use std::sync::LazyLock;
 
 pub static SCHEMA: LazyLock<Schema> = LazyLock::new(|| {
-    Schema::new(ARTIFACT_RESOURCES.iter().filter_map(|r| match r {
-        Resource::StructureDefinition(definition) => Some(definition),
-        _ => None,
-    }))
+    Schema::new(
+        FHIRRelease::R4,
+        haste_artifacts::resources(FHIRRelease::R4)
+            .iter()
+            .filter_map(Resource::as_structure_definition),
+    )
 });
 
 pub const SYNTHEA: &str =
@@ -65,7 +67,7 @@ pub fn compile(default: &str, rules: &str) -> Result<CompiledPolicy, PolicyError
 }
 
 pub fn resource(json: &str) -> Resource {
-    serde_json::from_str(json).unwrap()
+    FHIRRelease::R4.parse_any_type(json.as_bytes()).unwrap()
 }
 
 pub fn json(resource: &Resource) -> Value {

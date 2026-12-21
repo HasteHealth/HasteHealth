@@ -1,0 +1,158 @@
+{
+  "resourceType" : "Parameters",
+  "parameter" : [{
+    "name" : "abstract",
+    "valueBoolean" : false
+  },
+  {
+    "$optional$" : true,
+    "name" : "code",
+    "valueCode" : "code2a"
+  },
+  {
+    "name" : "definition",
+    "valueString" : "My first second level code"
+  },
+  {
+    "$optional$" : true,
+    "name" : "designation",
+    "part" : [{
+      "name" : "language",
+      "valueCode" : "en"
+    },
+    {
+      "name" : "use",
+      "$optional$" : true,
+      "valueCoding" : {
+        "$optional-properties$" : ["display"],
+        "system" : "http://terminology.hl7.org/CodeSystem/hl7TermMaintInfra",
+        "code" : "preferredForLanguage",
+        "display" : "Preferred For Language"
+      }
+    },
+    {
+      "name" : "value",
+      "valueString" : "Display 2a"
+    }]
+  },
+  {
+    "name" : "designation",
+    "part" : [{
+      "name" : "language",
+      "valueCode" : "en"
+    },
+    {
+      "name" : "use",
+      "valueCoding" : {
+        "$optional-properties$" : ["display"],
+        "system" : "http://hl7.org/fhir/test/CodeSystem/designations",
+        "code" : "olde-english",
+        "display" : "olde-english"
+
+      }
+    },
+    {
+      "name" : "value",
+      "valueString" : "mine own first code yond's issue of the second code"
+    }]
+  },
+  {
+    "name" : "display",
+    "valueString" : "Display 2a"
+  },
+  {
+    "name" : "name",
+    "valueString" : "$choice:SimpleTestCodeSystem|Simple Test Code System$"
+  },
+  {
+    "name" : "property",
+    "part" : [{
+      "name" : "code",
+      "valueCode" : "child"
+    },
+    {
+
+      "$optional$" : true,
+      "name" : "description",
+      "valueString" : "Display 2aI"
+    },
+    {
+      "name" : "value",
+      "valueCode" : "code2aI"
+    }]
+  },
+  {
+    "name" : "property",
+    "part" : [{
+      "name" : "code",
+      "valueCode" : "child"
+    },
+    {
+      "$optional$" : true,
+      "name" : "description",
+      "valueString" : "Display 2aII"
+    },
+    {
+      "name" : "value",
+      "valueCode" : "code2aII"
+    }]
+  },
+  {
+    "name" : "property",
+    "part" : [{
+      "name" : "code",
+      "valueCode" : "inactive"
+    },
+    {
+      "name" : "value",
+      "valueBoolean" : false
+    }]
+  },
+  {
+    "name" : "property",
+    "part" : [{
+      "name" : "code",
+      "valueCode" : "notSelectable"
+    },
+    {
+      "name" : "value",
+      "valueBoolean" : false
+    }]
+  },
+  {
+    "name" : "property",
+    "part" : [{
+      "name" : "code",
+      "valueCode" : "parent"
+    },
+    {
+      "$optional$" : true,
+      "name" : "description",
+      "valueString" : "Display 2"
+    },
+    {
+      "name" : "value",
+      "valueCode" : "code2"
+    }]
+  },
+  {
+    "name" : "property",
+    "part" : [{
+      "name" : "code",
+      "valueCode" : "prop"
+    },
+    {
+      "name" : "value",
+      "valueCode" : "new"
+    }]
+  },
+  {
+    "$optional$" : true,
+    "name" : "system",
+    "valueUri" : "http://hl7.org/fhir/test/CodeSystem/simple"
+  },
+  {
+    "name" : "version",
+    "valueString" : "0.1.0"
+  }]
+}

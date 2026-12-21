@@ -8,8 +8,9 @@ use deno_core::serde_json::json;
 use deno_core::{error::AnyError, serde_json};
 use haste_fhir_client::FHIRClient;
 use haste_fhir_client::request::InvocationRequest;
-use haste_fhir_model::r4::generated::resources::{OperationDefinition, Parameters};
-use haste_fhir_model::r4::generated::terminology::{IssueType, OperationParameterUse};
+use haste_fhir_model::terminology::OperationParameterUse;
+use haste_fhir_model::{FHIRRelease, terminology::IssueType};
+use haste_fhir_model::{Json, Parameters, views::OperationDefinitionView};
 use haste_fhir_operation_error::OperationOutcomeError;
 use std::cell::Cell;
 use std::collections::VecDeque;
@@ -120,6 +121,7 @@ impl DenoPool {
     >(
         &self,
         ctx: CTX,
+        release: FHIRRelease,
         client: Arc<Client>,
         media_type: PluginCodeType,
         code: impl Into<String>,
@@ -138,6 +140,7 @@ impl DenoPool {
                     let output = run_code(
                         deno_runtime,
                         ctx,
+                        release,
                         client,
                         media_type,
                         &code,
@@ -189,7 +192,7 @@ fn get_parameters(input: &InvocationRequest) -> &Parameters {
 
 fn request_to_json(input: &InvocationRequest) -> Result<serde_json::Value, OperationOutcomeError> {
     let parameter_json: serde_json::Value =
-        serde_json::to_value(get_parameters(input)).map_err(|_| {
+        get_parameters(input).to_json_value().map_err(|_| {
             OperationOutcomeError::error(
                 IssueType::invalid(),
                 "Failed to convert operation input parameters to JSON value".to_string(),
@@ -220,8 +223,9 @@ impl OperationExecutor for DenoPool {
     >(
         &self,
         context: CTX,
+        release: FHIRRelease,
         client: Arc<Client>,
-        operation: &OperationDefinition,
+        operation: &dyn OperationDefinitionView,
         input: &InvocationRequest,
     ) -> Result<Parameters, OperationOutcomeError> {
         // Custom code that invokes a custom operation asks for a second worker
@@ -238,7 +242,7 @@ impl OperationExecutor for DenoPool {
 
         validate_parameters(
             get_parameters(input),
-            operation.parameter.as_deref().unwrap_or_default(),
+            &operation.parameters(),
             &OperationParameterUse::in_(),
         )?;
 
@@ -273,6 +277,7 @@ impl OperationExecutor for DenoPool {
         let output = self
             .execute(
                 context,
+                release,
                 client,
                 media_type,
                 code.to_string(),
@@ -292,16 +297,18 @@ impl OperationExecutor for DenoPool {
                 )
             })?;
 
-        let output = serde_json::from_value::<Parameters>(output).map_err(|error| {
-            OperationOutcomeError::error(
-                IssueType::invalid(),
-                format!("Operation custom code returned invalid Parameters payload: {error}"),
-            )
-        })?;
+        let output = release
+            .parse_value_as::<Parameters>(output)
+            .map_err(|error| {
+                OperationOutcomeError::error(
+                    IssueType::invalid(),
+                    format!("Operation custom code returned invalid Parameters payload: {error}"),
+                )
+            })?;
 
         validate_parameters(
             &output,
-            operation.parameter.as_deref().unwrap_or_default(),
+            &operation.parameters(),
             &OperationParameterUse::out(),
         )?;
 
@@ -398,7 +405,8 @@ mod tests {
     use crate::CUSTOM_CODE_TYPE_EXTENSION_URL;
     use crate::providers::deno_embedded::tests::{MockClient, TestCtx};
     use haste_fhir_client::request::{FHIRInvokeSystemRequest, Operation};
-    use haste_fhir_model::r4::generated::types::{Extension, ExtensionValueTypeChoice, FHIRString};
+    use haste_fhir_model::r4::generated::resources::OperationDefinition;
+    use haste_fhir_model::types::{Extension, ExtensionValueTypeChoice, FHIRString};
 
     /// Runs several jobs back-to-back on a single-worker pool -- forcing
     /// every job after the first to consume a runtime the *previous* job's
@@ -413,6 +421,7 @@ mod tests {
             let result = pool
                 .execute(
                     TestCtx,
+                    FHIRRelease::R4,
                     Arc::new(MockClient),
                     PluginCodeType::JavaScript,
                     format!("export default async function () {{ return {{ n: {i} }}; }}"),
@@ -492,7 +501,13 @@ mod tests {
                 // worker there is.
                 let answered = runtime.block_on(tokio::time::timeout(
                     std::time::Duration::from_secs(3),
-                    nested.execute_operation(TestCtx, Arc::new(MockClient), &operation, &request),
+                    nested.execute_operation(
+                        TestCtx,
+                        FHIRRelease::R4,
+                        Arc::new(MockClient),
+                        &operation,
+                        &request,
+                    ),
                 ));
                 drop(nested);
                 let _ = done_tx.send(answered.map(|result| result.is_err()));
@@ -522,7 +537,13 @@ mod tests {
         });
 
         let result = pool
-            .execute_operation(TestCtx, Arc::new(MockClient), &operation, &request)
+            .execute_operation(
+                TestCtx,
+                FHIRRelease::R4,
+                Arc::new(MockClient),
+                &operation,
+                &request,
+            )
             .await;
 
         assert!(

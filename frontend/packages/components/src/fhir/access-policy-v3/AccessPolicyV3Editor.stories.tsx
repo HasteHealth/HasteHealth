@@ -5,6 +5,7 @@ import type {
   AccessPolicyV3,
   OperationOutcome,
 } from "@haste-health/fhir-types/r4/types";
+import { R4 } from "@haste-health/fhir-types/versions";
 
 import {
   AccessPolicyV3Editor,
@@ -74,6 +75,7 @@ function Harness(props: Readonly<Partial<AccessPolicyV3EditorProps>>) {
     <div className="flex h-[48rem] w-[76rem] flex-col overflow-auto p-4">
       <AccessPolicyV3Editor
         {...props}
+        fhirVersion={props.fhirVersion ?? R4}
         policy={policy}
         onChange={setPolicy}
         checks={checks}

@@ -1,12 +1,13 @@
 use crate::{
     admin::{ProjectModelAdmin, TenantModelAdmin},
+    code_redemption::CodeRedemptionProvider,
     pg::{PGConnection, StoreError},
     types::authorization_code::{
         AuthorizationCode, AuthorizationCodeSearchClaims, CodeErrors, CreateAuthorizationCode,
     },
     utilities::generate_id,
 };
-use haste_fhir_model::r4::generated::terminology::IssueType;
+use haste_fhir_model::terminology::IssueType;
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_jwt::{ProjectId, TenantId};
 use sqlx::{PgExecutor, QueryBuilder};
@@ -118,12 +119,14 @@ where
     Ok(authorization_code)
 }
 
+/// Deletes `code` in one statement and says whether this call removed a row:
+/// of the calls that race for a code, one does.
 async fn delete_code<'a, 'e, E>(
     executor: E,
     tenant: &'a TenantId,
     project: Option<&'a ProjectId>,
     code: &'a str,
-) -> Result<(), OperationOutcomeError>
+) -> Result<bool, OperationOutcomeError>
 where
     E: PgExecutor<'e>,
 {
@@ -145,12 +148,12 @@ where
 
     let query = query_builder.build();
 
-    query
+    let deleted = query
         .execute(executor)
         .await
         .map_err(StoreError::SQLXError)?;
 
-    Ok(())
+    Ok(deleted.rows_affected() > 0)
 }
 
 async fn search_codes<'a, 'e, E>(
@@ -286,6 +289,7 @@ impl<Key: AsRef<str> + Send + Sync>
                 delete_code(&mut **tx, tenant, None, code.as_ref()).await
             }
         }
+        .map(|_deleted| ())
     }
 
     async fn search(
@@ -373,6 +377,7 @@ impl<Key: AsRef<str> + Send + Sync>
                 delete_code(&mut **tx, tenant, Some(project), code.as_ref()).await
             }
         }
+        .map(|_deleted| ())
     }
 
     async fn search(
@@ -386,6 +391,23 @@ impl<Key: AsRef<str> + Send + Sync>
             PGConnection::Transaction(tx, _, _) => {
                 let mut tx = tx.lock().await;
                 search_codes(&mut **tx, tenant, Some(project), clauses).await
+            }
+        }
+    }
+}
+
+impl CodeRedemptionProvider for PGConnection {
+    async fn redeem_code(
+        &self,
+        tenant: &TenantId,
+        project: &ProjectId,
+        code: &str,
+    ) -> Result<bool, OperationOutcomeError> {
+        match &self {
+            PGConnection::Pool(pool, _) => delete_code(pool, tenant, Some(project), code).await,
+            PGConnection::Transaction(tx, _, _) => {
+                let mut tx = tx.lock().await;
+                delete_code(&mut **tx, tenant, Some(project), code).await
             }
         }
     }

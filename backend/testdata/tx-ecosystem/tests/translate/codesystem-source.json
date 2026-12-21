@@ -1,0 +1,50 @@
+{
+  "resourceType" : "CodeSystem",
+  "language" : "en",
+  "id" : "source",
+  "url" : "http://hl7.org/fhir/test/CodeSystem/source",
+  "version" : "0.1.0",
+  "name" : "SourceCodeSystem",
+  "title" : "Source Code System",
+  "status" : "active",
+  "experimental" : false,
+  "date" : "2023-04-01",
+  "publisher" : "FHIR Project",
+  "caseSensitive" : true,
+  "content" : "complete",
+  "concept" : [{
+    "code" : "code-1",
+    "display" : "Display 1",
+    "definition" : "My first code"
+  },
+  {
+    "code" : "code-2",
+    "display" : "Display 2",
+    "definition" : "My second code",
+    "concept" : [{
+      "code" : "code-2b",
+      "display" : "Display 2b",
+      "definition" : "My first code"
+    }]
+  },
+  {
+    "code" : "code-3",
+    "display" : "Display 3",
+    "definition" : "My third code"
+  },
+  {
+    "code" : "code-4",
+    "display" : "Display 4",
+    "definition" : "My fourth code"
+  },
+  {
+    "code" : "code-5",
+    "display" : "Display 5",
+    "definition" : "My fifth code"
+  },
+  {
+    "code" : "code-6",
+    "display" : "Display 6",
+    "definition" : "My sixth code"
+  }]
+}

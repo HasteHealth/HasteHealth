@@ -1,0 +1,64 @@
+{
+  "resourceType" : "Parameters",
+  "parameter" : [{
+      "name" : "code",
+      "valueCode" : "code1"
+    },
+    {
+      "name" : "display",
+      "valueString" : "Display 1"
+    },
+    {
+      "name" : "issues",
+      "resource" : {
+        "resourceType" : "OperationOutcome",
+        "issue" : [{
+            "$optional-properties$" : ["extension"],
+            "extension" : [{
+                "$optional$" : "!tx.fhir.org",
+                "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-message-id",
+                "valueString" : "MSG_DEPRECATED"
+              }],
+            "severity" : "information",
+            "code" : "business-rule",
+            "details" : {
+              "coding" : [{
+                  "system" : "http://hl7.org/fhir/tools/CodeSystem/tx-issue-type",
+                  "code" : "status-check"
+                }],
+              "text" : "$external:1:http://hl7.org/fhir/test/CodeSystem/deprecated|0.1.0$"
+            }
+          },
+          {
+            "$optional-properties$" : ["extension"],
+            "extension" : [{
+                "$optional$" : "!tx.fhir.org",
+                "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-message-id",
+                "valueString" : "MSG_WITHDRAWN"
+              }],
+            "severity" : "information",
+            "code" : "business-rule",
+            "details" : {
+              "coding" : [{
+                  "system" : "http://hl7.org/fhir/tools/CodeSystem/tx-issue-type",
+                  "code" : "status-check"
+                }],
+              "text" : "$external:2:http://hl7.org/fhir/test/ValueSet/withdrawn|5.0.0$"
+            }
+          }]
+      }
+    },
+    {
+      "name" : "result",
+      "valueBoolean" : true
+    },
+    {
+      "name" : "system",
+      "valueUri" : "http://hl7.org/fhir/test/CodeSystem/deprecated"
+    },
+    {
+      "name" : "version",
+      "valueString" : "0.1.0",
+      "$optional$" : "warning:version"
+    }]
+}

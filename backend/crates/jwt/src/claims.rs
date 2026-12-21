@@ -2,7 +2,8 @@ use crate::{
     AuthorId, AuthorKind, ProjectId, SupportedFHIRVersions, TenantId, UserRole, scopes::Scopes,
 };
 use derivative::Derivative;
-use haste_fhir_model::r4::generated::{terminology::IssueType, types::FHIRUrl};
+use haste_fhir_model::terminology::IssueType;
+use haste_fhir_model::types::FHIRUrl;
 use haste_fhir_operation_error::OperationOutcomeError;
 use serde::{Deserialize, Serialize};
 

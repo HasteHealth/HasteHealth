@@ -1,0 +1,15 @@
+{
+  "resourceType" : "Parameters",
+  "parameter" : [{
+    "name" : "system",
+    "valueUri" : "http://hl7.org/fhir/test/CodeSystem/case-insensitive-hierarchy"
+  },
+  {
+    "name" : "codeA",
+    "valueCode" : "alpha"
+  },
+  {
+    "name" : "codeB",
+    "valueCode" : "Beta"
+  }]
+}

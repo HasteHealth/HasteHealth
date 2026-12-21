@@ -12,17 +12,85 @@ export const SITE = path.resolve(
 );
 export const REPO = path.resolve(SITE, "../../..");
 export const BACKEND = path.join(REPO, "backend");
-export const ARTIFACTS = path.join(REPO, "artifacts/r4");
+// Haste Health's own definitions, which belong to no FHIR release.
+export const HASTE_ARTIFACTS = path.join(REPO, "artifacts/haste");
 
 export const site = (...parts) => path.join(SITE, ...parts);
 
 /** A path as printed in summaries: relative to the website package. */
 export const relative = (file) => path.relative(SITE, file) || ".";
 
-// Outputs one step writes and a later one reads.
-export const SUPPORT = site("static/test-reports/support.json");
-export const METADATA = site("static/fhir/R4/metadata.json");
-export const OPERATION_DEFINITIONS = site("static/fhir/R4/OperationDefinition");
+/**
+ * The FHIR releases the site documents, and where each one's inputs and
+ * outputs are. R4 was the only release once, and its pages and files are
+ * linked from outside the site, so its URLs carry no release: `urls` is what
+ * the site serves, whatever directory the page is written to.
+ */
+export const RELEASES = [
+  release("r4", {
+    fhirVersion: "4.0",
+    testscripts: "testscripts/core/base",
+    support: "static/test-reports/support.json",
+    urls: {
+      reference: "/docs/reference/fhir",
+      coverage: "/docs/reference/conformance/test-coverage",
+    },
+    // The options and default TestReport bundles test-support had before R5.
+    option: (name) => name,
+    report: (backend) => `${backend}.json`,
+  }),
+  release("r5", {
+    fhirVersion: "5.0",
+    testscripts: "testscripts/core/r5",
+    support: "static/test-reports/support-r5.json",
+    urls: {
+      reference: "/docs/reference/fhir/r5",
+      coverage: "/docs/reference/conformance/test-coverage-r5",
+    },
+  }),
+];
+
+function release(id, { testscripts, support, report, ...rest }) {
+  const name = id.toUpperCase();
+  const raw = site("static/fhir", name);
+  return {
+    id,
+    /** As HL7 writes it: R4, R5. */
+    name,
+    /** The release's page of the specification, https://hl7.org/fhir/R5/. */
+    hl7: `https://hl7.org/fhir/${name}/`,
+    artifacts: path.join(REPO, "artifacts", id),
+    /** One TestScript per resource type, and known-failures/ beside them. */
+    testscripts: path.join(BACKEND, testscripts),
+    /** The conformance report: written by test-support, read by the steps after it. */
+    support: site(support),
+    /** Where a backend's TestReport bundle is when no option says. */
+    report: (backend) =>
+      path.join(BACKEND, "testreports", (report ?? ((b) => `${id}-${b}.json`))(backend)),
+    /** A step option of this release: `--r5-postgres`. */
+    option: (option) => `${id}-${option}`,
+    // The server snapshot and the raw StructureDefinitions, served as they are.
+    raw,
+    rawUrl: `/fhir/${name}`,
+    metadata: path.join(raw, "metadata.json"),
+    operationDefinitions: path.join(raw, "OperationDefinition"),
+    docs: site("docs/reference/fhir", id),
+    data: site("src/fhir-model", id),
+    ...rest,
+  };
+}
+
+/** The release named `id`, or an error that lists the ones there are. */
+export function releaseOf(id) {
+  const found = RELEASES.find((candidate) => candidate.id === id);
+  if (!found) {
+    throw new Error(
+      `Unknown FHIR release ${id}. Releases: ${RELEASES.map((r) => r.id).join(", ")}.`,
+    );
+  }
+  return found;
+}
+
 export const MCP_TOOLS = site("static/mcp/tools.json");
 
 export function readJson(file) {

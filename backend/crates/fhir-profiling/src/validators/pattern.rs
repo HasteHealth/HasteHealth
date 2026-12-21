@@ -16,7 +16,7 @@ pub fn validate_pattern(
     if pattern_fields.is_empty() {
         utilities::check_bare_primitive_pattern(value, pattern)
     } else {
-        for key in &pattern_fields {
+        for key in pattern_fields {
             if let Some(pattern_value) = pattern.get_field(key) {
                 let Some(data_value) = value.get_field(key) else {
                     return Ok(false);
@@ -45,7 +45,7 @@ pub fn validate_pattern(
 
 #[cfg(test)]
 mod tests {
-    use haste_fhir_model::r4::generated::types::{Address, FHIRString};
+    use haste_fhir_model::types::{Address, FHIRString};
 
     use super::*;
 
@@ -62,7 +62,7 @@ mod tests {
 
     #[test]
     fn test_complex_pattern() {
-        use haste_fhir_model::r4::generated::types::CodeableConcept;
+        use haste_fhir_model::types::CodeableConcept;
 
         let pattern = CodeableConcept {
             coding: None,
@@ -100,7 +100,7 @@ mod tests {
     /// matched on it like on any other element.
     #[test]
     fn test_pattern_on_an_element_rust_names_otherwise() {
-        use haste_fhir_model::r4::generated::types::{FHIRUri, Reference};
+        use haste_fhir_model::types::{FHIRUri, Reference};
 
         let reference = |type_: Option<&str>| Reference {
             type_: type_.map(|type_| {
