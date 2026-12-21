@@ -21,7 +21,9 @@
 //! The search index finds a principal's assignments, so a new assignment applies
 //! once it is indexed. The rest is read from the repository, which the index can
 //! lag: an assignment deleted or moved to another principal stops applying, and
-//! an edited policy applies, without waiting for the index. The server reads
+//! an edited policy applies, without waiting for the index. The principal is read
+//! there too: once its membership or client application is deleted it has no
+//! policies, whatever assignments still name it. The server reads
 //! through its connection pool and never a transaction's, so nothing a
 //! transaction rolls back is kept.
 //!
@@ -413,7 +415,8 @@ fn principal(claims: &UserTokenClaims) -> Option<String> {
 }
 
 /// The policies `principal`'s assignments name, and the practitioner its
-/// membership links, as they are stored now.
+/// membership links, as they are stored now. None for a principal that is not
+/// stored.
 async fn principal_facts<Source: PolicySource>(
     source: &Source,
     tenant: &TenantId,
@@ -426,6 +429,17 @@ async fn principal_facts<Source: PolicySource>(
         project: project.clone(),
         resource_type,
         id: id.to_string(),
+    };
+
+    // The principal is looked for as the resource type its reference names,
+    // so a kind of principal added later is read as itself. A reference that
+    // names no resource type has nothing stored, and so no policy.
+    let (kind, principal_id) = principal.split_once('/').unwrap_or_default();
+    let Ok(principal_type) = AnyResourceType::parse(fhir_version.release(), kind) else {
+        return Ok(PrincipalFacts {
+            policies: Box::default(),
+            practitioner: None,
+        });
     };
 
     let mut assignments = Vec::new();
@@ -446,27 +460,19 @@ async fn principal_facts<Source: PolicySource>(
     }
 
     // The index can lag behind writes, so the stored assignment decides
-    // whether it still links the principal, and to which policy. A member's
-    // membership is read with them, for the practitioner it links.
+    // whether it still links the principal, and to which policy. The principal
+    // is read with them: a membership for the practitioner it links, and any
+    // kind because one that is no longer stored holds no policy.
     let mut keys = assignments;
-    keys.extend(
-        principal
-            .strip_prefix("Membership/")
-            .map(|id| (AnyResourceType::Membership, ResourceId::new(id.to_string()))),
-    );
-    let stored = if keys.is_empty() {
-        Vec::new()
-    } else {
-        source.read_current(tenant, project, &keys).await?
-    };
+    keys.push((principal_type, ResourceId::new(principal_id.to_string())));
+    let mut principal_exists = false;
     let mut practitioner = None;
-    for resource in stored {
-        let (link, access_policy, policy_type) = if let Some(membership) =
-            resource.as_version_agnostic::<Membership>()
-        {
-            practitioner = membership
-                .link
-                .as_deref()
+    for resource in source.read_current(tenant, project, &keys).await? {
+        let (link, access_policy, policy_type) = if resource.resource_type() == principal_type {
+            principal_exists = true;
+            practitioner = resource
+                .as_version_agnostic::<Membership>()
+                .and_then(|membership| membership.link.as_deref())
                 .and_then(reference)
                 .filter(|link| link.starts_with("Practitioner/"))
                 .map(ToString::to_string);
@@ -499,6 +505,10 @@ async fn principal_facts<Source: PolicySource>(
         }
     }
 
+    // Deleted since its token was issued: what still names it applies to no one.
+    if !principal_exists {
+        policies.clear();
+    }
     let mut seen = HashSet::new();
     policies.retain(|key| seen.insert(key.clone()));
 
@@ -570,9 +580,10 @@ mod tests {
     use super::*;
     use haste_fhir_model::r4::generated::resources as r4;
     use haste_fhir_model::{
-        r4::generated::resources::CareTeam,
+        r4::generated::resources::{CareTeam, OperationDefinition},
         shared::generated::resources::{
-            AccessPolicyV2, AccessPolicyV2Assignment, AccessPolicyV3Assignment, Membership,
+            AccessPolicyV2, AccessPolicyV2Assignment, AccessPolicyV3Assignment, ClientApplication,
+            Membership,
         },
         terminology::{AccessPolicyv2Engine, IssueType},
         types::{FHIRId, FHIRString},
@@ -765,9 +776,16 @@ mod tests {
         claims(Some("alice"), AuthorKind::Membership, "alice-user")
     }
 
+    /// Alice's membership, and nothing assigned to it.
+    fn with_alice() -> FakeSource {
+        let source = FakeSource::default();
+        source.store(membership("alice", None));
+        source
+    }
+
     /// Alice is assigned `AccessPolicyV3/p` (version `1`).
     fn assigned_to_alice() -> FakeSource {
-        let source = FakeSource::default();
+        let source = with_alice();
         source.index(ALICE, AnyResourceType::AccessPolicyV3Assignment, "a");
         source.store(v3_assignment("a", "p", ALICE));
         source.store(v3_policy("p", "1"));
@@ -805,7 +823,7 @@ mod tests {
 
     #[tokio::test]
     async fn resolves_v2_v3_and_deprecated_target_link_policies() {
-        let source = FakeSource::default();
+        let source = with_alice();
         source.index(ALICE, AnyResourceType::AccessPolicyV2Assignment, "a2");
         source.index(ALICE, AnyResourceType::AccessPolicyV3Assignment, "a3");
         source.index(ALICE, AnyResourceType::AccessPolicyV2, "legacy");
@@ -838,7 +856,7 @@ mod tests {
     /// One the V2 engine refused to evaluate, or that breaks a limit of V3.
     #[tokio::test]
     async fn a_v2_policy_that_does_not_load_grants_nothing_and_is_kept_as_such() {
-        let source = FakeSource::default();
+        let source = with_alice();
         source.index(ALICE, AnyResourceType::AccessPolicyV2Assignment, "a2");
         source.store(v2_assignment("a2", "p2", ALICE));
         source.store(Resource::R4(r4::Resource::AccessPolicyV2(AccessPolicyV2 {
@@ -937,6 +955,7 @@ mod tests {
             "b",
         );
         source.store(v3_assignment("b", "p", "Membership/bob"));
+        source.store(membership("bob", None));
         let cache = PolicyCache::with_source(source, LIFETIME);
         let bob = claims(Some("bob"), AuthorKind::Membership, "bob-user");
 
@@ -1055,8 +1074,100 @@ mod tests {
         let agent = claims(None, AuthorKind::ClientApplication, "agent");
 
         assert_eq!(practitioner_of(&cache, &agent).await, None);
-        // Nothing indexed for it, so nothing to read.
-        assert_eq!(cache.source.reads(), 0);
+        // Nothing indexed for it: only the client itself is looked for.
+        assert_eq!(cache.source.reads(), 1);
+    }
+
+    fn client_application(id: &str) -> Resource {
+        Resource::R4(r4::Resource::ClientApplication(ClientApplication {
+            id: Some(id.to_string()),
+            meta: Some(Box::new(meta("1"))),
+            ..Default::default()
+        }))
+    }
+
+    /// The assignment and the policy outlive the principal they name.
+    #[tokio::test]
+    async fn a_deleted_membership_has_no_policies() {
+        let source = assigned_to_alice();
+        source.index(ALICE, AnyResourceType::AccessPolicyV2, "legacy");
+        source.store(v2_policy("legacy", "7"));
+        let cache = PolicyCache::with_source(source, Duration::ZERO);
+        assert_eq!(resolve(&cache, &alice()).await, ["1", "7"]);
+
+        cache.source.delete(AnyResourceType::Membership, "alice");
+
+        assert!(resolve(&cache, &alice()).await.is_empty());
+        assert_eq!(practitioner_of(&cache, &alice()).await, None);
+    }
+
+    #[tokio::test]
+    async fn a_deleted_client_application_has_no_policies() {
+        const AGENT: &str = "ClientApplication/agent";
+        let source = FakeSource::default();
+        source.index(AGENT, AnyResourceType::AccessPolicyV3Assignment, "a");
+        source.store(v3_assignment("a", "p", AGENT));
+        source.store(v3_policy("p", "1"));
+        source.store(client_application("agent"));
+        let cache = PolicyCache::with_source(source, Duration::ZERO);
+        let agent = claims(None, AuthorKind::ClientApplication, "agent");
+        assert_eq!(resolve(&cache, &agent).await, ["1"]);
+
+        cache
+            .source
+            .delete(AnyResourceType::ClientApplication, "agent");
+
+        assert!(resolve(&cache, &agent).await.is_empty());
+    }
+
+    /// The ids of the policies `principal` holds, read without the cache.
+    async fn policy_ids_of(source: &FakeSource, principal: &str) -> Vec<String> {
+        principal_facts(
+            source,
+            &tenant(),
+            &project("project"),
+            &SupportedFHIRVersions::R4,
+            principal,
+        )
+        .await
+        .unwrap()
+        .policies
+        .iter()
+        .map(|policy| policy.id.clone())
+        .collect()
+    }
+
+    /// No kind of principal is assumed: a client application of the same id
+    /// does not stand in for it.
+    #[tokio::test]
+    async fn a_principal_is_looked_for_as_the_type_its_reference_names() {
+        const OPERATION: &str = "OperationDefinition/op";
+        let source = FakeSource::default();
+        source.index(OPERATION, AnyResourceType::AccessPolicyV3Assignment, "a");
+        source.store(v3_assignment("a", "p", OPERATION));
+        source.store(client_application("op"));
+        assert!(policy_ids_of(&source, OPERATION).await.is_empty());
+
+        source.store(Resource::R4(r4::Resource::OperationDefinition(
+            OperationDefinition {
+                id: Some("op".to_string()),
+                meta: Some(Box::new(meta("1"))),
+                ..Default::default()
+            },
+        )));
+
+        assert_eq!(policy_ids_of(&source, OPERATION).await, ["p"]);
+    }
+
+    #[tokio::test]
+    async fn a_principal_that_names_no_resource_type_has_no_policies() {
+        const UNKNOWN: &str = "Nothing/x";
+        let source = FakeSource::default();
+        source.index(UNKNOWN, AnyResourceType::AccessPolicyV3Assignment, "a");
+        source.store(v3_assignment("a", "p", UNKNOWN));
+
+        assert!(policy_ids_of(&source, UNKNOWN).await.is_empty());
+        assert_eq!(source.reads(), 0);
     }
 
     fn care_teams_of(practitioner: &str) -> AttributeQuery {
@@ -1238,7 +1349,7 @@ mod tests {
     #[tokio::test]
     #[ignore = "a measurement, not a check"]
     async fn kept_resolution_cost() {
-        let source = FakeSource::default();
+        let source = with_alice();
         for n in 0..5 {
             let (assignment, policy) = (format!("a{n}"), format!("p{n}"));
             source.index(

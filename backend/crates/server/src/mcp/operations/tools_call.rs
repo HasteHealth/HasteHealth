@@ -14,10 +14,9 @@ use crate::{
 };
 use haste_fhir_client::{FHIRClient, url::ParsedParameters};
 use haste_fhir_model::Bundle;
-use haste_fhir_model::{AnyResourceType, FHIRRelease, Resource, terminology::IssueType};
+use haste_fhir_model::{AnyResourceType, FHIRRelease, Json, Resource, terminology::IssueType};
 use haste_fhir_operation_error::{OperationOutcomeError, Outcome};
 use json_patch::Patch;
-use serde::de::DeserializeSeed;
 use std::{collections::HashMap, sync::Arc};
 
 /// A search parameter value as a model sends it: one value, or several that
@@ -322,8 +321,8 @@ fn parse_arguments<T: serde::de::DeserializeOwned>(
     })
 }
 
-/// A deserialization error with the path of the element it happened at, so
-/// "invalid FHIR date" says which date (`birthDate`, `name[0].period.start`).
+/// A deserialization error of a tool's arguments, with the path of the
+/// argument it happened at.
 fn describe_json_error(error: serde_path_to_error::Error<serde_json::Error>) -> String {
     let path = error.path().to_string();
     let inner = error.into_inner();
@@ -350,23 +349,23 @@ fn success_result(value: &serde_json::Value) -> Result<CallToolResult, CallError
 
 /// Helper: serialize a Resource to JSON value.
 fn resource_to_json(resource: &Resource) -> Result<serde_json::Value, CallError> {
-    serde_json::to_value(resource).map_err(|e| CallError::Fhir(ServerError::Serialize(e).into()))
+    resource
+        .to_json_value()
+        .map_err(|e| CallError::Fhir(ServerError::Serialize(e).into()))
 }
 
 /// Helper: deserialize a JSON value into a resource of the project's release.
+///
+/// Read by the model's own reader. A resource is read by its `resourceType`
+/// from a buffered copy, which a path tracker does not follow: tracking here
+/// named no element inside the resource, and compiled every resource type's
+/// reader again.
 fn json_to_resource(release: FHIRRelease, value: serde_json::Value) -> Result<Resource, CallError> {
-    let mut track = serde_path_to_error::Track::new();
-    DeserializeSeed::deserialize(
-        release,
-        serde_path_to_error::Deserializer::new(value, &mut track),
-    )
-    .map_err(|e| serde_path_to_error::Error::new(track.path(), e))
-    .map_err(|e| {
+    release.parse_any_type_value(value).map_err(|e| {
         OperationOutcomeError::error(
             IssueType::invalid(),
             format!(
-                "Invalid 'resource': {}. The '{}' tool gives the exact schema of a resource type",
-                describe_json_error(e),
+                "Invalid 'resource': {e}. The '{}' tool gives the exact schema of a resource type",
                 RestTool::GetResourceSchema.name(release)
             ),
         )
@@ -439,7 +438,7 @@ async fn call_tool<Client: FHIRClient<Arc<ServerCTX<Client>>, OperationOutcomeEr
                 .search_type(ctx.clone(), resource_type, parsed_parameters)
                 .await?;
 
-            let json_value = serde_json::to_value(&result).map_err(ServerError::from)?;
+            let json_value = result.to_json_value().map_err(ServerError::from)?;
 
             success_result(&json_value)
         }
@@ -697,7 +696,7 @@ async fn call_tool<Client: FHIRClient<Arc<ServerCTX<Client>>, OperationOutcomeEr
                 .history_instance(ctx.clone(), resource_type, args.id, params)
                 .await?;
 
-            let json_value = serde_json::to_value(&result).map_err(ServerError::from)?;
+            let json_value = result.to_json_value().map_err(ServerError::from)?;
 
             success_result(&json_value)
         }
@@ -715,14 +714,14 @@ async fn call_tool<Client: FHIRClient<Arc<ServerCTX<Client>>, OperationOutcomeEr
                 .history_type(ctx.clone(), resource_type, params)
                 .await?;
 
-            let json_value = serde_json::to_value(&result).map_err(ServerError::from)?;
+            let json_value = result.to_json_value().map_err(ServerError::from)?;
 
             success_result(&json_value)
         }
         Some(RestTool::Capabilities) => {
             let capabilities = ctx.client.capabilities(ctx.clone()).await?;
 
-            let json_value = serde_json::to_value(&capabilities).map_err(ServerError::from)?;
+            let json_value = capabilities.to_json_value().map_err(ServerError::from)?;
 
             success_result(&json_value)
         }
@@ -754,7 +753,7 @@ async fn call_tool<Client: FHIRClient<Arc<ServerCTX<Client>>, OperationOutcomeEr
 
             let result = ctx.client.transaction(ctx.clone(), bundle).await?;
 
-            let json_value = serde_json::to_value(&result).map_err(ServerError::from)?;
+            let json_value = result.to_json_value().map_err(ServerError::from)?;
 
             success_result(&json_value)
         }
@@ -786,7 +785,7 @@ async fn call_tool<Client: FHIRClient<Arc<ServerCTX<Client>>, OperationOutcomeEr
 
             let result = ctx.client.batch(ctx.clone(), bundle).await?;
 
-            let json_value = serde_json::to_value(&result).map_err(ServerError::from)?;
+            let json_value = result.to_json_value().map_err(ServerError::from)?;
 
             success_result(&json_value)
         }

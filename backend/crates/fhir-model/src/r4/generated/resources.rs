@@ -47392,12 +47392,16 @@ impl TryFrom<AnyResourceType> for ResourceType {
 impl ResourceType {
     #[doc = r" Deserializes `data` as a resource of this type."]
     #[doc = r""]
+    #[doc = r" Not generic, so the readers of every resource type are compiled"]
+    #[doc = r" here once: a generic function is compiled again by each crate"]
+    #[doc = r" that calls it."]
+    #[doc = r""]
     #[doc = r" # Errors"]
     #[doc = r""]
     #[doc = r" Returns a `DeserializeError` if `data` is not a valid resource of this type."]
-    pub fn deserialize<D: AsRef<[u8]>>(
+    pub fn deserialize(
         self,
-        data: D,
+        data: &[u8],
     ) -> Result<Resource, haste_fhir_serialization_json::errors::DeserializeError> {
         match self {
             ResourceType::AccessPolicyV2 => {
@@ -47406,14 +47410,14 @@ impl ResourceType {
                 );
                 Ok(Resource::AccessPolicyV2(serde_json::from_slice::<
                     AccessPolicyV2,
-                >(data.as_ref())?))
+                >(data)?))
             }
             ResourceType::AccessPolicyV2Assignment => {
                 let _release = haste_fhir_serialization_json::release::enter(
                     crate::shared::generated::FHIRRelease::R4 as u8,
                 );
                 Ok(Resource::AccessPolicyV2Assignment(
-                    serde_json::from_slice::<AccessPolicyV2Assignment>(data.as_ref())?,
+                    serde_json::from_slice::<AccessPolicyV2Assignment>(data)?,
                 ))
             }
             ResourceType::AccessPolicyV3 => {
@@ -47422,14 +47426,14 @@ impl ResourceType {
                 );
                 Ok(Resource::AccessPolicyV3(serde_json::from_slice::<
                     AccessPolicyV3,
-                >(data.as_ref())?))
+                >(data)?))
             }
             ResourceType::AccessPolicyV3Assignment => {
                 let _release = haste_fhir_serialization_json::release::enter(
                     crate::shared::generated::FHIRRelease::R4 as u8,
                 );
                 Ok(Resource::AccessPolicyV3Assignment(
-                    serde_json::from_slice::<AccessPolicyV3Assignment>(data.as_ref())?,
+                    serde_json::from_slice::<AccessPolicyV3Assignment>(data)?,
                 ))
             }
             ResourceType::ClientApplication => {
@@ -47438,9 +47442,7 @@ impl ResourceType {
                 );
                 Ok(Resource::ClientApplication(serde_json::from_slice::<
                     ClientApplication,
-                >(
-                    data.as_ref()
-                )?))
+                >(data)?))
             }
             ResourceType::DeidentificationPolicy => {
                 let _release = haste_fhir_serialization_json::release::enter(
@@ -47448,17 +47450,13 @@ impl ResourceType {
                 );
                 Ok(Resource::DeidentificationPolicy(serde_json::from_slice::<
                     DeidentificationPolicy,
-                >(
-                    data.as_ref()
-                )?))
+                >(data)?))
             }
             ResourceType::HL7V2 => {
                 let _release = haste_fhir_serialization_json::release::enter(
                     crate::shared::generated::FHIRRelease::R4 as u8,
                 );
-                Ok(Resource::HL7V2(serde_json::from_slice::<HL7V2>(
-                    data.as_ref(),
-                )?))
+                Ok(Resource::HL7V2(serde_json::from_slice::<HL7V2>(data)?))
             }
             ResourceType::IdentityProvider => {
                 let _release = haste_fhir_serialization_json::release::enter(
@@ -47466,716 +47464,568 @@ impl ResourceType {
                 );
                 Ok(Resource::IdentityProvider(serde_json::from_slice::<
                     IdentityProvider,
-                >(data.as_ref())?))
+                >(data)?))
             }
             ResourceType::Membership => {
                 let _release = haste_fhir_serialization_json::release::enter(
                     crate::shared::generated::FHIRRelease::R4 as u8,
                 );
                 Ok(Resource::Membership(serde_json::from_slice::<Membership>(
-                    data.as_ref(),
+                    data,
                 )?))
             }
             ResourceType::Project => {
                 let _release = haste_fhir_serialization_json::release::enter(
                     crate::shared::generated::FHIRRelease::R4 as u8,
                 );
-                Ok(Resource::Project(serde_json::from_slice::<Project>(
-                    data.as_ref(),
-                )?))
+                Ok(Resource::Project(serde_json::from_slice::<Project>(data)?))
             }
             ResourceType::User => {
                 let _release = haste_fhir_serialization_json::release::enter(
                     crate::shared::generated::FHIRRelease::R4 as u8,
                 );
-                Ok(Resource::User(serde_json::from_slice::<User>(
-                    data.as_ref(),
-                )?))
+                Ok(Resource::User(serde_json::from_slice::<User>(data)?))
             }
-            ResourceType::Account => Ok(Resource::Account(serde_json::from_slice::<Account>(
-                data.as_ref(),
-            )?)),
+            ResourceType::Account => {
+                Ok(Resource::Account(serde_json::from_slice::<Account>(data)?))
+            }
             ResourceType::ActivityDefinition => {
                 Ok(Resource::ActivityDefinition(serde_json::from_slice::<
                     ActivityDefinition,
-                >(
-                    data.as_ref()
-                )?))
+                >(data)?))
             }
             ResourceType::AdverseEvent => Ok(Resource::AdverseEvent(serde_json::from_slice::<
                 AdverseEvent,
-            >(data.as_ref())?)),
+            >(data)?)),
             ResourceType::AllergyIntolerance => {
                 Ok(Resource::AllergyIntolerance(serde_json::from_slice::<
                     AllergyIntolerance,
-                >(
-                    data.as_ref()
-                )?))
+                >(data)?))
             }
             ResourceType::Appointment => Ok(Resource::Appointment(serde_json::from_slice::<
                 Appointment,
-            >(data.as_ref())?)),
+            >(data)?)),
             ResourceType::AppointmentResponse => {
                 Ok(Resource::AppointmentResponse(serde_json::from_slice::<
                     AppointmentResponse,
-                >(
-                    data.as_ref()
-                )?))
+                >(data)?))
             }
             ResourceType::AuditEvent => Ok(Resource::AuditEvent(serde_json::from_slice::<
                 AuditEvent,
-            >(data.as_ref())?)),
-            ResourceType::Basic => Ok(Resource::Basic(serde_json::from_slice::<Basic>(
-                data.as_ref(),
-            )?)),
+            >(data)?)),
+            ResourceType::Basic => Ok(Resource::Basic(serde_json::from_slice::<Basic>(data)?)),
             ResourceType::Binary => {
                 let _release = haste_fhir_serialization_json::release::enter(
                     crate::shared::generated::FHIRRelease::R4 as u8,
                 );
-                Ok(Resource::Binary(serde_json::from_slice::<Binary>(
-                    data.as_ref(),
-                )?))
+                Ok(Resource::Binary(serde_json::from_slice::<Binary>(data)?))
             }
             ResourceType::BiologicallyDerivedProduct => Ok(Resource::BiologicallyDerivedProduct(
-                serde_json::from_slice::<BiologicallyDerivedProduct>(data.as_ref())?,
+                serde_json::from_slice::<BiologicallyDerivedProduct>(data)?,
             )),
-            ResourceType::BodyStructure => {
-                Ok(Resource::BodyStructure(serde_json::from_slice::<
-                    BodyStructure,
-                >(data.as_ref())?))
-            }
-            ResourceType::Bundle => Ok(Resource::Bundle(serde_json::from_slice::<Bundle>(
-                data.as_ref(),
-            )?)),
+            ResourceType::BodyStructure => Ok(Resource::BodyStructure(serde_json::from_slice::<
+                BodyStructure,
+            >(data)?)),
+            ResourceType::Bundle => Ok(Resource::Bundle(serde_json::from_slice::<Bundle>(data)?)),
             ResourceType::CapabilityStatement => {
                 Ok(Resource::CapabilityStatement(serde_json::from_slice::<
                     CapabilityStatement,
-                >(
-                    data.as_ref()
-                )?))
+                >(data)?))
             }
             ResourceType::CarePlan => Ok(Resource::CarePlan(serde_json::from_slice::<CarePlan>(
-                data.as_ref(),
+                data,
             )?)),
             ResourceType::CareTeam => Ok(Resource::CareTeam(serde_json::from_slice::<CareTeam>(
-                data.as_ref(),
+                data,
             )?)),
             ResourceType::CatalogEntry => Ok(Resource::CatalogEntry(serde_json::from_slice::<
                 CatalogEntry,
-            >(data.as_ref())?)),
+            >(data)?)),
             ResourceType::ChargeItem => Ok(Resource::ChargeItem(serde_json::from_slice::<
                 ChargeItem,
-            >(data.as_ref())?)),
+            >(data)?)),
             ResourceType::ChargeItemDefinition => {
                 Ok(Resource::ChargeItemDefinition(serde_json::from_slice::<
                     ChargeItemDefinition,
-                >(
-                    data.as_ref()
-                )?))
+                >(data)?))
             }
-            ResourceType::Claim => Ok(Resource::Claim(serde_json::from_slice::<Claim>(
-                data.as_ref(),
-            )?)),
-            ResourceType::ClaimResponse => {
-                Ok(Resource::ClaimResponse(serde_json::from_slice::<
-                    ClaimResponse,
-                >(data.as_ref())?))
-            }
+            ResourceType::Claim => Ok(Resource::Claim(serde_json::from_slice::<Claim>(data)?)),
+            ResourceType::ClaimResponse => Ok(Resource::ClaimResponse(serde_json::from_slice::<
+                ClaimResponse,
+            >(data)?)),
             ResourceType::ClinicalImpression => {
                 Ok(Resource::ClinicalImpression(serde_json::from_slice::<
                     ClinicalImpression,
-                >(
-                    data.as_ref()
-                )?))
+                >(data)?))
             }
             ResourceType::CodeSystem => Ok(Resource::CodeSystem(serde_json::from_slice::<
                 CodeSystem,
-            >(data.as_ref())?)),
-            ResourceType::Communication => {
-                Ok(Resource::Communication(serde_json::from_slice::<
-                    Communication,
-                >(data.as_ref())?))
-            }
+            >(data)?)),
+            ResourceType::Communication => Ok(Resource::Communication(serde_json::from_slice::<
+                Communication,
+            >(data)?)),
             ResourceType::CommunicationRequest => {
                 Ok(Resource::CommunicationRequest(serde_json::from_slice::<
                     CommunicationRequest,
-                >(
-                    data.as_ref()
-                )?))
+                >(data)?))
             }
             ResourceType::CompartmentDefinition => {
                 Ok(Resource::CompartmentDefinition(serde_json::from_slice::<
                     CompartmentDefinition,
-                >(
-                    data.as_ref()
-                )?))
+                >(data)?))
             }
             ResourceType::Composition => Ok(Resource::Composition(serde_json::from_slice::<
                 Composition,
-            >(data.as_ref())?)),
+            >(data)?)),
             ResourceType::ConceptMap => Ok(Resource::ConceptMap(serde_json::from_slice::<
                 ConceptMap,
-            >(data.as_ref())?)),
+            >(data)?)),
             ResourceType::Condition => Ok(Resource::Condition(
-                serde_json::from_slice::<Condition>(data.as_ref())?,
+                serde_json::from_slice::<Condition>(data)?,
             )),
-            ResourceType::Consent => Ok(Resource::Consent(serde_json::from_slice::<Consent>(
-                data.as_ref(),
-            )?)),
+            ResourceType::Consent => {
+                Ok(Resource::Consent(serde_json::from_slice::<Consent>(data)?))
+            }
             ResourceType::Contract => Ok(Resource::Contract(serde_json::from_slice::<Contract>(
-                data.as_ref(),
+                data,
             )?)),
             ResourceType::Coverage => Ok(Resource::Coverage(serde_json::from_slice::<Coverage>(
-                data.as_ref(),
+                data,
             )?)),
             ResourceType::CoverageEligibilityRequest => Ok(Resource::CoverageEligibilityRequest(
-                serde_json::from_slice::<CoverageEligibilityRequest>(data.as_ref())?,
+                serde_json::from_slice::<CoverageEligibilityRequest>(data)?,
             )),
             ResourceType::CoverageEligibilityResponse => Ok(Resource::CoverageEligibilityResponse(
-                serde_json::from_slice::<CoverageEligibilityResponse>(data.as_ref())?,
+                serde_json::from_slice::<CoverageEligibilityResponse>(data)?,
             )),
-            ResourceType::DetectedIssue => {
-                Ok(Resource::DetectedIssue(serde_json::from_slice::<
-                    DetectedIssue,
-                >(data.as_ref())?))
-            }
-            ResourceType::Device => Ok(Resource::Device(serde_json::from_slice::<Device>(
-                data.as_ref(),
-            )?)),
+            ResourceType::DetectedIssue => Ok(Resource::DetectedIssue(serde_json::from_slice::<
+                DetectedIssue,
+            >(data)?)),
+            ResourceType::Device => Ok(Resource::Device(serde_json::from_slice::<Device>(data)?)),
             ResourceType::DeviceDefinition => {
                 Ok(Resource::DeviceDefinition(serde_json::from_slice::<
                     DeviceDefinition,
-                >(data.as_ref())?))
+                >(data)?))
             }
             ResourceType::DeviceMetric => Ok(Resource::DeviceMetric(serde_json::from_slice::<
                 DeviceMetric,
-            >(data.as_ref())?)),
-            ResourceType::DeviceRequest => {
-                Ok(Resource::DeviceRequest(serde_json::from_slice::<
-                    DeviceRequest,
-                >(data.as_ref())?))
-            }
+            >(data)?)),
+            ResourceType::DeviceRequest => Ok(Resource::DeviceRequest(serde_json::from_slice::<
+                DeviceRequest,
+            >(data)?)),
             ResourceType::DeviceUseStatement => {
                 Ok(Resource::DeviceUseStatement(serde_json::from_slice::<
                     DeviceUseStatement,
-                >(
-                    data.as_ref()
-                )?))
+                >(data)?))
             }
             ResourceType::DiagnosticReport => {
                 Ok(Resource::DiagnosticReport(serde_json::from_slice::<
                     DiagnosticReport,
-                >(data.as_ref())?))
+                >(data)?))
             }
             ResourceType::DocumentManifest => {
                 Ok(Resource::DocumentManifest(serde_json::from_slice::<
                     DocumentManifest,
-                >(data.as_ref())?))
+                >(data)?))
             }
             ResourceType::DocumentReference => {
                 Ok(Resource::DocumentReference(serde_json::from_slice::<
                     DocumentReference,
-                >(
-                    data.as_ref()
-                )?))
+                >(data)?))
             }
             ResourceType::EffectEvidenceSynthesis => {
                 Ok(Resource::EffectEvidenceSynthesis(serde_json::from_slice::<
                     EffectEvidenceSynthesis,
-                >(
-                    data.as_ref()
-                )?))
+                >(data)?))
             }
             ResourceType::Encounter => Ok(Resource::Encounter(
-                serde_json::from_slice::<Encounter>(data.as_ref())?,
+                serde_json::from_slice::<Encounter>(data)?,
             )),
             ResourceType::Endpoint => Ok(Resource::Endpoint(serde_json::from_slice::<Endpoint>(
-                data.as_ref(),
+                data,
             )?)),
             ResourceType::EnrollmentRequest => {
                 Ok(Resource::EnrollmentRequest(serde_json::from_slice::<
                     EnrollmentRequest,
-                >(
-                    data.as_ref()
-                )?))
+                >(data)?))
             }
             ResourceType::EnrollmentResponse => {
                 Ok(Resource::EnrollmentResponse(serde_json::from_slice::<
                     EnrollmentResponse,
-                >(
-                    data.as_ref()
-                )?))
+                >(data)?))
             }
-            ResourceType::EpisodeOfCare => {
-                Ok(Resource::EpisodeOfCare(serde_json::from_slice::<
-                    EpisodeOfCare,
-                >(data.as_ref())?))
-            }
+            ResourceType::EpisodeOfCare => Ok(Resource::EpisodeOfCare(serde_json::from_slice::<
+                EpisodeOfCare,
+            >(data)?)),
             ResourceType::EventDefinition => {
                 Ok(Resource::EventDefinition(serde_json::from_slice::<
                     EventDefinition,
-                >(data.as_ref())?))
+                >(data)?))
             }
             ResourceType::Evidence => Ok(Resource::Evidence(serde_json::from_slice::<Evidence>(
-                data.as_ref(),
+                data,
             )?)),
             ResourceType::EvidenceVariable => {
                 Ok(Resource::EvidenceVariable(serde_json::from_slice::<
                     EvidenceVariable,
-                >(data.as_ref())?))
+                >(data)?))
             }
             ResourceType::ExampleScenario => {
                 Ok(Resource::ExampleScenario(serde_json::from_slice::<
                     ExampleScenario,
-                >(data.as_ref())?))
+                >(data)?))
             }
             ResourceType::ExplanationOfBenefit => {
                 Ok(Resource::ExplanationOfBenefit(serde_json::from_slice::<
                     ExplanationOfBenefit,
-                >(
-                    data.as_ref()
-                )?))
+                >(data)?))
             }
             ResourceType::FamilyMemberHistory => {
                 Ok(Resource::FamilyMemberHistory(serde_json::from_slice::<
                     FamilyMemberHistory,
-                >(
-                    data.as_ref()
-                )?))
+                >(data)?))
             }
-            ResourceType::Flag => Ok(Resource::Flag(serde_json::from_slice::<Flag>(
-                data.as_ref(),
-            )?)),
-            ResourceType::Goal => Ok(Resource::Goal(serde_json::from_slice::<Goal>(
-                data.as_ref(),
-            )?)),
+            ResourceType::Flag => Ok(Resource::Flag(serde_json::from_slice::<Flag>(data)?)),
+            ResourceType::Goal => Ok(Resource::Goal(serde_json::from_slice::<Goal>(data)?)),
             ResourceType::GraphDefinition => {
                 Ok(Resource::GraphDefinition(serde_json::from_slice::<
                     GraphDefinition,
-                >(data.as_ref())?))
+                >(data)?))
             }
-            ResourceType::Group => Ok(Resource::Group(serde_json::from_slice::<Group>(
-                data.as_ref(),
-            )?)),
+            ResourceType::Group => Ok(Resource::Group(serde_json::from_slice::<Group>(data)?)),
             ResourceType::GuidanceResponse => {
                 Ok(Resource::GuidanceResponse(serde_json::from_slice::<
                     GuidanceResponse,
-                >(data.as_ref())?))
+                >(data)?))
             }
             ResourceType::HealthcareService => {
                 Ok(Resource::HealthcareService(serde_json::from_slice::<
                     HealthcareService,
-                >(
-                    data.as_ref()
-                )?))
+                >(data)?))
             }
             ResourceType::ImagingStudy => Ok(Resource::ImagingStudy(serde_json::from_slice::<
                 ImagingStudy,
-            >(data.as_ref())?)),
+            >(data)?)),
             ResourceType::Immunization => Ok(Resource::Immunization(serde_json::from_slice::<
                 Immunization,
-            >(data.as_ref())?)),
+            >(data)?)),
             ResourceType::ImmunizationEvaluation => {
                 Ok(Resource::ImmunizationEvaluation(serde_json::from_slice::<
                     ImmunizationEvaluation,
-                >(
-                    data.as_ref()
-                )?))
+                >(data)?))
             }
             ResourceType::ImmunizationRecommendation => Ok(Resource::ImmunizationRecommendation(
-                serde_json::from_slice::<ImmunizationRecommendation>(data.as_ref())?,
+                serde_json::from_slice::<ImmunizationRecommendation>(data)?,
             )),
             ResourceType::ImplementationGuide => {
                 Ok(Resource::ImplementationGuide(serde_json::from_slice::<
                     ImplementationGuide,
-                >(
-                    data.as_ref()
-                )?))
+                >(data)?))
             }
-            ResourceType::InsurancePlan => {
-                Ok(Resource::InsurancePlan(serde_json::from_slice::<
-                    InsurancePlan,
-                >(data.as_ref())?))
+            ResourceType::InsurancePlan => Ok(Resource::InsurancePlan(serde_json::from_slice::<
+                InsurancePlan,
+            >(data)?)),
+            ResourceType::Invoice => {
+                Ok(Resource::Invoice(serde_json::from_slice::<Invoice>(data)?))
             }
-            ResourceType::Invoice => Ok(Resource::Invoice(serde_json::from_slice::<Invoice>(
-                data.as_ref(),
-            )?)),
-            ResourceType::Library => Ok(Resource::Library(serde_json::from_slice::<Library>(
-                data.as_ref(),
-            )?)),
-            ResourceType::Linkage => Ok(Resource::Linkage(serde_json::from_slice::<Linkage>(
-                data.as_ref(),
-            )?)),
-            ResourceType::List => Ok(Resource::List(serde_json::from_slice::<List>(
-                data.as_ref(),
-            )?)),
+            ResourceType::Library => {
+                Ok(Resource::Library(serde_json::from_slice::<Library>(data)?))
+            }
+            ResourceType::Linkage => {
+                Ok(Resource::Linkage(serde_json::from_slice::<Linkage>(data)?))
+            }
+            ResourceType::List => Ok(Resource::List(serde_json::from_slice::<List>(data)?)),
             ResourceType::Location => Ok(Resource::Location(serde_json::from_slice::<Location>(
-                data.as_ref(),
+                data,
             )?)),
-            ResourceType::Measure => Ok(Resource::Measure(serde_json::from_slice::<Measure>(
-                data.as_ref(),
-            )?)),
-            ResourceType::MeasureReport => {
-                Ok(Resource::MeasureReport(serde_json::from_slice::<
-                    MeasureReport,
-                >(data.as_ref())?))
+            ResourceType::Measure => {
+                Ok(Resource::Measure(serde_json::from_slice::<Measure>(data)?))
             }
-            ResourceType::Media => Ok(Resource::Media(serde_json::from_slice::<Media>(
-                data.as_ref(),
-            )?)),
+            ResourceType::MeasureReport => Ok(Resource::MeasureReport(serde_json::from_slice::<
+                MeasureReport,
+            >(data)?)),
+            ResourceType::Media => Ok(Resource::Media(serde_json::from_slice::<Media>(data)?)),
             ResourceType::Medication => Ok(Resource::Medication(serde_json::from_slice::<
                 Medication,
-            >(data.as_ref())?)),
+            >(data)?)),
             ResourceType::MedicationAdministration => Ok(Resource::MedicationAdministration(
-                serde_json::from_slice::<MedicationAdministration>(data.as_ref())?,
+                serde_json::from_slice::<MedicationAdministration>(data)?,
             )),
             ResourceType::MedicationDispense => {
                 Ok(Resource::MedicationDispense(serde_json::from_slice::<
                     MedicationDispense,
-                >(
-                    data.as_ref()
-                )?))
+                >(data)?))
             }
             ResourceType::MedicationKnowledge => {
                 Ok(Resource::MedicationKnowledge(serde_json::from_slice::<
                     MedicationKnowledge,
-                >(
-                    data.as_ref()
-                )?))
+                >(data)?))
             }
             ResourceType::MedicationRequest => {
                 Ok(Resource::MedicationRequest(serde_json::from_slice::<
                     MedicationRequest,
-                >(
-                    data.as_ref()
-                )?))
+                >(data)?))
             }
             ResourceType::MedicationStatement => {
                 Ok(Resource::MedicationStatement(serde_json::from_slice::<
                     MedicationStatement,
-                >(
-                    data.as_ref()
-                )?))
+                >(data)?))
             }
             ResourceType::MedicinalProduct => {
                 Ok(Resource::MedicinalProduct(serde_json::from_slice::<
                     MedicinalProduct,
-                >(data.as_ref())?))
+                >(data)?))
             }
             ResourceType::MedicinalProductAuthorization => {
                 Ok(Resource::MedicinalProductAuthorization(
-                    serde_json::from_slice::<MedicinalProductAuthorization>(data.as_ref())?,
+                    serde_json::from_slice::<MedicinalProductAuthorization>(data)?,
                 ))
             }
             ResourceType::MedicinalProductContraindication => {
                 Ok(Resource::MedicinalProductContraindication(
-                    serde_json::from_slice::<MedicinalProductContraindication>(data.as_ref())?,
+                    serde_json::from_slice::<MedicinalProductContraindication>(data)?,
                 ))
             }
             ResourceType::MedicinalProductIndication => Ok(Resource::MedicinalProductIndication(
-                serde_json::from_slice::<MedicinalProductIndication>(data.as_ref())?,
+                serde_json::from_slice::<MedicinalProductIndication>(data)?,
             )),
             ResourceType::MedicinalProductIngredient => Ok(Resource::MedicinalProductIngredient(
-                serde_json::from_slice::<MedicinalProductIngredient>(data.as_ref())?,
+                serde_json::from_slice::<MedicinalProductIngredient>(data)?,
             )),
             ResourceType::MedicinalProductInteraction => Ok(Resource::MedicinalProductInteraction(
-                serde_json::from_slice::<MedicinalProductInteraction>(data.as_ref())?,
+                serde_json::from_slice::<MedicinalProductInteraction>(data)?,
             )),
             ResourceType::MedicinalProductManufactured => {
                 Ok(Resource::MedicinalProductManufactured(
-                    serde_json::from_slice::<MedicinalProductManufactured>(data.as_ref())?,
+                    serde_json::from_slice::<MedicinalProductManufactured>(data)?,
                 ))
             }
             ResourceType::MedicinalProductPackaged => Ok(Resource::MedicinalProductPackaged(
-                serde_json::from_slice::<MedicinalProductPackaged>(data.as_ref())?,
+                serde_json::from_slice::<MedicinalProductPackaged>(data)?,
             )),
             ResourceType::MedicinalProductPharmaceutical => {
                 Ok(Resource::MedicinalProductPharmaceutical(
-                    serde_json::from_slice::<MedicinalProductPharmaceutical>(data.as_ref())?,
+                    serde_json::from_slice::<MedicinalProductPharmaceutical>(data)?,
                 ))
             }
             ResourceType::MedicinalProductUndesirableEffect => {
                 Ok(Resource::MedicinalProductUndesirableEffect(
-                    serde_json::from_slice::<MedicinalProductUndesirableEffect>(data.as_ref())?,
+                    serde_json::from_slice::<MedicinalProductUndesirableEffect>(data)?,
                 ))
             }
             ResourceType::MessageDefinition => {
                 Ok(Resource::MessageDefinition(serde_json::from_slice::<
                     MessageDefinition,
-                >(
-                    data.as_ref()
-                )?))
+                >(data)?))
             }
-            ResourceType::MessageHeader => {
-                Ok(Resource::MessageHeader(serde_json::from_slice::<
-                    MessageHeader,
-                >(data.as_ref())?))
-            }
+            ResourceType::MessageHeader => Ok(Resource::MessageHeader(serde_json::from_slice::<
+                MessageHeader,
+            >(data)?)),
             ResourceType::MolecularSequence => {
                 Ok(Resource::MolecularSequence(serde_json::from_slice::<
                     MolecularSequence,
-                >(
-                    data.as_ref()
-                )?))
+                >(data)?))
             }
             ResourceType::NamingSystem => Ok(Resource::NamingSystem(serde_json::from_slice::<
                 NamingSystem,
-            >(data.as_ref())?)),
-            ResourceType::NutritionOrder => {
-                Ok(Resource::NutritionOrder(serde_json::from_slice::<
-                    NutritionOrder,
-                >(data.as_ref())?))
-            }
+            >(data)?)),
+            ResourceType::NutritionOrder => Ok(Resource::NutritionOrder(serde_json::from_slice::<
+                NutritionOrder,
+            >(data)?)),
             ResourceType::Observation => Ok(Resource::Observation(serde_json::from_slice::<
                 Observation,
-            >(data.as_ref())?)),
+            >(data)?)),
             ResourceType::ObservationDefinition => {
                 Ok(Resource::ObservationDefinition(serde_json::from_slice::<
                     ObservationDefinition,
-                >(
-                    data.as_ref()
-                )?))
+                >(data)?))
             }
             ResourceType::OperationDefinition => {
                 Ok(Resource::OperationDefinition(serde_json::from_slice::<
                     OperationDefinition,
-                >(
-                    data.as_ref()
-                )?))
+                >(data)?))
             }
             ResourceType::OperationOutcome => {
                 Ok(Resource::OperationOutcome(serde_json::from_slice::<
                     OperationOutcome,
-                >(data.as_ref())?))
+                >(data)?))
             }
             ResourceType::Organization => Ok(Resource::Organization(serde_json::from_slice::<
                 Organization,
-            >(data.as_ref())?)),
+            >(data)?)),
             ResourceType::OrganizationAffiliation => {
                 Ok(Resource::OrganizationAffiliation(serde_json::from_slice::<
                     OrganizationAffiliation,
-                >(
-                    data.as_ref()
-                )?))
+                >(data)?))
             }
             ResourceType::Parameters => Ok(Resource::Parameters(serde_json::from_slice::<
                 Parameters,
-            >(data.as_ref())?)),
-            ResourceType::Patient => Ok(Resource::Patient(serde_json::from_slice::<Patient>(
-                data.as_ref(),
-            )?)),
-            ResourceType::PaymentNotice => {
-                Ok(Resource::PaymentNotice(serde_json::from_slice::<
-                    PaymentNotice,
-                >(data.as_ref())?))
+            >(data)?)),
+            ResourceType::Patient => {
+                Ok(Resource::Patient(serde_json::from_slice::<Patient>(data)?))
             }
+            ResourceType::PaymentNotice => Ok(Resource::PaymentNotice(serde_json::from_slice::<
+                PaymentNotice,
+            >(data)?)),
             ResourceType::PaymentReconciliation => {
                 Ok(Resource::PaymentReconciliation(serde_json::from_slice::<
                     PaymentReconciliation,
-                >(
-                    data.as_ref()
-                )?))
+                >(data)?))
             }
-            ResourceType::Person => Ok(Resource::Person(serde_json::from_slice::<Person>(
-                data.as_ref(),
-            )?)),
-            ResourceType::PlanDefinition => {
-                Ok(Resource::PlanDefinition(serde_json::from_slice::<
-                    PlanDefinition,
-                >(data.as_ref())?))
-            }
+            ResourceType::Person => Ok(Resource::Person(serde_json::from_slice::<Person>(data)?)),
+            ResourceType::PlanDefinition => Ok(Resource::PlanDefinition(serde_json::from_slice::<
+                PlanDefinition,
+            >(data)?)),
             ResourceType::Practitioner => Ok(Resource::Practitioner(serde_json::from_slice::<
                 Practitioner,
-            >(data.as_ref())?)),
+            >(data)?)),
             ResourceType::PractitionerRole => {
                 Ok(Resource::PractitionerRole(serde_json::from_slice::<
                     PractitionerRole,
-                >(data.as_ref())?))
+                >(data)?))
             }
             ResourceType::Procedure => Ok(Resource::Procedure(
-                serde_json::from_slice::<Procedure>(data.as_ref())?,
+                serde_json::from_slice::<Procedure>(data)?,
             )),
             ResourceType::Provenance => Ok(Resource::Provenance(serde_json::from_slice::<
                 Provenance,
-            >(data.as_ref())?)),
-            ResourceType::Questionnaire => {
-                Ok(Resource::Questionnaire(serde_json::from_slice::<
-                    Questionnaire,
-                >(data.as_ref())?))
-            }
+            >(data)?)),
+            ResourceType::Questionnaire => Ok(Resource::Questionnaire(serde_json::from_slice::<
+                Questionnaire,
+            >(data)?)),
             ResourceType::QuestionnaireResponse => {
                 Ok(Resource::QuestionnaireResponse(serde_json::from_slice::<
                     QuestionnaireResponse,
-                >(
-                    data.as_ref()
-                )?))
+                >(data)?))
             }
-            ResourceType::RelatedPerson => {
-                Ok(Resource::RelatedPerson(serde_json::from_slice::<
-                    RelatedPerson,
-                >(data.as_ref())?))
-            }
+            ResourceType::RelatedPerson => Ok(Resource::RelatedPerson(serde_json::from_slice::<
+                RelatedPerson,
+            >(data)?)),
             ResourceType::RequestGroup => Ok(Resource::RequestGroup(serde_json::from_slice::<
                 RequestGroup,
-            >(data.as_ref())?)),
+            >(data)?)),
             ResourceType::ResearchDefinition => {
                 Ok(Resource::ResearchDefinition(serde_json::from_slice::<
                     ResearchDefinition,
-                >(
-                    data.as_ref()
-                )?))
+                >(data)?))
             }
             ResourceType::ResearchElementDefinition => Ok(Resource::ResearchElementDefinition(
-                serde_json::from_slice::<ResearchElementDefinition>(data.as_ref())?,
+                serde_json::from_slice::<ResearchElementDefinition>(data)?,
             )),
-            ResourceType::ResearchStudy => {
-                Ok(Resource::ResearchStudy(serde_json::from_slice::<
-                    ResearchStudy,
-                >(data.as_ref())?))
-            }
+            ResourceType::ResearchStudy => Ok(Resource::ResearchStudy(serde_json::from_slice::<
+                ResearchStudy,
+            >(data)?)),
             ResourceType::ResearchSubject => {
                 Ok(Resource::ResearchSubject(serde_json::from_slice::<
                     ResearchSubject,
-                >(data.as_ref())?))
+                >(data)?))
             }
-            ResourceType::RiskAssessment => {
-                Ok(Resource::RiskAssessment(serde_json::from_slice::<
-                    RiskAssessment,
-                >(data.as_ref())?))
-            }
+            ResourceType::RiskAssessment => Ok(Resource::RiskAssessment(serde_json::from_slice::<
+                RiskAssessment,
+            >(data)?)),
             ResourceType::RiskEvidenceSynthesis => {
                 Ok(Resource::RiskEvidenceSynthesis(serde_json::from_slice::<
                     RiskEvidenceSynthesis,
-                >(
-                    data.as_ref()
-                )?))
+                >(data)?))
             }
             ResourceType::Schedule => Ok(Resource::Schedule(serde_json::from_slice::<Schedule>(
-                data.as_ref(),
+                data,
             )?)),
             ResourceType::SearchParameter => {
                 Ok(Resource::SearchParameter(serde_json::from_slice::<
                     SearchParameter,
-                >(data.as_ref())?))
+                >(data)?))
             }
-            ResourceType::ServiceRequest => {
-                Ok(Resource::ServiceRequest(serde_json::from_slice::<
-                    ServiceRequest,
-                >(data.as_ref())?))
-            }
-            ResourceType::Slot => Ok(Resource::Slot(serde_json::from_slice::<Slot>(
-                data.as_ref(),
-            )?)),
+            ResourceType::ServiceRequest => Ok(Resource::ServiceRequest(serde_json::from_slice::<
+                ServiceRequest,
+            >(data)?)),
+            ResourceType::Slot => Ok(Resource::Slot(serde_json::from_slice::<Slot>(data)?)),
             ResourceType::Specimen => Ok(Resource::Specimen(serde_json::from_slice::<Specimen>(
-                data.as_ref(),
+                data,
             )?)),
             ResourceType::SpecimenDefinition => {
                 Ok(Resource::SpecimenDefinition(serde_json::from_slice::<
                     SpecimenDefinition,
-                >(
-                    data.as_ref()
-                )?))
+                >(data)?))
             }
             ResourceType::StructureDefinition => {
                 Ok(Resource::StructureDefinition(serde_json::from_slice::<
                     StructureDefinition,
-                >(
-                    data.as_ref()
-                )?))
+                >(data)?))
             }
             ResourceType::StructureMap => Ok(Resource::StructureMap(serde_json::from_slice::<
                 StructureMap,
-            >(data.as_ref())?)),
+            >(data)?)),
             ResourceType::Subscription => Ok(Resource::Subscription(serde_json::from_slice::<
                 Subscription,
-            >(data.as_ref())?)),
+            >(data)?)),
             ResourceType::Substance => Ok(Resource::Substance(
-                serde_json::from_slice::<Substance>(data.as_ref())?,
+                serde_json::from_slice::<Substance>(data)?,
             )),
             ResourceType::SubstanceNucleicAcid => {
                 Ok(Resource::SubstanceNucleicAcid(serde_json::from_slice::<
                     SubstanceNucleicAcid,
-                >(
-                    data.as_ref()
-                )?))
+                >(data)?))
             }
             ResourceType::SubstancePolymer => {
                 Ok(Resource::SubstancePolymer(serde_json::from_slice::<
                     SubstancePolymer,
-                >(data.as_ref())?))
+                >(data)?))
             }
             ResourceType::SubstanceProtein => {
                 Ok(Resource::SubstanceProtein(serde_json::from_slice::<
                     SubstanceProtein,
-                >(data.as_ref())?))
+                >(data)?))
             }
             ResourceType::SubstanceReferenceInformation => {
                 Ok(Resource::SubstanceReferenceInformation(
-                    serde_json::from_slice::<SubstanceReferenceInformation>(data.as_ref())?,
+                    serde_json::from_slice::<SubstanceReferenceInformation>(data)?,
                 ))
             }
             ResourceType::SubstanceSourceMaterial => {
                 Ok(Resource::SubstanceSourceMaterial(serde_json::from_slice::<
                     SubstanceSourceMaterial,
-                >(
-                    data.as_ref()
-                )?))
+                >(data)?))
             }
             ResourceType::SubstanceSpecification => {
                 Ok(Resource::SubstanceSpecification(serde_json::from_slice::<
                     SubstanceSpecification,
-                >(
-                    data.as_ref()
-                )?))
+                >(data)?))
             }
-            ResourceType::SupplyDelivery => {
-                Ok(Resource::SupplyDelivery(serde_json::from_slice::<
-                    SupplyDelivery,
-                >(data.as_ref())?))
-            }
-            ResourceType::SupplyRequest => {
-                Ok(Resource::SupplyRequest(serde_json::from_slice::<
-                    SupplyRequest,
-                >(data.as_ref())?))
-            }
-            ResourceType::Task => Ok(Resource::Task(serde_json::from_slice::<Task>(
-                data.as_ref(),
-            )?)),
+            ResourceType::SupplyDelivery => Ok(Resource::SupplyDelivery(serde_json::from_slice::<
+                SupplyDelivery,
+            >(data)?)),
+            ResourceType::SupplyRequest => Ok(Resource::SupplyRequest(serde_json::from_slice::<
+                SupplyRequest,
+            >(data)?)),
+            ResourceType::Task => Ok(Resource::Task(serde_json::from_slice::<Task>(data)?)),
             ResourceType::TerminologyCapabilities => {
                 Ok(Resource::TerminologyCapabilities(serde_json::from_slice::<
                     TerminologyCapabilities,
-                >(
-                    data.as_ref()
-                )?))
+                >(data)?))
             }
             ResourceType::TestReport => Ok(Resource::TestReport(serde_json::from_slice::<
                 TestReport,
-            >(data.as_ref())?)),
+            >(data)?)),
             ResourceType::TestScript => Ok(Resource::TestScript(serde_json::from_slice::<
                 TestScript,
-            >(data.as_ref())?)),
+            >(data)?)),
             ResourceType::ValueSet => Ok(Resource::ValueSet(serde_json::from_slice::<ValueSet>(
-                data.as_ref(),
+                data,
             )?)),
             ResourceType::VerificationResult => {
                 Ok(Resource::VerificationResult(serde_json::from_slice::<
                     VerificationResult,
-                >(
-                    data.as_ref()
-                )?))
+                >(data)?))
             }
             ResourceType::VisionPrescription => {
                 Ok(Resource::VisionPrescription(serde_json::from_slice::<
                     VisionPrescription,
-                >(
-                    data.as_ref()
-                )?))
+                >(data)?))
             }
-            ResourceType::ViewDefinition => {
-                Ok(Resource::ViewDefinition(serde_json::from_slice::<
-                    ViewDefinition,
-                >(data.as_ref())?))
-            }
+            ResourceType::ViewDefinition => Ok(Resource::ViewDefinition(serde_json::from_slice::<
+                ViewDefinition,
+            >(data)?)),
         }
     }
     #[doc = r" A resource of this type with nothing set, as `Default` gives it."]

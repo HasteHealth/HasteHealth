@@ -447,7 +447,7 @@ fn a_shared_resource_is_read_as_the_release_that_reads_it() {
 
     // R4's resource of a type known beforehand.
     let resource = r4::resources::ResourceType::Membership
-        .deserialize(&json)
+        .deserialize(json.as_bytes())
         .unwrap();
     assert_eq!(serde_json::to_string(&resource).unwrap(), json);
     assert_eq!(FHIRRelease::current(), None);

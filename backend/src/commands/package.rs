@@ -2,6 +2,7 @@
 //! project, through `ImplementationGuide/$install` and `$uninstall`.
 
 use crate::cli::state::CliState;
+use crate::utilities::pretty_json;
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use clap::Subcommand;
 use haste_fhir_client::{FHIRClient, url::ParsedParameters};
@@ -167,10 +168,7 @@ pub(crate) async fn run(
                 .await?;
 
             if *json {
-                println!(
-                    "{}",
-                    serde_json::to_string_pretty(&result).expect("Failed to serialize response")
-                );
+                println!("{}", pretty_json(&result));
                 return Ok(());
             }
             let Ok(result) = Parameters::try_from(result) else {
@@ -204,10 +202,7 @@ pub(crate) async fn run(
                         println!("{}", value(issue.diagnostics.as_deref()));
                     }
                 }
-                None => println!(
-                    "{}",
-                    serde_json::to_string_pretty(&result).expect("Failed to serialize response")
-                ),
+                None => println!("{}", pretty_json(&result)),
             }
             Ok(())
         }

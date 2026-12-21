@@ -3,13 +3,13 @@ use crate::{
         client::{fhir_client, profile_release},
         state::CliState,
     },
-    utilities,
+    utilities::{self, pretty_json},
 };
 use clap::Subcommand;
 use clap_complete::engine::{ArgValueCandidates, CompletionCandidate};
 use haste_fhir_client::{FHIRClient, url::ParsedParameters};
 use haste_fhir_model::{
-    AnyResourceType, Bundle, FHIRRelease, Parameters, Resource, terminology::IssueType,
+    AnyResourceType, Bundle, FHIRRelease, Json, Parameters, Resource, terminology::IssueType,
 };
 use haste_fhir_operation_error::OperationOutcomeError;
 use std::sync::Arc;
@@ -215,7 +215,7 @@ fn resource_type_names() -> Vec<CompletionCandidate> {
 }
 
 /// `Type` read, as the profile's release, from `--data`, `--file` or stdin.
-async fn derive_resource_data_arg_file_arg_or_stdin<Type: serde::de::DeserializeOwned>(
+async fn derive_resource_data_arg_file_arg_or_stdin<Type: Json>(
     release: FHIRRelease,
     data_arg: &Option<String>,
     file_path: &Option<String>,
@@ -278,10 +278,7 @@ pub(crate) async fn run(
 
             let result = fhir_client.create((), resource_type, resource).await?;
 
-            println!(
-                "{}",
-                serde_json::to_string_pretty(&result).expect("Failed to serialize response")
-            );
+            println!("{}", pretty_json(&result));
 
             Ok(())
         }
@@ -290,9 +287,12 @@ pub(crate) async fn run(
 
             let result = fhir_client.read((), resource_type, id.clone()).await?;
 
+            // A resource that is not there prints as JSON's `null`.
             println!(
                 "{}",
-                serde_json::to_string_pretty(&result).expect("Failed to serialize response")
+                result
+                    .as_ref()
+                    .map_or_else(|| "null".to_string(), pretty_json)
             );
 
             Ok(())
@@ -337,10 +337,7 @@ pub(crate) async fn run(
                 .patch((), resource_type, id.clone(), patches)
                 .await?;
 
-            println!(
-                "{}",
-                serde_json::to_string_pretty(&result).expect("Failed to serialize response")
-            );
+            println!("{}", pretty_json(&result));
 
             Ok(())
         }
@@ -359,10 +356,7 @@ pub(crate) async fn run(
                 .update((), resource_type, id.clone(), resource)
                 .await?;
 
-            println!(
-                "{}",
-                serde_json::to_string_pretty(&result).expect("Failed to serialize response")
-            );
+            println!("{}", pretty_json(&result));
             Ok(())
         }
         ApiCommands::Transaction {
@@ -390,11 +384,7 @@ pub(crate) async fn run(
             for bundle_result in res {
                 let bundle = bundle_result?;
                 if let Some(true) = output {
-                    println!(
-                        "{}",
-                        serde_json::to_string_pretty(&bundle)
-                            .expect("Failed to serialize response")
-                    );
+                    println!("{}", pretty_json(&bundle));
                 }
             }
 
@@ -413,7 +403,9 @@ pub(crate) async fn run(
 
             println!(
                 "{}",
-                serde_json::to_string_pretty(&result).expect("Failed to serialize response")
+                result
+                    .as_ref()
+                    .map_or_else(|| "null".to_string(), pretty_json)
             );
 
             Ok(())
@@ -425,10 +417,7 @@ pub(crate) async fn run(
             let result = fhir_client.batch((), bundle).await?;
 
             if let Some(true) = output {
-                println!(
-                    "{}",
-                    serde_json::to_string_pretty(&result).expect("Failed to serialize response")
-                );
+                println!("{}", pretty_json(&result));
             }
 
             Ok(())
@@ -441,10 +430,7 @@ pub(crate) async fn run(
                 )
                 .await?;
 
-            println!(
-                "{}",
-                serde_json::to_string_pretty(&result).expect("Failed to serialize response")
-            );
+            println!("{}", pretty_json(&result));
 
             Ok(())
         }
@@ -462,10 +448,7 @@ pub(crate) async fn run(
                 )
                 .await?;
 
-            println!(
-                "{}",
-                serde_json::to_string_pretty(&result).expect("Failed to serialize response")
-            );
+            println!("{}", pretty_json(&result));
 
             Ok(())
         }
@@ -485,10 +468,7 @@ pub(crate) async fn run(
                 )
                 .await?;
 
-            println!(
-                "{}",
-                serde_json::to_string_pretty(&result).expect("Failed to serialize response")
-            );
+            println!("{}", pretty_json(&result));
 
             Ok(())
         }
@@ -506,10 +486,7 @@ pub(crate) async fn run(
                 )
                 .await?;
 
-            println!(
-                "{}",
-                serde_json::to_string_pretty(&result).expect("Failed to serialize response")
-            );
+            println!("{}", pretty_json(&result));
 
             Ok(())
         }
@@ -521,10 +498,7 @@ pub(crate) async fn run(
                 )
                 .await?;
 
-            println!(
-                "{}",
-                serde_json::to_string_pretty(&result).expect("Failed to serialize response")
-            );
+            println!("{}", pretty_json(&result));
 
             Ok(())
         }
@@ -540,10 +514,7 @@ pub(crate) async fn run(
                 .invoke_system((), operation_name.clone(), parameters)
                 .await?;
 
-            println!(
-                "{}",
-                serde_json::to_string_pretty(&result).expect("Failed to serialize response")
-            );
+            println!("{}", pretty_json(&result));
 
             Ok(())
         }
@@ -562,10 +533,7 @@ pub(crate) async fn run(
                 .invoke_type((), resource_type, operation_name.clone(), parameters)
                 .await?;
 
-            println!(
-                "{}",
-                serde_json::to_string_pretty(&result).expect("Failed to serialize response")
-            );
+            println!("{}", pretty_json(&result));
 
             Ok(())
         }
@@ -591,20 +559,14 @@ pub(crate) async fn run(
                 )
                 .await?;
 
-            println!(
-                "{}",
-                serde_json::to_string_pretty(&result).expect("Failed to serialize response")
-            );
+            println!("{}", pretty_json(&result));
 
             Ok(())
         }
         ApiCommands::Capabilities {} => {
             let result = fhir_client.capabilities(()).await?;
 
-            println!(
-                "{}",
-                serde_json::to_string_pretty(&result).expect("Failed to serialize response")
-            );
+            println!("{}", pretty_json(&result));
 
             Ok(())
         }

@@ -8,6 +8,7 @@ use walkdir::WalkDir;
 
 use haste_fhir_model::r4::generated::resources as r4;
 use haste_fhir_model::{
+    FHIRRelease, Resource,
     r4::generated::{
         resources::{
             TestScript, TestScriptSetupActionAssert, TestScriptSetupActionOperation,
@@ -25,8 +26,13 @@ fn file_path_to_resources(file_path: &Path) -> Result<Vec<r4::Resource>, String>
     let data =
         std::fs::read_to_string(file_path).map_err(|e| format!("Failed to read file: {e}"))?;
 
-    let resource = serde_json::from_str::<r4::Resource>(&data)
-        .map_err(|e| format!("Failed to parse JSON: {e}"))?;
+    // Read by the model's own reader: `serde_json::from_str` here would
+    // compile every resource type's reader again, for text held as a `str`.
+    let resource = FHIRRelease::R4
+        .parse_any_type(data.as_bytes())
+        .map_err(|e| format!("Failed to parse JSON: {e}"))?
+        .into_r4()
+        .map_err(|_| "Not an R4 resource".to_string())?;
 
     Ok(match resource {
         r4::Resource::Bundle(bundle) => bundle
@@ -235,7 +241,7 @@ fn generate_testscript_from_file(file_path: &Path) -> Result<TestScript, String>
 /// # Errors
 ///
 /// Returns an error if a test script cannot be generated from a file.
-pub fn generate_testscripts(file_paths: &[String]) -> Result<Vec<TestScript>, String> {
+pub fn generate_testscripts(file_paths: &[String]) -> Result<Vec<Resource>, String> {
     let mut testscripts = Vec::new();
 
     for dir_path in file_paths {
@@ -245,7 +251,7 @@ pub fn generate_testscripts(file_paths: &[String]) -> Result<Vec<TestScript>, St
             .filter(|e| e.metadata().is_ok_and(|metadata| metadata.is_file()))
         {
             let testscript = generate_testscript_from_file(entry.path())?;
-            testscripts.push(testscript);
+            testscripts.push(r4::Resource::TestScript(testscript).into());
         }
     }
 
