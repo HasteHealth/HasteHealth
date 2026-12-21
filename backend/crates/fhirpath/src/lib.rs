@@ -207,17 +207,22 @@ fn is_plain(term: &Term) -> bool {
     )
 }
 
-/// What `evaluate_singular` gives for terms that are all `is_plain`, without a future.
+/// What `evaluate_singular` gives for terms that are all `is_plain`, without a future. Each
+/// term's collection is counted as there.
 fn evaluate_plain<'a>(terms: &[Term], context: Context<'a>) -> Result<Context<'a>, FHIRPathError> {
-    (terms.iter().enumerate()).try_fold(context, |context, (position, term)| match term {
-        Term::Literal(literal) => evaluate_literal(literal, &context),
-        Term::Invocation(Invocation::IndexAccessor) => Ok(index_accessor(&context)),
-        Term::Invocation(Invocation::Identifier(Identifier(name))) if position == 0 => {
-            Ok(first_member(name, &context))
-        }
-        Term::Invocation(Invocation::Identifier(Identifier(name))) => Ok(member(name, &context)),
-        // `$this`: `is_plain` lets nothing else through.
-        _ => Ok(context),
+    (terms.iter().enumerate()).try_fold(context, |context, (position, term)| {
+        let context = match term {
+            Term::Literal(literal) => evaluate_literal(literal, &context)?,
+            Term::Invocation(Invocation::IndexAccessor) => index_accessor(&context),
+            Term::Invocation(Invocation::Identifier(Identifier(name))) if position == 0 => {
+                first_member(name, &context)
+            }
+            Term::Invocation(Invocation::Identifier(Identifier(name))) => member(name, &context),
+            // `$this`: `is_plain` lets nothing else through.
+            _ => context,
+        };
+        context.count_collection()?;
+        Ok(context)
     })
 }
 
@@ -909,17 +914,13 @@ async fn evaluate_exists<'a>(
     )
 }
 
-
-fn children_of<'a>(values: &[&'a dyn MetaValue]) -> Vec<&'a dyn MetaValue> {
-    let mut children = Vec::new();
-    for value in values {
-        for field in value.fields() {
-            if let Some(child) = value.get_field(field) {
-                child.flatten_into(&mut children);
-            }
+/// Adds the children of `value` to `children`.
+fn children_of<'a>(value: &'a dyn MetaValue, children: &mut Vec<&'a dyn MetaValue>) {
+    for field in value.fields() {
+        if let Some(child) = value.get_field(field) {
+            child.flatten_into(children);
         }
     }
-    children
 }
 
 fn evaluate_children<'a>(
@@ -3599,17 +3600,17 @@ impl<'a> Context<'a> {
         Ok(())
     }
 
-    /// What `items` gives for each of `values`, in their order. A value can give many items
+    /// What `items` adds for each of `values`, in their order. A value can give many items
     /// and be in `values` many times, so the result is checked against [`VALUE_BYTE_LIMIT`]
     /// as it grows, not once it is built.
     fn items_of(
         &self,
         values: &[&'a dyn MetaValue],
-        items: impl Fn(&'a dyn MetaValue) -> Vec<&'a dyn MetaValue>,
+        items: impl Fn(&'a dyn MetaValue, &mut Vec<&'a dyn MetaValue>),
     ) -> Result<Vec<&'a dyn MetaValue>, FHIRPathError> {
         let mut all = Vec::new();
         for value in values {
-            all.extend(items(*value));
+            items(*value, &mut all);
             self.check_bytes(size_of_val(all.as_slice()))?;
         }
         Ok(all)
