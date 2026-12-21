@@ -10,7 +10,7 @@ use haste_fhir_model::{
     },
 };
 use haste_fhir_operation_error::OperationOutcomeError;
-use std::{pin::Pin, sync::Arc};
+use std::{collections::HashMap, pin::Pin, sync::Arc};
 
 /// Bounds on one expansion. Value sets include each other by canonical, so
 /// nothing else bounds how deep or how wide an expansion gets. One that would
@@ -19,21 +19,36 @@ use std::{pin::Pin, sync::Arc};
 pub struct ExpansionLimits {
     /// Most concepts an expansion holds, nested `contains` counted.
     pub max_expansion_concepts: usize,
+    /// Most bytes the concepts of an expansion take as JSON, each counted
+    /// without the concepts nested in it. The concepts don't bound the bytes:
+    /// a concept is as large as its code system or value set makes it, each
+    /// repeats its system and version, and each include of a code system
+    /// copies its concepts again. A character JSON writes as an escape counts
+    /// once in a concept that holds only values: its strings are not read to
+    /// be measured.
+    pub max_expansion_bytes: usize,
     /// Most value sets an expansion resolves through `compose.include.valueSet`,
     /// one resolved twice counted twice.
     pub max_included_value_sets: usize,
+    /// Most code systems an expansion resolves through `compose.include.system`,
+    /// one included twice counted once.
+    pub max_included_code_systems: usize,
     /// Longest chain of `compose.include.valueSet` references an expansion follows.
     pub max_value_set_depth: usize,
 }
 
 impl Default for ExpansionLimits {
     /// Well above what the FHIR R4 core, US Core and CARIN Blue Button packages
-    /// need: their largest code system has 3,156 concepts, and no value set of
-    /// theirs resolves more than 11 others or includes more than 2 levels deep.
+    /// need: their largest code system has 3,156 concepts, their largest
+    /// expansion takes under 1 MiB, and no value set of theirs resolves more
+    /// than 11 others, includes more than 2 levels deep or includes more than
+    /// 4 code systems.
     fn default() -> Self {
         Self {
             max_expansion_concepts: 100_000,
+            max_expansion_bytes: 32 * 1024 * 1024,
             max_included_value_sets: 1_000,
+            max_included_code_systems: 1_000,
             max_value_set_depth: 32,
         }
     }
@@ -93,6 +108,15 @@ struct ExpansionState {
     path: Vec<String>,
     included_value_sets: usize,
     concepts: usize,
+    bytes: usize,
+    /// The code systems resolved so far by canonical, `None` where the
+    /// canonical names none.
+    code_systems: HashMap<String, Option<Arc<Resource>>>,
+    /// A buffer a concept that holds more than values is written into as
+    /// JSON to be measured. Only its length is read. It is cleared and used
+    /// again for the next such concept, so that measuring one does not
+    /// allocate a new buffer each time.
+    concept_buffer: Vec<u8>,
 }
 
 impl ExpansionState {
@@ -103,6 +127,9 @@ impl ExpansionState {
             path: Vec::new(),
             included_value_sets: 0,
             concepts: 0,
+            bytes: 0,
+            code_systems: HashMap::new(),
+            concept_buffer: Vec::new(),
         }
     }
 
@@ -152,35 +179,116 @@ impl ExpansionState {
         }
         Ok(())
     }
+
+    /// Counts the bytes of a concept as it joins the expansion, before the
+    /// concepts nested in it are copied. Past the limit the expansion holds
+    /// at most this one concept too many.
+    fn add_bytes(&mut self, concept: &ExpansionConcept) -> Result<(), OperationOutcomeError> {
+        // Nearly every concept holds only values, and writing one to measure
+        // it costs half as much again as expanding it.
+        let bytes = if let Some(bytes) = values_json_len(concept) {
+            bytes
+        } else {
+            self.concept_buffer.clear();
+            concept
+                .write_json(&mut self.concept_buffer)
+                .map_err(|error| {
+                    OperationOutcomeError::fatal(
+                        IssueType::exception(),
+                        format!("Failed to measure a concept of the expansion: {error}"),
+                    )
+                })?;
+            self.concept_buffer.len()
+        };
+
+        self.bytes = self.bytes.saturating_add(bytes);
+        if self.bytes > self.limits.max_expansion_bytes {
+            return Err(too_costly(format!(
+                "ValueSet expands to more than {} bytes",
+                self.limits.max_expansion_bytes
+            )));
+        }
+        Ok(())
+    }
+
+    /// The code system at `canonical`, resolved once however many includes
+    /// name it.
+    async fn code_system<Resolver: CanonicalResolver>(
+        &mut self,
+        canonical_resolution: Resolver,
+        canonical: &str,
+    ) -> Result<Option<Arc<Resource>>, OperationOutcomeError> {
+        if let Some(code_system) = self.code_systems.get(canonical) {
+            return Ok(code_system.clone());
+        }
+        if self.code_systems.len() >= self.limits.max_included_code_systems {
+            return Err(too_costly(format!(
+                "ValueSet includes more than {} code systems",
+                self.limits.max_included_code_systems
+            )));
+        }
+
+        let code_system = canonical_resolution
+            .resolve(AnyResourceType::CodeSystem, canonical)
+            .await?;
+        self.code_systems
+            .insert(canonical.to_string(), code_system.clone());
+        Ok(code_system)
+    }
+}
+
+/// The bytes `concept` takes as JSON when it holds only values, from their
+/// lengths: a character JSON writes as an escape counts once. `None` when it
+/// holds an id, an extension, a designation or a nested concept.
+fn values_json_len(concept: &ExpansionConcept) -> Option<usize> {
+    if concept.designation.is_some() || concept.contains.is_some() {
+        return None;
+    }
+    // The opening brace, then each value with its key, their quotes, the
+    // colon and the comma or brace after it. An empty value is not written.
+    let mut bytes = 1;
+    macro_rules! value {
+        ($key:ident) => {
+            if let Some(primitive) = concept.$key.as_deref() {
+                if primitive.id.is_some() || primitive.extension.is_some() {
+                    return None;
+                }
+                if let Some(value) = primitive.value.as_deref().filter(|value| !value.is_empty()) {
+                    bytes += stringify!($key).len() + value.len() + 6;
+                }
+            }
+        };
+    }
+    value!(system);
+    value!(version);
+    value!(code);
+    value!(display);
+    Some(bytes.max(2))
 }
 
 fn are_codes_inline(include: &ComposeRuleView<'_>) -> bool {
     include.concepts.is_some()
 }
 
-fn codes_inline_to_expansion(include: &ComposeRuleView<'_>) -> Vec<ExpansionConcept> {
+fn codes_inline_to_expansion(
+    include: &ComposeRuleView<'_>,
+    state: &mut ExpansionState,
+) -> Result<Vec<ExpansionConcept>, OperationOutcomeError> {
     include
         .concepts
         .iter()
         .flatten()
-        .map(|c| ExpansionConcept {
-            system: include.system.map(|system| Box::new(system.clone())),
-            code: Some(Box::new(c.code.clone())),
-            display: c.display.map(|display| Box::new(display.clone())),
-            ..Default::default()
+        .map(|c| {
+            let concept = ExpansionConcept {
+                system: include.system.map(|system| Box::new(system.clone())),
+                code: Some(Box::new(c.code.clone())),
+                display: c.display.map(|display| Box::new(display.clone())),
+                ..Default::default()
+            };
+            state.add_bytes(&concept)?;
+            Ok(concept)
         })
         .collect()
-}
-
-async fn resolve_codesystem<Resolver: CanonicalResolver>(
-    canonical_resolution: Resolver,
-    url: &str,
-) -> Result<Option<Arc<Resource>>, OperationOutcomeError> {
-    let code_system = canonical_resolution
-        .resolve(AnyResourceType::CodeSystem, url)
-        .await?;
-
-    Ok(code_system)
 }
 
 fn get_concepts(
@@ -218,12 +326,14 @@ fn code_system_concept_to_valueset_expansion(
     url: Option<&str>,
     version: Option<&str>,
     codesystem_concept: &[&dyn CodeSystemConceptView],
-) -> Vec<ExpansionConcept> {
+    state: &mut ExpansionState,
+) -> Result<Vec<ExpansionConcept>, OperationOutcomeError> {
     // Borrows the concepts and copies only what the expansion keeps, so a
-    // concept's definition and properties are never cloned.
-    codesystem_concept
-        .iter()
-        .map(|c| ExpansionConcept {
+    // concept's definition and properties are never cloned. Collecting
+    // results would grow the list as it goes: its length is known.
+    let mut expansion = Vec::with_capacity(codesystem_concept.len());
+    for c in codesystem_concept {
+        let mut concept = ExpansionConcept {
             system: url.map(|url| {
                 Box::new(FHIRUri {
                     value: Some(url.to_string()),
@@ -239,11 +349,18 @@ fn code_system_concept_to_valueset_expansion(
             code: Some(Box::new(c.code().clone())),
             display: c.display().map(|display| Box::new(display.clone())),
             designation: c.designations(),
-            contains: c
-                .concepts()
-                .map(|concepts| code_system_concept_to_valueset_expansion(url, version, &concepts)),
-        })
-        .collect()
+            ..Default::default()
+        };
+        state.add_bytes(&concept)?;
+
+        if let Some(concepts) = c.concepts() {
+            concept.contains = Some(code_system_concept_to_valueset_expansion(
+                url, version, &concepts, state,
+            )?);
+        }
+        expansion.push(concept);
+    }
+    Ok(expansion)
 }
 
 async fn get_valueset_expansion_contains<
@@ -255,7 +372,7 @@ async fn get_valueset_expansion_contains<
 ) -> Result<Vec<ExpansionConcept>, OperationOutcomeError> {
     if are_codes_inline(include) {
         state.add_concepts(include.concepts.as_ref().map_or(0, Vec::len))?;
-        Ok(codes_inline_to_expansion(include))
+        codes_inline_to_expansion(include, state)
     } else if !include.value_sets.is_empty() {
         let mut contains = vec![];
         for valueset_uri in &include.value_sets {
@@ -265,16 +382,17 @@ async fn get_valueset_expansion_contains<
         }
         Ok(contains)
     } else if let Some(uri) = include.system.and_then(|system| system.value.as_deref())
-        && let Some(resource) = resolve_codesystem(canonical_resolution.clone(), uri).await?
+        && let Some(resource) = state.code_system(canonical_resolution.clone(), uri).await?
         && let Some(code_system) = resource.as_code_system()
     {
         let concepts = get_concepts(code_system)?;
         state.add_concepts(count_concepts(&concepts))?;
-        Ok(code_system_concept_to_valueset_expansion(
+        code_system_concept_to_valueset_expansion(
             code_system.url(),
             code_system.version(),
             &concepts,
-        ))
+            state,
+        )
     } else {
         Ok(vec![])
     }
@@ -417,9 +535,9 @@ mod tests {
             CodeSystemConceptProperty, CodeSystemConceptPropertyValueTypeChoice,
         },
         terminology::BoundCode,
-        types::FHIRCanonical,
+        types::{Extension, ExtensionValueTypeChoice, FHIRCanonical},
     };
-    use std::collections::HashMap;
+    use std::sync::atomic::{AtomicUsize, Ordering};
 
     /// The expansion of the R4 value set `expand` answered with.
     fn r4_expansion(expanded: Resource) -> ValueSetExpansion {
@@ -698,6 +816,24 @@ mod tests {
         }
     }
 
+    /// Every concept of the code system at `url`.
+    fn include_system(url: &str) -> ValueSetComposeInclude {
+        ValueSetComposeInclude {
+            system: Some(Box::new(uri(url))),
+            ..Default::default()
+        }
+    }
+
+    /// The code system `http://example.org/cs` of `concepts`.
+    fn code_system(concepts: Vec<CodeSystemConcept>) -> Resource {
+        Resource::R4(r4::Resource::CodeSystem(CodeSystem {
+            url: Some(Box::new(uri("http://example.org/cs"))),
+            content: CodesystemContentMode::complete(),
+            concept: Some(concepts),
+            ..Default::default()
+        }))
+    }
+
     fn value_set(url: &str, include: Vec<ValueSetComposeInclude>) -> Resource {
         Resource::R4(r4::Resource::ValueSet(ValueSet {
             url: Some(Box::new(uri(url))),
@@ -868,6 +1004,31 @@ mod tests {
         assert_eq!(diagnostics(&error), diagnostic);
     }
 
+    /// The concepts at the top of the expansion.
+    async fn contains(resolver: Canonicals, url: &str) -> Vec<ValueSetExpansionContains> {
+        let output = FHIRCanonicalTerminology::new()
+            .expand(resolver, input_for(url))
+            .await
+            .unwrap();
+        r4_expansion(output).contains.unwrap()
+    }
+
+    /// The bytes of `concepts` and the ones nested in them as JSON, each
+    /// without its nested ones.
+    fn bytes(concepts: &[ValueSetExpansionContains]) -> usize {
+        concepts
+            .iter()
+            .map(|concept| {
+                let nested = concept.contains.as_deref().unwrap_or_default();
+                let alone = ValueSetExpansionContains {
+                    contains: None,
+                    ..concept.clone()
+                };
+                serde_json::to_string(&alone).unwrap().len() + bytes(nested)
+            })
+            .sum()
+    }
+
     #[tokio::test]
     async fn follows_included_value_sets_up_to_the_depth_limit() {
         let limits = ExpansionLimits::default();
@@ -944,10 +1105,198 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn refuses_an_expansion_with_more_bytes_than_the_limit() {
+        let limits = ExpansionLimits::default();
+        // One concept, large for its designation, that each include copies.
+        let mut large = concept("a", "Large");
+        large.designation = Some(vec![CodeSystemConceptDesignation {
+            value: Box::new(string(&"x".repeat(200_000))),
+            ..Default::default()
+        }]);
+        let url = "http://example.org/vs/repeated";
+        let resolver = |includes: usize| {
+            Canonicals::new(vec![
+                code_system(vec![large.clone()]),
+                value_set(url, vec![include_system("http://example.org/cs"); includes]),
+            ])
+        };
+        let includes = limits.max_expansion_bytes / bytes(&contains(resolver(1), url).await);
+
+        let at_limit = expand_within(limits, resolver(includes), url).await;
+        assert_eq!(at_limit.unwrap(), includes);
+
+        assert_too_costly(
+            expand_within(limits, resolver(includes + 1), url).await,
+            "ValueSet expands to more than 33554432 bytes",
+        );
+    }
+
+    #[tokio::test]
+    async fn counts_the_bytes_of_a_concept_however_it_is_included() {
+        // A concept and the one nested in it, which carries more than its code.
+        let mut child = concept("c", "Child");
+        child.code.extension = Some(vec![Extension {
+            url: "http://example.org/extension".to_string(),
+            value: Some(ExtensionValueTypeChoice::String(Box::new(string(
+                "Carried",
+            )))),
+            ..Default::default()
+        }]);
+        child.designation = Some(vec![CodeSystemConceptDesignation {
+            language: Some(Box::new(code("de"))),
+            value: Box::new(string("Kind")),
+            ..Default::default()
+        }]);
+        let mut parent = concept("p", "Parent");
+        parent.concept = Some(vec![child]);
+
+        let url = "http://example.org/vs/all";
+        let resolver = Canonicals::new(vec![
+            code_system(vec![parent]),
+            value_set("http://example.org/vs/inline", vec![include_codes(&["x"])]),
+            value_set(
+                url,
+                vec![
+                    include_system("http://example.org/cs"),
+                    include_codes(&["y", "z"]),
+                    include_value_sets(&["http://example.org/vs/inline"]),
+                ],
+            ),
+        ]);
+        let within = |max_expansion_bytes: usize| {
+            let limits = ExpansionLimits {
+                max_expansion_bytes,
+                ..ExpansionLimits::default()
+            };
+            expand_within(limits, resolver.clone(), url)
+        };
+
+        let contains = contains(resolver.clone(), url).await;
+        assert_eq!(contains.len(), 4);
+        let bytes = bytes(&contains);
+        assert!(serde_json::to_string(&contains).unwrap().len() > bytes);
+
+        assert_eq!(within(bytes).await.unwrap(), 4);
+        assert_too_costly(
+            within(bytes - 1).await,
+            &format!("ValueSet expands to more than {} bytes", bytes - 1),
+        );
+    }
+
+    #[tokio::test]
+    async fn counts_a_character_json_escapes_once() {
+        let url = "http://example.org/vs/inline";
+        let resolver = Canonicals::new(vec![value_set(url, vec![include_codes(&["a\"b"])])]);
+        let within = |max_expansion_bytes: usize| {
+            let limits = ExpansionLimits {
+                max_expansion_bytes,
+                ..ExpansionLimits::default()
+            };
+            expand_within(limits, resolver.clone(), url)
+        };
+
+        // As JSON the quote takes two bytes.
+        let bytes = bytes(&contains(resolver.clone(), url).await) - 1;
+
+        assert_eq!(within(bytes).await.unwrap(), 1);
+        assert_too_costly(
+            within(bytes - 1).await,
+            &format!("ValueSet expands to more than {} bytes", bytes - 1),
+        );
+    }
+
+    /// Resolves as `Canonicals` does and counts the code systems it is asked for.
+    #[derive(Clone)]
+    struct Counted {
+        canonicals: Canonicals,
+        code_systems: Arc<AtomicUsize>,
+    }
+
+    impl CanonicalResolver for Counted {
+        fn resolve(
+            &self,
+            resource_type: AnyResourceType,
+            canonical_url: &str,
+        ) -> impl Future<Output = Result<Option<Arc<Resource>>, OperationOutcomeError>> + Send
+        {
+            if resource_type == AnyResourceType::CodeSystem {
+                self.code_systems.fetch_add(1, Ordering::Relaxed);
+            }
+            self.canonicals.resolve(resource_type, canonical_url)
+        }
+    }
+
+    #[tokio::test]
+    async fn resolves_a_code_system_once_however_often_it_is_included() {
+        let known = "http://example.org/cs";
+        let unknown = "http://example.org/cs/unknown";
+        let url = "http://example.org/vs/repeated";
+        let resolver = Counted {
+            canonicals: Canonicals::new(vec![
+                code_system(vec![concept("a", "Alpha")]),
+                value_set("http://example.org/vs/known", vec![include_system(known)]),
+                value_set(
+                    url,
+                    vec![
+                        include_system(known),
+                        include_system(unknown),
+                        include_system(known),
+                        include_system(unknown),
+                        include_value_sets(&["http://example.org/vs/known"]),
+                    ],
+                ),
+            ]),
+            code_systems: Arc::new(AtomicUsize::new(0)),
+        };
+
+        let output = FHIRCanonicalTerminology::new()
+            .expand(resolver.clone(), input_for(url))
+            .await
+            .unwrap();
+
+        assert_eq!(r4_expansion(output).contains.unwrap().len(), 3);
+        assert_eq!(resolver.code_systems.load(Ordering::Relaxed), 2);
+    }
+
+    /// A value set that includes `included` code systems, none of them known,
+    /// each twice.
+    fn many_systems(included: usize) -> Canonicals {
+        let systems = (0..included).map(|i| format!("http://example.org/cs/{i}"));
+        Canonicals::new(vec![value_set(
+            "http://example.org/vs/systems",
+            systems
+                .flat_map(|system| vec![include_system(&system); 2])
+                .collect(),
+        )])
+    }
+
+    #[tokio::test]
+    async fn refuses_more_included_code_systems_than_the_limit() {
+        let limits = ExpansionLimits::default();
+        let url = "http://example.org/vs/systems";
+
+        let at_limit =
+            expand_within(limits, many_systems(limits.max_included_code_systems), url).await;
+        assert_eq!(at_limit.unwrap(), 0);
+
+        assert_too_costly(
+            expand_within(
+                limits,
+                many_systems(limits.max_included_code_systems + 1),
+                url,
+            )
+            .await,
+            "ValueSet includes more than 1000 code systems",
+        );
+    }
+
+    #[tokio::test]
     async fn expands_within_the_limits_it_is_given() {
         let limits = ExpansionLimits {
             max_expansion_concepts: 2,
+            max_expansion_bytes: 200,
             max_included_value_sets: 3,
+            max_included_code_systems: 1,
             max_value_set_depth: 1,
         };
 
@@ -977,6 +1326,22 @@ mod tests {
         assert_too_costly(
             expand_within(limits, codes(&["a", "b", "c"]), inline).await,
             "ValueSet expands to more than 2 concepts",
+        );
+        assert_too_costly(
+            expand_within(limits, codes(&["a", &"b".repeat(200)]), inline).await,
+            "ValueSet expands to more than 200 bytes",
+        );
+
+        let systems = "http://example.org/vs/systems";
+        assert_eq!(
+            expand_within(limits, many_systems(1), systems)
+                .await
+                .unwrap(),
+            0
+        );
+        assert_too_costly(
+            expand_within(limits, many_systems(2), systems).await,
+            "ValueSet includes more than 1 code systems",
         );
     }
 }
