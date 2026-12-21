@@ -5566,6 +5566,19 @@ mod tests {
         }
     }
 
+    /// A patient with `extensions` extensions side by side. Nested that many deep, a value
+    /// overflows the stack when it is dropped.
+    fn patient_with_extensions(extensions: usize) -> Patient {
+        let extension = Extension {
+            url: "u".to_string(),
+            ..Default::default()
+        };
+        Patient {
+            extension: Some(vec![extension; extensions]),
+            ..Default::default()
+        }
+    }
+
     #[tokio::test]
     async fn collections_within_the_limit_are_built() {
         // 65,536 items, by a call and by a call for each item.
@@ -5606,8 +5619,10 @@ mod tests {
             let names = format!("{}.{names}", doubled("name", 10));
             assert_eq!(count_of(&names, &patient).await, None);
         }
-        let patient = patient_extended(10_000);
-        let extensions = format!("{}.extension('u')", doubled("descendants()", 10));
+        let patient = patient_with_extensions(10_000);
+        let patients = doubled("$this", 10);
+        assert_eq!(count_of(&patients, &patient).await, Some(1_024));
+        let extensions = format!("{patients}.extension('u')");
         assert_eq!(count_of(&extensions, &patient).await, None);
 
         // Every item under each item, five times over: 60 extensions give 10^7 items.
