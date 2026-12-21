@@ -690,21 +690,20 @@ async fn resource_to_elastic_index(
             // A shared system parameter is a union with a branch per type: only
             // the branches that can select from this type are evaluated, and a
             // parameter with none has no value. A project's is evaluated as written.
-            let pruned;
-            let expression: &str = match param.level {
+            let pruned = match param.level {
                 ParameterLevel::System => {
-                    let Some(expression) = expression_branches::for_system_parameter(
+                    let Some(pruned) = expression_branches::for_system_parameter(
                         release,
                         expression,
                         resource_type.as_ref(),
                     ) else {
                         continue;
                     };
-                    pruned = expression;
-                    &pruned
+                    Some(pruned)
                 }
-                ParameterLevel::Project => expression,
+                ParameterLevel::Project => None,
             };
+            let expression = pruned.as_deref().unwrap_or(expression);
 
             let result = fp_engine
                 .evaluate(expression, vec![resource])
