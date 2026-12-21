@@ -1,4 +1,4 @@
-use haste_fhir_model::r4::generated::terminology::IssueType;
+use haste_fhir_model::terminology::IssueType;
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhirpath::{Config, FPEngine};
 use haste_reflect::MetaValue;
@@ -8,6 +8,9 @@ use std::sync::{Arc, LazyLock};
 use crate::conversion::stringify_meta_value;
 
 pub mod conversion;
+pub mod template;
+
+pub use template::{ReadTarget, ReadTemplate, SearchTemplate, TemplateError};
 
 static FP_EXPRESSION_REGEX: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"\{\{([^}]*)\}\}").expect("Failed to compile regex"));
@@ -74,8 +77,8 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
-    use haste_fhir_model::r4::generated::{
-        resources::Patient,
+    use haste_fhir_model::{
+        r4::generated::resources::Patient,
         types::{FHIRString, HumanName},
     };
     #[tokio::test]

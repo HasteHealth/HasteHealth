@@ -1,0 +1,11 @@
+{
+  "resourceType" : "Parameters",
+  "parameter" : [{
+    "name" : "message",
+    "valueString" : "$external:1:http://hl7.org/fhir/test/CodeSystem/target|http://hl7.org/fhir/test/CodeSystem/source$"
+  },
+  {
+    "name" : "result",
+    "valueBoolean" : false
+  }]
+}

@@ -18,6 +18,7 @@ members = [
     "crates/artifacts",
     "crates/codegen",
     "crates/config",
+    "crates/deidentify",
     "crates/document-storage",
     "crates/encryption",
     "crates/fhir-client",
@@ -39,6 +40,7 @@ members = [
     "crates/hl7v2",
     "crates/jwt",
     "crates/macro-loads",
+    "crates/migrations",
     "crates/openapi-schema-generator",
     "crates/operation-executor",
     "crates/pointer",
@@ -56,11 +58,129 @@ members = [
 ]
 
 [workspace.package]
-version = "0.130.14"
+version = "0.134.1"
 authors = ["Haste Health"]
 license = "Apache-2.0"
 homepage = "https://haste.health"
 edition = "2024"
+
+# What `cargo codegen` generates for each FHIR release: what each generator
+# reads and where it writes. From backend/:
+#
+#   cargo codegen types                      resources, data types, bound codes
+#   cargo codegen operations                 typed operation bindings
+#   cargo codegen search-param-cardinality   single-valued search parameters
+#   cargo codegen all                        the three above
+#
+# Add `--release <name>` to generate for one release only.
+#
+# To add a release, add `release.<name>` tables, named after its module in
+# haste-fhir-model. A generator with no table is skipped for that release.
+# Every release listed is in every build. A release still being written can
+# be left out of them: `feature = "<name>"` in its `release.<name>` table puts
+# what is generated outside its own files and names it behind that cargo
+# feature of haste-fhir-model.
+# Paths are relative to this file.
+
+# Input order is output order: structs are generated file by file.
+# Data types that every release listed here defines the same way are generated
+# once, into `output`, and re-exported by each release's module. The releases
+# are listed oldest first. `output` also gets shared-types.json, which lists
+# what is shared and why the rest is not.
+[workspace.metadata.codegen.shared]
+releases = ["r4", "r5"]
+output = "crates/fhir-model/src/shared/generated"
+# Haste Health's own resources belong to no release: generating fails unless
+# every release defines each one the same way, from shared types.
+must_be_shared = [
+    "../artifacts/haste/hastehealth-core/definitions/haste-health/structure_definition",
+]
+
+[workspace.metadata.codegen.release.r4.types]
+inputs = [
+    "../artifacts/haste/hastehealth-core/definitions/haste-health/structure_definition",
+    "../artifacts/haste/hastehealth-core/definitions/haste-health/terminology",
+    "../artifacts/r4/hl7-core/definitions/hl7/profiles-types.min.json",
+    "../artifacts/r4/hl7-core/definitions/hl7/profiles-resources.min.json",
+    "../artifacts/r4/hl7-core/definitions/hl7/valuesets.min.json",
+    "../artifacts/r4/hl7-core/definitions/hl7/v3-codesystems.min.json",
+    "../artifacts/haste/hastehealth-core/definitions/sql-on-fhir/definitions/ViewDefinition.json",
+    "../artifacts/haste/hastehealth-core/definitions/sql-on-fhir/terminology",
+]
+output = "crates/fhir-model/src/r4/generated"
+
+# R5's model. Its definitions also decide which data types and value sets are
+# shared.
+[workspace.metadata.codegen.release.r5.types]
+inputs = [
+    # Haste Health's own resources and value sets are the same in every
+    # release, so they are not under a release's directory.
+    "../artifacts/haste/hastehealth-core/definitions/haste-health/structure_definition",
+    "../artifacts/haste/hastehealth-core/definitions/haste-health/terminology",
+    "../artifacts/r5/hl7-core/definitions/hl7/profiles-types.min.json",
+    "../artifacts/r5/hl7-core/definitions/hl7/profiles-resources.min.json",
+    "../artifacts/r5/hl7-core/definitions/hl7/valuesets.min.json",
+    "../artifacts/haste/hastehealth-core/definitions/sql-on-fhir/definitions/ViewDefinition.json",
+    "../artifacts/haste/hastehealth-core/definitions/sql-on-fhir/terminology",
+]
+output = "crates/fhir-model/src/r5/generated"
+
+# Operations that belong to no release, generated once: a project of any
+# release invokes them.
+[workspace.metadata.codegen.shared.operations]
+inputs = [
+    # Operations only Haste Health has, such as $scopes and $evaluate-policy.
+    "../artifacts/haste/hastehealth-core/definitions/haste-health/operation",
+    # SQL on FHIR operations, such as $viewdefinition-run.
+    # See https://build.fhir.org/ig/FHIR/sql-on-fhir-v2/
+    "../artifacts/haste/hastehealth-core/definitions/sql-on-fhir/operations",
+]
+output = "crates/fhir-generated-ops/src/shared.rs"
+
+[workspace.metadata.codegen.release.r4.operations]
+inputs = [
+    # Operations used for backporting R5 subscriptions to R4, such as $status
+    # on Subscription.
+    # See https://build.fhir.org/ig/HL7/fhir-subscription-backport-ig/artifacts.html#2
+    "../artifacts/r4/r5-subscription-backport/operation_definition",
+    # The operations the FHIR specification defines, such as $validate,
+    # $expand and $everything.
+    "../artifacts/r4/hl7-core/definitions/hl7/profiles-resources.min.json",
+]
+output = "crates/fhir-generated-ops/src/r4.rs"
+
+# The operations R5's specification defines. R5 has subscriptions of its own,
+# so the backport's operations are R4's alone.
+[workspace.metadata.codegen.release.r5.operations]
+inputs = ["../artifacts/r5/hl7-core/definitions/hl7/profiles-resources.min.json"]
+output = "crates/fhir-generated-ops/src/r5.rs"
+
+[workspace.metadata.codegen.release.r4.search_param_cardinality]
+definitions = [
+    "../artifacts/haste/hastehealth-core/definitions/haste-health/structure_definition",
+    "../artifacts/r4/hl7-core/definitions/hl7/profiles-resources.min.json",
+    "../artifacts/r4/hl7-core/definitions/hl7/profiles-types.min.json",
+]
+parameters = [
+    "../artifacts/r4/hl7-core/definitions/hl7/search-parameters.min.json",
+    "../artifacts/haste/hastehealth-core/definitions/haste-health/search_parameter",
+]
+output = "crates/fhir-search/src/search_parameter_cardinality/r4.rs"
+
+# R5's, from R5's own definitions: R5 changed elements R4's parameters walk
+# (`Encounter.class` repeats) and named many parameters anew
+# (`CanonicalResource-date`).
+[workspace.metadata.codegen.release.r5.search_param_cardinality]
+definitions = [
+    "../artifacts/haste/hastehealth-core/definitions/haste-health/structure_definition",
+    "../artifacts/r5/hl7-core/definitions/hl7/profiles-resources.min.json",
+    "../artifacts/r5/hl7-core/definitions/hl7/profiles-types.min.json",
+]
+parameters = [
+    "../artifacts/r5/hl7-core/definitions/hl7/search-parameters.min.json",
+    "../artifacts/haste/hastehealth-core/definitions/haste-health/search_parameter",
+]
+output = "crates/fhir-search/src/search_parameter_cardinality/r5.rs"
 
 [workspace.dependencies]
 argon2 = { version = "0.6.0", default-features = false, features = [
@@ -70,9 +190,9 @@ argon2 = { version = "0.6.0", default-features = false, features = [
 ] }
 axum = { version = "0.8.9", default-features = false }
 base64 = { version = "0.23.1", default-features = false }
-bytes = { version = "1.12.1", default-features = false }
+bytes = { version = "1.12.2", default-features = false }
 chrono = { version = "0.4.45", default-features = false, features = ["clock"] }
-clap = { version = "4.6.7", default-features = false }
+clap = { version = "4.6.10", default-features = false }
 criterion = { version = "0.8", default-features = false }
 derivative = { version = "2.2.0", default-features = false }
 dotenvy = { version = "0.15.7", default-features = false }
@@ -89,49 +209,38 @@ moka = { version = "0.12.16", default-features = false }
 quote = { version = "1.0.47", default-features = false }
 proc-macro2 = { version = "1.0.107", default-features = false }
 proptest = { version = "1.12.0", default-features = false, features = ["std"] }
-regex = { version = "1.13.1", default-features = false, features = [
+regex = { version = "1.13.2", default-features = false, features = [
     "std",
     "perf",
     "unicode-perl",
 ] }
 reqwest = { version = "0.13", default-features = false }
 rust-embed = { version = "8.14.0", default-features = false }
-sentry = { version = "0.49.5", default-features = false }
-serde = { version = "1.0.229", default-features = false, features = ["alloc"] }
+sentry = { version = "0.49.6", default-features = false }
+serde = { version = "1.0.230", default-features = false, features = ["alloc"] }
 serde_path_to_error = "0.1.20"
-serde_json = { version = "1.0.154", default-features = false, features = [
+serde_json = { version = "1.0.157", default-features = false, features = [
     "alloc",
 ] }
-sqlx = { version = "0.9.0", default-features = false, features = [
+sqlx = { version = "0.9.1", default-features = false, features = [
     "derive",
     "macros",
     "migrate",
 ] }
-sqlx-postgres = { version = "0.9.0", default-features = false }
+sqlx-postgres = { version = "0.9.1", default-features = false }
 syn = { version = "3.0.10", default-features = false }
 thiserror = { version = "2.0.21", default-features = false }
 tokio = { version = "1.54.1", default-features = false }
 tracing = { version = "0.1.44", default-features = false }
-walkdir = { version = "2.5.0", default-features = false }
-
-# sqlx from the head of upstream main (still version 0.9.0) for the fix to
-# transact-rs/sqlx#4385: a request cancelled during BEGIN returned the pooled
-# connection with its transaction still open, which pinned max_safe_seq and
-# stalled the indexing worker. Patched rather than depended on directly so
-# that every `sqlx = "0.9"` requirement in the graph, including
-# tower-sessions-sqlx-store's, resolves to this one copy. Drop once a
-# crates.io release carries the fix.
-[patch.crates-io]
-sqlx = { git = "https://github.com/transact-rs/sqlx", rev = "987b8c5a74b6da8b71da6b5549925a7f6e59aac9" }
-sqlx-postgres = { git = "https://github.com/transact-rs/sqlx", rev = "987b8c5a74b6da8b71da6b5549925a7f6e59aac9" }
+walkdir = { version = "3.1.0", default-features = false }
 
 [dependencies]
 base64 = { workspace = true, features = ["alloc"] }
 chrono = { workspace = true }
 clap = { workspace = true, features = ["derive"] }
-clap_complete = { version = "4.6.11", features = ["unstable-dynamic"] }
+clap_complete = { version = "4.6.12", features = ["unstable-dynamic"] }
 clap-markdown = { version = "0.1.5" }
-dialoguer = { version = "0.12.0", default-features = false, features = [
+dialoguer = { version = "0.12.1", default-features = false, features = [
     "password",
 ] }
 figment = { workspace = true, features = ["toml", "env"] }
@@ -144,19 +253,20 @@ opentelemetry-otlp = { version = "0.33.1", default-features = false, features = 
     "logs",
     "reqwest-blocking-client",
 ] }
-opentelemetry-stdout = { version = "0.33.1", default-features = false }
+opentelemetry-stdout = { version = "0.33.2", default-features = false }
 opentelemetry_sdk = { version = "0.33.1", default-features = false, features = [
     "logs",
 ] }
 mimalloc = { workspace = true }
-quote = { workspace = true }
 rand = { version = "0.10", default-features = false, features = ["std"] }
 reqwest = { workspace = true }
 sentry = { workspace = true, features = ["tracing"] }
-sha2 = { version = "0.11.1", default-features = false }
+sha2 = { version = "0.11.3", default-features = false }
 similar = { version = "3.2.1", default-features = false, features = ["text"] }
 serde = { workspace = true }
-serde_json = { workspace = true }
+# `preserve_order`: the CLI indents a resource from its JSON value, which
+# keeps the keys in the order they were written.
+serde_json = { workspace = true, features = ["preserve_order"] }
 tokio = { workspace = true, features = [
     "fs",
     "io-util",
@@ -168,7 +278,7 @@ tokio = { workspace = true, features = [
     "sync",
     "time",
 ] }
-toml = { version = "1.2.1", default-features = false, features = [
+toml = { version = "1.2.3", default-features = false, features = [
     "display",
     "parse",
     "serde",
@@ -183,7 +293,6 @@ tracing-tree = { version = "0.4.1", default-features = false }
 walkdir = { workspace = true }
 
 haste-artifact-patcher = { path = "./crates/artifact-patcher" }
-haste-codegen = { path = "./crates/codegen" }
 haste-config = { path = "./crates/config" }
 haste-fhir-client = { path = "./crates/fhir-client", features = ["http"] }
 haste-fhir-converter = { path = "./crates/fhir-converter" }
@@ -196,6 +305,7 @@ haste-fhir-serialization-json = { path = "./crates/fhir-serialization-json" }
 haste-fhirpath = { path = "./crates/fhirpath" }
 haste-hl7v2 = { path = "./crates/hl7v2" }
 haste-jwt = { path = "./crates/jwt" }
+haste-migrations = { path = "./crates/migrations" }
 haste-repository = { path = "./crates/repository" }
 haste-server = { path = "./crates/server" }
 haste-subscription = { path = "./crates/subscription" }

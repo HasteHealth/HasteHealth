@@ -1,5 +1,6 @@
 [package]
 name = "haste-document-storage"
+publish = false
 description = "Backend-agnostic document (blob) storage for Haste Health."
 version = { workspace = true }
 edition = { workspace = true }

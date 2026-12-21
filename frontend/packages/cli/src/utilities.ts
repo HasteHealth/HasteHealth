@@ -2,27 +2,29 @@ import { Command } from "commander";
 import fs from "node:fs";
 import path from "node:path";
 
-import { FHIR_VERSION, R4, R4B } from "@haste-health/fhir-types/versions";
+import {
+  FHIR_VERSION,
+  FHIR_VERSIONS_SUPPORTED,
+  fhirVersion,
+  releaseName,
+} from "@haste-health/fhir-types/versions";
 
 type MutationOptions = { file?: string; data?: string };
 
 export namespace conversion {
+  /** Reads a FHIR version given as a release name (`r4`) or a version number (`4.0`). */
   export function asFHIRType(fhirType: string): FHIR_VERSION {
-    switch (fhirType) {
-      case "r4":
-      case R4: {
-        return R4;
-      }
-      case "r4b":
-      case R4B: {
-        return R4B;
-      }
-      default: {
-        throw new Error(
-          "invalid FHIR version must be 'r4' or 'r4b' or '4.3' or '4.0'"
-        );
-      }
+    const version =
+      fhirVersion(fhirType) ??
+      FHIR_VERSIONS_SUPPORTED.find((version) => version === fhirType);
+    if (!version) {
+      throw new Error(
+        `invalid FHIR version must be one of ${FHIR_VERSIONS_SUPPORTED.flatMap(
+          (version) => [`'${releaseName(version)}'`, `'${version}'`]
+        ).join(", ")}`
+      );
     }
+    return version;
   }
 }
 

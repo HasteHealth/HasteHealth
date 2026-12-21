@@ -10,12 +10,12 @@ import {
   id,
   uri,
 } from "@haste-health/fhir-types/r4/types";
-import { R4 } from "@haste-health/fhir-types/versions";
 
 import ResourceEditorComponent, {
   AdditionalContent,
 } from "../../components/ResourceEditor";
 import { getClient } from "../../db/client";
+import { getFHIRVersion } from "../../db/fhirVersion";
 
 interface SubscriptionEditorProps extends AdditionalContent {
   resource: Subscription | undefined;
@@ -80,7 +80,7 @@ function ChannelParameters({
                   <button
                     type="button"
                     aria-label={`Remove header ${index + 1}`}
-                    className="absolute top-1 right-1 text-slate-400 cursor-pointer hover:text-slate-500 "
+                    className="absolute top-1 right-1 text-ink-subtle cursor-pointer hover:text-ink-muted "
                     onClick={() => {
                       const header = (resource?.channel.header ?? [])
                         .slice(0, index)
@@ -106,7 +106,7 @@ function ChannelParameters({
             <div className="mt-1">
               <button
                 type="button"
-                className="flex items-center cursor-pointer text-xs hover:text-brand-700 text-brand-600"
+                className="flex items-center cursor-pointer text-xs hover:text-brand-700 dark:hover:text-brand-300 text-brand-600 dark:text-brand-400"
                 onClick={() => {
                   onChange({
                     ...resource,
@@ -174,6 +174,7 @@ function SimpleSubscriptionView({
   onChange: React.Dispatch<React.SetStateAction<ConcreteType | undefined>>;
 }>) {
   const client = useAtomValue(getClient);
+  const fhirVersion = useAtomValue(getFHIRVersion);
   const [channel, setChannel] = useState<
     Subscription["channel"]["type"] | undefined
   >();
@@ -187,16 +188,16 @@ function SimpleSubscriptionView({
   }, [resource]);
   return (
     <div className="space-y-3 p-2">
-      <div className="rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-600">
+      <div className="rounded-md border border-line bg-surface-muted px-3 py-2 text-sm text-ink-body">
         Use the quick editor to define criteria, delivery channel, and endpoint
         settings for this subscription.
       </div>
 
-      <div className="space-y-2 rounded-md border border-slate-200 bg-white p-3">
+      <div className="space-y-2 rounded-md border border-line bg-surface p-3">
         <FHIRCodeEditable
           required
           client={client}
-          fhirVersion={R4}
+          fhirVersion={fhirVersion}
           system={"http://hl7.org/fhir/ValueSet/subscription-status" as uri}
           label="Status"
           value={resource?.status}
@@ -234,7 +235,7 @@ function SimpleSubscriptionView({
         />
       </div>
 
-      <div className="space-y-2 rounded-md border border-slate-200 bg-white p-3">
+      <div className="space-y-2 rounded-md border border-line bg-surface p-3">
         <Select
           required
           label="Channel"

@@ -5,7 +5,6 @@ import classNames from "classnames";
 import { basicSetup } from "codemirror";
 import React, { useEffect, useMemo, useState } from "react";
 
-import { resourceTypes } from "@haste-health/fhir-types/r4/sets";
 import {
   OperationDefinition,
   Parameters,
@@ -16,6 +15,7 @@ import { CodeMirror } from "../../base/codemirror";
 import { Input } from "../../base/input";
 import { Loading } from "../../base/loading";
 import { Select } from "../../base/select";
+import { fhirTypeProvider } from "../fhirpath/types";
 import { Outcome, OutcomePanel, toOutcome } from "../resources/OutcomePanel";
 import { ClientProps } from "../types";
 import { OperationParametersEditor } from "./OperationParametersEditor";
@@ -66,7 +66,7 @@ type Result =
 
 function SectionTitle({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+    <span className="text-xs font-semibold uppercase tracking-wide text-ink-muted">
       {children}
     </span>
   );
@@ -91,15 +91,20 @@ function invocationTarget(
 function StatusChip({ result }: Readonly<{ result: Result }>) {
   if (result.status === "idle") return null;
   if (result.status === "running") {
-    return <span className="text-xs text-slate-500">Running...</span>;
+    return <span className="text-xs text-ink-muted">Running...</span>;
   }
   const succeeded = result.status === "success";
   return (
     <span
-      className={classNames("rounded-sm px-1.5 py-0.5 text-[11px] font-medium", {
-        "bg-emerald-100 text-emerald-800": succeeded,
-        "bg-red-100 text-red-800": !succeeded,
-      })}
+      className={classNames(
+        "rounded-sm px-1.5 py-0.5 text-[11px] font-medium",
+        {
+          "bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300":
+            succeeded,
+          "bg-red-100 text-red-800 dark:bg-red-500/15 dark:text-red-300":
+            !succeeded,
+        },
+      )}
     >
       {succeeded ? "Succeeded" : "Failed"} in {result.ms} ms
     </span>
@@ -163,11 +168,13 @@ export function OperationInvocationPanel({
 
   const typeOptions = useMemo(
     () =>
-      (allowedTypes.length > 0
-        ? allowedTypes
-        : [...resourceTypes].sort((a, b) => a.localeCompare(b))
+      (
+        (allowedTypes.length > 0
+          ? allowedTypes
+          : (fhirTypeProvider(fhirVersion).resourceTypes?.() ??
+            [])) as readonly string[]
       ).map((type) => ({ value: type, label: type })),
-    [typesKey],
+    [typesKey, fhirVersion],
   );
 
   const target = invocationTarget(level, resourceType, id);
@@ -225,7 +232,7 @@ export function OperationInvocationPanel({
   };
 
   return (
-    <div className="flex h-full min-h-0 flex-col bg-white">
+    <div className="flex h-full min-h-0 flex-col bg-surface">
       <section
         aria-label="Input"
         className="min-h-0 flex-[3] space-y-4 overflow-auto p-3"
@@ -252,7 +259,7 @@ export function OperationInvocationPanel({
             />
           </div>
           {levels.length === 0 && (
-            <p className="rounded-md border border-amber-200 bg-amber-50 px-2 py-1.5 text-xs text-amber-800">
+            <p className="rounded-md border border-amber-200 bg-amber-50 px-2 py-1.5 text-xs text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300">
               The definition allows no level: set system, type or instance to
               true.
             </p>
@@ -289,10 +296,10 @@ export function OperationInvocationPanel({
         />
       </section>
 
-      <div className="space-y-1 border-y border-slate-200 bg-slate-50 px-3 py-2">
+      <div className="space-y-1 border-y border-line bg-surface-muted px-3 py-2">
         <div className="flex items-center gap-2">
           <code
-            className="min-w-0 flex-1 truncate rounded-sm border border-slate-200 bg-white px-2 py-1 font-mono text-xs text-slate-700"
+            className="min-w-0 flex-1 truncate rounded-sm border border-line bg-surface px-2 py-1 font-mono text-xs text-ink-body"
             title={`POST ${path}`}
           >
             POST {path}
@@ -313,16 +320,18 @@ export function OperationInvocationPanel({
           </Button>
         </div>
         {disabledReason && (
-          <p className="text-xs text-amber-700">{disabledReason}</p>
+          <p className="text-xs text-amber-700 dark:text-warning">
+            {disabledReason}
+          </p>
         )}
         {missing.length > 0 && (
-          <p className="text-xs text-amber-700">
+          <p className="text-xs text-amber-700 dark:text-warning">
             Required parameters without a value:{" "}
             <span className="font-mono">{missing.join(", ")}</span>
           </p>
         )}
         {!disabledReason && runHint && (
-          <p className="text-xs text-slate-500">{runHint}</p>
+          <p className="text-xs text-ink-muted">{runHint}</p>
         )}
       </div>
 
@@ -359,7 +368,7 @@ export function OperationInvocationPanel({
           />
         )}
         {result.status === "success" && outputMode === "json" && (
-          <div className="overflow-hidden rounded-md border border-slate-200">
+          <div className="overflow-hidden rounded-md border border-line">
             <CodeMirror
               readOnly
               extensions={jsonExtensions}
@@ -371,6 +380,7 @@ export function OperationInvocationPanel({
         {(result.status === "idle" ||
           (result.status === "success" && outputMode === "form")) && (
           <OperationParametersView
+            fhirVersion={fhirVersion}
             operationDefinition={operationDefinition}
             value={result.status === "success" ? result.output : undefined}
           />

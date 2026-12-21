@@ -13,7 +13,8 @@ import { ConformanceOverview } from "@site/src/components/TestSuites";
 Haste Health's conformance claims come from FHIR `TestScript`s that run in CI on
 every change to `main`. Each suite below has its own page with every
 TestScript, every check it makes and the latest result, failures and known gaps
-included. The scripts themselves are in the public repository under
+included. The core suite runs once for each [FHIR version](/docs/core_concepts/fhir_versions)
+a project can speak, R4 and R5; the implementation guide suites run on R4. The scripts themselves are in the public repository under
 [`backend/testscripts`](https://github.com/HasteHealth/HasteHealth/tree/main/backend/testscripts).
 
 <ConformanceOverview />

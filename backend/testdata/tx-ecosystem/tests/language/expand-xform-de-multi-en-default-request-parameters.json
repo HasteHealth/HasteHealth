@@ -1,0 +1,16 @@
+{
+  "resourceType" : "Parameters",
+  "parameter" : [{
+    "name" : "url",
+    "valueUri" : "http://hl7.org/fhir/test/ValueSet/de-multi"
+  },{
+    "name" : "displayLanguage",
+    "valueCode" : "en,*"
+  },{
+    "name" : "includeDesignations",
+    "valueBoolean" : true
+  },{
+    "name" : "excludeNested",
+    "valueBoolean" : true
+  }]
+}

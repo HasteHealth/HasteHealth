@@ -1,0 +1,105 @@
+---
+sidebar_position: 1.5
+title: FHIR versions
+description: Haste Health serves FHIR R4 and FHIR R5. A project speaks one of them, chosen when it is created, and refuses what only the other has.
+tags:
+  - fhir
+  - R4
+  - R5
+  - projects
+---
+
+# FHIR versions
+
+Haste Health serves **FHIR R4** (4.0.1) and **FHIR R5** (5.0.0). The version
+belongs to a [project](/docs/core_concepts/platform_architecture): each project
+speaks one of them, and one tenant can hold projects of both.
+
+| | R4 project | R5 project |
+| --- | --- | --- |
+| `Project.fhirVersion` | `r4` | `r5` |
+| `CapabilityStatement.fhirVersion` | `4.0.1` | `5.0.0` |
+| Resource and data types | [R4 reference](/docs/reference/fhir/model/resources) | [R5 reference](/docs/reference/fhir/r5/model/resources) |
+| Interactions and operations | [R4 system-level API](/docs/reference/fhir/system) | [R5 system-level API](/docs/reference/fhir/r5/system) |
+| What is tested | [FHIR R4 core](/docs/reference/conformance/test-coverage) | [FHIR R5 core](/docs/reference/conformance/test-coverage-r5) |
+
+## Choosing a project's version
+
+A project gets its version when it is created, in the `fhirVersion` of its
+`Project` resource, and keeps it: the version of an existing project cannot be
+changed, and resources are not converted from one version to the other.
+
+```http
+POST /w/{tenant}/system/api/v1/fhir/Project
+Content-Type: application/fhir+json
+
+{ "resourceType": "Project", "name": "Research", "fhirVersion": "r5" }
+```
+
+A tenant's `system` project is always R4. It holds the tenant's users,
+projects and identity providers, and those are written there whatever version
+the tenant's other projects speak. An R5 project reads its users and projects
+from the `system` project, and holds its own access policies, client
+applications and memberships.
+
+On a server you host, the versions projects may be created as are the ones the
+[`fhir.versions`](/docs/reference/configuration#fhir) setting lists: both by
+default.
+
+## The same API for both
+
+A project of either version has the same URL layout, the same interactions
+and system-level operations, and signs clients in the same way. What differs
+is what the version itself defines: the resource types, their elements and
+their search parameters.
+
+The base URL does not name the version, because the project does:
+
+```
+https://[host]/w/[tenant]/[project]/api/v1/fhir/Patient/12345
+```
+
+The form with the version in the path also works, `.../api/v1/fhir/r5/Patient/12345`
+in an R5 project, and is deprecated for new integrations. A request whose path
+names a version the project does not speak is refused with `not-supported`
+rather than answered in the wrong version.
+
+## A project refuses the other version
+
+An R5 project stores R5 resources only, and an R4 project R4 resources only:
+
+- A resource type only the other version has is not in the project's
+  CapabilityStatement, and a request for it is answered `400`:
+  `ActorDefinition` is an R5 type and an R4 project has none, `MedicinalProduct`
+  is an R4 type and an R5 project has none.
+- An element only the other version defines on a type both have is refused when
+  it is written, with an OperationOutcome that names the element.
+
+Both are tested on every change, see
+[FHIR release isolation](/docs/reference/conformance/cross-release).
+
+## What else follows the project's version
+
+- **Implementation guides.** A package is installed into a project when it is
+  for the project's version: an R5 project takes packages whose `package.json`
+  lists a 5.0.x version in `fhirVersions`. See
+  [implementation guides](/docs/guides/implementation_guides#fhir-versions).
+- **MCP.** The REST tools of a project's [MCP endpoint](/docs/api/rest_api/model_context_protocol/endpoint)
+  carry its version in their names: `fhir_r4_search` in an R4 project,
+  `fhir_r5_search` in an R5 one.
+- **The CLI.** A profile names the version its server speaks, with
+  `--fhir-version r5` or `fhir_version = "r5"` in the profile. See the
+  [CLI tutorial](/docs/tutorials/cli).
+- **The TypeScript SDK.** `@haste-health/fhir-types` has each version's types
+  (`@haste-health/fhir-types/r4/types`, `@haste-health/fhir-types/r5/types`),
+  and the client takes the version, `R4` or `R5`, with each call. See the
+  [TypeScript SDK](/docs/api/sdks/typescript).
+
+## What is tested in each version
+
+The [FHIR R4 core](/docs/reference/conformance/test-coverage) and
+[FHIR R5 core](/docs/reference/conformance/test-coverage-r5) suites create,
+read, update, patch, delete and search every resource type of their version on
+both search backends, and publish what fails. The implementation guide suites
+(US Core, CARIN Blue Button), the ONC (g)(10) suite, the access control suite
+and the SQL on FHIR suite run on R4 projects.

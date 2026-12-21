@@ -1,0 +1,24 @@
+{
+  "resourceType" : "CodeSystem",
+  "id" : "hierarchy-is-a",
+  "url" : "http://hl7.org/fhir/test/CodeSystem/hierarchy-is-a",
+  "version" : "1.0.0",
+  "name" : "TestCodeSystemHierarchyIsA",
+  "title" : "Test Code System: hierarchyMeaning is-a",
+  "status" : "active",
+  "experimental" : false,
+  "date" : "2026-12-04",
+  "publisher" : "FHIR Project",
+  "description" : "A code with a code nested in it, in a code system whose hierarchyMeaning is is-a",
+  "caseSensitive" : true,
+  "hierarchyMeaning" : "is-a",
+  "content" : "complete",
+  "concept" : [{
+    "code" : "parent",
+    "display" : "Parent",
+    "concept" : [{
+      "code" : "child",
+      "display" : "Child"
+    }]
+  }]
+}

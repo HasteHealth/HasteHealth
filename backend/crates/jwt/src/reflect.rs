@@ -3,8 +3,8 @@ use haste_reflect::MetaValue;
 use std::any::Any;
 
 impl MetaValue for TenantId {
-    fn fields(&self) -> Vec<&'static str> {
-        vec![]
+    fn fields(&self) -> &'static [&'static str] {
+        &[]
     }
 
     fn get_field<'a>(&'a self, _field: &str) -> Option<&'a dyn MetaValue> {
@@ -31,8 +31,16 @@ impl MetaValue for TenantId {
         self
     }
 
+    fn as_any_mut(&mut self) -> &mut dyn Any {
+        self
+    }
+
     fn flatten(&self) -> Vec<&dyn MetaValue> {
         vec![self]
+    }
+
+    fn flatten_into<'a>(&'a self, out: &mut Vec<&'a dyn MetaValue>) {
+        out.push(self);
     }
 
     fn is_many(&self) -> bool {
@@ -41,8 +49,8 @@ impl MetaValue for TenantId {
 }
 
 impl MetaValue for ProjectId {
-    fn fields(&self) -> Vec<&'static str> {
-        vec![]
+    fn fields(&self) -> &'static [&'static str] {
+        &[]
     }
 
     fn get_field<'a>(&'a self, _field: &str) -> Option<&'a dyn MetaValue> {
@@ -69,8 +77,16 @@ impl MetaValue for ProjectId {
         self
     }
 
+    fn as_any_mut(&mut self) -> &mut dyn Any {
+        self
+    }
+
     fn flatten(&self) -> Vec<&dyn MetaValue> {
         vec![self]
+    }
+
+    fn flatten_into<'a>(&'a self, out: &mut Vec<&'a dyn MetaValue>) {
+        out.push(self);
     }
 
     fn is_many(&self) -> bool {
@@ -79,8 +95,8 @@ impl MetaValue for ProjectId {
 }
 
 impl MetaValue for ResourceId {
-    fn fields(&self) -> Vec<&'static str> {
-        vec![]
+    fn fields(&self) -> &'static [&'static str] {
+        &[]
     }
 
     fn get_field<'a>(&'a self, _field: &str) -> Option<&'a dyn MetaValue> {
@@ -107,8 +123,16 @@ impl MetaValue for ResourceId {
         self
     }
 
+    fn as_any_mut(&mut self) -> &mut dyn Any {
+        self
+    }
+
     fn flatten(&self) -> Vec<&dyn MetaValue> {
         vec![self]
+    }
+
+    fn flatten_into<'a>(&'a self, out: &mut Vec<&'a dyn MetaValue>) {
+        out.push(self);
     }
     fn is_many(&self) -> bool {
         false
@@ -116,8 +140,8 @@ impl MetaValue for ResourceId {
 }
 
 impl MetaValue for VersionId {
-    fn fields(&self) -> Vec<&'static str> {
-        vec![]
+    fn fields(&self) -> &'static [&'static str] {
+        &[]
     }
 
     fn get_field<'a>(&'a self, _field: &str) -> Option<&'a dyn MetaValue> {
@@ -144,8 +168,16 @@ impl MetaValue for VersionId {
         self
     }
 
+    fn as_any_mut(&mut self) -> &mut dyn Any {
+        self
+    }
+
     fn flatten(&self) -> Vec<&dyn MetaValue> {
         vec![self]
+    }
+
+    fn flatten_into<'a>(&'a self, out: &mut Vec<&'a dyn MetaValue>) {
+        out.push(self);
     }
 
     fn is_many(&self) -> bool {

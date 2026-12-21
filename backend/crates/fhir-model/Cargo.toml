@@ -8,9 +8,16 @@ homepage = { workspace = true }
 
 [features]
 sqlx = ["dep:sqlx"]
-# Exposes `r4::strategies`, the proptest generators for FHIR primitives, to
+# Exposes `strategies`, the proptest generators for FHIR primitives, to
 # other crates' dev-dependencies.
 testing = ["dep:proptest"]
+
+# The crate's tests are under tests/. A unit test in src/ would have Cargo
+# compile the whole generated model a second time, next to the library, as its
+# test harness: that is 9 GB of memory twice at once, more than CI's runners
+# have. `.github/workflows/test_units.yml` fails on one.
+[lib]
+test = false
 
 [dependencies]
 haste-fhir-serialization-json = { path = "../fhir-serialization-json", version = "0.*", features = [
@@ -22,13 +29,18 @@ chrono = { workspace = true }
 proptest = { workspace = true, optional = true }
 regex = { workspace = true }
 serde = { workspace = true, features = ["derive"] }
-serde_json = { workspace = true }
+# `std`: `to_writer`, which `implement_json!` calls for `Json::write_json`.
+serde_json = { workspace = true, features = ["std"] }
 sqlx = { workspace = true, optional = true, features = ["postgres"] }
 thiserror = { workspace = true }
 
 [dev-dependencies]
+# `strategies`, for the property tests under tests/.
+haste-fhir-model = { path = ".", features = ["testing"] }
 criterion = { workspace = true }
 proptest = { workspace = true }
+# `from_reader`, for the tests that read a resource from a reader.
+serde_json = { workspace = true, features = ["std"] }
 
 [[bench]]
 name = "serialization_bench"
@@ -36,4 +48,16 @@ harness = false
 
 [[bench]]
 name = "datetime_bench"
+harness = false
+
+[[bench]]
+name = "extension_values_bench"
+harness = false
+
+[[bench]]
+name = "reflect_bench"
+harness = false
+
+[[bench]]
+name = "release_bench"
 harness = false

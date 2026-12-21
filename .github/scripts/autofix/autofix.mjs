@@ -312,6 +312,10 @@ End with a Markdown summary for the pull request under "### Claude": what you ch
 function applyChanges(job) {
   const patch = join(job, "changes.patch");
   if (!statSync(patch).size) return;
+  // The filters below match a rename or a copy by one of its two names, so
+  // the other could be outside the paths. The fix job writes neither.
+  if (/^(rename|copy) (from|to) /m.test(readFileSync(patch, "utf8")))
+    throw new Error(`${patch} renames or copies a file.`);
   const only = (flag) => audit.paths.map((path) => `--${flag}=${path}/*`);
   const outside = output([
     "git",
@@ -325,6 +329,15 @@ function applyChanges(job) {
       `::warning::Leaving out changes outside ${audit.paths.join(", ")}:\n${outside}`,
     );
   run(["git", "apply", "--index", ...only("include"), patch]);
+  const stray = output(cmd`git diff --cached --name-only --no-renames`)
+    .split("\n")
+    .filter(
+      (file) => file && !audit.paths.some((path) => file.startsWith(`${path}/`)),
+    );
+  if (stray.length)
+    throw new Error(
+      `Staged outside ${audit.paths.join(", ")}: ${stray.join(", ")}`,
+    );
 }
 
 // Names of the Claude steps that started (running or finished) since `time`.

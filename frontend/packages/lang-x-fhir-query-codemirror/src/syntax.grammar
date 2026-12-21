@@ -1,0 +1,52 @@
+// x-fhir-query (https://hl7.org/fhir/R4/fhir-xquery.html): a FHIR search whose values
+// may hold `{{ FHIRPath }}` expressions. The text between `{{` and the first `}}` is
+// FHIRPath, parsed by @haste-health/lang-fp (see index.ts), as the server reads it.
+//
+// Three shapes, one per top rule:
+//   Query       `Patient?name={{%name}}`, `Patient/{{%id}}`, `?name=x`
+//   Parameters  `patient={{%principal.patient}}&status=active`, a leading `?` allowed
+//   Read        `Practitioner/{{%principal.user}}`, or an id alone
+
+@top Query { ResourcePath? ("?" parameterList)? }
+
+@top Parameters { "?"? parameterList }
+
+@top Read { PathSegment ("/" PathSegment)? }
+
+parameterList { Parameter? ("&" Parameter?)* }
+
+ResourcePath { ResourceType ("/" PathSegment)* }
+
+PathSegment { (SegmentText | Template)+ }
+
+// `name`, `name:exact`, `subject:Patient.name`, `_has:Observation:patient:code`.
+Parameter { ParameterName (":" Modifier | "." ParameterName)* ("=" Value?)? }
+
+Value { (ValueText | Template | ",")+ }
+
+Template { "{{" TemplateContent? "}}" }
+
+ResourceType { name }
+
+ParameterName { name }
+
+Modifier { name }
+
+@tokens {
+  name { $[A-Za-z0-9_\-]+ }
+
+  // A value's text, up to a `&`, a `,` or a `{{`; `\` escapes the next character.
+  ValueText { (![&,{\\] | "\\" _ | "{" ![{&,])+ }
+
+  // A path segment's text, up to a `/`, a `?` or a `{{`.
+  SegmentText { (![/?&{] | "{" ![{/?&])+ }
+
+  // Everything up to the first `}}`.
+  TemplateContent { (![}] | "}" ![}])+ }
+
+  @precedence { "{{", ValueText, SegmentText }
+
+  "{{" "}}"
+
+  "?" "&" "=" ":" "." "," "/"
+}

@@ -1,6 +1,6 @@
 use crate::config::ServerConfig;
-use haste_fhir_model::r4::generated::{
-    resources::ClientApplication,
+use haste_fhir_model::{
+    shared::generated::resources::ClientApplication,
     terminology::{ClientapplicationGrantType, ClientapplicationResponseTypes},
     types::FHIRString,
 };

@@ -1,0 +1,251 @@
+{
+    "id": "cross-release-r5-contract",
+    "url": "https://haste.health/fhir/TestScript/cross-release-r5-contract",
+    "title": "R5 refuses R4's Contract elements",
+    "name": "R5 refuses R4's Contract elements",
+    "status": "active",
+    "description": "Every element only R4's Contract has is refused by a R5 project: each is added by a JSON Patch to a Contract the project accepted, and the patch is refused.",
+    "resourceType": "TestScript",
+    "contained": [
+        {
+            "id": "contract-accepted-1",
+            "resourceType": "Contract",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "cross-release-r5-contract-test"
+                    }
+                ]
+            }
+        },
+        {
+            "id": "patch-1",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL3Rlcm0iLCAidmFsdWUiOiBbeyJvZmZlciI6IHsiaWQiOiAiZXhhbXBsZSJ9LCAiYWN0aW9uIjogW3sidHlwZSI6IHsidGV4dCI6ICJleGFtcGxlIn0sICJpbnRlbnQiOiB7InRleHQiOiAiZXhhbXBsZSJ9LCAic3RhdHVzIjogeyJ0ZXh0IjogImV4YW1wbGUifSwgInJlYXNvbkNvZGUiOiBbeyJ0ZXh0IjogImV4YW1wbGUifV19XX1dfV0="
+        },
+        {
+            "id": "patch-2",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL3Rlcm0iLCAidmFsdWUiOiBbeyJvZmZlciI6IHsiaWQiOiAiZXhhbXBsZSJ9LCAiYWN0aW9uIjogW3sidHlwZSI6IHsidGV4dCI6ICJleGFtcGxlIn0sICJpbnRlbnQiOiB7InRleHQiOiAiZXhhbXBsZSJ9LCAic3RhdHVzIjogeyJ0ZXh0IjogImV4YW1wbGUifSwgInJlYXNvblJlZmVyZW5jZSI6IFt7ImRpc3BsYXkiOiAiZXhhbXBsZSJ9XX1dfV19XQ=="
+        }
+    ],
+    "fixture": [
+        {
+            "id": "fixture-contract-accepted-1",
+            "resource": {
+                "reference": "#contract-accepted-1"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-1",
+            "resource": {
+                "reference": "#patch-1"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-2",
+            "resource": {
+                "reference": "#patch-2"
+            },
+            "autocreate": false,
+            "autodelete": false
+        }
+    ],
+    "test": [
+        {
+            "id": "01-create-contract",
+            "name": "An R5 Contract is accepted",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "create"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "create"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "Contract",
+                        "sourceId": "fixture-contract-accepted-1",
+                        "responseId": "contract-accepted-1-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "resource": "Contract",
+                        "direction": "response",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "contract-accepted-1-created"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "02-refuse-1",
+            "name": "Contract.term.action.reasonCode (R4 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "Contract",
+                        "targetId": "contract-accepted-1-response",
+                        "sourceId": "fixture-patch-1",
+                        "responseId": "patch-1-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "patch-1-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]reasonCode[^A-Za-z0-9].*')",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "patch-1-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "03-refuse-2",
+            "name": "Contract.term.action.reasonReference (R4 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "Contract",
+                        "targetId": "contract-accepted-1-response",
+                        "sourceId": "fixture-patch-2",
+                        "responseId": "patch-2-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "patch-2-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]reasonReference[^A-Za-z0-9].*')",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "patch-2-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "04-unchanged-contract",
+            "name": "The Contract is as it was created",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "read"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "read"
+                                    }
+                                ]
+                            }
+                        ],
+                        "targetId": "contract-accepted-1-response",
+                        "responseId": "contract-accepted-1-response-read"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "Contract.meta.versionId",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "contract-accepted-1-response-unchanged",
+                        "operator": "equals",
+                        "compareToSourceId": "contract-accepted-1-response",
+                        "compareToSourceExpression": "Contract.meta.versionId"
+                    }
+                }
+            ]
+        }
+    ],
+    "teardown": {
+        "action": [
+            {
+                "operation": {
+                    "type": {
+                        "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                        "code": "deleteCondMultiple"
+                    },
+                    "resource": "Contract",
+                    "params": "_tag=cross-release-r5-contract-test",
+                    "description": "Delete Contract resources created in test.",
+                    "encodeRequestUrl": false
+                }
+            }
+        ]
+    }
+}

@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 
+import { FHIR_VERSION } from "@haste-health/fhir-types/versions";
 import * as fhirpath from "@haste-health/fhirpath";
 
 import { Loading } from "./loading";
@@ -16,6 +17,8 @@ export interface Columns {
 }
 
 export interface TableProps {
+  /** The FHIR version of the rows: the columns' FHIRPath is evaluated as it. */
+  fhirVersion: FHIR_VERSION;
   isLoading?: boolean;
   columns: Columns[];
   data: unknown[];
@@ -26,13 +29,14 @@ export interface TableProps {
 }
 
 async function extract(
+  fhirVersion: FHIR_VERSION,
   data: unknown,
   selector: string,
   selectorType: SelectorType,
 ): Promise<unknown[]> {
   switch (selectorType) {
     case "fhirpath": {
-      return fhirpath.evaluate(selector, data);
+      return fhirpath.evaluate(selector, data, { fhirVersion });
     }
     default:
       throw new Error(`Unknown selector type: ${selectorType}`);
@@ -40,16 +44,20 @@ async function extract(
 }
 
 function RenderCell({
+  fhirVersion,
   column,
   row,
-}: Readonly<{ column: Columns; row: unknown }>) {
+}: Readonly<{ fhirVersion: FHIR_VERSION; column: Columns; row: unknown }>) {
   const [value, setValue] = useState<unknown[]>([]);
   useEffect(() => {
-    extract(row, column.selector, column.selectorType).then(setValue, (e) => {
-      console.error(`Failed to extract column '${column.id}'`, e);
-      setValue([]);
-    });
-  }, [column, row]);
+    extract(fhirVersion, row, column.selector, column.selectorType).then(
+      setValue,
+      (e) => {
+        console.error(`Failed to extract column '${column.id}'`, e);
+        setValue([]);
+      },
+    );
+  }, [fhirVersion, column, row]);
 
   const render = useMemo(() => {
     return column.renderer ? column.renderer(value) : value.join(" ");
@@ -65,6 +73,7 @@ function RenderCell({
 }
 
 export function Table({
+  fhirVersion,
   columns,
   data,
   onRowClick = () => {},
@@ -72,8 +81,8 @@ export function Table({
 }: TableProps) {
   return (
     <div className="overflow-x-auto overflow-y-auto">
-      <table className="text-left text-xs text-slate-600 w-full">
-        <thead className="sticky top-0 z-10 bg-white border-b font-medium">
+      <table className="text-left text-xs text-ink-body w-full">
+        <thead className="sticky top-0 z-10 bg-surface border-b font-medium">
           <tr>
             {columns.map((column, i) => (
               <th
@@ -96,7 +105,7 @@ export function Table({
                 // `button` would hide the cells from a screen reader.
                 tabIndex={0}
                 data-table-row
-                className="border cursor-pointer hover:bg-slate-100 focus:outline-hidden focus-visible:bg-brand-50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-500"
+                className="border-b cursor-pointer hover:bg-surface-muted focus:outline-hidden focus-visible:bg-primary-soft focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
                 onClick={(e) => {
                   onRowClick(row, e);
                 }}
@@ -110,7 +119,12 @@ export function Table({
                 }}
               >
                 {columns.map((column) => (
-                  <RenderCell key={column.id} row={row} column={column} />
+                  <RenderCell
+                    key={column.id}
+                    fhirVersion={fhirVersion}
+                    row={row}
+                    column={column}
+                  />
                 ))}
               </tr>
             ))}

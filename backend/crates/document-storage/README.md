@@ -6,12 +6,6 @@ Every call names the tenant and project the document belongs to (a `DocumentScop
 
 The Haste Health server uses it to keep large `Binary.data` out of the resource rows: a layer of its FHIR pipeline moves the content to document storage as `Binary/<document id>` in the resource's tenant and project on the way in and puts it back on the way out, so the repository only ever stores row-sized Binaries. By default that storage is the `postgres` backend in the repository database.
 
-## Install
-
-```bash
-cargo add haste-document-storage
-```
-
 ## Features
 
 | Feature      | Effect                                                                                                                      |
@@ -51,7 +45,7 @@ prefix = "documents"
 credentials = { type = "service_account_key_file", path = "/secrets/key.json" }
 ```
 
-The `postgres` backend needs its table before first use: `PostgresDocumentStorage::migrate` creates it, recording its migrations in `_document_storage_migrations` so it can share a database with another application's sqlx migrations. In a database that also holds Haste Health's `projects` table, the migration ties every document to its project, so deleting the project deletes its documents.
+The `postgres` backend needs its table before first use. The crate holds no migrations: the table comes from the sqlx migrations of `backend/crates/migrations/sql/document-storage`, which `admin migrate repo` applies, recording them in `_document_storage_migrations` so they can share a database with another application's sqlx migrations. In a database that also holds Haste Health's `projects` table, the migration ties every document to its project, so deleting the project deletes its documents.
 
 Bodies are read as a stream (`DocumentBody`); `collect` gathers one into memory. Names are validated (`DocumentName`): non-empty, at most 1024 bytes, no control characters, no leading slash and no empty, `.` or `..` segments. Errors are `StorageError`s, which convert into a FHIR `OperationOutcome` through [`haste-fhir-operation-error`](https://crates.io/crates/haste-fhir-operation-error); `is_transient` tells a retryable failure apart, and the GCS backend retries those itself.
 

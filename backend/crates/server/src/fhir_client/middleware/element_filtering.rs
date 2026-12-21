@@ -7,9 +7,9 @@ use haste_fhir_client::{
     request::{FHIRRequest, FHIRResponse, SearchRequest, SearchResponse},
     url::{ParsedParameter, ParsedParameters},
 };
-use haste_fhir_model::r4::generated::{
-    resources::{Bundle, Resource},
-    terminology::IssueType,
+use haste_fhir_model::terminology::IssueType;
+use haste_fhir_model::{
+    Bundle, Resource,
     types::{Coding, FHIRUri, Meta, Narrative},
 };
 use haste_fhir_operation_error::OperationOutcomeError;

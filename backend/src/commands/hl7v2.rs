@@ -26,12 +26,15 @@
 //!   lets in-flight messages finish, so a message is not acknowledged and then
 //!   lost, or lost without being acknowledged.
 
-use crate::cli::state::CliState;
+use crate::cli::{
+    client::{fhir_client, profile_release},
+    state::CliState,
+};
 use clap::Subcommand;
 use haste_fhir_client::FHIRClient;
 use haste_fhir_converter::Input;
-use haste_fhir_model::r4::generated::resources::Resource;
-use haste_fhir_model::r4::generated::terminology::{BundleType, IssueType};
+use haste_fhir_model::terminology::BundleType;
+use haste_fhir_model::{Bundle, FHIRRelease, Resource, terminology::IssueType};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_hl7v2::ack::{AckCode, InboundHeader, build_ack};
 use haste_hl7v2::mllp_async::{FrameEnd, encode_frame, read_frame};
@@ -39,7 +42,7 @@ use std::collections::HashMap;
 use std::net::SocketAddr;
 use std::sync::Arc;
 use std::time::Duration;
-use tokio::io::AsyncWriteExt;
+use tokio::io::{AsyncWriteExt, BufReader};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::{Mutex, Semaphore};
 
@@ -92,8 +95,13 @@ pub(crate) enum HL7v2Commands {
 
 /// Settings a connection task needs, resolved once at startup.
 struct ReceiverConfig {
-    template_dir: String,
+    /// The compiled templates of `--template-dir`, shared by every message. A
+    /// template changed on disk takes effect when the receiver restarts.
+    environment: haste_fhir_converter::TemplateEnvironment<'static>,
     main_template: String,
+    /// The release the profile's server speaks: each message becomes a
+    /// resource of it.
+    release: FHIRRelease,
     idle_timeout: Duration,
     read_timeout: Duration,
 }
@@ -144,7 +152,8 @@ pub(crate) async fn run(
             idle_timeout_secs,
             read_timeout_secs,
         } => {
-            let fhir_client = crate::cli::client::fhir_client(state).await?;
+            let release = profile_release(&state).await?;
+            let fhir_client = fhir_client(state).await?;
 
             // Templates are compiled once at startup so a broken template is a
             // startup failure rather than a per-message one. Building the
@@ -159,8 +168,9 @@ pub(crate) async fn run(
             })?;
 
             let config = Arc::new(ReceiverConfig {
-                template_dir: template_dir.clone(),
+                environment,
                 main_template: main.clone(),
+                release,
                 idle_timeout: Duration::from_secs(*idle_timeout_secs),
                 read_timeout: Duration::from_secs(*read_timeout_secs),
             });
@@ -303,7 +313,7 @@ async fn shutdown_signal() {
 
 /// Serves one sender until it disconnects, idles out, or breaks framing.
 async fn handle_connection<Client>(
-    mut stream: TcpStream,
+    stream: TcpStream,
     peer: SocketAddr,
     fhir_client: Arc<Client>,
     config: Arc<ReceiverConfig>,
@@ -315,6 +325,12 @@ async fn handle_connection<Client>(
     if let Err(e) = stream.set_nodelay(true) {
         tracing::debug!(%peer, "Could not disable Nagle: {e}");
     }
+
+    // `read_frame` takes a byte at a time, which on the socket itself is a
+    // read syscall per byte. The buffer lasts as long as the connection: what
+    // it holds past the end of one frame is the start of the next. Writes go
+    // straight through it to the socket.
+    let mut stream = BufReader::new(stream);
 
     tracing::debug!(%peer, "MLLP connection opened");
     let mut handled: u64 = 0;
@@ -421,11 +437,9 @@ where
         Err(e) => return MessageOutcome::rejected(format!("Could not parse the message: {e}")),
     };
 
-    // Rebuilt per message rather than shared: minijinja's `Template` borrows
-    // its `Environment`, which cannot be held across an await point in a
-    // `'static` task. Startup already proved the template compiles.
-    let environment = haste_fhir_converter::create_environment(Some(&config.template_dir));
-    let Ok(template) = environment.get_template(&config.main_template) else {
+    // The environment built at startup, which already proved the template
+    // compiles.
+    let Ok(template) = config.environment.get_template(&config.main_template) else {
         return MessageOutcome::errored(format!(
             "Conversion template '{}' is no longer available",
             config.main_template
@@ -438,7 +452,7 @@ where
     let output = match haste_fhir_converter::transform(
         &template,
         ctx,
-        &haste_fhir_converter::OutputFormat::FHIR,
+        &haste_fhir_converter::OutputFormat::FHIR(config.release),
     ) {
         Ok(output) => output,
         Err(e) => {
@@ -452,7 +466,6 @@ where
     let haste_fhir_converter::Output::FHIR(resource) = output else {
         return MessageOutcome::errored("The conversion template did not produce a FHIR resource");
     };
-
     submit(*resource, fhir_client).await
 }
 
@@ -463,8 +476,8 @@ where
 {
     // A storage failure is `AE`, not `AR`: the message was fine and the sender
     // should send it again.
-    let stored = match resource {
-        Resource::Bundle(bundle) => match &bundle.type_ {
+    let stored = match Bundle::try_from(resource) {
+        Ok(bundle) => match &bundle.type_ {
             t if t == &BundleType::transaction() => fhir_client.transaction((), bundle).await,
             t if t == &BundleType::batch() => fhir_client.batch((), bundle).await,
             other => {
@@ -474,7 +487,7 @@ where
                 ));
             }
         },
-        resource => {
+        Err(resource) => {
             let resource_type = resource.resource_type();
             fhir_client
                 .create((), resource_type, resource)
@@ -558,6 +571,8 @@ async fn send_message(
         )
     })?;
 
+    // Buffered so that the acknowledgement is not read a syscall per byte.
+    let mut stream = BufReader::new(stream);
     let frame = tokio::time::timeout(timeout, read_frame(&mut stream))
         .await
         .map_err(|_| {

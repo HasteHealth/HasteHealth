@@ -16,11 +16,6 @@ import {
   root,
 } from "@haste-health/fhir-pointer";
 import {
-  complexTypes,
-  primitiveTypes,
-  resourceTypes,
-} from "@haste-health/fhir-types/r4/sets";
-import {
   ElementDefinition,
   ElementDefinitionType,
   Resource,
@@ -28,8 +23,10 @@ import {
   StructureDefinition,
   id,
 } from "@haste-health/fhir-types/r4/types";
+import { FHIR_VERSION } from "@haste-health/fhir-types/versions";
 
 import { Add, Select } from "../../base";
+import { SETS } from "../sets";
 import { ClientProps } from "../types";
 import { TypeComponents, isTypeRenderingSupported } from "./components";
 import { getElementDefinition } from "./helpers";
@@ -48,11 +45,11 @@ function EditorComponent(
   return <Comp {...props} label={label} />;
 }
 
-function isLeaf(type: string | undefined): boolean {
+function isLeaf(fhirVersion: FHIR_VERSION, type: string | undefined): boolean {
   if (!type) return false;
   return (
-    primitiveTypes.has(type) ||
-    complexTypes.has(type) ||
+    SETS[fhirVersion].primitiveTypes.has(type) ||
+    SETS[fhirVersion].complexTypes.has(type) ||
     // Specialized primitive for .id and other strings that don't allow extensions.
     type === "http://hl7.org/fhirpath/System.String"
   );
@@ -223,7 +220,7 @@ function LabelWrapper({
       <div className="flex items-start gap-2">
         <div
           className={classNames(
-            "min-h-8 pt-1.5 text-sm font-medium leading-5 text-slate-800",
+            "min-h-8 pt-1.5 text-sm font-medium leading-5 text-ink",
             { required: (found.element.min || 0) > 0 },
           )}
         >
@@ -263,7 +260,7 @@ function LabelWrapper({
         )}
       </div>
 
-      <div className="text-xs leading-4 text-slate-500">
+      <div className="text-xs leading-4 text-ink-muted">
         {found.element.short}
       </div>
 
@@ -292,7 +289,7 @@ const MetaValueSingular = React.memo((props: MetaProps<any, any>) => {
     elementIndex: found.elementIndex,
   });
   if (children.length === 0) {
-    if (!isLeaf(found.element.type?.[0].code)) {
+    if (!isLeaf(fhirVersion, found.element.type?.[0].code)) {
       return (
         <DisplayInvalid
           element={found.element}
@@ -320,13 +317,15 @@ const MetaValueSingular = React.memo((props: MetaProps<any, any>) => {
   return (
     <div className="space-y-1.5">
       <LabelWrapper {...props}>
-        <div className="space-y-2 rounded-md border border-slate-200 bg-slate-50/40 p-2.5">
+        <div className="space-y-2 rounded-md border border-line bg-surface-muted/40 p-2.5">
           {children.map((childIndex) => {
             const childElement = getElementDefinition(sd, childIndex);
             // Skipping extensions and nested resources for now
             if (
               childElement.element.type?.find(
-                (t) => t.code === "Extension" || resourceTypes.has(t.code),
+                (t) =>
+                  t.code === "Extension" ||
+                  SETS[fhirVersion].resourceTypes.has(t.code),
               )
             ) {
               return;
@@ -393,7 +392,10 @@ const MetaValueArray = React.memo((props: MetaProps<any, any>) => {
     elementIndex: element.elementIndex,
   });
 
-  if (!isLeaf(element.element.type?.[0].code) && children.length === 0) {
+  if (
+    !isLeaf(fhirVersion, element.element.type?.[0].code) &&
+    children.length === 0
+  ) {
     return (
       <DisplayInvalid
         element={element.element}
@@ -409,7 +411,7 @@ const MetaValueArray = React.memo((props: MetaProps<any, any>) => {
           {value.map((v, i) => (
             <div
               className={classNames(
-                "relative rounded-md border border-slate-200 bg-white p-2.5 pr-8",
+                "relative rounded-md border border-line bg-surface p-2.5 pr-8",
               )}
               key={`${descend(pointer, i)}`}
             >
@@ -428,7 +430,7 @@ const MetaValueArray = React.memo((props: MetaProps<any, any>) => {
               {value.length > 0 && (
                 <button
                   type="button"
-                  className="absolute right-1.5 top-1.5 rounded-xs p-0.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600"
+                  className="absolute right-1.5 top-1.5 rounded-xs p-0.5 text-ink-subtle transition-colors hover:bg-surface-muted hover:text-ink-body"
                   onClick={() => {
                     onChange({
                       path: descend(pointer, i),
@@ -449,7 +451,9 @@ const MetaValueArray = React.memo((props: MetaProps<any, any>) => {
               onChange({
                 path: descend(pointer, value.length),
                 op: "add",
-                value: complexTypes.has(element.element.type?.[0].code || "")
+                value: SETS[fhirVersion].complexTypes.has(
+                  element.element.type?.[0].code || "",
+                )
                   ? {}
                   : null,
               });

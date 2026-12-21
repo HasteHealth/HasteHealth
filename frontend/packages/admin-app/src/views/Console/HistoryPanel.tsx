@@ -9,13 +9,14 @@ import {
   Table,
   toOutcome,
 } from "@haste-health/components";
-import { BundleEntry, id } from "@haste-health/fhir-types/r4/types";
-import { R4, ResourceType } from "@haste-health/fhir-types/versions";
+import { id } from "@haste-health/fhir-types/r4/types";
+import { FHIR_VERSION, ResourceType } from "@haste-health/fhir-types/versions";
 
 import { getClient } from "../../db/client";
 import { Target } from "../../query/model";
 import { HISTORY_AUTHOR_SELECTOR } from "../../utilities";
 import { Badge, PanelHeader } from "./PanelHeader";
+import { ProjectBundleEntry, getFHIRVersion } from "../../db/fhirVersion";
 
 /** How a history listing names itself, matching the path it lists. */
 function historyTitle(target: Target): string {
@@ -53,8 +54,9 @@ export function HistoryPanel({
   heading = false,
 }: Readonly<HistoryPanelProps>) {
   const client = useAtomValue(getClient);
+  const fhirVersion = useAtomValue(getFHIRVersion);
   const navigate = useNavigate();
-  const [entries, setEntries] = useState<BundleEntry[]>([]);
+  const [entries, setEntries] = useState<ProjectBundleEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [hasMore, setHasMore] = useState(false);
@@ -72,19 +74,19 @@ export function HistoryPanel({
       const request = (() => {
         switch (target.level) {
           case "system":
-            return client.history_system({}, R4, parameters);
+            return client.history_system({}, fhirVersion, parameters);
           case "type":
             return client.history_type(
               {},
-              R4,
-              target.resourceType as ResourceType<R4>,
+              fhirVersion,
+              target.resourceType as ResourceType<FHIR_VERSION>,
               parameters,
             );
           case "instance":
             return client.history_instance(
               {},
-              R4,
-              target.resourceType as ResourceType<R4>,
+              fhirVersion,
+              target.resourceType as ResourceType<FHIR_VERSION>,
               target.id as id,
               parameters,
             );
@@ -141,10 +143,11 @@ export function HistoryPanel({
         )
       )}
       <Table
+        fhirVersion={fhirVersion}
         isLoading={loading}
         data={entries}
         onRowClick={(row: unknown) => {
-          const entry = row as BundleEntry;
+          const entry = row as ProjectBundleEntry;
           const resource = entry.resource;
           if (!resource?.id || !resource.meta?.versionId) return;
           navigate(

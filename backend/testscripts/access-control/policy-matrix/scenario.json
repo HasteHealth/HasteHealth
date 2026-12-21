@@ -1,0 +1,8 @@
+{
+    "description": "A member whose access policy was written by the console's Permissions view: Observation create, read and update, Patient read and history, and refusals for delete, other types and a search across all types.",
+    "grantType": "authorization_code",
+    "userEmail": "policy-matrix-member@example.org",
+    "clientId": "policy-matrix-app",
+    "redirectUri": "http://127.0.0.1:8976/callback",
+    "scope": "openid offline_access user/*.*"
+}

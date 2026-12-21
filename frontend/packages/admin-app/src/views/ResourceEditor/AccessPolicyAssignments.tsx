@@ -20,10 +20,10 @@ import {
   id,
   uri,
 } from "@haste-health/fhir-types/r4/types";
-import { R4 } from "@haste-health/fhir-types/versions";
 
 import { getClient } from "../../db/client";
 import { getErrorMessage } from "../../utilities";
+import { getFHIRVersion } from "../../db/fhirVersion";
 
 // How long to wait for a write to appear in search results, which are
 // indexed asynchronously.
@@ -91,7 +91,7 @@ function AssignmentTarget({
     <div className="flex min-w-0 flex-col gap-0.5">
       {resourceType && resourceId ? (
         <Link
-          className="truncate font-medium text-brand-600 hover:text-brand-700 hover:underline"
+          className="truncate font-medium text-brand-600 dark:text-brand-400 hover:text-brand-700 dark:hover:text-brand-300 hover:underline"
           to={generatePath("/r/:resourceType/:id", {
             resourceType,
             id: resourceId,
@@ -105,7 +105,7 @@ function AssignmentTarget({
       )}
       {name && (
         <span
-          className="truncate text-xs text-slate-500"
+          className="truncate text-xs text-ink-muted"
           title={reference.reference}
         >
           {reference.reference}
@@ -114,7 +114,7 @@ function AssignmentTarget({
       {reference.reference &&
         reference.reference in resolved &&
         target === undefined && (
-          <span className="text-xs text-red-600">Not found</span>
+          <span className="text-xs text-error">Not found</span>
         )}
     </div>
   );
@@ -126,15 +126,16 @@ function AddAssignment({
   onAdd: (link: Reference) => Promise<unknown>;
 }>) {
   const client = useAtomValue(getClient);
+  const fhirVersion = useAtomValue(getFHIRVersion);
   const [link, setLink] = useState<Reference | undefined>();
 
   return (
-    <div className="flex flex-wrap items-end gap-2 rounded-md border border-slate-200 p-3">
+    <div className="flex flex-wrap items-end gap-2 rounded-md border border-line p-3">
       <div className="flex-1 min-w-48">
         <FHIRReferenceEditable
           label="Assign to (Membership, ClientApplication or OperationDefinition)"
           resourceTypesAllowed={ASSIGNABLE_TYPES}
-          fhirVersion={R4}
+          fhirVersion={fhirVersion}
           client={client}
           value={link}
           onChange={setLink}
@@ -172,6 +173,7 @@ export default function AccessPolicyAssignments({
   onChange: React.Dispatch<React.SetStateAction<Resource | undefined>>;
 }>) {
   const client = useAtomValue(getClient);
+  const fhirVersion = useAtomValue(getFHIRVersion);
   const [loading, setLoading] = useState(true);
   // True while waiting for a write to show up in search results.
   const [syncing, setSyncing] = useState(false);
@@ -190,7 +192,7 @@ export default function AccessPolicyAssignments({
     if (!policyReference) return [];
     const response = await client.search_type(
       {},
-      R4,
+      fhirVersion,
       "AccessPolicyV2Assignment",
       [
         { name: "access-policy", value: [policyReference] },
@@ -263,7 +265,7 @@ export default function AccessPolicyAssignments({
     }
     let cancelled = false;
     client
-      .batch({}, R4, {
+      .batch({}, fhirVersion, {
         resourceType: "Bundle",
         type: "batch" as code,
         entry: references.map((reference) => ({
@@ -290,7 +292,7 @@ export default function AccessPolicyAssignments({
   const addAssignment = (link: Reference) => {
     if (!policyReference) return Promise.resolve();
     const promise = client
-      .create({}, R4, {
+      .create({}, fhirVersion, {
         resourceType: "AccessPolicyV2Assignment",
         accessPolicy: { reference: policyReference },
         link,
@@ -310,10 +312,16 @@ export default function AccessPolicyAssignments({
     link: Reference,
   ) => {
     const promise = client
-      .update({}, R4, "AccessPolicyV2Assignment", assignment.id as id, {
-        ...assignment,
-        link,
-      })
+      .update(
+        {},
+        fhirVersion,
+        "AccessPolicyV2Assignment",
+        assignment.id as id,
+        {
+          ...assignment,
+          link,
+        },
+      )
       .then(() =>
         refreshUntil((results) =>
           results.some(
@@ -331,7 +339,12 @@ export default function AccessPolicyAssignments({
 
   const removeAssignment = (assignment: AccessPolicyV2Assignment) => {
     const promise = client
-      .delete_instance({}, R4, "AccessPolicyV2Assignment", assignment.id as id)
+      .delete_instance(
+        {},
+        fhirVersion,
+        "AccessPolicyV2Assignment",
+        assignment.id as id,
+      )
       .then(() =>
         refreshUntil((results) => results.every((a) => a.id !== assignment.id)),
       );
@@ -360,10 +373,15 @@ export default function AccessPolicyAssignments({
     const promise = (async () => {
       // Start from the saved policy so unsaved edits in the editor are not
       // written as a side effect of the conversion.
-      const saved = await client.read({}, R4, "AccessPolicyV2", policyId);
+      const saved = await client.read(
+        {},
+        fhirVersion,
+        "AccessPolicyV2",
+        policyId,
+      );
       if (!saved) throw new Error(`AccessPolicyV2/${policyId} not found`);
 
-      const response = await client.transaction({}, R4, {
+      const response = await client.transaction({}, fhirVersion, {
         resourceType: "Bundle",
         type: "transaction" as code,
         entry: [
@@ -414,7 +432,7 @@ export default function AccessPolicyAssignments({
 
   if (!policyReference) {
     return (
-      <div className="rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-600">
+      <div className="rounded-md border border-line bg-surface-muted px-3 py-2 text-sm text-ink-body">
         Create the access policy first, then assign it here.
       </div>
     );
@@ -422,7 +440,7 @@ export default function AccessPolicyAssignments({
 
   return (
     <div className="space-y-3">
-      <div className="rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-600">
+      <div className="rounded-md border border-line bg-surface-muted px-3 py-2 text-sm text-ink-body">
         This policy applies to the memberships, client applications and
         operations below. Each is an{" "}
         <span className="font-mono">AccessPolicyV2Assignment</span>; changes
@@ -432,7 +450,7 @@ export default function AccessPolicyAssignments({
       <AddAssignment onAdd={addAssignment} />
 
       {syncing && (
-        <div className="flex items-center gap-2 text-xs text-slate-500">
+        <div className="flex items-center gap-2 text-xs text-ink-muted">
           <Loading className="w-4 h-4" />
           <span>Updating list…</span>
         </div>
@@ -444,7 +462,7 @@ export default function AccessPolicyAssignments({
         </div>
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full border-collapse text-left text-sm text-slate-600">
+          <table className="w-full border-collapse text-left text-sm text-ink-body">
             <thead className="border-b text-xs font-medium">
               <tr>
                 <th className="whitespace-nowrap px-4 py-2">Type</th>
@@ -458,7 +476,7 @@ export default function AccessPolicyAssignments({
                 <tr>
                   <td
                     colSpan={4}
-                    className="px-4 py-6 text-center text-slate-500"
+                    className="px-4 py-6 text-center text-ink-muted"
                   >
                     Not assigned to anything yet.
                   </td>
@@ -478,7 +496,7 @@ export default function AccessPolicyAssignments({
                   <td className="px-4 py-3 align-middle">
                     <FHIRReferenceEditable
                       resourceTypesAllowed={ASSIGNABLE_TYPES}
-                      fhirVersion={R4}
+                      fhirVersion={fhirVersion}
                       client={client}
                       value={assignment.link}
                       showValue={false}
@@ -498,7 +516,7 @@ export default function AccessPolicyAssignments({
                     <Button
                       buttonType="secondary"
                       buttonSize="small"
-                      className="!text-red-600"
+                      className="!text-error"
                       onClick={(e) => {
                         e.preventDefault();
                         removeAssignment(assignment);
@@ -512,7 +530,7 @@ export default function AccessPolicyAssignments({
               {legacyTargets.map((target, index) => (
                 <tr
                   key={`legacy-${target.link.reference}-${index}`}
-                  className="border-b bg-yellow-50"
+                  className="border-b bg-yellow-50 dark:bg-yellow-500/10"
                 >
                   <td className="px-4 py-3 align-middle">
                     <AssignmentType reference={target.link} />
@@ -528,7 +546,7 @@ export default function AccessPolicyAssignments({
                       </Tag>
                     </div>
                   </td>
-                  <td className="px-4 py-3 text-xs text-slate-500 align-middle">
+                  <td className="px-4 py-3 text-xs text-ink-muted align-middle">
                     Set in <span className="font-mono">target.link</span> on the
                     policy.
                   </td>

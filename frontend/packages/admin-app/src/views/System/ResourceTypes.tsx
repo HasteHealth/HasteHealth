@@ -2,7 +2,7 @@ import { PlusIcon } from "@heroicons/react/24/outline";
 import { FHIRGenerativeSearchTable } from "@haste-health/components";
 import {
   AllResourceTypes,
-  R4,
+  FHIR_VERSION,
   Resource,
   ResourceType,
 } from "@haste-health/fhir-types/versions";
@@ -10,6 +10,7 @@ import { useAtomValue } from "jotai";
 import { useState } from "react";
 import { generatePath, useNavigate, useParams } from "react-router";
 import { getClient } from "../../db/client";
+import { getFHIRVersion } from "../../db/fhirVersion";
 
 /** What each type is for, in terms of the projects it grants access to. */
 const RESOURCE_DESCRIPTIONS: Record<string, string> = {
@@ -32,6 +33,7 @@ function pluralizeResourceType(resourceType: string) {
 
 export default function ResourceTypes() {
   const client = useAtomValue(getClient);
+  const fhirVersion = useAtomValue(getFHIRVersion);
   const navigate = useNavigate();
   const params = useParams();
   const [refresh, setRefresh] = useState<(() => void) | undefined>(undefined);
@@ -49,11 +51,11 @@ export default function ResourceTypes() {
       <header>
         <div className="flex items-start justify-between gap-4">
           <div className="space-y-1">
-            <h1 className="text-2xl font-semibold text-slate-900">{title}</h1>
-            <p className="max-w-2xl text-sm text-slate-500">{description}</p>
+            <h1 className="text-2xl font-semibold text-ink">{title}</h1>
+            <p className="max-w-2xl text-sm text-ink-muted">{description}</p>
           </div>
           <button
-            className="inline-flex shrink-0 items-center gap-2 rounded-md bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-500"
+            className="inline-flex shrink-0 items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-semibold text-on-primary hover:bg-primary-hover"
             onClick={() =>
               navigate(
                 generatePath("/r/:resourceType/:id", {
@@ -69,8 +71,8 @@ export default function ResourceTypes() {
         </div>
       </header>
 
-      <section className="rounded-lg border border-slate-200 bg-white p-3 shadow-xs">
-        <div className="mb-3 rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-600">
+      <section className="rounded-lg border border-line bg-surface p-3 shadow-xs">
+        <div className="mb-3 rounded-md border border-line bg-surface-muted px-3 py-2 text-sm text-ink-body">
           Select a row to open the full editor for that resource.
         </div>
         <FHIRGenerativeSearchTable
@@ -82,15 +84,16 @@ export default function ResourceTypes() {
           onRowClick={(row) => {
             navigate(
               generatePath("/r/:resourceType/:id", {
-                resourceType: (row as Resource<R4, AllResourceTypes>)
+                resourceType: (row as Resource<FHIR_VERSION, AllResourceTypes>)
                   .resourceType,
-                id: (row as Resource<R4, AllResourceTypes>).id as string,
+                id: (row as Resource<FHIR_VERSION, AllResourceTypes>)
+                  .id as string,
               }),
             );
           }}
           client={client}
-          fhirVersion={R4}
-          resourceType={resourceType as ResourceType<R4>}
+          fhirVersion={fhirVersion}
+          resourceType={resourceType as ResourceType<FHIR_VERSION>}
         />
       </section>
     </div>

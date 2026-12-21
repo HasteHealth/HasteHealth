@@ -1,12 +1,10 @@
-use haste_fhir_model::r4::{
+use haste_fhir_model::terminology::IssueType;
+use haste_fhir_model::{
     datetime::{Date, DateTime, Instant, Time},
-    generated::{
-        terminology::IssueType,
-        types::{
-            FHIRBase64Binary, FHIRBoolean, FHIRCanonical, FHIRDate, FHIRDateTime, FHIRDecimal,
-            FHIRId, FHIRInstant, FHIRInteger, FHIRMarkdown, FHIROid, FHIRPositiveInt, FHIRString,
-            FHIRTime, FHIRUnsignedInt, FHIRUri, FHIRUrl, FHIRUuid,
-        },
+    types::{
+        FHIRBase64Binary, FHIRBoolean, FHIRCanonical, FHIRDate, FHIRDateTime, FHIRDecimal, FHIRId,
+        FHIRInstant, FHIRInteger, FHIRMarkdown, FHIROid, FHIRPositiveInt, FHIRString, FHIRTime,
+        FHIRUnsignedInt, FHIRUri, FHIRUrl, FHIRUuid,
     },
 };
 use haste_fhir_operation_error::OperationOutcomeError;

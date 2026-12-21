@@ -274,6 +274,7 @@ export const OutputView: StoryObj = {
     return (
       <div className="p-4" style={{ width: "460px" }}>
         <OperationParametersView
+          fhirVersion={R4}
           operationDefinition={operationDefinition}
           value={value}
         />

@@ -1,7 +1,7 @@
 use derivative::Derivative;
-use haste_fhir_model::r4::generated::terminology::{
-    BoundCode, IssueType, UserRole as FHIRUserRole,
-};
+use haste_fhir_model::shared::generated::FHIRRelease;
+use haste_fhir_model::terminology::IssueType;
+use haste_fhir_model::terminology::{BoundCode, UserRole as FHIRUserRole};
 use haste_fhir_operation_error::OperationOutcomeError;
 use serde::{Deserialize, Serialize};
 use std::fmt::Display;
@@ -78,7 +78,8 @@ pub fn random_hostname_id(len: usize) -> String {
     nanoid::nanoid!(len, &HOSTNAME_ID_ALPHABET)
 }
 
-/// The FHIR versions a project can be served as.
+/// The FHIR versions a project can be stored as. Which of them a server
+/// serves is its configuration's, among those its build has a model of.
 ///
 /// A project's version is fixed when it is created and cannot be changed
 /// afterwards, so it is safe to cache and to carry in an access token.
@@ -92,18 +93,31 @@ pub fn random_hostname_id(len: usize) -> String {
 pub enum SupportedFHIRVersions {
     #[default]
     R4,
+    R5,
 }
 
 impl SupportedFHIRVersions {
-    /// Every version a project can be served as, in the order routes are
-    /// registered for them.
-    pub const ALL: &[SupportedFHIRVersions] = &[SupportedFHIRVersions::R4];
+    /// Every version a project can be stored as, oldest first.
+    pub const ALL: &[SupportedFHIRVersions] =
+        &[SupportedFHIRVersions::R4, SupportedFHIRVersions::R5];
+
+    /// The version of every `system` project. A `system` project holds only
+    /// Haste Health resources, which are the same in every version.
+    pub const SYSTEM_PROJECT: SupportedFHIRVersions = SupportedFHIRVersions::R4;
 
     /// The version as it appears in a URL.
     #[must_use]
     pub fn as_str(&self) -> &'static str {
+        self.release().name()
+    }
+
+    /// The release of the model the version's resources are of. A resource
+    /// type, an extension value or a code is asked of it.
+    #[must_use]
+    pub fn release(&self) -> FHIRRelease {
         match self {
-            SupportedFHIRVersions::R4 => "r4",
+            SupportedFHIRVersions::R4 => FHIRRelease::R4,
+            SupportedFHIRVersions::R5 => FHIRRelease::R5,
         }
     }
 

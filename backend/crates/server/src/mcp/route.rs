@@ -17,8 +17,9 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use axum_extra::extract::Cached;
+use haste_access_control::request_reflection::Channel;
 use haste_fhir_client::FHIRClient;
-use haste_fhir_model::r4::generated::terminology::IssueType;
+use haste_fhir_model::terminology::IssueType;
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_search::SearchEngine;
 use haste_fhir_terminology::FHIRTerminology;
@@ -53,7 +54,8 @@ pub async fn mcp_handler<
             state.fhir_client.clone(),
             state.rate_limit.clone(),
         )
-        .with_tracing_id(Some(format!("mcp-{}", generate_id(Some(8))))),
+        .with_tracing_id(Some(format!("mcp-{}", generate_id(Some(8)))))
+        .with_channel(Channel::Mcp),
     );
 
     let api_uri = &state.config.api_uri;

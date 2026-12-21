@@ -1,0 +1,87 @@
+{
+  "resourceType" : "Parameters",
+  "parameter" : [{
+    "$optional$" : true,
+    "name" : "code",
+    "valueCode" : "b"
+  },{
+    "$optional$" : true,
+    "name" : "display",
+    "valueString" : "Beta"
+  },{
+    "$optional$" : true,
+    "name" : "inactive",
+    "valueBoolean" : true
+  },{
+    "name" : "issues",
+    "resource" : {
+      "resourceType" : "OperationOutcome",
+      "issue" : [{
+        "$optional-properties$" : ["location"],
+        "severity" : "error",
+        "code" : "business-rule",
+        "details" : {
+          "text" : "$external:1:b$",
+          "coding" : [{
+            "system" : "http://hl7.org/fhir/tools/CodeSystem/tx-issue-type",
+            "code" : "code-rule"
+          }]
+        },
+        "expression" : ["code"],
+        "extension" : [{
+          "$optional$" : "!tx.fhir.org",
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-message-id",
+          "valueString" : "STATUS_CODE_WARNING_CODE"
+        }]
+      },{
+        "$optional-properties$" : ["location"],
+        "severity" : "error",
+        "code" : "code-invalid",
+        "details" : {
+          "text" : "$external:2:http://hl7.org/fhir/test/ValueSet/stored-expansion|1.0.0$",
+          "coding" : [{
+            "system" : "http://hl7.org/fhir/tools/CodeSystem/tx-issue-type",
+            "code" : "not-in-vs"
+          }]
+        },
+        "expression" : ["code"],
+        "extension" : [{
+          "$optional$" : "!tx.fhir.org",
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-message-id",
+          "valueString" : "None_of_the_provided_codes_are_in_the_value_set_one"
+        }]
+      },{
+        "$optional-properties$" : ["location"],
+        "severity" : "warning",
+        "code" : "business-rule",
+        "details" : {
+          "text" : "$external:3:b$",
+          "coding" : [{
+            "system" : "http://hl7.org/fhir/tools/CodeSystem/tx-issue-type",
+            "code" : "code-comment"
+          }]
+        },
+        "expression" : ["code"],
+        "extension" : [{
+          "$optional$" : "!tx.fhir.org",
+          "url" : "http://hl7.org/fhir/StructureDefinition/operationoutcome-message-id",
+          "valueString" : "INACTIVE_CONCEPT_FOUND"
+        }]
+      }]
+    }
+  },{
+    "name" : "message",
+    "valueString" : "$external:4:http://hl7.org/fhir/test/ValueSet/stored-expansion|1.0.0$"
+  },{
+    "name" : "result",
+    "valueBoolean" : false
+  },{
+    "$optional$" : true,
+    "name" : "system",
+    "valueUri" : "http://hl7.org/fhir/test/CodeSystem/stored-expansion"
+  },{
+    "name" : "version",
+    "valueString" : "1.0.0",
+    "$optional$" : "warning:version"
+  }]
+}

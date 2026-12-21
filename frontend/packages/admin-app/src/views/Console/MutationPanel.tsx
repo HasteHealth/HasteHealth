@@ -12,7 +12,7 @@ import {
   toOutcome,
 } from "@haste-health/components";
 import { Resource, id } from "@haste-health/fhir-types/r4/types";
-import { R4, ResourceType } from "@haste-health/fhir-types/versions";
+import { FHIR_VERSION, ResourceType } from "@haste-health/fhir-types/versions";
 
 import { getClient } from "../../db/client";
 import { getStructures } from "../../db/structures";
@@ -28,12 +28,14 @@ import { customViews, hasCustomViews } from "./registry";
 import { GeneratedForm } from "./GeneratedForm";
 import { useViewTabs } from "./useViewTabs";
 import { typeTemplate } from "./views";
+import { getFHIRVersion } from "../../db/fhirVersion";
 
 type Client = ReturnType<typeof import("../../db/client").createAdminAppClient>;
 
 /** Sends `command`, returning whatever the server sent back. */
 async function execute(
   client: Client,
+  fhirVersion: FHIR_VERSION,
   command: Command,
   body: string,
 ): Promise<unknown> {
@@ -47,7 +49,7 @@ async function execute(
       if (target.level !== "type") {
         throw new Error("Creating is only supported at the type level.");
       }
-      return await client.create({}, R4, {
+      return await client.create({}, fhirVersion, {
         ...(parsed as Resource),
         resourceType: target.resourceType,
       } as Resource);
@@ -57,8 +59,8 @@ async function execute(
       if (target.level === "instance") {
         return await client.update(
           {},
-          R4,
-          target.resourceType as ResourceType<R4>,
+          fhirVersion,
+          target.resourceType as ResourceType<FHIR_VERSION>,
           target.id as id,
           parsed as never,
         );
@@ -66,8 +68,8 @@ async function execute(
       if (target.level === "type") {
         return await client.conditionalUpdate(
           {},
-          R4,
-          target.resourceType as ResourceType<R4>,
+          fhirVersion,
+          target.resourceType as ResourceType<FHIR_VERSION>,
           target.search ?? "",
           parsed as never,
         );
@@ -80,8 +82,8 @@ async function execute(
       }
       return await client.patch(
         {},
-        R4,
-        target.resourceType as ResourceType<R4>,
+        fhirVersion,
+        target.resourceType as ResourceType<FHIR_VERSION>,
         target.id as id,
         JSON.parse(body),
       );
@@ -91,19 +93,19 @@ async function execute(
         case "instance":
           return await client.delete_instance(
             {},
-            R4,
-            target.resourceType as ResourceType<R4>,
+            fhirVersion,
+            target.resourceType as ResourceType<FHIR_VERSION>,
             target.id as id,
           );
         case "type":
           return await client.delete_type(
             {},
-            R4,
-            target.resourceType as ResourceType<R4>,
+            fhirVersion,
+            target.resourceType as ResourceType<FHIR_VERSION>,
             target.search,
           );
         case "system":
-          return await client.delete_system({}, R4, target.search);
+          return await client.delete_system({}, fhirVersion, target.search);
       }
     // eslint-disable-next-line no-fallthrough
     default:
@@ -150,6 +152,7 @@ export function MutationPanel({
   onCancel,
 }: Readonly<MutationPanelProps>) {
   const client = useAtomValue(getClient);
+  const fhirVersion = useAtomValue(getFHIRVersion);
   const navigate = useNavigate();
   const structures = useAtomValue(getStructures);
   const needsBody = VERBS_WITH_BODY.includes(command.verb);
@@ -186,8 +189,8 @@ export function MutationPanel({
         ? client
             .read(
               {},
-              R4,
-              resourceType as ResourceType<R4>,
+              fhirVersion,
+              resourceType as ResourceType<FHIR_VERSION>,
               command.target.id as id,
             )
             .catch(() => undefined)
@@ -303,7 +306,7 @@ export function MutationPanel({
   const run = () => {
     setRunning(true);
     setOutcome(undefined);
-    execute(client, command, body)
+    execute(client, fhirVersion, command, body)
       .then((result) => {
         setConfirming(false);
         const saved = result as Resource | undefined;
@@ -324,29 +327,31 @@ export function MutationPanel({
       <div
         className={`rounded-lg border p-3 ${
           conditional
-            ? "border-red-300 bg-red-50"
-            : "border-amber-300 bg-amber-50"
+            ? "border-red-300 dark:border-red-500/30 bg-red-50 dark:bg-red-500/10"
+            : "border-amber-300 dark:border-amber-500/30 bg-amber-50 dark:bg-amber-500/10"
         }`}
       >
         <div className="flex items-start gap-2">
           <ExclamationTriangleIcon
             className={`mt-0.5 h-5 w-5 shrink-0 ${
-              conditional ? "text-red-600" : "text-amber-600"
+              conditional ? "text-error" : "text-amber-600 dark:text-warning"
             }`}
           />
           <div className="min-w-0 flex-1">
             <p
               className={`text-sm font-medium ${
-                conditional ? "text-red-900" : "text-amber-900"
+                conditional
+                  ? "text-red-900 dark:text-red-300"
+                  : "text-amber-900 dark:text-amber-300"
               }`}
             >
               {warning}
             </p>
-            <p className="mt-0.5 font-mono text-xs text-slate-600">
+            <p className="mt-0.5 font-mono text-xs text-ink-body">
               {request.method} {request.path}
             </p>
             {conditional && (
-              <p className="mt-1 text-xs text-red-700">
+              <p className="mt-1 text-xs text-red-700 dark:text-red-300">
                 This acts on every resource the search matches, which may be
                 more than you expect. Run the same path as a GET first to see
                 what it would hit.
@@ -383,7 +388,7 @@ export function MutationPanel({
       {outcome && <OutcomePanel outcome={outcome} request={request} />}
 
       {needsBody && (
-        <div className="flex min-h-0 flex-1 flex-col rounded-lg border border-slate-200 bg-white p-3">
+        <div className="flex min-h-0 flex-1 flex-col rounded-lg border border-line bg-surface p-3">
           {bodyTabs.length > 1 ? (
             <Tabs selectedTab={selectedTab} onTab={onTab} tabs={bodyTabs} />
           ) : (

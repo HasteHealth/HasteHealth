@@ -5,7 +5,7 @@ import {
   completionStatus,
   startCompletion,
 } from "@codemirror/autocomplete";
-import { EditorState, Extension, Prec } from "@codemirror/state";
+import { Compartment, EditorState, Extension, Prec } from "@codemirror/state";
 import {
   EditorView,
   keymap,
@@ -13,6 +13,11 @@ import {
 } from "@codemirror/view";
 import React, { useEffect, useMemo, useRef } from "react";
 
+import {
+  editorDarkTheme,
+  singleLineFilter,
+  useIsDarkTheme,
+} from "../../base/codemirror";
 import { ClientProps } from "../types";
 import {
   OperationCatalog,
@@ -44,21 +49,6 @@ export interface FHIRSearchInputProps extends ClientProps {
   /** Operations to offer after a `$`, in path mode. */
   operations?: OperationCatalog;
 }
-
-/** Keeps the document to one line by stripping newlines. */
-const singleLine = EditorState.transactionFilter.of((transaction) => {
-  if (!transaction.docChanged || transaction.newDoc.lines === 1) {
-    return transaction;
-  }
-  // Flatten pasted multi-line text rather than rejecting it.
-  const text = transaction.newDoc.toString().replace(/[\n\r]+/g, " ");
-  return {
-    changes: { from: 0, to: transaction.startState.doc.length, insert: text },
-    selection: {
-      anchor: Math.min(transaction.newSelection.main.head, text.length),
-    },
-  };
-});
 
 /** Styling for an editor inside a control that has its own frame. */
 const bareTheme = EditorView.theme({
@@ -140,6 +130,9 @@ export function FHIRSearchInput({
 }: Readonly<FHIRSearchInputProps>) {
   const parent = useRef<HTMLDivElement | null>(null);
   const view = useRef<EditorView | null>(null);
+  // In a compartment so a change of theme reconfigures the editor in place.
+  const themeCompartment = useRef(new Compartment());
+  const isDark = useIsDarkTheme(parent);
 
   // Read through a ref so new callbacks don't rebuild the editor.
   const handlers = useRef({ onChange, onSubmit });
@@ -152,7 +145,7 @@ export function FHIRSearchInput({
 
   const extensions = useMemo((): Extension[] => {
     return [
-      singleLine,
+      singleLineFilter,
       bare ? bareTheme : inputTheme,
       fhirSearchHighlighting(Boolean(resourceType), path),
       fhirSearchHighlightTheme,
@@ -197,7 +190,13 @@ export function FHIRSearchInput({
   useEffect(() => {
     if (!parent.current) return undefined;
     const editorView = new EditorView({
-      state: EditorState.create({ doc: value, extensions }),
+      state: EditorState.create({
+        doc: value,
+        extensions: [
+          extensions,
+          themeCompartment.current.of(isDark ? editorDarkTheme : []),
+        ],
+      }),
       parent: parent.current,
     });
     view.current = editorView;
@@ -206,9 +205,18 @@ export function FHIRSearchInput({
       editorView.destroy();
       view.current = null;
     };
-    // The effect below syncs `value`; rebuilding would lose the cursor.
+    // The effects below sync `value` and the theme; rebuilding would lose the
+    // cursor.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [extensions]);
+
+  useEffect(() => {
+    view.current?.dispatch({
+      effects: themeCompartment.current.reconfigure(
+        isDark ? editorDarkTheme : [],
+      ),
+    });
+  }, [isDark]);
 
   // Adopt an outside `value` without disturbing the cursor.
   useEffect(() => {
@@ -228,7 +236,7 @@ export function FHIRSearchInput({
       className={
         bare
           ? "w-full"
-          : "w-full rounded-md border border-gray-300 bg-white focus-within:border-indigo-500 focus-within:ring-1 focus-within:ring-indigo-500"
+          : "w-full rounded-md border border-line-strong bg-surface focus-within:border-primary focus-within:ring-1 focus-within:ring-primary"
       }
       ref={parent}
     />

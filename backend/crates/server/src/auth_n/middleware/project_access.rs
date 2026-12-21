@@ -4,7 +4,7 @@ use crate::{
 };
 use axum::{Extension, extract::Request, middleware::Next, response::Response};
 use axum_extra::extract::Cached;
-use haste_fhir_model::r4::generated::terminology::IssueType;
+use haste_fhir_model::terminology::IssueType;
 use haste_fhir_operation_error::OperationOutcomeError;
 use std::sync::Arc;
 

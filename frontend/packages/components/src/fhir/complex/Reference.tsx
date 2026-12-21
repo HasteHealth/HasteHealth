@@ -7,7 +7,7 @@ import {
   Resource,
   StructureDefinition,
 } from "@haste-health/fhir-types/r4/types";
-import * as r4b from "@haste-health/fhir-types/r4b/types";
+import * as r5 from "@haste-health/fhir-types/r5/types";
 import { FHIR_VERSION, ResourceType } from "@haste-health/fhir-types/versions";
 
 import { Loading, Select } from "../../base";
@@ -85,7 +85,7 @@ const ReferenceView = ({
     />
   ) : (
     <div className="flex justify-center items-center">
-      <span className="font-semibold text-slate-600">Resource not found</span>
+      <span className="font-semibold text-ink-body">Resource not found</span>
     </div>
   );
 };
@@ -94,20 +94,20 @@ const SearchResult = ({
   resource,
   onChange,
 }: {
-  resource: Resource | r4b.Resource;
+  resource: Resource | r5.Resource;
   onChange: FHIRReferenceEditableProps["onChange"];
 }) => {
   return (
     <button
       type="button"
-      className="hover:bg-brand-200 py-2 px-4 cursor-pointer border w-full text-left"
+      className="hover:bg-primary-soft py-2 px-4 cursor-pointer border w-full text-left"
       onClick={(_e) =>
         onChange?.call(this, {
           reference: `${resource.resourceType}/${resource.id}`,
         })
       }
     >
-      <span className="font-semibold text-slate-700">
+      <span className="font-mono font-semibold text-ink-body">
         {resource.resourceType}/{resource.id}
       </span>
     </button>
@@ -129,7 +129,7 @@ const ReferenceSearch = ({
 
   return (
     <div>
-      <div className="flex space-x-1 text-slate-700  ">
+      <div className="flex space-x-1 text-ink-body">
         <div className="w-48">
           <Select
             value={resourceType}
@@ -214,7 +214,7 @@ export const FHIRReferenceEditable = ({
                 {showValue && value?.reference && (
                   <button
                     type="button"
-                    className="text-brand-400 hover:text-brand-500 cursor-pointer"
+                    className="font-mono text-primary hover:text-primary-hover cursor-pointer"
                     onClick={() => openDisplay(true)}
                   >
                     {value.reference}
@@ -224,7 +224,7 @@ export const FHIRReferenceEditable = ({
                   <button
                     type="button"
                     aria-label={searchAriaLabel}
-                    className="inline-flex cursor-pointer items-center gap-1 font-semibold text-slate-700 hover:text-brand-700"
+                    className="inline-flex cursor-pointer items-center gap-1 font-semibold text-ink-body hover:text-primary"
                     onClick={() => openSearch(true)}
                   >
                     <MagnifyingGlassCircleIcon className="w-5 h-5" />

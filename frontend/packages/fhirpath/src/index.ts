@@ -1,5 +1,5 @@
 import { uri } from "@haste-health/fhir-types/r4/types";
-import { FHIR_VERSION, R4 } from "@haste-health/fhir-types/versions";
+import { FHIR_VERSION } from "@haste-health/fhir-types/versions";
 import { IMetaValue } from "@haste-health/meta-value/interface";
 import * as metaUtils from "@haste-health/meta-value/utilities";
 import * as metaValueV2 from "@haste-health/meta-value/v2";
@@ -16,14 +16,10 @@ import {
 } from "./parserv2/types.js";
 
 export type Options = {
-  fhirVersion?: FHIR_VERSION;
+  /** The FHIR version the context is read as. */
+  fhirVersion: FHIR_VERSION;
   variables?: Record<string, unknown> | ((v: string) => Promise<unknown>);
 };
-
-/** Shared default so each call does not allocate a fresh options object. */
-const DEFAULT_OPTIONS: Options & { type?: uri } = Object.freeze({
-  fhirVersion: R4,
-});
 
 function flatten<T>(arr: T[][]): T[] {
   return arr.flat();
@@ -75,24 +71,38 @@ const fp_functions: Record<
   ) => Promise<IMetaValue<unknown>[]>
 > = {
   // [EXISTENCE FUNCTIONS]
-  // Returns true if the input collection is empty ({ }) and false otherwise.
+  // exists([criteria : expression]) : Boolean
+  // Without criteria, true if the input collection has any items. With
+  // criteria, shorthand for where(criteria).exists(): true if the criteria is
+  // true for at least one item, each item evaluated on its own as $this.
   async exists(ast, context, options) {
+    let exists = context.length > 0;
     if (ast.parameters.length === 1) {
-      return metaUtils.flatten(
-        await metaValueV2.metaValue(
-          { fhirVersion: options.fhirVersion, type: "boolean" as uri },
-          (await _evaluate(ast.parameters[0], context, options)).length > 0
-        )
-      );
+      exists = false;
+      for (const v of context) {
+        const evaluation = await _evaluate(ast.parameters[0], [v], options);
+        if (evaluation.length === 0) continue;
+        assert(
+          evaluation.length === 1,
+          "exists criteria must evaluate to a single boolean."
+        );
+        if (!typeChecking("boolean", evaluation)) {
+          throw new Error("exists criteria must evaluate to a boolean");
+        }
+        if (evaluation[0].getValue()) {
+          exists = true;
+          break;
+        }
+      }
     }
     return metaUtils.flatten(
       await metaValueV2.metaValue(
         { fhirVersion: options.fhirVersion, type: "boolean" as uri },
-        context.length > 0
+        exists
       )
     );
   },
-  // exists([criteria : expression]) : Boolean
+  // Returns true if the input collection is empty ({ }) and false otherwise.
   async empty(ast, context, options) {
     return metaUtils.flatten(
       await metaValueV2.metaValue(
@@ -335,7 +345,7 @@ const fp_functions: Record<
 
     return metaUtils.flatten(
       await metaValueV2.metaValue(
-        context[0].meta(),
+        context[0].meta() ?? { fhirVersion: options.fhirVersion },
         value.replace(find, replace)
       )
     );
@@ -792,7 +802,7 @@ function compileAST(expression: string): ExpressionAST {
 export async function evaluateWithMeta(
   expression: string,
   ctx: unknown,
-  options: Options & { type?: uri } = DEFAULT_OPTIONS
+  options: Options & { type?: uri }
 ): Promise<IMetaValue<NonNullable<unknown>>[]> {
   const ast = compileAST(expression);
   const context = metaUtils.flatten(
@@ -811,7 +821,7 @@ export async function evaluateWithMeta(
 export async function evaluate(
   expression: string,
   ctx: unknown,
-  options?: Options & { type?: uri }
+  options: Options & { type?: uri }
 ): Promise<NonNullable<unknown>[]> {
   return (await evaluateWithMeta(expression, ctx, options)).map((v) =>
     v.getValue()

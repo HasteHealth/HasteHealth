@@ -1,13 +1,18 @@
 use crate::config::{SecretProviderConfig, ServerConfig};
 use crate::document_storage;
-use crate::fhir_client::{FHIRServerClient, ServerClientConfig};
+use crate::fhir_client::{
+    CompiledPolicies, FHIRServerClient, ServerClientConfig, ServerPolicyCache,
+};
+use crate::tenant_keys::TenantKeys;
+use crate::tenant_secrets::TenantSecrets;
 use haste_document_storage::DocumentStorage;
-use haste_fhir_model::r4::generated::terminology::IssueType;
+use haste_encryption::{KeyWrapper, key_wrapper::local::LocalKeyWrapper};
+use haste_fhir_model::terminology::IssueType;
 use haste_fhir_operation_error::{OperationOutcomeError, derive::OperationOutcomeError};
 use haste_fhir_search::SearchEngine;
 use haste_fhir_terminology::{FHIRTerminology, client::FHIRCanonicalTerminology};
 use haste_repository::config::RepoConfig;
-use haste_repository::{Repository, pg::PGConnection};
+use haste_repository::{Repository, pg::PGConnection, tenant_key::TenantKeyProvider};
 use sqlx::{Pool, Postgres};
 use sqlx_postgres::PgPoolOptions;
 use std::{env::VarError, sync::Arc};
@@ -75,6 +80,10 @@ pub struct ServerState<
     pub rate_limit: Arc<dyn haste_rate_limit::RateLimit>,
     pub fhir_client: Arc<FHIRServerClient<Repo, Search, Terminology>>,
     pub secret_provider: Arc<dyn haste_encryption::SecretsProvider + Send + Sync>,
+    /// Encryption under each tenant's own key. It keeps the repository it was
+    /// built with, also inside a transaction: a tenant's key is created
+    /// outside of the request's transaction.
+    pub tenant_keys: Arc<TenantKeys<Repo>>,
     pub config: Arc<crate::config::ServerConfig>,
     /// Document storage for large `Binary.data`; `None` when it is off.
     pub binary_storage: Option<Arc<dyn DocumentStorage>>,
@@ -86,6 +95,14 @@ impl<
     Terminology: FHIRTerminology + Send + Sync + 'static,
 > ServerState<Repo, Search, Terminology>
 {
+    /// The secrets of tenants, encrypted under each tenant's own key. They
+    /// are read and written through `self.repo`: inside a transaction, a
+    /// secret is stored or removed with the rest of the transaction.
+    #[must_use]
+    pub fn tenant_secrets(&self) -> TenantSecrets<'_, Repo, Repo> {
+        TenantSecrets::new(&self.tenant_keys, self.repo.as_ref())
+    }
+
     pub async fn transaction(&self) -> Result<Self, OperationOutcomeError> {
         self.repo.transaction(true).await.map(|tx_repo| {
             let tx_repo = Arc::new(tx_repo);
@@ -95,6 +112,7 @@ impl<
                 repo: tx_repo.clone(),
                 rate_limit: self.rate_limit.clone(),
                 secret_provider: self.secret_provider.clone(),
+                tenant_keys: self.tenant_keys.clone(),
                 fhir_client: Arc::new(FHIRServerClient::new(
                     ServerClientConfig::new(
                         tx_repo,
@@ -102,6 +120,8 @@ impl<
                         self.terminology.clone(),
                         self.config.clone(),
                         self.fhir_client.deno_pool(),
+                        self.fhir_client.policy_cache(),
+                        self.fhir_client.compiled_policies(),
                     )
                     .with_binary_storage(self.binary_storage.clone()),
                 )),
@@ -125,6 +145,44 @@ impl<
 }
 
 pub use haste_fhir_search::config::SearchEngineBackend;
+
+/// Where the keys the configuration names are read from.
+///
+/// # Errors
+///
+/// Returns an error if the configuration names a provider the server does not
+/// read from yet.
+pub fn secret_provider(
+    config: &ServerConfig,
+) -> Result<Arc<dyn haste_encryption::SecretsProvider + Send + Sync>, OperationOutcomeError> {
+    match &config.security.encryption {
+        SecretProviderConfig::Environment { prefix } => Ok(haste_encryption::get_secrets_provider(
+            haste_encryption::SecretsProviderKind::Environment {
+                prefix: prefix.clone(),
+            },
+        )),
+        _ => Err(OperationOutcomeError::fatal(
+            IssueType::exception(),
+            "Only environment encryption is supported for now.".to_string(),
+        )),
+    }
+}
+
+/// Encryption under each tenant's own key, the keys kept in `repo`.
+///
+/// Tenant keys are wrapped by the key `security.aes_key` names. Without one
+/// the server runs, and whatever needs a tenant key fails.
+#[must_use]
+pub fn tenant_keys<Repo: TenantKeyProvider + Send + Sync + 'static>(
+    config: &ServerConfig,
+    secret_provider: &Arc<dyn haste_encryption::SecretsProvider + Send + Sync>,
+    repo: Arc<Repo>,
+) -> Arc<TenantKeys<Repo>> {
+    let key_wrapper = config.security.aes_key.clone().map(|secret_name| {
+        Arc::new(LocalKeyWrapper::new(secret_provider.clone(), secret_name)) as Arc<dyn KeyWrapper>
+    });
+    Arc::new(TenantKeys::new(repo, key_wrapper))
+}
 
 /// The services of the HTTP server. Owns the search index's shape: this is the
 /// one place that may migrate it.
@@ -157,6 +215,7 @@ async fn build_services(
     Arc<ServerState<PGConnection, SearchEngineBackend, FHIRCanonicalTerminology>>,
     OperationOutcomeError,
 > {
+    config.fhir.check_versions()?;
     let pool = Arc::new(PGConnection::pool(get_pool(config.as_ref()).await.clone()));
     let binary_storage = document_storage::connect(config.as_ref()).await?;
 
@@ -181,6 +240,14 @@ async fn build_services(
         .expect("Failed to create DenoPool"),
     );
 
+    // Reads through the pool, never a transaction, and is shared by every
+    // client derived from this one.
+    let policy_cache = Arc::new(ServerPolicyCache::new(
+        pool.clone(),
+        search_engine.clone(),
+        config.access_control.policy_cache_lifetime(),
+    ));
+
     let fhir_client = Arc::new(FHIRServerClient::new(
         ServerClientConfig::new(
             pool.clone(),
@@ -188,8 +255,11 @@ async fn build_services(
             terminology.clone(),
             config.clone(),
             deno_pool,
+            policy_cache,
+            Arc::new(CompiledPolicies::new(
+                config.deidentify.policy_cache_lifetime(),
+            )),
         )
-        .with_mutate_artifacts(config.allow_artifact_mutations)
         .with_audit_repo(if config.monitoring.audit_enabled {
             Some(pool.clone())
         } else {
@@ -198,27 +268,18 @@ async fn build_services(
         .with_binary_storage(binary_storage.clone()),
     ));
 
+    let secret_provider = secret_provider(&config)?;
+
     let shared_state = Arc::new(ServerState {
         config: config.clone(),
         binary_storage,
         rate_limit: pool.clone(),
+        tenant_keys: tenant_keys(&config, &secret_provider, pool.clone()),
         repo: pool,
         terminology,
         search: search_engine,
         fhir_client,
-        secret_provider: match &config.security.encryption {
-            SecretProviderConfig::Environment { prefix } => haste_encryption::get_secrets_provider(
-                haste_encryption::SecretsProviderKind::Environment {
-                    prefix: prefix.clone(),
-                },
-            ),
-            _ => {
-                return Err(OperationOutcomeError::fatal(
-                    IssueType::exception(),
-                    "Only environment encryption is supported for now.".to_string(),
-                ));
-            }
-        },
+        secret_provider,
     });
 
     Ok(shared_state)

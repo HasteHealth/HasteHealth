@@ -9,7 +9,7 @@
 //! DATABASE_URL=postgresql://postgres:postgres@127.0.0.1/haste_health cargo test -p haste-repository
 //! ```
 
-use haste_fhir_model::r4::generated::resources::{Resource, ResourceType};
+use haste_fhir_model::{AnyResourceType, Resource};
 use haste_jwt::{ProjectId, ResourceId, TenantId, VersionId};
 use haste_repository::{
     fhir::{CachePolicy, FHIRRepository},
@@ -74,13 +74,13 @@ async fn store_version(
     Ok(())
 }
 
-fn identity(resource: &Resource) -> (ResourceType, Option<String>) {
+fn identity(resource: &Resource) -> (AnyResourceType, Option<String>) {
     (resource.resource_type(), resource.id().clone())
 }
 
 /// A version is read as a version of one resource: its type and id have to
 /// be that resource's, in the tenant and project it is stored in.
-#[sqlx::test(migrations = "./pg-migrations")]
+#[sqlx::test(migrations = "../migrations/sql/repository")]
 async fn a_version_is_read_only_as_its_own_resource(pool: PgPool) -> sqlx::Result<()> {
     create_project(&pool, "tenant-a", "project-a").await?;
     create_project(&pool, "tenant-a", "project-b").await?;
@@ -90,7 +90,7 @@ async fn a_version_is_read_only_as_its_own_resource(pool: PgPool) -> sqlx::Resul
 
     let read = |tenant_id: &'static str,
                 project_id: &'static str,
-                resource_type: ResourceType,
+                resource_type: AnyResourceType,
                 resource_id: &'static str,
                 version_id: &'static str| {
         let repo = &repo;
@@ -107,27 +107,58 @@ async fn a_version_is_read_only_as_its_own_resource(pool: PgPool) -> sqlx::Resul
         }
     };
 
-    let found = read("tenant-a", "project-a", ResourceType::Patient, "p1", "v-p1").await;
+    let found = read(
+        "tenant-a",
+        "project-a",
+        AnyResourceType::Patient,
+        "p1",
+        "v-p1",
+    )
+    .await;
     assert_eq!(
         found.as_ref().map(identity),
-        Some((ResourceType::Patient, Some("p1".to_string())))
+        Some((AnyResourceType::Patient, Some("p1".to_string())))
     );
 
     let another_type = read(
         "tenant-a",
         "project-a",
-        ResourceType::Observation,
+        AnyResourceType::Observation,
         "p1",
         "v-p1",
     );
     assert!(another_type.await.is_none());
-    let another_id = read("tenant-a", "project-a", ResourceType::Patient, "p2", "v-p1");
+    let another_id = read(
+        "tenant-a",
+        "project-a",
+        AnyResourceType::Patient,
+        "p2",
+        "v-p1",
+    );
     assert!(another_id.await.is_none());
-    let another_version = read("tenant-a", "project-a", ResourceType::Patient, "p1", "v-0");
+    let another_version = read(
+        "tenant-a",
+        "project-a",
+        AnyResourceType::Patient,
+        "p1",
+        "v-0",
+    );
     assert!(another_version.await.is_none());
-    let another_project = read("tenant-a", "project-b", ResourceType::Patient, "p1", "v-p1");
+    let another_project = read(
+        "tenant-a",
+        "project-b",
+        AnyResourceType::Patient,
+        "p1",
+        "v-p1",
+    );
     assert!(another_project.await.is_none());
-    let another_tenant = read("tenant-b", "project-a", ResourceType::Patient, "p1", "v-p1");
+    let another_tenant = read(
+        "tenant-b",
+        "project-a",
+        AnyResourceType::Patient,
+        "p1",
+        "v-p1",
+    );
     assert!(another_tenant.await.is_none());
 
     Ok(())
@@ -135,7 +166,7 @@ async fn a_version_is_read_only_as_its_own_resource(pool: PgPool) -> sqlx::Resul
 
 /// A version cached for one tenant and project is found there again, and
 /// nowhere else.
-#[sqlx::test(migrations = "./pg-migrations")]
+#[sqlx::test(migrations = "../migrations/sql/repository")]
 async fn a_cached_version_stays_in_its_tenant_and_project(pool: PgPool) -> sqlx::Result<()> {
     create_project(&pool, "tenant-a", "project-a").await?;
     create_project(&pool, "tenant-a", "project-b").await?;

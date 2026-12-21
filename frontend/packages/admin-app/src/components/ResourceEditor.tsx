@@ -18,30 +18,30 @@ import {
   Tabs,
 } from "@haste-health/components";
 import {
-  BundleEntry,
   Resource,
   ResourceType,
   StructureDefinition,
   id,
 } from "@haste-health/fhir-types/r4/types";
-import { R4 } from "@haste-health/fhir-types/versions";
 
 import { getClient } from "../db/client";
 import { HISTORY_AUTHOR_SELECTOR } from "../utilities";
+import { ProjectBundleEntry, getFHIRVersion } from "../db/fhirVersion";
 
 const extensions = [basicSetup, json()];
 const HISTORY_PAGE_SIZE = 25;
 
 function ResourceHistory() {
   const client = useAtomValue(getClient);
+  const fhirVersion = useAtomValue(getFHIRVersion);
   const { resourceType, id } = useParams();
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [hasMore, setHasMore] = useState(false);
-  const [history, setHistory] = useState<BundleEntry[]>([]);
-  const [diff, setDiff] = useState<[BundleEntry, BundleEntry] | undefined>(
-    undefined,
-  );
+  const [history, setHistory] = useState<ProjectBundleEntry[]>([]);
+  const [diff, setDiff] = useState<
+    [ProjectBundleEntry, ProjectBundleEntry] | undefined
+  >(undefined);
 
   const loadHistory = (offset = 0) => {
     if (offset === 0) {
@@ -53,7 +53,7 @@ function ResourceHistory() {
     client
       .history_instance(
         {},
-        R4,
+        fhirVersion,
         resourceType as ResourceType,
         id as id,
         `_offset=${offset}&_count=${HISTORY_PAGE_SIZE}`,
@@ -92,6 +92,7 @@ function ResourceHistory() {
       {(openModal) => (
         <div>
           <Table
+            fhirVersion={fhirVersion}
             isLoading={loading}
             data={history.map((d, i) => ({ ...d, index: i })) ?? []}
             onRowClick={(_row: unknown) => {
@@ -181,6 +182,7 @@ export default function ResourceEditorComponent({
   rightTabs: rightSide = [],
 }: AdditionalContent) {
   const client = useAtomValue(getClient);
+  const fhirVersion = useAtomValue(getFHIRVersion);
 
   /**
    * Applies a change from the generated form, which hands back a function of
@@ -215,7 +217,7 @@ export default function ResourceEditorComponent({
           content: structureDefinition ? (
             <FHIRGenerativeForm
               client={client}
-              fhirVersion={R4}
+              fhirVersion={fhirVersion}
               setValue={setValue}
               structureDefinition={structureDefinition}
               value={resource}

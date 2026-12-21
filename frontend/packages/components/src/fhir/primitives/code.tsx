@@ -6,7 +6,8 @@ import {
   code,
   uri,
 } from "@haste-health/fhir-types/r4/types";
-import { ValueSetExpand } from "@haste-health/generated-ops/r4";
+import { releaseName } from "@haste-health/fhir-types/versions";
+import * as ops from "@haste-health/generated-ops";
 
 import { Option, Select } from "../../base/select";
 import { ClientProps, EditableProps } from "../types";
@@ -49,14 +50,18 @@ export const FHIRCodeEditable = ({
   useEffect(() => {
     if (system) {
       client
-        .invoke_type(ValueSetExpand.Op, {}, fhirVersion, "ValueSet", {
-          url: system,
-        })
+        .invoke_type(
+          ops[releaseName(fhirVersion)].ValueSetExpand.Op,
+          {},
+          fhirVersion,
+          "ValueSet",
+          { url: system },
+        )
         .then((valueSet) => {
-          setOptions(valueSetToOptions(valueSet));
+          setOptions(valueSetToOptions(valueSet as ValueSet));
         });
     }
-  }, [system, client]);
+  }, [system, client, fhirVersion]);
   return (
     <Select
       required={required}

@@ -18,7 +18,7 @@ import {
   toOutcome,
 } from "@haste-health/components";
 import { Resource, id } from "@haste-health/fhir-types/r4/types";
-import { R4, ResourceType } from "@haste-health/fhir-types/versions";
+import { FHIR_VERSION, ResourceType } from "@haste-health/fhir-types/versions";
 
 import { getClient } from "../../db/client";
 import { useRequest } from "../../hooks/useRequest";
@@ -32,6 +32,7 @@ import { resourceViews } from "./registry";
 import { GeneratedForm } from "./GeneratedForm";
 import { useViewTabs } from "./useViewTabs";
 import "./views";
+import { getFHIRVersion } from "../../db/fhirVersion";
 
 export interface ResourcePanelProps {
   target: Extract<Target, { level: "instance" }>;
@@ -137,7 +138,7 @@ function Elements({
   return (
     <div className="overflow-auto">
       <table className="w-full text-sm">
-        <thead className="sticky top-0 bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
+        <thead className="sticky top-0 bg-surface-muted text-left text-xs uppercase tracking-wide text-ink-muted">
           <tr>
             <th className="px-3 py-2 font-medium">Element</th>
             <th className="px-3 py-2 font-medium">Type</th>
@@ -148,21 +149,21 @@ function Elements({
           {present.map((path) => {
             const { info, inherited } = describe(elements, path);
             return (
-              <tr key={path} className="border-t border-slate-100 align-top">
-                <td className="whitespace-nowrap px-3 py-1.5 font-mono text-xs text-slate-800">
+              <tr key={path} className="border-t border-line align-top">
+                <td className="whitespace-nowrap px-3 py-1.5 font-mono text-xs text-ink">
                   {path}
                 </td>
-                <td className="whitespace-nowrap px-3 py-1.5 text-xs text-slate-500">
+                <td className="whitespace-nowrap px-3 py-1.5 text-xs text-ink-muted">
                   {/* An inherited row describes its ancestor, so showing that
                       ancestor's type against a leaf would be misleading. */}
                   {typeLabel(info, inherited)}
                 </td>
-                <td className="px-3 py-1.5 text-xs text-slate-600">
+                <td className="px-3 py-1.5 text-xs text-ink-body">
                   {info?.short ? (
                     <>
                       {info.short}{" "}
                       {inherited && (
-                        <span className="text-slate-400">
+                        <span className="text-ink-subtle">
                           (part of{" "}
                           <span className="font-mono">{inherited}</span>
                           {info.types.length > 0 && `, a ${info.types[0]}`})
@@ -170,7 +171,7 @@ function Elements({
                       )}
                     </>
                   ) : (
-                    <span className="text-slate-400">
+                    <span className="text-ink-subtle">
                       An extension or a profile element.
                     </span>
                   )}
@@ -192,6 +193,7 @@ function Elements({
  */
 export function ResourcePanel({ target }: Readonly<ResourcePanelProps>) {
   const client = useAtomValue(getClient);
+  const fhirVersion = useAtomValue(getFHIRVersion);
   const navigate = useNavigate();
   const [draft, setDraft] = useState<Resource>();
   const [saving, setSaving] = useState(false);
@@ -209,15 +211,15 @@ export function ResourcePanel({ target }: Readonly<ResourcePanelProps>) {
       (versionId
         ? client.vread(
             {},
-            R4,
-            resourceType as ResourceType<R4>,
+            fhirVersion,
+            resourceType as ResourceType<FHIR_VERSION>,
             resourceId as id,
             versionId as id,
           )
         : client.read(
             {},
-            R4,
-            resourceType as ResourceType<R4>,
+            fhirVersion,
+            resourceType as ResourceType<FHIR_VERSION>,
             resourceId as id,
           )) as Promise<Resource>,
     [client, resourceType, resourceId, versionId],
@@ -255,8 +257,8 @@ export function ResourcePanel({ target }: Readonly<ResourcePanelProps>) {
       client
         .update(
           {},
-          R4,
-          resourceType as ResourceType<R4>,
+          fhirVersion,
+          resourceType as ResourceType<FHIR_VERSION>,
           resourceId as id,
           draft,
         )

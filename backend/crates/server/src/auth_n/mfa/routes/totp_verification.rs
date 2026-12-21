@@ -16,7 +16,7 @@ use axum::{
     response::{IntoResponse, Redirect, Response},
 };
 use axum_extra::{extract::Cached, routing::TypedPath};
-use haste_fhir_model::r4::generated::terminology::IssueType;
+use haste_fhir_model::terminology::IssueType;
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_search::SearchEngine;
 use haste_fhir_terminology::FHIRTerminology;
@@ -197,15 +197,19 @@ pub async fn totp_verification_post<
     let mut is_otp_valid = false;
 
     for credential in credentials {
-        let totp = user_mfa_to_totp(
-            state.secret_provider.as_ref(),
-            &state.config,
-            &user,
-            credential,
-        )
-        .await?;
+        let Some(credential_id) = credential.id.clone() else {
+            continue;
+        };
+        let totp = user_mfa_to_totp(state.as_ref(), &user, credential).await?;
 
-        if totp.check_current(&form_data.otp_code).is_some() {
+        // A code is accepted once: its step must be later than the last one
+        // this credential accepted.
+        if let Some(step) = totp.check_current(&form_data.otp_code)
+            && state
+                .repo
+                .accept_totp_step(&tenant, &credential_id, step)
+                .await?
+        {
             is_otp_valid = true;
             break;
         }

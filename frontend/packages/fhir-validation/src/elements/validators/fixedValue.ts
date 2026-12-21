@@ -1,12 +1,12 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { Loc, get, toJSONPointer } from "@haste-health/fhir-pointer";
 import {
-  ElementDefinition,
   OperationOutcomeIssue,
   uri,
 } from "@haste-health/fhir-types/r4/types";
 import * as fp from "@haste-health/fhirpath";
 import { issueError } from "@haste-health/operation-outcomes";
+import { ElementDefinition, ValidationCTX } from "../../types.js";
 
 export function conformsToValue(
   expectedValue: unknown,
@@ -16,12 +16,16 @@ export function conformsToValue(
 }
 
 export async function validateFixedValue(
+  ctx: ValidationCTX,
   element: ElementDefinition,
   root: unknown,
   path: Loc<any, any, any>
 ): Promise<Array<OperationOutcomeIssue>> {
   const expectedValue = (
-    await fp.evaluate("value", element, { type: "ElementDefinition" as uri })
+    await fp.evaluate("value", element, {
+      fhirVersion: ctx.fhirVersion,
+      type: "ElementDefinition" as uri,
+    })
   )[0];
 
   const value = get(path, root);

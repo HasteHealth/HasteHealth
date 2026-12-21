@@ -34,7 +34,20 @@ export type SearchParameter = {
   coverage?: BackendResults;
 };
 
+/** The FHIR release a page documents, as its components need it. */
+export type ReleaseInfo = {
+  /** As HL7 writes it: R4, R5. */
+  name: string;
+  /** The release's specification, https://hl7.org/fhir/R5/. */
+  hl7: string;
+  /** The index of the release's resource pages. */
+  resources: string;
+  /** The release's test coverage page. */
+  coverage: string;
+};
+
 export type ModelData = {
+  release: ReleaseInfo;
   name: string;
   kind: Kind;
   url: string;
@@ -88,6 +101,7 @@ export type Operation = {
 };
 
 export type SystemData = {
+  release: ReleaseInfo;
   fhirVersion: string;
   formats: string[];
   cors: boolean;

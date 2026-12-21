@@ -26,7 +26,7 @@ export default function Modal(props: ModalProps) {
           leaveFrom="opacity-100"
           leaveTo="opacity-0"
         >
-          <div className="fixed inset-0 bg-black/25 backdrop-blur-xs" />
+          <div className="fixed inset-0 bg-black/25 backdrop-blur-xs dark:bg-black/60" />
         </Transition.Child>
 
         <div className="fixed inset-0">
@@ -40,7 +40,7 @@ export default function Modal(props: ModalProps) {
               leaveFrom="opacity-100 scale-100"
               leaveTo="opacity-0 scale-95"
             >
-              <Dialog.Panel className="absolute top-12 max-w-lg w-full transform overflow-hidden rounded-lg bg-white text-left shadow-xl transition-opacity">
+              <Dialog.Panel className="absolute top-12 max-w-lg w-full transform overflow-hidden rounded-lg bg-surface text-left shadow-xl transition-opacity">
                 {props.children}
               </Dialog.Panel>
             </Transition.Child>

@@ -1,13 +1,22 @@
 # Artifacts
 
 FHIR artifacts (profiles, search parameters, terminology, operations, test data)
-shared by the backend and the frontend. Each directory under `r4/` and `r4b/` is
-one FHIR package: an npm package in the frontend pnpm workspace, and a source of
-embedded resources for the `haste-artifacts` crate.
+shared by the backend and the frontend. Each directory under `r4/`, `r4b/` and
+`haste/` is one FHIR package: an npm package in the frontend pnpm workspace, and
+a source of embedded resources for the `haste-artifacts` crate.
+
+`haste/` holds what Haste Health defines itself (`haste/hastehealth-core`): its
+own resource types, their search parameters, operations and terminology. They
+are the same in every FHIR release, so they sit under no release's directory.
+The files are still written as R4 conformance resources (`fhirVersion` 4.0.1),
+and the package also carries the SQL on FHIR `ViewDefinition`, which is R4's.
+
+`r5/` holds the HL7 R5 core package (`r5/hl7-core`), built and indexed the same
+way as `r4/hl7-core`. Nothing loads it yet: the server embeds `r4/` only.
 
 ## Patching upstream artifacts
 
-Packages we maintain (e.g. `r4/hastehealth-core`) are edited directly. Packages
+Packages we maintain (e.g. `haste/hastehealth-core`) are edited directly. Packages
 published by someone else (e.g. HL7's `r4/hl7-core`) are **never edited**. We keep
 them exactly as published, so an upstream update can be dropped in and every
 difference from upstream is recorded in one place.
@@ -29,9 +38,10 @@ r4/hl7-core/
 ```
 
 The `.min.json` files are what everything loads: the server (embedded through
-`rust-embed`), Rust codegen (`backend/scripts/types_build.sh`,
-`operation_build.sh`) and the frontend (`.index.json`). The upstream `.json` files
-are only read by the patcher.
+`rust-embed`), Rust codegen (`cargo codegen`, whose inputs are listed for each
+FHIR release under `[workspace.metadata.codegen]` in `backend/Cargo.toml`) and
+the frontend (`.index.json`). The upstream `.json` files are only read by the
+patcher.
 
 ### Pipeline
 

@@ -10,20 +10,23 @@ import {
   Table,
   Toaster,
 } from "@haste-health/components";
-import {
-  ImplementationGuide,
-  base64Binary,
-} from "@haste-health/fhir-types/r4/types";
-import { R4 } from "@haste-health/fhir-types/versions";
-import {
-  HasteHealthImplementationguideInstall as Install,
-  HasteHealthImplementationguideUninstall as Uninstall,
-} from "@haste-health/generated-ops/lib/r4/ops";
+import { base64Binary } from "@haste-health/fhir-types/r4/types";
+import type { r4, r5 } from "@haste-health/generated-ops";
 
 import { getClient } from "../../db/client";
 import { getErrorMessage, readAsBase64 } from "../../utilities";
+import {
+  ProjectResource,
+  getFHIRVersion,
+  operations,
+} from "../../db/fhirVersion";
 
-type PackageResult = NonNullable<Install.Output["package"]>[number];
+type ImplementationGuide = ProjectResource<"ImplementationGuide">;
+type InstallOutput =
+  | r4.HasteHealthImplementationguideInstall.Output
+  | r5.HasteHealthImplementationguideInstall.Output;
+
+type PackageResult = NonNullable<InstallOutput["package"]>[number];
 
 /** The server's message for a failed request, whatever shape it came in. */
 function errorMessage(error: unknown): string {
@@ -46,11 +49,11 @@ function SectionCard({
   action?: React.ReactNode;
 }>) {
   return (
-    <section className="rounded-lg border border-slate-200 bg-white p-5 shadow-xs">
+    <section className="rounded-lg border border-line bg-surface p-5 shadow-xs">
       <div className="mb-4 flex items-start justify-between gap-3">
         <div>
-          <h2 className="text-lg font-semibold text-slate-900">{title}</h2>
-          <p className="mt-1 text-sm text-slate-500">{description}</p>
+          <h2 className="text-lg font-semibold text-ink">{title}</h2>
+          <p className="mt-1 text-sm text-ink-muted">{description}</p>
         </div>
         {action}
       </div>
@@ -69,10 +72,10 @@ function Checkbox({
   onChange: (checked: boolean) => void;
 }>) {
   return (
-    <label className="flex items-center gap-2 text-sm text-slate-700">
+    <label className="flex items-center gap-2 text-sm text-ink-body">
       <input
         type="checkbox"
-        className="h-4 w-4 rounded-sm border-slate-300 accent-brand-600"
+        className="h-4 w-4 rounded-sm border-line-strong accent-brand-600"
         checked={checked}
         onChange={(e) => onChange(e.target.checked)}
       />
@@ -82,9 +85,10 @@ function Checkbox({
 }
 
 const STATUS_STYLES: Record<string, string> = {
-  installed: "bg-green-100 text-green-800",
-  updated: "bg-blue-100 text-blue-800",
-  skipped: "bg-slate-100 text-slate-700",
+  installed:
+    "bg-green-100 dark:bg-green-500/15 text-green-800 dark:text-green-300",
+  updated: "bg-blue-100 dark:bg-blue-500/15 text-blue-800 dark:text-blue-300",
+  skipped: "bg-surface-muted text-ink-body ring-1 ring-inset ring-line",
 };
 
 function StatusBadge({ status }: Readonly<{ status: string }>) {
@@ -109,7 +113,7 @@ function resultSummary(result: PackageResult): string | undefined {
 }
 
 /** What the last install did: one row per package, then any warnings. */
-function InstallResult({ output }: Readonly<{ output: Install.Output }>) {
+function InstallResult({ output }: Readonly<{ output: InstallOutput }>) {
   const warnings = (output.outcome?.issue ?? [])
     .map((issue) => issue.diagnostics)
     .filter((diagnostics): diagnostics is string => !!diagnostics)
@@ -117,8 +121,8 @@ function InstallResult({ output }: Readonly<{ output: Install.Output }>) {
     .filter((warning, index, all) => all.indexOf(warning) === index);
 
   return (
-    <div className="mt-5 flex flex-col gap-3 border-t border-slate-100 pt-4">
-      <h3 className="text-sm font-semibold text-slate-900">Result</h3>
+    <div className="mt-5 flex flex-col gap-3 border-t border-line pt-4">
+      <h3 className="text-sm font-semibold text-ink">Result</h3>
       <ul className="flex flex-col gap-1.5 text-sm">
         {(output.package ?? []).map((result: PackageResult) => (
           <li
@@ -126,15 +130,15 @@ function InstallResult({ output }: Readonly<{ output: Install.Output }>) {
             className="flex flex-wrap items-center gap-2"
           >
             <StatusBadge status={result.status} />
-            <span className="font-medium text-slate-900">
+            <span className="font-medium text-ink">
               {result.name}@{result.version}
             </span>
-            <span className="text-slate-500">{resultSummary(result)}</span>
+            <span className="text-ink-muted">{resultSummary(result)}</span>
           </li>
         ))}
       </ul>
       {warnings.length > 0 && (
-        <details className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+        <details className="rounded-md border border-amber-200 dark:border-amber-500/30 bg-amber-50 dark:bg-amber-500/10 px-3 py-2 text-xs text-amber-900 dark:text-amber-300">
           <summary className="cursor-pointer font-medium">
             {warnings.length} warning{warnings.length === 1 ? "" : "s"}
           </summary>
@@ -190,11 +194,11 @@ function UninstallControl({
     <div className="flex items-center justify-end gap-1">
       {confirming ? (
         <>
-          <span className="mr-1 text-xs text-slate-600">
+          <span className="mr-1 text-xs text-ink-body">
             Delete what it installed?
           </span>
           <RowButton
-            className="rounded-sm px-2 py-1 text-xs font-medium text-slate-600 hover:bg-slate-100"
+            className="rounded-sm px-2 py-1 text-xs font-medium text-ink-body hover:bg-surface-muted"
             onClick={() => setConfirming(false)}
           >
             Cancel
@@ -211,7 +215,7 @@ function UninstallControl({
         </>
       ) : (
         <RowButton
-          className="rounded-md border border-slate-300 px-2 py-1 text-xs font-medium text-slate-700 hover:border-red-300 hover:bg-red-50 hover:text-red-700"
+          className="rounded-md border border-line-strong px-2 py-1 text-xs font-medium text-ink-body hover:border-red-300 dark:hover:border-red-500/30 hover:bg-error-soft hover:text-red-700 dark:hover:text-red-300"
           onClick={() => setConfirming(true)}
         >
           Uninstall
@@ -231,10 +235,11 @@ function InstalledPackages({
   onUninstall: (guide: ImplementationGuide) => void;
 }>) {
   const navigate = useNavigate();
+  const fhirVersion = useAtomValue(getFHIRVersion);
 
   if (loading) {
     return (
-      <div className="flex items-center gap-2 py-4 text-sm text-slate-500">
+      <div className="flex items-center gap-2 py-4 text-sm text-ink-muted">
         <Loading />
         <span>Loading packages...</span>
       </div>
@@ -243,8 +248,8 @@ function InstalledPackages({
 
   if (guides.length === 0) {
     return (
-      <div className="flex flex-col items-center gap-2 py-10 text-sm text-slate-500">
-        <PuzzlePieceIcon className="h-8 w-8 text-slate-300" />
+      <div className="flex flex-col items-center gap-2 py-10 text-sm text-ink-muted">
+        <PuzzlePieceIcon className="h-8 w-8 text-ink-subtle" />
         <span>No packages installed.</span>
       </div>
     );
@@ -252,6 +257,7 @@ function InstalledPackages({
 
   return (
     <Table
+      fhirVersion={fhirVersion}
       columns={[
         {
           id: "package",
@@ -301,13 +307,14 @@ function InstalledPackages({
 
 export default function Packages() {
   const client = useAtomValue(getClient);
+  const fhirVersion = useAtomValue(getFHIRVersion);
 
   const [names, setNames] = useState("");
   const [file, setFile] = useState<File>();
   const [dependencies, setDependencies] = useState(true);
   const [examples, setExamples] = useState(false);
   const [installing, setInstalling] = useState(false);
-  const [result, setResult] = useState<Install.Output>();
+  const [result, setResult] = useState<InstallOutput>();
 
   const [guides, setGuides] = useState<ImplementationGuide[]>([]);
   const [loading, setLoading] = useState(true);
@@ -315,7 +322,7 @@ export default function Packages() {
   const loadGuides = useCallback(() => {
     setLoading(true);
     client
-      .search_type({}, R4, "ImplementationGuide", [
+      .search_type({}, fhirVersion, "ImplementationGuide", [
         { name: "_count", value: [1000] },
       ])
       .then((res) =>
@@ -338,15 +345,18 @@ export default function Packages() {
   const onInstall = () => {
     setInstalling(true);
     setResult(undefined);
-    const input: Install.Input = { dependencies, examples };
+    const input: r4.HasteHealthImplementationguideInstall.Input = {
+      dependencies,
+      examples,
+    };
     if (packages.length > 0) input.package = packages;
     const promise = (file ? readAsBase64(file) : Promise.resolve(undefined))
       .then((content) => {
         if (content) input.npmContent = [content as base64Binary];
         return client.invoke_type(
-          Install.Op,
+          operations(fhirVersion).HasteHealthImplementationguideInstall.Op,
           {},
-          R4,
+          fhirVersion,
           "ImplementationGuide",
           input,
         );
@@ -368,10 +378,16 @@ export default function Packages() {
   const onUninstall = useCallback(
     (guide: ImplementationGuide) => {
       const promise = client
-        .invoke_type(Uninstall.Op, {}, R4, "ImplementationGuide", {
-          name: guide.packageId,
-          version: guide.version,
-        })
+        .invoke_type(
+          operations(fhirVersion).HasteHealthImplementationguideUninstall.Op,
+          {},
+          fhirVersion,
+          "ImplementationGuide",
+          {
+            name: guide.packageId,
+            version: guide.version,
+          },
+        )
         .then((outcome) => {
           setGuides((current) => current.filter((g) => g.id !== guide.id));
           return (
@@ -389,10 +405,10 @@ export default function Packages() {
   );
 
   return (
-    <div className="flex w-full flex-col gap-6 overflow-y-auto text-slate-700">
-      <header className="rounded-lg border border-slate-200 bg-white p-5 shadow-xs">
-        <h1 className="text-2xl font-semibold text-slate-900">Packages</h1>
-        <p className="mt-1 max-w-3xl text-sm text-slate-500">
+    <div className="flex w-full flex-col gap-6 overflow-y-auto text-ink-body">
+      <header className="rounded-lg border border-line bg-surface p-5 shadow-xs">
+        <h1 className="text-2xl font-semibold text-ink">Packages</h1>
+        <p className="mt-1 max-w-3xl text-sm text-ink-muted">
           Install FHIR packages (implementation guides such as US Core) into
           this project. Their profiles are enforced when resources are written,
           their SearchParameters can be searched, and their ValueSets and
@@ -406,7 +422,7 @@ export default function Packages() {
           <>
             Name packages from{" "}
             <a
-              className="text-brand-700 hover:underline"
+              className="text-brand-700 dark:text-brand-400 hover:underline"
               href="https://packages.fhir.org"
               target="_blank"
               rel="noreferrer"
@@ -463,7 +479,7 @@ export default function Packages() {
         action={
           <button
             title="Refresh"
-            className="rounded-md border border-slate-300 p-1.5 text-slate-600 hover:bg-slate-50"
+            className="rounded-md border border-line-strong p-1.5 text-ink-body hover:bg-surface-muted"
             onClick={loadGuides}
           >
             <ArrowPathIcon className="h-4 w-4" />

@@ -1,27 +1,26 @@
+mod cache;
 mod error;
 mod parser;
 mod references;
 use crate::{
+    cache::WeightedCache,
     error::{FunctionError, OperationError},
     parser::{
         Expression, FunctionInvocation, Identifier, Invocation, Literal, Operation, Polarity,
         QualifiedIdentifier, Term, Unit,
     },
 };
-use dashmap::DashMap;
 pub use error::FHIRPathError;
-use haste_fhir_model::r4::{
+use haste_fhir_model::AnyResourceType;
+use haste_fhir_model::{
     conversion::{
-        BOOLEAN_TYPES, DATE_TIME_TYPES, NUMBER_TYPES, STRING_TYPES, downcast_bool,
+        BOOLEAN_TYPES, DATE_TIME_TYPES, DowncastError, NUMBER_TYPES, STRING_TYPES, downcast_bool,
         downcast_datetime, downcast_number, downcast_string,
     },
     datetime::{Date, DateTime, Time, parse_date, parse_partial_time, parse_time},
-    generated::{
-        resources::ResourceType,
-        types::{
-            FHIRBoolean, FHIRCode, FHIRDate, FHIRDateTime, FHIRDecimal, FHIRId, FHIRInteger,
-            FHIRPositiveInt, FHIRString, FHIRTime, FHIRUnsignedInt, FHIRUri, Quantity, Reference,
-        },
+    types::{
+        FHIRBoolean, FHIRCode, FHIRDate, FHIRDateTime, FHIRDecimal, FHIRId, FHIRInteger,
+        FHIRPositiveInt, FHIRString, FHIRTime, FHIRUnsignedInt, FHIRUri, Quantity, Reference,
     },
 };
 use haste_reflect::MetaValue;
@@ -155,6 +154,78 @@ fn datetime_result<'b>(context: &Context<'b>, value: AnyDateTime) -> Context<'b>
     }])
 }
 
+/// `$index`: the position of the item an iteration function is on.
+fn index_accessor<'a>(context: &Context<'a>) -> Context<'a> {
+    context.new_context_from(
+        context
+            .index
+            .map(|index| {
+                context.allocate_literal(FHIRInteger {
+                    value: Some(i64::try_from(index).unwrap_or(i64::MAX)),
+                    ..Default::default()
+                })
+            })
+            .into_iter()
+            .collect(),
+    )
+}
+
+/// The `name` member of every item.
+fn member<'a>(name: &str, context: &Context<'a>) -> Context<'a> {
+    let mut values = Vec::new();
+    for value in &context.values {
+        if let Some(field) = value.get_field(name) {
+            field.flatten_into(&mut values);
+        }
+    }
+    context.new_context_from(values)
+}
+
+/// A name that starts an expression: a type filter when it is the type of an
+/// item, as in `Patient.name`, else a member.
+fn first_member<'a>(name: &str, context: &Context<'a>) -> Context<'a> {
+    let spec = TypeSpecifier {
+        model: TypeModel::Fhir,
+        name,
+    };
+    let type_filter = filter_by_type(&spec, context);
+    if type_filter.values.is_empty() {
+        member(name, context)
+    } else {
+        type_filter
+    }
+}
+
+/// Whether evaluating `term` awaits nothing: a literal, `$this`, `$index` or a member.
+fn is_plain(term: &Term) -> bool {
+    matches!(
+        term,
+        Term::Literal(_)
+            | Term::Invocation(
+                Invocation::This | Invocation::IndexAccessor | Invocation::Identifier(_)
+            )
+    )
+}
+
+/// What `evaluate_singular` gives for terms that are all `is_plain`, without a future. Each
+/// term's collection is counted as there.
+fn evaluate_plain<'a>(terms: &[Term], context: Context<'a>) -> Result<Context<'a>, FHIRPathError> {
+    (terms.iter().enumerate()).try_fold(context, |context, (position, term)| {
+        let context = match term {
+            Term::Literal(literal) => evaluate_literal(literal, &context)?,
+            Term::Invocation(Invocation::IndexAccessor) => index_accessor(&context),
+            Term::Invocation(Invocation::Identifier(Identifier(name))) if position == 0 => {
+                first_member(name, &context)
+            }
+            Term::Invocation(Invocation::Identifier(Identifier(name))) => member(name, &context),
+            // `$this`: `is_plain` lets nothing else through.
+            _ => context,
+        };
+        context.count_collection()?;
+        Ok(context)
+    })
+}
+
 async fn evaluate_invocation<'a>(
     invocation: &Invocation,
     context: Context<'a>,
@@ -193,26 +264,9 @@ async fn evaluate_invocation<'a>(
                 Ok(context.new_context_from(vec![]))
             }
         }
-        Invocation::IndexAccessor => Ok(context.new_context_from(
-            context
-                .index
-                .map(|index| {
-                    context.allocate_literal(FHIRInteger {
-                        value: Some(i64::try_from(index).unwrap_or(i64::MAX)),
-                        ..Default::default()
-                    })
-                })
-                .into_iter()
-                .collect(),
-        )),
+        Invocation::IndexAccessor => Ok(index_accessor(&context)),
         Invocation::Total => Err(FHIRPathError::NotImplemented("total".to_string())),
-        Invocation::Identifier(Identifier(id)) => Ok(context.new_context_from(
-            context
-                .values
-                .iter()
-                .flat_map(|v| v.get_field(id).map_or_else(Vec::new, |v| v.flatten()))
-                .collect(),
-        )),
+        Invocation::Identifier(Identifier(id)) => Ok(member(id, &context)),
         Invocation::Function(function) => evaluate_function(function, context, config).await,
     }
 }
@@ -245,21 +299,9 @@ async fn evaluate_first_term<'a>(
     config: Option<Arc<Config<'a>>>,
 ) -> Result<Context<'a>, FHIRPathError> {
     match term {
-        Term::Invocation(invocation) => match invocation {
-            Invocation::Identifier(identifier) => {
-                let spec = TypeSpecifier {
-                    model: TypeModel::Fhir,
-                    name: &identifier.0,
-                };
-                let type_filter = filter_by_type(&spec, &context);
-                if type_filter.values.is_empty() {
-                    evaluate_invocation(invocation, context, config).await
-                } else {
-                    Ok(type_filter)
-                }
-            }
-            _ => evaluate_invocation(invocation, context, config).await,
-        },
+        Term::Invocation(Invocation::Identifier(Identifier(name))) => {
+            Ok(first_member(name, &context))
+        }
         _ => evaluate_term(term, context, config).await,
     }
 }
@@ -275,10 +317,12 @@ async fn evaluate_singular<'a>(
     let first_term = term_iterator.next();
     if let Some(first_term) = first_term {
         current_context = evaluate_first_term(first_term, current_context, config.clone()).await?;
+        current_context.count_collection()?;
     }
 
     for term in term_iterator {
         current_context = evaluate_term(term, current_context, config.clone()).await?;
+        current_context.count_collection()?;
     }
 
     Ok(current_context)
@@ -434,7 +478,8 @@ fn system_type_name(type_name: &str) -> Option<&str> {
 /// does not tell them apart from the input data.
 fn check_type_name(type_name: &str, spec: &TypeSpecifier) -> bool {
     let fhir = || match spec.name {
-        "Resource" | "DomainResource" => ResourceType::try_from(type_name).is_ok(),
+        // A value is of its own release, whichever that is.
+        "Resource" | "DomainResource" => AnyResourceType::parse_any_release(type_name).is_ok(),
         name => type_name == name,
     };
     let system = || system_type_name(type_name) == Some(spec.name);
@@ -505,7 +550,7 @@ async fn evaluate_function<'a>(
         "exists" => evaluate_exists(function, context, config).await,
         "children" => evaluate_children(function, &context),
         "repeat" => evaluate_repeat(function, context, config).await,
-        "descendants" => Ok(evaluate_descendants(&context)),
+        "descendants" => evaluate_descendants(&context),
         "type" => evaluate_type(function, &context),
         "first" => evaluate_first(function, &context),
         "single" | "last" | "tail" => evaluate_subsetting(function, &context),
@@ -869,18 +914,13 @@ async fn evaluate_exists<'a>(
     )
 }
 
-fn children_of<'a>(values: &[&'a dyn MetaValue]) -> Vec<&'a dyn MetaValue> {
-    values
-        .iter()
-        .flat_map(|value| {
-            value
-                .fields()
-                .iter()
-                .filter_map(|f| value.get_field(f).map(|v| v.flatten()))
-                .flatten()
-                .collect::<Vec<_>>()
-        })
-        .collect()
+/// Adds the children of `value` to `children`.
+fn children_of<'a>(value: &'a dyn MetaValue, children: &mut Vec<&'a dyn MetaValue>) {
+    for field in value.fields() {
+        if let Some(child) = value.get_field(field) {
+            child.flatten_into(children);
+        }
+    }
 }
 
 fn evaluate_children<'a>(
@@ -889,7 +929,7 @@ fn evaluate_children<'a>(
 ) -> Result<Context<'a>, FHIRPathError> {
     validate_arguments(&function.arguments, &Cardinality::Zero)?;
 
-    Ok(context.new_context_from(children_of(&context.values)))
+    Ok(context.new_context_from(context.items_of(&context.values, children_of)?))
 }
 
 /// Most items the `repeat()` calls of one evaluation may produce. A projection can
@@ -960,16 +1000,17 @@ async fn evaluate_repeat<'a>(
 /// `repeat(children())` without removing equal items, so two equal values at
 /// different places in the resource are both returned. A resource is a finite
 /// tree, so this ends.
-fn evaluate_descendants<'a>(context: &Context<'a>) -> Context<'a> {
+fn evaluate_descendants<'a>(context: &Context<'a>) -> Result<Context<'a>, FHIRPathError> {
     let mut end_result = vec![];
-    let mut children = children_of(&context.values);
+    let mut children = context.items_of(&context.values, children_of)?;
 
     while !children.is_empty() {
         end_result.extend_from_slice(&children);
-        children = children_of(&children);
+        context.check_bytes(size_of_val(end_result.as_slice()))?;
+        children = context.items_of(&children, children_of)?;
     }
 
-    context.new_context_from(end_result)
+    Ok(context.new_context_from(end_result))
 }
 
 fn evaluate_type<'a>(
@@ -1587,22 +1628,51 @@ fn string_result<'a>(context: &Context<'a>, value: String) -> Result<Context<'a>
     Ok(context.new_context_from(vec![context.allocate_string(value)?]))
 }
 
-/// Compiled patterns, which come from expressions and are cached like their ASTs.
-static REGEX: LazyLock<DashMap<String, Arc<Regex>>> = LazyLock::new(DashMap::new);
+/// The size limits a pattern is compiled under, smallest first. The first one it fits
+/// stands in for its compiled size, which `regex` does not report, and the last is the
+/// `regex` default, so the patterns that compile are the ones that always did.
+const REGEX_SIZE_LIMITS: [usize; 3] = [256 << 10, 2 << 20, 10 << 20];
+
+/// Room for about 250 patterns that fit the smallest size limit, or 6 that need the largest.
+const REGEX_CACHE_CAPACITY: usize = 64 << 20;
+
+/// Compiled patterns, which come from expressions and are cached like their ASTs. A
+/// pattern weighs its text plus the size limit it was compiled under.
+static REGEX: LazyLock<WeightedCache<Arc<Regex>>> =
+    LazyLock::new(|| WeightedCache::new(REGEX_CACHE_CAPACITY));
 
 fn compile_regex(pattern: &str) -> Result<Arc<Regex>, FHIRPathError> {
     if let Some(regex) = REGEX.get(pattern) {
-        return Ok(regex.clone());
+        return Ok(regex);
     }
 
-    // The spec's 'single line' mode, where '.' also matches a newline.
-    let regex = RegexBuilder::new(pattern)
-        .dot_matches_new_line(true)
-        .build()
+    let (regex, size_limit) = build_regex(pattern)
         .map_err(|e| FunctionError::InvalidFunctionCall(format!("invalid regex: {e}")))?;
     let regex = Arc::new(regex);
-    REGEX.insert(pattern.to_string(), regex.clone());
+    REGEX.insert(
+        pattern,
+        regex.clone(),
+        pattern.len().saturating_add(size_limit),
+    );
     Ok(regex)
+}
+
+/// Compiles `pattern` under the smallest of [`REGEX_SIZE_LIMITS`] it fits.
+fn build_regex(pattern: &str) -> Result<(Regex, usize), regex::Error> {
+    let mut too_big = regex::Error::CompiledTooBig(0);
+    for size_limit in REGEX_SIZE_LIMITS {
+        // The spec's 'single line' mode, where '.' also matches a newline.
+        match RegexBuilder::new(pattern)
+            .dot_matches_new_line(true)
+            .size_limit(size_limit)
+            .build()
+        {
+            Ok(regex) => return Ok((regex, size_limit)),
+            Err(e @ regex::Error::CompiledTooBig(_)) => too_big = e,
+            Err(e) => return Err(e),
+        }
+    }
+    Err(too_big)
 }
 
 /// `full` anchors both ends; the group keeps alternations inside the anchors.
@@ -2507,6 +2577,58 @@ fn quantity_order(left: &Quantity, right: &Quantity) -> Option<Ordering> {
         .and_then(|(left, right)| left.partial_cmp(&right))
 }
 
+/// What `=` compares by value, whichever FHIR or System type holds it.
+#[derive(Clone, Copy, PartialEq)]
+enum Primitive {
+    Number,
+    String,
+    Boolean,
+}
+
+impl Primitive {
+    /// The kind of a `fhir_type`: the members of `NUMBER_TYPES`,
+    /// `STRING_TYPES` and `BOOLEAN_TYPES`, matched instead of hashed.
+    fn of(fhir_type: &str) -> Option<Self> {
+        match fhir_type {
+            "integer"
+            | "decimal"
+            | "positiveInt"
+            | "unsignedInt"
+            | "http://hl7.org/fhirpath/System.Decimal"
+            | "http://hl7.org/fhirpath/System.Integer" => Some(Self::Number),
+            "base64Binary"
+            | "canonical"
+            | "id"
+            | "code"
+            | "string"
+            | "oid"
+            | "uri"
+            | "url"
+            | "uuid"
+            | "xhtml"
+            | "http://hl7.org/fhirpath/System.String" => Some(Self::String),
+            "boolean" | "http://hl7.org/fhirpath/System.Boolean" => Some(Self::Boolean),
+            _ => None,
+        }
+    }
+}
+
+/// The text `downcast_string` copies, borrowed from the value. A primitive
+/// without a value reads as the empty string.
+fn string_text(value: &dyn MetaValue) -> Result<&str, FHIRPathError> {
+    let text = match value.fhir_type() {
+        "http://hl7.org/fhirpath/System.String" => value,
+        _ => match value.get_field("value") {
+            Some(text) => text,
+            None => return Ok(""),
+        },
+    };
+    text.as_any()
+        .downcast_ref::<String>()
+        .map(String::as_str)
+        .ok_or_else(|| DowncastError::FailedDowncast(text.fhir_type().to_string()).into())
+}
+
 /// `=` on two items, `None` for dates and times that cannot be compared.
 fn equality(left: &dyn MetaValue, right: &dyn MetaValue) -> Result<Option<bool>, FHIRPathError> {
     // An element equals itself. Other complex values are unequal until
@@ -2515,17 +2637,18 @@ fn equality(left: &dyn MetaValue, right: &dyn MetaValue) -> Result<Option<bool>,
         return Ok(Some(true));
     }
 
-    if NUMBER_TYPES.contains(left.fhir_type()) && NUMBER_TYPES.contains(right.fhir_type()) {
+    // The kind both sides share, if they share one.
+    let kind = Primitive::of(left.fhir_type())
+        .filter(|kind| Primitive::of(right.fhir_type()) == Some(*kind));
+
+    if kind == Some(Primitive::Number) {
         let left_value = downcast_number(left)?;
         let right_value = downcast_number(right)?;
         #[allow(clippy::float_cmp)]
         Ok(Some(left_value == right_value))
-    } else if STRING_TYPES.contains(left.fhir_type()) && STRING_TYPES.contains(right.fhir_type()) {
-        let left_value = downcast_string(left)?;
-        let right_value = downcast_string(right)?;
-        Ok(Some(left_value == right_value))
-    } else if BOOLEAN_TYPES.contains(left.fhir_type()) && BOOLEAN_TYPES.contains(right.fhir_type())
-    {
+    } else if kind == Some(Primitive::String) {
+        Ok(Some(string_text(left)? == string_text(right)?))
+    } else if kind == Some(Primitive::Boolean) {
         let left_value = downcast_bool(left)?;
         let right_value = downcast_bool(right)?;
         // Suppress clippy warning because strict equality comparison for float values
@@ -3217,13 +3340,25 @@ async fn evaluate_as<'a>(
     evaluate_type_operation(expression, type_name, context, config, true).await
 }
 
-fn evaluate_expression<'a>(
+async fn evaluate_expression<'a>(
+    ast: &Expression,
+    context: Context<'a>,
+    config: Option<Arc<Config<'a>>>,
+) -> Result<Context<'a>, FHIRPathError> {
+    context.check_bytes(0)?;
+    match ast {
+        Expression::Singular(terms) if terms.iter().all(is_plain) => evaluate_plain(terms, context),
+        _ => evaluate_boxed(ast, context, config).await,
+    }
+}
+
+/// An expression that can await, in the box the recursion goes through.
+fn evaluate_boxed<'a>(
     ast: &Expression,
     context: Context<'a>,
     config: Option<Arc<Config<'a>>>,
 ) -> Pin<Box<impl Future<Output = Result<Context<'a>, FHIRPathError>>>> {
     Box::pin(async move {
-        context.check_bytes(0)?;
         match ast {
             Expression::Operation(operation) => {
                 evaluate_operation(operation, context, config).await
@@ -3251,24 +3386,25 @@ impl ResolvedValue {
     }
 }
 
-/// Most memory the values one evaluation creates may take, in bytes. An expression can
-/// create far more than it is given: a string function's result can be many times its
-/// input (`'a'.replace('a', 'aaaaaaaaaa')`) and be the input of the next call, and nested
-/// iterations multiply what they evaluate. Evaluation fails past this.
+/// Most memory the values one evaluation creates and the collections its terms give may
+/// take, in bytes. An expression can create far more than it is given: a string function's
+/// result can be many times its input (`'a'.replace('a', 'aaaaaaaaaa')`) and be the input of
+/// the next call, a collection can hold an item many times over (`$this.combine($this)`),
+/// and nested iterations multiply what they evaluate. Evaluation fails past this.
 const VALUE_BYTE_LIMIT: usize = 16 * 1024 * 1024;
 
-/// Refuses an evaluation whose values exceed [`VALUE_BYTE_LIMIT`].
+/// Refuses an evaluation whose values and collections exceed [`VALUE_BYTE_LIMIT`].
 fn values_too_costly() -> FHIRPathError {
     FHIRPathError::TooCostly(format!(
-        "the values an evaluation creates may take at most {VALUE_BYTE_LIMIT} bytes"
+        "the values and collections an evaluation creates may take at most {VALUE_BYTE_LIMIT} bytes"
     ))
 }
 
 /// What the contexts of one evaluation share.
 struct Evaluation {
     allocator: Mutex<allocators::bumpalo::Allocator>,
-    // The memory the values created so far take, in bytes. Outside the lock, as every
-    // expression evaluated reads it.
+    // The memory the values created and the collections given so far take, in bytes.
+    // Outside the lock, as every expression evaluated reads it.
     bytes: AtomicUsize,
 }
 
@@ -3371,8 +3507,9 @@ async fn resolve_external_constant<'a>(
         None => None,
     };
 
+    // A constant holding a list is that collection, not one item of it.
     if let Some(result) = external_constant {
-        return Ok(context.new_context_from(vec![result]));
+        return Ok(context.new_context_from(result.flatten()));
     }
     Ok(context.new_context_from(vec![]))
 }
@@ -3450,6 +3587,35 @@ impl<'a> Context<'a> {
         Ok(())
     }
 
+    /// Counts the collection a term gave as the memory of its items, and as that of one item
+    /// when it has none, so that every term evaluated counts. Fails if it takes the
+    /// evaluation past [`VALUE_BYTE_LIMIT`]. A collection is counted for good, as the values
+    /// are: the limit bounds what an evaluation does, not only what it holds at once.
+    fn count_collection(&self) -> Result<(), FHIRPathError> {
+        let bytes = size_of_val(self.values.as_slice()).max(size_of::<&dyn MetaValue>());
+        self.check_bytes(bytes)?;
+        self.evaluation
+            .bytes
+            .fetch_add(bytes, AtomicOrdering::Relaxed);
+        Ok(())
+    }
+
+    /// What `items` adds for each of `values`, in their order. A value can give many items
+    /// and be in `values` many times, so the result is checked against [`VALUE_BYTE_LIMIT`]
+    /// as it grows, not once it is built.
+    fn items_of(
+        &self,
+        values: &[&'a dyn MetaValue],
+        items: impl Fn(&'a dyn MetaValue, &mut Vec<&'a dyn MetaValue>),
+    ) -> Result<Vec<&'a dyn MetaValue>, FHIRPathError> {
+        let mut all = Vec::new();
+        for value in values {
+            items(*value, &mut all);
+            self.check_bytes(size_of_val(all.as_slice()))?;
+        }
+        Ok(all)
+    }
+
     /// Allocates a string the evaluation created, unless it takes the evaluation's values
     /// past [`VALUE_BYTE_LIMIT`].
     fn allocate_string(&self, value: String) -> Result<&'a dyn MetaValue, FHIRPathError> {
@@ -3501,15 +3667,27 @@ impl Clone for Context<'_> {
 
 pub struct FPEngine {}
 
-static AST: LazyLock<DashMap<String, Arc<Expression>>> = LazyLock::new(DashMap::new);
+/// Room for the text of the cached expressions. An expression weighs its length plus
+/// [`AST_ENTRY_OVERHEAD`]; its AST is a multiple of that, about 40 times for the densest text.
+const AST_CACHE_CAPACITY: usize = 4 << 20;
+
+/// Bounds the number of short expressions, which cost more than their text.
+const AST_ENTRY_OVERHEAD: usize = 256;
+
+static AST: LazyLock<WeightedCache<Arc<Expression>>> =
+    LazyLock::new(|| WeightedCache::new(AST_CACHE_CAPACITY));
 
 fn get_ast(path: &str) -> Result<Arc<Expression>, FHIRPathError> {
     if let Some(expression_ast) = AST.get(path) {
-        return Ok(expression_ast.clone());
+        return Ok(expression_ast);
     }
 
     let expression_ast = Arc::new(parser::parse(path)?);
-    AST.insert(path.to_string(), expression_ast.clone());
+    AST.insert(
+        path,
+        expression_ast.clone(),
+        path.len().saturating_add(AST_ENTRY_OVERHEAD),
+    );
 
     Ok(expression_ast)
 }
@@ -3582,17 +3760,14 @@ impl FPEngine {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use haste_fhir_model::r4::{
+    use haste_fhir_model::r4::generated::resources as r4;
+    use haste_fhir_model::{
         datetime::DateTime,
-        generated::{
-            resources::{
-                Bundle, Group, GroupMember, Patient, PatientDeceasedTypeChoice, PatientLink,
-                Resource, SearchParameter,
-            },
-            types::{
-                Extension, ExtensionValueTypeChoice, FHIRDateTime, FHIRString, FHIRUri, HumanName,
-                Identifier, Reference,
-            },
+        r4::generated::resources::{Bundle, Group, GroupMember, Patient, SearchParameter},
+        shared::generated::resources::{PatientDeceasedTypeChoice, PatientLink},
+        types::{
+            Extension, ExtensionValueTypeChoice, FHIRDateTime, FHIRString, FHIRUri, HumanName,
+            Identifier, Reference,
         },
     };
 
@@ -3628,7 +3803,7 @@ mod tests {
             .into_iter()
             .filter_map(|e| e.resource)
             .filter_map(|e| match *e {
-                Resource::SearchParameter(sp) => Some(sp),
+                r4::Resource::SearchParameter(sp) => Some(sp),
                 _ => None,
             })
             .collect()
@@ -3756,6 +3931,49 @@ mod tests {
             result_failed,
             Err(FHIRPathError::UndefinedConstant(name)) if name == "nobody"
         ));
+    }
+
+    #[tokio::test]
+    async fn a_list_variable_is_a_collection() {
+        let engine = FPEngine::new();
+        let patients = vec![
+            Patient {
+                id: Some("a".to_string()),
+                ..Default::default()
+            },
+            Patient {
+                id: Some("b".to_string()),
+                ..Default::default()
+            },
+        ];
+        let empty: Vec<Patient> = vec![];
+        let config = Arc::new(
+            Config::builder().with_variable_resolver(ExternalConstantResolver::Variable(Arc::new(
+                vec![
+                    ("patients".to_string(), &patients as &dyn MetaValue),
+                    ("none".to_string(), &empty as &dyn MetaValue),
+                ]
+                .into_iter()
+                .collect(),
+            ))),
+        );
+
+        let count = |expression: &'static str| {
+            let config = config.clone();
+            let engine = &engine;
+            async move {
+                engine
+                    .evaluate_with_config(expression, vec![], config)
+                    .await
+                    .unwrap()
+                    .values
+                    .len()
+            }
+        };
+        assert_eq!(count("%patients").await, 2);
+        assert_eq!(count("%patients.id").await, 2);
+        assert_eq!(count("%patients.where(id = 'b')").await, 1);
+        assert_eq!(count("%none").await, 0);
     }
 
     #[tokio::test]
@@ -4049,6 +4267,34 @@ mod tests {
         }
     }
 
+    /// `=` compares the text of two string types, whichever they are, and
+    /// reads a primitive without a value as the empty string.
+    #[tokio::test]
+    async fn equality_compares_text_across_string_types() {
+        let engine = FPEngine::new();
+        let mut patient: Patient =
+            serde_json::from_str(r#"{"resourceType":"Patient","gender":"male"}"#).unwrap();
+        patient.name = Some(vec![HumanName {
+            family: Some(Box::new(FHIRString::default())),
+            ..Default::default()
+        }]);
+
+        for (expression, expected) in [
+            ("Patient.gender = 'male'", true),
+            ("Patient.gender != 'male'", false),
+            ("Patient.gender = 'female'", false),
+            ("Patient.name.family = ''", true),
+            ("Patient.name.family != 'Chalmers'", true),
+        ] {
+            let result = engine.evaluate(expression, vec![&patient]).await.unwrap();
+            let truth: Vec<bool> = result
+                .iter()
+                .map(|value| downcast_bool(value).unwrap())
+                .collect();
+            assert_eq!(truth, [expected], "{expression}");
+        }
+    }
+
     #[tokio::test]
     async fn test_string_concat() {
         let engine = FPEngine::new();
@@ -4073,7 +4319,7 @@ mod tests {
     #[tokio::test]
     async fn test_positive_and_unsigned_int() {
         let engine = FPEngine::new();
-        let study = serde_json::from_str::<Resource>(
+        let study = serde_json::from_str::<r4::Resource>(
             r#"{"resourceType":"ImagingStudy","status":"available","subject":{"reference":"Patient/1"},"numberOfSeries":9,"numberOfInstances":4}"#,
         )
         .unwrap();
@@ -4168,9 +4414,10 @@ mod tests {
     async fn domain_resource_filter() {
         let engine = FPEngine::new();
 
-        let patient =
-            serde_json::from_str::<Resource>(r#"{"id": "patient-id", "resourceType": "Patient"}"#)
-                .unwrap();
+        let patient = serde_json::from_str::<r4::Resource>(
+            r#"{"id": "patient-id", "resourceType": "Patient"}"#,
+        )
+        .unwrap();
         let result = engine
             .evaluate("Resource.id", vec![&patient])
             .await
@@ -4216,7 +4463,7 @@ mod tests {
     #[tokio::test]
     async fn resolve_test() {
         let engine = FPEngine::new();
-        let observation = serde_json::from_str::<Resource>(r#"
+        let observation = serde_json::from_str::<r4::Resource>(r#"
              {
                 "resourceType": "Observation",
                 "id": "f001",
@@ -4346,6 +4593,67 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn children_and_descendants_reach_fields_rust_names_otherwise() {
+        use haste_fhir_model::r4::generated::resources::Task;
+
+        let reference = |value: &str| Reference {
+            reference: Some(Box::new(FHIRString {
+                value: Some(value.to_string()),
+                ..Default::default()
+            })),
+            ..Default::default()
+        };
+        let strings = |context: &Context<'_>| {
+            let mut strings = context
+                .values
+                .iter()
+                .filter_map(|value| value.as_any().downcast_ref::<FHIRString>()?.value.clone())
+                .collect::<Vec<_>>();
+            strings.sort();
+            strings
+        };
+        let engine = FPEngine::new();
+
+        // `Task.for` is the field `for_`.
+        let task = Task {
+            for_: Some(Box::new(reference("Patient/1"))),
+            owner: Some(Box::new(reference("Practitioner/1"))),
+            ..Default::default()
+        };
+        let result = engine
+            .evaluate("children().ofType(Reference).reference", vec![&task])
+            .await
+            .unwrap();
+        assert_eq!(strings(&result), vec!["Patient/1", "Practitioner/1"]);
+
+        // `Patient.identifier` is the field `identifier_`, and what it holds is
+        // reached through it.
+        let patient = Patient {
+            identifier_: Some(vec![Identifier {
+                assigner: Some(Box::new(reference("Organization/1"))),
+                ..Default::default()
+            }]),
+            ..Default::default()
+        };
+        let result = engine
+            .evaluate("children().count()", vec![&patient])
+            .await
+            .unwrap();
+        assert_eq!(
+            result.values[0]
+                .as_any()
+                .downcast_ref::<FHIRInteger>()
+                .and_then(|count| count.value),
+            Some(1)
+        );
+        let result = engine
+            .evaluate("descendants().ofType(Reference).reference", vec![&patient])
+            .await
+            .unwrap();
+        assert_eq!(strings(&result), vec!["Organization/1"]);
+    }
+
+    #[tokio::test]
     async fn repeat_test() {
         let engine = FPEngine::new();
         let patient = Patient {
@@ -4470,6 +4778,8 @@ mod tests {
                 "string",
                 "http://hl7.org/fhirpath/System.Boolean",
                 "Reference",
+                // `Patient.link.type`, the Rust field `type_`.
+                "code",
                 "http://hl7.org/fhirpath/System.String",
                 "string",
                 "http://hl7.org/fhirpath/System.String"
@@ -5211,6 +5521,115 @@ mod tests {
         assert!(too_costly(&selected(6)).await);
     }
 
+    /// `expression`, then `doublings` calls that each give the collection twice over.
+    fn doubled(expression: &str, doublings: usize) -> String {
+        format!("{expression}{}", ".combine($this)".repeat(doublings))
+    }
+
+    /// How many items `expression` gives for `value`, unless it is refused for what it
+    /// creates.
+    async fn count_of(expression: &str, value: &dyn MetaValue) -> Option<usize> {
+        match FPEngine::new().evaluate(expression, vec![value]).await {
+            Ok(context) => Some(context.values.len()),
+            Err(FHIRPathError::TooCostly(_)) => None,
+            Err(error) => panic!("{expression}: {error}"),
+        }
+    }
+
+    /// A patient whose one name has `given` given names.
+    fn patient_named(given: usize) -> Patient {
+        let name = FHIRString {
+            value: Some("a".to_string()),
+            ..Default::default()
+        };
+        Patient {
+            name: Some(vec![HumanName {
+                given: Some(vec![name; given]),
+                ..Default::default()
+            }]),
+            ..Default::default()
+        }
+    }
+
+    /// A patient with an extension in an extension, `depth` of them.
+    fn patient_extended(depth: usize) -> Patient {
+        let extension = (0..depth).fold(None, |extension, _| {
+            Some(vec![Extension {
+                url: "u".to_string(),
+                extension,
+                ..Default::default()
+            }])
+        });
+        Patient {
+            extension,
+            ..Default::default()
+        }
+    }
+
+    #[tokio::test]
+    async fn collections_within_the_limit_are_built() {
+        // 65,536 items, by a call and by a call for each item.
+        let count = format!("{}.count()", doubled("'a'", 16));
+        assert_eq!(number(&count).await, 65_536.0);
+        let each = ".select($this.combine($this))".repeat(12);
+        assert_eq!(number(&format!("'a'{each}.count()")).await, 4_096.0);
+
+        // 10,000 names, 64 times over.
+        let patient = patient_named(10_000);
+        assert_eq!(count_of("name.given", &patient).await, Some(10_000));
+        assert_eq!(count_of("descendants()", &patient).await, Some(20_001));
+        let names = format!("{}.given", doubled("name", 6));
+        assert_eq!(count_of(&names, &patient).await, Some(640_000));
+
+        // The 60 extensions and their URLs, and what is under each of those.
+        let patient = patient_extended(60);
+        assert_eq!(count_of("descendants()", &patient).await, Some(120));
+        assert_eq!(
+            count_of("descendants().descendants()", &patient).await,
+            Some(3_600)
+        );
+    }
+
+    #[tokio::test]
+    async fn a_collection_that_grows_past_the_limit_is_refused() {
+        // Twice as many items with every call: 2^20, and 2^60.
+        assert!(too_costly(&doubled("'a'", 20)).await);
+        assert!(too_costly(&doubled("'a'", 60)).await);
+        for doublings in [20, 25, 60] {
+            let each = ".select($this.combine($this))".repeat(doublings);
+            assert!(too_costly(&format!("'a'{each}.count() < 0")).await);
+        }
+
+        // 10,000 names for each of 1,024 items, in one step.
+        let patient = patient_named(10_000);
+        for names in ["given", "children()", "descendants()"] {
+            let names = format!("{}.{names}", doubled("name", 10));
+            assert_eq!(count_of(&names, &patient).await, None);
+        }
+        let patient = patient_extended(10_000);
+        let extensions = format!("{}.extension('u')", doubled("descendants()", 10));
+        assert_eq!(count_of(&extensions, &patient).await, None);
+
+        // Every item under each item, five times over: 60 extensions give 10^7 items.
+        let patient = patient_extended(60);
+        let under = vec!["descendants()"; 5].join(".");
+        assert_eq!(count_of(&under, &patient).await, None);
+    }
+
+    #[tokio::test]
+    async fn terms_that_create_nothing_are_counted() {
+        // 100 terms for each of 65,536 items, each term the item it was given or nothing.
+        let items = doubled("'a'", 16);
+        let this = ".$this".repeat(100);
+        assert!(too_costly(&format!("{items}.select($this{this})")).await);
+        let nothing = ".a".repeat(100);
+        assert!(too_costly(&format!("{items}.select({{}}{nothing})")).await);
+
+        // As few terms as an expression has for each item are not refused.
+        let count = format!("{items}.select($this.$this).count()");
+        assert_eq!(number(&count).await, 65_536.0);
+    }
+
     /// A value that owns memory outside an evaluation's arena.
     #[derive(Debug)]
     struct Owner {
@@ -5218,8 +5637,8 @@ mod tests {
     }
 
     impl MetaValue for Owner {
-        fn fields(&self) -> Vec<&'static str> {
-            vec![]
+        fn fields(&self) -> &'static [&'static str] {
+            &[]
         }
         fn get_field<'a>(&'a self, _field: &str) -> Option<&'a dyn MetaValue> {
             None
@@ -5236,7 +5655,14 @@ mod tests {
         fn flatten(&self) -> Vec<&dyn MetaValue> {
             vec![self]
         }
+
+        fn flatten_into<'a>(&'a self, out: &mut Vec<&'a dyn MetaValue>) {
+            out.push(self);
+        }
         fn as_any(&self) -> &dyn std::any::Any {
+            self
+        }
+        fn as_any_mut(&mut self) -> &mut dyn std::any::Any {
             self
         }
         fn fhir_type(&self) -> &'static str {
@@ -5265,5 +5691,95 @@ mod tests {
         assert_eq!(Arc::strong_count(&owned), 3);
         drop(last);
         assert_eq!(Arc::strong_count(&owned), 1);
+    }
+
+    #[test]
+    fn deepest_expressions_evaluate() {
+        // The stack the server gives its threads.
+        const STACK_BYTES: usize = 8000 * 1024;
+
+        let levels = parser::MAX_DEPTH - 1;
+        let deepest = [
+            format!("{}1{}", "(".repeat(levels), ")".repeat(levels)),
+            format!("{}1{}", "iif(true, ".repeat(levels), ")".repeat(levels)),
+            format!("{}1", "-".repeat(levels)),
+            format!("1{}", " + 1".repeat(levels)),
+        ];
+
+        let evaluate = move || {
+            let runtime = tokio::runtime::Builder::new_current_thread()
+                .build()
+                .unwrap();
+            runtime.block_on(async {
+                let mut numbers = Vec::new();
+                for expression in &deepest {
+                    let result = FPEngine::new().evaluate(expression, vec![]).await.unwrap();
+                    numbers.push(downcast_number(result.values[0]).unwrap());
+                }
+                numbers
+            })
+        };
+        let numbers = std::thread::Builder::new()
+            .stack_size(STACK_BYTES)
+            .spawn(evaluate)
+            .unwrap()
+            .join()
+            .unwrap();
+
+        #[allow(clippy::cast_precision_loss)]
+        let sum = (levels + 1) as f64;
+        assert_eq!(numbers, [1.0, 1.0, -1.0, sum]);
+    }
+
+    #[tokio::test]
+    async fn ast_cache_stays_within_capacity() {
+        let engine = FPEngine::new();
+        // More one-off expressions than the cache has room for.
+        let count = AST_CACHE_CAPACITY / AST_ENTRY_OVERHEAD + 1_000;
+        for i in 0..count {
+            let result = engine.evaluate(&format!("'cache-{i}'"), vec![]).await;
+            assert_eq!(result.unwrap().values.len(), 1);
+            assert!(AST.weight() <= AST_CACHE_CAPACITY);
+        }
+
+        assert!(AST.get("'cache-0'").is_none());
+    }
+
+    #[tokio::test]
+    async fn ast_cache_skips_expression_over_capacity() {
+        let expression = format!("'{}'", "a".repeat(AST_CACHE_CAPACITY));
+        let result = FPEngine::new().evaluate(&expression, vec![]).await;
+
+        assert_eq!(result.unwrap().values.len(), 1);
+        assert!(AST.get(&expression).is_none());
+    }
+
+    #[tokio::test]
+    async fn regex_cache_stays_within_capacity() {
+        let engine = FPEngine::new();
+        // More one-off patterns than the cache has room for.
+        let count = REGEX_CACHE_CAPACITY / REGEX_SIZE_LIMITS[0] + 50;
+        for i in 0..count {
+            let expression = format!("'a'.matches('cache-{i}')");
+            let result = engine.evaluate(&expression, vec![]).await;
+            assert_eq!(result.unwrap().values.len(), 1);
+            assert!(REGEX.weight() <= REGEX_CACHE_CAPACITY);
+        }
+
+        assert!(REGEX.get("cache-0").is_none());
+    }
+
+    #[test]
+    fn regex_weighs_the_size_limit_it_fits() {
+        let size_limit = |pattern| build_regex(pattern).map(|(_, size_limit)| size_limit);
+
+        assert_eq!(size_limit("[a-z]+").unwrap(), REGEX_SIZE_LIMITS[0]);
+        assert_eq!(size_limit(r"\w{20}").unwrap(), REGEX_SIZE_LIMITS[1]);
+        assert_eq!(size_limit(r"\w{100}").unwrap(), REGEX_SIZE_LIMITS[2]);
+        // Too big for the last limit, the `regex` default.
+        assert_eq!(
+            size_limit(r"\w{1000}").unwrap_err(),
+            regex::Error::CompiledTooBig(10 * (1 << 20))
+        );
     }
 }

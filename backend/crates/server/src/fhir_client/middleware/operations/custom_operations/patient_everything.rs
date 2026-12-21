@@ -2,7 +2,7 @@
 //! compartment, in one searchset Bundle.
 //!
 //! The resource types and the search parameter that ties each one to the
-//! patient both come from the R4 Patient `CompartmentDefinition`, the same
+//! patient both come from the release's Patient `CompartmentDefinition`, the same
 //! artifact `/Patient/{id}/{Type}` already reads. Nothing here hard-codes a
 //! list of clinical types, so a compartment change is picked up without a code
 //! change.
@@ -13,30 +13,32 @@
 
 use crate::fhir_client::{
     ServerCTX,
-    middleware::{Backend, operations::ServerOperationContext},
+    middleware::{Backend, auth_z::rows, operations::ServerOperationContext},
 };
-use haste_artifacts::ARTIFACT_RESOURCES;
+use haste_artifacts::Compartment;
 use haste_fhir_client::{
     FHIRClient,
     request::InvocationRequest,
     url::{Parameter, ParsedParameter, ParsedParameters},
 };
-use haste_fhir_generated_ops::generated::PatientEverything;
-use haste_fhir_model::r4::generated::{
-    resources::{
-        Bundle, BundleEntry, CompartmentDefinition, CompartmentDefinitionResource, Resource,
-        ResourceType,
-    },
-    terminology::{BundleType, CompartmentType, IssueType},
-    types::FHIRUnsignedInt,
+use haste_fhir_model::{AnyResourceType, Resource, terminology::IssueType};
+use haste_fhir_model::{
+    Bundle, BundleEntry,
+    terminology::BundleType,
+    types::{FHIRCode, FHIRDate, FHIRInstant, FHIRInteger, FHIRUnsignedInt},
 };
 use haste_fhir_operation_error::OperationOutcomeError;
-use haste_fhir_ops::OperationExecutor;
-use haste_jwt::{ProjectId, TenantId};
-use std::{
-    collections::HashSet,
-    sync::{Arc, LazyLock},
-};
+use std::{collections::HashSet, sync::Arc};
+
+/// What a `$everything` invocation asks for. Each release's operation has
+/// these parameters, of types every release shares.
+pub(super) struct Everything {
+    pub start: Option<FHIRDate>,
+    pub end: Option<FHIRDate>,
+    pub since: Option<FHIRInstant>,
+    pub type_: Option<Vec<FHIRCode>>,
+    pub count: Option<FHIRInteger>,
+}
 
 /// Entries returned when the caller gives no `_count`. A chart pull is a read
 /// of a whole record, so the default is generous, but it is still a cap: a
@@ -52,44 +54,74 @@ const ABSOLUTE_MAX_ENTRIES: usize = 10_000;
 /// controls how many rows one round trip fetches.
 const SEARCH_PAGE_SIZE: usize = 500;
 
-/// The R4 Patient compartment, resolved once.
-static PATIENT_COMPARTMENT: LazyLock<Option<&CompartmentDefinition>> = LazyLock::new(|| {
-    ARTIFACT_RESOURCES.iter().find_map(|r| match r {
-        Resource::CompartmentDefinition(c) if c.code == CompartmentType::patient() => Some(c),
-        _ => None,
+/// The searchset Bundle answering `$everything` on the instance `request`
+/// names, as a resource of the project's release.
+pub(super) async fn answer<B: Backend>(
+    context: ServerOperationContext<B>,
+    patient_id: Result<String, OperationOutcomeError>,
+    input: Everything,
+) -> Result<Resource, OperationOutcomeError> {
+    let patient_id = patient_id?;
+    let client = context.ctx.client.clone();
+    let bundle = everything(client.as_ref(), context.ctx.clone(), patient_id, &input).await?;
+
+    let release = context.ctx.fhir_version.release();
+    release.bundle(bundle).ok_or_else(|| {
+        OperationOutcomeError::error(
+            IssueType::not_supported(),
+            format!(
+                "$everything cannot answer with a Bundle of FHIR {}.",
+                release.name()
+            ),
+        )
     })
-});
-
-pub fn patient_everything<B: Backend>()
--> OperationExecutor<ServerOperationContext<B>, PatientEverything::Input, PatientEverything::Output>
-{
-    OperationExecutor::new(
-        &PatientEverything::OPERATION_DEFINITION,
-        Box::new(
-            |context: ServerOperationContext<B>,
-             _tenant: TenantId,
-             _project: ProjectId,
-             request: &InvocationRequest,
-             input: PatientEverything::Input| {
-                // Resolved before the future so it does not borrow `request`.
-                let patient_id = instance_id(request);
-                Box::pin(async move {
-                    let patient_id = patient_id?;
-                    let client = context.ctx.client.clone();
-                    let bundle =
-                        everything(client.as_ref(), context.ctx.clone(), patient_id, &input)
-                            .await?;
-
-                    Ok(PatientEverything::Output { return_: bundle })
-                })
-            },
-        ),
-    )
 }
+
+/// A release's `patient_everything` executor, written once: each release's
+/// generated `PatientEverything` (`$operation`) has the same parameters.
+macro_rules! executor {
+    ($operation:ident) => {
+        /// `Patient/{id}/$everything`.
+        pub fn patient_everything<B: $crate::fhir_client::middleware::Backend>()
+        -> haste_fhir_ops::OperationExecutor<
+            $crate::fhir_client::middleware::operations::ServerOperationContext<B>,
+            $operation::Input,
+            $operation::Output,
+        > {
+            haste_fhir_ops::OperationExecutor::new(
+                &$operation::OPERATION_DEFINITION,
+                Box::new(
+                    |context: $crate::fhir_client::middleware::operations::ServerOperationContext<B>,
+                     _tenant: haste_jwt::TenantId,
+                     _project: haste_jwt::ProjectId,
+                     request: &haste_fhir_client::request::InvocationRequest,
+                     input: $operation::Input| {
+                        // Resolved before the future so it does not borrow `request`.
+                        let patient_id = super::patient_everything::instance_id(request);
+                        Box::pin(async move {
+                            let input = super::patient_everything::Everything {
+                                start: input.start,
+                                end: input.end,
+                                since: input.since,
+                                type_: input.type_,
+                                count: input.count,
+                            };
+                            let return_ =
+                                super::patient_everything::answer(context, patient_id, input)
+                                    .await?;
+                            Ok($operation::Output { return_ })
+                        })
+                    },
+                ),
+            )
+        }
+    };
+}
+pub(super) use executor;
 
 /// `$everything` is instance-level: without an id there is no compartment to
 /// gather.
-fn instance_id(request: &InvocationRequest) -> Result<String, OperationOutcomeError> {
+pub(super) fn instance_id(request: &InvocationRequest) -> Result<String, OperationOutcomeError> {
     match request {
         InvocationRequest::Instance(instance) => Ok(instance.id.clone()),
         InvocationRequest::Type(_) | InvocationRequest::System(_) => {
@@ -106,33 +138,41 @@ async fn everything<Client: FHIRClient<Arc<ServerCTX<Client>>, OperationOutcomeE
     fhir_client: &Client,
     ctx: Arc<ServerCTX<Client>>,
     patient_id: String,
-    input: &PatientEverything::Input,
+    input: &Everything,
 ) -> Result<Bundle, OperationOutcomeError> {
-    let compartment = PATIENT_COMPARTMENT.ok_or_else(|| {
-        OperationOutcomeError::fatal(
+    let compartment =
+        haste_artifacts::compartment(ctx.fhir_version.release(), AnyResourceType::Patient)
+            .ok_or_else(|| {
+                OperationOutcomeError::fatal(
             IssueType::not_supported(),
             "The Patient CompartmentDefinition is not loaded, so $everything cannot resolve \
              which resource types belong to a patient's compartment."
                 .to_string(),
         )
-    })?;
+            })?;
 
     let max_entries = max_entries(input)?;
     let requested_types = requested_types(input);
 
     // The Patient itself is in its own compartment but has no compartment
-    // parameter pointing at it, so it is read directly.
+    // parameter pointing at it, so it is read directly. One the caller's access
+    // policies hide from a search of Patient is not found, as a missing one is;
+    // the compartment's searches are each narrowed on their own.
     let mut entries: Vec<BundleEntry> = Vec::new();
     let mut seen: HashSet<(String, String)> = HashSet::new();
 
     if requested_types
         .as_ref()
-        .is_none_or(|types| types.contains(ResourceType::Patient.as_ref()))
+        .is_none_or(|types| types.contains(AnyResourceType::Patient.as_ref()))
     {
-        if let Some(patient) = fhir_client
-            .read(ctx.clone(), ResourceType::Patient, patient_id.clone())
-            .await?
-        {
+        let patient = fhir_client
+            .read(ctx.clone(), AnyResourceType::Patient, patient_id.clone())
+            .await?;
+        let reached = match &patient {
+            Some(patient) => rows::reaches(ctx.fhir_version.release(), &ctx.rows, patient).await,
+            None => false,
+        };
+        if let Some(patient) = patient.filter(|_| reached) {
             push_entry(&mut entries, &mut seen, Box::new(patient));
         } else {
             return Err(OperationOutcomeError::error(
@@ -142,7 +182,7 @@ async fn everything<Client: FHIRClient<Arc<ServerCTX<Client>>, OperationOutcomeE
         }
     }
 
-    let reference = format!("{}/{patient_id}", ResourceType::Patient.as_ref());
+    let reference = format!("{}/{patient_id}", AnyResourceType::Patient.as_ref());
 
     // A truncated result is still a valid searchset; the Bundle records that it
     // is incomplete rather than silently looking whole.
@@ -156,13 +196,21 @@ async fn everything<Client: FHIRClient<Arc<ServerCTX<Client>>, OperationOutcomeE
 
         let parameters = search_parameters(&parameter_name, &reference, input);
 
-        let bundle = fhir_client
+        // Each search is held to the caller's authorization as their own would
+        // be. A type they may not search holds no rows they could see, so it is
+        // left out rather than failing the whole compartment.
+        let bundle = match fhir_client
             .search_type(
                 ctx.clone(),
                 resource_type,
                 ParsedParameters::new(parameters),
             )
-            .await?;
+            .await
+        {
+            Ok(bundle) => bundle,
+            Err(error) if is_forbidden(&error) => continue,
+            Err(error) => return Err(error),
+        };
 
         for entry in bundle.entry.unwrap_or_default() {
             if entries.len() >= max_entries {
@@ -192,6 +240,15 @@ async fn everything<Client: FHIRClient<Arc<ServerCTX<Client>>, OperationOutcomeE
     })
 }
 
+/// Whether `error` is the caller's authorization refusing the request.
+fn is_forbidden(error: &OperationOutcomeError) -> bool {
+    error
+        .outcome()
+        .issue
+        .iter()
+        .any(|issue| issue.code == IssueType::forbidden())
+}
+
 /// Adds a resource unless an equal `(type, id)` is already present. A resource
 /// can be reachable through more than one compartment parameter — an
 /// Observation matches both `subject` and `performer` — and FHIR requires each
@@ -218,7 +275,7 @@ fn resource_key(resource: &Resource) -> Option<(String, String)> {
 }
 
 /// `_count` bounded by [`ABSOLUTE_MAX_ENTRIES`].
-fn max_entries(input: &PatientEverything::Input) -> Result<usize, OperationOutcomeError> {
+fn max_entries(input: &Everything) -> Result<usize, OperationOutcomeError> {
     let Some(count) = input.count.as_ref().and_then(|c| c.value) else {
         return Ok(DEFAULT_MAX_ENTRIES);
     };
@@ -242,7 +299,7 @@ fn max_entries(input: &PatientEverything::Input) -> Result<usize, OperationOutco
 
 /// The `_type` filter, lowercased-insensitively by exact code match, or `None`
 /// for every type in the compartment.
-fn requested_types(input: &PatientEverything::Input) -> Option<HashSet<String>> {
+fn requested_types(input: &Everything) -> Option<HashSet<String>> {
     let types: HashSet<String> = input
         .type_
         .as_ref()?
@@ -268,40 +325,22 @@ fn requested_types(input: &PatientEverything::Input) -> Option<HashSet<String>> 
 /// the searches are OR-ed by union, since a single search cannot express
 /// `subject OR performer`.
 fn compartment_searches(
-    compartment: &CompartmentDefinition,
+    compartment: &Compartment,
     requested_types: &Option<HashSet<String>>,
-) -> Vec<(ResourceType, String)> {
+) -> Vec<(AnyResourceType, String)> {
     compartment
-        .resource
-        .as_deref()
-        .unwrap_or_default()
+        .members
         .iter()
-        .filter_map(|resource: &CompartmentDefinitionResource| {
-            let code: &str = resource.code.as_str()?;
-            // Read directly, and it has no parameter pointing at itself.
-            if code == ResourceType::Patient.as_ref() {
-                return None;
-            }
-            if requested_types
+        // Patient is read directly, and has no parameter pointing at itself.
+        .filter(|(member, _)| *member != AnyResourceType::Patient)
+        .filter(|(member, _)| {
+            requested_types
                 .as_ref()
-                .is_some_and(|types| !types.contains(code))
-            {
-                return None;
-            }
-            let resource_type: ResourceType = code.try_into().ok()?;
-
-            // No param means the type is named in the compartment but has no
-            // link to it, so nothing can be searched for.
-            let params = resource.param.as_deref()?;
-            Some(
-                params
-                    .iter()
-                    .filter_map(|p| p.value.clone())
-                    .map(move |param| (resource_type, param))
-                    .collect::<Vec<_>>(),
-            )
+                .is_none_or(|types| types.contains(member.as_ref()))
         })
-        .flatten()
+        // No param means the type is named in the compartment but has no
+        // link to it, so nothing can be searched for.
+        .flat_map(|(member, params)| params.iter().map(|param| (*member, param.clone())))
         .collect()
 }
 
@@ -310,7 +349,7 @@ fn compartment_searches(
 fn search_parameters(
     parameter_name: &str,
     reference: &str,
-    input: &PatientEverything::Input,
+    input: &Everything,
 ) -> Vec<ParsedParameter> {
     let plain = |name: &str, value: String| {
         ParsedParameter::from(Parameter {

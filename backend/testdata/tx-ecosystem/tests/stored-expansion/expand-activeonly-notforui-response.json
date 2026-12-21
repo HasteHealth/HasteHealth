@@ -1,0 +1,38 @@
+{
+  "$optional-properties$" : ["id", "date", "publisher", "compose"],
+  "resourceType" : "ValueSet",
+  "url" : "http://hl7.org/fhir/test/ValueSet/stored-expansion",
+  "version" : "1.0.0",
+  "name" : "StoredExpansionTest",
+  "title" : "Value set with a stored expansion",
+  "status" : "active",
+  "experimental" : false,
+  "date" : "2026-12-03",
+  "expansion" : {
+    "$optional-properties$" : ["id", "offset"],
+    "timestamp" : "$instant$",
+    "identifier" : "$uuid$",
+    "parameter" : [{
+      "name" : "activeOnly",
+      "valueBoolean" : true
+    },{
+      "name" : "excludeNotForUI",
+      "valueBoolean" : true
+    },{
+      "name" : "used-codesystem",
+      "valueUri" : "http://hl7.org/fhir/test/CodeSystem/stored-expansion|1.0.0"
+    }],
+    "total" : 2,
+    "contains" : [{
+      "system" : "http://hl7.org/fhir/test/CodeSystem/stored-expansion",
+      "version" : "1.0.0",
+      "code" : "a",
+      "display" : "Alpha"
+    },{
+      "system" : "http://hl7.org/fhir/test/CodeSystem/stored-expansion",
+      "version" : "1.0.0",
+      "code" : "c1",
+      "display" : "Gamma one"
+    }]
+  }
+}

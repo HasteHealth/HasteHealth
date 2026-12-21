@@ -132,8 +132,8 @@ Each rule has an optional `target` (should this rule run at all?) and a `conditi
 
 ## Policy Evaluation
 
-1. At login, the token is stamped with the version IDs of every `AccessPolicyV2` reachable through the user's (or client's) `AccessPolicyV2Assignment`s
-2. Each request loads those policies and runs each one's engine
+1. Each request looks up every `AccessPolicyV2` reachable through the user's (or client's) `AccessPolicyV2Assignment`s, in its current version. A server keeps what it looked up for [`access_control.policy_cache_seconds`](/docs/reference/configuration#access_control) (30 seconds by default), so a policy edited or deleted, or an assignment removed, applies within that time without signing in again. A new assignment applies the same way once the search index has it.
+2. Each policy runs its engine
 3. **Any** policy granting access is enough — the request is denied only if every policy denies
 
 ## Best Practices

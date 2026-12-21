@@ -14,7 +14,6 @@ import {
   toJSONPointer,
 } from "@haste-health/fhir-pointer";
 import {
-  ElementDefinition,
   OperationOutcome,
   OperationOutcomeIssue,
   Reference,
@@ -33,7 +32,7 @@ import {
   getStartingMeta,
   resolveMeta,
 } from "@haste-health/meta-value/meta";
-import { isObject } from "@haste-health/meta-value/utilities";
+import { isObject, isResourceType } from "@haste-health/meta-value/utilities";
 import {
   OperationError,
   issueError,
@@ -44,10 +43,11 @@ import { validatePrimitive } from "../elements/primitive.js";
 import { validateCardinality } from "../elements/validators/cardinality.js";
 import { validateFixedValue } from "../elements/validators/fixedValue.js";
 import { validatePattern } from "../elements/validators/pattern.js";
-import { ValidationCTX } from "../types.js";
-import { isElementRequired, isResourceType } from "../utilities.js";
+import { ElementDefinition, ValidationCTX } from "../types.js";
+import { isElementRequired } from "../utilities.js";
 
 function isReferenceConformantToStructureDefinition(
+  fhirVersion: FHIR_VERSION,
   sd: Resource<FHIR_VERSION, "StructureDefinition">,
   value: Reference
 ): boolean {
@@ -60,7 +60,7 @@ function isReferenceConformantToStructureDefinition(
 
       switch (true) {
         // Could be ref in bundle so skip for now.
-        case !isResourceType(resourceType): {
+        case !isResourceType(fhirVersion, resourceType as uri): {
           return true;
         }
         case resourceType === sd?.type: {
@@ -122,7 +122,9 @@ async function validateReferenceTypeConstraint(
         )
       );
     }
-    if (isReferenceConformantToStructureDefinition(sd, value)) {
+    if (
+      isReferenceConformantToStructureDefinition(ctx.fhirVersion, sd, value)
+    ) {
       return [];
     }
   }
@@ -225,7 +227,7 @@ function findFields(
               max: meta.definition.max,
               min: meta.definition.min,
               base: meta.definition.base,
-            },
+            } as ElementDefinition,
           },
         });
       }
@@ -439,12 +441,13 @@ async function validateElementSingular(
   root: unknown,
   path: Loc<any, any, any>
 ): Promise<OperationOutcomeIssue[]> {
-  const patternIssues = await validatePattern(meta.definition, root, path);
+  const patternIssues = await validatePattern(ctx, meta.definition, root, path);
   if (patternIssues.length > 0) {
     return patternIssues;
   }
 
   const fixedValueIssues = await validateFixedValue(
+    ctx,
     meta.definition,
     root,
     path

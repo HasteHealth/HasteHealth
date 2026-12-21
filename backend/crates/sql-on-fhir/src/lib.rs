@@ -1,16 +1,16 @@
 use base64::{Engine as _, engine::general_purpose};
 use futures::future::{BoxFuture, try_join};
 use haste_fhir_client::{FHIRClient, url::ParsedParameters};
-use haste_fhir_generated_ops::generated::ViewDefinitionRun;
-use haste_fhir_model::r4::{
+use haste_fhir_generated_ops::shared::ViewDefinitionRun;
+use haste_fhir_model::{
+    AnyResourceType, BundleEntry, FHIRRelease, Resource, terminology::IssueType,
+};
+use haste_fhir_model::{
     datetime::Instant,
-    generated::{
-        resources::{
-            Binary, BundleEntry, Resource, ResourceType, ViewDefinition, ViewDefinitionSelect,
-        },
-        terminology::{BoundCode, HttpVerb, IssueType, OutputFormatCodes},
-        types::{FHIRBase64Binary, FHIRBoolean, FHIRCode, FHIRInstant, FHIRString, Reference},
-    },
+    shared::generated::resources::{Binary, ViewDefinitionSelect},
+    terminology::{BoundCode, HttpVerb, OutputFormatCodes},
+    types::{FHIRBase64Binary, FHIRBoolean, FHIRCode, FHIRInstant, FHIRString, Reference},
+    views::ViewDefinitionView,
 };
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhirpath::{Config, Context, FPEngine};
@@ -21,7 +21,10 @@ use serde::{Deserialize, Serialize};
 use std::{
     borrow::Cow,
     collections::{HashMap, HashSet},
-    sync::Arc,
+    sync::{
+        Arc,
+        atomic::{AtomicUsize, Ordering},
+    },
 };
 
 use crate::conversions::primitives::PrimitiveValue;
@@ -74,13 +77,13 @@ fn reference_id<'a>(reference: &'a str, resource_type: &str) -> Option<&'a str> 
         .filter(|id| !id.is_empty())
 }
 
-/// Reads the current version of each `(type, id)` in one round trip, leaving out the keys that
-/// don't resolve. The server backs it with the repository's batch read, so a run's `patient` and
-/// `group` lookups cost one query however many Groups are given.
+/// Reads the current version of each `(type, id)`, leaving out the keys that don't resolve. The
+/// server backs it with reads made as the caller, so a run's `patient` and `group`s are ones the
+/// caller may read.
 pub type ReadMany<CTX> = Arc<
     dyn Fn(
             CTX,
-            Vec<(ResourceType, String)>,
+            Vec<(AnyResourceType, String)>,
         ) -> BoxFuture<'static, Result<Vec<Resource>, OperationOutcomeError>>
         + Send
         + Sync,
@@ -93,7 +96,7 @@ const SCOPE_KEYS_PER_READ: usize = 1000;
 fn scope_id(
     parameter: &str,
     reference: &Reference,
-    resource_type: ResourceType,
+    resource_type: AnyResourceType,
 ) -> Result<String, OperationOutcomeError> {
     let value = reference_value(reference)?;
     reference_id(&value, resource_type.as_ref())
@@ -125,13 +128,13 @@ async fn patient_scope<CTX: Clone>(
     let patient = input
         .patient
         .as_ref()
-        .map(|reference| scope_id("patient", reference, ResourceType::Patient))
+        .map(|reference| scope_id("patient", reference, AnyResourceType::Patient))
         .transpose()?;
     let groups = input
         .group
         .iter()
         .flatten()
-        .map(|reference| scope_id("group", reference, ResourceType::Group))
+        .map(|reference| scope_id("group", reference, AnyResourceType::Group))
         .collect::<Result<Vec<_>, _>>()?;
     if patient.is_none() && groups.is_empty() {
         return Ok(None);
@@ -139,8 +142,8 @@ async fn patient_scope<CTX: Clone>(
 
     let keys = patient
         .iter()
-        .map(|id| (ResourceType::Patient, id.clone()))
-        .chain(groups.iter().map(|id| (ResourceType::Group, id.clone())))
+        .map(|id| (AnyResourceType::Patient, id.clone()))
+        .chain(groups.iter().map(|id| (AnyResourceType::Group, id.clone())))
         .collect::<Vec<_>>();
     let mut found = HashMap::new();
     for chunk in keys.chunks(SCOPE_KEYS_PER_READ) {
@@ -152,19 +155,22 @@ async fn patient_scope<CTX: Clone>(
     }
 
     if let Some(id) = &patient
-        && !found.contains_key(&(ResourceType::Patient, id.clone()))
+        && !found.contains_key(&(AnyResourceType::Patient, id.clone()))
     {
         return Err(invalid(format!("Patient with id '{id}' not found.")));
     }
 
     let mut members = Vec::new();
     for id in &groups {
-        let Some(Resource::Group(group)) = found.get(&(ResourceType::Group, id.clone())) else {
+        let Some(group) = found
+            .get(&(AnyResourceType::Group, id.clone()))
+            .and_then(Resource::as_group)
+        else {
             return Err(invalid(format!("Group with id '{id}' not found.")));
         };
-        members.extend(group.member.iter().flatten().filter_map(|member| {
-            let entity = member.entity.reference.as_ref()?.value.as_ref()?;
-            reference_id(entity, ResourceType::Patient.as_ref()).map(str::to_string)
+        members.extend(group.member_entities().into_iter().filter_map(|entity| {
+            let entity = entity.reference.as_ref()?.value.as_ref()?;
+            reference_id(entity, AnyResourceType::Patient.as_ref()).map(str::to_string)
         }));
     }
     members.sort_unstable();
@@ -188,15 +194,16 @@ async fn resolve_view_definition<
     context: CTX,
     client: &Client,
     input: &'a ViewDefinitionRun::Input,
-) -> Result<Cow<'a, ViewDefinition>, OperationOutcomeError> {
+) -> Result<Cow<'a, Resource>, OperationOutcomeError> {
     if input.viewResource.is_some() && input.viewReference.is_some() {
         return Err(invalid(
             "Only one of viewResource and viewReference may be provided.".to_string(),
         ));
     }
 
-    if let Some(view_definition) = &input.viewResource {
-        Ok(Cow::Borrowed(view_definition))
+    if let Some(view_resource) = &input.viewResource {
+        // The operation's input reads it as a ViewDefinition.
+        Ok(Cow::Borrowed(view_resource))
     } else if let Some(view_definition_reference) = input.viewReference.as_ref() {
         let view_definition_reference = view_definition_reference
             .reference
@@ -231,7 +238,7 @@ async fn resolve_view_definition<
         let result = client
             .read(
                 context,
-                ResourceType::ViewDefinition,
+                AnyResourceType::ViewDefinition,
                 view_definition_id.clone(),
             )
             .await?
@@ -242,8 +249,8 @@ async fn resolve_view_definition<
                 )
             })?;
 
-        if let Resource::ViewDefinition(view_definition) = result {
-            Ok(Cow::Owned(view_definition))
+        if result.as_view_definition().is_some() {
+            Ok(Cow::Owned(result))
         } else {
             Err(OperationOutcomeError::error(
                 IssueType::invalid(),
@@ -259,13 +266,18 @@ async fn resolve_view_definition<
 }
 
 /// Bounds on one run. The operation answers synchronously with one table, so a run that would
-/// pass either is refused rather than answered with part of the table.
+/// pass any of them is refused rather than answered with part of the table.
 #[derive(Debug, Clone, Copy)]
 pub struct RunLimits {
     /// Most rows a run returns. A larger `_limit` is refused.
     pub max_rows: usize,
     /// Most resources a run reads from storage, earlier versions included.
     pub max_resources: usize,
+    /// Most steps a run takes to build its rows. A step is an expression evaluated, a select
+    /// read on a node, or a column value written. The rows don't bound the steps: a nested
+    /// select is read on every node of the selects around it, and gives no row where one of
+    /// its own selects gives none.
+    pub max_steps: usize,
 }
 
 impl Default for RunLimits {
@@ -273,7 +285,58 @@ impl Default for RunLimits {
         Self {
             max_rows: 10_000,
             max_resources: 50_000,
+            max_steps: 10_000_000,
         }
+    }
+}
+
+/// Steps a run takes between two pauses. Its steps wait on nothing, so without the pauses a
+/// long run would keep its thread from the server's other requests.
+const STEPS_PER_PAUSE: usize = 1000;
+
+/// The steps a run has taken, counted against [`RunLimits::max_steps`].
+struct Steps {
+    taken: AtomicUsize,
+    /// What `taken` was at the last pause.
+    paused_at: AtomicUsize,
+    max: usize,
+}
+
+impl Steps {
+    fn new(max: usize) -> Self {
+        Self {
+            taken: AtomicUsize::new(0),
+            paused_at: AtomicUsize::new(0),
+            max,
+        }
+    }
+
+    /// Counts `steps` more, refusing the run past `max_steps`.
+    fn take(&self, steps: usize) -> Result<(), OperationOutcomeError> {
+        let taken = self
+            .taken
+            .fetch_add(steps, Ordering::Relaxed)
+            .saturating_add(steps);
+        if taken > self.max {
+            return Err(too_costly(&format!(
+                "The view takes more than {} steps, the most one run takes.",
+                self.max
+            )));
+        }
+        Ok(())
+    }
+
+    /// Counts one more step, and lets the runtime's other tasks run once in every
+    /// [`STEPS_PER_PAUSE`].
+    async fn step(&self) -> Result<(), OperationOutcomeError> {
+        self.take(1)?;
+
+        let taken = self.taken.load(Ordering::Relaxed);
+        if taken.saturating_sub(self.paused_at.load(Ordering::Relaxed)) >= STEPS_PER_PAUSE {
+            self.paused_at.store(taken, Ordering::Relaxed);
+            tokio::task::yield_now().await;
+        }
+        Ok(())
     }
 }
 
@@ -321,12 +384,15 @@ fn check_parameters(
 struct Run<'v> {
     fp_engine: &'v FPEngine,
     variables: Arc<HashMap<String, &'v dyn MetaValue>>,
-    view_definition: &'v ViewDefinition,
+    view_definition: &'v dyn ViewDefinitionView,
     where_clauses: Vec<&'v str>,
-    resource_type: ResourceType,
+    /// The project's release, which the view's type is of.
+    release: FHIRRelease,
+    resource_type: AnyResourceType,
     /// The caller's `_limit`.
     limit: Option<usize>,
     limits: RunLimits,
+    steps: Steps,
 }
 
 /// Adds the rows of `resources`: those of the view's type that pass its `where`. Returns whether
@@ -335,9 +401,9 @@ struct Run<'v> {
 /// A resource's rows are built only as far as the run can use them: up to `_limit`, else one row
 /// past `max_rows`, which is all it takes to refuse the run. At least one is built, so that a
 /// `_limit` of 0 still reports a mistake in the view.
-async fn add_rows<'v>(
+async fn add_rows<'v, 'r>(
     run: &Run<'v>,
-    resources: &[Resource],
+    resources: impl IntoIterator<Item = &'r dyn MetaValue>,
     rows: &mut Vec<Row<'v>>,
 ) -> Result<bool, OperationOutcomeError> {
     let cap = run
@@ -350,6 +416,7 @@ async fn add_rows<'v>(
             run.variables.clone(),
             &run.where_clauses,
             resource,
+            &run.steps,
         )
         .await?
         {
@@ -363,6 +430,7 @@ async fn add_rows<'v>(
                 run.view_definition,
                 resource,
                 cap.saturating_sub(rows.len()).max(1),
+                &run.steps,
             )
             .await?,
         );
@@ -417,7 +485,12 @@ async fn view_rows<
     let mut rows = Vec::new();
 
     if let Some(resources) = &input.resource {
-        add_rows(run, resources, &mut rows).await?;
+        add_rows(
+            run,
+            resources.iter().map(|resource| resource as &dyn MetaValue),
+            &mut rows,
+        )
+        .await?;
         return Ok(rows);
     }
 
@@ -468,7 +541,7 @@ async fn rows_from_history<
 
         count_read(&mut read, entries.len(), &run.limits)?;
         let current = current_versions(entries, &mut seen, since);
-        if add_rows(run, &current, rows).await? || last_page {
+        if add_rows(run, current.iter().map(|r| r as &dyn MetaValue), rows).await? || last_page {
             return Ok(());
         }
 
@@ -493,7 +566,7 @@ async fn rows_from_compartments<
     let mut seen = HashSet::new();
     let mut read = 0;
 
-    for parameter in compartment::patient_search_parameters(run.resource_type)? {
+    for parameter in compartment::patient_search_parameters(run.release, run.resource_type)? {
         for patients in patients.chunks(PATIENTS_PER_SEARCH) {
             let mut offset = 0;
 
@@ -525,7 +598,7 @@ async fn rows_from_compartments<
                     .into_iter()
                     .filter(|resource| seen.insert(resource.id().clone()))
                     .collect();
-                if add_rows(run, &unseen, rows).await? {
+                if add_rows(run, unseen.iter().map(|r| r as &dyn MetaValue), rows).await? {
                     return Ok(());
                 }
                 if last_page {
@@ -554,7 +627,7 @@ fn compartment_search(
             if parameter == "_id" {
                 id.clone()
             } else {
-                format!("{}/{id}", ResourceType::Patient.as_ref())
+                format!("{}/{id}", AnyResourceType::Patient.as_ref())
             }
         })
         .collect();
@@ -584,18 +657,19 @@ fn requested_limit(input: &ViewDefinitionRun::Input) -> Option<usize> {
         .and_then(|limit| usize::try_from(limit).ok())
 }
 
-/// The resource type a view runs over (`ViewDefinition.resource`).
+/// The resource type a view runs over (`ViewDefinition.resource`), one of `release`.
 fn view_resource_type(
-    view_definition: &ViewDefinition,
-) -> Result<ResourceType, OperationOutcomeError> {
-    let Some(resource_type) = view_definition.resource.as_str() else {
+    release: FHIRRelease,
+    view_definition: &dyn ViewDefinitionView,
+) -> Result<AnyResourceType, OperationOutcomeError> {
+    let Some(resource_type) = view_definition.resource() else {
         return Err(OperationOutcomeError::error(
             IssueType::invalid(),
             "ViewDefinition.resource is required".to_string(),
         ));
     };
 
-    ResourceType::try_from(resource_type).map_err(|e| {
+    AnyResourceType::parse(release, resource_type).map_err(|e| {
         OperationOutcomeError::error(IssueType::invalid(), format!("Invalid resource type: {e}"))
     })
 }
@@ -612,7 +686,7 @@ fn current_versions(
     entries
         .into_iter()
         .filter_map(|entry| {
-            let resource = entry.resource?;
+            let resource = *entry.resource?;
             if !seen.insert(resource.id().clone()) {
                 return None;
             }
@@ -621,14 +695,14 @@ fn current_versions(
                 .request
                 .is_some_and(|request| request.method == HttpVerb::delete());
 
-            (!deleted && changed_after(&resource, since)).then_some(*resource)
+            (!deleted && changed_after(&resource, since)).then_some(resource)
         })
         .collect()
 }
 
 /// Whether `resource` changed after `since`. Always without `since`, and for a resource with no
 /// `meta.lastUpdated`, as the specification allows.
-fn changed_after(resource: &Resource, since: Option<&Instant>) -> bool {
+fn changed_after(resource: &dyn MetaValue, since: Option<&Instant>) -> bool {
     let Some(Instant::Iso8601(since)) = since else {
         return true;
     };
@@ -641,18 +715,18 @@ fn changed_after(resource: &Resource, since: Option<&Instant>) -> bool {
         .is_none_or(|Instant::Iso8601(updated)| updated > since)
 }
 
-fn build_hashmap_fp_variables(viewdefinition: &ViewDefinition) -> HashMap<String, &dyn MetaValue> {
+fn build_hashmap_fp_variables(
+    viewdefinition: &dyn ViewDefinitionView,
+) -> HashMap<String, &dyn MetaValue> {
     let mut hashmap = HashMap::new();
 
-    if let Some(constants) = &viewdefinition.constant {
-        for constant in constants {
-            // Pass the inner primitive: the choice enum's `as_any` is its Box, which number and boolean downcasts reject.
-            if let (Some(name), Some(value)) = (
-                constant.name.value.as_ref(),
-                constant.value.flatten().first().copied(),
-            ) {
-                hashmap.insert(name.clone(), value);
-            }
+    for constant in viewdefinition.constant() {
+        // Pass the inner primitive: the choice enum's `as_any` is its Box, which number and boolean downcasts reject.
+        if let (Some(name), Some(value)) = (
+            constant.name.value.as_ref(),
+            constant.value.flatten().first().copied(),
+        ) {
+            hashmap.insert(name.clone(), value);
         }
     }
 
@@ -662,16 +736,32 @@ fn build_hashmap_fp_variables(viewdefinition: &ViewDefinition) -> HashMap<String
 /// Column values by name. Names borrow from the view.
 type Row<'a> = OrderMap<&'a str, OutputResults>;
 
-/// The first `cap` rows of the cross product of two row sets, `left`'s columns first.
-fn join<'a>(left: &[Row<'a>], mut right: Vec<Row<'a>>, cap: usize) -> Vec<Row<'a>> {
+/// The first `cap` rows of the cross product of two row sets, `left`'s columns first. Each
+/// value of the rows it writes is a step.
+fn join<'a>(
+    left: &[Row<'a>],
+    mut right: Vec<Row<'a>>,
+    cap: usize,
+    steps: &Steps,
+) -> Result<Vec<Row<'a>>, OperationOutcomeError> {
     let copy = |(&name, value): (&&'a str, &OutputResults)| (name, value.clone());
 
     // Each row of `left` takes all of `right` in turn, so no row of `right` past `cap` is used.
     right.truncate(cap);
 
-    match left {
-        // The fold's empty start row.
-        [row] if row.is_empty() => right,
+    // The fold's empty start row: `right` is the product as it is.
+    if let [row] = left
+        && row.is_empty()
+    {
+        return Ok(right);
+    }
+
+    // The rows of a set have the same columns.
+    let rows = left.len().saturating_mul(right.len()).min(cap);
+    let columns = left.first().map_or(0, Row::len) + right.first().map_or(0, Row::len);
+    steps.take(rows.saturating_mul(columns))?;
+
+    Ok(match left {
         // Usual case: move the right rows instead of copying them.
         [row] => right
             .into_iter()
@@ -683,7 +773,7 @@ fn join<'a>(left: &[Row<'a>], mut right: Vec<Row<'a>>, cap: usize) -> Vec<Row<'a
             .take(cap)
             .map(|(l, r)| l.iter().chain(r).map(copy).collect())
             .collect(),
-    }
+    })
 }
 
 // Need to distinguish between a scalar value and a collection of values for each column in the output. This enum helps to represent that distinction.
@@ -700,41 +790,46 @@ enum OutputResults {
 async fn process_resource<'r, 'v: 'r>(
     fp_engine: &'r FPEngine,
     variables: Arc<HashMap<String, &'r dyn MetaValue>>,
-    view_definition: &'v ViewDefinition,
-    input: &'r Resource,
+    view_definition: &'v dyn ViewDefinitionView,
+    input: &'r dyn MetaValue,
     cap: usize,
+    steps: &'r Steps,
 ) -> Result<Vec<Row<'v>>, OperationOutcomeError> {
     let fp_config = Arc::new(
         Config::builder()
             .with_variable_resolver(haste_fhirpath::ExternalConstantResolver::Variable(
                 variables,
             ))
-            .with_resource_id(input.id().clone().unwrap_or_default()),
+            .with_resource_id(resource_id(input).unwrap_or_default().to_string()),
     );
 
     let per_select = select_rows(
         fp_engine,
         &fp_config,
-        &view_definition.select,
+        view_definition.select(),
         input,
         1,
         cap,
+        steps,
     )
     .await?;
 
-    Ok(per_select
+    per_select
         .into_iter()
-        .fold(vec![Row::new()], |rows, more| join(&rows, more, cap)))
+        .try_fold(vec![Row::new()], |rows, more| join(&rows, more, cap, steps))
 }
 
-/// Evaluates `path` on `node`; `what` names the expression in errors.
+/// Evaluates `path` on `node`, a step; `what` names the expression in errors.
 async fn evaluate<'a>(
     fp_engine: &FPEngine,
     fp_config: &Arc<Config<'a>>,
     path: &str,
     node: &'a dyn MetaValue,
     what: &str,
+    steps: &Steps,
 ) -> Result<Context<'a>, OperationOutcomeError> {
+    steps.step().await?;
+
     fp_engine
         .evaluate_with_config(path, vec![node], fp_config.clone())
         .await
@@ -759,6 +854,7 @@ async fn walk_repeat<'a>(
     fp_config: &Arc<Config<'a>>,
     paths: &[FHIRString],
     input: &'a dyn MetaValue,
+    steps: &Steps,
 ) -> Result<Nodes<'a>, OperationOutcomeError> {
     let (mut nodes, mut arenas) = (Vec::new(), Vec::new());
     let mut seen = HashSet::new();
@@ -786,7 +882,8 @@ async fn walk_repeat<'a>(
         // Reversed so the first child pops first.
         let start = stack.len();
         for path in paths.iter().filter_map(|path| path.value.as_deref()) {
-            let found = evaluate(fp_engine, fp_config, path, node, "repeat expression").await?;
+            let found =
+                evaluate(fp_engine, fp_config, path, node, "repeat expression", steps).await?;
             if !found.is_empty() {
                 stack.extend(found.values().iter().map(|&child| (child, true)));
                 arenas.push(found);
@@ -812,6 +909,7 @@ async fn select_rows<'r, 'v: 'r>(
     node: &'r dyn MetaValue,
     mut later: usize,
     cap: usize,
+    steps: &'r Steps,
 ) -> Result<Vec<Vec<Row<'v>>>, OperationOutcomeError> {
     let mut per_select = Vec::with_capacity(selects.len());
 
@@ -819,7 +917,8 @@ async fn select_rows<'r, 'v: 'r>(
         // With no later rows the product stays empty. The select is still read, so that a
         // mistake in it is reported.
         let wanted = if later == 0 { 1 } else { cap.div_ceil(later) };
-        let rows = process_select(fp_engine, fp_config.clone(), select, node, wanted).await?;
+        let rows =
+            process_select(fp_engine, fp_config.clone(), select, node, wanted, steps).await?;
 
         later = later.saturating_mul(rows.len()).min(cap);
         per_select.push(rows);
@@ -836,6 +935,7 @@ async fn union_rows<'r, 'v: 'r>(
     branches: &'v [ViewDefinitionSelect],
     node: &'r dyn MetaValue,
     cap: usize,
+    steps: &'r Steps,
 ) -> Result<Vec<Row<'v>>, OperationOutcomeError> {
     let mut rows = Vec::new();
 
@@ -845,7 +945,7 @@ async fn union_rows<'r, 'v: 'r>(
             break;
         }
 
-        rows.extend(process_select(fp_engine, fp_config.clone(), branch, node, room).await?);
+        rows.extend(process_select(fp_engine, fp_config.clone(), branch, node, room, steps).await?);
     }
 
     Ok(rows)
@@ -853,14 +953,19 @@ async fn union_rows<'r, 'v: 'r>(
 
 /// A select's first `cap` rows: per focus node, its columns joined with its nested and `unionAll`
 /// rows. The focus nodes are the `forEach`, `forEachOrNull` or `repeat` items, else the input.
+///
+/// Reading the select is a step, and so is each focus node it is read on.
 fn process_select<'r, 'v: 'r>(
     fp_engine: &'r FPEngine,
     fp_config: Arc<Config<'r>>,
     select: &'v ViewDefinitionSelect,
     input: &'r dyn MetaValue,
     cap: usize,
+    steps: &'r Steps,
 ) -> BoxFuture<'r, Result<Vec<Row<'v>>, OperationOutcomeError>> {
     Box::pin(async move {
+        steps.step().await?;
+
         let for_each = select.forEach.as_ref().and_then(|p| p.value.as_deref());
         let for_each_or_null = select
             .forEachOrNull
@@ -869,9 +974,17 @@ fn process_select<'r, 'v: 'r>(
 
         // `_arenas` keeps `nodes` valid until the rows are built.
         let (nodes, _arenas) = match (for_each, for_each_or_null, select.repeat.as_deref()) {
-            (Some(path), _, _) => {
-                nodes_of(evaluate(fp_engine, &fp_config, path, input, "forEach expression").await?)
-            }
+            (Some(path), _, _) => nodes_of(
+                evaluate(
+                    fp_engine,
+                    &fp_config,
+                    path,
+                    input,
+                    "forEach expression",
+                    steps,
+                )
+                .await?,
+            ),
             (None, Some(path), _) => nodes_of(
                 evaluate(
                     fp_engine,
@@ -879,16 +992,19 @@ fn process_select<'r, 'v: 'r>(
                     path,
                     input,
                     "forEachOrNull expression",
+                    steps,
                 )
                 .await?,
             ),
-            (None, None, Some(paths)) => walk_repeat(fp_engine, &fp_config, paths, input).await?,
+            (None, None, Some(paths)) => {
+                walk_repeat(fp_engine, &fp_config, paths, input, steps).await?
+            }
             (None, None, None) => (vec![input], Vec::new()),
         };
 
         if nodes.is_empty() && for_each.is_none() && for_each_or_null.is_some() {
             let mut null_row = Row::new();
-            collect_null_columns(select, &mut null_row)?;
+            collect_null_columns(select, &mut null_row, steps)?;
             return Ok(vec![null_row]);
         }
 
@@ -898,11 +1014,12 @@ fn process_select<'r, 'v: 'r>(
             if room == 0 {
                 break;
             }
+            steps.step().await?;
 
-            let columns = column_row(fp_engine, &fp_config, select, node).await?;
+            let columns = column_row(fp_engine, &fp_config, select, node, steps).await?;
             let union = match select.unionAll.as_deref() {
                 Some(branches) => {
-                    Some(union_rows(fp_engine, &fp_config, branches, node, room).await?)
+                    Some(union_rows(fp_engine, &fp_config, branches, node, room, steps).await?)
                 }
                 None => None,
             };
@@ -913,6 +1030,7 @@ fn process_select<'r, 'v: 'r>(
                 node,
                 union.as_ref().map_or(1, Vec::len),
                 room,
+                steps,
             )
             .await?;
 
@@ -920,7 +1038,7 @@ fn process_select<'r, 'v: 'r>(
                 nested
                     .into_iter()
                     .chain(union)
-                    .fold(vec![columns], |rows, more| join(&rows, more, room)),
+                    .try_fold(vec![columns], |rows, more| join(&rows, more, room, steps))?,
             );
         }
 
@@ -929,10 +1047,14 @@ fn process_select<'r, 'v: 'r>(
 }
 
 /// Adds a null for every column of the select, its nested selects and its `unionAll` branches.
+/// Each of these selects is a step, and so is each null.
 fn collect_null_columns<'a>(
     select_statement: &'a ViewDefinitionSelect,
     row: &mut Row<'a>,
+    steps: &Steps,
 ) -> Result<(), OperationOutcomeError> {
+    steps.take(1 + select_statement.column.as_ref().map_or(0, Vec::len))?;
+
     for column in select_statement.column.iter().flatten() {
         let Some(name) = column.name.value.as_deref() else {
             return Err(OperationOutcomeError::error(
@@ -950,7 +1072,7 @@ fn collect_null_columns<'a>(
         .flatten()
         .chain(select_statement.unionAll.iter().flatten())
     {
-        collect_null_columns(nested, row)?;
+        collect_null_columns(nested, row, steps)?;
     }
 
     Ok(())
@@ -962,6 +1084,7 @@ async fn column_row<'r, 'v>(
     fp_config: &Arc<Config<'r>>,
     select: &'v ViewDefinitionSelect,
     node: &'r dyn MetaValue,
+    steps: &Steps,
 ) -> Result<Row<'v>, OperationOutcomeError> {
     let mut row = Row::new();
 
@@ -980,7 +1103,7 @@ async fn column_row<'r, 'v>(
             ));
         };
 
-        let found = evaluate(fp_engine, fp_config, path, node, "expression").await?;
+        let found = evaluate(fp_engine, fp_config, path, node, "expression", steps).await?;
         let values = found.values();
 
         let column_type = column
@@ -1016,20 +1139,21 @@ async fn column_row<'r, 'v>(
 
 /// The resources a view runs over: those of its resource type. A Bundle of another type stands
 /// for its entries, so its entries of that type are kept. Resources sent with the request can be
-/// of any type, and a view gives rows only for its own.
-fn resources_of_type(resources: &[Resource], resource_type: ResourceType) -> Vec<&Resource> {
+/// of any type, and a view gives rows only for its own. A resource of any release is read by
+/// reflection, as the view reads it.
+fn resources_of_type<'r>(
+    resources: impl IntoIterator<Item = &'r dyn MetaValue>,
+    resource_type: AnyResourceType,
+) -> Vec<&'r dyn MetaValue> {
     let mut matching = Vec::new();
     for resource in resources {
-        if resource.resource_type() == resource_type {
+        if resource.fhir_type() == resource_type.as_ref() {
             matching.push(resource);
-        } else if let Resource::Bundle(bundle) = resource {
+        } else if resource.fhir_type() == AnyResourceType::Bundle.as_ref() {
             matching.extend(
-                bundle
-                    .entry
-                    .iter()
-                    .flatten()
-                    .filter_map(|entry| entry.resource.as_deref())
-                    .filter(|resource| resource.resource_type() == resource_type),
+                bundle_resources(resource)
+                    .into_iter()
+                    .filter(|resource| resource.fhir_type() == resource_type.as_ref()),
             );
         }
     }
@@ -1037,13 +1161,41 @@ fn resources_of_type(resources: &[Resource], resource_type: ResourceType) -> Vec
     matching
 }
 
+/// The resources of the entries of `bundle`, a Bundle of any release.
+fn bundle_resources(bundle: &dyn MetaValue) -> Vec<&dyn MetaValue> {
+    let mut entries = Vec::new();
+    if let Some(entry) = bundle.get_field("entry") {
+        entry.flatten_into(&mut entries);
+    }
+
+    let mut resources = Vec::new();
+    for entry in entries {
+        if let Some(resource) = entry.get_field("resource") {
+            resource.flatten_into(&mut resources);
+        }
+    }
+    resources
+}
+
+/// The id of `resource`, of any release.
+fn resource_id(resource: &dyn MetaValue) -> Option<&str> {
+    resource
+        .get_field("id")?
+        .as_any()
+        .downcast_ref::<String>()
+        .map(String::as_str)
+}
+
 async fn passes_where_clauses(
     fp_engine: &FPEngine,
     variables: Arc<HashMap<String, &dyn MetaValue>>,
     where_clauses: &[&str],
-    resource: &Resource,
+    resource: &dyn MetaValue,
+    steps: &Steps,
 ) -> Result<bool, OperationOutcomeError> {
     for where_clause in where_clauses {
+        steps.step().await?;
+
         let result = fp_engine
             .evaluate_with_config(
                 where_clause,
@@ -1096,14 +1248,14 @@ async fn process_view_definition<
     Client: FHIRClient<CTX, OperationOutcomeError> + Send + Sync + 'static,
 >(
     context: CTX,
-    output_format: &BoundCode<OutputFormatCodes>,
     client: Arc<Client>,
-    view_definition: &ViewDefinition,
+    release: FHIRRelease,
+    view_definition: &dyn ViewDefinitionView,
     input: &ViewDefinitionRun::Input,
     scope: Option<Vec<String>>,
     limits: RunLimits,
 ) -> Result<Binary, OperationOutcomeError> {
-    union::check_unions(&view_definition.select)?;
+    union::check_unions(view_definition.select())?;
 
     let fp_engine = FPEngine::new();
     let run = Run {
@@ -1111,14 +1263,15 @@ async fn process_view_definition<
         variables: Arc::new(build_hashmap_fp_variables(view_definition)),
         view_definition,
         where_clauses: view_definition
-            .where_
+            .where_()
             .iter()
-            .flatten()
             .filter_map(|w| w.path.value.as_deref())
             .collect(),
-        resource_type: view_resource_type(view_definition)?,
+        release,
+        resource_type: view_resource_type(release, view_definition)?,
         limit: requested_limit(input),
         limits,
+        steps: Steps::new(limits.max_steps),
     };
 
     let results = view_rows(context, client.as_ref(), &run, input, scope).await?;
@@ -1129,9 +1282,16 @@ async fn process_view_definition<
         .and_then(|header| header.value)
         .unwrap_or(true);
 
+    let output_format = input
+        .format
+        .as_ref()
+        .and_then(|v| v.value.as_ref())
+        .and_then(|s| BoundCode::<OutputFormatCodes>::new(s))
+        .unwrap_or(OutputFormatCodes::ndjson());
+
     // `contentType` is required on Binary; without it a client cannot read
     // the result back.
-    let (content_type, data) = match output_format {
+    let (content_type, data) = match &output_format {
         binding if binding == &OutputFormatCodes::csv() => {
             ("text/csv", output::csv::csv(&results, include_header)?)
         }
@@ -1172,7 +1332,8 @@ async fn process_view_definition<
 /// A run that would pass `limits` is refused with `too-costly`.
 ///
 /// The view is read through `client`; the `patient` and `group` resources that scope the run
-/// through `read_many`, in one batch.
+/// through `read_many`, in one batch. `release` is the project's FHIR release: the view
+/// runs over one of its resource types.
 ///
 /// # Errors
 ///
@@ -1184,18 +1345,12 @@ pub async fn view_definition_run<
 >(
     context: CTX,
     client: Arc<Client>,
+    release: FHIRRelease,
     read_many: &ReadMany<CTX>,
     input: &ViewDefinitionRun::Input,
     limits: RunLimits,
 ) -> Result<ViewDefinitionRun::Output, OperationOutcomeError> {
     check_parameters(input, &limits)?;
-
-    let output_format = input
-        .format
-        .as_ref()
-        .and_then(|v| v.value.as_ref())
-        .and_then(|s| BoundCode::<OutputFormatCodes>::new(s))
-        .unwrap_or(OutputFormatCodes::ndjson());
 
     // The view and the scope don't depend on each other, so they are looked up at once.
     let (view_definition, scope) = try_join(
@@ -1204,16 +1359,29 @@ pub async fn view_definition_run<
     )
     .await?;
 
+    let view_definition = view_definition.as_view_definition().ok_or_else(|| {
+        OperationOutcomeError::error(
+            IssueType::invalid(),
+            "The view is not a ViewDefinition".to_string(),
+        )
+    })?;
     let output = process_view_definition(
         context,
-        &output_format,
         client,
-        &view_definition,
+        release,
+        view_definition,
         input,
         scope,
         limits,
     )
     .await?;
 
-    Ok(ViewDefinitionRun::Output { return_: output })
+    Ok(ViewDefinitionRun::Output {
+        return_: release.resource(output).ok_or_else(|| {
+            OperationOutcomeError::error(
+                IssueType::not_supported(),
+                format!("A Binary of FHIR {} cannot be returned.", release.name()),
+            )
+        })?,
+    })
 }

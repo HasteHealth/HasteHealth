@@ -33,10 +33,9 @@ use haste_fhir_client::{
     },
     url::{ParsedParameter, ParsedParameters},
 };
-use haste_fhir_model::r4::generated::{
-    resources::{BundleEntry, Resource, ResourceType},
-    terminology::IssueType,
-};
+use haste_fhir_model::BundleEntry;
+use haste_fhir_model::{AnyResourceType, terminology::IssueType};
+use haste_fhir_model::{FHIRRelease, Resource};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_search::AnyOf;
 use haste_jwt::{
@@ -81,7 +80,7 @@ fn request_type_to_permission(
 
 fn fits_resource_type(
     scope: &SMARTResourceScope,
-    request_resource_type: Option<&ResourceType>,
+    request_resource_type: Option<&AnyResourceType>,
 ) -> bool {
     match &scope.level {
         SmartResourceScopeLevel::AllResources => true,
@@ -113,7 +112,7 @@ fn resource_scopes(scopes: &Scopes) -> impl Iterator<Item = &SMARTResourceScope>
 /// level, so the first one's `user` is the level of the grant.
 pub(super) fn granting_scopes<'a>(
     scopes: &'a Scopes,
-    resource_type: Option<&ResourceType>,
+    resource_type: Option<&AnyResourceType>,
     permission: &SmartResourceScopePermission,
 ) -> Vec<&'a SMARTResourceScope> {
     let fitting: Vec<&SMARTResourceScope> = resource_scopes(scopes)
@@ -144,6 +143,7 @@ pub(super) fn granting_scopes<'a>(
 /// at patient level with no patient in context, or refuse one of the
 /// search's parameters ([`check_search_parameters`]).
 pub(crate) fn search_filters(
+    release: FHIRRelease,
     claims: &UserTokenClaims,
     search: &FHIRSearchTypeRequest,
 ) -> Result<Vec<AnyOf>, OperationOutcomeError> {
@@ -166,7 +166,7 @@ pub(crate) fn search_filters(
                     "A patient-level scope grants nothing without a patient in context",
                 ));
             };
-            patient_scope::search_filter(patient_id, Some(resource_type))
+            patient_scope::search_filter(release, patient_id, Some(resource_type))
         }
         Some(SmartResourceScopeUser::User | SmartResourceScopeUser::System) => None,
     };
@@ -183,13 +183,7 @@ pub(crate) fn search_filters(
 /// search parameters. A type no scope names is decided by the `*` scopes
 /// alone, so only the named types need a look of their own.
 fn searches_every_resource(scopes: &Scopes) -> bool {
-    let in_full = |resource_type: Option<&ResourceType>| {
-        // The granting scopes share one level, and a plain one among them
-        // lifts the filter the granular ones set.
-        granting_scopes(scopes, resource_type, &SmartResourceScopePermission::Search)
-            .iter()
-            .any(|scope| scope.user != SmartResourceScopeUser::Patient && !scope.is_granular())
-    };
+    let in_full = |resource_type: Option<&AnyResourceType>| searches_all_of(scopes, resource_type);
     in_full(None)
     // If in full but later scope limits than limit to that lower scope.
         && resource_scopes(scopes).all(|scope| match &scope.level {
@@ -198,18 +192,31 @@ fn searches_every_resource(scopes: &Scopes) -> bool {
         })
 }
 
+/// Whether the scopes let the caller search every resource of `resource_type`
+/// (of the types no scope names, for `None`): its search is granted above
+/// patient level by a scope with no search parameters.
+fn searches_all_of(scopes: &Scopes, resource_type: Option<&AnyResourceType>) -> bool {
+    // The granting scopes share one level, and a plain one among them lifts
+    // the filter the granular ones set.
+    granting_scopes(scopes, resource_type, &SmartResourceScopePermission::Search)
+        .iter()
+        .any(|scope| scope.user != SmartResourceScopeUser::Patient && !scope.is_granular())
+}
+
 /// Refuses the parameters that look at resources other than the ones a search
-/// returns, unless the caller may search every resource anyway.
+/// returns, unless the caller may search those anyway.
 ///
 /// A chain evaluates a property of whatever a match references, and `_has` of
 /// whatever references it. No filter of the caller's confines those
 /// resources and no scope of theirs need grant their type, so whether the
-/// search matches would tell the caller what they hold.
+/// search matches would tell the caller what they hold. `_list` matches by
+/// what a List holds, which tells the caller the same of that List.
 ///
 /// # Errors
 ///
 /// A chained or `_has` parameter is forbidden under scopes that do not reach
-/// every resource of every type.
+/// every resource of every type, and `_list` under scopes that do not reach
+/// every List.
 pub(crate) fn check_search_parameters(
     scopes: &Scopes,
     parameters: &ParsedParameters,
@@ -218,6 +225,16 @@ pub(crate) fn check_search_parameters(
         let ParsedParameter::Resource(param) = parameter else {
             continue;
         };
+        if param.name == "_list" {
+            if searches_all_of(scopes, Some(&AnyResourceType::List)) {
+                continue;
+            }
+            return Err(forbidden(
+                "The _list parameter needs a scope that grants searching every List, such as \
+                 user/List.rs: it tells which resources a List holds"
+                    .to_string(),
+            ));
+        }
         let reverse = param.name == "_has";
         if !reverse && !param.is_chained() {
             continue;
@@ -274,17 +291,18 @@ fn only_patient_scopes(scopes: &Scopes) -> bool {
 /// Whether the caller may see `resource`: in the `compartment` the request
 /// was confined to, if any, and reached by the `granular` filter, if any.
 async fn resource_allowed(
+    release: FHIRRelease,
     resource: &Resource,
     compartment: Option<&str>,
     granular: Option<&AnyOf>,
 ) -> bool {
     let in_compartment = match compartment {
-        Some(patient_id) => patient_scope::resource_in_scope(patient_id, resource).await,
+        Some(patient_id) => patient_scope::resource_in_scope(release, patient_id, resource).await,
         None => true,
     };
     in_compartment
         && match granular {
-            Some(filter) => granular_scope::resource_in_scope(filter, resource).await,
+            Some(filter) => granular_scope::resource_in_scope(release, filter, resource).await,
             None => true,
         }
 }
@@ -294,6 +312,7 @@ async fn resource_allowed(
 /// patient level it must be in the compartment of `patient`, the token's
 /// patient, and under granular read scopes alone it must match one of them.
 async fn filter_entries(
+    release: FHIRRelease,
     entries: Vec<BundleEntry>,
     scopes: &Scopes,
     patient: Option<&str>,
@@ -317,7 +336,7 @@ async fn filter_entries(
         };
         let granting = granting_scopes(
             scopes,
-            Some(&resource.resource_type()),
+            Some(&AnyResourceType::from(resource.resource_type())),
             &SmartResourceScopePermission::Read,
         );
         let compartment = match (granting.first().map(|scope| &scope.user), patient) {
@@ -326,7 +345,7 @@ async fn filter_entries(
             (Some(SmartResourceScopeUser::User | SmartResourceScopeUser::System), _) => None,
         };
         let granular = granular_scope::filter_of(&granting);
-        if resource_allowed(resource, compartment, granular.as_ref()).await {
+        if resource_allowed(release, resource, compartment, granular.as_ref()).await {
             kept.push(entry);
         }
     }
@@ -341,6 +360,7 @@ async fn filter_entries(
 ///
 /// A version read of such a resource is not found.
 async fn filter_read(
+    release: FHIRRelease,
     response: FHIRResponse,
     compartment: Option<&str>,
     granular: Option<&AnyOf>,
@@ -348,7 +368,9 @@ async fn filter_read(
     match response {
         FHIRResponse::Read(read) => {
             let resource = match read.resource {
-                Some(resource) if resource_allowed(&resource, compartment, granular).await => {
+                Some(resource)
+                    if resource_allowed(release, &resource, compartment, granular).await =>
+                {
                     Some(resource)
                 }
                 _ => None,
@@ -356,7 +378,7 @@ async fn filter_read(
             Ok(FHIRResponse::Read(FHIRReadResponse { resource }))
         }
         FHIRResponse::VersionRead(vread) => {
-            if resource_allowed(&vread.resource, compartment, granular).await {
+            if resource_allowed(release, &vread.resource, compartment, granular).await {
                 Ok(FHIRResponse::VersionRead(vread))
             } else {
                 Err(StorageError::NotFound(
@@ -374,6 +396,7 @@ async fn filter_read(
 /// `compartment` the request was confined to and the `granular` filter its
 /// searches ran with, a search page's includes against the caller's scopes.
 async fn filter_response(
+    release: FHIRRelease,
     response: FHIRResponse,
     scopes: &Scopes,
     patient: Option<&str>,
@@ -384,14 +407,12 @@ async fn filter_response(
         response @ (FHIRResponse::Read(_) | FHIRResponse::VersionRead(_))
             if compartment.is_some() || granular.is_some() =>
         {
-            filter_read(response, compartment, granular).await
+            filter_read(release, response, compartment, granular).await
         }
-        response => {
-            Ok(
-                map_search_entries(response, |entries| filter_entries(entries, scopes, patient))
-                    .await,
-            )
-        }
+        response => Ok(map_search_entries(response, |entries| {
+            filter_entries(release, entries, scopes, patient)
+        })
+        .await),
     }
 }
 
@@ -472,7 +493,7 @@ impl<B: Backend> Middleware<B> for SmartScopeAccess {
                 let ctx = match compartment {
                     None => ctx,
                     Some(patient_id) => {
-                        patient_scope::check_request(&request)?;
+                        patient_scope::check_request(ctx.fhir_version.release(), &request)?;
                         Arc::new(ctx.with_compartment(patient_id.to_string()))
                     }
                 };
@@ -481,8 +502,10 @@ impl<B: Backend> Middleware<B> for SmartScopeAccess {
                     check_search_parameters(&claims.scope, parameters)?;
                 }
 
+                let release = ctx.fhir_version.release();
                 let response = next.run(state, ctx, request).await?;
                 filter_response(
+                    release,
                     response,
                     &claims.scope,
                     patient,
@@ -564,12 +587,34 @@ mod tests {
     }
 
     #[test]
+    fn a_list_parameter_needs_search_on_every_list() {
+        for scope in [
+            VITAL_SIGNS,
+            "system/Patient.rs",
+            "patient/*.rs",
+            // Reading a List is not searching them.
+            "system/Patient.rs system/List.r",
+            // Only some Lists.
+            "system/Patient.rs system/List.rs?code=cohort",
+        ] {
+            assert!(!allowed(scope, "_list=l1"), "{scope}");
+            assert!(!allowed(scope, "name=a&_list=l1"), "{scope}");
+        }
+        for scope in [
+            "system/*.rs",
+            "system/Patient.rs system/List.rs",
+            "user/Patient.rs user/List.s",
+        ] {
+            assert!(allowed(scope, "_list=l1"), "{scope}");
+        }
+    }
+
+    #[test]
     fn other_parameters_are_left_alone() {
         for query in [
             "",
             "code=1234-5&_count=10",
             "subject=Patient/p1",
-            "_list=l1",
             // Only starts like `_has`.
             "_haste-health-author=Membership/m1",
         ] {
@@ -589,17 +634,17 @@ mod tests {
         };
 
         let delete = FHIRRequest::Delete(DeleteRequest::Type(FHIRDeleteTypeRequest {
-            resource_type: ResourceType::Observation,
+            resource_type: AnyResourceType::Observation,
             parameters: parameters(),
         }));
         assert!(chained(&delete));
 
         let compartment = FHIRRequest::Compartment(CompartmentRequest {
-            resource_type: ResourceType::Patient,
+            resource_type: AnyResourceType::Patient,
             id: "p1".to_string(),
             request: Box::new(FHIRRequest::Search(SearchRequest::Type(
                 FHIRSearchTypeRequest {
-                    resource_type: ResourceType::Observation,
+                    resource_type: AnyResourceType::Observation,
                     parameters: parameters(),
                 },
             ))),

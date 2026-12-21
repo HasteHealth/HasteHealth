@@ -5,11 +5,12 @@
 //! connection and cannot be cancelled, so one sender that opens a socket and
 //! stops writing occupies that thread until the process restarts.
 //!
-//! This reader is cancel-safe (a timeout around it drops cleanly), buffers
-//! rather than syscalling per byte, and refuses a frame past
-//! [`MAX_FRAME_BYTES`] instead of growing until the host runs out of memory.
+//! This reader is cancel-safe (a timeout around it drops cleanly) and refuses
+//! a frame past [`MAX_FRAME_BYTES`] instead of growing until the host runs out
+//! of memory. It takes a byte at a time from the reader it is given, so give
+//! it a buffered one (see [`read_frame`]).
 
-use haste_fhir_model::r4::generated::terminology::IssueType;
+use haste_fhir_model::terminology::IssueType;
 use haste_fhir_operation_error::OperationOutcomeError;
 use tokio::io::{AsyncRead, AsyncReadExt};
 
@@ -41,6 +42,10 @@ pub enum FrameEnd {
 /// error when it ends *within* one, since a truncated message must not be
 /// mistaken for a complete one.
 ///
+/// The frame is read a byte at a time. On a socket that is a read syscall per
+/// byte, so wrap the socket in a [`tokio::io::BufReader`] and keep that for
+/// the whole connection: the buffer may hold the start of the next frame.
+///
 /// # Errors
 ///
 /// Returns an [`OperationOutcomeError`] when the stream does not begin with
@@ -71,6 +76,14 @@ where
     let mut pending_end_block = false;
 
     loop {
+        // Before every read, so each way a byte joins the payload is bounded.
+        if payload.len() > MAX_FRAME_BYTES {
+            return Err(OperationOutcomeError::error(
+                IssueType::too_costly(),
+                format!("MLLP frame exceeded the {MAX_FRAME_BYTES} byte limit"),
+            ));
+        }
+
         let byte = match reader.read_u8().await {
             Ok(byte) => byte,
             Err(e) if e.kind() == std::io::ErrorKind::UnexpectedEof => {
@@ -101,13 +114,6 @@ where
         }
 
         payload.push(byte);
-
-        if payload.len() > MAX_FRAME_BYTES {
-            return Err(OperationOutcomeError::error(
-                IssueType::too_costly(),
-                format!("MLLP frame exceeded the {MAX_FRAME_BYTES} byte limit"),
-            ));
-        }
     }
 }
 
@@ -127,4 +133,41 @@ pub fn encode_frame(payload: &[u8]) -> Vec<u8> {
     framed.push(END_BLOCK);
     framed.push(CARRIAGE_RETURN);
     framed
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The payload of the one frame in `stream`.
+    async fn payload(stream: &[u8]) -> Result<Vec<u8>, OperationOutcomeError> {
+        match read_frame(&mut &*stream).await? {
+            FrameEnd::Frame(payload) => Ok(payload),
+            FrameEnd::Closed => Ok(Vec::new()),
+        }
+    }
+
+    /// `<SB>` and `length` bytes of `byte`, with no end of frame.
+    fn unterminated(byte: u8, length: usize) -> Vec<u8> {
+        let mut stream = vec![byte; length + 1];
+        stream[0] = START_BLOCK;
+        stream
+    }
+
+    #[tokio::test]
+    async fn a_frame_keeps_the_end_block_bytes_of_its_payload() {
+        let message = [b'M', END_BLOCK, END_BLOCK, b'S', END_BLOCK, b'H'];
+        assert_eq!(payload(&encode_frame(&message)).await.unwrap(), message);
+    }
+
+    /// Whatever the bytes are: a run of `<EB>` is payload like any other.
+    #[tokio::test]
+    async fn a_frame_past_the_limit_is_refused() {
+        for byte in [b'A', END_BLOCK] {
+            let error = payload(&unterminated(byte, MAX_FRAME_BYTES + 2))
+                .await
+                .expect_err("the frame is past the limit");
+            assert!(format!("{error:?}").contains("byte limit"), "{error:?}");
+        }
+    }
 }

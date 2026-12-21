@@ -13,7 +13,7 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use axum_extra::{extract::Cached, routing::TypedPath};
-use haste_fhir_model::r4::generated::terminology::IssueType;
+use haste_fhir_model::terminology::IssueType;
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_search::SearchEngine;
 use haste_fhir_terminology::FHIRTerminology;
@@ -73,13 +73,7 @@ pub async fn activate_html<
     csrf_token: &str,
     mfa_activation_post_route: &str,
 ) -> Result<PreEscaped<String>, OperationOutcomeError> {
-    let totp = user_mfa_to_totp(
-        state.secret_provider.as_ref(),
-        &state.config,
-        user,
-        user_mfa_credential.clone(),
-    )
-    .await?;
+    let totp = user_mfa_to_totp(state, user, user_mfa_credential.clone()).await?;
 
     let qr_code = totp.to_qr_base64().map_err(|e| {
         tracing::error!(error = ?e);
@@ -186,14 +180,26 @@ pub async fn activate_post<
     };
 
     let totp = user_mfa_to_totp(
-        state.secret_provider.as_ref(),
-        &state.config,
+        state.as_ref(),
         &get_auth_state.user,
         user_mfa_credential.clone(),
     )
     .await?;
 
-    let is_otp_valid = totp.check_current(&mfa_activate_data.otp_code).is_some();
+    let credential_id = user_mfa_credential
+        .id
+        .ok_or(AuthError::MfaCredentialMissingId)?;
+
+    // The code that activates the credential is spent like any other.
+    let is_otp_valid = match totp.check_current(&mfa_activate_data.otp_code) {
+        Some(step) => {
+            state
+                .repo
+                .accept_totp_step(&tenant, &credential_id, step)
+                .await?
+        }
+        None => false,
+    };
 
     if !is_otp_valid {
         return Err(AuthError::InvalidOtpCode.into());
@@ -203,9 +209,7 @@ pub async fn activate_post<
         state.repo.as_ref(),
         &tenant,
         UserMFACredentialUpdate {
-            id: user_mfa_credential
-                .id
-                .ok_or(AuthError::MfaCredentialMissingId)?,
+            id: credential_id,
             user_id: UserId::new(get_auth_state.user.id),
             activated_at: Some(OffsetDateTime::now_utc()),
             is_active: true,

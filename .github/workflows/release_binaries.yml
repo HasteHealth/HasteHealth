@@ -42,10 +42,8 @@ jobs:
           toolchain: ${{ env.RUST_VERSION }}
           targets: ${{ matrix.target }}
 
-      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
-        with:
-          workspaces: "./backend -> target"
-          key: ${{ matrix.target }}
+      # No build cache here: a release binary is built from this checkout and
+      # the locked dependencies alone, not from what an earlier job left.
 
       # The tag still has the previous release's versions.
       - name: Stamp release version
@@ -58,6 +56,19 @@ jobs:
       - name: Install musl tools
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y musl-tools
+
+      # The model crate takes 10 GB to compile and the server crate 5 GB,
+      # partly at the same time, and the final link 14 GB: about all the
+      # memory a runner has. Swap keeps a build that passes it for a few
+      # minutes from ending the job.
+      - name: Add swap
+        if: runner.os == 'Linux'
+        run: |
+          sudo fallocate -l 8G /mnt/build-swap
+          sudo chmod 600 /mnt/build-swap
+          sudo mkswap /mnt/build-swap
+          sudo swapon /mnt/build-swap
+          free -h
 
       # Run from backend/: cargo only reads backend/.cargo/config.toml (the
       # arm64 musl link flag) when started there.

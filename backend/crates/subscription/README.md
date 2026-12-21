@@ -2,7 +2,7 @@
 
 The single source of truth for what each Haste Health subscription tier allows. One table, `TIERS`, holds everything a tier permits: the request budget the rate limiter enforces, the resource caps the tenant limit middleware enforces, whether a tenant may set its own name and logo, and the commercial facts (price, SLA, support response) the pricing page publishes. Nothing else in the workspace hardcodes a per-tier number.
 
-The server reads it through `limits_for` and `resource_limit_for`, [`haste-repository`](https://crates.io/crates/haste-repository) depends on it, and `haste-health subscription export` writes it to the website as JSON so the published prices cannot drift from the enforced limits.
+The server reads it through `limits_for` and `resource_limit_for`, `haste-repository` depends on it, and `haste-health subscription export` writes it to the website as JSON so the published prices cannot drift from the enforced limits.
 
 ## Install
 
@@ -13,7 +13,7 @@ cargo add haste-subscription
 ## Usage
 
 ```rust
-use haste_fhir_model::r4::generated::resources::ResourceType;
+use haste_fhir_model::AnyResourceType;
 use haste_jwt::claims::SubscriptionTier;
 use haste_subscription::{OPERATION_POINTS, ResourceLimit, limits_for, resource_limit_for};
 
@@ -21,7 +21,7 @@ let limits = limits_for(&SubscriptionTier::Free);
 println!("{} allows {:?} projects", limits.display_name, limits.projects);
 
 // Per-type caps exist for a few meta resources; every other type is Unlimited.
-let cap = resource_limit_for(&SubscriptionTier::Free, &ResourceType::Subscription);
+let cap = resource_limit_for(&SubscriptionTier::Free, &AnyResourceType::Subscription);
 if cap.is_exceeded_at(current_subscription_count) {
     // refuse the create
 }

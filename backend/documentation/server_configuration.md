@@ -31,7 +31,6 @@ Any field not set by either source falls back to the default documented below.
 | `api_uri`                  | `HASTE_API_URI`                  | `http://localhost:3000`   | Root URL the FHIR server is hosted at; used to build absolute URLs in responses (OIDC discovery, FHIR base URLs, etc). |
 | `certification_dir`        | `HASTE_CERTIFICATION_DIR`        | `certifications`          | Directory used for JWT signing/verification key material.                                                              |
 | `admin_app_redirect_uri`   | `HASTE_ADMIN_APP_REDIRECT_URI`   | `http://*.localhost:3001` | Redirect target for the hardcoded admin app OIDC client.                                                               |
-| `allow_artifact_mutations` | `HASTE_ALLOW_ARTIFACT_MUTATIONS` | `false`                   | Allows mutating built-in/embedded artifact resources.                                                                  |
 | `max_request_body_size`    | `HASTE_MAX_REQUEST_BODY_SIZE`    | `4194304` (4MB)           | Max accepted request body size, in bytes.                                                                              |
 
 #### `[fhir]`
@@ -41,6 +40,7 @@ Any field not set by either source falls back to the default documented below.
 | `fhir.delete_limit` | `HASTE_FHIR.delete_limit` | `100` — max resources removed by a single type/system-level delete. |
 | `fhir.max_conditional_references` | `HASTE_FHIR.max_conditional_references` | `100` — most distinct conditional references one transaction may resolve; a bundle above it is refused with `422` (`too-costly`). |
 | `fhir.conditional_reference_concurrency` | `HASTE_FHIR.conditional_reference_concurrency` | `12` — how many of a transaction's conditional-reference searches run at once. Keep below `search.max_connections`. |
+| `fhir.versions` | `HASTE_FHIR.versions` | `["r4", "r5"]` — the FHIR versions projects are created and served as: every version by default; `["r4"]` serves R4 alone. A project of a version not listed is refused (`not-supported`), and is served again once the version is listed. It must list `r4`, the version of every `system` project, or the server does not start. |
 
 #### `[repo]` — resource storage backend
 
@@ -83,7 +83,7 @@ connection pooler that rejects the `options` startup parameter (PgBouncer, unles
 `ALTER ROLE <search role> SET plan_cache_mode = force_custom_plan`.
 
 `admin migrate search` (also part of `admin migrate all`) runs the sqlx migrations
-in `backend/crates/fhir-search/pg-migrations` that have not run yet, recorded in
+in `backend/crates/migrations/sql/search` that have not run yet, recorded in
 the `_sqlx_search_migrations` table, and then fails if the database still lacks a
 table, column or index the search parameters need.
 
@@ -95,7 +95,17 @@ With `backend = "elasticsearch"`:
 | `search.url`                             | `HASTE_SEARCH.url`                             | `http://localhost:9200` |
 | `search.username`                        | `HASTE_SEARCH.username`                        | `elastic`               |
 | `search.password`                        | `HASTE_SEARCH.password`                        | `elastic`               |
+| `search.ca_certificate`                  | `HASTE_SEARCH.ca_certificate`                  | unset                   |
+| `search.insecure_skip_tls_verify`        | `HASTE_SEARCH.insecure_skip_tls_verify`        | `false`                 |
 | `search.prune_removed_search_parameters` | `HASTE_SEARCH.prune_removed_search_parameters` | `false`                 |
+
+With an `https` `search.url` the cluster's certificate is checked against the
+system's certificate authorities and the host name in the URL, and the server
+does not start when the check fails. For a cluster signed by a private CA, set
+`search.ca_certificate` to a PEM file holding that CA's certificate.
+`search.insecure_skip_tls_verify = true` turns the check off, with a warning in
+the log at startup: it is for local development only, since the username and
+password then go to whatever answers at `search.url`.
 
 #### `[document_storage]`
 

@@ -15,12 +15,8 @@ import { useAtomValue } from "jotai";
 import React, { useEffect, useState } from "react";
 
 import { Button } from "@haste-health/components";
-import { StructureDefinition } from "@haste-health/fhir-types/r4/types";
+import { StructureDefinition, getStructures } from "../../db/structures";
 
-import { getStructures } from "../../db/structures";
-
-/** Shown until a type's own definition says otherwise. */
-const FHIR_VERSION_LABEL = "4.0.1";
 import { Badge, PanelHeader } from "./PanelHeader";
 import { fhirResourceDocsUrl } from "../../utilities";
 
@@ -73,9 +69,9 @@ export function ResourceTypeHeader({
       badges={
         <>
           <Badge>{(structure?.status as string) ?? "active"}</Badge>
-          <Badge>
-            Version {(structure?.version as string) ?? FHIR_VERSION_LABEL}
-          </Badge>
+          {structure?.version && (
+            <Badge>Version {structure.version as string}</Badge>
+          )}
         </>
       }
       actions={

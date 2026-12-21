@@ -1,0 +1,6 @@
+{
+    "description": "A client signing in on its own with every system scope, so only its access policy limits it. One AccessPolicyV3 permits requests on Patient, Observation and Encounter and searches across types; its constraint rules narrow the rows those searches reach, and what they include, in the query.",
+    "grantType": "client_credentials",
+    "clientId": "pc-agent",
+    "scope": "system/*.*"
+}

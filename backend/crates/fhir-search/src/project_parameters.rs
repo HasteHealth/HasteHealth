@@ -12,9 +12,8 @@
 use std::{collections::HashSet, sync::Arc, time::Duration};
 
 use haste_fhir_client::request::{FHIRSearchTypeRequest, SearchRequest};
-use haste_fhir_model::r4::generated::{
-    resources::{Resource, ResourceType},
-    terminology::IssueType,
+use haste_fhir_model::{
+    AnyResourceType, FHIRRelease, terminology::IssueType, views::SearchParameterView,
 };
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_jwt::{ProjectId, TenantId};
@@ -24,7 +23,7 @@ use moka::future::{Cache, CacheBuilder};
 use crate::{
     IndexOutcome, IndexResource, MAX_COUNT, ParameterLevel, ResolvedParameter, SearchOptions,
     SearchParameterResolve, SearchReturn,
-    memory::{R4_SEARCH_PARAMETERS_INDEX, SearchParametersIndex, create_index_map},
+    memory::{SearchParametersIndex, create_index_map, system_parameters},
 };
 
 /// How long a process trusts its cached copy of a project's parameters.
@@ -38,10 +37,12 @@ use crate::{
 pub const PROJECT_PARAMETERS_TTL: Duration = Duration::from_mins(15);
 
 /// A search backend's index, as far as the resolver needs it: a type-level
-/// search whose parameters are resolved with the base parameters alone.
+/// search of a project of `release`, whose parameters are resolved with the
+/// release's base parameters alone.
 pub trait IndexSearch: Send + Sync {
     fn search(
         &self,
+        release: FHIRRelease,
         tenant: &TenantId,
         project: &ProjectId,
         request: &SearchRequest,
@@ -77,22 +78,27 @@ impl<Index: IndexSearch, Repo: Repository + Send + Sync> ProjectParameterResolve
     /// from wherever the backend's schema stores it, as any other search would.
     async fn build(
         &self,
+        release: FHIRRelease,
         tenant: &TenantId,
         project: &ProjectId,
     ) -> Result<Arc<SearchParametersIndex>, OperationOutcomeError> {
         let request = SearchRequest::Type(FHIRSearchTypeRequest {
-            resource_type: ResourceType::SearchParameter,
+            resource_type: AnyResourceType::SearchParameter,
             parameters: vec![("status".to_string(), vec!["active".to_string()])].into(),
         });
         let options = SearchOptions {
             count_limit: Some(MAX_COUNT),
-            filters: Vec::new(),
+            ..Default::default()
         };
         // Boxed because this is a whole search running inside a parameter
         // lookup, which itself runs inside a search. Inline, the nested
         // future types go deep enough that release builds overflow rustc's
         // query depth limit. Only a rebuild pays the allocation.
-        let found = Box::pin(self.index.search(tenant, project, &request, &options)).await?;
+        let found = Box::pin(
+            self.index
+                .search(release, tenant, project, &request, &options),
+        )
+        .await?;
         let version_ids = found
             .entries
             .iter()
@@ -104,10 +110,7 @@ impl<Index: IndexSearch, Repo: Repository + Send + Sync> ProjectParameterResolve
             .read_by_version_ids(tenant, project, &version_ids, CachePolicy::Cache)
             .await?
             .into_iter()
-            .filter_map(|resource| match resource {
-                Resource::SearchParameter(parameter) => Some(parameter),
-                _ => None,
-            })
+            .flat_map(SearchParameterView::all_in)
             .collect();
 
         Ok(Arc::new(create_index_map(
@@ -120,6 +123,7 @@ impl<Index: IndexSearch, Repo: Repository + Send + Sync> ProjectParameterResolve
     /// which has none of its own.
     async fn cached(
         &self,
+        release: FHIRRelease,
         tenant: &TenantId,
         project: &ProjectId,
     ) -> Result<Option<Arc<SearchParametersIndex>>, OperationOutcomeError> {
@@ -131,7 +135,7 @@ impl<Index: IndexSearch, Repo: Repository + Send + Sync> ProjectParameterResolve
         self.cache
             .try_get_with(
                 (tenant.clone(), project.clone()),
-                self.build(tenant, project),
+                self.build(release, tenant, project),
             )
             .await
             .map(Some)
@@ -144,38 +148,31 @@ impl<Index: IndexSearch, Repo: Repository + Send + Sync> SearchParameterResolve
 {
     async fn by_resource_type(
         &self,
+        release: FHIRRelease,
         tenant: &TenantId,
         project: &ProjectId,
-        resource_type: &ResourceType,
+        resource_type: &AnyResourceType,
     ) -> Result<Vec<ResolvedParameter>, OperationOutcomeError> {
-        let mut parameters = R4_SEARCH_PARAMETERS_INDEX
-            .by_resource_type(tenant, project, resource_type)
-            .await?;
-        if let Some(index) = self.cached(tenant, project).await? {
-            parameters.extend(
-                index
-                    .by_resource_type(tenant, project, resource_type)
-                    .await?,
-            );
+        let mut parameters = system_parameters(release).of_resource_type(resource_type);
+        if let Some(index) = self.cached(release, tenant, project).await? {
+            parameters.extend(index.of_resource_type(resource_type));
         }
         Ok(parameters)
     }
 
     async fn by_name(
         &self,
+        release: FHIRRelease,
         tenant: &TenantId,
         project: &ProjectId,
-        resource_type: Option<&ResourceType>,
+        resource_type: Option<&AnyResourceType>,
         code: &str,
     ) -> Result<Option<ResolvedParameter>, OperationOutcomeError> {
-        if let Some(parameter) = R4_SEARCH_PARAMETERS_INDEX
-            .by_name(tenant, project, resource_type, code)
-            .await?
-        {
-            return Ok(Some(parameter));
+        if let Some(parameter) = system_parameters(release).get(resource_type, code) {
+            return Ok(Some(parameter.clone()));
         }
 
-        let Some(index) = self.cached(tenant, project).await? else {
+        let Some(index) = self.cached(release, tenant, project).await? else {
             return Ok(None);
         };
         if let Some(parameter) = index.get(resource_type, code) {
@@ -184,7 +181,7 @@ impl<Index: IndexSearch, Repo: Repository + Send + Sync> SearchParameterResolve
 
         // The name may belong to a `SearchParameter` indexed since the copy
         // was built. An unknown name costs one rebuild per lookup.
-        let rebuilt = self.build(tenant, project).await?;
+        let rebuilt = self.build(release, tenant, project).await?;
         self.cache
             .insert((tenant.clone(), project.clone()), rebuilt.clone())
             .await;
@@ -193,11 +190,12 @@ impl<Index: IndexSearch, Repo: Repository + Send + Sync> SearchParameterResolve
 
     async fn all(
         &self,
+        release: FHIRRelease,
         tenant: &TenantId,
         project: &ProjectId,
     ) -> Result<Vec<ResolvedParameter>, OperationOutcomeError> {
-        let mut parameters = R4_SEARCH_PARAMETERS_INDEX.all(tenant, project).await?;
-        if let Some(index) = self.cached(tenant, project).await? {
+        let mut parameters = system_parameters(release).all_parameters();
+        if let Some(index) = self.cached(release, tenant, project).await? {
             parameters.extend(index.all_parameters());
         }
         Ok(parameters)
@@ -228,7 +226,7 @@ where
     Indexed: Future<Output = Result<IndexOutcome, OperationOutcomeError>>,
 {
     let is_parameter =
-        |resource: &IndexResource| resource.resource_type == ResourceType::SearchParameter;
+        |resource: &IndexResource| resource.resource_type == AnyResourceType::SearchParameter;
     // Most batches have none, and are indexed as they are.
     if !resources.iter().any(is_parameter) {
         return index(resources, false).await;

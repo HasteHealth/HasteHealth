@@ -8,8 +8,9 @@ use crate::{
     route_path::{api_fhir_root_url, api_v1_mcp_path, append_path_segments},
 };
 use haste_fhir_client::request::InvocationRequest;
-use haste_fhir_generated_ops::generated::TenantEndpointInformation;
-use haste_fhir_model::r4::generated::{terminology::IssueType, types::FHIRUri};
+use haste_fhir_generated_ops::shared::TenantEndpointInformation;
+use haste_fhir_model::terminology::IssueType;
+use haste_fhir_model::types::FHIRUri;
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_ops::OperationExecutor;
 use haste_jwt::{ProjectId, TenantId};

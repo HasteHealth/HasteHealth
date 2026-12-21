@@ -1,0 +1,77 @@
+name: <Auto> PR review
+
+# Claude reviews each pull request to main when it opens and on every push
+# (.github/scripts/pr_review.mjs). Code review findings are posted on the pull
+# request as one review; security findings only as an issue in
+# HasteHealth/haste-internal, never here. Not a required check: it comments,
+# it doesn't block.
+#
+# - Pull requests from forks and Dependabot get no secrets, so they are skipped.
+# - Claude signs in with the CLAUDE_CODE_OAUTH_TOKEN secret, or else with
+#   workload identity federation (the ANTHROPIC_* repository variables), as in
+#   audit_autofix.yml.
+# - The security pass runs only when the HASTE_INTERNAL_TOKEN secret is set: a
+#   token that can create issues in HasteHealth/haste-internal (a fine-grained
+#   token or GitHub App with Issues: write on that repository only).
+# - PR_REVIEW_BUDGET_USD (repository variable) caps each review; 5 by default.
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions: {}
+
+# A newer push supersedes a review still running.
+concurrency:
+  group: pr-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+env:
+  CLAUDE_CODE_VERSION: "2.1.295"
+  CLAUDE_MODEL: claude-opus-5-5
+  CLAUDE_EFFORT: high
+  CLAUDE_BUDGET_USD: ${{ vars.PR_REVIEW_BUDGET_USD || '5' }}
+  DISABLE_AUTOUPDATER: "1"
+
+jobs:
+  review:
+    if: >-
+      !github.event.pull_request.draft &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.user.login != 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      pull-requests: write # Posts the review.
+      id-token: write # Workload identity federation.
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The head commit, not the merge commit: review comments anchor to
+          # its lines.
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      # Just the Linux binary: its package has no install scripts.
+      - run: >-
+          npm install --prefix "$RUNNER_TEMP/claude-code" --ignore-scripts --no-audit --no-fund
+          "@anthropic-ai/claude-code-linux-x64@$CLAUDE_CODE_VERSION"
+
+      - name: Review with Claude
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          HASTE_INTERNAL_TOKEN: ${{ secrets.HASTE_INTERNAL_TOKEN }}
+          ANTHROPIC_FEDERATION_RULE_ID: ${{ vars.ANTHROPIC_FEDERATION_RULE_ID }}
+          ANTHROPIC_ORGANIZATION_ID: ${{ vars.ANTHROPIC_ORGANIZATION_ID }}
+          ANTHROPIC_SERVICE_ACCOUNT_ID: ${{ vars.ANTHROPIC_SERVICE_ACCOUNT_ID }}
+          ANTHROPIC_WORKSPACE_ID: ${{ vars.ANTHROPIC_WORKSPACE_ID }}
+          # Keeps credentials out of the commands Claude runs.
+          CLAUDE_CODE_SUBPROCESS_ENV_SCRUB: "1"
+        run: node .github/scripts/pr_review.mjs

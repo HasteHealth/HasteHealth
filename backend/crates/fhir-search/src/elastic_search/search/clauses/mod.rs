@@ -3,7 +3,7 @@
 //! `:missing` outside it.
 
 use crate::elastic_search::flatten_parameter_field_name;
-use haste_fhir_model::r4::generated::resources::SearchParameter;
+use haste_fhir_model::views::SearchParameterView;
 use serde_json::{Map, Value, json};
 
 mod date;
@@ -35,7 +35,10 @@ pub use uri::*;
 ///   can't safely become a new Elasticsearch field, so it's matched via a
 ///   `term` query on `dynamic_parameters.url` (added by the caller) instead
 ///   of being part of this path.
-pub fn namespace_parameter(namespace: Option<&str>, search_parameter: &SearchParameter) -> String {
+pub fn namespace_parameter(
+    namespace: Option<&str>,
+    search_parameter: &SearchParameterView,
+) -> String {
     match namespace {
         None => {
             let url = search_parameter.url.value.as_deref().unwrap_or("");
@@ -80,6 +83,17 @@ fn nested(path: &str, query: Value) -> Value {
 /// `query` matched on `field.name`.
 fn match_query(field: &str, name: &str, query: &str) -> Value {
     json!({ "match": { format!("{field}.{name}"): { "query": query } } })
+}
+
+/// `field.name` equal to one of `values`, keyword fields: a `match` for one, a
+/// single `terms` for several, so a large set (a constraint over a principal's
+/// thousands of patients) is one clause rather than one per value, within the
+/// limit on clauses in a query.
+fn match_any(field: &str, name: &str, values: &[String]) -> Value {
+    match values {
+        [value] => match_query(field, name, value),
+        _ => json!({ "terms": { format!("{field}.{name}"): values } }),
+    }
 }
 
 /// `field.name` compared to `value` by `comparison` (`gt`, `lte`, ...).

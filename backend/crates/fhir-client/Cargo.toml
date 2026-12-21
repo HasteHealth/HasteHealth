@@ -23,7 +23,7 @@ axum = { workspace = true, optional = true }
 base64 = { workspace = true, features = ["alloc"] }
 bytes = { version = "1", default-features = false }
 derivative = { workspace = true }
-http = { version = "1.5.0", default-features = false, features = ["std"] }
+http = { version = "1.6.0", default-features = false, features = ["std"] }
 json-patch = { workspace = true }
 reqwest = { workspace = true, optional = true }
 serde = { workspace = true }
@@ -31,4 +31,5 @@ serde_json = { workspace = true }
 thiserror = { workspace = true }
 
 [dev-dependencies]
-tokio = { workspace = true, features = ["rt", "macros"] }
+axum = { workspace = true, features = ["http1", "tokio"] }
+tokio = { workspace = true, features = ["rt", "macros", "net"] }

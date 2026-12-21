@@ -11,7 +11,7 @@ pub struct EmailInformation {
 
 pub fn email_form_html(
     tenant: &TenantId,
-    project: Option<&haste_fhir_model::r4::generated::resources::Project>,
+    project: Option<&haste_fhir_model::shared::generated::resources::Project>,
     csrf_token: &str,
     email_information: &EmailInformation,
     branding: Option<&TenantName>,

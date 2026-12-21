@@ -1,6 +1,6 @@
 # @haste-health/meta-value
 
-Wraps a FHIR value together with its type information: the FHIR version, the element's declared type (`HumanName`, `code`, `BackboneElement` and so on), its cardinality and its location inside the containing resource. Descending through a `MetaValue` field by field keeps the metadata in step with the data, including choice types (`value[x]`), content references, and the `_field` companions that carry primitive extensions. The metadata tables are generated from the FHIR R4 and R4B StructureDefinitions.
+Wraps a FHIR value together with its type information: the FHIR version, the element's declared type (`HumanName`, `code`, `BackboneElement` and so on), its cardinality and its location inside the containing resource. Descending through a `MetaValue` field by field keeps the metadata in step with the data, including choice types (`value[x]`), content references, and the `_field` companions that carry primitive extensions. The metadata tables are generated from the FHIR R4 and R5 StructureDefinitions.
 
 This is what gives [`@haste-health/fhirpath`](https://www.npmjs.com/package/@haste-health/fhirpath) type-aware evaluation (`is`, `as`, `ofType`), lets [`@haste-health/fhir-pointer`](https://www.npmjs.com/package/@haste-health/fhir-pointer) turn a JSON Pointer into a FHIRPath, and drives element validation in [`@haste-health/fhir-validation`](https://www.npmjs.com/package/@haste-health/fhir-validation).
 
@@ -39,7 +39,7 @@ given?.descend("id")?.getValue(); // "g1", read from the _given companion
 patient?.descend("deceased")?.meta()?.type; // "boolean", resolved from deceasedBoolean
 ```
 
-Pass `type` in the options when the value is not a resource, for example `{ fhirVersion: R4, type: "HumanName" }`. Values with no matching metadata still work: they descend as plain JavaScript objects and `meta()` returns `undefined`.
+`fhirVersion` is required: a value is read as that version's type. Pass `type` in the options when the value is not a resource, for example `{ fhirVersion: R4, type: "HumanName" }`. Values with no matching metadata still work: they descend as plain JavaScript objects and `meta()` returns `undefined`.
 
 ## API
 

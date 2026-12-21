@@ -1,6 +1,9 @@
 use crate::document_storage::DocumentStorageConfig;
 use derivative::Derivative;
+use haste_fhir_model::terminology::IssueType;
+use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_search::config::SearchConfig;
+use haste_jwt::SupportedFHIRVersions;
 use haste_repository::config::RepoConfig;
 use haste_worker::async_jobs::AsyncJobWorkerConfig;
 use serde::{Deserialize, Serialize};
@@ -11,9 +14,6 @@ use std::{path::PathBuf, time::Duration};
 pub struct ServerConfig {
     /// Port on which the server listens.
     pub port: u16,
-    /// Whether artifact mutations are allowed. If `false`, any attempt to
-    /// create, update, or delete artifacts will be rejected.
-    pub allow_artifact_mutations: bool,
     /// Used for JWT signing/verification.
     pub certification_dir: PathBuf,
     /// Main root where the FHIR server is hosted.
@@ -38,6 +38,64 @@ pub struct ServerConfig {
     pub packages: PackagesConfig,
     pub sql_on_fhir: SqlOnFhirConfig,
     pub terminology: TerminologyConfig,
+    pub access_control: AccessControlConfig,
+    pub deidentify: DeidentifyConfig,
+}
+
+/// De-identification.
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(default)]
+pub struct DeidentifyConfig {
+    /// How long, in seconds, a server keeps what a `DeidentificationPolicy`
+    /// compiles to before reading the policy again. A policy edited without a
+    /// new version, or a policy it is based on, applies within this time. 0
+    /// compiles the policy for every use.
+    pub policy_cache_seconds: u64,
+}
+
+impl DeidentifyConfig {
+    #[must_use]
+    pub fn policy_cache_lifetime(&self) -> Duration {
+        Duration::from_secs(self.policy_cache_seconds)
+    }
+}
+
+impl Default for DeidentifyConfig {
+    fn default() -> Self {
+        Self {
+            policy_cache_seconds: 30,
+        }
+    }
+}
+
+/// Access policies.
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(default)]
+pub struct AccessControlConfig {
+    /// How long, in seconds, a server keeps which access policies apply to a
+    /// principal, each policy's current version, the practitioner the
+    /// principal's membership links and the values of its principal-scope
+    /// attributes before looking them up again. A policy edited or deleted, an
+    /// assignment removed, or a change to what an attribute finds (a care team
+    /// joined or left) applies to requests within this time without a new
+    /// token; a new assignment once it is also indexed. 0 looks them up for
+    /// every request.
+    pub policy_cache_seconds: u64,
+}
+
+impl AccessControlConfig {
+    #[must_use]
+    pub fn policy_cache_lifetime(&self) -> Duration {
+        Duration::from_secs(self.policy_cache_seconds)
+    }
+}
+
+impl Default for AccessControlConfig {
+    fn default() -> Self {
+        Self {
+            policy_cache_seconds: 30,
+        }
+    }
 }
 
 /// Terminology. `ValueSet/$expand` and `$validate-code` build the whole
@@ -92,7 +150,7 @@ impl Default for TerminologyConfig {
 }
 
 /// SQL on FHIR. `$viewdefinition-run` answers synchronously with one table, so
-/// a run that would pass either limit is refused with `too-costly` rather than
+/// a run that would pass a limit is refused with `too-costly` rather than
 /// answered with part of the table.
 #[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(default)]
@@ -101,6 +159,9 @@ pub struct SqlOnFhirConfig {
     pub max_rows: usize,
     /// Most resources one run reads from storage, earlier versions included.
     pub max_resources: usize,
+    /// Most steps one run takes to build its rows: an expression evaluated, a
+    /// select read on a node, or a column value written.
+    pub max_steps: usize,
 }
 
 impl SqlOnFhirConfig {
@@ -109,6 +170,7 @@ impl SqlOnFhirConfig {
         haste_sql_on_fhir::RunLimits {
             max_rows: self.max_rows,
             max_resources: self.max_resources,
+            max_steps: self.max_steps,
         }
     }
 }
@@ -119,6 +181,7 @@ impl Default for SqlOnFhirConfig {
         Self {
             max_rows: limits.max_rows,
             max_resources: limits.max_resources,
+            max_steps: limits.max_steps,
         }
     }
 }
@@ -330,6 +393,56 @@ pub struct FHIRConfig {
     /// Kept below `search.max_connections` (default 20) so one transaction
     /// cannot monopolize the shared search pool. 0 is treated as 1.
     pub conditional_reference_concurrency: usize,
+    /// The FHIR versions projects are created and served as: every version,
+    /// `["r4", "r5"]`, by default; `["r4"]` serves R4 alone. A project of a
+    /// version not listed is refused. The list must hold `r4`, the version of
+    /// every `system` project, or the server does not start.
+    pub versions: Vec<SupportedFHIRVersions>,
+}
+
+impl FHIRConfig {
+    /// The versions served, oldest first: the routes of each are registered.
+    pub fn served(&self) -> impl Iterator<Item = &'static SupportedFHIRVersions> + '_ {
+        SupportedFHIRVersions::ALL
+            .iter()
+            .filter(|version| self.versions.contains(version))
+    }
+
+    /// `Ok` when projects of `version` are created and served.
+    ///
+    /// # Errors
+    ///
+    /// `not-supported` when `versions` does not list it.
+    pub fn check_served(
+        &self,
+        version: &SupportedFHIRVersions,
+    ) -> Result<(), OperationOutcomeError> {
+        if self.versions.contains(version) {
+            Ok(())
+        } else {
+            Err(OperationOutcomeError::error(
+                IssueType::not_supported(),
+                format!("FHIR {version} is not served by this server."),
+            ))
+        }
+    }
+
+    /// Checks that `versions` holds the `system` project's.
+    ///
+    /// # Errors
+    ///
+    /// Names the version that is missing.
+    pub fn check_versions(&self) -> Result<(), OperationOutcomeError> {
+        let system = SupportedFHIRVersions::SYSTEM_PROJECT;
+        if self.versions.contains(&system) {
+            Ok(())
+        } else {
+            Err(OperationOutcomeError::error(
+                IssueType::invalid(),
+                format!("fhir.versions must list {system}, the version of every system project."),
+            ))
+        }
+    }
 }
 
 #[derive(Derivative, Clone, Deserialize, Serialize)]
@@ -369,6 +482,7 @@ impl Default for FHIRConfig {
             delete_limit: 100,
             max_conditional_references: 100,
             conditional_reference_concurrency: 12,
+            versions: SupportedFHIRVersions::ALL.to_vec(),
         }
     }
 }
@@ -377,7 +491,6 @@ impl Default for ServerConfig {
     fn default() -> Self {
         Self {
             port: 3000,
-            allow_artifact_mutations: false,
             certification_dir: PathBuf::from("certifications"),
             api_uri: "http://localhost:3000".into(),
             admin_app_redirect_uri: "http://*.localhost:3001".into(),
@@ -396,6 +509,8 @@ impl Default for ServerConfig {
             packages: PackagesConfig::default(),
             sql_on_fhir: SqlOnFhirConfig::default(),
             terminology: TerminologyConfig::default(),
+            access_control: AccessControlConfig::default(),
+            deidentify: DeidentifyConfig::default(),
         }
     }
 }
@@ -456,5 +571,60 @@ impl Default for SecretProviderConfig {
         Self::Environment {
             prefix: Some("HASTE_SECRET_".to_string()),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use SupportedFHIRVersions::{R4, R5};
+
+    fn fhir(versions: &[SupportedFHIRVersions]) -> FHIRConfig {
+        FHIRConfig {
+            versions: versions.to_vec(),
+            ..FHIRConfig::default()
+        }
+    }
+
+    #[test]
+    fn every_version_is_served_by_default() {
+        let config = FHIRConfig::default();
+
+        assert!(config.check_versions().is_ok());
+        assert_eq!(config.served().collect::<Vec<_>>(), [&R4, &R5]);
+        assert!(config.check_served(&R4).is_ok());
+        assert!(config.check_served(&R5).is_ok());
+    }
+
+    #[test]
+    fn a_version_left_out_is_not_served() {
+        let config = fhir(&[R4]);
+
+        assert!(config.check_versions().is_ok());
+        assert_eq!(config.served().collect::<Vec<_>>(), [&R4]);
+        assert!(config.check_served(&R5).is_err());
+    }
+
+    #[test]
+    fn versions_are_served_oldest_first_whatever_the_order_listed() {
+        let config = fhir(&[R5, R4]);
+
+        assert!(config.check_versions().is_ok());
+        assert_eq!(config.served().collect::<Vec<_>>(), [&R4, &R5]);
+    }
+
+    #[test]
+    fn the_system_projects_version_must_be_served() {
+        assert!(fhir(&[]).check_versions().is_err());
+        assert!(fhir(&[R5]).check_versions().is_err());
+    }
+
+    #[test]
+    fn versions_are_read_by_name() {
+        let config: FHIRConfig =
+            serde_json::from_value(serde_json::json!({ "versions": ["r4", "r5"] })).unwrap();
+
+        assert_eq!(config.versions, [R4, R5]);
+        assert_eq!(config.delete_limit, FHIRConfig::default().delete_limit);
     }
 }

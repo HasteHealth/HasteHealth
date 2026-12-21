@@ -9,12 +9,10 @@
 //! needs) so it can be cached and shared between requests.
 
 use haste_codegen::utilities::extract::field_name;
-use haste_fhir_model::r4::generated::{
-    resources::StructureDefinition,
+use haste_fhir_model::{
     terminology::{BindingStrength, DiscriminatorType},
-    types::{
-        ElementDefinition, ElementDefinitionFixedTypeChoice, ElementDefinitionPatternTypeChoice,
-        ElementDefinitionSlicingDiscriminator,
+    views::{
+        DiscriminatorView, ElementDefinitionView, FixedValue, PatternValue, StructureDefinitionView,
     },
 };
 
@@ -51,8 +49,11 @@ pub(crate) struct Node {
     pub max: MaxCardinality,
     /// `None` when the element lists no types at all.
     pub types: Option<Vec<TypeConstraint>>,
-    pub fixed: Option<ElementDefinitionFixedTypeChoice>,
-    pub pattern: Option<ElementDefinitionPatternTypeChoice>,
+    /// The `fixed[x]` value. It is of the profile's release, and compared
+    /// with a value by reflection.
+    pub fixed: Option<FixedValue>,
+    /// The `pattern[x]` value, held as `fixed` is.
+    pub pattern: Option<PatternValue>,
     pub binding: Option<Binding>,
     /// Children validated as plain fields, in snapshot order. Slices are not
     /// among them (they are validated through `slicings`); the elements that
@@ -149,11 +150,9 @@ pub(crate) enum CompileError {
 }
 
 /// Compiles the snapshot of `sd`.
-pub(crate) fn compile(sd: &StructureDefinition) -> Result<CompiledProfile, CompileError> {
-    let elements: &[ElementDefinition] = sd
-        .snapshot
-        .as_ref()
-        .map_or(&[], |snapshot| snapshot.element.as_slice());
+pub(crate) fn compile(sd: &dyn StructureDefinitionView) -> Result<CompiledProfile, CompileError> {
+    let elements = sd.snapshot().unwrap_or_default();
+    let elements = elements.as_slice();
     if elements.is_empty() {
         return Err(CompileError::NoRootElement);
     }
@@ -164,41 +163,36 @@ pub(crate) fn compile(sd: &StructureDefinition) -> Result<CompiledProfile, Compi
     let nodes = elements
         .iter()
         .zip(&children)
-        .map(|(element, kids)| {
+        .map(|(&element, kids)| {
             let (plain, slicings) = split_children(elements, kids, &mut matcher_count);
             Node {
-                element_id: element.id.clone().unwrap_or_else(|| "unknown".to_string()),
+                element_id: element.id().unwrap_or("unknown").to_string(),
                 field: field_name(path_of(element)),
                 segment: path_of(element)
                     .rsplit('.')
                     .next()
                     .unwrap_or("")
                     .to_string(),
-                min: element.min.as_ref().and_then(|min| min.value).unwrap_or(0),
+                min: element.min().unwrap_or(0),
                 max: max_cardinality(element),
-                types: element.type_.as_ref().map(|types| {
+                types: element.types().map(|types| {
                     types
                         .iter()
                         .map(|type_| TypeConstraint {
-                            code: type_.code.value.clone(),
+                            code: type_.code.map(str::to_string),
                             profiles: type_
-                                .profile
+                                .profiles
                                 .iter()
-                                .flatten()
-                                .filter_map(|canonical| canonical.value.as_deref())
                                 .map(|canonical| canonicals.slot(canonical))
                                 .collect(),
                         })
                         .collect()
                 }),
-                fixed: element.fixed.clone(),
-                pattern: element.pattern.clone(),
-                binding: element.binding.as_ref().map(|binding| Binding {
-                    required: binding.strength == BindingStrength::required(),
-                    value_set: binding
-                        .valueSet
-                        .as_ref()
-                        .and_then(|value_set| value_set.value.clone()),
+                fixed: element.fixed(),
+                pattern: element.pattern(),
+                binding: element.binding().map(|binding| Binding {
+                    required: *binding.strength == BindingStrength::required(),
+                    value_set: binding.value_set.map(str::to_string),
                 }),
                 children: plain,
                 slicings,
@@ -207,7 +201,7 @@ pub(crate) fn compile(sd: &StructureDefinition) -> Result<CompiledProfile, Compi
         .collect();
 
     Ok(CompiledProfile {
-        id: sd.id.clone().unwrap_or_else(|| "unknown".to_string()),
+        id: sd.id().unwrap_or("unknown").to_string(),
         nodes,
         canonicals: canonicals.0,
         matcher_count,
@@ -229,16 +223,16 @@ impl Canonicals {
     }
 }
 
-fn path_of(element: &ElementDefinition) -> &str {
-    element.path.value.as_deref().unwrap_or("")
+fn path_of(element: &dyn ElementDefinitionView) -> &str {
+    element.path().unwrap_or("")
 }
 
 /// The direct children of every element, in one pass: an element's parent is
 /// the nearest preceding element with a shorter path.
-fn child_lists(elements: &[ElementDefinition]) -> Vec<Vec<NodeId>> {
+fn child_lists(elements: &[&dyn ElementDefinitionView]) -> Vec<Vec<NodeId>> {
     let mut children = vec![Vec::new(); elements.len()];
     let mut open: Vec<(usize, NodeId)> = Vec::new();
-    for (index, element) in elements.iter().enumerate() {
+    for (index, &element) in elements.iter().enumerate() {
         let depth = path_of(element).matches('.').count();
         while open
             .last()
@@ -259,7 +253,7 @@ fn child_lists(elements: &[ElementDefinition]) -> Vec<Vec<NodeId>> {
 /// sibling with a `sliceName`. The element with the slicing is also a plain
 /// field, so its own constraints are checked against every value.
 fn split_children(
-    elements: &[ElementDefinition],
+    elements: &[&dyn ElementDefinitionView],
     kids: &[NodeId],
     matcher_count: &mut usize,
 ) -> (Vec<NodeId>, Vec<Slicing>) {
@@ -270,21 +264,20 @@ fn split_children(
         let child = kids[i];
         i += 1;
         plain.push(child);
-        let Some(slicing) = elements[child].slicing.as_ref() else {
+        let Some(slicing) = elements[child].slicing() else {
             continue;
         };
         let discriminators = slicing
-            .discriminator
-            .as_ref()
+            .discriminators
             .ok_or(SlicingError::NoDiscriminators)
             .and_then(|discriminators| {
                 discriminators
                     .iter()
-                    .map(|discriminator| compile_discriminator(&elements[child], discriminator))
+                    .map(|discriminator| compile_discriminator(elements[child], discriminator))
                     .collect::<Result<Vec<_>, _>>()
             });
         let mut slices = Vec::new();
-        while i < kids.len() && has_slice_name(&elements[kids[i]]) {
+        while i < kids.len() && elements[kids[i]].slice_name().is_some() {
             slices.push(Slice {
                 node: kids[i],
                 matchers: *matcher_count,
@@ -301,15 +294,8 @@ fn split_children(
     (plain, slicings)
 }
 
-fn has_slice_name(element: &ElementDefinition) -> bool {
-    element
-        .sliceName
-        .as_ref()
-        .is_some_and(|name| name.value.is_some())
-}
-
-fn max_cardinality(element: &ElementDefinition) -> MaxCardinality {
-    match element.max.as_ref().and_then(|max| max.value.as_deref()) {
+fn max_cardinality(element: &dyn ElementDefinitionView) -> MaxCardinality {
+    match element.max() {
         None => MaxCardinality::Missing,
         Some("*") => MaxCardinality::Unbounded,
         Some(max) => max.parse().map_or_else(
@@ -320,18 +306,14 @@ fn max_cardinality(element: &ElementDefinition) -> MaxCardinality {
 }
 
 fn compile_discriminator(
-    root: &ElementDefinition,
-    discriminator: &ElementDefinitionSlicingDiscriminator,
+    root: &dyn ElementDefinitionView,
+    discriminator: &DiscriminatorView<'_>,
 ) -> Result<Discriminator, SlicingError> {
-    let path = discriminator
-        .path
-        .value
-        .as_deref()
-        .ok_or(SlicingError::MissingPath)?;
+    let path = discriminator.path.ok_or(SlicingError::MissingPath)?;
     if path.contains("ofType(") || path.contains("resolve()") || path.contains("extension(") {
         return Err(SlicingError::UnsupportedPath(path.to_string()));
     }
-    let kind = &discriminator.type_;
+    let kind = discriminator.type_;
     let kind = if kind == &DiscriminatorType::value() || kind == &DiscriminatorType::pattern() {
         DiscriminatorKind::Value
     } else if kind == &DiscriminatorType::exists() {

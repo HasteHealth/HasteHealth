@@ -16,7 +16,9 @@ pub const REQUEST_ID_HEADER: HeaderName = HeaderName::from_static("x-request-id"
 /// Logs the error a response carries: at error level when the server failed
 /// (5xx), at warn for a feature it does not implement (501) and at debug
 /// when it rejected the request. The error's Debug output has the issues,
-/// origin, context trail, source chain and backtrace.
+/// origin, context trail, source chain and backtrace. Of the request it logs
+/// the method and the path: a query string holds what the caller searched
+/// for, or a code from an emailed link, and error events leave the server.
 pub async fn log_operationoutcome_errors(request: Request, next: Next) -> Response {
     // The request is consumed before we know whether it failed. These are
     // reference-count bumps, not copies. The original URI still has the
@@ -36,12 +38,13 @@ pub async fn log_operationoutcome_errors(request: Request, next: Next) -> Respon
             .and_then(|id| id.to_str().ok())
             .unwrap_or("");
         let status = response.status();
+        let path = uri.path();
         if status == StatusCode::NOT_IMPLEMENTED {
-            tracing::warn!(%method, %uri, request_id, origin = %error.origin(), ?error, "request unsupported");
+            tracing::warn!(%method, path, request_id, origin = %error.origin(), ?error, "request unsupported");
         } else if status.is_server_error() {
-            tracing::error!(%method, %uri, request_id, origin = %error.origin(), ?error, "request failed");
+            tracing::error!(%method, path, request_id, origin = %error.origin(), ?error, "request failed");
         } else {
-            tracing::debug!(%method, %uri, request_id, origin = %error.origin(), ?error, "request rejected");
+            tracing::debug!(%method, path, request_id, origin = %error.origin(), ?error, "request rejected");
         }
     }
 

@@ -13,10 +13,8 @@ use crate::{
     },
 };
 use haste_fhir_client::FHIRClient;
-use haste_fhir_model::r4::generated::{
-    resources::{OperationDefinitionParameter, Parameters, Resource, ResourceType},
-    terminology::IssueType,
-};
+use haste_fhir_model::{AnyResourceType, FHIRRelease, Resource, terminology::IssueType};
+use haste_fhir_model::{Parameters, views::OperationParameterView};
 use haste_fhir_operation_error::OperationOutcomeError;
 use serde_json::{Map, Value};
 use std::sync::Arc;
@@ -30,7 +28,7 @@ const TARGETING_ARGUMENTS: [&str; 2] = ["id", "resourceType"];
 /// belongs under `resource` instead of `value[x]`.
 fn value_key(fhir_type: &str) -> Option<String> {
     // Resources are carried in `resource`, not `value[x]`.
-    if fhir_type == "Resource" || ResourceType::try_from(fhir_type).is_ok() {
+    if fhir_type == "Resource" || AnyResourceType::parse_any_release(fhir_type).is_ok() {
         return None;
     }
 
@@ -73,18 +71,18 @@ fn parameter_entry(name: &str, fhir_type: Option<&str>, value: Value) -> Value {
 fn find_input_parameter<'a>(
     operation: &'a OperationTool,
     name: &str,
-) -> Option<&'a OperationDefinitionParameter> {
+) -> Option<&'a dyn OperationParameterView> {
     operation
         .definition
-        .parameter
-        .as_deref()
-        .unwrap_or_default()
-        .iter()
-        .find(|p| p.use_.as_str() == Some("in") && p.name.value.as_deref() == Some(name))
+        .parameters()
+        .into_iter()
+        .find(|p| p.use_().as_str() == Some("in") && p.name() == Some(name))
 }
 
-/// Convert MCP tool arguments into the FHIR `Parameters` resource to invoke with.
+/// Convert MCP tool arguments into the FHIR `Parameters` resource to invoke
+/// with, of `release`.
 pub fn arguments_to_parameters(
+    release: FHIRRelease,
     operation: &OperationTool,
     arguments: &Map<String, Value>,
 ) -> Result<Parameters, MCPError<Value>> {
@@ -96,9 +94,7 @@ pub fn arguments_to_parameters(
         }
 
         let declared = find_input_parameter(operation, name);
-        let fhir_type = declared
-            .and_then(|p| p.type_.as_ref())
-            .and_then(|t| t.as_str());
+        let fhir_type = declared.and_then(|p| p.type_());
 
         // A repeating parameter arrives as an array and becomes one entry per item.
         match value {
@@ -116,7 +112,7 @@ pub fn arguments_to_parameters(
         "parameter": entries,
     });
 
-    serde_json::from_value(parameters_json).map_err(|e| {
+    release.parse_value_as(parameters_json).map_err(|e| {
         OperationOutcomeError::error(
             IssueType::invalid(),
             format!("Failed to build Parameters for operation invocation: '{e}'"),
@@ -156,11 +152,11 @@ fn resolve_resource_type(
     operation: &OperationTool,
     arguments: &Map<String, Value>,
     request_id: &Option<RequestId>,
-) -> Result<ResourceType, MCPError<Value>> {
+) -> Result<AnyResourceType, MCPError<Value>> {
     let declared = operation.resource_types();
 
     if let Some(requested) = arguments.get("resourceType").and_then(Value::as_str) {
-        let parsed = ResourceType::try_from(requested).map_err(|_| MCPError {
+        let parsed = AnyResourceType::parse_any_release(requested).map_err(|_| MCPError {
             id: request_id.clone(),
             jsonrpc: "2.0".to_string(),
             error: MCPErrorDetail {
@@ -241,9 +237,9 @@ pub async fn invoke_operation<
         }
     };
 
-    let code = operation.definition.code.value.clone().unwrap_or_default();
+    let code = operation.definition.code().unwrap_or_default().to_string();
 
-    let parameters = arguments_to_parameters(operation, &arguments)?;
+    let parameters = arguments_to_parameters(ctx.fhir_version.release(), operation, &arguments)?;
 
     let Some(level) = resolve_level(operation, &arguments) else {
         return Err(OperationOutcomeError::error(

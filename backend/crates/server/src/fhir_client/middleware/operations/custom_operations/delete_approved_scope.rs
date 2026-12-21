@@ -1,8 +1,8 @@
 use crate::fhir_client::middleware::{Backend, operations::ServerOperationContext};
 use haste_fhir_client::request::InvocationRequest;
-use haste_fhir_generated_ops::generated::HasteHealthDeleteScope;
-use haste_fhir_model::r4::generated::{
-    resources::{OperationOutcome, OperationOutcomeIssue},
+use haste_fhir_generated_ops::shared::HasteHealthDeleteScope;
+use haste_fhir_model::{
+    shared::generated::resources::OperationOutcomeIssue,
     terminology::{IssueSeverity, IssueType},
     types::FHIRString,
 };
@@ -47,22 +47,19 @@ pub fn delete_approved_scope_op<B: Backend>() -> OperationExecutor<
                     .await?;
 
                     Ok(HasteHealthDeleteScope::Output {
-                        return_: OperationOutcome {
-                            issue: vec![OperationOutcomeIssue {
-                                severity: IssueSeverity::information(),
-                                code: IssueType::informational(),
-                                diagnostics: Some(Box::new(FHIRString {
-                                    value: Some(format!(
-                                        "Deleted approved scope for client '{}'",
-                                        client_id
-                                    )),
-                                    ..Default::default()
-                                })),
-
+                        return_: context.outcome(vec![OperationOutcomeIssue {
+                            severity: IssueSeverity::information(),
+                            code: IssueType::informational(),
+                            diagnostics: Some(Box::new(FHIRString {
+                                value: Some(format!(
+                                    "Deleted approved scope for client '{}'",
+                                    client_id
+                                )),
                                 ..Default::default()
-                            }],
+                            })),
+
                             ..Default::default()
-                        },
+                        }]),
                     })
                 })
             },

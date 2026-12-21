@@ -6,6 +6,9 @@ name: <Test> E2E
 #   test_e2e_base.yml              base, Postgres-only and R4 backport TestScripts
 #   test_e2e_access_control.yml    access control TestScripts
 #   test_e2e_core_testscripts.yml  CRUD + search coverage for every R4 resource type
+#   test_e2e_r5.yml                the same for every R5 resource type, on an R5 project
+#   test_e2e_cross_release.yml     an R4 and an R5 project refuse each other's resource types
+#                                  and elements
 #   test_e2e_us_core.yml           US Core 9.0.0 TestScripts: IG examples and versioned profile conformance
 #   test_e2e_us_core_7.yml         US Core 7.0.0 TestScripts, the version ONC (g)(10) certifies against
 #   test_e2e_hl7v2.yml             HL7v2 ingest over MLLP
@@ -52,6 +55,9 @@ jobs:
           workspaces: "./backend -> target"
           save-if: ${{ github.ref == 'refs/heads/main' }}
 
+      - name: Restore the V8 library the cache leaves out
+        run: bash .github/scripts/rusty_v8_cache.sh backend/target/debug
+
       - name: Build
         run: cargo build --locked --bin haste-health
         working-directory: ./backend
@@ -77,6 +83,14 @@ jobs:
   core-testscripts:
     needs: build
     uses: ./.github/workflows/test_e2e_core_testscripts.yml
+
+  r5:
+    needs: build
+    uses: ./.github/workflows/test_e2e_r5.yml
+
+  cross-release:
+    needs: build
+    uses: ./.github/workflows/test_e2e_cross_release.yml
 
   us-core:
     needs: build
@@ -107,13 +121,14 @@ jobs:
     uses: ./.github/workflows/test_e2e_carin_bb.yml
 
   # Deploys the website on every push to main, with the conformance pages'
-  # data refreshed from this run's TestReports: core, US Core 9.0.0 and 7.0.0,
-  # g10, access control, SQL on FHIR and CARIN Blue Button 2.2.0.
+  # data refreshed from this run's TestReports: R4 core, R5 core, US Core 9.0.0
+  # and 7.0.0, g10, access control, SQL on FHIR, CARIN Blue Button 2.2.0 and
+  # cross-release.
   # `continue-on-error` plus the file checks below mean a build/test failure
   # upstream (no artifacts to download) still deploys, with the previously
   # committed data for whichever suites have no reports.
   deploy-website:
-    needs: [core-testscripts, us-core, us-core-7, g10, access-control, sql-on-fhir, carin-bb]
+    needs: [core-testscripts, r5, cross-release, us-core, us-core-7, g10, access-control, sql-on-fhir, carin-bb]
     if: always() && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -128,17 +143,27 @@ jobs:
           pattern: "*testreports*"
           path: reports
 
+      # The core suite's page of each FHIR release. A release is refreshed
+      # when both of its backends' reports are here, and keeps its committed
+      # data otherwise.
       - name: Generate merged coverage data
         run: |
+          args=()
           postgres=reports/core-testreports-postgres/postgres.json
           elasticsearch=reports/core-testreports-elasticsearch/elasticsearch.json
           if [ -f "$postgres" ] && [ -f "$elasticsearch" ]; then
-            node frontend/packages/website/scripts/generate.mjs test-support \
-              --postgres "$postgres" \
-              --elasticsearch "$elasticsearch"
+            args+=(--postgres "$postgres" --elasticsearch "$elasticsearch")
           else
-            echo "TestReports unavailable this run; deploying with the previously committed coverage data."
+            echo "R4 core TestReports unavailable this run; deploying with the previously committed coverage data."
           fi
+          postgres=reports/r5-testreports-postgres/r5-postgres.json
+          elasticsearch=reports/r5-testreports-elasticsearch/r5-elasticsearch.json
+          if [ -f "$postgres" ] && [ -f "$elasticsearch" ]; then
+            args+=(--r5-postgres "$postgres" --r5-elasticsearch "$elasticsearch")
+          else
+            echo "R5 core TestReports unavailable this run; deploying with the previously committed coverage data."
+          fi
+          node frontend/packages/website/scripts/generate.mjs test-support "${args[@]}"
 
       # The other suites' pages, and the totals the homepage and the
       # conformance overview show. A suite with no reports this run keeps its
@@ -157,6 +182,8 @@ jobs:
           add sql-on-fhir-postgres reports/sql-on-fhir-testreports/sql-on-fhir-postgres.json
           add carin-bb-postgres reports/carin-bb-testreports-postgres/carin-bb-postgres.json
           add carin-bb-elasticsearch reports/carin-bb-testreports-elasticsearch/carin-bb-elasticsearch.json
+          add cross-release-postgres reports/cross-release-testreports-postgres
+          add cross-release-elasticsearch reports/cross-release-testreports-elasticsearch
           node frontend/packages/website/scripts/generate.mjs test-suites "${args[@]}"
 
       - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
@@ -166,8 +193,8 @@ jobs:
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version: 23
-          cache: pnpm
-          cache-dependency-path: frontend/pnpm-lock.yaml
+          # What is deployed is installed from the registry, not from a cache.
+          package-manager-cache: false
 
       - name: Install dependencies
         run: pnpm install
@@ -180,7 +207,10 @@ jobs:
       - name: Build & Deploy Worker
         uses: cloudflare/wrangler-action@953926a2e2182532811c01a25e53647d93bf07c0 # v4.1.3
         with:
-          wranglerVersion: "4.161.0"
+          # No wranglerVersion: the action then deploys with the wrangler that
+          # `pnpm install` put in the workspace (frontend/pnpm-lock.yaml). A
+          # version given here that differs from it makes the action install
+          # its own copy.
           workingDirectory: "frontend/packages/website"
           packageManager: pnpm
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}

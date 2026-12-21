@@ -15,19 +15,23 @@ import {
   Toaster,
 } from "@haste-health/components";
 import {
-  AuditEvent,
   OperationDefinition,
   ResourceType,
   id,
 } from "@haste-health/fhir-types/r4/types";
-import { R4 } from "@haste-health/fhir-types/versions";
-import { HasteHealthDeployOperation } from "@haste-health/generated-ops/lib/r4/ops";
 
 import ResourceEditorComponent, {
   AdditionalContent,
 } from "../../components/ResourceEditor";
 import { getClient } from "../../db/client";
 import { getErrorMessage } from "../../utilities";
+import {
+  ProjectResource,
+  getFHIRVersion,
+  operations,
+} from "../../db/fhirVersion";
+
+type AuditEvent = ProjectResource<"AuditEvent">;
 
 const extensions = [
   basicSetup,
@@ -69,6 +73,7 @@ const DeployModal = ({
   setOpen: React.Dispatch<React.SetStateAction<boolean>>;
 }) => {
   const client = useAtomValue(getClient);
+  const fhirVersion = useAtomValue(getFHIRVersion);
   const [environment, setEnvironment] = useState("[]");
   const [output, setOutput] = useState<unknown | undefined>(undefined);
 
@@ -133,9 +138,9 @@ const DeployModal = ({
                 throw new Error("Must have operation to trigger invocation");
               }
               const invocation = client.invoke_instance(
-                HasteHealthDeployOperation.Op,
+                operations(fhirVersion).HasteHealthDeployOperation.Op,
                 {},
-                R4,
+                fhirVersion,
                 "OperationDefinition",
                 operation.id as id,
                 {
@@ -188,17 +193,18 @@ function OperationCodeEditor({
   setValue: (value: string) => void;
 }) {
   const client = useAtomValue(getClient);
+  const fhirVersion = useAtomValue(getFHIRVersion);
 
   return (
     <div className="flex flex-1 flex-col overflow-hidden">
-      <div className="mb-2 rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-600">
+      <div className="mb-2 rounded-md border border-line bg-surface-muted px-3 py-2 text-sm text-ink-body">
         Edit the operation source code, then run it from the panel on the right:
         choose where it runs, fill in its input parameters and read its output.
       </div>
       {/* A fixed height, so the code scrolls inside its editor and the run
           panel keeps its size however long the code is. */}
       <div className="flex h-[calc(100vh-10rem)] min-h-[36rem] gap-3">
-        <div className="flex min-w-0 flex-1 overflow-hidden rounded-md border border-slate-200">
+        <div className="flex min-w-0 flex-1 overflow-hidden rounded-md border border-line">
           <CodeMirror
             extensions={extensions}
             value={value}
@@ -214,10 +220,10 @@ function OperationCodeEditor({
           />
         </div>
         {operation && (
-          <div className="flex w-[28rem] shrink-0 flex-col overflow-hidden rounded-md border border-slate-200">
+          <div className="flex w-[28rem] shrink-0 flex-col overflow-hidden rounded-md border border-line">
             <OperationInvocationPanel
               client={client}
-              fhirVersion={R4}
+              fhirVersion={fhirVersion}
               operationDefinition={operation}
               // The server runs the stored operation, so there is nothing
               // to run until it has been created.
@@ -235,13 +241,14 @@ function OperationCodeEditor({
 
 function OperationAuditEvents({ operationId }: { operationId: string }) {
   const client = useAtomValue(getClient);
+  const fhirVersion = useAtomValue(getFHIRVersion);
   const [loading, setLoading] = useState(true);
   const [auditEvents, setAuditEvents] = useState<AuditEvent[]>([]);
 
   useEffect(() => {
     setLoading(true);
     client
-      .search_type({}, R4, "AuditEvent", [
+      .search_type({}, fhirVersion, "AuditEvent", [
         { name: "entity", value: [operationId] },
       ])
       .then((response) => {
@@ -253,10 +260,11 @@ function OperationAuditEvents({ operationId }: { operationId: string }) {
 
   return (
     <div className="space-y-2">
-      <div className="rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-600">
+      <div className="rounded-md border border-line bg-surface-muted px-3 py-2 text-sm text-ink-body">
         Recent execution events for this operation.
       </div>
       <Table
+        fhirVersion={fhirVersion}
         isLoading={loading}
         data={auditEvents || []}
         columns={[

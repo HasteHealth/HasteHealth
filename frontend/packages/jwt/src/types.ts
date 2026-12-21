@@ -92,6 +92,11 @@ export interface AccessTokenPayload<role>
    * scope Required. OAuth 2.0 scopes. Space-separated string.
    */
   scope: string;
+  /**
+   * The release name (`r4`, `r5`) of the FHIR version of the project the token
+   * was issued for: what `Project.fhirVersion` holds.
+   */
+  [CUSTOM_CLAIMS.FHIR_VERSION]: string;
 }
 
 /**

@@ -10,6 +10,7 @@ use crate::{
         security_headers::security_headers,
     },
     openapi,
+    project_version::{project_fhir_version, refused_version},
     services::{ConfigError, ServerState, create_services, get_pool},
     static_assets::{create_static_server, root_asset_route},
 };
@@ -28,7 +29,7 @@ use haste_fhir_client::{
     FHIRClient,
     request::{FHIRCapabilitiesResponse, FHIRRequest, FHIRResponse},
 };
-use haste_fhir_model::r4::generated::terminology::IssueType;
+use haste_fhir_model::terminology::IssueType;
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_search::SearchEngine;
 use haste_fhir_terminology::FHIRTerminology;
@@ -93,21 +94,13 @@ fn request_fhir_version(
 ) -> Result<SupportedFHIRVersions, OperationOutcomeError> {
     let project_version = user.claims.fhir_version.clone();
 
-    if let Some(requested) = requested
-        && requested != project_version
-    {
-        return Err(OperationOutcomeError::error(
+    match refused_version(&path.project, &project_version, requested.as_ref()) {
+        Some(refusal) => Err(OperationOutcomeError::error(
             IssueType::not_supported(),
-            format!(
-                "Project '{}' is served as FHIR {}, not {}.",
-                path.project.as_ref(),
-                project_version,
-                requested
-            ),
-        ));
+            refusal,
+        )),
+        None => Ok(project_version),
     }
-
-    Ok(project_version)
 }
 
 /// Whether a search's `query` asks for `_pretty=true`. `_format` must name
@@ -190,8 +183,7 @@ async fn fhir_handler<
         HTTPBody::Bytes(body),
         query,
     );
-    let fhir_request =
-        http_request_to_fhir_request(SupportedFHIRVersions::R4, http_req, &ctx).await?;
+    let fhir_request = http_request_to_fhir_request(http_req, &ctx).await?;
 
     // Searches only: `_format` is also an operation parameter.
     let pretty = matches!(fhir_request, FHIRRequest::Search(_)) && pretty_requested(query)?;
@@ -206,17 +198,29 @@ async fn fhir_handler<
     }
 }
 
+/// The project's CapabilityStatement, in the project's FHIR version.
+/// `requested` is the version the URL names, which must be the project's.
 async fn public_metadata_handler<
     Repo: Repository + Send + Sync + 'static,
     Search: SearchEngine + Send + Sync + 'static,
     Terminology: FHIRTerminology + Send + Sync + 'static,
 >(
+    requested: Option<&'static SupportedFHIRVersions>,
     Path(path): Path<ProjectPath>,
     State(state): State<Arc<ServerState<Repo, Search, Terminology>>>,
 ) -> Result<Response, OperationOutcomeError> {
+    let fhir_version =
+        project_fhir_version(state.repo.as_ref(), &path.tenant, &path.project).await?;
+    if let Some(refusal) = refused_version(&path.project, &fhir_version, requested) {
+        return Err(OperationOutcomeError::error(
+            IssueType::not_supported(),
+            refusal,
+        ));
+    }
     let ctx = Arc::new(ServerCTX::system(
         path.tenant,
         path.project,
+        fhir_version,
         state.fhir_client.clone(),
         state.rate_limit.clone(),
     ));
@@ -227,6 +231,28 @@ async fn public_metadata_handler<
         .await
         .map(|capabilities| FHIRResponse::Capabilities(FHIRCapabilitiesResponse { capabilities }))
         .map(|fhir_response| fhir_response.into_response())
+}
+
+/// The OpenAPI document and type schemas of each version served, at
+/// `/openapi/{version}.json` and `/schemas/fhir/{version}/{resource_type}`.
+fn openapi_router<
+    Repo: Repository + Send + Sync + 'static,
+    Search: SearchEngine + Send + Sync + 'static,
+    Terminology: FHIRTerminology + Send + Sync + 'static,
+>(
+    config: &ServerConfig,
+) -> Router<Arc<ServerState<Repo, Search, Terminology>>> {
+    config.fhir.served().fold(Router::new(), |router, version| {
+        router
+            .route(
+                &format!("/openapi/{version}.json"),
+                get(move |state| openapi::openapi_document_handler(version, state)),
+            )
+            .route(
+                &format!("/schemas/fhir/{version}/{{resource_type}}"),
+                get(move |path, state| openapi::resource_schema_handler(version, path, state)),
+            )
+    })
 }
 
 pub async fn server(
@@ -287,13 +313,22 @@ pub async fn server(
     // require authentication.
     let mut smart_configuration_router = Router::new().route(
         "/fhir/.well-known/smart-configuration",
-        get(auth_n::oidc::routes::discovery::smart_configuration),
+        get(|tenant, project, state| {
+            auth_n::oidc::routes::discovery::smart_configuration(None, tenant, project, state)
+        }),
     );
 
-    for version in SupportedFHIRVersions::ALL {
+    for version in config.fhir.served() {
         smart_configuration_router = smart_configuration_router.route(
             &format!("/fhir/{version}/.well-known/smart-configuration"),
-            get(auth_n::oidc::routes::discovery::smart_configuration),
+            get(move |tenant, project, state| {
+                auth_n::oidc::routes::discovery::smart_configuration(
+                    Some(version),
+                    tenant,
+                    project,
+                    state,
+                )
+            }),
         );
     }
 
@@ -313,12 +348,15 @@ pub async fn server(
         );
 
     if config.security.publicize_fhir_metadata {
-        project_router = project_router.route("/fhir/metadata", get(public_metadata_handler));
+        project_router = project_router.route(
+            "/fhir/metadata",
+            get(|path, state| public_metadata_handler(None, path, state)),
+        );
 
-        for version in SupportedFHIRVersions::ALL {
+        for version in config.fhir.served() {
             project_router = project_router.route(
                 &format!("/fhir/{version}/metadata"),
-                get(public_metadata_handler),
+                get(move |path, state| public_metadata_handler(Some(version), path, state)),
             );
         }
     }
@@ -366,11 +404,7 @@ pub async fn server(
             "/auth",
             auth_n::global::routes::create_router(shared_state.clone()),
         )
-        .route("/openapi.json", get(openapi::openapi_document_handler))
-        .route(
-            "/schemas/fhir/{resource_type}",
-            get(openapi::resource_schema_handler),
-        )
+        .merge(openapi_router(&config))
         .nest("/w/{tenant}", tenant_router)
         .layer(
             ServiceBuilder::new()
@@ -478,6 +512,10 @@ mod tests {
         assert_eq!(
             split_fhir_version("/r4"),
             (Some(SupportedFHIRVersions::R4), "")
+        );
+        assert_eq!(
+            split_fhir_version("/r5/Patient"),
+            (Some(SupportedFHIRVersions::R5), "Patient")
         );
     }
 

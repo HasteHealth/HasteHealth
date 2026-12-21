@@ -36,8 +36,14 @@ impl<B: Backend> Middleware<B> for PatchAsUpdate {
                 other => return next.run(state, ctx, other).await,
             };
 
-            let patched =
-                apply_patch(state.repo.as_ref(), &ctx.tenant, &ctx.project, &patch).await?;
+            let patched = apply_patch(
+                state.repo.as_ref(),
+                &ctx.tenant,
+                &ctx.project,
+                &patch,
+                state.config.max_request_body_size,
+            )
+            .await?;
             let update = FHIRRequest::Update(UpdateRequest::Instance(FHIRUpdateInstanceRequest {
                 resource_type: patch.resource_type,
                 id: patch.id,

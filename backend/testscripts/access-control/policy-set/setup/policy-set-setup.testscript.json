@@ -1,0 +1,738 @@
+{
+    "id": "access-control-policy-set-setup",
+    "url": "https://haste.health/fhir/TestScript/access-control-policy-set-setup",
+    "name": "Access Control Policy Set Setup",
+    "title": "Policy set: data, policies and the client",
+    "status": "active",
+    "description": "Run as admin. Writes the data the tests read, three AccessPolicyV3 policies and one AccessPolicyV2 policy, their assignments to the client, and the client-credentials client (its secret is set in the sign-in phase).",
+    "resourceType": "TestScript",
+    "contained": [
+        {
+            "id": "ps-patient",
+            "resourceType": "Patient",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "policy-set"
+                    }
+                ]
+            },
+            "name": [
+                {
+                    "family": "Set",
+                    "given": [
+                        "Policy"
+                    ]
+                }
+            ]
+        },
+        {
+            "id": "ps-observation",
+            "resourceType": "Observation",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "policy-set"
+                    }
+                ]
+            },
+            "status": "final",
+            "code": {
+                "text": "Policy set"
+            }
+        },
+        {
+            "id": "ps-basic",
+            "resourceType": "Basic",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "policy-set"
+                    }
+                ]
+            },
+            "code": {
+                "text": "Policy set: reached by the broken rule"
+            }
+        },
+        {
+            "id": "ps-encounter",
+            "resourceType": "Encounter",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "policy-set"
+                    }
+                ]
+            },
+            "status": "finished",
+            "class": {
+                "system": "http://terminology.hl7.org/CodeSystem/v3-ActCode",
+                "code": "AMB"
+            }
+        },
+        {
+            "id": "ps-practitioner",
+            "resourceType": "Practitioner",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "policy-set"
+                    }
+                ]
+            },
+            "name": [
+                {
+                    "family": "Unreached"
+                }
+            ]
+        },
+        {
+            "id": "ps-permit",
+            "resourceType": "AccessPolicyV3",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "policy-set"
+                    }
+                ]
+            },
+            "name": "Policy set: permissive",
+            "description": "Permits every request on Patient, Observation and Basic.",
+            "combining": "deny-overrides",
+            "rule": [
+                {
+                    "name": "clinical-data",
+                    "kind": "decision",
+                    "type": "permit",
+                    "target": {
+                        "expression": "%request.resource_type in ('Patient' | 'Observation' | 'Basic')"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "ps-guardrail",
+            "resourceType": "AccessPolicyV3",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "policy-set"
+                    }
+                ]
+            },
+            "name": "Policy set: guardrail",
+            "description": "Denies writing an Observation, whatever another policy permits.",
+            "combining": "deny-overrides",
+            "rule": [
+                {
+                    "name": "no-observation-writes",
+                    "kind": "decision",
+                    "type": "deny",
+                    "target": {
+                        "expression": "%request.resource_type = 'Observation' and %request.type in ('create' | 'update' | 'patch' | 'delete')"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "ps-broken",
+            "resourceType": "AccessPolicyV3",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "policy-set"
+                    }
+                ]
+            },
+            "name": "Policy set: broken",
+            "description": "A rule that reaches every Basic request and cannot be evaluated on any: single() of two values is an error.",
+            "combining": "deny-overrides",
+            "rule": [
+                {
+                    "name": "broken-basic",
+                    "kind": "decision",
+                    "type": "permit",
+                    "target": {
+                        "expression": "%request.resource_type = 'Basic'"
+                    },
+                    "condition": {
+                        "expression": "(%request.type | %request.level).single() = 'read'"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "ps-v2-policy",
+            "resourceType": "AccessPolicyV2",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "policy-set"
+                    }
+                ]
+            },
+            "name": "Policy set: V2",
+            "description": "Permits reading an Encounter, which no V3 policy reaches, and writing an Observation, which the V3 guardrail denies.",
+            "engine": "rule-engine",
+            "rule": [
+                {
+                    "name": "Encounter read",
+                    "effect": "permit",
+                    "target": {
+                        "expression": {
+                            "language": "text/fhirpath",
+                            "expression": "%request.resource_type.exists($this = 'Encounter') and %request.type = 'read'"
+                        }
+                    },
+                    "condition": {
+                        "expression": {
+                            "language": "text/fhirpath",
+                            "expression": "true"
+                        }
+                    }
+                },
+                {
+                    "name": "Observation writes",
+                    "effect": "permit",
+                    "target": {
+                        "expression": {
+                            "language": "text/fhirpath",
+                            "expression": "%request.resource_type.exists($this = 'Observation') and %request.type in ('create' | 'update')"
+                        }
+                    },
+                    "condition": {
+                        "expression": {
+                            "language": "text/fhirpath",
+                            "expression": "true"
+                        }
+                    }
+                }
+            ]
+        },
+        {
+            "id": "ps-assignment-permit",
+            "resourceType": "AccessPolicyV3Assignment",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "policy-set"
+                    }
+                ]
+            },
+            "accessPolicy": {
+                "reference": "AccessPolicyV3/ps-permit"
+            },
+            "link": {
+                "reference": "ClientApplication/ps-agent"
+            }
+        },
+        {
+            "id": "ps-assignment-guardrail",
+            "resourceType": "AccessPolicyV3Assignment",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "policy-set"
+                    }
+                ]
+            },
+            "accessPolicy": {
+                "reference": "AccessPolicyV3/ps-guardrail"
+            },
+            "link": {
+                "reference": "ClientApplication/ps-agent"
+            }
+        },
+        {
+            "id": "ps-assignment-broken",
+            "resourceType": "AccessPolicyV3Assignment",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "policy-set"
+                    }
+                ]
+            },
+            "accessPolicy": {
+                "reference": "AccessPolicyV3/ps-broken"
+            },
+            "link": {
+                "reference": "ClientApplication/ps-agent"
+            }
+        },
+        {
+            "id": "ps-assignment-v2",
+            "resourceType": "AccessPolicyV2Assignment",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "policy-set"
+                    }
+                ]
+            },
+            "accessPolicy": {
+                "reference": "AccessPolicyV2/ps-v2-policy"
+            },
+            "link": {
+                "reference": "ClientApplication/ps-agent"
+            }
+        },
+        {
+            "id": "ps-agent",
+            "resourceType": "ClientApplication",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "policy-set"
+                    }
+                ]
+            },
+            "name": "Access control: policy set agent",
+            "grantType": [
+                "client_credentials"
+            ],
+            "responseTypes": "token",
+            "scope": "system/*.*"
+        }
+    ],
+    "fixture": [
+        {
+            "id": "fixture-ps-patient",
+            "resource": {
+                "reference": "#ps-patient"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-ps-observation",
+            "resource": {
+                "reference": "#ps-observation"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-ps-basic",
+            "resource": {
+                "reference": "#ps-basic"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-ps-encounter",
+            "resource": {
+                "reference": "#ps-encounter"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-ps-practitioner",
+            "resource": {
+                "reference": "#ps-practitioner"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-ps-permit",
+            "resource": {
+                "reference": "#ps-permit"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-ps-guardrail",
+            "resource": {
+                "reference": "#ps-guardrail"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-ps-broken",
+            "resource": {
+                "reference": "#ps-broken"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-ps-v2-policy",
+            "resource": {
+                "reference": "#ps-v2-policy"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-ps-assignment-permit",
+            "resource": {
+                "reference": "#ps-assignment-permit"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-ps-assignment-guardrail",
+            "resource": {
+                "reference": "#ps-assignment-guardrail"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-ps-assignment-broken",
+            "resource": {
+                "reference": "#ps-assignment-broken"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-ps-assignment-v2",
+            "resource": {
+                "reference": "#ps-assignment-v2"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-ps-agent",
+            "resource": {
+                "reference": "#ps-agent"
+            },
+            "autocreate": false,
+            "autodelete": false
+        }
+    ],
+    "test": [
+        {
+            "id": "01-data",
+            "name": "Patient, Observation, Basic, Encounter and Practitioner",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "update"
+                        },
+                        "resource": "Patient",
+                        "targetId": "fixture-ps-patient",
+                        "sourceId": "fixture-ps-patient",
+                        "encodeRequestUrl": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "Patient/ps-patient is written",
+                        "resource": "Patient",
+                        "warningOnly": false
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "update"
+                        },
+                        "resource": "Observation",
+                        "targetId": "fixture-ps-observation",
+                        "sourceId": "fixture-ps-observation",
+                        "encodeRequestUrl": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "Observation/ps-observation is written",
+                        "resource": "Observation",
+                        "warningOnly": false
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "update"
+                        },
+                        "resource": "Basic",
+                        "targetId": "fixture-ps-basic",
+                        "sourceId": "fixture-ps-basic",
+                        "encodeRequestUrl": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "Basic/ps-basic is written",
+                        "resource": "Basic",
+                        "warningOnly": false
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "update"
+                        },
+                        "resource": "Encounter",
+                        "targetId": "fixture-ps-encounter",
+                        "sourceId": "fixture-ps-encounter",
+                        "encodeRequestUrl": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "Encounter/ps-encounter is written",
+                        "resource": "Encounter",
+                        "warningOnly": false
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "update"
+                        },
+                        "resource": "Practitioner",
+                        "targetId": "fixture-ps-practitioner",
+                        "sourceId": "fixture-ps-practitioner",
+                        "encodeRequestUrl": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "Practitioner/ps-practitioner is written",
+                        "resource": "Practitioner",
+                        "warningOnly": false
+                    }
+                }
+            ]
+        },
+        {
+            "id": "02-login",
+            "name": "The policies, their assignments and the client",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "update"
+                        },
+                        "resource": "AccessPolicyV3",
+                        "targetId": "fixture-ps-permit",
+                        "sourceId": "fixture-ps-permit",
+                        "encodeRequestUrl": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "AccessPolicyV3/ps-permit is written",
+                        "resource": "AccessPolicyV3",
+                        "warningOnly": false
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "update"
+                        },
+                        "resource": "AccessPolicyV3",
+                        "targetId": "fixture-ps-guardrail",
+                        "sourceId": "fixture-ps-guardrail",
+                        "encodeRequestUrl": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "AccessPolicyV3/ps-guardrail is written",
+                        "resource": "AccessPolicyV3",
+                        "warningOnly": false
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "update"
+                        },
+                        "resource": "AccessPolicyV3",
+                        "targetId": "fixture-ps-broken",
+                        "sourceId": "fixture-ps-broken",
+                        "encodeRequestUrl": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "AccessPolicyV3/ps-broken is written",
+                        "resource": "AccessPolicyV3",
+                        "warningOnly": false
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "update"
+                        },
+                        "resource": "AccessPolicyV2",
+                        "targetId": "fixture-ps-v2-policy",
+                        "sourceId": "fixture-ps-v2-policy",
+                        "encodeRequestUrl": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "AccessPolicyV2/ps-v2-policy is written",
+                        "resource": "AccessPolicyV2",
+                        "warningOnly": false
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "update"
+                        },
+                        "resource": "AccessPolicyV3Assignment",
+                        "targetId": "fixture-ps-assignment-permit",
+                        "sourceId": "fixture-ps-assignment-permit",
+                        "encodeRequestUrl": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "AccessPolicyV3Assignment/ps-assignment-permit is written",
+                        "resource": "AccessPolicyV3Assignment",
+                        "warningOnly": false
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "update"
+                        },
+                        "resource": "AccessPolicyV3Assignment",
+                        "targetId": "fixture-ps-assignment-guardrail",
+                        "sourceId": "fixture-ps-assignment-guardrail",
+                        "encodeRequestUrl": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "AccessPolicyV3Assignment/ps-assignment-guardrail is written",
+                        "resource": "AccessPolicyV3Assignment",
+                        "warningOnly": false
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "update"
+                        },
+                        "resource": "AccessPolicyV3Assignment",
+                        "targetId": "fixture-ps-assignment-broken",
+                        "sourceId": "fixture-ps-assignment-broken",
+                        "encodeRequestUrl": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "AccessPolicyV3Assignment/ps-assignment-broken is written",
+                        "resource": "AccessPolicyV3Assignment",
+                        "warningOnly": false
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "update"
+                        },
+                        "resource": "AccessPolicyV2Assignment",
+                        "targetId": "fixture-ps-assignment-v2",
+                        "sourceId": "fixture-ps-assignment-v2",
+                        "encodeRequestUrl": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "AccessPolicyV2Assignment/ps-assignment-v2 is written",
+                        "resource": "AccessPolicyV2Assignment",
+                        "warningOnly": false
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "update"
+                        },
+                        "resource": "ClientApplication",
+                        "targetId": "fixture-ps-agent",
+                        "sourceId": "fixture-ps-agent",
+                        "encodeRequestUrl": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "ClientApplication/ps-agent is written",
+                        "resource": "ClientApplication",
+                        "warningOnly": false
+                    }
+                }
+            ]
+        },
+        {
+            "id": "03-indexed",
+            "name": "The assignments can be found the way token issuance finds them",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "search"
+                        },
+                        "resource": "AccessPolicyV3Assignment",
+                        "params": "link=ClientApplication/ps-agent",
+                        "encodeRequestUrl": false,
+                        "description": "Waits for indexing: token issuance finds access policies through search."
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "The three V3 assignments are found by their principal",
+                        "expression": "Bundle.entry.resource.where(id in ('ps-assignment-permit' | 'ps-assignment-guardrail' | 'ps-assignment-broken')).count() = 3",
+                        "value": "true",
+                        "warningOnly": false
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "search"
+                        },
+                        "resource": "AccessPolicyV2Assignment",
+                        "params": "link=ClientApplication/ps-agent",
+                        "encodeRequestUrl": false
+                    }
+                },
+                {
+                    "assert": {
+                        "description": "The V2 assignment is found by its principal",
+                        "expression": "Bundle.entry.resource.where(id = 'ps-assignment-v2').exists()",
+                        "value": "true",
+                        "warningOnly": false
+                    }
+                }
+            ]
+        }
+    ]
+}

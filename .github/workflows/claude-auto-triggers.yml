@@ -2,6 +2,9 @@ name: <Auto> Agent pickup
 on:
   issues:
     types: [labeled]
+# The job calls an outside API with its own secret and uses no GitHub token.
+permissions: {}
+
 jobs:
   fire:
     if: github.event.label.name == 'ready-for-agent'

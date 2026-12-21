@@ -15,12 +15,12 @@ export const FHIRIdentifierReadOnly = ({
       title={value?.system}
     >
       {value?.type?.text && (
-        <span className="rounded-sm bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-slate-500">
+        <span className="rounded-sm bg-surface-muted ring-1 ring-inset ring-line px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-ink-muted">
           {value.type.text}
         </span>
       )}
       {value?.value && (
-        <span className="font-mono text-slate-700">{value.value}</span>
+        <span className="font-mono text-ink-body">{value.value}</span>
       )}
     </span>
   );

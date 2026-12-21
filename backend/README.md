@@ -11,7 +11,7 @@ The pure parsing and range code carries `proptest` properties, in a
 `proptests` module of each crate that has them: `fhir-model` (dates and
 times), `fhir-search` (search values and ranges), `hl7v2`, `fhirpath`, `jwt`
 (scopes) and `pointer`. Generators for FHIR primitives live in
-`haste_fhir_model::r4::strategies`, behind the crate's `testing` feature.
+`haste_fhir_model::strategies`, behind the crate's `testing` feature.
 
 - Run one crate's properties: `cargo test -p haste-fhir-search proptests`.
 - A failing case is saved to the crate's `proptest-regressions/` directory

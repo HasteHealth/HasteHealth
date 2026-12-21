@@ -7,13 +7,13 @@ import {
   ResourceType,
   id,
 } from "@haste-health/fhir-types/r4/types";
-import { R4 } from "@haste-health/fhir-types/versions";
-import { HasteHealthIdpRegistrationInfo } from "@haste-health/generated-ops/lib/r4/ops";
+import type { HasteHealthIdpRegistrationInfo } from "@haste-health/generated-ops/r4";
 
 import ResourceEditorComponent, {
   AdditionalContent,
 } from "../../components/ResourceEditor";
 import { getClient } from "../../db/client";
+import { getFHIRVersion, operations } from "../../db/fhirVersion";
 
 interface IdentityProviderEditorProps extends AdditionalContent {
   resource: IdentityProvider | undefined;
@@ -22,6 +22,7 @@ interface IdentityProviderEditorProps extends AdditionalContent {
 
 function RegistrationInformation({ id }: Readonly<{ id: id }>) {
   const client = useAtomValue(getClient);
+  const fhirVersion = useAtomValue(getFHIRVersion);
   const [registrationInformation, setRegistrationInformation] = useState<
     HasteHealthIdpRegistrationInfo.Output | undefined
   >();
@@ -29,9 +30,9 @@ function RegistrationInformation({ id }: Readonly<{ id: id }>) {
   useEffect(() => {
     client
       .invoke_instance(
-        HasteHealthIdpRegistrationInfo.Op,
+        operations(fhirVersion).HasteHealthIdpRegistrationInfo.Op,
         {},
-        R4,
+        fhirVersion,
         "IdentityProvider",
         id,
         {},
@@ -43,13 +44,13 @@ function RegistrationInformation({ id }: Readonly<{ id: id }>) {
 
   return (
     <div className="space-y-4">
-      <section className="rounded-md border border-slate-200 bg-slate-50 p-3">
-        <h3 className="text-sm font-semibold text-slate-900">Documentation</h3>
-        <p className="mt-1 text-sm text-slate-600">
+      <section className="rounded-md border border-line bg-surface-muted p-3">
+        <h3 className="text-sm font-semibold text-ink">Documentation</h3>
+        <p className="mt-1 text-sm text-ink-body">
           For more information on how to register an external IDP read the
           following{" "}
           <a
-            className="cursor-pointer text-brand-600 hover:text-brand-700"
+            className="cursor-pointer text-brand-600 dark:text-brand-400 hover:text-brand-700 dark:hover:text-brand-300"
             href="https://haste.health/docs/category/identity-providers"
             rel="noreferrer"
             target="_blank"
@@ -60,11 +61,11 @@ function RegistrationInformation({ id }: Readonly<{ id: id }>) {
         </p>
       </section>
 
-      <section className="space-y-2 rounded-md border border-slate-200 bg-white p-3">
-        <h3 className="text-sm font-semibold text-slate-900">
+      <section className="space-y-2 rounded-md border border-line bg-surface p-3">
+        <h3 className="text-sm font-semibold text-ink">
           Registration Information
         </h3>
-        <p className="text-sm text-slate-500">
+        <p className="text-sm text-ink-muted">
           Registration information for registering an OIDC client with this
           identity provider.
         </p>

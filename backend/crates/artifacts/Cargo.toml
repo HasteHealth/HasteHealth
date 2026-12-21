@@ -18,3 +18,9 @@ rust-embed = { workspace = true, features = [
     "include-exclude",
 ] }
 serde_json = { workspace = true }
+
+[dev-dependencies]
+haste-fhir-client = { path = "../fhir-client", version = "0.*" }
+haste-fhir-operation-error = { path = "../fhir-operation-error", version = "0.*" }
+haste-fhir-profiling = { path = "../fhir-profiling", version = "0.*" }
+tokio = { workspace = true, features = ["rt", "macros"] }

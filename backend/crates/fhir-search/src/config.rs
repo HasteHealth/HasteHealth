@@ -6,9 +6,9 @@
 //! server at PostgreSQL left the worker indexing somewhere the server never
 //! read, with nothing to signal it.
 
-use std::sync::Arc;
+use std::{path::PathBuf, sync::Arc};
 
-use haste_fhir_model::r4::generated::terminology::IssueType;
+use haste_fhir_model::{AnyResourceType, terminology::IssueType};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhirpath::FPEngine;
 use haste_repository::pg::PGConnection;
@@ -16,7 +16,7 @@ use haste_repository::types::SearchIndexBackend;
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    IndexOutcome, IndexResource, SearchEngine, SearchOptions, SearchReturn,
+    AnyOf, IndexOutcome, IndexResource, SearchEngine, SearchOptions, SearchReturn,
     elastic_search::{
         ElasticSearchEngine, create_es_client,
         search_parameter_resolver::{ElasticIndexSearch, ElasticSearchParameterResolver},
@@ -41,6 +41,15 @@ pub struct ElasticsearchConfig {
     pub url: String,
     pub username: String,
     pub password: String,
+    /// A PEM file of CA certificates to trust, besides the system's, for the
+    /// certificate an `https` cluster presents: a self-managed cluster signed
+    /// by a private CA.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ca_certificate: Option<PathBuf>,
+    /// Leaves the cluster's certificate unchecked. For local development: the
+    /// credentials then go to whatever answers at `url`.
+    #[serde(default)]
+    pub insecure_skip_tls_verify: bool,
     /// Lets `migrate search` rebuild the index when a search parameter is
     /// removed, dropping its mapping and already-indexed data. Elasticsearch
     /// mappings are append-only, so dropping one needs a reindex. Off by
@@ -61,6 +70,8 @@ impl Default for ElasticsearchConfig {
             url: "http://localhost:9200".to_string(),
             username: "elastic".to_string(),
             password: "elastic".to_string(),
+            ca_certificate: None,
+            insecure_skip_tls_verify: false,
             prune_removed_search_parameters: false,
         }
     }
@@ -157,6 +168,26 @@ impl SearchEngine for SearchEngineBackend {
         }
     }
 
+    async fn check_filter(
+        &self,
+        fhir_version: &haste_repository::types::SupportedFHIRVersions,
+        tenant: &haste_jwt::TenantId,
+        project: &haste_jwt::ProjectId,
+        resource_type: &AnyResourceType,
+        filter: &AnyOf,
+    ) -> Result<(), OperationOutcomeError> {
+        match self {
+            SearchEngineBackend::Elasticsearch(e) => {
+                e.check_filter(fhir_version, tenant, project, resource_type, filter)
+                    .await
+            }
+            SearchEngineBackend::Postgres(e) => {
+                e.check_filter(fhir_version, tenant, project, resource_type, filter)
+                    .await
+            }
+        }
+    }
+
     async fn index(
         &self,
         fhir_version: haste_repository::types::SupportedFHIRVersions,
@@ -199,6 +230,8 @@ pub async fn create_search_engine(
                 &es_config.url,
                 es_config.username.clone(),
                 es_config.password.clone(),
+                es_config.ca_certificate.as_deref(),
+                es_config.insecure_skip_tls_verify,
             )?;
 
             let engine = ElasticSearchEngine::new(
