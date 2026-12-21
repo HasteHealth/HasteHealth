@@ -26,8 +26,8 @@ use crate::{
 };
 
 use clauses::{
-    ANCHOR_TABLE_ALIAS, ClauseTarget, RESOURCE_TABLE_ALIAS, RESOURCE_TABLE_COLUMN, SqlClause,
-    SqlParam, bind, rebase_placeholders, resolve_param_identity,
+    ANCHOR_TABLE_ALIAS, ClauseTarget, RESOURCE_TABLE_ALIAS, RESOURCE_TABLE_COLUMN,
+    SHARED_TABLE_ALIAS, SqlClause, SqlParam, bind, rebase_placeholders, resolve_param_identity,
 };
 
 mod chained;
@@ -334,7 +334,8 @@ async fn resource_clause<ParameterResolver: SearchParameterResolve>(
 }
 
 /// `_list=id[,id]`: rows named by an `entry.item` of one of the `List`s, as
-/// `EXISTS (SELECT 1 FROM anchor l WHERE l.id IN (...) AND <item is this row>)`.
+/// `EXISTS (SELECT 1 FROM anchor l JOIN items v ON ... WHERE l.id IN (...) AND
+/// <item is this row>)`.
 async fn list_clause<ParameterResolver: SearchParameterResolve>(
     scope: &SearchScope<'_, ParameterResolver>,
     param: &Parameter,
@@ -374,28 +375,44 @@ async fn list_clause<ParameterResolver: SearchParameterResolve>(
     };
     let target = clause_target(scope, &list_row, &item);
     let (type_column, id_column) = clauses::reference_exprs(&target)?;
-    let is_item = clauses::wrap_predicate(
-        &target,
-        false,
-        &format!(
-            "{id_column} = {ANCHOR_TABLE_ALIAS}.resource_id \
-             AND {type_column} = {ANCHOR_TABLE_ALIAS}.resource_type"
-        ),
-        clauses::target_params(&target),
+    let is_item = format!(
+        "{id_column} = {ANCHOR_TABLE_ALIAS}.resource_id \
+         AND {type_column} = {ANCHOR_TABLE_ALIAS}.resource_type"
     );
 
     let placeholders = (1..=ids.len())
         .map(|i| format!("${i}"))
         .collect::<Vec<_>>()
         .join(", ");
-    let is_item_sql = rebase_placeholders(&is_item.sql, is_item.params.len(), ids.len());
     let mut params = ids;
-    params.extend(is_item.params);
+    // The items are joined to their List. An `EXISTS` of their own would read
+    // two rows outside it, the List and the searched row, and would not be
+    // planned as a join: every List's items would be read to answer for one.
+    let (items_join, is_item_sql) = match &target {
+        ClauseTarget::Dynamic {
+            table,
+            param_identity,
+            correlate,
+        } => {
+            params.push(SqlParam::Int64(*param_identity));
+            (
+                format!(
+                    " JOIN {table} {SHARED_TABLE_ALIAS} \
+                     ON {SHARED_TABLE_ALIAS}.res_key = {correlate}.res_key"
+                ),
+                format!(
+                    "{SHARED_TABLE_ALIAS}.param_identity = ${bind} AND {is_item}",
+                    bind = params.len(),
+                ),
+            )
+        }
+        ClauseTarget::DirectColumn { .. } => (String::new(), format!("({is_item})")),
+    };
 
     let anchor_table = resource_table_name(scope.registry.release);
     Ok(SqlClause {
         sql: format!(
-            "EXISTS (SELECT 1 FROM {anchor_table} l \
+            "EXISTS (SELECT 1 FROM {anchor_table} l{items_join} \
              WHERE l.tenant = {ANCHOR_TABLE_ALIAS}.tenant \
              AND l.project = {ANCHOR_TABLE_ALIAS}.project \
              AND l.resource_type = 'List' AND l.resource_id IN ({placeholders}) \
@@ -1120,6 +1137,30 @@ mod tests {
         }
     }
 
+    /// The clause of the one parameter in `query`, in a search of
+    /// `resource_type`.
+    async fn clause(resource_type: AnyResourceType, query: &str) -> SqlClause {
+        let scope = scope(Some(&resource_type));
+        let parameters = ParsedParameters::try_from(query)
+            .ok()
+            .expect("a query parses");
+        let [ParsedParameter::Resource(parameter)] = &parameters.parameters()[..] else {
+            panic!("'{query}' is not one search parameter");
+        };
+
+        let clause = resource_clause(&scope, parameter)
+            .await
+            .ok()
+            .expect("the parameter is searchable");
+        assert_eq!(
+            highest_placeholder(&clause.sql),
+            clause.params.len(),
+            "{}",
+            clause.sql
+        );
+        clause
+    }
+
     fn sort(target: ClauseTarget, param_type: &str) -> SortEntry {
         SortEntry {
             name: param_type.to_string(),
@@ -1209,6 +1250,74 @@ mod tests {
                 query.filter_sql
             );
         }
+    }
+
+    /// A subquery is planned as a join only if it reads no row but the one
+    /// outside it, so a repeating reference's rows are in the `FROM` of the
+    /// link that follows it, not in an `EXISTS` of their own inside it.
+    #[tokio::test]
+    async fn a_chain_joins_a_repeating_reference_to_the_row_it_names() {
+        let first = clause(AnyResourceType::Observation, "performer:Practitioner._id=a").await;
+        assert_eq!(
+            first.sql,
+            "EXISTS (SELECT 1 FROM r4_param_reference_idx r0 \
+             JOIN r4_resource_idx c0 ON c0.resource_id = r0.target_id \
+             WHERE c0.tenant = sr.tenant AND c0.project = sr.project \
+             AND c0.resource_type = 'Practitioner' \
+             AND r0.res_key = sr.res_key AND r0.param_identity = $1 \
+             AND r0.target_resource_type = 'Practitioner' \
+             AND ((c0.\"resource_id\" = $2)))"
+        );
+
+        // A later link's reference is held by the row of the link before it.
+        let later = clause(
+            AnyResourceType::Observation,
+            "patient:Patient.general-practitioner:Practitioner._id=a",
+        )
+        .await;
+        assert!(
+            later.sql.contains(
+                "AND (EXISTS (SELECT 1 FROM r4_param_reference_idx r1 \
+                 JOIN r4_resource_idx c1 ON c1.resource_id = r1.target_id "
+            ),
+            "{}",
+            later.sql
+        );
+        assert!(
+            later.sql.contains(
+                "AND r1.res_key = c0.res_key AND r1.param_identity = $1 \
+                 AND r1.target_resource_type = 'Practitioner' AND ("
+            ),
+            "{}",
+            later.sql
+        );
+    }
+
+    #[tokio::test]
+    async fn a_chain_reads_a_reference_column_on_the_row_holding_it() {
+        let clause = clause(AnyResourceType::Observation, "subject:Patient._id=a").await;
+        assert_eq!(
+            clause.sql,
+            "EXISTS (SELECT 1 FROM r4_resource_idx c0 \
+             WHERE c0.tenant = sr.tenant AND c0.project = sr.project \
+             AND c0.resource_type = 'Patient' \
+             AND (rt.\"subject_id\" = c0.resource_id AND rt.\"subject_type\" = 'Patient') \
+             AND ((c0.\"resource_id\" = $1)))"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_list_is_joined_to_its_items() {
+        let clause = clause(AnyResourceType::Patient, "_list=a,b").await;
+        assert_eq!(
+            clause.sql,
+            "EXISTS (SELECT 1 FROM r4_resource_idx l \
+             JOIN r4_param_reference_idx v ON v.res_key = l.res_key \
+             WHERE l.tenant = sr.tenant AND l.project = sr.project \
+             AND l.resource_type = 'List' AND l.resource_id IN ($1, $2) \
+             AND v.param_identity = $3 AND v.target_id = sr.resource_id \
+             AND v.target_resource_type = sr.resource_type)"
+        );
     }
 
     #[test]
