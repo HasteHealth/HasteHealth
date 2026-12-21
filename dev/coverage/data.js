@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797877773660,
+  "lastUpdate": 1797878109617,
   "repoUrl": "https://github.com/HasteHealth/HasteHealth",
   "entries": {
     "Coverage": [
@@ -4890,6 +4890,36 @@ window.BENCHMARK_DATA = {
             "value": 55.4,
             "unit": "%",
             "extra": "46889 of 84591 lines"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "ralph@haste.health",
+            "name": "RP",
+            "username": "confused-moniker"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "adeefc8cb95c09e486267691af26507b518fa660",
+          "message": "Sonar analysis uses gh pull request instead of source artifacts (#1762)",
+          "timestamp": "2026-12-21T12:18:07-06:00",
+          "tree_id": "4edac81afe456868aaa02bd537901d58b388c025",
+          "url": "https://github.com/HasteHealth/HasteHealth/commit/adeefc8cb95c09e486267691af26507b518fa660"
+        },
+        "date": 1797878108605,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "Unit test line coverage",
+            "value": 55.4,
+            "unit": "%",
+            "extra": "46875 of 84591 lines"
           }
         ]
       }
