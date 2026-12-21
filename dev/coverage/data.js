@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797889236127,
+  "lastUpdate": 1797893837772,
   "repoUrl": "https://github.com/HasteHealth/HasteHealth",
   "entries": {
     "Coverage": [
@@ -5040,6 +5040,36 @@ window.BENCHMARK_DATA = {
             "value": 55.6,
             "unit": "%",
             "extra": "47306 of 85039 lines"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "ralph@haste.health",
+            "name": "RP",
+            "username": "confused-moniker"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "cbe006b054e87e31d2b630d34c4612c61b8a332d",
+          "message": "[Performance] fhir-search Postgres indexing: hash each parameter identity once per parameter set (#1770)",
+          "timestamp": "2026-12-21T16:35:23-06:00",
+          "tree_id": "3fbcf4c18210713aaad152c33fffd60702d063dd",
+          "url": "https://github.com/HasteHealth/HasteHealth/commit/cbe006b054e87e31d2b630d34c4612c61b8a332d"
+        },
+        "date": 1797893836229,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "Unit test line coverage",
+            "value": 55.6,
+            "unit": "%",
+            "extra": "47314 of 85125 lines"
           }
         ]
       }
