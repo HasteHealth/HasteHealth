@@ -5,7 +5,8 @@ use crate::{
 use haste_fhir_model::ResourceTypeError;
 use haste_fhir_operation_error::{OperationOutcomeError, derive::OperationOutcomeError};
 use haste_fhir_search::config::{SearchConfig, SearchEngineBackend};
-use haste_fhir_search::{IndexResource, SearchEngine};
+use haste_fhir_search::project_parameters::ParametersByProject;
+use haste_fhir_search::{IndexOutcome, IndexResource, SearchEngine};
 use haste_fhirpath::FHIRPathError;
 use haste_jwt::{ProjectId, TenantId, VersionId};
 use haste_repository::config::{RepoConfig, create_repo};
@@ -52,6 +53,70 @@ pub enum IndexingWorkerError {
         diagnostic = "Artifact error: Invalid resource type '{arg0}'"
     )]
     ResourceTypeError(#[from] ResourceTypeError),
+}
+
+/// What a process indexes with: the search engine, and each project's own
+/// `SearchParameter`s as it has read them from the repository.
+struct Indexer<Engine> {
+    engine: Arc<Engine>,
+    parameters: ParametersByProject,
+}
+
+impl<Engine: SearchEngine> Indexer<Engine> {
+    fn new(engine: Arc<Engine>) -> Self {
+        Indexer {
+            engine,
+            parameters: ParametersByProject::default(),
+        }
+    }
+
+    /// Indexes `rows` with the parameters of the project's release and the
+    /// project's own as of these rows. `rows` are every row of the project
+    /// above `indexed_to` up to their last, read from `repo` up to the
+    /// watermark `safe_sequence`.
+    async fn index<Repo: ResourceSequential + Sync>(
+        &self,
+        repo: &Repo,
+        project: &ProjectReturn,
+        indexed_to: i64,
+        safe_sequence: i64,
+        rows: Vec<ResourcePollingValue>,
+    ) -> Result<IndexOutcome, OperationOutcomeError> {
+        let resources: Vec<IndexResource> = rows
+            .into_iter()
+            .map(|r| IndexResource {
+                tenant: r.tenant,
+                id: r.id,
+                version_id: VersionId::new(r.version_id),
+                project: r.project,
+                fhir_method: r.fhir_method,
+                resource_type: r.resource_type,
+                resource: r.resource.0,
+                sequence: r.sequence,
+            })
+            .collect();
+        // Read on the caller's transaction: each project in flight holds one
+        // of the pool's connections, and there may be no second one to wait
+        // for.
+        let own_parameters = self
+            .parameters
+            .of_batch(
+                repo,
+                &project.tenant,
+                &project.project,
+                indexed_to,
+                safe_sequence,
+                &resources,
+            )
+            .await?;
+        self.engine
+            .index(
+                project.fhir_version.clone(),
+                resources,
+                own_parameters.as_deref(),
+            )
+            .await
+    }
 }
 
 struct ProjectReturn {
@@ -279,12 +344,13 @@ static TOTAL_INDEXED: std::sync::LazyLock<Mutex<usize>> =
 async fn index_project_next_sequence<
     Repo: ResourceSequential
         + IndexLockProvider<(TenantId, ProjectId), ProjectLockIndex>
-        + FailedIndexingProvider,
+        + FailedIndexingProvider
+        + Sync,
     Engine: SearchEngine,
 >(
     max_concurrent_limit: u64,
     backend: SearchIndexBackend,
-    search_client: Arc<Engine>,
+    indexer: &Indexer<Engine>,
     repo: &Repo,
     project: &ProjectReturn,
     safe_sequence: i64,
@@ -312,11 +378,12 @@ async fn index_project_next_sequence<
         project_locks[0].index_sequence_position
     );
 
+    let indexed_to = project_locks[0].index_sequence_position;
     let resources = repo
         .get_sequence(
             tenant_id,
             project_id,
-            project_locks[0].index_sequence_position.cast_unsigned(),
+            indexed_to.cast_unsigned(),
             safe_sequence,
             Some(max_concurrent_limit),
         )
@@ -328,23 +395,8 @@ async fn index_project_next_sequence<
 
     // Perform indexing if there are resources to index.
     if !resources.is_empty() {
-        let outcome = search_client
-            .index(
-                project.fhir_version.clone(),
-                resources
-                    .into_iter()
-                    .map(|r| IndexResource {
-                        tenant: r.tenant,
-                        id: r.id,
-                        version_id: VersionId::new(r.version_id),
-                        project: r.project,
-                        fhir_method: r.fhir_method,
-                        resource_type: r.resource_type,
-                        resource: r.resource.0,
-                        sequence: r.sequence,
-                    })
-                    .collect(),
-            )
+        let outcome = indexer
+            .index(repo, project, indexed_to, safe_sequence, resources)
             .await?;
         let resources_attempted_to_index_count = outcome.succeeded + outcome.failed.len();
 
@@ -401,12 +453,13 @@ async fn index_for_project<
     Repository: FHIRRepository
         + ResourceSequential
         + IndexLockProvider<(TenantId, ProjectId), ProjectLockIndex>
-        + FailedIndexingProvider,
+        + FailedIndexingProvider
+        + Sync,
 >(
     max_concurrent_limit: u64,
     backend: SearchIndexBackend,
     repo: Arc<Repository>,
-    search_client: Arc<Search>,
+    indexer: &Indexer<Search>,
     project: &ProjectReturn,
     safe_sequence: i64,
 ) -> Result<usize, IndexingWorkerError> {
@@ -417,7 +470,7 @@ async fn index_for_project<
     let res = index_project_next_sequence(
         max_concurrent_limit,
         backend,
-        search_client,
+        indexer,
         &tx,
         project,
         safe_sequence,
@@ -455,7 +508,7 @@ async fn index_for_project<
 /// page read is returned once the projects already started have finished.
 async fn index_all_projects(
     repo: &Arc<PGConnection>,
-    search_engine: &Arc<SearchEngineBackend>,
+    indexer: &Arc<Indexer<SearchEngineBackend>>,
     semaphore: &Arc<Semaphore>,
     max_concurrent_limit: u64,
     backend: SearchIndexBackend,
@@ -482,7 +535,7 @@ async fn index_all_projects(
             project,
             permit,
             repo.clone(),
-            search_engine.clone(),
+            indexer.clone(),
             max_concurrent_limit,
             backend,
             safe_sequence,
@@ -516,7 +569,7 @@ async fn index_one_project(
     project: ProjectReturn,
     _permit: OwnedSemaphorePermit,
     repo: Arc<PGConnection>,
-    search_engine: Arc<SearchEngineBackend>,
+    indexer: Arc<Indexer<SearchEngineBackend>>,
     max_concurrent_limit: u64,
     backend: SearchIndexBackend,
     safe_sequence: i64,
@@ -533,7 +586,7 @@ async fn index_one_project(
         max_concurrent_limit,
         backend,
         repo,
-        search_engine,
+        &indexer,
         &project,
         safe_sequence,
     ))
@@ -564,7 +617,7 @@ pub struct IndexingWorker {
     poll_interval: Duration,
     running: Arc<tokio::sync::Mutex<bool>>,
     repo: Arc<PGConnection>,
-    search_engine: Arc<SearchEngineBackend>,
+    indexer: Arc<Indexer<SearchEngineBackend>>,
 }
 
 #[derive(Clone, Deserialize, Serialize)]
@@ -651,7 +704,7 @@ impl IndexingWorker {
             ),
             running: Arc::new(tokio::sync::Mutex::new(true)),
             repo,
-            search_engine,
+            indexer: Arc::new(Indexer::new(search_engine)),
         })
     }
 }
@@ -665,8 +718,8 @@ impl Worker for IndexingWorker {
         let mut k = *TOTAL_INDEXED.lock().await;
 
         let repo = self.repo.clone();
-        let search_engine: Arc<SearchEngineBackend> = self.search_engine.clone();
-        let backend = search_engine.lock_kind();
+        let indexer = self.indexer.clone();
+        let backend = indexer.engine.lock_kind();
         let running = self.running.clone();
         let max_concurrent_limit = self.max_concurrent_limit.unwrap_or(1000);
         let poll_interval = self.poll_interval;
@@ -695,7 +748,7 @@ impl Worker for IndexingWorker {
                 // Every pass polls every project.
                 let pass = index_all_projects(
                     &repo,
-                    &search_engine,
+                    &indexer,
                     &project_semaphore,
                     max_concurrent_limit,
                     backend,
@@ -742,7 +795,269 @@ impl Worker for IndexingWorker {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use haste_fhir_client::{
+        request::{FHIRSearchTypeRequest, SearchRequest},
+        url::ParsedParameters,
+    };
+    use haste_fhir_model::AnyResourceType;
+    use haste_fhir_search::{
+        pg_search::{PgSearchEngine, search_parameter_resolver::PgIndexSearch},
+        project_parameters::ProjectParameterResolver,
+    };
+    use haste_fhirpath::FPEngine;
+    use haste_repository::types::FHIRMethod;
     use sqlx::PgPool;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    const TENANT: &str = "tenant";
+    const PROJECT: &str = "project";
+
+    /// A `SearchParameter` of the project's own: a Patient's nicknames.
+    const NICKNAME: &str = r#"{"resourceType":"SearchParameter","id":"nickname","url":"http://example.org/SearchParameter/nickname","name":"nickname","status":"active","description":"A nickname","code":"nickname","base":["Patient"],"type":"string","expression":"Patient.name.where(use = 'nickname').given"}"#;
+
+    /// A Patient with id `id` that a search for the nickname `Bo` finds.
+    fn nicknamed(id: &str) -> String {
+        format!(
+            r#"{{"resourceType":"Patient","id":"{id}","name":[{{"use":"nickname","given":["Bo"]}}]}}"#
+        )
+    }
+
+    /// A search engine as a process builds it for Postgres, with a copy of
+    /// its own of each project's parameters to search with.
+    fn engine(pool: &PgPool) -> Arc<SearchEngineBackend> {
+        Arc::new(SearchEngineBackend::Postgres(PgSearchEngine::new(
+            Arc::new(ProjectParameterResolver::new(
+                PgIndexSearch::new(pool.clone()),
+                Arc::new(PGConnection::pool(pool.clone())),
+            )),
+            Arc::new(FPEngine::new()),
+            pool.clone(),
+        )))
+    }
+
+    /// One process that indexes.
+    fn worker(pool: &PgPool) -> Indexer<SearchEngineBackend> {
+        Indexer::new(engine(pool))
+    }
+
+    /// One poll of the project by `worker`, of at most `rows` rows. Returns
+    /// how many it indexed.
+    async fn poll(
+        worker: &Indexer<SearchEngineBackend>,
+        repo: &Arc<PGConnection>,
+        rows: u64,
+    ) -> usize {
+        let project = ProjectReturn {
+            tenant: TenantId::new(TENANT.to_string()).unwrap(),
+            project: ProjectId::new(PROJECT.to_string()).unwrap(),
+            fhir_version: SupportedFHIRVersions::R4,
+        };
+        let safe_sequence = repo
+            .max_safe_sequence()
+            .await
+            .expect("the watermark is read");
+        index_for_project(
+            rows,
+            worker.engine.lock_kind(),
+            repo.clone(),
+            worker,
+            &project,
+            safe_sequence,
+        )
+        .await
+        .expect("the project is indexed")
+    }
+
+    /// The project, in a database that holds the repository's tables and the
+    /// PG search index's.
+    async fn project_with_a_search_index(pool: &PgPool) -> sqlx::Result<()> {
+        let mut search = sqlx::migrate!("../migrations/sql/search");
+        search.dangerous_set_table_name("_sqlx_search_migrations");
+        search.run(pool).await?;
+
+        sqlx::query("INSERT INTO tenants (id) VALUES ($1)")
+            .bind(TENANT)
+            .execute(pool)
+            .await?;
+        sqlx::query("INSERT INTO projects (tenant, id, fhir_version) VALUES ($1, $2, 'r4')")
+            .bind(TENANT)
+            .bind(PROJECT)
+            .execute(pool)
+            .await?;
+        Ok(())
+    }
+
+    /// Writes `resource` to the project as a version of its own.
+    async fn write(pool: &PgPool, method: FHIRMethod, resource: &str) -> sqlx::Result<()> {
+        static VERSIONS: AtomicUsize = AtomicUsize::new(0);
+        let version = format!("version-{}", VERSIONS.fetch_add(1, Ordering::Relaxed));
+
+        sqlx::query(
+            r"
+                INSERT INTO resources
+                    (tenant, project, author_id, author_type, fhir_version, resource, request_method, fhir_method)
+                VALUES (
+                    $1, $2, 'test', 'Membership', 'r4',
+                    $3::jsonb || jsonb_build_object('meta', jsonb_build_object('versionId', $4::text, 'lastUpdated', '2026-01-01T00:00:00Z')),
+                    'POST', $5
+                )
+            ",
+        )
+        .bind(TENANT)
+        .bind(PROJECT)
+        .bind(resource)
+        .bind(version)
+        .bind(method)
+        .execute(pool)
+        .await?;
+        Ok(())
+    }
+
+    /// How many Patients a server's search for the nickname `Bo` finds.
+    async fn found_by_nickname(pool: &PgPool) -> usize {
+        engine(pool)
+            .search(
+                &SupportedFHIRVersions::R4,
+                &TenantId::new(TENANT.to_string()).unwrap(),
+                &ProjectId::new(PROJECT.to_string()).unwrap(),
+                &SearchRequest::Type(FHIRSearchTypeRequest {
+                    resource_type: AnyResourceType::Patient,
+                    parameters: ParsedParameters::try_from("nickname=Bo&_count=100")
+                        .expect("parses"),
+                }),
+                None,
+            )
+            .await
+            .expect("the project has the parameter")
+            .entries
+            .len()
+    }
+
+    /// Three processes index one project. Each has indexed it before one of
+    /// them indexes a new `SearchParameter`; the other two then index 40
+    /// Patients it matches, taking turns. A search by it finds all 40: each
+    /// was indexed with the parameter, whichever process indexed it. With
+    /// each process indexing from a copy of the parameters it kept for
+    /// minutes, the two that had not indexed the parameter left it out.
+    #[sqlx::test(migrations = "../migrations/sql/repository")]
+    async fn three_workers_index_with_a_parameter_one_of_them_indexed(
+        pool: PgPool,
+    ) -> sqlx::Result<()> {
+        project_with_a_search_index(&pool).await?;
+        let repo = Arc::new(PGConnection::pool(pool.clone()));
+        let workers = [worker(&pool), worker(&pool), worker(&pool)];
+
+        for (n, worker) in workers.iter().enumerate() {
+            write(&pool, FHIRMethod::Create, &nicknamed(&format!("early-{n}"))).await?;
+            assert_eq!(poll(worker, &repo, 1000).await, 1);
+        }
+
+        write(&pool, FHIRMethod::Create, NICKNAME).await?;
+        assert_eq!(poll(&workers[0], &repo, 1000).await, 1);
+
+        for batch in 0..10 {
+            for n in 0..4 {
+                write(
+                    &pool,
+                    FHIRMethod::Create,
+                    &nicknamed(&format!("late-{batch}-{n}")),
+                )
+                .await?;
+            }
+            assert_eq!(poll(&workers[1 + batch % 2], &repo, 1000).await, 4);
+        }
+
+        // The three written before the parameter were indexed without it.
+        assert_eq!(found_by_nickname(&pool).await, 40);
+        Ok(())
+    }
+
+    /// A process new to a project indexes a batch that holds a new
+    /// `SearchParameter` with it: the Patients written after it, and the one
+    /// written before it in the same batch.
+    #[sqlx::test(migrations = "../migrations/sql/repository")]
+    async fn a_batch_is_indexed_with_the_parameter_it_holds(pool: PgPool) -> sqlx::Result<()> {
+        project_with_a_search_index(&pool).await?;
+        let repo = Arc::new(PGConnection::pool(pool.clone()));
+
+        write(&pool, FHIRMethod::Create, &nicknamed("before")).await?;
+        write(&pool, FHIRMethod::Create, NICKNAME).await?;
+        for n in 0..5 {
+            write(&pool, FHIRMethod::Create, &nicknamed(&format!("after-{n}"))).await?;
+        }
+        assert_eq!(poll(&worker(&pool), &repo, 1000).await, 7);
+
+        assert_eq!(found_by_nickname(&pool).await, 6);
+        Ok(())
+    }
+
+    /// A worker that indexes a project a few rows at a time takes a new
+    /// `SearchParameter` from the batch that holds it: the Patients of that
+    /// batch and of every later one are found by it, the ones it indexed
+    /// before are not.
+    #[sqlx::test(migrations = "../migrations/sql/repository")]
+    async fn a_worker_takes_a_parameter_from_the_batch_that_holds_it(
+        pool: PgPool,
+    ) -> sqlx::Result<()> {
+        project_with_a_search_index(&pool).await?;
+        let repo = Arc::new(PGConnection::pool(pool.clone()));
+        let worker = worker(&pool);
+
+        for n in 0..4 {
+            write(
+                &pool,
+                FHIRMethod::Create,
+                &nicknamed(&format!("before-{n}")),
+            )
+            .await?;
+        }
+        assert_eq!(poll(&worker, &repo, 3).await, 3);
+
+        write(&pool, FHIRMethod::Create, NICKNAME).await?;
+        for n in 0..5 {
+            write(&pool, FHIRMethod::Create, &nicknamed(&format!("after-{n}"))).await?;
+        }
+        // The fourth Patient, the parameter and one Patient after it.
+        assert_eq!(poll(&worker, &repo, 3).await, 3);
+        assert_eq!(poll(&worker, &repo, 3).await, 3);
+        assert_eq!(poll(&worker, &repo, 3).await, 1);
+        assert_eq!(poll(&worker, &repo, 3).await, 0);
+
+        // `before-3` shares a batch with the parameter.
+        assert_eq!(found_by_nickname(&pool).await, 6);
+        Ok(())
+    }
+
+    /// A parameter one process indexed the delete of is no longer indexed
+    /// with by another: a Patient written after the delete has no value for
+    /// it, so once the parameter is created again a search by it finds only
+    /// the Patients written since.
+    #[sqlx::test(migrations = "../migrations/sql/repository")]
+    async fn a_worker_stops_indexing_with_a_parameter_another_indexed_the_delete_of(
+        pool: PgPool,
+    ) -> sqlx::Result<()> {
+        project_with_a_search_index(&pool).await?;
+        let repo = Arc::new(PGConnection::pool(pool.clone()));
+        let workers = [worker(&pool), worker(&pool)];
+
+        write(&pool, FHIRMethod::Create, NICKNAME).await?;
+        write(&pool, FHIRMethod::Create, &nicknamed("with")).await?;
+        assert_eq!(poll(&workers[1], &repo, 1000).await, 2);
+        assert_eq!(found_by_nickname(&pool).await, 1);
+
+        write(&pool, FHIRMethod::Delete, NICKNAME).await?;
+        assert_eq!(poll(&workers[0], &repo, 1000).await, 1);
+        write(&pool, FHIRMethod::Create, &nicknamed("without")).await?;
+        assert_eq!(poll(&workers[1], &repo, 1000).await, 1);
+
+        write(&pool, FHIRMethod::Create, NICKNAME).await?;
+        assert_eq!(poll(&workers[0], &repo, 1000).await, 1);
+        write(&pool, FHIRMethod::Create, &nicknamed("again")).await?;
+        assert_eq!(poll(&workers[1], &repo, 1000).await, 1);
+
+        assert_eq!(found_by_nickname(&pool).await, 2);
+        Ok(())
+    }
 
     /// Walks `pages` to the end, as a pass does.
     async fn rest_of(pages: &mut ProjectPages, repo: &PGConnection) -> Vec<(String, String)> {

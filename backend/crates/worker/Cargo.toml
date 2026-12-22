@@ -31,3 +31,6 @@ sqlx = { workspace = true, features = [
 ] }
 tokio = { workspace = true, features = ["macros", "rt", "rt-multi-thread", "sync", "time"] }
 tracing = { workspace = true }
+
+[dev-dependencies]
+haste-fhir-client = { path = "../fhir-client", version = "0.*" }

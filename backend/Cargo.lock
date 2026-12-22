@@ -2985,6 +2985,7 @@ version = "0.134.2"
 dependencies = [
  "elasticsearch",
  "haste-artifacts",
+ "haste-fhir-client",
  "haste-fhir-model",
  "haste-fhir-operation-error",
  "haste-fhir-search",

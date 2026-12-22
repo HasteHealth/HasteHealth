@@ -36,4 +36,29 @@ pub trait ResourceSequential {
         safe_sequence: i64,
         count: Option<u64>,
     ) -> impl Future<Output = Result<Vec<ResourcePollingValue>, OperationOutcomeError>> + Send;
+
+    /// The project's resources of `resource_type` as they stood at
+    /// `sequence`: of each one, the latest version at or below it, unless
+    /// that version deleted it. In sequence order. `sequence` is at or below
+    /// a watermark, as [`get_sequence`](Self::get_sequence)'s upper bound is.
+    fn resources_of_type_as_of(
+        &self,
+        tenant_id: &TenantId,
+        project_id: &ProjectId,
+        resource_type: &AnyResourceType,
+        sequence: i64,
+    ) -> impl Future<Output = Result<Vec<ResourcePollingValue>, OperationOutcomeError>> + Send;
+
+    /// Every write to the project's resources of `resource_type` with
+    /// `after < sequence <= up_to`, deletes among them, in sequence order.
+    /// `up_to` is at or below a watermark, as
+    /// [`get_sequence`](Self::get_sequence)'s upper bound is.
+    fn writes_of_type(
+        &self,
+        tenant_id: &TenantId,
+        project_id: &ProjectId,
+        resource_type: &AnyResourceType,
+        after: i64,
+        up_to: i64,
+    ) -> impl Future<Output = Result<Vec<ResourcePollingValue>, OperationOutcomeError>> + Send;
 }

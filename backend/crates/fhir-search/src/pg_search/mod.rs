@@ -21,6 +21,7 @@ use crate::{
     indexing_conversion::{self, InsertableIndex},
     memory::system_parameters,
     pg_search::schema::{SchemaRegistry, generate_schemas},
+    project_parameters::{ProjectParameters, projects_with_parameter_writes},
 };
 
 mod indexing;
@@ -306,23 +307,24 @@ impl<SearchParameterResolver: SearchParameterResolve> SearchEngine
         &self,
         fhir_version: SupportedFHIRVersions,
         resources: Vec<IndexResource>,
+        own_parameters: Option<&ProjectParameters>,
     ) -> Result<IndexOutcome, OperationOutcomeError> {
-        let schema_registry = schema_registry(fhir_version.release());
-        // Each part commits before it returns, so it is searchable at once.
-        crate::project_parameters::index_search_parameters_first(
-            self.parameter_resolver.as_ref(),
+        let wrote_parameters = projects_with_parameter_writes(&resources);
+        // The batch commits before this returns, so it is searchable at once.
+        let outcome = indexing::index_resources(
+            &self.pool,
+            own_parameters,
+            schema_registry(fhir_version.release()),
+            self.fp_engine.clone(),
             resources,
-            |resources, _searchable| {
-                indexing::index_resources(
-                    &self.pool,
-                    &self.parameter_resolver,
-                    schema_registry,
-                    self.fp_engine.clone(),
-                    resources,
-                )
-            },
         )
-        .await
+        .await?;
+        for (tenant, project) in &wrote_parameters {
+            self.parameter_resolver
+                .invalidate_project(tenant, project)
+                .await;
+        }
+        Ok(outcome)
     }
 
     /// The engine changes nothing: the PG search schema is sqlx migrations,

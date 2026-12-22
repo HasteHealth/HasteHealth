@@ -27,11 +27,12 @@ use super::{
 };
 use crate::{
     IndexFailure, IndexOutcome, IndexResource, ParameterLevel, ResolvedParameter,
-    SearchParameterResolve, expression_branches,
+    expression_branches,
     indexing_conversion::{
         DateRange, DynamicParameterEntry, InsertableIndex, QuantityRange, ReferenceIndex,
         TokenIndex,
     },
+    project_parameters::{ProjectParameters, indexed_with},
 };
 
 /// Postgres's bind limit per statement. Only the `VALUES` inserts can reach
@@ -57,9 +58,9 @@ const SHARED_KEY_COLUMNS: [&str; 2] = ["res_key", "param_identity"];
 
 type PgQuery<'a> = sqlx::query::Query<'a, Postgres, sqlx::postgres::PgArguments>;
 
-pub async fn index_resources<Resolver: SearchParameterResolve + 'static>(
+pub async fn index_resources(
     pool: &Pool<Postgres>,
-    parameter_resolver: &Arc<Resolver>,
+    own_parameters: Option<&ProjectParameters>,
     schema_registry: &Arc<SchemaRegistry>,
     fp_engine: Arc<FPEngine>,
     resources: Vec<IndexResource>,
@@ -78,10 +79,8 @@ pub async fn index_resources<Resolver: SearchParameterResolve + 'static>(
     // indexed, and the earlier ones share its outcome.
     let (resources, superseded) = dedupe_keep_last(resources);
 
-    // Resolve once per (tenant, project, type): a cold cache hits the database.
     let release = schema_registry.release;
-    let parameter_sets =
-        resolve_parameter_sets(parameter_resolver.as_ref(), release, &resources).await?;
+    let parameter_sets = parameter_sets(release, own_parameters, &resources)?;
 
     let (converted, mut failed) = convert_batch(
         fp_engine,
@@ -212,11 +211,11 @@ struct ParameterSet {
     identity_by_url: HashMap<String, i64>,
 }
 
-/// Resolves each distinct group once. Deletes evaluate nothing and are
-/// skipped.
-async fn resolve_parameter_sets<Resolver: SearchParameterResolve>(
-    resolver: &Resolver,
+/// The parameters of each distinct group: the release's, and the project's
+/// `own`. Deletes evaluate nothing and are skipped.
+fn parameter_sets(
     release: FHIRRelease,
+    own: Option<&ProjectParameters>,
     resources: &[IndexResource],
 ) -> Result<HashMap<GroupKey, Arc<ParameterSet>>, OperationOutcomeError> {
     let mut sets = HashMap::new();
@@ -227,14 +226,7 @@ async fn resolve_parameter_sets<Resolver: SearchParameterResolve>(
             continue;
         }
 
-        let parameters = resolver
-            .by_resource_type(
-                release,
-                &resource.tenant,
-                &resource.project,
-                &resource.resource_type,
-            )
-            .await?;
+        let parameters = indexed_with(release, own, resource.resource_type);
         let set = parameter_set(release, resource, parameters)?;
         sets.insert(group, Arc::new(set));
     }
@@ -1489,13 +1481,7 @@ mod tests {
                 }
             })
             .collect();
-        let sets = resolve_parameter_sets(
-            &crate::memory::SystemParameters,
-            FHIRRelease::R4,
-            &resources,
-        )
-        .await
-        .unwrap();
+        let sets = parameter_sets(FHIRRelease::R4, None, &resources).unwrap();
         let (kept, superseded) = dedupe_keep_last(resources);
         let (converted, failed) =
             convert_batch(Arc::new(FPEngine::new()), registry, &sets, kept, superseded)
