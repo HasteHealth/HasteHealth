@@ -1185,8 +1185,21 @@ fn number_key(number: f64) -> Option<u64> {
 
 /// What an item equals others by, so that the items of a large collection are told apart
 /// without comparing every pair: two items are equal, as [`equality`] has it, exactly when
-/// they have a key in common. A time-valued Quantity has two, as it equals what has its
-/// unit and value and what converts to them (`7 days = 1 week`).
+/// they have a key in common.
+///
+/// An item has one key, except a Quantity with a unit of time, which has two: `=` compares
+/// it by one of two rules, and which one depends on the other item.
+///
+/// - Against another Quantity with a unit of time, both are converted (`7 days = 1 week`):
+///   they have their [`EqualityKey::Duration`] in common.
+/// - Against any other Quantity, the units as written and the values are compared: they
+///   have their [`EqualityKey::Quantity`] in common. The other can be written with the same
+///   unit and still not have a unit of time: an empty `code` hides `unit` from the reading
+///   of a unit of time ([`quantity_unit`]), and not from the unit as written
+///   ([`quantity_unit_text`]).
+///
+/// So it can equal two items that do not equal each other: `1 'd'` equals `24 'h'`, and a
+/// Quantity of 1 with the `unit` `d` and an empty `code`. One key could not say so.
 #[derive(PartialEq, Eq, Hash)]
 enum EqualityKey<'a> {
     Number(u64),
@@ -1195,13 +1208,15 @@ enum EqualityKey<'a> {
     Temporal(TemporalKey),
     /// A Quantity's unit as written, and its value.
     Quantity(Option<&'a str>, u64),
+    /// What a Quantity with a unit of time converts to.
     Duration(DurationKey),
     /// Anything else equals only itself.
     Item(usize, &'static str),
 }
 
 impl<'a> EqualityKey<'a> {
-    /// The keys of `value` for `=`, or for `~` ([`value_equivalent`]) when `equivalent`.
+    /// The keys of `value` for `=`, or for `~` ([`value_equivalent`]) when `equivalent`: its
+    /// key, and the [`EqualityKey::Duration`] of a Quantity with a unit of time.
     fn of(
         value: &'a dyn MetaValue,
         equivalent: bool,
@@ -1228,6 +1243,8 @@ impl<'a> EqualityKey<'a> {
                     && let Some(amount) = quantity.value.as_ref().and_then(|value| value.value)
                     && let Some(amount) = number_key(amount)
                 {
+                    // A key for each rule a Quantity is compared by. The second is `None`
+                    // unless its unit is one of time.
                     return Ok((
                         Self::Quantity(quantity_unit_text(quantity), amount),
                         duration_key(quantity, equivalent).map(Self::Duration),
@@ -1266,6 +1283,7 @@ impl<'a> EqualityKeys<'a> {
         Ok(match EqualityKey::of(value, false)? {
             (key, None) => self.0.insert(key),
             (key, Some(other)) => {
+                // Either key in common makes it equal to an item.
                 let new = !self.0.contains(&key) && !self.0.contains(&other);
                 if new {
                     self.0.extend([key, other]);
