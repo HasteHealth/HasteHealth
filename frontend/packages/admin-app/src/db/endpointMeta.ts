@@ -1,16 +1,15 @@
 import { atom } from "jotai";
 
-import { R4 } from "@haste-health/fhir-types/versions";
-import { TenantEndpointInformation } from "@haste-health/generated-ops/r4";
-
 import { getClient } from "./client";
+import { getFHIRVersion, operations } from "./fhirVersion";
 
 export const getEndpointMetadata = atom((get) => {
   const client = get(getClient);
+  const fhirVersion = get(getFHIRVersion);
   const endpointMetadata = client.invoke_system(
-    TenantEndpointInformation.Op,
+    operations(fhirVersion).TenantEndpointInformation.Op,
     {},
-    R4,
+    fhirVersion,
     {},
   );
   return endpointMetadata;

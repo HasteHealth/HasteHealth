@@ -13,7 +13,7 @@ use haste_fhir_client::FHIRClient;
 use haste_fhir_client::url::ParsedParameters;
 use haste_fhir_model::Bundle;
 use haste_fhir_model::Parameters;
-use haste_fhir_model::{AnyResourceType, FHIRRelease, Resource};
+use haste_fhir_model::{AnyResourceType, FHIRRelease, Json, Resource};
 use haste_fhir_operation_error::OperationOutcomeError;
 use json_patch::Patch;
 use std::alloc::Layout;
@@ -455,8 +455,10 @@ fn parse_resource(release: FHIRRelease, value: serde_json::Value) -> Result<Reso
         .map_err(|error| JsErrorBox::type_error(format!("Invalid resource: {error}")))
 }
 
-fn to_json<T: serde::Serialize>(value: &T) -> Result<serde_json::Value, JsErrorBox> {
-    serde_json::to_value(value).map_err(|_| JsErrorBox::type_error("Failed to serialize response"))
+fn to_json<T: Json>(value: &T) -> Result<serde_json::Value, JsErrorBox> {
+    value
+        .to_json_value()
+        .map_err(|_| JsErrorBox::type_error("Failed to serialize response"))
 }
 
 /// Logs the underlying `OperationOutcomeError` and surfaces its diagnostics

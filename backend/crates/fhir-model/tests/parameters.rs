@@ -71,7 +71,6 @@ fn parameters_are_read_only_as_a_release() {
     let json = serde_json::to_vec(&parameters()).unwrap();
 
     assert!(serde_json::from_slice::<Parameters>(&json).is_err());
-    assert!(FHIRRelease::R5.parse_as::<Parameters>(&json).is_err());
 
     // A value of R4's own type, on its own, is refused too.
     let dose =
@@ -97,9 +96,8 @@ fn parameters_convert_to_and_from_their_releases() {
     let parameters = Parameters::from(r4);
     assert_eq!(serde_json::to_value(&parameters).unwrap(), json);
 
-    // What an operation's generated input reads.
-    let copied = parameters.parameter_to_r4().unwrap();
-    assert_eq!(serde_json::to_value(&copied).unwrap(), json["parameter"]);
+    let as_r4 = r4::Parameters::of_any_release(parameters.clone()).unwrap();
+    assert_eq!(serde_json::to_value(&as_r4).unwrap(), json);
 
     let resource = FHIRRelease::R4.parameters(parameters.clone()).unwrap();
     assert!(matches!(

@@ -1,0 +1,248 @@
+{
+    "id": "cross-release-r4-substance",
+    "url": "https://haste.health/fhir/TestScript/cross-release-r4-substance",
+    "title": "R4 refuses R5's Substance elements",
+    "name": "R4 refuses R5's Substance elements",
+    "status": "active",
+    "description": "Every element only R5's Substance has is refused by a R4 project: each is added by a JSON Patch to a Substance the project accepted, and the patch is refused.",
+    "resourceType": "TestScript",
+    "contained": [
+        {
+            "code": {
+                "text": "example"
+            },
+            "id": "substance-accepted-1",
+            "resourceType": "Substance",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "cross-release-r4-substance-test"
+                    }
+                ]
+            }
+        },
+        {
+            "id": "patch-1",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2V4cGlyeSIsICJ2YWx1ZSI6ICIyMDIwLTAxLTAxVDAwOjAwOjAwWiJ9XQ=="
+        },
+        {
+            "id": "patch-2",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL3F1YW50aXR5IiwgInZhbHVlIjogeyJ2YWx1ZSI6IDF9fV0="
+        }
+    ],
+    "fixture": [
+        {
+            "id": "fixture-substance-accepted-1",
+            "resource": {
+                "reference": "#substance-accepted-1"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-1",
+            "resource": {
+                "reference": "#patch-1"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-2",
+            "resource": {
+                "reference": "#patch-2"
+            },
+            "autocreate": false,
+            "autodelete": false
+        }
+    ],
+    "test": [
+        {
+            "id": "01-create-substance",
+            "name": "An R4 Substance is accepted",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "create"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "create"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "Substance",
+                        "sourceId": "fixture-substance-accepted-1",
+                        "responseId": "substance-accepted-1-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "resource": "Substance",
+                        "direction": "response",
+                        "warningOnly": false,
+                        "label": "substance-accepted-1-created"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "02-refuse-1",
+            "name": "Substance.expiry (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "Substance",
+                        "targetId": "substance-accepted-1-response",
+                        "sourceId": "fixture-patch-1",
+                        "responseId": "patch-1-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "patch-1-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]expiry[^A-Za-z0-9].*')",
+                        "warningOnly": false,
+                        "label": "patch-1-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "03-refuse-2",
+            "name": "Substance.quantity (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "Substance",
+                        "targetId": "substance-accepted-1-response",
+                        "sourceId": "fixture-patch-2",
+                        "responseId": "patch-2-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "patch-2-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]quantity[^A-Za-z0-9].*')",
+                        "warningOnly": false,
+                        "label": "patch-2-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "04-unchanged-substance",
+            "name": "The Substance is as it was created",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "read"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "read"
+                                    }
+                                ]
+                            }
+                        ],
+                        "targetId": "substance-accepted-1-response",
+                        "responseId": "substance-accepted-1-response-read"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "Substance.meta.versionId",
+                        "warningOnly": false,
+                        "label": "substance-accepted-1-response-unchanged",
+                        "operator": "equals",
+                        "compareToSourceId": "substance-accepted-1-response",
+                        "compareToSourceExpression": "Substance.meta.versionId"
+                    }
+                }
+            ]
+        }
+    ],
+    "teardown": {
+        "action": [
+            {
+                "operation": {
+                    "type": {
+                        "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                        "code": "deleteCondMultiple"
+                    },
+                    "resource": "Substance",
+                    "params": "_tag=cross-release-r4-substance-test",
+                    "description": "Delete Substance resources created in test.",
+                    "encodeRequestUrl": false
+                }
+            }
+        ]
+    }
+}

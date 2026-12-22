@@ -1,0 +1,302 @@
+{
+  "id": "VirtualServiceDetail",
+  "resourceType": "StructureDefinition",
+  "name": "VirtualServiceDetail",
+  "abstract": false,
+  "url": "http://hl7.org/fhir/StructureDefinition/VirtualServiceDetail",
+  "version": "5.0.0",
+  "type": "VirtualServiceDetail",
+  "baseDefinition": "http://hl7.org/fhir/StructureDefinition/DataType",
+  "kind": "complex-type",
+  "derivation": "specialization",
+  "status": "draft",
+  "snapshot": {
+    "element": [
+      {
+        "id": "VirtualServiceDetail",
+        "extension": [
+          {
+            "url": "http://hl7.org/fhir/StructureDefinition/structuredefinition-standards-status",
+            "valueCode": "trial-use"
+          }
+        ],
+        "path": "VirtualServiceDetail",
+        "short": "Virtual Service Contact Details",
+        "definition": "Virtual Service Contact Details.",
+        "min": 0,
+        "max": "*",
+        "base": {
+          "path": "VirtualServiceDetail",
+          "min": 0,
+          "max": "*"
+        },
+        "constraint": [
+          {
+            "key": "ele-1",
+            "severity": "error",
+            "human": "All FHIR elements must have a @value or children",
+            "expression": "hasValue() or (children().count() > id.count())",
+            "source": "http://hl7.org/fhir/StructureDefinition/Element"
+          }
+        ],
+        "isModifier": false
+      },
+      {
+        "id": "VirtualServiceDetail.id",
+        "path": "VirtualServiceDetail.id",
+        "representation": [
+          "xmlAttr"
+        ],
+        "short": "Unique id for inter-element referencing",
+        "definition": "Unique id for the element within a resource (for internal references). This may be any string value that does not contain spaces.",
+        "min": 0,
+        "max": "1",
+        "base": {
+          "path": "Element.id",
+          "min": 0,
+          "max": "1"
+        },
+        "type": [
+          {
+            "extension": [
+              {
+                "url": "http://hl7.org/fhir/StructureDefinition/structuredefinition-fhir-type",
+                "valueUrl": "id"
+              }
+            ],
+            "code": "http://hl7.org/fhirpath/System.String"
+          }
+        ],
+        "condition": [
+          "ele-1"
+        ],
+        "isModifier": false,
+        "isSummary": false
+      },
+      {
+        "id": "VirtualServiceDetail.extension",
+        "path": "VirtualServiceDetail.extension",
+        "slicing": {
+          "discriminator": [
+            {
+              "type": "value",
+              "path": "url"
+            }
+          ],
+          "description": "Extensions are always sliced by (at least) url",
+          "rules": "open"
+        },
+        "short": "Additional content defined by implementations",
+        "definition": "May be used to represent additional information that is not part of the basic definition of the element. To make the use of extensions safe and managable, there is a strict set of governance applied to the definition and use of extensions. Though any implementer can define an extension, there is a set of requirements that SHALL be met as part of the definition of the extension.",
+        "comment": "There can be no stigma associated with the use of extensions by any application, project, or standard - regardless of the institution or jurisdiction that uses or defines the extensions.  The use of extensions is what allows the FHIR specification to retain a core level of simplicity for everyone.",
+        "alias": [
+          "extensions",
+          "user content"
+        ],
+        "min": 0,
+        "max": "*",
+        "base": {
+          "path": "Element.extension",
+          "min": 0,
+          "max": "*"
+        },
+        "type": [
+          {
+            "code": "Extension"
+          }
+        ],
+        "constraint": [
+          {
+            "key": "ele-1",
+            "severity": "error",
+            "human": "All FHIR elements must have a @value or children",
+            "expression": "hasValue() or (children().count() > id.count())",
+            "source": "http://hl7.org/fhir/StructureDefinition/Element"
+          },
+          {
+            "key": "ext-1",
+            "severity": "error",
+            "human": "Must have either extensions or value[x], not both",
+            "expression": "extension.exists() != value.exists()",
+            "source": "http://hl7.org/fhir/StructureDefinition/Extension"
+          }
+        ],
+        "isModifier": false,
+        "isSummary": false
+      },
+      {
+        "id": "VirtualServiceDetail.channelType",
+        "path": "VirtualServiceDetail.channelType",
+        "short": "Channel Type",
+        "definition": "The type of virtual service to connect to (i.e. Teams, Zoom, Specific VMR technology, `WhatsApp`).",
+        "comment": "As this type defines what the virtual service is, it then defines what address and additional information might be relevant.\n\nSome profiles could be used for specific types to define what the other values could/should be.",
+        "min": 0,
+        "max": "1",
+        "base": {
+          "path": "VirtualServiceDetail.channelType",
+          "min": 0,
+          "max": "1"
+        },
+        "type": [
+          {
+            "code": "Coding"
+          }
+        ],
+        "constraint": [
+          {
+            "key": "ele-1",
+            "severity": "error",
+            "human": "All FHIR elements must have a @value or children",
+            "expression": "hasValue() or (children().count() > id.count())",
+            "source": "http://hl7.org/fhir/StructureDefinition/Element"
+          }
+        ],
+        "isModifier": false,
+        "isSummary": true,
+        "binding": {
+          "extension": [
+            {
+              "url": "http://hl7.org/fhir/tools/StructureDefinition/binding-definition",
+              "valueString": "The purpose for which an extended contact detail should be used."
+            },
+            {
+              "url": "http://hl7.org/fhir/StructureDefinition/elementdefinition-bindingName",
+              "valueString": "VirtualServiceType"
+            }
+          ],
+          "strength": "example",
+          "description": "The purpose for which an extended contact detail should be used.",
+          "valueSet": "http://hl7.org/fhir/ValueSet/virtual-service-type"
+        }
+      },
+      {
+        "id": "VirtualServiceDetail.address[x]",
+        "path": "VirtualServiceDetail.address[x]",
+        "short": "Contact address/number",
+        "definition": "What address or number needs to be used for a user to connect to the virtual service to join. The channelType informs as to which datatype is appropriate to use (requires knowledge of the specific type).",
+        "min": 0,
+        "max": "1",
+        "base": {
+          "path": "VirtualServiceDetail.address[x]",
+          "min": 0,
+          "max": "1"
+        },
+        "type": [
+          {
+            "code": "url"
+          },
+          {
+            "code": "string"
+          },
+          {
+            "code": "ContactPoint"
+          },
+          {
+            "code": "ExtendedContactDetail"
+          }
+        ],
+        "constraint": [
+          {
+            "key": "ele-1",
+            "severity": "error",
+            "human": "All FHIR elements must have a @value or children",
+            "expression": "hasValue() or (children().count() > id.count())",
+            "source": "http://hl7.org/fhir/StructureDefinition/Element"
+          }
+        ],
+        "isModifier": false,
+        "isSummary": true
+      },
+      {
+        "id": "VirtualServiceDetail.additionalInfo",
+        "path": "VirtualServiceDetail.additionalInfo",
+        "short": "Address to see alternative connection details",
+        "definition": "Address to see alternative connection details.",
+        "comment": "This web address can be used to provide additional details on the call, such as alternative/regional call in numbers, or other associated services.",
+        "min": 0,
+        "max": "*",
+        "base": {
+          "path": "VirtualServiceDetail.additionalInfo",
+          "min": 0,
+          "max": "*"
+        },
+        "type": [
+          {
+            "code": "url"
+          }
+        ],
+        "constraint": [
+          {
+            "key": "ele-1",
+            "severity": "error",
+            "human": "All FHIR elements must have a @value or children",
+            "expression": "hasValue() or (children().count() > id.count())",
+            "source": "http://hl7.org/fhir/StructureDefinition/Element"
+          }
+        ],
+        "isModifier": false,
+        "isSummary": true
+      },
+      {
+        "id": "VirtualServiceDetail.maxParticipants",
+        "path": "VirtualServiceDetail.maxParticipants",
+        "short": "Maximum number of participants supported by the virtual service",
+        "definition": "Maximum number of participants supported by the virtual service.",
+        "comment": "Some services have only a limitted number of participants permitted to connect at a time, this is typically used in \"shared\" virtual services that you might find on location resources.\n\nTypically on-demand services might not have these restrictions.",
+        "min": 0,
+        "max": "1",
+        "base": {
+          "path": "VirtualServiceDetail.maxParticipants",
+          "min": 0,
+          "max": "1"
+        },
+        "type": [
+          {
+            "code": "positiveInt"
+          }
+        ],
+        "constraint": [
+          {
+            "key": "ele-1",
+            "severity": "error",
+            "human": "All FHIR elements must have a @value or children",
+            "expression": "hasValue() or (children().count() > id.count())",
+            "source": "http://hl7.org/fhir/StructureDefinition/Element"
+          }
+        ],
+        "isModifier": false,
+        "isSummary": true
+      },
+      {
+        "id": "VirtualServiceDetail.sessionKey",
+        "path": "VirtualServiceDetail.sessionKey",
+        "short": "Session Key required by the virtual service",
+        "definition": "Session Key required by the virtual service.",
+        "comment": "Some services require a session key to be able to access the service once connected.\n\nThis could be in cases where a shared number is used, and a session key is added to put into a private line, or to identify the participant in a call.",
+        "min": 0,
+        "max": "1",
+        "base": {
+          "path": "VirtualServiceDetail.sessionKey",
+          "min": 0,
+          "max": "1"
+        },
+        "type": [
+          {
+            "code": "string"
+          }
+        ],
+        "constraint": [
+          {
+            "key": "ele-1",
+            "severity": "error",
+            "human": "All FHIR elements must have a @value or children",
+            "expression": "hasValue() or (children().count() > id.count())",
+            "source": "http://hl7.org/fhir/StructureDefinition/Element"
+          }
+        ],
+        "isModifier": false,
+        "isSummary": true
+      }
+    ]
+  }
+}

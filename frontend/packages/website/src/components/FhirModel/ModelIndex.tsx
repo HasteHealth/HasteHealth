@@ -1,13 +1,10 @@
 import React, { useDeferredValue, useState } from "react";
 import Link from "@docusaurus/Link";
 
-import { BACKENDS, combine } from "../TestCoverage/data";
+import { BACKENDS, type Result, combine } from "../TestCoverage/data";
 import { StatusIcon } from "../TestCoverage";
-import index from "@site/src/fhir-model/index.json";
 import type { IndexEntry } from "./types";
 import styles from "./styles.module.css";
-
-const entries = index as IndexEntry[];
 
 type Group = { title: string; entries: IndexEntry[] };
 
@@ -67,21 +64,23 @@ function wrappable(name: string): React.ReactNode[] {
   return nodes;
 }
 
+const RESULT_TITLES: Record<Result, string> = {
+  pass: "Passes its conformance TestScript on PostgreSQL and Elasticsearch",
+  warn: "Some of its conformance checks are known to fail",
+  fail: "Fails its conformance TestScript",
+  "not-run": "Not tested",
+};
+
 function Card({ entry }: Readonly<{ entry: IndexEntry }>) {
   const overall = entry.overall;
+  const result = overall && combine(BACKENDS.map((b) => overall[b]));
   return (
     <Link to={entry.href} className={styles.card}>
       <span className={styles.cardTitle}>
         <span className={styles.cardName}>{wrappable(entry.name)}</span>
-        {overall && (
-          <span
-            className={styles.cardIcon}
-            title="Passes its conformance TestScript on PostgreSQL and Elasticsearch"
-          >
-            <StatusIcon
-              result={combine(BACKENDS.map((b) => overall[b]))}
-              className="h-3.5 w-3.5"
-            />
+        {result && (
+          <span className={styles.cardIcon} title={RESULT_TITLES[result]}>
+            <StatusIcon result={result} className="h-3.5 w-3.5" />
           </span>
         )}
       </span>
@@ -99,9 +98,11 @@ function matches(entry: IndexEntry, query: string): boolean {
   );
 }
 
+/** `entries` is a release's index (src/fhir-model/<release>/index.json). */
 export default function ModelIndex({
   kind,
-}: Readonly<{ kind: "resources" | "types" }>) {
+  entries,
+}: Readonly<{ kind: "resources" | "types"; entries: IndexEntry[] }>) {
   const [query, setQuery] = useState("");
   const deferred = useDeferredValue(query);
   const all = entries.filter(

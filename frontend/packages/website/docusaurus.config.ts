@@ -225,6 +225,10 @@ const config: Config = {
               label: "FHIR R4 reference",
               to: "/docs/reference/fhir/model/resources/",
             },
+            {
+              label: "FHIR R5 reference",
+              to: "/docs/reference/fhir/r5/model/resources/",
+            },
             { label: "REST API", to: "/docs/api/rest_api/fhir/intro" },
             { label: "SDKs", to: "/docs/category/sdks" },
             { label: "Blog", to: "/blog" },

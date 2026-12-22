@@ -3,6 +3,7 @@
 
 use super::*;
 use haste_fhir_model::r4::generated::resources as r4;
+use haste_fhir_model::r4::generated::resources::ViewDefinition;
 use serde_json::{Value, json};
 
 /// A Patient with two names, no contact and `identifiers` identifiers, valued `v0`, `v1`, ...
@@ -110,6 +111,7 @@ async fn run(
         variables: Arc::new(build_hashmap_fp_variables(view)),
         view_definition: view,
         where_clauses: Vec::new(),
+        release: FHIRRelease::R4,
         resource_type: view_resource_type(FHIRRelease::R4, view).unwrap(),
         limit,
         limits,
@@ -117,6 +119,7 @@ async fn run(
     };
 
     let mut rows = Vec::new();
+    let resources = resources.iter().map(|resource| resource as &dyn MetaValue);
     let result = add_rows(&run, resources, &mut rows).await.map(|_| {
         rows.iter()
             .map(|row| serde_json::to_string(row).unwrap())

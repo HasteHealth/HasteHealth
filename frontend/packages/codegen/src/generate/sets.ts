@@ -1,19 +1,16 @@
-import { FHIR_VERSION, Resource } from "@haste-health/fhir-types/versions";
+import { StructureDefinition } from "./typescript-types.js";
 
 function generateTypeSet(
   name: string,
-  sds: Readonly<Array<Resource<FHIR_VERSION, "StructureDefinition">>>
+  sds: ReadonlyArray<StructureDefinition>
 ) {
   return `export const ${name}: Set<string>  = new Set([${sds
     .map((sd) => `"${sd.id}"`)
     .join(",")}])\n`;
 }
 
-export function generateSets<Version extends FHIR_VERSION>(
-  version: Version,
-  structureDefinitions: Readonly<
-    Array<Resource<Version, "StructureDefinition">>
-  >
+export function generateSets(
+  structureDefinitions: ReadonlyArray<StructureDefinition>
 ): string {
   // Ignore templates for now during type generation.
   structureDefinitions = structureDefinitions

@@ -4,7 +4,6 @@ import { code } from "@haste-health/fhir-types/lib/generated/r4/types";
 import {
   AllResourceTypes,
   R4,
-  R4B,
   Resource,
 } from "@haste-health/fhir-types/versions";
 
@@ -42,7 +41,6 @@ export function validate(command: Command) {
             logger.warn(result);
             return;
           }
-          case R4B:
           default: {
             throw new Error("Unsupported FHIR Version");
           }

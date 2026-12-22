@@ -1,0 +1,316 @@
+{
+    "id": "cross-release-r4-endpoint",
+    "url": "https://haste.health/fhir/TestScript/cross-release-r4-endpoint",
+    "title": "R4 refuses R5's Endpoint elements",
+    "name": "R4 refuses R5's Endpoint elements",
+    "status": "active",
+    "description": "Every element only R5's Endpoint has is refused by a R4 project: each is added by a JSON Patch to a Endpoint the project accepted, and the patch is refused.",
+    "resourceType": "TestScript",
+    "contained": [
+        {
+            "status": "active",
+            "connectionType": {
+                "system": "http://example.org/codes",
+                "code": "example"
+            },
+            "payloadType": [
+                {
+                    "text": "example"
+                }
+            ],
+            "address": "http://example.org/fhir/example",
+            "id": "endpoint-accepted-1",
+            "resourceType": "Endpoint",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "cross-release-r4-endpoint-test"
+                    }
+                ]
+            }
+        },
+        {
+            "id": "patch-1",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2Rlc2NyaXB0aW9uIiwgInZhbHVlIjogImV4YW1wbGUifV0="
+        },
+        {
+            "id": "patch-2",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2Vudmlyb25tZW50VHlwZSIsICJ2YWx1ZSI6IFt7InRleHQiOiAiZXhhbXBsZSJ9XX1d"
+        },
+        {
+            "id": "patch-3",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL3BheWxvYWQiLCAidmFsdWUiOiBbeyJpZCI6ICJleGFtcGxlIn1dfV0="
+        }
+    ],
+    "fixture": [
+        {
+            "id": "fixture-endpoint-accepted-1",
+            "resource": {
+                "reference": "#endpoint-accepted-1"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-1",
+            "resource": {
+                "reference": "#patch-1"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-2",
+            "resource": {
+                "reference": "#patch-2"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-3",
+            "resource": {
+                "reference": "#patch-3"
+            },
+            "autocreate": false,
+            "autodelete": false
+        }
+    ],
+    "test": [
+        {
+            "id": "01-create-endpoint",
+            "name": "An R4 Endpoint is accepted",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "create"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "create"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "Endpoint",
+                        "sourceId": "fixture-endpoint-accepted-1",
+                        "responseId": "endpoint-accepted-1-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "resource": "Endpoint",
+                        "direction": "response",
+                        "warningOnly": false,
+                        "label": "endpoint-accepted-1-created"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "02-refuse-1",
+            "name": "Endpoint.description (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "Endpoint",
+                        "targetId": "endpoint-accepted-1-response",
+                        "sourceId": "fixture-patch-1",
+                        "responseId": "patch-1-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "patch-1-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]description[^A-Za-z0-9].*')",
+                        "warningOnly": false,
+                        "label": "patch-1-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "03-refuse-2",
+            "name": "Endpoint.environmentType (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "Endpoint",
+                        "targetId": "endpoint-accepted-1-response",
+                        "sourceId": "fixture-patch-2",
+                        "responseId": "patch-2-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "patch-2-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]environmentType[^A-Za-z0-9].*')",
+                        "warningOnly": false,
+                        "label": "patch-2-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "04-refuse-3",
+            "name": "Endpoint.payload (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "Endpoint",
+                        "targetId": "endpoint-accepted-1-response",
+                        "sourceId": "fixture-patch-3",
+                        "responseId": "patch-3-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "patch-3-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]payload[^A-Za-z0-9].*')",
+                        "warningOnly": false,
+                        "label": "patch-3-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "05-unchanged-endpoint",
+            "name": "The Endpoint is as it was created",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "read"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "read"
+                                    }
+                                ]
+                            }
+                        ],
+                        "targetId": "endpoint-accepted-1-response",
+                        "responseId": "endpoint-accepted-1-response-read"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "Endpoint.meta.versionId",
+                        "warningOnly": false,
+                        "label": "endpoint-accepted-1-response-unchanged",
+                        "operator": "equals",
+                        "compareToSourceId": "endpoint-accepted-1-response",
+                        "compareToSourceExpression": "Endpoint.meta.versionId"
+                    }
+                }
+            ]
+        }
+    ],
+    "teardown": {
+        "action": [
+            {
+                "operation": {
+                    "type": {
+                        "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                        "code": "deleteCondMultiple"
+                    },
+                    "resource": "Endpoint",
+                    "params": "_tag=cross-release-r4-endpoint-test",
+                    "description": "Delete Endpoint resources created in test.",
+                    "encodeRequestUrl": false
+                }
+            }
+        ]
+    }
+}

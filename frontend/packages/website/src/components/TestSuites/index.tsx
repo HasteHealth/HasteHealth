@@ -618,6 +618,8 @@ export function SuiteReportTable({ suite }: Readonly<{ suite: SuiteId }>) {
 
 const SUITE_BLURBS: Record<string, string> = {
   core: "Create, read, update, patch, delete and search for every FHIR R4 resource type, and the search features each parameter type supports.",
+  "core-r5":
+    "The same checks on a FHIR R5 project: create, read, update, patch, delete and search for every R5 resource type, and the search features each parameter type supports.",
   "us-core":
     "Every US Core 9.0.0 example resource written with its profile claimed, so the server validates it on the way in, and a conformance TestScript per profile.",
   "us-core-7":
@@ -629,6 +631,8 @@ const SUITE_BLURBS: Record<string, string> = {
     "The SQL on FHIR v2 shared test suite: ViewDefinitions run with $viewdefinition-run, checking the rows that come back and the views that must be refused.",
   "carin-bb":
     "Every CARIN Blue Button 2.2.0 example resource written with its profile claimed, and a conformance TestScript per claims data profile with the search parameters the guide adds.",
+  "cross-release":
+    "A project speaks one FHIR release: an R4 project refuses the resource types and elements only R5 has, and an R5 project those only R4 has.",
 };
 
 export function ConformanceOverview() {

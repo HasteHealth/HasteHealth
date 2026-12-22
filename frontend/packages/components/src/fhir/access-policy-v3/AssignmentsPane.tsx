@@ -13,7 +13,7 @@ import type {
   ResourceType,
   id,
 } from "@haste-health/fhir-types/r4/types";
-import { FHIR_VERSION, R4 } from "@haste-health/fhir-types/versions";
+import { FHIR_VERSION } from "@haste-health/fhir-types/versions";
 
 import { Button, Loading } from "../../base";
 import { FHIRReferenceEditable } from "../complex";
@@ -51,14 +51,14 @@ function messageOf(error: unknown): string {
 
 export function AssignmentsPane({
   client,
-  fhirVersion = R4,
+  fhirVersion,
   policyId,
   members,
   readOnly = false,
   onAssigned,
 }: Readonly<{
   client: HTTPClient | undefined;
-  fhirVersion?: FHIR_VERSION;
+  fhirVersion: FHIR_VERSION;
   /** Absent until the policy is saved: an assignment points at its id. */
   policyId: string | undefined;
   /** Members by reference, for naming the ones assigned. */

@@ -21,8 +21,8 @@ use haste_fhir_client::{
 use haste_fhir_model::{AnyResourceType, FHIRRelease, Resource, terminology::IssueType};
 use haste_fhir_model::{
     Bundle, BundleEntry, BundleEntryResponse,
-    r4::generated::types::{FHIRString, FHIRUri, Reference},
     terminology::BundleType,
+    types::{FHIRString, FHIRUri, Reference},
 };
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_search::{SearchEngine, SearchOptions};
@@ -36,7 +36,7 @@ use std::{collections::HashMap, ptr::NonNull, str::FromStr, sync::Arc};
 fn error_entry(release: FHIRRelease, error: &OperationOutcomeError) -> BundleEntry {
     BundleEntry {
         response: Some(BundleEntryResponse {
-            outcome: release.outcome(error.outcome().issue.clone()).map(Box::new),
+            outcome: Some(Box::new(release.outcome(error.outcome().issue.clone()))),
             ..Default::default()
         }),
         ..Default::default()
@@ -518,7 +518,8 @@ async fn conditional_reference_match<B: Backend>(
     references: Vec<ReferenceHandle>,
 ) -> Result<(Vec<ReferenceHandle>, String), OperationOutcomeError> {
     let search = conditional_reference_search(ctx.fhir_version.release(), &search_uri)?;
-    let filters = scope_check::search_filters(&ctx.user.claims, &search)?;
+    let filters =
+        scope_check::search_filters(ctx.fhir_version.release(), &ctx.user.claims, &search)?;
     let search = SearchRequest::Type(search);
     // Held to the member's policies as their own search is, rows included, so a
     // reference cannot resolve to a resource they could not find.
@@ -716,8 +717,9 @@ pub async fn process_transaction_bundle<Client: Backend>(
 mod tests {
     use super::*;
     use haste_fhir_model::r4::generated::resources as r4;
-    use haste_fhir_model::r4::generated::{
-        resources::{Patient, PatientContact},
+    use haste_fhir_model::{
+        r4::generated::resources::Patient,
+        shared::generated::resources::PatientContact,
         types::{Extension, ExtensionValueTypeChoice, FHIRString},
     };
 

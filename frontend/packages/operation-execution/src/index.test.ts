@@ -12,6 +12,7 @@ import {
   AllResourceTypes,
   FHIR_VERSION,
   R4,
+  R5,
   Resource,
   ResourceType,
 } from "@haste-health/fhir-types/lib/versions";
@@ -53,7 +54,7 @@ if (!valueSetExpandOp)
 
 test("parseParameters", () => {
   expect(
-    parseParameters(valueSetExpandOp, "in", {
+    parseParameters(R4, valueSetExpandOp, "in", {
       resourceType: "Parameters",
       parameter: [
         { name: "url", valueUri: "https://my-valueset.com" },
@@ -76,7 +77,7 @@ test("parseParameters", () => {
 
 test("No Extra Parameters Allowed", () => {
   expect(() => {
-    parseParameters(valueSetExpandOp, "in", {
+    parseParameters(R4, valueSetExpandOp, "in", {
       resourceType: "Parameters",
       parameter: [
         { name: "extra parameter", valueString: "test" },
@@ -164,7 +165,7 @@ const operationTest: OperationDefinition = {
 
 test("Test Operation 1", () => {
   expect(
-    parseParameters(operationTest, "in", {
+    parseParameters(R4, operationTest, "in", {
       resourceType: "Parameters",
       parameter: [
         { name: "test", valueString: "value1" },
@@ -201,7 +202,7 @@ test("Test Operation 1", () => {
 
 test("roundTrip", () => {
   const operation: IOperation<{ test: string }, { testOut: string }> =
-    new Operation<{ test: string }, { testOut: string }>(operationTest);
+    new Operation<{ test: string }, { testOut: string }>(R4, operationTest);
 
   const parameters: Parameters = {
     resourceType: "Parameters",
@@ -228,7 +229,7 @@ test("roundTrip", () => {
 
 test("execution", async () => {
   const operation: IOperation<{ test: string }, { testOut: string }> =
-    new Operation<{ test: string }, { testOut: string }>(operationTest);
+    new Operation<{ test: string }, { testOut: string }>(R4, operationTest);
 
   const ctx: OpCTX = {
     fhirVersion: R4,
@@ -296,7 +297,7 @@ test("paramValidation", async () => {
   > = new Operation<
     { test: string; [keyword: string]: unknown },
     { testOut: string }
-  >(operationTest);
+  >(R4, operationTest);
 
   const ctx: OpCTX = {
     fhirVersion: R4,
@@ -476,7 +477,7 @@ test("Test mapToParameters", () => {
       },
     ],
   } as OperationDefinition;
-  expect(toParametersResource(op, "in", { payload: "test" })).toEqual({
+  expect(toParametersResource(R4, op, "in", { payload: "test" })).toEqual({
     resourceType: "Parameters",
     parameter: [
       {
@@ -522,7 +523,7 @@ test("Test invalid resource validation", async () => {
   > = new Operation<
     { payload: Resource<R4, AllResourceTypes>[] },
     { test: string }
-  >(op);
+  >(R4, op);
 
   const ctx: OpCTX = {
     fhirVersion: R4,
@@ -565,4 +566,37 @@ test("Test invalid resource validation", async () => {
       )
     )
   );
+});
+
+test("a parameter holds a resource when its type is one in the operation's version", () => {
+  const definition = {
+    resourceType: "OperationDefinition",
+    code: "actor",
+    parameter: [
+      { name: "actor", use: "in", min: 1, max: "1", type: "ActorDefinition" },
+    ],
+  } as Resource<FHIR_VERSION, "OperationDefinition">;
+  const actor = { resourceType: "ActorDefinition", status: "draft" };
+
+  const r5 = new Operation<{ actor: unknown }, unknown>(R5, definition);
+  expect(r5.parseToParameters("in", { actor })).toEqual({
+    resourceType: "Parameters",
+    parameter: [{ name: "actor", resource: actor }],
+  });
+  expect(
+    r5.parseToObject("in", {
+      resourceType: "Parameters",
+      parameter: [{ name: "actor", resource: actor }],
+    })
+  ).toEqual({ actor });
+  // The resource alone is the input when one parameter takes it.
+  expect(r5.parseToObject("in", actor)).toEqual({ actor });
+
+  // R4 has no ActorDefinition: there the type is not a resource.
+  const r4 = new Operation<{ actor: unknown }, unknown>(R4, definition);
+  expect(r4.parseToParameters("in", { actor })).toEqual({
+    resourceType: "Parameters",
+    parameter: [{ name: "actor", valueActorDefinition: actor }],
+  });
+  expect(() => r4.parseToObject("in", actor)).toThrow();
 });

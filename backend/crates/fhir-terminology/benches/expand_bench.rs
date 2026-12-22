@@ -3,15 +3,14 @@ use haste_fhir_client::canonical_resolver::CanonicalResolver;
 use haste_fhir_model::r4::generated::resources as r4;
 use haste_fhir_model::{AnyResourceType, Resource};
 use haste_fhir_model::{
-    r4::generated::{
-        resources::{
-            CodeSystem, CodeSystemConcept, CodeSystemConceptProperty,
-            CodeSystemConceptPropertyValueTypeChoice, ValueSet, ValueSetCompose,
-            ValueSetComposeInclude,
-        },
-        types::{FHIRCode, FHIRString, FHIRUri},
+    r4::generated::resources::{
+        CodeSystem, CodeSystemConcept, ValueSet, ValueSetCompose, ValueSetComposeInclude,
+    },
+    shared::generated::resources::{
+        CodeSystemConceptProperty, CodeSystemConceptPropertyValueTypeChoice,
     },
     terminology::CodesystemContentMode,
+    types::{FHIRCode, FHIRString, FHIRUri},
 };
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_terminology::{FHIRTerminology, ValueSetSource, client::FHIRCanonicalTerminology};

@@ -1,17 +1,23 @@
 #!/usr/bin/env node
 // Regenerates everything on the site that is derived from somewhere else.
 //
-//   test-support  backend/testscripts/core/base + backend/testreports
-//                   -> static/test-reports/support.json
-//   test-suites   backend/testscripts/{us-core,g10,access-control,sql-on-fhir,carin-bb} + their TestReports
+// The site documents every FHIR release in scripts/generate/lib.mjs (R4, R5),
+// and the steps below write each one's files.
+//
+//   test-support  backend/testscripts/core/{base,r5} + backend/testreports
+//                   -> static/test-reports/support.json (R4), support-r5.json
+//   test-suites   backend/testscripts/{us-core,g10,access-control,sql-on-fhir,carin-bb,cross-release}
+//                 + their TestReports
 //                   -> static/test-reports/suites/<suite>.json, static/test-reports/suites.json
-//   server        the local Haste Health server (HASTE_HEALTH_* in .env)
-//                   -> static/fhir/R4/metadata.json
-//                      static/fhir/R4/OperationDefinition/<id>.json
+//   server        the local Haste Health server (HASTE_HEALTH_* in .env): a
+//                 project of each release
+//                   -> static/fhir/<R4|R5>/metadata.json
+//                      static/fhir/<R4|R5>/OperationDefinition/<id>.json
 //                      static/mcp/tools.json
 //   fhir          artifacts/ + the two above
-//                   -> docs/reference/fhir/** pages, src/fhir-model/*.json,
-//                      static/fhir/R4/<Type>.json
+//                   -> docs/reference/fhir/<r4|r5>/** pages,
+//                      src/fhir-model/<r4|r5>/*.json,
+//                      static/fhir/<R4|R5>/<Type>.json
 //   social-card   support.json -> static/img/social-card.{svg,png}
 //   pricing       the backend's subscription tiers (cargo) -> static/pricing/tiers.json
 //
@@ -23,6 +29,7 @@
 //   pnpm generate --check           fail when a committed output is stale; only
 //                                   the steps that can tell (social-card, pricing)
 //   pnpm generate test-support --postgres <bundle> --elasticsearch <bundle>
+//                              --r5-postgres <bundle> --r5-elasticsearch <bundle>
 //   pnpm generate test-suites --g10-postgres <dir> ...
 //                                   step options, documented in the step's module
 

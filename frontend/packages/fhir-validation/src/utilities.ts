@@ -1,9 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { Loc, ascend } from "@haste-health/fhir-pointer";
-import { resourceTypes } from "@haste-health/fhir-types/r4/sets";
 import {
-  ElementDefinition,
-  StructureDefinition,
   uri,
 } from "@haste-health/fhir-types/r4/types";
 import { FHIR_VERSION, Resource } from "@haste-health/fhir-types/versions";
@@ -11,7 +8,7 @@ import { resolveTypeToCanonical } from "@haste-health/meta-value";
 import { isObject, isPrimitiveType } from "@haste-health/meta-value/utilities";
 import { OperationError, outcomeFatal } from "@haste-health/operation-outcomes";
 
-import { ElementLoc, ValidationCTX } from "./types.js";
+import { ElementDefinition, ElementLoc, StructureDefinition, ValidationCTX } from "./types.js";
 
 function capitalize(str: string) {
   return str.charAt(0).toUpperCase() + str.slice(1);
@@ -33,10 +30,6 @@ export function notNullable<T, Z extends T | undefined>(
  */
 export function isTypeChoice(element: ElementDefinition) {
   return element.id?.endsWith("[x]");
-}
-
-export function isResourceType(type: string) {
-  return resourceTypes.has(type);
 }
 
 export function fieldName(elementDefinition: ElementDefinition, type?: string) {

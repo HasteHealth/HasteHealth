@@ -16,16 +16,16 @@ use crate::{
     route_path::api_fhir_root_url,
 };
 use haste_fhir_client::request::InvocationRequest;
-use haste_fhir_generated_ops::generated::HasteHealthSmartLaunch;
-use haste_fhir_model::r4::generated::resources as r4;
-use haste_fhir_model::r4::generated::{
-    resources::Encounter,
+use haste_fhir_generated_ops::shared::HasteHealthSmartLaunch;
+use haste_fhir_model::{AnyResourceType, Resource, terminology::IssueType};
+use haste_fhir_model::{
+    shared::generated::resources::ClientApplication,
     types::{FHIRString, FHIRUri, Reference},
 };
-use haste_fhir_model::{AnyResourceType, Resource, terminology::IssueType};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_ops::OperationExecutor;
 use haste_jwt::{AuthorId, AuthorKind, ProjectId, ResourceId, TenantId};
+use haste_reflect::MetaValue;
 use haste_repository::fhir::FHIRRepository;
 use haste_repository::{
     admin::ProjectModelAdmin,
@@ -73,11 +73,12 @@ fn reference_id(
     }
 }
 
-/// Whether `encounter` is one of `patient_id`'s.
-fn belongs_to_patient(encounter: &Encounter, patient_id: &str) -> bool {
+/// Whether `encounter`, of any release, is one of `patient_id`'s: its
+/// `subject`, which every release defines alike, is the patient.
+fn belongs_to_patient(encounter: &Resource, patient_id: &str) -> bool {
     encounter
-        .subject
-        .as_ref()
+        .get_field("subject")
+        .and_then(|subject| subject.as_any().downcast_ref::<Reference>())
         .and_then(|subject| subject.reference.as_ref())
         .and_then(|reference| reference.value.as_deref())
         == Some(format!("Patient/{patient_id}").as_str())
@@ -138,7 +139,7 @@ pub fn smart_launch_op<B: Backend>() -> OperationExecutor<
                     // The invocation itself was authorized, and a user starting
                     // a launch need not be able to read client registrations,
                     // which hold secrets.
-                    let Some(Resource::R4(r4::Resource::ClientApplication(client_app))) = context
+                    let Some(client_app) = context
                         .state
                         .repo
                         .read_latest(
@@ -148,6 +149,7 @@ pub fn smart_launch_op<B: Backend>() -> OperationExecutor<
                             &ResourceId::new(client_app_id.clone()),
                         )
                         .await?
+                        .and_then(|resource| ClientApplication::try_from(resource).ok())
                     else {
                         return Err(not_found(format!(
                             "ClientApplication/{client_app_id} was not found."
@@ -189,7 +191,7 @@ pub fn smart_launch_op<B: Backend>() -> OperationExecutor<
                         Some(reference) => {
                             let encounter_id =
                                 reference_id(reference, AnyResourceType::Encounter, "encounter")?;
-                            let Some(Resource::R4(r4::Resource::Encounter(encounter))) = context
+                            let Some(encounter) = context
                                 .ctx
                                 .client
                                 .read(
@@ -259,4 +261,24 @@ pub fn smart_launch_op<B: Backend>() -> OperationExecutor<
             },
         ),
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use haste_fhir_model::FHIRRelease;
+
+    fn encounter(subject: &str) -> Resource {
+        let json = format!(
+            r#"{{"resourceType":"Encounter","status":"finished","class":{{"code":"AMB"}},"subject":{{"reference":"{subject}"}}}}"#
+        );
+        FHIRRelease::R4.parse_any_type(json.as_bytes()).unwrap()
+    }
+
+    #[test]
+    fn an_encounter_is_its_subjects() {
+        assert!(belongs_to_patient(&encounter("Patient/p1"), "p1"));
+        assert!(!belongs_to_patient(&encounter("Patient/p2"), "p1"));
+        assert!(!belongs_to_patient(&encounter("Group/p1"), "p1"));
+    }
 }

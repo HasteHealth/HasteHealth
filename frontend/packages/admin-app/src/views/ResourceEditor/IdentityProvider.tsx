@@ -7,13 +7,13 @@ import {
   ResourceType,
   id,
 } from "@haste-health/fhir-types/r4/types";
-import { R4 } from "@haste-health/fhir-types/versions";
-import { HasteHealthIdpRegistrationInfo } from "@haste-health/generated-ops/lib/r4/ops";
+import type { HasteHealthIdpRegistrationInfo } from "@haste-health/generated-ops/r4";
 
 import ResourceEditorComponent, {
   AdditionalContent,
 } from "../../components/ResourceEditor";
 import { getClient } from "../../db/client";
+import { getFHIRVersion, operations } from "../../db/fhirVersion";
 
 interface IdentityProviderEditorProps extends AdditionalContent {
   resource: IdentityProvider | undefined;
@@ -22,6 +22,7 @@ interface IdentityProviderEditorProps extends AdditionalContent {
 
 function RegistrationInformation({ id }: Readonly<{ id: id }>) {
   const client = useAtomValue(getClient);
+  const fhirVersion = useAtomValue(getFHIRVersion);
   const [registrationInformation, setRegistrationInformation] = useState<
     HasteHealthIdpRegistrationInfo.Output | undefined
   >();
@@ -29,9 +30,9 @@ function RegistrationInformation({ id }: Readonly<{ id: id }>) {
   useEffect(() => {
     client
       .invoke_instance(
-        HasteHealthIdpRegistrationInfo.Op,
+        operations(fhirVersion).HasteHealthIdpRegistrationInfo.Op,
         {},
-        R4,
+        fhirVersion,
         "IdentityProvider",
         id,
         {},

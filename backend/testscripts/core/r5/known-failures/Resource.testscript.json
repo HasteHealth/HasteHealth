@@ -1,0 +1,1272 @@
+{
+    "id": "core-r5-resource-known-failures",
+    "url": "https://haste.health/fhir/TestScript/core-r5-resource-known-failures",
+    "title": "Core R5 Resource TestScript: known failures",
+    "name": "Core R5 Resource TestScript: known failures",
+    "status": "active",
+    "description": "Search parameters every R5 resource has that fail today. A reference search parameter over a canonical element cannot be searched by the canonical URL: the search is refused with 400 \"Invalid parameter value\". `:missing` works and is tested in the type's own script. Reverse chaining is not supported: a `_has` search is refused with 400 \"Invalid query parameter\". Special search parameters (Location near and contains, Composition section-text, _content, _filter) are not supported: the search is refused with 501 \"Unsupported parameter\". `_in` is accepted and matches nothing: membership of a Group, List or CareTeam is not resolved. `_text` is accepted and matches nothing: the narrative is not indexed.",
+    "resourceType": "TestScript",
+    "contained": [
+        {
+            "resourceType": "Patient",
+            "id": "core-resource-content-a",
+            "name": [
+                {
+                    "family": "Uniquecontentword"
+                }
+            ],
+            "meta": {
+                "tag": [
+                    {
+                        "code": "core-resource-known-test"
+                    },
+                    {
+                        "code": "known-scope-_content"
+                    }
+                ]
+            }
+        },
+        {
+            "resourceType": "Patient",
+            "id": "core-resource-content-b",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "core-resource-known-test"
+                    },
+                    {
+                        "code": "known-scope-_content"
+                    }
+                ]
+            }
+        },
+        {
+            "resourceType": "Patient",
+            "id": "core-resource-filter-a",
+            "name": [
+                {
+                    "family": "Uniquefilterword"
+                }
+            ],
+            "meta": {
+                "tag": [
+                    {
+                        "code": "core-resource-known-test"
+                    },
+                    {
+                        "code": "known-scope-_filter"
+                    }
+                ]
+            }
+        },
+        {
+            "resourceType": "Patient",
+            "id": "core-resource-filter-b",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "core-resource-known-test"
+                    },
+                    {
+                        "code": "known-scope-_filter"
+                    }
+                ]
+            }
+        },
+        {
+            "resourceType": "Patient",
+            "id": "core-resource-has-a",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "core-resource-known-test"
+                    },
+                    {
+                        "code": "known-scope-_has"
+                    }
+                ]
+            }
+        },
+        {
+            "resourceType": "Patient",
+            "id": "core-resource-has-b",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "core-resource-known-test"
+                    },
+                    {
+                        "code": "known-scope-_has"
+                    }
+                ]
+            }
+        },
+        {
+            "resourceType": "Observation",
+            "id": "core-resource-has-observation",
+            "status": "registered",
+            "code": {
+                "coding": [
+                    {
+                        "system": "http://example.org/has",
+                        "code": "has-a"
+                    }
+                ]
+            },
+            "subject": {
+                "reference": "Patient/core-resource-has-a"
+            },
+            "meta": {
+                "tag": [
+                    {
+                        "code": "core-resource-known-test"
+                    },
+                    {
+                        "code": "known-scope-_has"
+                    }
+                ]
+            }
+        },
+        {
+            "resourceType": "Patient",
+            "id": "core-resource-in-a",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "core-resource-known-test"
+                    },
+                    {
+                        "code": "known-scope-_in"
+                    }
+                ]
+            }
+        },
+        {
+            "resourceType": "Patient",
+            "id": "core-resource-in-b",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "core-resource-known-test"
+                    },
+                    {
+                        "code": "known-scope-_in"
+                    }
+                ]
+            }
+        },
+        {
+            "resourceType": "Group",
+            "id": "core-resource-in-group",
+            "type": "person",
+            "membership": "definitional",
+            "member": [
+                {
+                    "entity": {
+                        "reference": "Patient/core-resource-in-a"
+                    }
+                }
+            ],
+            "meta": {
+                "tag": [
+                    {
+                        "code": "core-resource-known-test"
+                    },
+                    {
+                        "code": "known-scope-_in"
+                    }
+                ]
+            }
+        },
+        {
+            "meta": {
+                "profile": [
+                    "http://example.org/fhir/StructureDefinition/core-resource-profile"
+                ],
+                "tag": [
+                    {
+                        "code": "core-resource-known-test"
+                    },
+                    {
+                        "code": "known-scope-_profile"
+                    }
+                ]
+            },
+            "id": "patient-profile-match-1",
+            "resourceType": "Patient"
+        },
+        {
+            "meta": {
+                "profile": [
+                    "http://example.org/fhir/StructureDefinition/core-resource-profile-other"
+                ],
+                "tag": [
+                    {
+                        "code": "core-resource-known-test"
+                    },
+                    {
+                        "code": "known-scope-_profile"
+                    }
+                ]
+            },
+            "id": "patient-profile-other-2",
+            "resourceType": "Patient"
+        },
+        {
+            "resourceType": "Patient",
+            "id": "core-resource-text-a",
+            "text": {
+                "status": "generated",
+                "div": "<div xmlns=\"http://www.w3.org/1999/xhtml\">Uniquenarrativeword</div>"
+            },
+            "meta": {
+                "tag": [
+                    {
+                        "code": "core-resource-known-test"
+                    },
+                    {
+                        "code": "known-scope-_text"
+                    }
+                ]
+            }
+        },
+        {
+            "resourceType": "Patient",
+            "id": "core-resource-text-b",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "core-resource-known-test"
+                    },
+                    {
+                        "code": "known-scope-_text"
+                    }
+                ]
+            }
+        }
+    ],
+    "fixture": [
+        {
+            "id": "fixture-core-resource-content-a",
+            "resource": {
+                "reference": "#core-resource-content-a"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-core-resource-content-b",
+            "resource": {
+                "reference": "#core-resource-content-b"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-core-resource-filter-a",
+            "resource": {
+                "reference": "#core-resource-filter-a"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-core-resource-filter-b",
+            "resource": {
+                "reference": "#core-resource-filter-b"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-core-resource-has-a",
+            "resource": {
+                "reference": "#core-resource-has-a"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-core-resource-has-b",
+            "resource": {
+                "reference": "#core-resource-has-b"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-core-resource-has-observation",
+            "resource": {
+                "reference": "#core-resource-has-observation"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-core-resource-in-a",
+            "resource": {
+                "reference": "#core-resource-in-a"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-core-resource-in-b",
+            "resource": {
+                "reference": "#core-resource-in-b"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-core-resource-in-group",
+            "resource": {
+                "reference": "#core-resource-in-group"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patient-profile-match-1",
+            "resource": {
+                "reference": "#patient-profile-match-1"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patient-profile-other-2",
+            "resource": {
+                "reference": "#patient-profile-other-2"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-core-resource-text-a",
+            "resource": {
+                "reference": "#core-resource-text-a"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-core-resource-text-b",
+            "resource": {
+                "reference": "#core-resource-text-b"
+            },
+            "autocreate": false,
+            "autodelete": false
+        }
+    ],
+    "test": [
+        {
+            "id": "01-search-_content",
+            "name": "Search Patient by _content (special)",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "update"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "search"
+                                    },
+                                    {
+                                        "url": "searchParameterUrl",
+                                        "valueUri": "http://hl7.org/fhir/SearchParameter/Resource-content"
+                                    },
+                                    {
+                                        "url": "searchParameterCode",
+                                        "valueCode": "_content"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "Patient",
+                        "targetId": "fixture-core-resource-content-a",
+                        "sourceId": "fixture-core-resource-content-a",
+                        "responseId": "core-resource-content-a-response"
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "update"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "search"
+                                    },
+                                    {
+                                        "url": "searchParameterUrl",
+                                        "valueUri": "http://hl7.org/fhir/SearchParameter/Resource-content"
+                                    },
+                                    {
+                                        "url": "searchParameterCode",
+                                        "valueCode": "_content"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "Patient",
+                        "targetId": "fixture-core-resource-content-b",
+                        "sourceId": "fixture-core-resource-content-b",
+                        "responseId": "core-resource-content-b-response"
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "search"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "search"
+                                    },
+                                    {
+                                        "url": "searchParameterUrl",
+                                        "valueUri": "http://hl7.org/fhir/SearchParameter/Resource-content"
+                                    },
+                                    {
+                                        "url": "searchParameterCode",
+                                        "valueCode": "_content"
+                                    },
+                                    {
+                                        "url": "variant",
+                                        "valueCode": "default"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "Patient",
+                        "params": "_content=Uniquecontentword&_tag=core-resource-known-test&_tag=known-scope-_content"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "Bundle.entry.count()",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "_content-default",
+                        "operator": "equals",
+                        "value": "1",
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "search"
+                                    },
+                                    {
+                                        "url": "searchParameterUrl",
+                                        "valueUri": "http://hl7.org/fhir/SearchParameter/Resource-content"
+                                    },
+                                    {
+                                        "url": "searchParameterCode",
+                                        "valueCode": "_content"
+                                    },
+                                    {
+                                        "url": "variant",
+                                        "valueCode": "default"
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                }
+            ]
+        },
+        {
+            "id": "02-search-_filter",
+            "name": "Search Patient by _filter (special)",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "update"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "search"
+                                    },
+                                    {
+                                        "url": "searchParameterUrl",
+                                        "valueUri": "http://hl7.org/fhir/SearchParameter/Resource-filter"
+                                    },
+                                    {
+                                        "url": "searchParameterCode",
+                                        "valueCode": "_filter"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "Patient",
+                        "targetId": "fixture-core-resource-filter-a",
+                        "sourceId": "fixture-core-resource-filter-a",
+                        "responseId": "core-resource-filter-a-response"
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "update"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "search"
+                                    },
+                                    {
+                                        "url": "searchParameterUrl",
+                                        "valueUri": "http://hl7.org/fhir/SearchParameter/Resource-filter"
+                                    },
+                                    {
+                                        "url": "searchParameterCode",
+                                        "valueCode": "_filter"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "Patient",
+                        "targetId": "fixture-core-resource-filter-b",
+                        "sourceId": "fixture-core-resource-filter-b",
+                        "responseId": "core-resource-filter-b-response"
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "search"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "search"
+                                    },
+                                    {
+                                        "url": "searchParameterUrl",
+                                        "valueUri": "http://hl7.org/fhir/SearchParameter/Resource-filter"
+                                    },
+                                    {
+                                        "url": "searchParameterCode",
+                                        "valueCode": "_filter"
+                                    },
+                                    {
+                                        "url": "variant",
+                                        "valueCode": "default"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "Patient",
+                        "params": "_filter=family%20eq%20%22Uniquefilterword%22&_tag=core-resource-known-test&_tag=known-scope-_filter"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "Bundle.entry.count()",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "_filter-default",
+                        "operator": "equals",
+                        "value": "1",
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "search"
+                                    },
+                                    {
+                                        "url": "searchParameterUrl",
+                                        "valueUri": "http://hl7.org/fhir/SearchParameter/Resource-filter"
+                                    },
+                                    {
+                                        "url": "searchParameterCode",
+                                        "valueCode": "_filter"
+                                    },
+                                    {
+                                        "url": "variant",
+                                        "valueCode": "default"
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                }
+            ]
+        },
+        {
+            "id": "03-search-_has",
+            "name": "Search Patient by _has (special)",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "update"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "search"
+                                    },
+                                    {
+                                        "url": "searchParameterUrl",
+                                        "valueUri": "http://hl7.org/fhir/SearchParameter/Resource-has"
+                                    },
+                                    {
+                                        "url": "searchParameterCode",
+                                        "valueCode": "_has"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "Patient",
+                        "targetId": "fixture-core-resource-has-a",
+                        "sourceId": "fixture-core-resource-has-a",
+                        "responseId": "core-resource-has-a-response"
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "update"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "search"
+                                    },
+                                    {
+                                        "url": "searchParameterUrl",
+                                        "valueUri": "http://hl7.org/fhir/SearchParameter/Resource-has"
+                                    },
+                                    {
+                                        "url": "searchParameterCode",
+                                        "valueCode": "_has"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "Patient",
+                        "targetId": "fixture-core-resource-has-b",
+                        "sourceId": "fixture-core-resource-has-b",
+                        "responseId": "core-resource-has-b-response"
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "update"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "search"
+                                    },
+                                    {
+                                        "url": "searchParameterUrl",
+                                        "valueUri": "http://hl7.org/fhir/SearchParameter/Resource-has"
+                                    },
+                                    {
+                                        "url": "searchParameterCode",
+                                        "valueCode": "_has"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "Observation",
+                        "targetId": "fixture-core-resource-has-observation",
+                        "sourceId": "fixture-core-resource-has-observation",
+                        "responseId": "core-resource-has-observation-response"
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "search"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "search"
+                                    },
+                                    {
+                                        "url": "searchParameterUrl",
+                                        "valueUri": "http://hl7.org/fhir/SearchParameter/Resource-has"
+                                    },
+                                    {
+                                        "url": "searchParameterCode",
+                                        "valueCode": "_has"
+                                    },
+                                    {
+                                        "url": "variant",
+                                        "valueCode": "default"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "Patient",
+                        "params": "_has:Observation:subject:code=http://example.org/has|has-a&_tag=core-resource-known-test&_tag=known-scope-_has"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "Bundle.entry.count()",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "_has-default",
+                        "operator": "equals",
+                        "value": "1",
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "search"
+                                    },
+                                    {
+                                        "url": "searchParameterUrl",
+                                        "valueUri": "http://hl7.org/fhir/SearchParameter/Resource-has"
+                                    },
+                                    {
+                                        "url": "searchParameterCode",
+                                        "valueCode": "_has"
+                                    },
+                                    {
+                                        "url": "variant",
+                                        "valueCode": "default"
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                }
+            ]
+        },
+        {
+            "id": "04-search-_in",
+            "name": "Search Patient by _in (reference)",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "update"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "search"
+                                    },
+                                    {
+                                        "url": "searchParameterUrl",
+                                        "valueUri": "http://hl7.org/fhir/SearchParameter/Resource-in"
+                                    },
+                                    {
+                                        "url": "searchParameterCode",
+                                        "valueCode": "_in"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "Patient",
+                        "targetId": "fixture-core-resource-in-a",
+                        "sourceId": "fixture-core-resource-in-a",
+                        "responseId": "core-resource-in-a-response"
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "update"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "search"
+                                    },
+                                    {
+                                        "url": "searchParameterUrl",
+                                        "valueUri": "http://hl7.org/fhir/SearchParameter/Resource-in"
+                                    },
+                                    {
+                                        "url": "searchParameterCode",
+                                        "valueCode": "_in"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "Patient",
+                        "targetId": "fixture-core-resource-in-b",
+                        "sourceId": "fixture-core-resource-in-b",
+                        "responseId": "core-resource-in-b-response"
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "update"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "search"
+                                    },
+                                    {
+                                        "url": "searchParameterUrl",
+                                        "valueUri": "http://hl7.org/fhir/SearchParameter/Resource-in"
+                                    },
+                                    {
+                                        "url": "searchParameterCode",
+                                        "valueCode": "_in"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "Group",
+                        "targetId": "fixture-core-resource-in-group",
+                        "sourceId": "fixture-core-resource-in-group",
+                        "responseId": "core-resource-in-group-response"
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "search"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "search"
+                                    },
+                                    {
+                                        "url": "searchParameterUrl",
+                                        "valueUri": "http://hl7.org/fhir/SearchParameter/Resource-in"
+                                    },
+                                    {
+                                        "url": "searchParameterCode",
+                                        "valueCode": "_in"
+                                    },
+                                    {
+                                        "url": "variant",
+                                        "valueCode": "default"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "Patient",
+                        "params": "_in=Group/core-resource-in-group&_tag=core-resource-known-test&_tag=known-scope-_in"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "Bundle.entry.count()",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "_in-default",
+                        "operator": "equals",
+                        "value": "1",
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "search"
+                                    },
+                                    {
+                                        "url": "searchParameterUrl",
+                                        "valueUri": "http://hl7.org/fhir/SearchParameter/Resource-in"
+                                    },
+                                    {
+                                        "url": "searchParameterCode",
+                                        "valueCode": "_in"
+                                    },
+                                    {
+                                        "url": "variant",
+                                        "valueCode": "default"
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                }
+            ]
+        },
+        {
+            "id": "05-search-_profile",
+            "name": "Search Patient by _profile (reference)",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "create"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "create"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "Patient",
+                        "sourceId": "fixture-patient-profile-match-1",
+                        "responseId": "_profile-response"
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "create"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "create"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "Patient",
+                        "sourceId": "fixture-patient-profile-other-2",
+                        "responseId": "_profile-other-response"
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "search"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "search"
+                                    },
+                                    {
+                                        "url": "searchParameterUrl",
+                                        "valueUri": "http://hl7.org/fhir/SearchParameter/Resource-profile"
+                                    },
+                                    {
+                                        "url": "searchParameterCode",
+                                        "valueCode": "_profile"
+                                    },
+                                    {
+                                        "url": "variant",
+                                        "valueCode": "url"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "Patient",
+                        "params": "_profile=http://example.org/fhir/StructureDefinition/core-resource-profile&_tag=core-resource-known-test&_tag=known-scope-_profile"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "Bundle.entry.count()",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "_profile-url",
+                        "operator": "equals",
+                        "value": "1",
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "search"
+                                    },
+                                    {
+                                        "url": "searchParameterUrl",
+                                        "valueUri": "http://hl7.org/fhir/SearchParameter/Resource-profile"
+                                    },
+                                    {
+                                        "url": "searchParameterCode",
+                                        "valueCode": "_profile"
+                                    },
+                                    {
+                                        "url": "variant",
+                                        "valueCode": "url"
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                }
+            ]
+        },
+        {
+            "id": "06-search-_text",
+            "name": "Search Patient by _text (special)",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "update"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "search"
+                                    },
+                                    {
+                                        "url": "searchParameterUrl",
+                                        "valueUri": "http://hl7.org/fhir/SearchParameter/DomainResource-text"
+                                    },
+                                    {
+                                        "url": "searchParameterCode",
+                                        "valueCode": "_text"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "Patient",
+                        "targetId": "fixture-core-resource-text-a",
+                        "sourceId": "fixture-core-resource-text-a",
+                        "responseId": "core-resource-text-a-response"
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "update"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "search"
+                                    },
+                                    {
+                                        "url": "searchParameterUrl",
+                                        "valueUri": "http://hl7.org/fhir/SearchParameter/DomainResource-text"
+                                    },
+                                    {
+                                        "url": "searchParameterCode",
+                                        "valueCode": "_text"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "Patient",
+                        "targetId": "fixture-core-resource-text-b",
+                        "sourceId": "fixture-core-resource-text-b",
+                        "responseId": "core-resource-text-b-response"
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "search"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "search"
+                                    },
+                                    {
+                                        "url": "searchParameterUrl",
+                                        "valueUri": "http://hl7.org/fhir/SearchParameter/DomainResource-text"
+                                    },
+                                    {
+                                        "url": "searchParameterCode",
+                                        "valueCode": "_text"
+                                    },
+                                    {
+                                        "url": "variant",
+                                        "valueCode": "default"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "Patient",
+                        "params": "_text=Uniquenarrativeword&_tag=core-resource-known-test&_tag=known-scope-_text"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "Bundle.entry.count()",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "_text-default",
+                        "operator": "equals",
+                        "value": "1",
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "search"
+                                    },
+                                    {
+                                        "url": "searchParameterUrl",
+                                        "valueUri": "http://hl7.org/fhir/SearchParameter/DomainResource-text"
+                                    },
+                                    {
+                                        "url": "searchParameterCode",
+                                        "valueCode": "_text"
+                                    },
+                                    {
+                                        "url": "variant",
+                                        "valueCode": "default"
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                }
+            ]
+        }
+    ],
+    "teardown": {
+        "action": [
+            {
+                "operation": {
+                    "type": {
+                        "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                        "code": "deleteCondMultiple"
+                    },
+                    "resource": "Patient",
+                    "params": "_tag=core-resource-known-test",
+                    "description": "Delete Patient resources created in test.",
+                    "encodeRequestUrl": false
+                }
+            },
+            {
+                "operation": {
+                    "type": {
+                        "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                        "code": "deleteCondMultiple"
+                    },
+                    "resource": "Group",
+                    "params": "_tag=core-resource-known-test",
+                    "description": "Delete Group resources created in test.",
+                    "encodeRequestUrl": false
+                }
+            },
+            {
+                "operation": {
+                    "type": {
+                        "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                        "code": "deleteCondMultiple"
+                    },
+                    "resource": "Observation",
+                    "params": "_tag=core-resource-known-test",
+                    "description": "Delete Observation resources created in test.",
+                    "encodeRequestUrl": false
+                }
+            }
+        ]
+    }
+}

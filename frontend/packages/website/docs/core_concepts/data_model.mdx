@@ -1,7 +1,7 @@
 ---
 sidebar_position: 1
 title: Data Model
-description: An overview of Haste Health's FHIR R4 data model plus its custom resources - AccessPolicyV2, User, Project, Membership, and IdentityProvider.
+description: An overview of Haste Health's FHIR R4 and R5 data model plus its custom resources - AccessPolicyV2, User, Project, Membership, and IdentityProvider.
 tags:
     - core concepts
     - data model
@@ -9,11 +9,11 @@ tags:
 
 # Data Model
 
-Haste Health implements the **FHIR R4** data model as the foundation for all healthcare data exchange. FHIR (Fast Healthcare Interoperability Resources) provides a modern, RESTful approach to healthcare interoperability with rich, extensible resource types.
+Haste Health implements the **FHIR R4** and **FHIR R5** data models as the foundation for all healthcare data exchange. Each project speaks one of them, see [FHIR versions](/docs/core_concepts/fhir_versions). FHIR (Fast Healthcare Interoperability Resources) provides a modern, RESTful approach to healthcare interoperability with rich, extensible resource types.
 
-## FHIR R4 Foundation
+## FHIR Foundation
 
-The platform supports all standard FHIR R4 resource types defined by HL7, including:
+The platform supports all standard FHIR R4 and R5 resource types defined by HL7, including:
 
 - **Clinical Resources**: Patient, Observation, Condition, Procedure, MedicationRequest, etc.
 - **Administrative Resources**: Practitioner, Organization, Location, Encounter, etc.
@@ -27,7 +27,7 @@ Each resource follows the FHIR specification for structure, data types, and rela
 - **Contained resources**: Embedded resources within a parent resource
 - **Meta information**: Version IDs, last updated timestamps, profiles, tags
 
-**[Browse all FHIR resource types →](/docs/reference/fhir/model/resources/)**
+**[Browse all FHIR R4 resource types →](/docs/reference/fhir/model/resources/)** · **[FHIR R5 →](/docs/reference/fhir/r5/model/resources/)**
 
 ## Custom Haste Health Resources
 
@@ -96,7 +96,7 @@ Isolated resource containers within a tenant for data segregation.
 
 **Key Features**:
 - **Name**: Human-readable project identifier
-- **FHIR version**: R4
+- **FHIR version**: R4 or R5, chosen when the project is created
 - **Identity providers**: Which IdPs users can authenticate with for this project
 - **Resource isolation**: Complete separation of data between projects
 

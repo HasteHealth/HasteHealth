@@ -44,8 +44,14 @@ cargo add haste-deidentify
 ```rust
 use haste_deidentify::{CompiledPolicy, Schema, Trace};
 
-// Once: the element tree of the StructureDefinitions the server knows.
-let schema = Schema::new(structure_definitions.iter());
+// Once per FHIR release: the element tree of the StructureDefinitions the server
+// knows for it, read through views. A substitute is read as that release's type.
+let schema = Schema::new(
+    release,
+    haste_artifacts::resources(release)
+        .iter()
+        .filter_map(Resource::as_structure_definition),
+);
 
 // Per policy. An error names the rule that is wrong, and why: an unknown path or
 // datatype, a duplicate target, a parameter that does not fit the action or the

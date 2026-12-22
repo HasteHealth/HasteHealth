@@ -10,18 +10,19 @@ use crate::{
         QueryBuildError,
         value::{
             DateValue, NumberValue, QuantityValue, ReferenceValue, ReferenceValues, StringValues,
-            TokenSystem, TokenValue, TokenValues, UriValues, Values,
+            TokenSystem, TokenValue, TokenValues, UriValues, Values, uri_ancestors,
         },
     },
     search_ranges::{above, below},
 };
 
 /// A parameter's values, ready to test against each resource's. The strings
-/// a prefix or `:contains` match compares are lowercased once here rather
-/// than per resource.
+/// some matches compare are worked out once here rather than per resource:
+/// lowercased for a prefix or `:contains` match, a URI's ancestors for
+/// `:above`.
 pub(super) struct Predicate<'a> {
     values: Values<'a>,
-    folded: Vec<String>,
+    prepared: Vec<String>,
 }
 
 impl<'a> Predicate<'a> {
@@ -40,9 +41,6 @@ impl<'a> Predicate<'a> {
                 | TokenValues::NotIn(_)
                 | TokenValues::OfType(_)),
             ) => Some(values.modifier()),
-            Values::Uri(values @ (UriValues::Above(_) | UriValues::Below(_))) => {
-                Some(values.modifier())
-            }
             Values::Reference(
                 values @ (ReferenceValues::Above(_)
                 | ReferenceValues::Below(_)
@@ -54,13 +52,18 @@ impl<'a> Predicate<'a> {
             return Err(QueryBuildError::unsupported_modifier(modifier));
         }
 
-        let folded = match &values {
+        let prepared = match &values {
             Values::String(StringValues::Prefix(values) | StringValues::Contains(values)) => {
                 values.iter().map(|value| value.to_lowercase()).collect()
             }
+            Values::Uri(UriValues::Above(values)) => values
+                .iter()
+                .flat_map(|value| uri_ancestors(value))
+                .map(str::to_string)
+                .collect(),
             _ => Vec::new(),
         };
-        Ok(Predicate { values, folded })
+        Ok(Predicate { values, prepared })
     }
 
     /// Whether the indexed values satisfy the parameter's values.
@@ -69,7 +72,7 @@ impl<'a> Predicate<'a> {
             (Values::Missing(missing), index) => is_empty(index) == *missing,
             (Values::String(values), InsertableIndex::String(strings)) => strings
                 .iter()
-                .any(|string| string_holds(values, &self.folded, string)),
+                .any(|string| string_holds(values, &self.prepared, string)),
             (Values::Token(TokenValues::Codes(wanted)), InsertableIndex::Token(tokens)) => {
                 any_pair(wanted, tokens, token_holds)
             }
@@ -79,6 +82,14 @@ impl<'a> Predicate<'a> {
             }
             (Values::Uri(UriValues::Uris(values)), InsertableIndex::URI(uris)) => {
                 uris.iter().any(|uri| values.contains(uri))
+            }
+            // Case-sensitive prefix.
+            (Values::Uri(UriValues::Below(values)), InsertableIndex::URI(uris)) => uris
+                .iter()
+                .any(|uri| values.iter().any(|value| uri.starts_with(value.as_str()))),
+            // The stored URI is the value or one of its ancestors.
+            (Values::Uri(UriValues::Above(_)), InsertableIndex::URI(uris)) => {
+                uris.iter().any(|uri| self.prepared.contains(uri))
             }
             (
                 Values::Reference(ReferenceValues::References(wanted)),

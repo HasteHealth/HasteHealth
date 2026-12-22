@@ -8,6 +8,7 @@ export const TYPE_ORDER: readonly ParamType[] = [
   "number",
   "quantity",
   "uri",
+  "special",
 ];
 
 export const TYPE_NAMES: Record<ParamType, string> = {
@@ -18,6 +19,7 @@ export const TYPE_NAMES: Record<ParamType, string> = {
   number: "Number",
   quantity: "Quantity",
   uri: "URI",
+  special: "Special",
 };
 
 export const TYPE_DESCRIPTIONS: Record<ParamType, string> = {
@@ -28,6 +30,7 @@ export const TYPE_DESCRIPTIONS: Record<ParamType, string> = {
   number: "Plain decimal values",
   quantity: "Values with units, such as lab results",
   uri: "Canonical URLs and other URIs",
+  special: "Parameters with rules of their own, such as near and _text",
 };
 
 export const INTERACTION_NAMES: Record<Interaction, string> = {
@@ -75,12 +78,17 @@ const FEATURES: Record<ParamType, Record<string, Feature>> = {
     "no-system": { label: "|code (no system)", example: "=|12345" },
     "any-code-in-system": { label: "system| (any code)", example: "=http://loinc.org|" },
     "any-token": { label: "| (any value)", example: "=|" },
+    "any-of": { label: "code,code (any of)", example: "=12345,67890" },
+    "no-match": { label: "Unknown code (no match)", example: "=unknown" },
     not: { label: ":not", example: ":not=http://loinc.org|8867-4" },
     missing: MISSING,
   },
   reference: {
     "id-only": { label: "id", example: "=123" },
     "type-slash-id": { label: "Type/id", example: "=Patient/123" },
+    url: { label: "Canonical URL", example: "=http://example.org/fhir/Measure/x" },
+    // What a parameter that takes one form of reference is searched by, such as `_in`.
+    default: { label: "Reference", example: "" },
     missing: MISSING,
   },
   date: { ...PREFIXES, missing: MISSING },
@@ -111,6 +119,12 @@ const FEATURES: Record<ParamType, Record<string, Feature>> = {
   uri: {
     default: { label: "Exact URL", example: "=http://example.org/fhir/ValueSet/x" },
     missing: MISSING,
+  },
+  // Each special parameter has its own syntax, so none has a shared example.
+  special: {
+    default: { label: "Value", example: "" },
+    outside: { label: "Point outside (no match)", example: "" },
+    far: { label: "Too far away (no match)", example: "" },
   },
 };
 

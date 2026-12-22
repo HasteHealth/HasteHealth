@@ -15,19 +15,21 @@
 //   --access-control-postgres <path>  --access-control-elasticsearch <path>
 //   --sql-on-fhir-postgres <path>
 //   --carin-bb-postgres <path>        --carin-bb-elasticsearch <path>
+//   --cross-release-postgres <path>   --cross-release-elasticsearch <path>
 //
 // Defaults: backend/testreports/<suite>/<backend>(.json). A suite with no
 // reports at all keeps its committed file, so a run whose job failed still
 // deploys the last published results. The summary is always rewritten from the
-// suite files and support.json.
+// suite files and each FHIR release's core report (support.json,
+// support-r5.json), which come first in it.
 
 import fs from "node:fs";
 import path from "node:path";
 
 import {
   BACKEND,
+  RELEASES,
   REPO,
-  SUPPORT,
   combine,
   jsonFiles,
   readJson,
@@ -81,6 +83,12 @@ const ACCESS_CONTROL_GROUPS = {
   "user-scopes": "User scopes",
   "system-scopes": "System scopes",
   "smart-launch": "SMART EHR launch",
+};
+
+// The project each half of the cross-release suite runs against.
+const CROSS_RELEASE_GROUPS = {
+  r4: "An R4 project refuses what only R5 has",
+  r5: "An R5 project refuses what only R4 has",
 };
 
 // A generated example script is named after its example file:
@@ -214,6 +222,18 @@ const SUITES = [
     version: "2.2.0",
     page: "/docs/reference/conformance/carin-bb",
   }),
+  {
+    id: "cross-release",
+    title: "FHIR release isolation",
+    page: "/docs/reference/conformance/cross-release",
+    backends: ["postgres", "elasticsearch"],
+    // r4/Patient.testscript.json runs against an R4 project.
+    group(relativePath) {
+      const [release] = relativePath.split(path.sep);
+      return { id: release, title: CROSS_RELEASE_GROUPS[release] ?? release };
+    },
+    order: Object.keys(CROSS_RELEASE_GROUPS),
+  },
 ];
 
 /** A TestReport action result as the website's Result. Mirrors test-support.mjs. */
@@ -467,9 +487,12 @@ function totals(report) {
   };
 }
 
-/** The core report's counts, as the homepage has always computed them. */
-function coreTotals() {
-  const report = readJson(SUPPORT);
+/**
+ * A release's core report's counts, as the homepage has always computed
+ * them. R4's suite is `core`, as it was before there was a second release.
+ */
+function coreTotals(release) {
+  const report = readJson(release.support);
   const assertions = report.resources.flatMap((resource) =>
     resource.groups.flatMap((group) => group.assertions),
   );
@@ -480,9 +503,9 @@ function coreTotals() {
       ),
     );
   return {
-    id: "core",
-    title: "FHIR R4 core",
-    page: "/docs/reference/conformance/test-coverage",
+    id: release === RELEASES[0] ? "core" : `core-${release.id}`,
+    title: `FHIR ${release.name} core`,
+    page: release.urls.coverage,
     generatedAt: report.generatedAt,
     backends: report.backends,
     testScripts: report.resources.length,
@@ -535,7 +558,7 @@ export async function run({ args }) {
   }
 
   const suites = [
-    coreTotals(),
+    ...RELEASES.map(coreTotals),
     ...SUITES.map((suite) => {
       const report = readJson(path.join(SUITES_DIR, `${suite.id}.json`));
       return {

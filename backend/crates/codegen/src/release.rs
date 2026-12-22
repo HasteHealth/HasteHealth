@@ -88,6 +88,10 @@ pub struct SharedTypes {
     /// edit cannot tie one of them to a release unnoticed.
     #[serde(default)]
     pub must_be_shared: Vec<PathBuf>,
+    /// Operations that belong to no release, such as Haste Health's own:
+    /// generated once, with the data types every release shares, read from
+    /// `shared-types.json`. Run `types` first.
+    pub operations: Option<Operations>,
 }
 
 /// One FHIR release. A generator with no section is not run for the release.
@@ -98,6 +102,12 @@ pub struct Release {
     /// `haste_fhir_model::r4`. It is the key of the release's table.
     #[serde(skip)]
     pub name: String,
+    /// The cargo feature the release's model is compiled with, for a release
+    /// that is not in every build, such as one still being written. All that
+    /// is generated outside the release's own files and names the release is
+    /// then behind `#[cfg(feature = "<feature>")]`. Without one the release
+    /// is in every build.
+    pub feature: Option<String>,
     pub types: Option<Types>,
     pub operations: Option<Operations>,
     pub search_param_cardinality: Option<SearchParamCardinality>,
@@ -246,6 +256,17 @@ impl Manifest {
                         *input = directory.join(&*input);
                     }
                 }
+                if let Some(operations) = shared.operations.as_mut() {
+                    for path in operations
+                        .inputs
+                        .iter_mut()
+                        .chain(std::iter::once(&mut operations.output))
+                    {
+                        if path.is_relative() {
+                            *path = directory.join(&*path);
+                        }
+                    }
+                }
 
                 Ok::<_, String>(shared)
             })
@@ -280,7 +301,21 @@ impl Manifest {
 
         let outputs = match generator {
             Generator::Types { level } => self.generate_types(selected, level)?,
-            Generator::Operations | Generator::SearchParamCardinality => selected
+            Generator::Operations => {
+                let mut outputs = selected
+                    .map(|release| {
+                        release
+                            .generate(generator)
+                            .map_err(|e| format!("release '{}': {e}", release.name))
+                    })
+                    .collect::<Result<Vec<_>, _>>()?
+                    .concat();
+                if only.is_none() {
+                    outputs.extend(self.generate_shared_operations()?);
+                }
+                outputs
+            }
+            Generator::SearchParamCardinality => selected
                 .map(|release| {
                     release
                         .generate(generator)
@@ -295,6 +330,51 @@ impl Manifest {
         }
 
         Ok(outputs)
+    }
+
+    /// The operations that belong to no release, when the `shared` table lists
+    /// any. A parameter of a data type every release shares is of that type,
+    /// one of a release's own type is of the open type, and a resource is the
+    /// any-release `Resource`.
+    fn generate_shared_operations(&self) -> Result<Vec<Output>, String> {
+        let Some((shared, operations)) = self
+            .shared
+            .as_ref()
+            .and_then(|shared| Some((shared, shared.operations.as_ref()?)))
+        else {
+            return Ok(vec![]);
+        };
+
+        let manifest_path = shared.output.join("shared-types.json");
+        let manifest: serde_json::Value = serde_json::from_str(
+            &std::fs::read_to_string(&manifest_path)
+                .map_err(|e| format!("{}: {e}", manifest_path.display()))?,
+        )
+        .map_err(|e| format!("{}: {e}", manifest_path.display()))?;
+        let shared_types = manifest["types"]
+            .as_array()
+            .ok_or_else(|| format!("{}: no `types` list", manifest_path.display()))?
+            .iter()
+            .filter_map(|name| name.as_str().map(str::to_string))
+            .collect::<std::collections::BTreeSet<_>>();
+
+        // Every release defines the resources these operations name: Haste
+        // Health's own, and the core types the oldest release has.
+        let oldest = shared
+            .releases
+            .first()
+            .and_then(|name| self.releases.iter().find(|release| &release.name == name))
+            .ok_or("shared: the oldest release is not in the manifest")?;
+
+        let generated = operation_definitions::generate_operation_definitions(
+            &operation_definitions::Target::Shared {
+                shared_types: &shared_types,
+            },
+            &Definitions::load(&operations.inputs)?,
+            &oldest.resource_types()?,
+        )?;
+
+        Ok(vec![Output::rust(operations.output.clone(), &generated)?])
     }
 
     /// The model of each of `selected`, and the shared module when one of
@@ -334,13 +414,17 @@ impl Manifest {
                 let releases: Vec<_> = config
                     .releases
                     .iter()
-                    .map(|name| Candidate {
-                        name,
-                        definitions: &definitions[name.as_str()],
-                        generated: self.releases.iter().any(|release| {
-                            release.name == *name
-                                && release.types.as_ref().is_some_and(|t| t.output.is_some())
-                        }),
+                    .map(|name| {
+                        let release = self.releases.iter().find(|release| release.name == *name);
+
+                        Candidate {
+                            name,
+                            definitions: &definitions[name.as_str()],
+                            generated: release
+                                .and_then(|release| release.types.as_ref())
+                                .is_some_and(|types| types.output.is_some()),
+                            feature: release.and_then(|release| release.feature.as_deref()),
+                        }
                     })
                     .collect();
 
@@ -579,7 +663,7 @@ impl Release {
 
     fn generate_operations(&self, operations: &Operations) -> Result<Vec<Output>, String> {
         let generated = operation_definitions::generate_operation_definitions(
-            &self.name,
+            &operation_definitions::Target::Release(&self.name),
             &Definitions::load(&operations.inputs)?,
             &self.resource_types()?,
         )?;
@@ -701,6 +785,26 @@ mod tests {
         assert_eq!(shared.releases, ["r4", "r5"]);
         assert_eq!(shared.output, PathBuf::from("/repo/backend/model/shared"));
         assert_eq!(manifest.releases[1].types.as_ref().unwrap().output, None);
+    }
+
+    #[test]
+    fn a_release_names_the_feature_its_model_is_compiled_with() {
+        let manifest = shared(
+            "[workspace.metadata.codegen.release.r5]\nfeature = \"r5\"\n\
+             [workspace.metadata.codegen.release.r5.types]\ninputs = []\noutput = \"model/r5\"",
+        )
+        .unwrap();
+        let feature = |name: &str| {
+            manifest
+                .releases
+                .iter()
+                .find(|release| release.name == name)
+                .and_then(|release| release.feature.as_deref())
+        };
+
+        assert_eq!(feature("r5"), Some("r5"));
+        // Without the key a release is in every build.
+        assert_eq!(feature("r4"), None);
     }
 
     #[test]

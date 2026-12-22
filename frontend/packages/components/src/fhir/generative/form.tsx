@@ -16,11 +16,6 @@ import {
   root,
 } from "@haste-health/fhir-pointer";
 import {
-  complexTypes,
-  primitiveTypes,
-  resourceTypes,
-} from "@haste-health/fhir-types/r4/sets";
-import {
   ElementDefinition,
   ElementDefinitionType,
   Resource,
@@ -28,8 +23,10 @@ import {
   StructureDefinition,
   id,
 } from "@haste-health/fhir-types/r4/types";
+import { FHIR_VERSION } from "@haste-health/fhir-types/versions";
 
 import { Add, Select } from "../../base";
+import { SETS } from "../sets";
 import { ClientProps } from "../types";
 import { TypeComponents, isTypeRenderingSupported } from "./components";
 import { getElementDefinition } from "./helpers";
@@ -48,11 +45,11 @@ function EditorComponent(
   return <Comp {...props} label={label} />;
 }
 
-function isLeaf(type: string | undefined): boolean {
+function isLeaf(fhirVersion: FHIR_VERSION, type: string | undefined): boolean {
   if (!type) return false;
   return (
-    primitiveTypes.has(type) ||
-    complexTypes.has(type) ||
+    SETS[fhirVersion].primitiveTypes.has(type) ||
+    SETS[fhirVersion].complexTypes.has(type) ||
     // Specialized primitive for .id and other strings that don't allow extensions.
     type === "http://hl7.org/fhirpath/System.String"
   );
@@ -292,7 +289,7 @@ const MetaValueSingular = React.memo((props: MetaProps<any, any>) => {
     elementIndex: found.elementIndex,
   });
   if (children.length === 0) {
-    if (!isLeaf(found.element.type?.[0].code)) {
+    if (!isLeaf(fhirVersion, found.element.type?.[0].code)) {
       return (
         <DisplayInvalid
           element={found.element}
@@ -326,7 +323,9 @@ const MetaValueSingular = React.memo((props: MetaProps<any, any>) => {
             // Skipping extensions and nested resources for now
             if (
               childElement.element.type?.find(
-                (t) => t.code === "Extension" || resourceTypes.has(t.code),
+                (t) =>
+                  t.code === "Extension" ||
+                  SETS[fhirVersion].resourceTypes.has(t.code),
               )
             ) {
               return;
@@ -393,7 +392,10 @@ const MetaValueArray = React.memo((props: MetaProps<any, any>) => {
     elementIndex: element.elementIndex,
   });
 
-  if (!isLeaf(element.element.type?.[0].code) && children.length === 0) {
+  if (
+    !isLeaf(fhirVersion, element.element.type?.[0].code) &&
+    children.length === 0
+  ) {
     return (
       <DisplayInvalid
         element={element.element}
@@ -449,7 +451,9 @@ const MetaValueArray = React.memo((props: MetaProps<any, any>) => {
               onChange({
                 path: descend(pointer, value.length),
                 op: "add",
-                value: complexTypes.has(element.element.type?.[0].code || "")
+                value: SETS[fhirVersion].complexTypes.has(
+                  element.element.type?.[0].code || "",
+                )
                   ? {}
                   : null,
               });

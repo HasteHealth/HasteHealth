@@ -1,6 +1,6 @@
 # haste-fhir-ops
 
-Building blocks for implementing FHIR operations (`$everything`, `$expand`, your own `$custom-op`) in Rust. An operation is a struct for its input parameters, a struct for its output and an async function between them; this crate turns a FHIR `Parameters` resource into the input, runs the function and turns the output back into a resource.
+Building blocks for implementing FHIR operations (`$everything`, `$expand`, your own `$custom-op`) in Rust. An operation is a struct for its input parameters, a struct for its output and an async function between them; this crate turns `Parameters` of any release into the input, runs the function and turns the output back into a resource of the project's release.
 
 [`haste-fhir-generated-ops`](https://crates.io/crates/haste-fhir-generated-ops) uses the derives here for every `OperationDefinition` shipped with Haste Health, and the server registers each operation it implements as an `OperationExecutor`.
 
@@ -15,7 +15,7 @@ cargo add haste-fhir-ops --features derive
 Implement a generated operation. The closure gets the caller's context, the tenant and project ids, the `InvocationRequest` (to read the instance id or resource type) and the parsed input, and returns a boxed future:
 
 ```rust
-use haste_fhir_generated_ops::generated::PatientEverything;
+use haste_fhir_generated_ops::r4::PatientEverything;
 use haste_fhir_ops::{OperationExecutor, OperationInvocation};
 
 let everything = OperationExecutor::new(
@@ -29,18 +29,21 @@ let everything = OperationExecutor::new(
     }),
 );
 
-// Dispatch: `defines` checks the code, the level (system, type or instance) and the resource type.
-if haste_fhir_ops::defines(everything.operation_definition(), &request) {
-    let resource = everything.execute(ctx, tenant, project, &request).await?;
+// Dispatch: `defines` checks the code, the level (system, type or instance) and the resource
+// type, against the definition as the project's release reads it.
+if everything
+    .definition()
+    .view(release)
+    .is_some_and(|definition| haste_fhir_ops::defines(definition, &request))
+{
+    let resource = everything.execute(ctx, tenant, project, release, &request).await?;
 }
 ```
 
-Describe your own operation's parameters with the derives. `Option` fields are optional, `Vec` fields repeat, FHIR primitive types become `value[x]`, resource types become `resource`, and `#[parameter_nested]` structs become `part`:
+Describe your own operation's parameters with the derives. `Option` fields are optional, `Vec` fields repeat, a type that implements `haste_fhir_model::ParameterValue` becomes `value[x]`, the any-release `Resource` becomes `resource` (`#[parameter_resource = "Bundle"]` names the type it must be), and `#[parameter_nested]` structs become `part`:
 
 ```rust
-use haste_fhir_model::r4::generated::resources::{Bundle, ParametersParameter, Resource};
-use haste_fhir_model::r4::generated::types::{FHIRCode, FHIRUri};
-use haste_fhir_operation_error::OperationOutcomeError;
+use haste_fhir_model::{Resource, types::{FHIRCode, FHIRUri}};
 use haste_fhir_ops::derive::{FromParameters, ToParameters};
 
 #[derive(Debug, FromParameters, ToParameters)]
@@ -53,11 +56,12 @@ pub struct Input {
 #[derive(Debug, FromParameters)]
 pub struct Output {
     #[parameter_rename = "return"]
-    pub return_: Bundle,
+    #[parameter_resource = "Bundle"]
+    pub return_: Resource,
 }
 ```
 
-`FromParameters` implements `TryFrom<Vec<ParametersParameter>>` and rejects unknown names, repeated single-valued parameters, wrong value types and missing required fields with an `OperationOutcomeError`. `ToParameters` implements `Into<Vec<ParametersParameter>>`. The generated code refers to `ParametersParameter`, `Resource` and `OperationOutcomeError` unqualified, so import them as above.
+`FromParameters` implements `TryFrom<Vec<ParametersParameter>>` over the any-release `haste_fhir_model::ParametersParameter`, and rejects unknown names, repeated single-valued parameters, wrong value or resource types and missing required fields with an `OperationOutcomeError`. `ToParameters` implements `Into<Vec<ParametersParameter>>`. The expansion names no release: a release's own value types convert through their `ParameterValue`.
 
 ## Features
 
@@ -67,10 +71,11 @@ pub struct Output {
 
 ## API
 
-- `OperationInvocation<CTX>`: `execute(ctx, tenant, project, &InvocationRequest) -> Resource` and `operation_definition()`.
-- `OperationExecutor<CTX, I, O>`: the standard implementation over a parsed input `I` and an output `O`.
-- `defines(definition, request)` and `overlaps(a, b)`: match an invocation to a definition, and detect two definitions that claim the same invocation.
-- `Param<T>`: an input given either as the typed struct or as a raw `Parameters` resource, with `as_parameters()`.
+- `OperationInvocation<CTX>`: `execute(ctx, tenant, project, release, &InvocationRequest) -> Resource` and `definition()`.
+- `OperationExecutor<CTX, I, O>`: the standard implementation over a parsed input `I` and an output `O: Into<OperationOutput>`.
+- `Definition`: a generated operation's definition, read once as each release that asks (`resource(release)`, `view(release)`).
+- `OperationOutput`: the resource an operation returns, or its output `Parameters`, written as the project's release.
+- `defines(definition, request)` and `overlaps(a, b)`: match an invocation to a definition of any release, and detect two definitions that claim the same invocation.
 
 ## Links
 

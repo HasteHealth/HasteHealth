@@ -75,7 +75,8 @@ async fn missing(pool: &Pool<Postgres>) -> Result<Vec<String>, OperationOutcomeE
 
     Ok(SupportedFHIRVersions::ALL
         .iter()
-        .flat_map(|version| schema(super::schema_registry(version.release())))
+        .map(SupportedFHIRVersions::release)
+        .flat_map(|release| schema(super::schema_registry(release)))
         .filter(|(object, _)| !existing.contains(object))
         .filter_map(|(object, sql)| listed.insert(object).then_some(sql))
         .collect())

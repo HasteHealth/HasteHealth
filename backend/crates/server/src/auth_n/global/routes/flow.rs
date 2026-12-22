@@ -35,8 +35,9 @@ use axum::response::{IntoResponse, Redirect, Response};
 use axum_client_ip::ClientIp;
 use email_address::EmailAddress;
 use haste_fhir_model::{
-    r4::generated::{resources::User as UserResource, types::FHIRString},
+    shared::generated::resources::User as UserResource,
     terminology::{IssueType, UserRole},
+    types::FHIRString,
 };
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_search::SearchEngine;
@@ -121,7 +122,8 @@ pub fn start_over_route(purpose: Purpose) -> &'static str {
     }
 }
 
-/// Spends one point of an hourly limit.
+/// Spends one point of an hourly limit, counted in the store so the requests
+/// of a burst are counted one at a time.
 async fn spend_rate_limit<
     Repo: Repository + Send + Sync,
     Search: SearchEngine + Send + Sync,
@@ -131,7 +133,11 @@ async fn spend_rate_limit<
     key: &str,
     max: i32,
 ) -> Refusable<()> {
-    match state.rate_limit.check(key, max, 1, HOUR_SECONDS).await {
+    match state
+        .rate_limit
+        .check_uncached(key, max, 1, HOUR_SECONDS)
+        .await
+    {
         Ok(_) => Ok(Ok(())),
         Err(RateLimitError::Exceeded { .. }) => Ok(Err(
             "Too many codes requested. Wait a while, then try again.".to_string(),

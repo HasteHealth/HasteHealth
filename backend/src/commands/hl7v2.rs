@@ -26,13 +26,15 @@
 //!   lets in-flight messages finish, so a message is not acknowledged and then
 //!   lost, or lost without being acknowledged.
 
-use crate::cli::state::CliState;
+use crate::cli::{
+    client::{fhir_client, profile_release},
+    state::CliState,
+};
 use clap::Subcommand;
 use haste_fhir_client::FHIRClient;
 use haste_fhir_converter::Input;
-use haste_fhir_model::r4::generated::resources as r4;
 use haste_fhir_model::terminology::BundleType;
-use haste_fhir_model::{FHIRRelease, Resource, terminology::IssueType};
+use haste_fhir_model::{Bundle, FHIRRelease, Resource, terminology::IssueType};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_hl7v2::ack::{AckCode, InboundHeader, build_ack};
 use haste_hl7v2::mllp_async::{FrameEnd, encode_frame, read_frame};
@@ -97,6 +99,9 @@ struct ReceiverConfig {
     /// template changed on disk takes effect when the receiver restarts.
     environment: haste_fhir_converter::TemplateEnvironment<'static>,
     main_template: String,
+    /// The release the profile's server speaks: each message becomes a
+    /// resource of it.
+    release: FHIRRelease,
     idle_timeout: Duration,
     read_timeout: Duration,
 }
@@ -147,7 +152,8 @@ pub(crate) async fn run(
             idle_timeout_secs,
             read_timeout_secs,
         } => {
-            let fhir_client = crate::cli::client::fhir_client(state).await?;
+            let release = profile_release(&state).await?;
+            let fhir_client = fhir_client(state).await?;
 
             // Templates are compiled once at startup so a broken template is a
             // startup failure rather than a per-message one. Building the
@@ -164,6 +170,7 @@ pub(crate) async fn run(
             let config = Arc::new(ReceiverConfig {
                 environment,
                 main_template: main.clone(),
+                release,
                 idle_timeout: Duration::from_secs(*idle_timeout_secs),
                 read_timeout: Duration::from_secs(*read_timeout_secs),
             });
@@ -442,12 +449,10 @@ where
     let mut ctx = HashMap::new();
     ctx.insert("hl7v2", hl7v2);
 
-    // A profile's endpoint is its `r4_url`, so the message becomes an R4
-    // resource.
     let output = match haste_fhir_converter::transform(
         &template,
         ctx,
-        &haste_fhir_converter::OutputFormat::FHIR(FHIRRelease::R4),
+        &haste_fhir_converter::OutputFormat::FHIR(config.release),
     ) {
         Ok(output) => output,
         Err(e) => {
@@ -461,26 +466,20 @@ where
     let haste_fhir_converter::Output::FHIR(resource) = output else {
         return MessageOutcome::errored("The conversion template did not produce a FHIR resource");
     };
-    let Ok(resource) = resource.into_r4() else {
-        return MessageOutcome::errored("The conversion template did not produce an R4 resource");
-    };
-
-    submit(resource, fhir_client).await
+    submit(*resource, fhir_client).await
 }
 
 /// Writes the converted resource to the server.
-async fn submit<Client>(resource: r4::Resource, fhir_client: &Client) -> MessageOutcome
+async fn submit<Client>(resource: Resource, fhir_client: &Client) -> MessageOutcome
 where
     Client: FHIRClient<(), OperationOutcomeError> + Send + Sync,
 {
     // A storage failure is `AE`, not `AR`: the message was fine and the sender
     // should send it again.
-    let stored = match resource {
-        r4::Resource::Bundle(bundle) => match &bundle.type_ {
-            t if t == &BundleType::transaction() => {
-                fhir_client.transaction((), bundle.into()).await
-            }
-            t if t == &BundleType::batch() => fhir_client.batch((), bundle.into()).await,
+    let stored = match Bundle::try_from(resource) {
+        Ok(bundle) => match &bundle.type_ {
+            t if t == &BundleType::transaction() => fhir_client.transaction((), bundle).await,
+            t if t == &BundleType::batch() => fhir_client.batch((), bundle).await,
             other => {
                 return MessageOutcome::rejected(format!(
                     "A converted Bundle must be a transaction or a batch, got {:?}",
@@ -488,10 +487,10 @@ where
                 ));
             }
         },
-        resource => {
-            let resource_type = resource.resource_type().into();
+        Err(resource) => {
+            let resource_type = resource.resource_type();
             fhir_client
-                .create((), resource_type, Resource::R4(resource))
+                .create((), resource_type, resource)
                 .await
                 .map(|_| Default::default())
         }

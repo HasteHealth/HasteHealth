@@ -17,7 +17,7 @@
 
 use crate::auth_n::constant_time;
 use argon2::{Argon2, PasswordHasher, PasswordVerifier};
-use haste_fhir_model::{r4::generated::resources::ClientApplication, terminology::IssueType};
+use haste_fhir_model::{shared::generated::resources::ClientApplication, terminology::IssueType};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_jwt::{ProjectId, TenantId};
 use haste_repository::{

@@ -2,7 +2,7 @@ use crate::{
     indexing_lock::{IndexLockProvider, postgres::ProjectLockIndex},
     traits::Worker,
 };
-use haste_fhir_model::r4::generated::resources::ResourceTypeError;
+use haste_fhir_model::ResourceTypeError;
 use haste_fhir_operation_error::{OperationOutcomeError, derive::OperationOutcomeError};
 use haste_fhir_search::config::{SearchConfig, SearchEngineBackend};
 use haste_fhir_search::{IndexResource, SearchEngine};

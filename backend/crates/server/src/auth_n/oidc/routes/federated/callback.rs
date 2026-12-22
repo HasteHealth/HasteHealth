@@ -5,17 +5,14 @@ use axum::{
 use axum_extra::{extract::Cached, routing::TypedPath};
 use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
 use haste_fhir_client::FHIRClient;
-use haste_fhir_model::r4::generated::resources as r4;
-use haste_fhir_model::{AnyResourceType, Resource, terminology::IssueType};
+use haste_fhir_model::{AnyResourceType, terminology::IssueType};
 use haste_fhir_model::{
     Bundle, BundleEntry,
-    r4::generated::{
-        resources::{
-            AccessPolicyV2Assignment, BundleEntryRequest, IdentityProvider, Membership, User,
-        },
-        types::{FHIRBoolean, FHIRString, FHIRUri, HumanName, Reference},
+    shared::generated::resources::{
+        AccessPolicyV2Assignment, BundleEntryRequest, IdentityProvider, Membership, Project, User,
     },
     terminology::{BundleType, HttpVerb, UserRole},
+    types::{FHIRBoolean, FHIRString, FHIRUri, HumanName, Reference},
 };
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_search::SearchEngine;
@@ -37,7 +34,7 @@ use crate::{
         session::{self, user::SessionAuthorizationState},
     },
     extract::path_tenant::{ProjectIdentifier, TenantIdentifier},
-    fhir_client::ServerCTX,
+    fhir_client::{ServerCTX, version_agnostic_to_resource},
     project_version::project_fhir_version,
     services::ServerState,
 };
@@ -248,7 +245,7 @@ async fn default_access_policies<
         )
         .await?;
 
-    let Some(Resource::R4(r4::Resource::Project(project))) = project else {
+    let Some(project) = project.and_then(|resource| Project::try_from(resource).ok()) else {
         return Ok(vec![]);
     };
 
@@ -309,7 +306,7 @@ async fn create_user_if_not_exists<
     target_project: &ProjectId,
     idp: &IdentityProvider,
     claims: &FederatedTokenClaims,
-) -> Result<haste_fhir_model::r4::generated::resources::User, OperationOutcomeError> {
+) -> Result<User, OperationOutcomeError> {
     let user_id = user_federated_id(idp, &claims.sub)?;
     let target_version =
         project_fhir_version(app_state.repo.as_ref(), tenant, target_project).await?;
@@ -373,22 +370,19 @@ async fn create_user_if_not_exists<
     let user_resource = entries
         .next()
         .and_then(|entry| entry.resource)
-        .and_then(|resource| match resource.into_r4() {
-            Ok(r4::Resource::User(user)) => Some(user),
-            _ => None,
-        });
+        .and_then(|resource| User::try_from(*resource).ok());
 
     let has_membership = entries
         .next()
         .and_then(|entry| entry.resource)
-        .and_then(|resource| match resource.into_r4() {
-            Ok(r4::Resource::Bundle(bundle)) => bundle
+        .and_then(|resource| Bundle::try_from(*resource).ok())
+        .and_then(|bundle| {
+            bundle
                 .entry
                 .and_then(|entries| entries.into_iter().next())
-                .and_then(|entry| entry.resource),
-            _ => None,
+                .and_then(|entry| entry.resource)
         })
-        .is_some_and(|resource| matches!(*resource, r4::Resource::Membership(_)));
+        .is_some_and(|resource| resource.as_version_agnostic::<Membership>().is_some());
 
     if let Some(user) = user_resource
         && has_membership
@@ -411,35 +405,38 @@ async fn create_user_if_not_exists<
                     )),
                     AnyResourceType::User,
                     user_id.clone(),
-                    Resource::R4(r4::Resource::User(User {
-                        id: Some(user_id.clone()),
-                        email: claims.email.clone().map(|email| {
-                            Box::new(FHIRString {
-                                value: Some(email),
-                                ..Default::default()
-                            })
-                        }),
-                        emailVerified: claims.email_verified.map(|verified| {
-                            Box::new(FHIRBoolean {
-                                value: Some(verified),
-                                ..Default::default()
-                            })
-                        }),
-                        name: federated_user_name(claims).map(Box::new),
-                        role: UserRole::member(),
-                        federated: Some(Box::new(Reference {
-                            reference: Some(Box::new(FHIRString {
-                                value: Some(format!(
-                                    "{}/{}",
-                                    AnyResourceType::IdentityProvider.as_ref(),
-                                    idp.id.as_ref().unwrap()
-                                )),
+                    version_agnostic_to_resource(
+                        SupportedFHIRVersions::SYSTEM_PROJECT.release(),
+                        User {
+                            id: Some(user_id.clone()),
+                            email: claims.email.clone().map(|email| {
+                                Box::new(FHIRString {
+                                    value: Some(email),
+                                    ..Default::default()
+                                })
+                            }),
+                            emailVerified: claims.email_verified.map(|verified| {
+                                Box::new(FHIRBoolean {
+                                    value: Some(verified),
+                                    ..Default::default()
+                                })
+                            }),
+                            name: federated_user_name(claims).map(Box::new),
+                            role: UserRole::member(),
+                            federated: Some(Box::new(Reference {
+                                reference: Some(Box::new(FHIRString {
+                                    value: Some(format!(
+                                        "{}/{}",
+                                        AnyResourceType::IdentityProvider.as_ref(),
+                                        idp.id.as_ref().unwrap()
+                                    )),
+                                    ..Default::default()
+                                })),
                                 ..Default::default()
                             })),
                             ..Default::default()
-                        })),
-                        ..Default::default()
-                    })),
+                        },
+                    )?,
                 )
                 .await?;
 
@@ -455,21 +452,24 @@ async fn create_user_if_not_exists<
                     )),
                     AnyResourceType::Membership,
                     user_id.clone(),
-                    Resource::R4(r4::Resource::Membership(Membership {
-                        id: Some(user_id.clone()),
-                        user: Box::new(Reference {
-                            reference: Some(Box::new(FHIRString {
-                                value: Some(format!(
-                                    "{}/{}",
-                                    AnyResourceType::User.as_ref(),
-                                    user_id.clone()
-                                )),
+                    version_agnostic_to_resource(
+                        target_version.release(),
+                        Membership {
+                            id: Some(user_id.clone()),
+                            user: Box::new(Reference {
+                                reference: Some(Box::new(FHIRString {
+                                    value: Some(format!(
+                                        "{}/{}",
+                                        AnyResourceType::User.as_ref(),
+                                        user_id.clone()
+                                    )),
+                                    ..Default::default()
+                                })),
                                 ..Default::default()
-                            })),
+                            }),
                             ..Default::default()
-                        }),
-                        ..Default::default()
-                    })),
+                        },
+                    )?,
                 )
                 .await?;
 
@@ -488,7 +488,8 @@ async fn create_user_if_not_exists<
                             transaction.rate_limit.clone(),
                         )),
                         AnyResourceType::AccessPolicyV2Assignment,
-                        Resource::R4(r4::Resource::AccessPolicyV2Assignment(
+                        version_agnostic_to_resource(
+                            target_version.release(),
                             AccessPolicyV2Assignment {
                                 accessPolicy: Box::new(policy),
                                 link: Box::new(Reference {
@@ -504,7 +505,7 @@ async fn create_user_if_not_exists<
                                 }),
                                 ..Default::default()
                             },
-                        )),
+                        )?,
                     )
                     .await?;
             }
@@ -514,14 +515,11 @@ async fn create_user_if_not_exists<
 
         transaction.commit().await?;
 
-        Ok(match created_user {
-            Resource::R4(r4::Resource::User(user)) => user,
-            _ => {
-                return Err(OperationOutcomeError::error(
-                    IssueType::exception(),
-                    "Failed to create federated user".to_string(),
-                ));
-            }
+        User::try_from(created_user).map_err(|_| {
+            OperationOutcomeError::error(
+                IssueType::exception(),
+                "Failed to create federated user".to_string(),
+            )
         })
     }
 }

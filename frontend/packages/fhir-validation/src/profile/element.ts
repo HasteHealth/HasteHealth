@@ -3,9 +3,7 @@
 import { eleIndexToChildIndices } from "@haste-health/codegen/traversal/structure-definition";
 import { Loc, descend, get, toJSONPointer } from "@haste-health/fhir-pointer";
 import {
-  ElementDefinition,
   OperationOutcomeIssue,
-  StructureDefinition,
   uri,
 } from "@haste-health/fhir-types/r4/types";
 import { FHIR_VERSION, Resource } from "@haste-health/fhir-types/versions";
@@ -20,7 +18,7 @@ import { validatePrimitive } from "../elements/primitive.js";
 import { validateCardinality } from "../elements/validators/cardinality.js";
 import { validateFixedValue } from "../elements/validators/fixedValue.js";
 import { validatePattern } from "../elements/validators/pattern.js";
-import { ElementLoc, ValidationCTX } from "../types.js";
+import { ElementDefinition, ElementLoc, StructureDefinition, ValidationCTX } from "../types.js";
 import {
   ascendElementLoc,
   getFoundFieldsForElement,
@@ -153,12 +151,12 @@ export async function validateSingularProfileElement(
     );
   }
 
-  const patternIssues = await validatePattern(element, root, path);
+  const patternIssues = await validatePattern(ctx, element, root, path);
   if (patternIssues.length > 0) {
     return patternIssues;
   }
 
-  const fixedValueIssues = await validateFixedValue(element, root, path);
+  const fixedValueIssues = await validateFixedValue(ctx, element, root, path);
   if (fixedValueIssues.length > 0) {
     return fixedValueIssues;
   }

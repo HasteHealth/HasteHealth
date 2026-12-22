@@ -17,8 +17,6 @@ import {
   code,
   id,
 } from "@haste-health/fhir-types/r4/types";
-import { R4 } from "@haste-health/fhir-types/versions";
-import { HasteHealthEvaluatePolicy } from "@haste-health/generated-ops/lib/r4/ops";
 
 import { getClient } from "../../../../db/client";
 import { getErrorMessage } from "../../../../utilities";
@@ -32,6 +30,7 @@ import {
 } from "./checks";
 import { RULE_ENGINE, readMatrix } from "./matrix";
 import { PanelHint, PanelWarning } from "../shared";
+import { getFHIRVersion, operations } from "../../../../db/fhirVersion";
 
 /**
  * A run, held by the host so it outlives this tab: the tab is unmounted when
@@ -109,6 +108,7 @@ export function ChecksView({
   ) => void;
 }>) {
   const client = useAtomValue(getClient);
+  const fhirVersion = useAtomValue(getFHIRVersion);
   const resourceTypes = useResourceTypes();
   const versionId = policy.meta?.versionId;
   const policyId = policy.id as id;
@@ -156,9 +156,9 @@ export function ChecksView({
   const evaluate = (entry: BundleEntry): Promise<string> =>
     client
       .invoke_instance(
-        HasteHealthEvaluatePolicy.Op,
+        operations(fhirVersion).HasteHealthEvaluatePolicy.Op,
         {},
-        R4,
+        fhirVersion,
         "AccessPolicyV2",
         policyId,
         {

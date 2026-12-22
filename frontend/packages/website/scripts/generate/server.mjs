@@ -1,12 +1,19 @@
 // A snapshot of what the local Haste Health server serves, so the site
-// documents the server rather than the artifacts it was built from:
+// documents the server rather than the artifacts it was built from. A project
+// speaks one FHIR release, so each release is snapshotted from a project of
+// its own:
 //
-//   GET [base]/metadata             -> static/fhir/R4/metadata.json
-//   GET [base]/OperationDefinition  -> static/fhir/R4/OperationDefinition/<id>.json
-//   MCP tools/list                  -> static/mcp/tools.json
+//   GET [base]/metadata             -> static/fhir/<R4|R5>/metadata.json
+//   GET [base]/OperationDefinition  -> static/fhir/<R4|R5>/OperationDefinition/<id>.json
+//   MCP tools/list (R4's project)   -> static/mcp/tools.json
 //
 // The server, tenant, project and client come from HASTE_HEALTH_* variables,
 // read from .env when the environment does not set them (see .env.example).
+// R4's project is HASTE_HEALTH_PROJECT (`system` by default). Any other
+// release's is named with the release, HASTE_HEALTH_R5_PROJECT, and so is its
+// client, HASTE_HEALTH_R5_CLIENT_ID and HASTE_HEALTH_R5_CLIENT_SECRET: a
+// client belongs to one project. A release with no project named keeps its
+// committed snapshot.
 // The client signs in with the OAuth client-credentials grant; one that only
 // allows HTTP Basic (the `basic_auth` grant type) is used that way instead.
 //
@@ -16,24 +23,40 @@
 // than at localhost, and their string enums are sorted, since the server
 // emits them in hash order.
 
+import fs from "node:fs";
 import path from "node:path";
 
 import {
   MCP_TOOLS,
-  METADATA,
-  OPERATION_DEFINITIONS,
+  RELEASES,
   loadEnv,
   relative,
   removeStale,
   writeJson,
 } from "./lib.mjs";
 
-function settings() {
-  loadEnv();
+/**
+ * Where `release` is snapshotted from and who signs in there, or nothing when
+ * the environment names no project of that release.
+ */
+function settings(release) {
   const env = process.env;
-  const clientId = env.HASTE_HEALTH_CLIENT_ID ?? env.HASTE_HEALTH_USERNAME;
+  // R4's variables are the ones there were before a second release.
+  const own = (name) =>
+    env[
+      release === RELEASES[0]
+        ? `HASTE_HEALTH_${name}`
+        : `HASTE_HEALTH_${release.name}_${name}`
+    ];
+  const project =
+    own("PROJECT") ?? (release === RELEASES[0] ? "system" : undefined);
+  if (!project) return undefined;
+  const clientId =
+    own("CLIENT_ID") ?? env.HASTE_HEALTH_CLIENT_ID ?? env.HASTE_HEALTH_USERNAME;
   const clientSecret =
-    env.HASTE_HEALTH_CLIENT_SECRET ?? env.HASTE_HEALTH_PASSWORD;
+    own("CLIENT_SECRET") ??
+    env.HASTE_HEALTH_CLIENT_SECRET ??
+    env.HASTE_HEALTH_PASSWORD;
   if (!clientId || !clientSecret) {
     throw new Error(
       "HASTE_HEALTH_CLIENT_ID and HASTE_HEALTH_CLIENT_SECRET must be set, in the environment or in .env (see .env.example).",
@@ -44,7 +67,6 @@ function settings() {
     "",
   );
   const tenant = env.HASTE_HEALTH_TENANT ?? "my-health";
-  const project = env.HASTE_HEALTH_PROJECT ?? "system";
   const base = `${url}/w/${tenant}/${project}`;
   return {
     clientId,
@@ -164,25 +186,27 @@ async function mcpTools(server, headers) {
   return sortEnums(JSON.parse(text));
 }
 
-export async function run() {
-  const server = settings();
-  const headers = { Authorization: await authorization(server) };
-
+/** Writes `release`'s CapabilityStatement and OperationDefinitions; answers what it wrote. */
+async function snapshot(release, server, headers) {
   const capabilities = await request(`${server.fhir}/metadata`, { headers });
   if (capabilities.resourceType !== "CapabilityStatement") {
     throw new Error(
       `${server.fhir}/metadata did not return a CapabilityStatement.`,
     );
   }
+  if (!capabilities.fhirVersion?.startsWith(release.fhirVersion)) {
+    throw new Error(
+      `${server.fhir} speaks FHIR ${capabilities.fhirVersion}, not ${release.name}: name a project of that release.`,
+    );
+  }
   const definitions = (await searchAll(server, headers, "OperationDefinition"))
     .filter((definition) => definition.id)
     .sort((a, b) => a.id.localeCompare(b.id));
-  const tools = await mcpTools(server, headers);
 
-  writeJson(METADATA, capabilities, { pretty: true });
+  writeJson(release.metadata, capabilities, { pretty: true });
   for (const definition of definitions) {
     writeJson(
-      path.join(OPERATION_DEFINITIONS, `${definition.id}.json`),
+      path.join(release.operationDefinitions, `${definition.id}.json`),
       definition,
       {
         pretty: true,
@@ -190,12 +214,37 @@ export async function run() {
     );
   }
   removeStale(
-    OPERATION_DEFINITIONS,
+    release.operationDefinitions,
     ".json",
     new Set(definitions.map((d) => d.id)),
   );
-  writeJson(MCP_TOOLS, tools, { pretty: true });
 
   const resources = capabilities.rest?.[0]?.resource?.length ?? 0;
-  return `${server.fhir}: ${resources} resource types, ${definitions.length} operations and ${tools.length} MCP tools, in ${relative(path.dirname(METADATA))} and ${relative(MCP_TOOLS)}`;
+  return `${release.name} from ${server.fhir}: ${resources} resource types and ${definitions.length} operations in ${relative(release.raw)}`;
+}
+
+export async function run() {
+  loadEnv();
+  const summaries = [];
+  for (const release of RELEASES) {
+    const server = settings(release);
+    if (!server) {
+      if (!fs.existsSync(release.metadata)) {
+        throw new Error(
+          `No ${release.name} project to snapshot and no committed ${relative(release.metadata)}: set HASTE_HEALTH_${release.name}_PROJECT (see .env.example).`,
+        );
+      }
+      summaries.push(`kept the committed ${release.name} snapshot`);
+      continue;
+    }
+    const headers = { Authorization: await authorization(server) };
+    summaries.push(await snapshot(release, server, headers));
+    // The MCP page documents the tools of an R4 project.
+    if (release === RELEASES[0]) {
+      const tools = await mcpTools(server, headers);
+      writeJson(MCP_TOOLS, tools, { pretty: true });
+      summaries.push(`${tools.length} MCP tools in ${relative(MCP_TOOLS)}`);
+    }
+  }
+  return summaries.join("; ");
 }

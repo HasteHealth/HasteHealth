@@ -31,13 +31,11 @@ use haste_fhir_client::{
 };
 use haste_fhir_model::{
     Bundle, BundleEntry,
-    r4::generated::{
-        resources::{BundleEntryRequest, BundleEntrySearch},
-        types::{FHIRUnsignedInt, FHIRUri},
-    },
+    shared::generated::resources::{BundleEntryRequest, BundleEntrySearch},
     terminology::{BoundCode, BundleType, HttpVerb, SearchEntryMode},
+    types::{FHIRUnsignedInt, FHIRUri},
 };
-use haste_fhir_model::{Resource, terminology::IssueType};
+use haste_fhir_model::{Json, Resource, terminology::IssueType};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_search::{SearchEngine, SearchEntry, SearchOptions};
 use haste_jwt::{
@@ -127,7 +125,7 @@ fn copies_too_much() -> OperationOutcomeError {
 }
 
 /// The bytes `value` takes as JSON, counted without building it.
-fn json_bytes<T: serde::Serialize>(value: &T) -> usize {
+fn json_bytes(value: &serde_json::Value) -> usize {
     struct Count(usize);
     impl std::io::Write for Count {
         fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
@@ -173,7 +171,7 @@ pub fn patch_resource(
     fhir_patch_request: &FHIRPatchRequest,
     max_bytes: usize,
 ) -> Result<Resource, OperationOutcomeError> {
-    let mut json: serde_json::Value = serde_json::to_value(resource).map_err(ServerError::from)?;
+    let mut json = resource.to_json_value().map_err(ServerError::from)?;
 
     // `json` is dropped when the patch fails, so the operations are applied
     // one by one without the undo log `json_patch::patch` keeps.
@@ -197,7 +195,11 @@ pub fn patch_resource(
     }
 
     let patched_bytes = json_bytes(&json);
-    if patched_bytes > max_bytes && patched_bytes >= json_bytes(resource) {
+    // The resource's own size is asked only of a result over the limit, so
+    // its text is built to be measured: counting it would compile every
+    // resource type's writer again, for the counter.
+    if patched_bytes > max_bytes && patched_bytes >= resource.to_json().map_or(0, |json| json.len())
+    {
         return Err(result_too_large(max_bytes));
     }
 
@@ -310,7 +312,7 @@ fn new_resource_id(id: &str) -> Result<(), OperationOutcomeError> {
 /// scopes on the type are all granular gets the filter that keeps it to the
 /// resources they reach; one whose access policies constrain the type, the
 /// rows they let it see.
-fn search_options<B: Backend>(
+pub(crate) fn search_options<B: Backend>(
     ctx: &ServerCTX<B>,
     request: &SearchRequest,
     count_limit: Option<u64>,
@@ -319,10 +321,9 @@ fn search_options<B: Backend>(
         SearchRequest::Type(search) => Some(&search.resource_type),
         SearchRequest::System(_) => None,
     };
-    let compartment = ctx
-        .compartment
-        .as_deref()
-        .and_then(|patient_id| patient_scope::search_filter(patient_id, resource_type));
+    let compartment = ctx.compartment.as_deref().and_then(|patient_id| {
+        patient_scope::search_filter(ctx.fhir_version.release(), patient_id, resource_type)
+    });
     let granular = resource_type.and_then(|resource_type| {
         granular_scope::search_filter(
             &ctx.user.claims.scope,

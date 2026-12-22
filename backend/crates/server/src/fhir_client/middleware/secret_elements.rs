@@ -44,7 +44,8 @@ use haste_fhir_client::request::{
     FHIRUpdateInstanceRequest, HistoryResponse, InvokeResponse, SearchResponse, UpdateRequest,
 };
 use haste_fhir_model::{
-    AnyResourceType, Resource, r4::generated::resources as r4, terminology::IssueType,
+    AnyResourceType, Resource, shared::generated::resources::ClientApplication,
+    terminology::IssueType,
 };
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_jwt::ResourceId;
@@ -125,7 +126,7 @@ async fn replaced<B: Backend>(
 
 /// A client's secret as it is to be stored, and what that does to its hash.
 async fn store_client_secret(
-    written: &mut r4::ClientApplication,
+    written: &mut ClientApplication,
     replaced: Option<&Resource>,
 ) -> Result<HashWrite, OperationOutcomeError> {
     // The secret the write sends, the one it keeps, or none.
@@ -182,15 +183,11 @@ async fn store_secret(
     written: &mut Resource,
     replaced: Option<&Resource>,
 ) -> Result<Option<HashWrite>, OperationOutcomeError> {
-    match written {
-        Resource::R4(r4::Resource::ClientApplication(client)) => {
-            store_client_secret(client, replaced).await.map(Some)
-        }
-        written @ Resource::R4(_) => {
-            store_provider_secret(written, replaced);
-            Ok(None)
-        }
+    if let Some(client) = written.as_version_agnostic_mut::<ClientApplication>() {
+        return store_client_secret(client, replaced).await.map(Some);
     }
+    store_provider_secret(written, replaced);
+    Ok(None)
 }
 
 /// `request`, a write of a resource that holds a secret, made ready to store:
@@ -448,14 +445,15 @@ impl<B: Backend> Middleware<B> for SecretElements {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use haste_fhir_model::{FHIRRelease, Json};
     use serde_json::{Value, json};
 
     fn resource(json: Value) -> Resource {
-        Resource::R4(serde_json::from_value(json).unwrap())
+        FHIRRelease::R4.parse_any_type_value(json).unwrap()
     }
 
     fn json_of(resource: &Resource) -> Value {
-        serde_json::to_value(resource).unwrap()
+        resource.to_json_value().unwrap()
     }
 
     fn masked() -> Value {

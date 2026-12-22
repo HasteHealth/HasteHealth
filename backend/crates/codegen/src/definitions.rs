@@ -275,35 +275,55 @@ fn unwrap_bundle(value: Value) -> Vec<Value> {
 /// generated `ResourceType` accepts: a resource's `type` and, where it differs,
 /// its `id`.
 #[derive(Debug, Clone, Default)]
-pub struct ResourceTypes(BTreeSet<String>);
+pub struct ResourceTypes {
+    names: BTreeSet<String>,
+    /// The abstract resource types (`DomainResource`, R5's `CanonicalResource`):
+    /// what a resource of any of several types is.
+    abstract_: BTreeSet<String>,
+}
 
 impl ResourceTypes {
     #[must_use]
     pub fn new(definitions: &[StructureDefinition]) -> Self {
-        Self(
-            definitions
+        Self {
+            names: definitions
                 .iter()
                 .filter(|sd| sd.is_generated_resource())
                 .flat_map(|sd| [sd.type_.clone(), sd.id.clone()])
                 .flatten()
                 .collect(),
-        )
+            abstract_: definitions
+                .iter()
+                .filter(|sd| sd.is_abstract_resource())
+                .filter_map(|sd| sd.type_.clone())
+                .collect(),
+        }
     }
 
     #[must_use]
     pub fn contains(&self, name: &str) -> bool {
-        self.0.contains(name)
+        self.names.contains(name)
+    }
+
+    /// Whether `name` is an abstract resource type, which no resource is of
+    /// alone.
+    #[must_use]
+    pub fn is_abstract(&self, name: &str) -> bool {
+        self.abstract_.contains(name)
     }
 
     #[must_use]
     pub fn is_empty(&self) -> bool {
-        self.0.is_empty()
+        self.names.is_empty()
     }
 }
 
 impl<S: Into<String>> FromIterator<S> for ResourceTypes {
     fn from_iter<I: IntoIterator<Item = S>>(names: I) -> Self {
-        Self(names.into_iter().map(Into::into).collect())
+        Self {
+            names: names.into_iter().map(Into::into).collect(),
+            abstract_: BTreeSet::new(),
+        }
     }
 }
 
@@ -326,6 +346,55 @@ impl StructureDefinition {
     pub fn is_generated_resource(&self) -> bool {
         self.kind.as_deref() == Some("resource") && self.is_generated()
     }
+
+    /// Whether the definition is an abstract resource type's, such as
+    /// `DomainResource`: one the generated `Resource` has no variant of.
+    #[must_use]
+    pub fn is_abstract_resource(&self) -> bool {
+        self.kind.as_deref() == Some("resource")
+            && self.abstract_ == Some(true)
+            && matches!(self.derivation.as_deref(), None | Some("specialization"))
+    }
+}
+
+/// `definitions` without the abstract data types no element is of. Such a type
+/// (R5's `Base`, `DataType`, `PrimitiveType` and `BackboneType`) only says what
+/// others inherit, so nothing would hold its struct. `Element` and
+/// `BackboneElement` stay: elements are of them.
+#[must_use]
+pub fn without_unheld_abstract_types(
+    definitions: Vec<StructureDefinition>,
+) -> Vec<StructureDefinition> {
+    let held: BTreeSet<&str> = definitions
+        .iter()
+        .filter_map(|definition| definition.snapshot.as_ref())
+        .flat_map(|snapshot| &snapshot.element)
+        .flat_map(|element| &element.type_)
+        .filter_map(|type_| type_.code.as_deref())
+        .collect();
+
+    let unheld: BTreeSet<String> = definitions
+        .iter()
+        .filter(|definition| {
+            definition.abstract_ == Some(true)
+                && definition.kind.as_deref() == Some("complex-type")
+                && definition
+                    .type_
+                    .as_deref()
+                    .is_some_and(|name| !held.contains(name))
+        })
+        .filter_map(|definition| definition.type_.clone())
+        .collect();
+
+    definitions
+        .into_iter()
+        .filter(|definition| {
+            definition
+                .type_
+                .as_ref()
+                .is_none_or(|name| !unheld.contains(name))
+        })
+        .collect()
 }
 
 #[cfg(test)]
@@ -342,6 +411,32 @@ mod tests {
         .expect("definitions load")
         .of_type()
         .expect("StructureDefinitions read")
+    }
+
+    /// R5's abstract `Base`, `DataType`, `PrimitiveType` and `BackboneType`
+    /// type no element, so no struct is generated for them. `Element` and
+    /// `BackboneElement` type elements in both releases, and stay.
+    #[test]
+    fn abstract_types_no_element_is_of_are_left_out() {
+        let types = |release| -> Vec<String> {
+            without_unheld_abstract_types(structure_definitions(release))
+                .into_iter()
+                .filter_map(|definition| definition.type_)
+                .collect()
+        };
+
+        for release in ["r4", "r5"] {
+            let types = types(release);
+            for kept in ["Element", "BackboneElement", "Patient"] {
+                assert!(types.iter().any(|name| name == kept), "{release}: {kept}");
+            }
+            for left_out in ["Base", "DataType", "PrimitiveType", "BackboneType"] {
+                assert!(
+                    !types.iter().any(|name| name == left_out),
+                    "{release}: {left_out}"
+                );
+            }
+        }
     }
 
     #[test]

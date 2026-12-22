@@ -1,0 +1,189 @@
+{
+    "id": "cross-release-r5-parameters",
+    "url": "https://haste.health/fhir/TestScript/cross-release-r5-parameters",
+    "title": "R5 refuses R4's Parameters elements",
+    "name": "R5 refuses R4's Parameters elements",
+    "status": "active",
+    "description": "Every element only R4's Parameters has is refused by a R5 project: each is added by a JSON Patch to a Parameters the project accepted, and the patch is refused.",
+    "resourceType": "TestScript",
+    "contained": [
+        {
+            "id": "parameters-accepted-1",
+            "resourceType": "Parameters",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "cross-release-r5-parameters-test"
+                    }
+                ]
+            }
+        },
+        {
+            "id": "patch-1",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL3BhcmFtZXRlciIsICJ2YWx1ZSI6IFt7Im5hbWUiOiAiZXhhbXBsZSIsICJ2YWx1ZUNvbnRyaWJ1dG9yIjogeyJ0eXBlIjogImF1dGhvciIsICJuYW1lIjogImV4YW1wbGUifX1dfV0="
+        }
+    ],
+    "fixture": [
+        {
+            "id": "fixture-parameters-accepted-1",
+            "resource": {
+                "reference": "#parameters-accepted-1"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-1",
+            "resource": {
+                "reference": "#patch-1"
+            },
+            "autocreate": false,
+            "autodelete": false
+        }
+    ],
+    "test": [
+        {
+            "id": "01-create-parameters",
+            "name": "An R5 Parameters is accepted",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "create"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "create"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "Parameters",
+                        "sourceId": "fixture-parameters-accepted-1",
+                        "responseId": "parameters-accepted-1-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "resource": "Parameters",
+                        "direction": "response",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "parameters-accepted-1-created"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "02-refuse-1",
+            "name": "Parameters.parameter.valueContributor (R4 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "Parameters",
+                        "targetId": "parameters-accepted-1-response",
+                        "sourceId": "fixture-patch-1",
+                        "responseId": "patch-1-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "patch-1-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]valueContributor[^A-Za-z0-9].*')",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "patch-1-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "03-unchanged-parameters",
+            "name": "The Parameters is as it was created",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "read"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "read"
+                                    }
+                                ]
+                            }
+                        ],
+                        "targetId": "parameters-accepted-1-response",
+                        "responseId": "parameters-accepted-1-response-read"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "Parameters.meta.versionId",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "parameters-accepted-1-response-unchanged",
+                        "operator": "equals",
+                        "compareToSourceId": "parameters-accepted-1-response",
+                        "compareToSourceExpression": "Parameters.meta.versionId"
+                    }
+                }
+            ]
+        }
+    ],
+    "teardown": {
+        "action": [
+            {
+                "operation": {
+                    "type": {
+                        "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                        "code": "deleteCondMultiple"
+                    },
+                    "resource": "Parameters",
+                    "params": "_tag=cross-release-r5-parameters-test",
+                    "description": "Delete Parameters resources created in test.",
+                    "encodeRequestUrl": false
+                }
+            }
+        ]
+    }
+}

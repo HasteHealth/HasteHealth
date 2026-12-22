@@ -16,6 +16,21 @@
       "assertionsPassing": 11684
     },
     {
+      "id": "core-r5",
+      "title": "FHIR R5 core",
+      "page": "/docs/reference/conformance/test-coverage-r5",
+      "generatedAt": "2026-12-20T00:32:58.374Z",
+      "backends": [
+        "postgres",
+        "elasticsearch"
+      ],
+      "testScripts": 167,
+      "testScriptsPassing": 135,
+      "knownGaps": 32,
+      "assertions": 13560,
+      "assertionsPassing": 13479
+    },
+    {
       "id": "us-core",
       "title": "US Core 9.0.0",
       "page": "/docs/reference/conformance/us-core",
@@ -99,6 +114,21 @@
       "knownGaps": 0,
       "assertions": 410,
       "assertionsPassing": 410
+    },
+    {
+      "id": "cross-release",
+      "title": "FHIR release isolation",
+      "page": "/docs/reference/conformance/cross-release",
+      "generatedAt": "2026-12-20T00:37:48.232Z",
+      "backends": [
+        "postgres",
+        "elasticsearch"
+      ],
+      "testScripts": 191,
+      "testScriptsPassing": 191,
+      "knownGaps": 0,
+      "assertions": 3374,
+      "assertionsPassing": 3374
     }
   ]
 }

@@ -15,10 +15,10 @@ use haste_access_control::{
 };
 use haste_fhir_client::{
     FHIRClient,
-    request::{FHIRReadRequest, FHIRRequest, SearchRequest},
+    request::{FHIRReadRequest, FHIRRequest, FHIRResponse, SearchRequest},
 };
 use haste_fhir_model::{AnyResourceType, Resource};
-use haste_fhir_model::{BundleEntry, r4::generated::resources::AccessPolicyV3RuleObligation};
+use haste_fhir_model::{BundleEntry, shared::generated::resources::AccessPolicyV3RuleObligation};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_search::{AllOf, AnyOf, Rows};
 use haste_jwt::{ProjectId, TenantId, UserRole, VersionId};
@@ -298,6 +298,16 @@ impl<Client: FHIRClient<Arc<ServerCTX<Client>>, OperationOutcomeError> + 'static
         decision
     }
 
+    /// [`check`](Self::check) with `%target` the instance the request answers
+    /// with, `returned`, where that is not the one a read by its id finds.
+    pub(crate) async fn check_returned(
+        &self,
+        request: &FHIRRequest,
+        returned: &Resource,
+    ) -> Result<(), OperationOutcomeError> {
+        evaluate_request_policy_on(&self.auth, request, Some(returned), &self.policies).await
+    }
+
     /// [`check`](Self::check) for a search; when the policies permit it, the
     /// rows of each type their constraint rules narrow it, and what it
     /// includes, to. A type not listed is not narrowed.
@@ -393,7 +403,15 @@ impl<B: Backend> Middleware<B> for AccessControl {
                     }
                 };
 
+                // A version read names a version, and the check above read the
+                // current one as `%target`: the version it returns is checked too.
+                let version_read =
+                    matches!(request, FHIRRequest::VersionRead(_)).then(|| request.clone());
                 let response = next.run(state, ctx, request).await?;
+                if let (Some(request), FHIRResponse::VersionRead(read)) = (&version_read, &response)
+                {
+                    policy.check_returned(request, &read.resource).await?;
+                }
 
                 Ok(map_search_entries(response, |entries| {
                     filter_unauthorized_includes(entries, &policy.auth, &policy.policies)
@@ -409,7 +427,9 @@ mod tests {
     use super::*;
     use crate::auth_n::middleware::jwt::User;
     use crate::fhir_client::middleware::custom_models::access_policy_v3::load_v2;
-    use haste_fhir_client::request::{DeleteRequest, FHIRCreateRequest, FHIRDeleteInstanceRequest};
+    use haste_fhir_client::request::{
+        DeleteRequest, FHIRCreateRequest, FHIRDeleteInstanceRequest, FHIRVersionReadRequest,
+    };
     use haste_fhir_client::{
         request::{FHIRRequest, FHIRResponse, FHIRSearchTypeRequest, SearchRequest},
         url::{ParsedParameter, ParsedParameters},
@@ -418,17 +438,13 @@ mod tests {
     use haste_fhir_model::{AnyResourceType, terminology::IssueType};
     use haste_fhir_model::{
         Bundle, Parameters,
-        r4::generated::{
-            resources::{
-                AccessPolicyV2, AccessPolicyV2Attribute, AccessPolicyV2AttributeOperation,
-                AccessPolicyV2Rule, AccessPolicyV2RuleCondition,
-                AccessPolicyV2RuleTargetExpression, AccessPolicyV3, AccessPolicyV3Attribute,
-                AccessPolicyV3AttributeOperation, AccessPolicyV3Manifest,
-                AccessPolicyV3ManifestAttribute, AccessPolicyV3Rule, AccessPolicyV3RuleCondition,
-                AccessPolicyV3RuleTarget, BundleEntrySearch, CareTeam, Encounter, Observation,
-                Patient, Practitioner,
-            },
-            types::{CodeableConcept, FHIRBoolean, FHIRCode, FHIRId, FHIRString, Reference},
+        r4::generated::resources::{CareTeam, Encounter, Observation, Patient, Practitioner},
+        shared::generated::resources::{
+            AccessPolicyV2, AccessPolicyV2Attribute, AccessPolicyV2AttributeOperation,
+            AccessPolicyV2Rule, AccessPolicyV2RuleCondition, AccessPolicyV2RuleTargetExpression,
+            AccessPolicyV3, AccessPolicyV3Attribute, AccessPolicyV3AttributeOperation,
+            AccessPolicyV3Manifest, AccessPolicyV3ManifestAttribute, AccessPolicyV3Rule,
+            AccessPolicyV3RuleCondition, AccessPolicyV3RuleTarget, BundleEntrySearch,
         },
         terminology::{
             AccessPolicyAttributeOperationTypes, AccessPolicyRuleEffect, AccessPolicyv2Engine,
@@ -436,6 +452,7 @@ mod tests {
             Accesspolicyv3rulekind, Accesspolicyv3ruletype, BoundCode, ObservationStatus,
             SearchEntryMode,
         },
+        types::{CodeableConcept, FHIRBoolean, FHIRCode, FHIRId, FHIRString, Reference},
     };
     use haste_jwt::{
         AuthorId, AuthorKind, ProjectId, ResourceId, TenantId, UserRole,
@@ -1667,6 +1684,42 @@ mod tests {
         );
     }
 
+    /// The current version is the nurse's own patient; an earlier one was not.
+    #[tokio::test]
+    async fn a_version_read_is_decided_on_the_version_it_returns() {
+        let client = FakeClient {
+            resources: HashMap::from([(
+                (AnyResourceType::Patient, "p1".to_string()),
+                patient("p1", "Practitioner/p-1"),
+            )]),
+            ..Default::default()
+        };
+        let policy = RequestPolicy {
+            auth: nurse_with(client),
+            policies: v3_only(vec![own_patients("a")]),
+            version_ids: vec![],
+        };
+        let version_read = FHIRRequest::VersionRead(FHIRVersionReadRequest {
+            resource_type: AnyResourceType::Patient,
+            id: "p1".to_string(),
+            version_id: VersionId::new("1".to_string()),
+        });
+
+        // By the id it names, the request reads the current version.
+        assert!(policy.check(&version_read).await.is_ok());
+        let earlier = patient("p1", "Practitioner/p-2");
+        let error = policy
+            .check_returned(&version_read, &earlier)
+            .await
+            .unwrap_err();
+        assert_eq!(
+            diagnostics(&error),
+            "No policy has granted access to your request."
+        );
+        let current = patient("p1", "Practitioner/p-1");
+        assert!(policy.check_returned(&version_read, &current).await.is_ok());
+    }
+
     #[tokio::test]
     async fn a_search_reads_no_target() {
         let client = FakeClient::default();
@@ -1827,7 +1880,7 @@ mod tests {
                 Accesspolicyv3ruletype::deny()
             },
             data: Some(vec![
-                haste_fhir_model::r4::generated::resources::AccessPolicyV3RuleData {
+                haste_fhir_model::shared::generated::resources::AccessPolicyV3RuleData {
                     resourceType: Box::new(FHIRCode::from("Observation".to_string())),
                     search: Box::new(string(search)),
                 },

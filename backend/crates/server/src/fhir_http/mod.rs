@@ -12,7 +12,7 @@ use haste_fhir_client::request::{
 use haste_fhir_client::url::{ParseError, ParsedParameters};
 use haste_fhir_model::terminology::BundleType;
 use haste_fhir_model::{AnyResourceType, Resource};
-use haste_fhir_model::{Bundle, Parameters, r4::generated::resources::ResourceTypeError};
+use haste_fhir_model::{Bundle, Parameters, ResourceTypeError};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_operation_error::derive::OperationOutcomeError;
 use haste_fhir_serialization_json::errors::DeserializeError;

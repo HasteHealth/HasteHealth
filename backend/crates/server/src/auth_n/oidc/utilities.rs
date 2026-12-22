@@ -1,4 +1,4 @@
-use haste_fhir_model::r4::generated::resources::ClientApplication;
+use haste_fhir_model::shared::generated::resources::ClientApplication;
 use haste_fhir_model::terminology::IssueType;
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_jwt::TenantId;
@@ -165,7 +165,7 @@ pub async fn revoke_refresh_tokens<Repo: Repository>(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use haste_fhir_model::r4::generated::types::FHIRString;
+    use haste_fhir_model::types::FHIRString;
 
     fn client(redirect_uris: &[&str]) -> ClientApplication {
         ClientApplication {

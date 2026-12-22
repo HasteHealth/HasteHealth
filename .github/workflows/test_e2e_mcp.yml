@@ -81,7 +81,6 @@ jobs:
         run: |
           ./target/debug/haste-health admin migrate search
           ./target/debug/haste-health admin migrate repo
-          ./target/debug/haste-health admin migrate artifacts
         working-directory: ./backend
 
       - name: Start server and worker
@@ -96,11 +95,9 @@ jobs:
           ./target/debug/haste-health admin client create --id testing --secret testing --tenant my-health --project system --grant-type client-credentials
         working-directory: ./backend
 
-      # tools/list finds the operation tools through search, and terminology
-      # operations find their ValueSets the same way, so the artifacts have to
-      # be indexed first. This also has to come before the first token: a
-      # token lists the client's access policies found through search.
-      - name: Wait for artifacts to be indexed
+      # A token lists the client's access policies found through search, so
+      # index before the first one.
+      - name: Wait for indexing
         run: bash .github/scripts/wait_for_indexing.sh 600
 
       - name: Wait for server

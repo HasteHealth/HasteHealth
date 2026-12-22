@@ -1,7 +1,7 @@
 ---
 sidebar_position: 0
 title: What is Haste Health?
-description: An overview of Haste Health, a high-performance, self-hosted FHIR R4 clinical data repository with multi-tenant architecture and OAuth 2.0.
+description: An overview of Haste Health, a high-performance, self-hosted FHIR R4 and R5 clinical data repository with multi-tenant architecture and OAuth 2.0.
 tags:
   - overview
   - introduction
@@ -11,8 +11,9 @@ import DataFlowDiagram from '@site/src/components/DataFlowDiagram';
 
 # What is Haste Health?
 
-Haste Health is an open-source, self-hosted FHIR R4 clinical data
-repository, written in Rust and built for AI agents. In plain terms: point
+Haste Health is an open-source, self-hosted FHIR clinical data
+repository, written in Rust and built for AI agents. It serves FHIR R4 and
+FHIR R5, [one version per project](/docs/core_concepts/fhir_versions). In plain terms: point
 Epic, Cerner, HL7v2 feeds, or any other FHIR-compatible system at it, and you
 get back one normalized FHIR API that your apps, dashboards, and AI agents
 can all read and write against.

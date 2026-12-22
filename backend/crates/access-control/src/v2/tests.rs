@@ -10,21 +10,20 @@ use haste_fhir_client::request::{
     FHIRCreateRequest, FHIRDeleteInstanceRequest, FHIRReadRequest, FHIRRequest,
 };
 use haste_fhir_model::r4::generated::resources as r4;
-use haste_fhir_model::r4::generated::resources::AccessPolicyV2RuleTargetExpression as Expression;
+use haste_fhir_model::shared::generated::resources::AccessPolicyV2RuleTargetExpression as Expression;
 use haste_fhir_model::{AnyResourceType, FHIRRelease, Resource};
 use haste_fhir_model::{
-    r4::generated::{
-        resources::{
-            AccessPolicyV2, AccessPolicyV2Attribute, AccessPolicyV2AttributeOperation,
-            AccessPolicyV2Rule, AccessPolicyV2RuleCondition, AccessPolicyV2RuleTarget,
-            AccessPolicyV3, AccessPolicyV3Rule, Observation,
-        },
-        types::{FHIRCode, FHIRId, FHIRString},
+    r4::generated::resources::Observation,
+    shared::generated::resources::{
+        AccessPolicyV2, AccessPolicyV2Attribute, AccessPolicyV2AttributeOperation,
+        AccessPolicyV2Rule, AccessPolicyV2RuleCondition, AccessPolicyV2RuleTarget, AccessPolicyV3,
+        AccessPolicyV3Rule,
     },
     terminology::{
         AccessPolicyAttributeOperationTypes, AccessPolicyRuleEffect, AccessPolicyv2CombineBehavior,
         AccessPolicyv2Engine, Accesspolicyv3attributescope,
     },
+    types::{FHIRCode, FHIRId, FHIRString},
 };
 
 fn written(language: &str, expression: &str) -> Expression {

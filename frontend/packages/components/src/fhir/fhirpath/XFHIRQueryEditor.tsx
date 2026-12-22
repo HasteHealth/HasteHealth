@@ -10,7 +10,7 @@ import React, { useMemo, useRef } from "react";
 import createHTTPClient from "@haste-health/client/http";
 import { FHIRPathScope } from "@haste-health/lang-fp";
 import { XFHIRQueryShape, xFhirQuery } from "@haste-health/lang-x-fhir-query";
-import { FHIR_VERSION, R4 } from "@haste-health/fhir-types/versions";
+import { FHIR_VERSION } from "@haste-health/fhir-types/versions";
 
 import {
   fhirPathCompletions as requestPathCompletions,
@@ -49,8 +49,8 @@ export interface XFHIRQueryEditorProps {
    * `{{ }}`. Left out, only the expressions are completed.
    */
   client?: HTTPClient;
-  /** The FHIR version of the server and the types. Default R4. */
-  fhirVersion?: FHIR_VERSION;
+  /** The FHIR version of the server and the types. */
+  fhirVersion: FHIR_VERSION;
   placeholder?: string;
   readOnly?: boolean;
   autoFocus?: boolean;
@@ -122,7 +122,7 @@ export function XFHIRQueryEditor({
   resourceType,
   scope,
   client,
-  fhirVersion = R4,
+  fhirVersion,
   placeholder,
   readOnly = false,
   autoFocus,

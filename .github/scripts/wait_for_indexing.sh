@@ -5,8 +5,8 @@
 # index has been refreshed since.
 #
 # TestScripts wait for their own writes (`--index-wait-ms`), but not for data
-# loaded before them, such as `admin migrate artifacts` or the US Core
-# profiles, which terminology and profile validation look up through search.
+# loaded before them, such as the US Core profiles, which profile validation
+# looks up through search, or a client's access policies, which a token lists.
 #
 # usage: wait_for_indexing.sh [timeout-seconds]   (default 600)
 # Reads the repo database URL from `HASTE_REPO.database_url` and the active

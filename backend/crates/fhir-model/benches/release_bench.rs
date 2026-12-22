@@ -6,7 +6,7 @@ use std::hint::black_box;
 
 use criterion::{BatchSize, Criterion, criterion_group, criterion_main};
 use haste_fhir_model::r4::generated::resources::{self as r4, ResourceType};
-use haste_fhir_model::{AnyResourceType, FHIRRelease, Resource};
+use haste_fhir_model::{AnyResourceType, FHIRRelease, Json, Resource};
 
 const PATIENT: &str = r#"{"resourceType":"Patient","id":"b0a06ead-cc42-aa48-dad6-841d4aa679fa","meta":{"versionId":"12","lastUpdated":"2024-03-15T10:30:00.123+00:00"},"active":true,"name":[{"use":"official","family":"Chalmers","given":["Peter","James"]}],"telecom":[{"system":"phone","value":"(03) 5555 6473","use":"work"}],"gender":"male","birthDate":"1974-12-25","address":[{"use":"home","line":["534 Erewhon St"],"city":"PleasantVille","postalCode":"3999"}]}"#;
 
@@ -31,7 +31,7 @@ fn request(c: &mut Criterion) {
 
     // The body of a create or an update.
     group.bench_function("body, R4's own", |b| {
-        b.iter(|| black_box(ResourceType::Patient).deserialize(black_box(PATIENT)));
+        b.iter(|| black_box(ResourceType::Patient).deserialize(black_box(PATIENT.as_bytes())));
     });
     group.bench_function("body, through the release", |b| {
         b.iter(|| {
@@ -52,7 +52,9 @@ fn resource(c: &mut Criterion) {
         size_of::<r4::Resource>(),
         size_of::<Resource>()
     );
-    let own = ResourceType::Patient.deserialize(PATIENT).unwrap();
+    let own = ResourceType::Patient
+        .deserialize(PATIENT.as_bytes())
+        .unwrap();
     let any = Resource::R4(own.clone());
     let mut group = c.benchmark_group("resource");
 
@@ -68,6 +70,10 @@ fn resource(c: &mut Criterion) {
     });
     group.bench_function("to JSON, any release", |b| {
         b.iter(|| serde_json::to_vec(black_box(&any)).unwrap());
+    });
+    // The writer compiled in the model, beside the one compiled here above.
+    group.bench_function("to JSON, any release, by the model's writer", |b| {
+        b.iter(|| black_box(&any).to_json().unwrap());
     });
 
     // A resource read from storage put in a bundle entry: what a search does

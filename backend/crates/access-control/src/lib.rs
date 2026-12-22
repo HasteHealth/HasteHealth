@@ -1,5 +1,5 @@
 use haste_fhir_client::FHIRClient;
-use haste_fhir_model::r4::generated::resources::AccessPolicyV3;
+use haste_fhir_model::shared::generated::resources::AccessPolicyV3;
 use haste_fhir_model::{AnyResourceType, Resource};
 use haste_fhir_operation_error::OperationOutcomeError;
 use std::sync::Arc;

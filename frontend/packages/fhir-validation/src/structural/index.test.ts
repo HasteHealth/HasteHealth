@@ -28,7 +28,7 @@ type Validator = (
 function createValidator(
   ctx: ValidationCTX,
   type: uri,
-  path: Loc<any, any, any> = typedPointer()
+  path: Loc<any, any, any> = typedPointer(ctx.fhirVersion)
 ): Validator {
   return (value: unknown) => {
     return validate(ctx, type, value, path);

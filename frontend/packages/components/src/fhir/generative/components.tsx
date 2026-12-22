@@ -182,6 +182,7 @@ const BaseTypeComponents: Record<string, TypeComponent> = {
   Expression: (props) => (
     <ComplexTypes.FHIRExpressionEditable
       {...deriveSharedProps<Expression>(props)}
+      fhirVersion={props.fhirVersion}
     />
   ),
   HumanName: (props) => (

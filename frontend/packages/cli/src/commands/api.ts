@@ -10,8 +10,8 @@ import {
   code,
   id,
 } from "@haste-health/fhir-types/r4/types";
-import * as r4bSets from "@haste-health/fhir-types/r4b/sets";
-import { FHIR_VERSION, R4, R4B } from "@haste-health/fhir-types/versions";
+import * as r5Sets from "@haste-health/fhir-types/r5/sets";
+import { FHIR_VERSION, R4, R5 } from "@haste-health/fhir-types/versions";
 
 import { createClient } from "../client.js";
 import { CONFIG_LOCATION } from "../config.js";
@@ -26,8 +26,8 @@ function validateResourceType(
     case R4: {
       return r4Sets.resourceTypes.has(resourceType);
     }
-    case R4B: {
-      return r4bSets.resourceTypes.has(resourceType);
+    case R5: {
+      return r5Sets.resourceTypes.has(resourceType);
     }
   }
 }

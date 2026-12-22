@@ -3,7 +3,7 @@ import { EditorView } from "@codemirror/view";
 import React, { useMemo, useRef } from "react";
 
 import { FHIRPathScope, fhirpath, fhirpathScope } from "@haste-health/lang-fp";
-import { FHIR_VERSION, R4 } from "@haste-health/fhir-types/versions";
+import { FHIR_VERSION } from "@haste-health/fhir-types/versions";
 
 import { FRAMED_CLASS, editingSetup, editorTheme, useEditor } from "./editor";
 import { fhirTypeProvider } from "./types";
@@ -21,8 +21,8 @@ export interface FHIRPathEditorProps {
    * means to. FHIR types come from `fhirVersion` unless it sets `types`.
    */
   scope?: FHIRPathScope;
-  /** The FHIR version the types come from. Default R4. */
-  fhirVersion?: FHIR_VERSION;
+  /** The FHIR version the types come from. */
+  fhirVersion: FHIR_VERSION;
   placeholder?: string;
   readOnly?: boolean;
   autoFocus?: boolean;
@@ -66,7 +66,7 @@ export function FHIRPathEditor({
   onChange,
   onSubmit,
   scope,
-  fhirVersion = R4,
+  fhirVersion,
   placeholder,
   readOnly = false,
   autoFocus,

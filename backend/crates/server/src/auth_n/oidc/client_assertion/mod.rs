@@ -17,7 +17,7 @@ use crate::{
     services::ServerState,
 };
 use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
-use haste_fhir_model::r4::generated::resources::ClientApplication;
+use haste_fhir_model::shared::generated::resources::ClientApplication;
 use haste_fhir_search::SearchEngine;
 use haste_fhir_terminology::FHIRTerminology;
 use haste_jwt::{ProjectId, TenantId};

@@ -10,12 +10,12 @@ import {
   id,
   uri,
 } from "@haste-health/fhir-types/r4/types";
-import { R4 } from "@haste-health/fhir-types/versions";
 
 import ResourceEditorComponent, {
   AdditionalContent,
 } from "../../components/ResourceEditor";
 import { getClient } from "../../db/client";
+import { getFHIRVersion } from "../../db/fhirVersion";
 
 interface SubscriptionEditorProps extends AdditionalContent {
   resource: Subscription | undefined;
@@ -174,6 +174,7 @@ function SimpleSubscriptionView({
   onChange: React.Dispatch<React.SetStateAction<ConcreteType | undefined>>;
 }>) {
   const client = useAtomValue(getClient);
+  const fhirVersion = useAtomValue(getFHIRVersion);
   const [channel, setChannel] = useState<
     Subscription["channel"]["type"] | undefined
   >();
@@ -196,7 +197,7 @@ function SimpleSubscriptionView({
         <FHIRCodeEditable
           required
           client={client}
-          fhirVersion={R4}
+          fhirVersion={fhirVersion}
           system={"http://hl7.org/fhir/ValueSet/subscription-status" as uri}
           label="Status"
           value={resource?.status}

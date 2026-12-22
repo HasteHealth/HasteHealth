@@ -7,7 +7,7 @@ use crate::fhir_client::{
     subscription_limits::resource_limits::{TenantResourceLimit, get_tenant_resource_limits},
     utilities::request_to_resource_type,
 };
-use haste_fhir_client::request::FHIRRequest;
+use haste_fhir_client::{request::FHIRRequest, url::ParsedParameters};
 use haste_fhir_model::terminology::IssueType;
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_jwt::claims::SubscriptionTier;
@@ -35,6 +35,21 @@ fn get_request_limits(
     }
 }
 
+/// Asks for the total only: the limit reads nothing else from the result.
+fn count_parameters() -> Result<ParsedParameters, OperationOutcomeError> {
+    "?_count=0&_total=accurate".try_into().map_err(|e| {
+        tracing::error!(
+            "Failed to construct search query for subscription tier limit middleware: {}",
+            e
+        );
+
+        OperationOutcomeError::fatal(
+            IssueType::exception(),
+            "Failed to construct search query for subscription tier limit middleware".to_string(),
+        )
+    })
+}
+
 impl<B: Backend> Middleware<B> for TenantTierLimits {
     fn call<'a>(
         &'a self,
@@ -55,18 +70,7 @@ impl<B: Backend> Middleware<B> for TenantTierLimits {
                     continue;
                 };
 
-                let parameters = "?_total=accurate".try_into().map_err(|e| {
-                    tracing::error!(
-                        "Failed to construct search query for subscription tier limit middleware: {}",
-                        e
-                    );
-
-                    OperationOutcomeError::fatal(
-                        IssueType::exception(),
-                        "Failed to construct search query for subscription tier limit middleware"
-                            .to_string(),
-                    )
-                })?;
+                let parameters = count_parameters()?;
 
                 // `None` is the tenant's total footprint, counted across every
                 // resource type; `Some` is the cap on one type.
@@ -106,5 +110,27 @@ impl<B: Backend> Middleware<B> for TenantTierLimits {
 
             next.run(state, ctx, request).await
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use haste_fhir_client::url::ParsedParameter;
+
+    #[test]
+    fn count_parameters_ask_for_total_only() {
+        let parameters = count_parameters().unwrap();
+        let pairs: Vec<_> = parameters
+            .parameters()
+            .iter()
+            .map(|p| match p {
+                ParsedParameter::Result(p) => (p.name.as_str(), p.value.as_slice()),
+                ParsedParameter::Resource(_) => panic!("unexpected resource parameter"),
+            })
+            .collect();
+        assert_eq!(pairs.len(), 2);
+        assert_eq!(pairs[0], ("_count", ["0".to_string()].as_slice()));
+        assert_eq!(pairs[1], ("_total", ["accurate".to_string()].as_slice()));
     }
 }

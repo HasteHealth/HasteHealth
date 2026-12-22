@@ -5,10 +5,12 @@ import {
   Parameters,
 } from "@haste-health/fhir-types/lib/generated/r4/types";
 
+import { R4 } from "@haste-health/fhir-types/lib/versions";
+
 import { Operation } from "./index";
 
 test("TEST Parse to object", async () => {
-  const op = new Operation({
+  const op = new Operation(R4, {
     id: "ebabc714-f229-4d1b-bc7f-720209d3aae7",
     code: "worker-testing",
     kind: "operation",

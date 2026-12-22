@@ -1,6 +1,6 @@
 # haste-testscript-runner
 
-Runs FHIR `TestScript` resources against a FHIR server and produces a `TestReport`. It is the engine behind `haste-health testscript run`, which executes Haste Health's conformance suites (core resources, US Core, ONC (g)(10), access control, SQL on FHIR) in CI and feeds the conformance pages on the website. It is server-agnostic: anything reachable through a [`haste-fhir-client`](https://crates.io/crates/haste-fhir-client) HTTP client can be tested.
+Runs FHIR `TestScript` resources against a FHIR server and produces a `TestReport`. It is the engine behind `haste-health testscript run`, which executes Haste Health's conformance suites (core resources, US Core, ONC (g)(10), access control, SQL on FHIR) in CI and feeds the conformance pages on the website. It is server-agnostic: anything reachable through a [`haste-fhir-client`](https://crates.io/crates/haste-fhir-client) HTTP client can be tested. A TestScript and a TestReport are resources each FHIR release defines in its own way, so the runner reads a release's `TestScript` as its own release-neutral `TestScript` and returns its own `TestReport`, which `into_resource` writes as that release's.
 
 What a run covers:
 
@@ -27,8 +27,8 @@ use haste_fhir_client::http::{
     FHIRHttpAuthenticationMethod, FHIRHttpClient, FHIRHttpState, HeaderMap,
     HttpRequestHeaders, WithRequestHeaders,
 };
-use haste_fhir_model::r4::generated::{resources::TestScript, terminology::ReportResultCodes};
-use haste_testscript_runner::{TestRunnerOptions, run};
+use haste_fhir_model::{FHIRRelease, terminology::ReportResultCodes};
+use haste_testscript_runner::{TestScript, TestRunnerOptions, run};
 
 // The per-request context carries the headers an operation's `requestHeader` asks for.
 #[derive(Clone, Debug, Default)]
@@ -55,7 +55,8 @@ let client = FHIRHttpClient::<Ctx>::new(FHIRHttpState::new(
     Some(token),
 )?);
 
-let script: TestScript = serde_json::from_slice(&std::fs::read("Patient.testscript.json")?)?;
+let resource = FHIRRelease::R4.parse_any_type(&std::fs::read("Patient.testscript.json")?)?;
+let script = TestScript::try_from(resource).expect("a TestScript");
 
 let report = run(
     &client,
@@ -69,13 +70,14 @@ let report = run(
 .await?;
 
 assert_eq!(report.result, ReportResultCodes::pass());
+let test_report = report.into_resource(); // R4's TestReport
 ```
 
 `run` returns `TestScriptError` when the script itself cannot be executed (a missing fixture, a malformed operation, a failed request). A failing assertion is not an error: the report comes back with `result` set to `fail`.
 
 ## Generating TestScripts from examples
 
-`generate::generate_testscripts(paths)` turns each file of example resources (a resource or a `Bundle`) into a TestScript that creates them as fixtures, asserts the type of what was created and deletes them by tag in teardown. `haste-health generate test-scripts -i <examples> -o <directory>` writes them as JSON.
+`r4::generate::generate_testscripts(paths)` turns each file of example resources (a resource or a `Bundle`) into a TestScript that creates them as fixtures, asserts the type of what was created and deletes them by tag in teardown. `haste-health generate test-scripts -i <examples> -o <directory>` writes them as JSON.
 
 ## Command line
 
@@ -92,6 +94,5 @@ Runs every TestScript under the input paths in parallel against the active profi
 - [Rust SDK overview](https://haste.health/docs/api/sdks/rust)
 - [Conformance overview](https://haste.health/docs/reference/conformance/overview) and [test coverage](https://haste.health/docs/reference/conformance/test-coverage), the pages built from these reports
 - [CLI reference](https://github.com/HasteHealth/HasteHealth/blob/main/backend/documentation/cli_commands.md#haste-health-testscript) and the [FHIR TestScript specification](https://hl7.org/fhir/R4/testscript.html)
-- TypeScript equivalent: [@haste-health/testscript-runner](https://www.npmjs.com/package/@haste-health/testscript-runner)
 
 Part of [Haste Health](https://haste.health), licensed under [Apache-2.0](https://github.com/HasteHealth/HasteHealth/blob/main/LICENSE).

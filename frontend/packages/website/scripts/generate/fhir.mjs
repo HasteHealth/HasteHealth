@@ -1,45 +1,43 @@
-// The FHIR R4 reference (docs/reference/fhir): a page per resource and data
-// type, from the StructureDefinitions the server embeds, and a page for the
-// system level, from what the server declares. No running server is needed:
-// the server step has already snapshotted it.
+// The FHIR reference (docs/reference/fhir), once for each release the site
+// documents: a page per resource and data type, from the StructureDefinitions
+// the server embeds, and a page for the system level, from what a project of
+// that release declares. No running server is needed: the server step has
+// already snapshotted it.
 //
-//   docs/reference/fhir/model/{resources,types}/<Name>.mdx  thin pages
-//   docs/reference/fhir/system.mdx
-//   src/fhir-model/<Name>.json, system.json, index.json     page data
-//   static/fhir/R4/<Name>.json                              raw StructureDefinition
+//   docs/reference/fhir/<r4|r5>/model/{resources,types}/<Name>.mdx  thin pages
+//   docs/reference/fhir/<r4|r5>/system.mdx
+//   src/fhir-model/<r4|r5>/<Name>.json, system.json, index.json     page data
+//   static/fhir/<R4|R5>/<Name>.json                                 raw StructureDefinition
 //
-// Inputs: artifacts/r4 and artifacts/haste (structure definitions and search
-// parameters), the conformance report (test-support step) and the server
-// snapshot (server step): its CapabilityStatement for the interactions, its
-// OperationDefinitions for the operations each resource type and the system
-// level offer.
+// A page's URL is its release's in lib.mjs, not its directory: R4's pages are
+// served where they were before there was a second release.
+//
+// Inputs: artifacts/<release> and artifacts/haste (structure definitions and
+// search parameters), the release's conformance report (test-support step)
+// and its server snapshot (server step): the CapabilityStatement for the
+// resource types and interactions, the OperationDefinitions for the operations
+// each resource type and the system level offer. A resource type the
+// CapabilityStatement does not list has no page.
 
 import fs from "node:fs";
 import path from "node:path";
 
 import {
-  ARTIFACTS,
   HASTE_ARTIFACTS,
-  METADATA,
-  OPERATION_DEFINITIONS,
-  SUPPORT,
+  RELEASES,
   combine,
   jsonFiles,
   readJson,
   readResources,
   relative,
   removeStale,
-  site,
   writeFile,
   writeJson,
 } from "./lib.mjs";
 
-const HL7 = path.join(ARTIFACTS, "hl7-core/definitions/hl7");
+const hl7Definitions = (release) =>
+  path.join(release.artifacts, "hl7-core/definitions/hl7");
 const HASTE = path.join(HASTE_ARTIFACTS, "hastehealth-core/definitions");
-
-const DOCS = site("docs/reference/fhir");
-const DATA = site("src/fhir-model");
-const RAW = site("static/fhir/R4");
 
 const FHIR_TYPE_EXT =
   "http://hl7.org/fhir/StructureDefinition/structuredefinition-fhir-type";
@@ -50,12 +48,13 @@ const EXT = "http://hl7.org/fhir/StructureDefinition/structuredefinition-";
 // ---------------------------------------------------------------------------
 
 /** The same resources the server embeds (backend/crates/artifacts). */
-function loadArtifacts() {
+function loadArtifacts(release) {
+  const definitions = hl7Definitions(release);
   const hl7 = fs
-    .readdirSync(HL7)
+    .readdirSync(definitions)
     .filter((name) => name.endsWith(".min.json"))
     .sort()
-    .flatMap((name) => readResources(path.join(HL7, name)))
+    .flatMap((name) => readResources(path.join(definitions, name)))
     .map((resource) => ({ resource, source: "hl7" }));
   const haste = jsonFiles(HASTE, { skip: ["operation-frontend-only"] }).flatMap(
     (file) => {
@@ -72,10 +71,10 @@ function loadArtifacts() {
  * The .min.json bundles drop StructureDefinition extensions, so the category,
  * maturity and status come from the upstream bundles.
  */
-function loadHl7Metadata() {
+function loadHl7Metadata(release) {
   const metadata = new Map();
   for (const file of ["profiles-resources.json", "profiles-types.json"]) {
-    for (const sd of readResources(path.join(HL7, file))) {
+    for (const sd of readResources(path.join(hl7Definitions(release), file))) {
       if (sd.resourceType !== "StructureDefinition") continue;
       const ext = (name) =>
         sd.extension?.find((e) => e.url === EXT + name) ?? {};
@@ -89,24 +88,26 @@ function loadHl7Metadata() {
   return metadata;
 }
 
-function loadSupport() {
-  if (!fs.existsSync(SUPPORT)) return new Map();
-  return new Map(readJson(SUPPORT).resources.map((r) => [r.resourceType, r]));
+function loadSupport(release) {
+  if (!fs.existsSync(release.support)) return new Map();
+  return new Map(
+    readJson(release.support).resources.map((r) => [r.resourceType, r]),
+  );
 }
 
 /** The server snapshot: its CapabilityStatement and the OperationDefinitions it serves. */
-function loadServer() {
-  if (!fs.existsSync(METADATA)) {
+function loadServer(release) {
+  if (!fs.existsSync(release.metadata)) {
     throw new Error(
-      `No server snapshot at ${relative(METADATA)}; run \`pnpm generate server\` first.`,
+      `No server snapshot at ${relative(release.metadata)}; run \`pnpm generate server\` first.`,
     );
   }
-  const capabilities = readJson(METADATA);
+  const capabilities = readJson(release.metadata);
   const rest =
     capabilities.rest?.find((r) => r.mode === "server") ??
     capabilities.rest?.[0] ??
     {};
-  const definitions = jsonFiles(OPERATION_DEFINITIONS)
+  const definitions = jsonFiles(release.operationDefinitions)
     .map(readJson)
     .filter(
       (resource) =>
@@ -120,9 +121,20 @@ function loadServer() {
 // ---------------------------------------------------------------------------
 
 const COLLECTION = { resource: "resources" };
-const pageHref = (name, kind) =>
-  `/docs/reference/fhir/model/${COLLECTION[kind] ?? "types"}/${name}`;
-const SYSTEM_HREF = "/docs/reference/fhir/system";
+const collection = (kind) => COLLECTION[kind] ?? "types";
+const pageHref = (release, name, kind) =>
+  `${release.urls.reference}/model/${collection(kind)}/${name}`;
+const systemHref = (release) => `${release.urls.reference}/system`;
+// Docusaurus serves the docs under /docs, and a page's `slug` is below that.
+const slug = (href) => href.replace(/^\/docs/, "");
+
+/** What a page's components need to know of its release. */
+const releaseData = (release) => ({
+  name: release.name,
+  hl7: release.hl7,
+  resources: `${release.urls.reference}/model/resources/`,
+  coverage: release.urls.coverage,
+});
 
 /** `http://hl7.org/fhirpath/System.String` with a fhir-type extension is `string`. */
 function typeCode(type) {
@@ -147,6 +159,29 @@ function elementTypes(element, pages) {
       ...(targets.length > 0 && { targets: targetLinks(targets, pages) }),
     };
   });
+}
+
+/**
+ * FHIR definitions are markdown whose links are relative to the release's
+ * specification ("patient.html"): `[label](href)` with those made absolute.
+ */
+function hl7Links(release, text) {
+  let result = "";
+  let index = 0;
+  while (index < text.length) {
+    const open = text.indexOf("](", index);
+    const end = open === -1 ? -1 : text.indexOf(")", open + 2);
+    if (end === -1) break;
+    const href = text.slice(open + 2, end);
+    const relative =
+      href !== "" &&
+      !/\s/.test(href) &&
+      !/^[a-z]+:/i.test(href) &&
+      !href.startsWith("#");
+    result += `${text.slice(index, open + 2)}${relative ? release.hl7 : ""}`;
+    index = open + 2;
+  }
+  return result + text.slice(index);
 }
 
 function binding(element) {
@@ -208,13 +243,16 @@ function paramCoverage(support, code) {
   };
 }
 
-function searchParameters(name, parameters, support) {
+function searchParameters(release, name, parameters, support) {
   return parameters
     .filter((p) => p.base.includes(name))
     .map((p) => ({
       code: p.code,
       type: p.type,
-      description: descriptionFor(p.description ?? "", name),
+      description: hl7Links(
+        release,
+        descriptionFor(p.description ?? "", name),
+      ),
       expression: expressionFor(p.expression, name),
       ...(paramCoverage(support, p.code) && {
         coverage: paramCoverage(support, p.code),
@@ -243,11 +281,11 @@ function coverage(support) {
   };
 }
 
-function hl7Link(sd, source) {
+function hl7Link(release, sd, source) {
   if (source !== "hl7") return undefined;
   return sd.kind === "resource"
-    ? `https://hl7.org/fhir/R4/${sd.name.toLowerCase()}.html`
-    : `https://hl7.org/fhir/R4/datatypes.html`;
+    ? `${release.hl7}${sd.name.toLowerCase()}.html`
+    : `${release.hl7}datatypes.html`;
 }
 
 // Operations, as the server defines them (haste_fhir_ops::defines): a
@@ -264,16 +302,16 @@ function definedOn(definition, type) {
 }
 
 /** The HL7 core operations each have a page: operation-patient-everything.html. */
-function hl7Operation(definition) {
+function hl7Operation(release, definition) {
   const match = /^http:\/\/hl7\.org\/fhir\/OperationDefinition\/([^|]+)$/.exec(
     definition.url ?? "",
   );
   return match
-    ? `https://hl7.org/fhir/R4/operation-${match[1].toLowerCase()}.html`
+    ? `${release.hl7}operation-${match[1].toLowerCase()}.html`
     : undefined;
 }
 
-function parameter(part, pages) {
+function parameter(release, part, pages) {
   return {
     name: part.name,
     use: part.use,
@@ -284,7 +322,9 @@ function parameter(part, pages) {
       targets: targetLinks(part.targetProfile, pages),
     }),
     ...(part.searchType && { searchType: part.searchType }),
-    ...(part.documentation && { documentation: part.documentation }),
+    ...(part.documentation && {
+      documentation: hl7Links(release, part.documentation),
+    }),
     ...(part.binding?.valueSet && {
       binding: {
         strength: part.binding.strength,
@@ -292,12 +332,12 @@ function parameter(part, pages) {
       },
     }),
     ...(part.part?.length > 0 && {
-      parts: part.part.map((p) => parameter(p, pages)),
+      parts: part.part.map((p) => parameter(release, p, pages)),
     }),
   };
 }
 
-function operation(definition, pages) {
+function operation(release, definition, pages) {
   return {
     code: definition.code,
     id: definition.id,
@@ -308,40 +348,43 @@ function operation(definition, pages) {
       name,
       href: pages.get(name),
     })),
-    description: definition.description ?? "",
+    description: hl7Links(release, definition.description ?? ""),
     affectsState: definition.affectsState === true,
-    hl7: hl7Operation(definition),
-    raw: `/fhir/R4/OperationDefinition/${definition.id}.json`,
-    parameters: (definition.parameter ?? []).map((p) => parameter(p, pages)),
+    hl7: hl7Operation(release, definition),
+    raw: `${release.rawUrl}/OperationDefinition/${definition.id}.json`,
+    parameters: (definition.parameter ?? []).map((p) =>
+      parameter(release, p, pages),
+    ),
   };
 }
 
 const byCode = (a, b) => a.code.localeCompare(b.code);
 
 /** The operations invoked on `type` or its instances. */
-function operationsFor(type, definitions, pages) {
+function operationsFor(release, type, definitions, pages) {
   return definitions
     .filter(
       (d) => (d.type === true || d.instance === true) && definedOn(d, type),
     )
-    .map((d) => operation(d, pages))
+    .map((d) => operation(release, d, pages))
     .sort(byCode);
 }
 
-function systemData(server, definitions, pages, resources) {
+function systemData(release, server, definitions, pages, resources) {
   const { capabilities, rest } = server;
   return {
+    release: releaseData(release),
     fhirVersion: capabilities.fhirVersion,
     formats: capabilities.format ?? [],
     cors: rest.security?.cors === true,
     interactions: (rest.interaction ?? []).map((i) => i.code),
     operations: definitions
       .filter((d) => d.system === true)
-      .map((d) => operation(d, pages))
+      .map((d) => operation(release, d, pages))
       .sort(byCode),
     resourceTypes: rest.resource?.length ?? 0,
     resources,
-    raw: "/fhir/R4/metadata.json",
+    raw: `${release.rawUrl}/metadata.json`,
   };
 }
 
@@ -377,22 +420,23 @@ function stripLinks(text) {
   return result + text.slice(index);
 }
 
-function metaDescription(sd, definition) {
+function metaDescription(release, sd, definition) {
   const kind = KIND_LABEL[sd.kind];
   const raw = stripLinks(definition);
   const body = raw.replace(/\s+/g, " ").trim();
-  const prefix = `${sd.name} (FHIR R4 ${kind}): `;
+  const prefix = `${sd.name} (FHIR ${release.name} ${kind}): `;
   const budget = 155 - prefix.length;
   const text =
     body.length > budget ? `${body.slice(0, budget - 1).trimEnd()}…` : body;
   return `${prefix}${text}`;
 }
 
-function page(sd, data) {
+function page(release, sd, data) {
   const isResource = sd.kind === "resource";
   const kindTitle = isResource ? "Resource" : "Data Type";
-  const description = metaDescription(sd, data.definition);
-  const canonical = `https://haste.health${pageHref(sd.name, sd.kind)}`;
+  const description = metaDescription(release, sd, data.definition);
+  const href = pageHref(release, sd.name, sd.kind);
+  const canonical = `https://haste.health${href}`;
   const sections = [];
   if (isResource) {
     sections.push(`## Search parameters\n\n<SearchParameters data={data} />\n`);
@@ -405,6 +449,7 @@ function page(sd, data) {
 
   return `---
 id: ${sd.name}
+slug: ${slug(href)}
 title: ${sd.name}
 description: ${yamlString(description)}
 hide_table_of_contents: true
@@ -420,11 +465,11 @@ tags:
 ${GENERATED}
 
 import { ModelHeader, ElementTree, Operations, SearchParameters } from '@site/src/components/FhirModel';
-import data from '@site/src/fhir-model/${sd.name}.json';
+import data from '@site/src/fhir-model/${release.id}/${sd.name}.json';
 
 <head>
-  <title>${sd.name} — FHIR R4 ${kindTitle} Reference | Haste Health</title>
-  <meta name="keywords" content="${sd.name}, FHIR ${sd.name}, FHIR R4, HL7 FHIR, fhir, hl7, interoperability, healthcare, clinical data repository" />
+  <title>${sd.name} — FHIR ${release.name} ${kindTitle} Reference | Haste Health</title>
+  <meta name="keywords" content="${sd.name}, FHIR ${sd.name}, FHIR ${release.name}, HL7 FHIR, fhir, hl7, interoperability, healthcare, clinical data repository" />
   <link rel="canonical" href="${canonical}" />
   <script type="application/ld+json">
     {JSON.stringify({
@@ -435,7 +480,7 @@ import data from '@site/src/fhir-model/${sd.name}.json';
       url: ${yamlString(canonical)},
       inDefinedTermSet: {
         '@type': 'DefinedTermSet',
-        name: 'FHIR R4 ${kindTitle} Reference',
+        name: 'FHIR ${release.name} ${kindTitle} Reference',
         publisher: {
           '@type': 'Organization',
           name: 'Haste Health',
@@ -456,12 +501,13 @@ import data from '@site/src/fhir-model/${sd.name}.json';
 ${sections.map((section) => `\n${section}`).join("")}`;
 }
 
-function systemPage(data) {
-  const description =
-    "What the Haste Health FHIR R4 server offers at the system level: the interactions on the base URL, the system-level operations and the operations each resource type supports.";
-  const canonical = `https://haste.health${SYSTEM_HREF}`;
+function systemPage(release, data) {
+  const description = `What the Haste Health FHIR ${release.name} server offers at the system level: the interactions on the base URL, the system-level operations and the operations each resource type supports.`;
+  const href = systemHref(release);
+  const canonical = `https://haste.health${href}`;
   return `---
 id: system
+slug: ${slug(href)}
 title: System-level API
 sidebar_label: System
 sidebar_position: 2
@@ -477,10 +523,10 @@ tags:
 ${GENERATED}
 
 import { OperationIndex, Operations, SystemHeader, SystemInteractions } from '@site/src/components/FhirModel';
-import data from '@site/src/fhir-model/system.json';
+import data from '@site/src/fhir-model/${release.id}/system.json';
 
 <head>
-  <title>System-level API — FHIR R4 Reference | Haste Health</title>
+  <title>System-level API — FHIR ${release.name} Reference | Haste Health</title>
   <link rel="canonical" href="${canonical}" />
 </head>
 
@@ -502,17 +548,24 @@ import data from '@site/src/fhir-model/system.json';
 `;
 }
 
-export async function run() {
-  const artifacts = loadArtifacts();
-  const metadata = loadHl7Metadata();
-  const support = loadSupport();
-  const server = loadServer();
+function generate(release) {
+  const artifacts = loadArtifacts(release);
+  const metadata = loadHl7Metadata(release);
+  const support = loadSupport(release);
+  const server = loadServer(release);
+  const served = new Set(
+    (server.rest.resource ?? []).map((resource) => resource.type),
+  );
 
   const structureDefinitions = artifacts.filter(
     ({ resource }) =>
       resource.resourceType === "StructureDefinition" &&
       resource.derivation !== "constraint" &&
-      ["resource", "complex-type", "primitive-type"].includes(resource.kind),
+      ["resource", "complex-type", "primitive-type"].includes(resource.kind) &&
+      // Of the resource types, the abstract ones and those a project serves.
+      (resource.kind !== "resource" ||
+        resource.abstract === true ||
+        served.has(resource.name)),
   );
   const parameters = artifacts
     .map(({ resource }) => resource)
@@ -521,7 +574,7 @@ export async function run() {
   const pages = new Map(
     structureDefinitions.map(({ resource: sd }) => [
       sd.name,
-      pageHref(sd.name, sd.kind),
+      pageHref(release, sd.name, sd.kind),
     ]),
   );
 
@@ -533,7 +586,7 @@ export async function run() {
     .map((p) => ({
       code: p.code,
       type: p.type,
-      description: p.description ?? "",
+      description: hl7Links(release, p.description ?? ""),
     }))
     .sort((a, b) => a.code.localeCompare(b.code));
 
@@ -545,33 +598,43 @@ export async function run() {
     const resourceSupport = support.get(sd.name);
     const isResource = sd.kind === "resource";
     const data = {
+      release: releaseData(release),
       name: sd.name,
       kind: sd.kind,
       url: sd.url,
       source,
-      definition: sd.snapshot.element[0]?.definition ?? sd.description ?? "",
+      definition: hl7Links(
+        release,
+        sd.snapshot.element[0]?.definition ?? sd.description ?? "",
+      ),
       ...meta,
-      hl7: hl7Link(sd, source),
-      raw: `/fhir/R4/${sd.name}.json`,
+      hl7: hl7Link(release, sd, source),
+      raw: `${release.rawUrl}/${sd.name}.json`,
       elements: elements(sd, pages),
       ...(isResource && {
         searchParameters: searchParameters(
+          release,
           sd.name,
           parameters,
           resourceSupport,
         ),
         commonParameters: common,
         coverage: coverage(resourceSupport),
-        operations: operationsFor(sd.name, server.definitions, pages),
+        operations: operationsFor(
+          release,
+          sd.name,
+          server.definitions,
+          pages,
+        ),
       }),
     };
 
-    writeJson(`${DATA}/${sd.name}.json`, data);
+    writeJson(`${release.data}/${sd.name}.json`, data);
     writeFile(
-      `${DOCS}/model/${isResource ? "resources" : "types"}/${sd.name}.mdx`,
-      page(sd, data),
+      `${release.docs}/model/${collection(sd.kind)}/${sd.name}.mdx`,
+      page(release, sd, data),
     );
-    writeJson(`${RAW}/${sd.name}.json`, sd, { pretty: true });
+    writeJson(`${release.raw}/${sd.name}.json`, sd, { pretty: true });
 
     if (isResource && data.operations.length > 0) {
       resourceOperations.push({
@@ -602,23 +665,36 @@ export async function run() {
   }
 
   index.sort((a, b) => a.name.localeCompare(b.name));
-  writeJson(`${DATA}/index.json`, index);
+  writeJson(`${release.data}/index.json`, index);
 
   const system = systemData(
+    release,
     server,
     server.definitions,
     pages,
     resourceOperations,
   );
-  writeJson(`${DATA}/system.json`, system);
-  writeFile(`${DOCS}/system.mdx`, systemPage(system));
+  writeJson(`${release.data}/system.json`, system);
+  writeFile(`${release.docs}/system.mdx`, systemPage(release, system));
 
   const names = new Set(index.map((entry) => entry.name));
-  removeStale(`${DOCS}/model/resources`, ".mdx", new Set([...names, "index"]));
-  removeStale(`${DOCS}/model/types`, ".mdx", new Set([...names, "index"]));
-  removeStale(DATA, ".json", new Set([...names, "index", "system"]));
-  removeStale(RAW, ".json", new Set([...names, "metadata"]));
+  removeStale(
+    `${release.docs}/model/resources`,
+    ".mdx",
+    new Set([...names, "index"]),
+  );
+  removeStale(
+    `${release.docs}/model/types`,
+    ".mdx",
+    new Set([...names, "index"]),
+  );
+  removeStale(release.data, ".json", new Set([...names, "index", "system"]));
+  removeStale(release.raw, ".json", new Set([...names, "metadata"]));
 
   const resources = index.filter((e) => e.kind === "resource").length;
-  return `Wrote ${resources} resources (${resourceOperations.length} with operations), ${index.length - resources} data types and the system page (${system.interactions.length} interactions, ${system.operations.length} operations)`;
+  return `${release.name}: ${resources} resources (${resourceOperations.length} with operations), ${index.length - resources} data types and the system page (${system.interactions.length} interactions, ${system.operations.length} operations)`;
+}
+
+export async function run() {
+  return `Wrote ${RELEASES.map(generate).join("; ")}`;
 }

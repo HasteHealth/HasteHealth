@@ -23,6 +23,7 @@ chrono = { workspace = true }
 [dev-dependencies]
 # The conformance tests read operation parameters as the server does.
 haste-fhir-generated-ops = { path = "../fhir-generated-ops", version = "0.*" }
+haste-fhir-ops = { path = "../fhir-ops", version = "0.*" }
 criterion = { workspace = true }
 regex = { workspace = true }
 serde_json = { workspace = true }

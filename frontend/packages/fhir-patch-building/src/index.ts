@@ -2,8 +2,14 @@ import jsonpatch, { Operation } from "fast-json-patch";
 import { produce } from "immer";
 
 import * as fpt from "@haste-health/fhir-pointer";
-import { Resource, id } from "@haste-health/fhir-types/r4/types";
-import { R4 } from "@haste-health/fhir-types/versions";
+import {
+  AllResourceTypes,
+  FHIR_VERSION,
+  Resource as VersionResource,
+} from "@haste-health/fhir-types/versions";
+
+/** A resource of any FHIR version. */
+type Resource = VersionResource<FHIR_VERSION, AllResourceTypes>;
 
 export interface Mutation<T, R> {
   path: fpt.Loc<T, R, any>;
@@ -42,10 +48,9 @@ function createPatchesNonExistantFields<T extends Record<string, any>, R>(
 
   let patches: Operation[] = [];
   let curValue = resource as unknown;
-  let curPointer: fpt.Loc<T, any, any> = fpt.pointer(
-    R4,
-    resource.resourceType,
-    resource.id as id
+  // The path's own root: it names the resource's version, type and id.
+  let curPointer: fpt.Loc<T, any, any> = fpt.root(
+    path as fpt.Loc<any, any, any>
   );
   for (let i = 0; i < fields.length; i++) {
     curPointer = fpt.descend(curPointer, fields[i]);

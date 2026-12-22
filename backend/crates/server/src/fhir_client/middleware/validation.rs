@@ -4,7 +4,7 @@ use crate::fhir_client::{
     resolver::ServerCTXResolver,
 };
 use haste_fhir_client::request::{FHIRRequest, UpdateRequest};
-use haste_fhir_model::r4::generated::types::Meta;
+use haste_fhir_model::types::Meta;
 use haste_fhir_model::{Resource, terminology::IssueType};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_profiling::FHIRProfileArguments;

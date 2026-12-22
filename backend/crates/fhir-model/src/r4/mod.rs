@@ -6,5 +6,5 @@ pub use crate::{conversion, datetime};
 
 #[cfg(feature = "sqlx")]
 pub use crate::sqlx;
-#[cfg(any(test, feature = "testing"))]
+#[cfg(feature = "testing")]
 pub use crate::strategies;

@@ -8,7 +8,7 @@ import {
   Resource,
   uri,
 } from "@haste-health/fhir-types/lib/generated/r4/types";
-import { FHIR_VERSION, R4 } from "@haste-health/fhir-types/versions";
+import { FHIR_VERSION } from "@haste-health/fhir-types/versions";
 
 import {
   IMetaValue,
@@ -28,11 +28,6 @@ import {
 } from "../utilities.js";
 import { ElementNode, getMeta, getStartingMeta, resolveMeta } from "./meta.js";
 import { SpoofMetaValueV2 } from "./spoof.js";
-
-/** Shared default so each call does not allocate a fresh options object. */
-const DEFAULT_META_OPTIONS: Partial<TypeInfo> = Object.freeze({
-  fhirVersion: R4,
-});
 
 function conversion<T>(
   fhirVersion: FHIR_VERSION,
@@ -322,8 +317,11 @@ class NonMetaValue<T> implements IMetaValue<T> {
         if (Array.isArray(fpPrimitive)) {
           return new MetaValueV2Array(
             conversion(
-              R4,
-              getStartingMeta(R4, "Element" as uri) as ElementNode,
+              this._fhirVersion,
+              getStartingMeta(
+                this._fhirVersion,
+                "Element" as uri
+              ) as ElementNode,
               fpPrimitive,
               descendLoc(this, field.toString())
             ),
@@ -331,9 +329,12 @@ class NonMetaValue<T> implements IMetaValue<T> {
           );
         } else {
           return new MetaValueV2Singular(
-            R4,
+            this._fhirVersion,
             {
-              ...(getStartingMeta(R4, "Element" as uri) as ElementNode),
+              ...(getStartingMeta(
+                this._fhirVersion,
+                "Element" as uri
+              ) as ElementNode),
               cardinality: "single",
             } as ElementNode,
             fpPrimitive,
@@ -350,15 +351,21 @@ class NonMetaValue<T> implements IMetaValue<T> {
         // Should handle array for type determination?
         const type = attemptDetermineType(value);
         const loc = descendLoc(this, field.toString());
-        if (type) {
-          const meta = getStartingMeta(R4, type);
+        // No meta when the version has no such type: the value stays untyped.
+        const meta = type && getStartingMeta(this._fhirVersion, type);
+        if (meta) {
           if (isArray(value)) {
             return new MetaValueV2Array(
-              conversion(R4, meta as ElementNode, value, loc),
+              conversion(this._fhirVersion, meta as ElementNode, value, loc),
               loc
             );
           } else {
-            return new MetaValueV2Singular(R4, meta as ElementNode, value, loc);
+            return new MetaValueV2Singular(
+              this._fhirVersion,
+              meta as ElementNode,
+              value,
+              loc
+            );
           }
         } else {
           return new NonMetaValue(this._fhirVersion, value, loc);
@@ -375,17 +382,16 @@ function attemptDetermineType(value: unknown): uri | undefined {
   return undefined;
 }
 
+/** What a value is read as: the FHIR version always, its type when it is not a resource. */
+export type MetaOptions = Pick<TypeInfo, "fhirVersion"> & Partial<TypeInfo>;
+
 export function metaValue<T>(
-  metaOptions: Partial<TypeInfo> | undefined,
+  options: MetaOptions,
   value: T | T[],
   location: Location = []
 ): IMetaValue<NonNullable<T>> | IMetaValueArray<NonNullable<T>> | undefined {
-  // `undefined` selects the defaults, as the former default parameter did.
-  const options = metaOptions ?? DEFAULT_META_OPTIONS;
-  let { type, fhirVersion } = options;
-  if (!fhirVersion) {
-    fhirVersion = R4;
-  }
+  const { fhirVersion } = options;
+  let { type } = options;
 
   switch (true) {
     case value === undefined: {

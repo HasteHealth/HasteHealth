@@ -1,8 +1,8 @@
 //! `proptest` strategies for FHIR primitives, shared by the crates that
 //! parse, index or serialize them.
 //!
-//! Compiled for this crate's own tests and, behind the `testing` feature, for
-//! the dev-dependencies of other crates:
+//! Compiled behind the `testing` feature, for this crate's tests under `tests/`
+//! and the dev-dependencies of other crates:
 //!
 //! ```toml
 //! [dev-dependencies]

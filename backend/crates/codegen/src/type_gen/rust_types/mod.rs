@@ -1,6 +1,6 @@
 use proc_macro2::TokenStream;
 
-use crate::definitions::{Definitions, ResourceTypes};
+use crate::definitions::{Definitions, ResourceTypes, without_unheld_abstract_types};
 
 mod data_types;
 pub mod shared;
@@ -62,7 +62,7 @@ pub fn generate_target(
     level: Option<&'static str>,
     target: GenerationTarget,
 ) -> Result<GeneratedTypes, String> {
-    let structure_definitions = definitions.of_type()?;
+    let structure_definitions = without_unheld_abstract_types(definitions.of_type()?);
     let resource_types = ResourceTypes::new(&structure_definitions);
 
     let bound = terminology::bound_value_sets(definitions.of_type()?, definitions.of_type()?)?;

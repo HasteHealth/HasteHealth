@@ -1,0 +1,208 @@
+{
+    "id": "core-r5-testscript-known-failures",
+    "url": "https://haste.health/fhir/TestScript/core-r5-testscript-known-failures",
+    "title": "Core R5 TestScript TestScript: known failures",
+    "name": "Core R5 TestScript TestScript: known failures",
+    "status": "active",
+    "description": "Search parameters of the R5 TestScript resource that fail today. A reference search parameter over a canonical element cannot be searched by the canonical URL: the search is refused with 400 \"Invalid parameter value\". `:missing` works and is tested in the type's own script.",
+    "resourceType": "TestScript",
+    "contained": [
+        {
+            "name": "example",
+            "status": "draft",
+            "scope": [
+                {
+                    "artifact": "http://example.org/fhir/scopeartifact"
+                }
+            ],
+            "id": "testscript-scope-artifact-match-1",
+            "resourceType": "TestScript",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "core-testscript-known-test"
+                    },
+                    {
+                        "code": "known-scope-scope-artifact"
+                    }
+                ]
+            }
+        },
+        {
+            "name": "example",
+            "status": "draft",
+            "scope": [
+                {
+                    "artifact": "http://example.org/fhir/scopeartifact-other"
+                }
+            ],
+            "id": "testscript-scope-artifact-other-2",
+            "resourceType": "TestScript",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "core-testscript-known-test"
+                    },
+                    {
+                        "code": "known-scope-scope-artifact"
+                    }
+                ]
+            }
+        }
+    ],
+    "fixture": [
+        {
+            "id": "fixture-testscript-scope-artifact-match-1",
+            "resource": {
+                "reference": "#testscript-scope-artifact-match-1"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-testscript-scope-artifact-other-2",
+            "resource": {
+                "reference": "#testscript-scope-artifact-other-2"
+            },
+            "autocreate": false,
+            "autodelete": false
+        }
+    ],
+    "test": [
+        {
+            "id": "01-search-scope-artifact",
+            "name": "Search TestScript by scope-artifact (reference)",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "create"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "create"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "TestScript",
+                        "sourceId": "fixture-testscript-scope-artifact-match-1",
+                        "responseId": "scope-artifact-response"
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "create"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "create"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "TestScript",
+                        "sourceId": "fixture-testscript-scope-artifact-other-2",
+                        "responseId": "scope-artifact-other-response"
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "search"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "search"
+                                    },
+                                    {
+                                        "url": "searchParameterUrl",
+                                        "valueUri": "http://hl7.org/fhir/SearchParameter/TestScript-scope-artifact"
+                                    },
+                                    {
+                                        "url": "searchParameterCode",
+                                        "valueCode": "scope-artifact"
+                                    },
+                                    {
+                                        "url": "variant",
+                                        "valueCode": "url"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "TestScript",
+                        "params": "scope-artifact=http://example.org/fhir/scopeartifact&_tag=core-testscript-known-test&_tag=known-scope-scope-artifact"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "Bundle.entry.count()",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "scope-artifact-url",
+                        "operator": "equals",
+                        "value": "1",
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "search"
+                                    },
+                                    {
+                                        "url": "searchParameterUrl",
+                                        "valueUri": "http://hl7.org/fhir/SearchParameter/TestScript-scope-artifact"
+                                    },
+                                    {
+                                        "url": "searchParameterCode",
+                                        "valueCode": "scope-artifact"
+                                    },
+                                    {
+                                        "url": "variant",
+                                        "valueCode": "url"
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                }
+            ]
+        }
+    ],
+    "teardown": {
+        "action": [
+            {
+                "operation": {
+                    "type": {
+                        "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                        "code": "deleteCondMultiple"
+                    },
+                    "resource": "TestScript",
+                    "params": "_tag=core-testscript-known-test",
+                    "description": "Delete TestScript resources created in test.",
+                    "encodeRequestUrl": false
+                }
+            }
+        ]
+    }
+}

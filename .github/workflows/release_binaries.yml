@@ -57,6 +57,19 @@ jobs:
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y musl-tools
 
+      # The model crate takes 10 GB to compile and the server crate 5 GB,
+      # partly at the same time, and the final link 14 GB: about all the
+      # memory a runner has. Swap keeps a build that passes it for a few
+      # minutes from ending the job.
+      - name: Add swap
+        if: runner.os == 'Linux'
+        run: |
+          sudo fallocate -l 8G /mnt/build-swap
+          sudo chmod 600 /mnt/build-swap
+          sudo mkswap /mnt/build-swap
+          sudo swapon /mnt/build-swap
+          free -h
+
       # Run from backend/: cargo only reads backend/.cargo/config.toml (the
       # arm64 musl link flag) when started there.
       - name: Build

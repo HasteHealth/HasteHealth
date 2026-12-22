@@ -1,0 +1,616 @@
+{
+    "id": "core-r5-capabilitystatement-known-failures",
+    "url": "https://haste.health/fhir/TestScript/core-r5-capabilitystatement-known-failures",
+    "title": "Core R5 CapabilityStatement TestScript: known failures",
+    "name": "Core R5 CapabilityStatement TestScript: known failures",
+    "status": "active",
+    "description": "Search parameters of the R5 CapabilityStatement resource that fail today. A reference search parameter over a canonical element cannot be searched by the canonical URL: the search is refused with 400 \"Invalid parameter value\". `:missing` works and is tested in the type's own script.",
+    "resourceType": "TestScript",
+    "contained": [
+        {
+            "status": "draft",
+            "date": "2020-01-01T00:00:00Z",
+            "kind": "instance",
+            "fhirVersion": "0.01",
+            "format": [
+                "text/plain"
+            ],
+            "implementationGuide": [
+                "http://example.org/fhir/guide"
+            ],
+            "id": "capabilitystatement-guide-match-1",
+            "resourceType": "CapabilityStatement",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "core-capabilitystatement-known-test"
+                    },
+                    {
+                        "code": "known-scope-guide"
+                    }
+                ]
+            }
+        },
+        {
+            "status": "draft",
+            "date": "2020-01-01T00:00:00Z",
+            "kind": "instance",
+            "fhirVersion": "0.01",
+            "format": [
+                "text/plain"
+            ],
+            "implementationGuide": [
+                "http://example.org/fhir/guide-other"
+            ],
+            "id": "capabilitystatement-guide-other-2",
+            "resourceType": "CapabilityStatement",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "core-capabilitystatement-known-test"
+                    },
+                    {
+                        "code": "known-scope-guide"
+                    }
+                ]
+            }
+        },
+        {
+            "status": "draft",
+            "date": "2020-01-01T00:00:00Z",
+            "kind": "instance",
+            "fhirVersion": "0.01",
+            "format": [
+                "text/plain"
+            ],
+            "rest": [
+                {
+                    "mode": "client",
+                    "resource": [
+                        {
+                            "type": "Account",
+                            "profile": "http://example.org/fhir/resourceprofile"
+                        }
+                    ]
+                }
+            ],
+            "id": "capabilitystatement-resource-profile-match-3",
+            "resourceType": "CapabilityStatement",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "core-capabilitystatement-known-test"
+                    },
+                    {
+                        "code": "known-scope-resource-profile"
+                    }
+                ]
+            }
+        },
+        {
+            "status": "draft",
+            "date": "2020-01-01T00:00:00Z",
+            "kind": "instance",
+            "fhirVersion": "0.01",
+            "format": [
+                "text/plain"
+            ],
+            "rest": [
+                {
+                    "mode": "client",
+                    "resource": [
+                        {
+                            "type": "Account",
+                            "profile": "http://example.org/fhir/resourceprofile-other"
+                        }
+                    ]
+                }
+            ],
+            "id": "capabilitystatement-resource-profile-other-4",
+            "resourceType": "CapabilityStatement",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "core-capabilitystatement-known-test"
+                    },
+                    {
+                        "code": "known-scope-resource-profile"
+                    }
+                ]
+            }
+        },
+        {
+            "status": "draft",
+            "date": "2020-01-01T00:00:00Z",
+            "kind": "instance",
+            "fhirVersion": "0.01",
+            "format": [
+                "text/plain"
+            ],
+            "rest": [
+                {
+                    "mode": "client",
+                    "resource": [
+                        {
+                            "type": "Account",
+                            "supportedProfile": [
+                                "http://example.org/fhir/supportedprofile"
+                            ]
+                        }
+                    ]
+                }
+            ],
+            "id": "capabilitystatement-supported-profile-match-5",
+            "resourceType": "CapabilityStatement",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "core-capabilitystatement-known-test"
+                    },
+                    {
+                        "code": "known-scope-supported-profile"
+                    }
+                ]
+            }
+        },
+        {
+            "status": "draft",
+            "date": "2020-01-01T00:00:00Z",
+            "kind": "instance",
+            "fhirVersion": "0.01",
+            "format": [
+                "text/plain"
+            ],
+            "rest": [
+                {
+                    "mode": "client",
+                    "resource": [
+                        {
+                            "type": "Account",
+                            "supportedProfile": [
+                                "http://example.org/fhir/supportedprofile-other"
+                            ]
+                        }
+                    ]
+                }
+            ],
+            "id": "capabilitystatement-supported-profile-other-6",
+            "resourceType": "CapabilityStatement",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "core-capabilitystatement-known-test"
+                    },
+                    {
+                        "code": "known-scope-supported-profile"
+                    }
+                ]
+            }
+        }
+    ],
+    "fixture": [
+        {
+            "id": "fixture-capabilitystatement-guide-match-1",
+            "resource": {
+                "reference": "#capabilitystatement-guide-match-1"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-capabilitystatement-guide-other-2",
+            "resource": {
+                "reference": "#capabilitystatement-guide-other-2"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-capabilitystatement-resource-profile-match-3",
+            "resource": {
+                "reference": "#capabilitystatement-resource-profile-match-3"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-capabilitystatement-resource-profile-other-4",
+            "resource": {
+                "reference": "#capabilitystatement-resource-profile-other-4"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-capabilitystatement-supported-profile-match-5",
+            "resource": {
+                "reference": "#capabilitystatement-supported-profile-match-5"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-capabilitystatement-supported-profile-other-6",
+            "resource": {
+                "reference": "#capabilitystatement-supported-profile-other-6"
+            },
+            "autocreate": false,
+            "autodelete": false
+        }
+    ],
+    "test": [
+        {
+            "id": "01-search-guide",
+            "name": "Search CapabilityStatement by guide (reference)",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "create"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "create"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "CapabilityStatement",
+                        "sourceId": "fixture-capabilitystatement-guide-match-1",
+                        "responseId": "guide-response"
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "create"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "create"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "CapabilityStatement",
+                        "sourceId": "fixture-capabilitystatement-guide-other-2",
+                        "responseId": "guide-other-response"
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "search"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "search"
+                                    },
+                                    {
+                                        "url": "searchParameterUrl",
+                                        "valueUri": "http://hl7.org/fhir/SearchParameter/CapabilityStatement-guide"
+                                    },
+                                    {
+                                        "url": "searchParameterCode",
+                                        "valueCode": "guide"
+                                    },
+                                    {
+                                        "url": "variant",
+                                        "valueCode": "url"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "CapabilityStatement",
+                        "params": "guide=http://example.org/fhir/guide&_tag=core-capabilitystatement-known-test&_tag=known-scope-guide"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "Bundle.entry.count()",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "guide-url",
+                        "operator": "equals",
+                        "value": "1",
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "search"
+                                    },
+                                    {
+                                        "url": "searchParameterUrl",
+                                        "valueUri": "http://hl7.org/fhir/SearchParameter/CapabilityStatement-guide"
+                                    },
+                                    {
+                                        "url": "searchParameterCode",
+                                        "valueCode": "guide"
+                                    },
+                                    {
+                                        "url": "variant",
+                                        "valueCode": "url"
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                }
+            ]
+        },
+        {
+            "id": "02-search-resource-profile",
+            "name": "Search CapabilityStatement by resource-profile (reference)",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "create"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "create"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "CapabilityStatement",
+                        "sourceId": "fixture-capabilitystatement-resource-profile-match-3",
+                        "responseId": "resource-profile-response"
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "create"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "create"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "CapabilityStatement",
+                        "sourceId": "fixture-capabilitystatement-resource-profile-other-4",
+                        "responseId": "resource-profile-other-response"
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "search"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "search"
+                                    },
+                                    {
+                                        "url": "searchParameterUrl",
+                                        "valueUri": "http://hl7.org/fhir/SearchParameter/CapabilityStatement-resource-profile"
+                                    },
+                                    {
+                                        "url": "searchParameterCode",
+                                        "valueCode": "resource-profile"
+                                    },
+                                    {
+                                        "url": "variant",
+                                        "valueCode": "url"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "CapabilityStatement",
+                        "params": "resource-profile=http://example.org/fhir/resourceprofile&_tag=core-capabilitystatement-known-test&_tag=known-scope-resource-profile"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "Bundle.entry.count()",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "resource-profile-url",
+                        "operator": "equals",
+                        "value": "1",
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "search"
+                                    },
+                                    {
+                                        "url": "searchParameterUrl",
+                                        "valueUri": "http://hl7.org/fhir/SearchParameter/CapabilityStatement-resource-profile"
+                                    },
+                                    {
+                                        "url": "searchParameterCode",
+                                        "valueCode": "resource-profile"
+                                    },
+                                    {
+                                        "url": "variant",
+                                        "valueCode": "url"
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                }
+            ]
+        },
+        {
+            "id": "03-search-supported-profile",
+            "name": "Search CapabilityStatement by supported-profile (reference)",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "create"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "create"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "CapabilityStatement",
+                        "sourceId": "fixture-capabilitystatement-supported-profile-match-5",
+                        "responseId": "supported-profile-response"
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "create"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "create"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "CapabilityStatement",
+                        "sourceId": "fixture-capabilitystatement-supported-profile-other-6",
+                        "responseId": "supported-profile-other-response"
+                    }
+                },
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "search"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "search"
+                                    },
+                                    {
+                                        "url": "searchParameterUrl",
+                                        "valueUri": "http://hl7.org/fhir/SearchParameter/CapabilityStatement-supported-profile"
+                                    },
+                                    {
+                                        "url": "searchParameterCode",
+                                        "valueCode": "supported-profile"
+                                    },
+                                    {
+                                        "url": "variant",
+                                        "valueCode": "url"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "CapabilityStatement",
+                        "params": "supported-profile=http://example.org/fhir/supportedprofile&_tag=core-capabilitystatement-known-test&_tag=known-scope-supported-profile"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "Bundle.entry.count()",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "supported-profile-url",
+                        "operator": "equals",
+                        "value": "1",
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "search"
+                                    },
+                                    {
+                                        "url": "searchParameterUrl",
+                                        "valueUri": "http://hl7.org/fhir/SearchParameter/CapabilityStatement-supported-profile"
+                                    },
+                                    {
+                                        "url": "searchParameterCode",
+                                        "valueCode": "supported-profile"
+                                    },
+                                    {
+                                        "url": "variant",
+                                        "valueCode": "url"
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                }
+            ]
+        }
+    ],
+    "teardown": {
+        "action": [
+            {
+                "operation": {
+                    "type": {
+                        "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                        "code": "deleteCondMultiple"
+                    },
+                    "resource": "CapabilityStatement",
+                    "params": "_tag=core-capabilitystatement-known-test",
+                    "description": "Delete CapabilityStatement resources created in test.",
+                    "encodeRequestUrl": false
+                }
+            }
+        ]
+    }
+}

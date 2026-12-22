@@ -107,6 +107,8 @@ pub static FHIR_PRIMITIVES: LazyLock<HashMap<String, String>> = LazyLock::new(||
 
     // i64 type
     m.insert("integer".to_string(), "FHIRInteger".to_string());
+    // R5's.
+    m.insert("integer64".to_string(), "FHIRInteger64".to_string());
     // u64 type
     m.insert("positiveInt".to_string(), "FHIRPositiveInt".to_string());
     m.insert("unsignedInt".to_string(), "FHIRUnsignedInt".to_string());
@@ -143,6 +145,7 @@ pub static FHIR_PRIMITIVE_VALUE_TYPE: LazyLock<HashMap<String, String>> = LazyLo
 
     // i64 type
     m.insert("integer".to_string(), "i64".to_string());
+    m.insert("integer64".to_string(), "i64".to_string());
     // u64 type
     m.insert("positiveInt".to_string(), "u64".to_string());
     m.insert("unsignedInt".to_string(), "u64".to_string());

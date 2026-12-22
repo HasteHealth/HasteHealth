@@ -7,167 +7,24 @@
       "properties": {
         "resourceType": {
           "type": "string",
-          "enum": [
-            "AccessPolicyV2",
-            "AccessPolicyV2Assignment",
-            "Account",
-            "ActivityDefinition",
-            "AdverseEvent",
-            "AllergyIntolerance",
-            "Appointment",
-            "AppointmentResponse",
-            "AuditEvent",
-            "Basic",
-            "Binary",
-            "BiologicallyDerivedProduct",
-            "BodyStructure",
-            "Bundle",
-            "CapabilityStatement",
-            "CarePlan",
-            "CareTeam",
-            "CatalogEntry",
-            "ChargeItem",
-            "ChargeItemDefinition",
-            "Claim",
-            "ClaimResponse",
-            "ClientApplication",
-            "ClinicalImpression",
-            "CodeSystem",
-            "Communication",
-            "CommunicationRequest",
-            "CompartmentDefinition",
-            "Composition",
-            "ConceptMap",
-            "Condition",
-            "Consent",
-            "Contract",
-            "Coverage",
-            "CoverageEligibilityRequest",
-            "CoverageEligibilityResponse",
-            "DetectedIssue",
-            "Device",
-            "DeviceDefinition",
-            "DeviceMetric",
-            "DeviceRequest",
-            "DeviceUseStatement",
-            "DiagnosticReport",
-            "DocumentManifest",
-            "DocumentReference",
-            "EffectEvidenceSynthesis",
-            "Encounter",
-            "Endpoint",
-            "EnrollmentRequest",
-            "EnrollmentResponse",
-            "EpisodeOfCare",
-            "EventDefinition",
-            "Evidence",
-            "EvidenceVariable",
-            "ExampleScenario",
-            "ExplanationOfBenefit",
-            "FamilyMemberHistory",
-            "Flag",
-            "Goal",
-            "GraphDefinition",
-            "Group",
-            "GuidanceResponse",
-            "HealthcareService",
-            "HL7V2",
-            "IdentityProvider",
-            "ImagingStudy",
-            "Immunization",
-            "ImmunizationEvaluation",
-            "ImmunizationRecommendation",
-            "ImplementationGuide",
-            "InsurancePlan",
-            "Invoice",
-            "Library",
-            "Linkage",
-            "List",
-            "Location",
-            "Measure",
-            "MeasureReport",
-            "Media",
-            "Medication",
-            "MedicationAdministration",
-            "MedicationDispense",
-            "MedicationKnowledge",
-            "MedicationRequest",
-            "MedicationStatement",
-            "MedicinalProduct",
-            "MedicinalProductAuthorization",
-            "MedicinalProductContraindication",
-            "MedicinalProductIndication",
-            "MedicinalProductIngredient",
-            "MedicinalProductInteraction",
-            "MedicinalProductManufactured",
-            "MedicinalProductPackaged",
-            "MedicinalProductPharmaceutical",
-            "MedicinalProductUndesirableEffect",
-            "Membership",
-            "MessageDefinition",
-            "MessageHeader",
-            "MolecularSequence",
-            "NamingSystem",
-            "NutritionOrder",
-            "Observation",
-            "ObservationDefinition",
-            "OperationDefinition",
-            "OperationOutcome",
-            "Organization",
-            "OrganizationAffiliation",
-            "Parameters",
-            "Patient",
-            "PaymentNotice",
-            "PaymentReconciliation",
-            "Person",
-            "PlanDefinition",
-            "Practitioner",
-            "PractitionerRole",
-            "Procedure",
-            "Project",
-            "Provenance",
-            "Questionnaire",
-            "QuestionnaireResponse",
-            "RelatedPerson",
-            "RequestGroup",
-            "ResearchDefinition",
-            "ResearchElementDefinition",
-            "ResearchStudy",
-            "ResearchSubject",
-            "RiskAssessment",
-            "RiskEvidenceSynthesis",
-            "Schedule",
-            "SearchParameter",
-            "ServiceRequest",
-            "Slot",
-            "Specimen",
-            "SpecimenDefinition",
-            "StructureDefinition",
-            "StructureMap",
-            "Subscription",
-            "Substance",
-            "SubstanceNucleicAcid",
-            "SubstancePolymer",
-            "SubstanceProtein",
-            "SubstanceReferenceInformation",
-            "SubstanceSourceMaterial",
-            "SubstanceSpecification",
-            "SupplyDelivery",
-            "SupplyRequest",
-            "Task",
-            "TerminologyCapabilities",
-            "TestReport",
-            "TestScript",
-            "User",
-            "ValueSet",
-            "VerificationResult",
-            "ViewDefinition",
-            "VisionPrescription"
-          ]
+          "description": "FHIR resource type, e.g. Patient or Observation (case-sensitive). The 'fhir_r4_capabilities' tool lists every type this project supports."
         },
         "search_parameters": {
           "type": "object",
-          "description": "Search parameters for the FHIR resource type being queried. Use the 'fhir_r4_get_search_parameters' tool to discover available search parameters for each resource type."
+          "description": "Search parameters keyed by name, as in a FHIR query string; the 'fhir_r4_get_search_parameters' tool lists the names for a resource type. Values use FHIR search syntax: tokens as system|code, dates, numbers and quantities with a prefix (ge2024-01-01, gt5), references as Type/id. A comma between values matches any of them (OR); an array repeats the parameter so every value must match (AND), e.g. {\"date\": [\"ge2024-01-01\", \"lt2025-01-01\"]}. Modifiers go on the name (name:exact, subject:Patient, identifier:missing) and chains use dots (subject.name). Result parameters: _count and _offset to page; _sort (-name for descending); _include and _revinclude (Observation:subject); _elements (comma-separated element names) or _summary=true to shrink each resource; _total=accurate or estimate.",
+          "additionalProperties": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            ]
+          }
         }
       },
       "required": [
@@ -197,21 +54,23 @@
                 "type": "object"
               }
             },
-            "required": [
-              "resource"
-            ],
             "additionalProperties": true
           }
         }
       },
       "required": [
         "resourceType",
-        "type",
-        "entry"
+        "type"
       ],
-      "additionalProperties": false
+      "additionalProperties": true
     },
-    "title": "fhir_r4_search"
+    "title": "Search FHIR Resources",
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
   },
   {
     "name": "fhir_r4_get_search_parameters",
@@ -221,163 +80,7 @@
       "properties": {
         "resourceType": {
           "type": "string",
-          "enum": [
-            "AccessPolicyV2",
-            "AccessPolicyV2Assignment",
-            "Account",
-            "ActivityDefinition",
-            "AdverseEvent",
-            "AllergyIntolerance",
-            "Appointment",
-            "AppointmentResponse",
-            "AuditEvent",
-            "Basic",
-            "Binary",
-            "BiologicallyDerivedProduct",
-            "BodyStructure",
-            "Bundle",
-            "CapabilityStatement",
-            "CarePlan",
-            "CareTeam",
-            "CatalogEntry",
-            "ChargeItem",
-            "ChargeItemDefinition",
-            "Claim",
-            "ClaimResponse",
-            "ClientApplication",
-            "ClinicalImpression",
-            "CodeSystem",
-            "Communication",
-            "CommunicationRequest",
-            "CompartmentDefinition",
-            "Composition",
-            "ConceptMap",
-            "Condition",
-            "Consent",
-            "Contract",
-            "Coverage",
-            "CoverageEligibilityRequest",
-            "CoverageEligibilityResponse",
-            "DetectedIssue",
-            "Device",
-            "DeviceDefinition",
-            "DeviceMetric",
-            "DeviceRequest",
-            "DeviceUseStatement",
-            "DiagnosticReport",
-            "DocumentManifest",
-            "DocumentReference",
-            "EffectEvidenceSynthesis",
-            "Encounter",
-            "Endpoint",
-            "EnrollmentRequest",
-            "EnrollmentResponse",
-            "EpisodeOfCare",
-            "EventDefinition",
-            "Evidence",
-            "EvidenceVariable",
-            "ExampleScenario",
-            "ExplanationOfBenefit",
-            "FamilyMemberHistory",
-            "Flag",
-            "Goal",
-            "GraphDefinition",
-            "Group",
-            "GuidanceResponse",
-            "HealthcareService",
-            "HL7V2",
-            "IdentityProvider",
-            "ImagingStudy",
-            "Immunization",
-            "ImmunizationEvaluation",
-            "ImmunizationRecommendation",
-            "ImplementationGuide",
-            "InsurancePlan",
-            "Invoice",
-            "Library",
-            "Linkage",
-            "List",
-            "Location",
-            "Measure",
-            "MeasureReport",
-            "Media",
-            "Medication",
-            "MedicationAdministration",
-            "MedicationDispense",
-            "MedicationKnowledge",
-            "MedicationRequest",
-            "MedicationStatement",
-            "MedicinalProduct",
-            "MedicinalProductAuthorization",
-            "MedicinalProductContraindication",
-            "MedicinalProductIndication",
-            "MedicinalProductIngredient",
-            "MedicinalProductInteraction",
-            "MedicinalProductManufactured",
-            "MedicinalProductPackaged",
-            "MedicinalProductPharmaceutical",
-            "MedicinalProductUndesirableEffect",
-            "Membership",
-            "MessageDefinition",
-            "MessageHeader",
-            "MolecularSequence",
-            "NamingSystem",
-            "NutritionOrder",
-            "Observation",
-            "ObservationDefinition",
-            "OperationDefinition",
-            "OperationOutcome",
-            "Organization",
-            "OrganizationAffiliation",
-            "Parameters",
-            "Patient",
-            "PaymentNotice",
-            "PaymentReconciliation",
-            "Person",
-            "PlanDefinition",
-            "Practitioner",
-            "PractitionerRole",
-            "Procedure",
-            "Project",
-            "Provenance",
-            "Questionnaire",
-            "QuestionnaireResponse",
-            "RelatedPerson",
-            "RequestGroup",
-            "ResearchDefinition",
-            "ResearchElementDefinition",
-            "ResearchStudy",
-            "ResearchSubject",
-            "RiskAssessment",
-            "RiskEvidenceSynthesis",
-            "Schedule",
-            "SearchParameter",
-            "ServiceRequest",
-            "Slot",
-            "Specimen",
-            "SpecimenDefinition",
-            "StructureDefinition",
-            "StructureMap",
-            "Subscription",
-            "Substance",
-            "SubstanceNucleicAcid",
-            "SubstancePolymer",
-            "SubstanceProtein",
-            "SubstanceReferenceInformation",
-            "SubstanceSourceMaterial",
-            "SubstanceSpecification",
-            "SupplyDelivery",
-            "SupplyRequest",
-            "Task",
-            "TerminologyCapabilities",
-            "TestReport",
-            "TestScript",
-            "User",
-            "ValueSet",
-            "VerificationResult",
-            "ViewDefinition",
-            "VisionPrescription"
-          ]
+          "description": "FHIR resource type, e.g. Patient or Observation (case-sensitive). The 'fhir_r4_capabilities' tool lists every type this project supports."
         }
       },
       "required": [
@@ -388,7 +91,13 @@
       "type": "object",
       "description": "JSON Schema describing the available search parameters for the specified FHIR Resource Type"
     },
-    "title": "fhir_r4_get_search_parameters"
+    "title": "Search Parameters for a Resource Type",
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
   },
   {
     "name": "fhir_r4_get_resource_schema",
@@ -398,163 +107,7 @@
       "properties": {
         "resourceType": {
           "type": "string",
-          "enum": [
-            "AccessPolicyV2",
-            "AccessPolicyV2Assignment",
-            "Account",
-            "ActivityDefinition",
-            "AdverseEvent",
-            "AllergyIntolerance",
-            "Appointment",
-            "AppointmentResponse",
-            "AuditEvent",
-            "Basic",
-            "Binary",
-            "BiologicallyDerivedProduct",
-            "BodyStructure",
-            "Bundle",
-            "CapabilityStatement",
-            "CarePlan",
-            "CareTeam",
-            "CatalogEntry",
-            "ChargeItem",
-            "ChargeItemDefinition",
-            "Claim",
-            "ClaimResponse",
-            "ClientApplication",
-            "ClinicalImpression",
-            "CodeSystem",
-            "Communication",
-            "CommunicationRequest",
-            "CompartmentDefinition",
-            "Composition",
-            "ConceptMap",
-            "Condition",
-            "Consent",
-            "Contract",
-            "Coverage",
-            "CoverageEligibilityRequest",
-            "CoverageEligibilityResponse",
-            "DetectedIssue",
-            "Device",
-            "DeviceDefinition",
-            "DeviceMetric",
-            "DeviceRequest",
-            "DeviceUseStatement",
-            "DiagnosticReport",
-            "DocumentManifest",
-            "DocumentReference",
-            "EffectEvidenceSynthesis",
-            "Encounter",
-            "Endpoint",
-            "EnrollmentRequest",
-            "EnrollmentResponse",
-            "EpisodeOfCare",
-            "EventDefinition",
-            "Evidence",
-            "EvidenceVariable",
-            "ExampleScenario",
-            "ExplanationOfBenefit",
-            "FamilyMemberHistory",
-            "Flag",
-            "Goal",
-            "GraphDefinition",
-            "Group",
-            "GuidanceResponse",
-            "HealthcareService",
-            "HL7V2",
-            "IdentityProvider",
-            "ImagingStudy",
-            "Immunization",
-            "ImmunizationEvaluation",
-            "ImmunizationRecommendation",
-            "ImplementationGuide",
-            "InsurancePlan",
-            "Invoice",
-            "Library",
-            "Linkage",
-            "List",
-            "Location",
-            "Measure",
-            "MeasureReport",
-            "Media",
-            "Medication",
-            "MedicationAdministration",
-            "MedicationDispense",
-            "MedicationKnowledge",
-            "MedicationRequest",
-            "MedicationStatement",
-            "MedicinalProduct",
-            "MedicinalProductAuthorization",
-            "MedicinalProductContraindication",
-            "MedicinalProductIndication",
-            "MedicinalProductIngredient",
-            "MedicinalProductInteraction",
-            "MedicinalProductManufactured",
-            "MedicinalProductPackaged",
-            "MedicinalProductPharmaceutical",
-            "MedicinalProductUndesirableEffect",
-            "Membership",
-            "MessageDefinition",
-            "MessageHeader",
-            "MolecularSequence",
-            "NamingSystem",
-            "NutritionOrder",
-            "Observation",
-            "ObservationDefinition",
-            "OperationDefinition",
-            "OperationOutcome",
-            "Organization",
-            "OrganizationAffiliation",
-            "Parameters",
-            "Patient",
-            "PaymentNotice",
-            "PaymentReconciliation",
-            "Person",
-            "PlanDefinition",
-            "Practitioner",
-            "PractitionerRole",
-            "Procedure",
-            "Project",
-            "Provenance",
-            "Questionnaire",
-            "QuestionnaireResponse",
-            "RelatedPerson",
-            "RequestGroup",
-            "ResearchDefinition",
-            "ResearchElementDefinition",
-            "ResearchStudy",
-            "ResearchSubject",
-            "RiskAssessment",
-            "RiskEvidenceSynthesis",
-            "Schedule",
-            "SearchParameter",
-            "ServiceRequest",
-            "Slot",
-            "Specimen",
-            "SpecimenDefinition",
-            "StructureDefinition",
-            "StructureMap",
-            "Subscription",
-            "Substance",
-            "SubstanceNucleicAcid",
-            "SubstancePolymer",
-            "SubstanceProtein",
-            "SubstanceReferenceInformation",
-            "SubstanceSourceMaterial",
-            "SubstanceSpecification",
-            "SupplyDelivery",
-            "SupplyRequest",
-            "Task",
-            "TerminologyCapabilities",
-            "TestReport",
-            "TestScript",
-            "User",
-            "ValueSet",
-            "VerificationResult",
-            "ViewDefinition",
-            "VisionPrescription"
-          ]
+          "description": "FHIR resource type, e.g. Patient or Observation (case-sensitive). The 'fhir_r4_capabilities' tool lists every type this project supports."
         }
       },
       "required": [
@@ -565,7 +118,13 @@
       "type": "object",
       "description": "JSON Schema describing the structure of the specified FHIR Resource Type"
     },
-    "title": "fhir_r4_get_resource_schema"
+    "title": "JSON Schema for a Resource Type",
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
   },
   {
     "name": "fhir_r4_read",
@@ -575,163 +134,7 @@
       "properties": {
         "resourceType": {
           "type": "string",
-          "enum": [
-            "AccessPolicyV2",
-            "AccessPolicyV2Assignment",
-            "Account",
-            "ActivityDefinition",
-            "AdverseEvent",
-            "AllergyIntolerance",
-            "Appointment",
-            "AppointmentResponse",
-            "AuditEvent",
-            "Basic",
-            "Binary",
-            "BiologicallyDerivedProduct",
-            "BodyStructure",
-            "Bundle",
-            "CapabilityStatement",
-            "CarePlan",
-            "CareTeam",
-            "CatalogEntry",
-            "ChargeItem",
-            "ChargeItemDefinition",
-            "Claim",
-            "ClaimResponse",
-            "ClientApplication",
-            "ClinicalImpression",
-            "CodeSystem",
-            "Communication",
-            "CommunicationRequest",
-            "CompartmentDefinition",
-            "Composition",
-            "ConceptMap",
-            "Condition",
-            "Consent",
-            "Contract",
-            "Coverage",
-            "CoverageEligibilityRequest",
-            "CoverageEligibilityResponse",
-            "DetectedIssue",
-            "Device",
-            "DeviceDefinition",
-            "DeviceMetric",
-            "DeviceRequest",
-            "DeviceUseStatement",
-            "DiagnosticReport",
-            "DocumentManifest",
-            "DocumentReference",
-            "EffectEvidenceSynthesis",
-            "Encounter",
-            "Endpoint",
-            "EnrollmentRequest",
-            "EnrollmentResponse",
-            "EpisodeOfCare",
-            "EventDefinition",
-            "Evidence",
-            "EvidenceVariable",
-            "ExampleScenario",
-            "ExplanationOfBenefit",
-            "FamilyMemberHistory",
-            "Flag",
-            "Goal",
-            "GraphDefinition",
-            "Group",
-            "GuidanceResponse",
-            "HealthcareService",
-            "HL7V2",
-            "IdentityProvider",
-            "ImagingStudy",
-            "Immunization",
-            "ImmunizationEvaluation",
-            "ImmunizationRecommendation",
-            "ImplementationGuide",
-            "InsurancePlan",
-            "Invoice",
-            "Library",
-            "Linkage",
-            "List",
-            "Location",
-            "Measure",
-            "MeasureReport",
-            "Media",
-            "Medication",
-            "MedicationAdministration",
-            "MedicationDispense",
-            "MedicationKnowledge",
-            "MedicationRequest",
-            "MedicationStatement",
-            "MedicinalProduct",
-            "MedicinalProductAuthorization",
-            "MedicinalProductContraindication",
-            "MedicinalProductIndication",
-            "MedicinalProductIngredient",
-            "MedicinalProductInteraction",
-            "MedicinalProductManufactured",
-            "MedicinalProductPackaged",
-            "MedicinalProductPharmaceutical",
-            "MedicinalProductUndesirableEffect",
-            "Membership",
-            "MessageDefinition",
-            "MessageHeader",
-            "MolecularSequence",
-            "NamingSystem",
-            "NutritionOrder",
-            "Observation",
-            "ObservationDefinition",
-            "OperationDefinition",
-            "OperationOutcome",
-            "Organization",
-            "OrganizationAffiliation",
-            "Parameters",
-            "Patient",
-            "PaymentNotice",
-            "PaymentReconciliation",
-            "Person",
-            "PlanDefinition",
-            "Practitioner",
-            "PractitionerRole",
-            "Procedure",
-            "Project",
-            "Provenance",
-            "Questionnaire",
-            "QuestionnaireResponse",
-            "RelatedPerson",
-            "RequestGroup",
-            "ResearchDefinition",
-            "ResearchElementDefinition",
-            "ResearchStudy",
-            "ResearchSubject",
-            "RiskAssessment",
-            "RiskEvidenceSynthesis",
-            "Schedule",
-            "SearchParameter",
-            "ServiceRequest",
-            "Slot",
-            "Specimen",
-            "SpecimenDefinition",
-            "StructureDefinition",
-            "StructureMap",
-            "Subscription",
-            "Substance",
-            "SubstanceNucleicAcid",
-            "SubstancePolymer",
-            "SubstanceProtein",
-            "SubstanceReferenceInformation",
-            "SubstanceSourceMaterial",
-            "SubstanceSpecification",
-            "SupplyDelivery",
-            "SupplyRequest",
-            "Task",
-            "TerminologyCapabilities",
-            "TestReport",
-            "TestScript",
-            "User",
-            "ValueSet",
-            "VerificationResult",
-            "ViewDefinition",
-            "VisionPrescription"
-          ]
+          "description": "FHIR resource type, e.g. Patient or Observation (case-sensitive). The 'fhir_r4_capabilities' tool lists every type this project supports."
         },
         "id": {
           "type": "string",
@@ -747,7 +150,13 @@
       "type": "object",
       "description": "The requested FHIR resource. Shape depends on the resourceType - use the 'fhir_r4_get_resource_schema' tool to get its exact schema."
     },
-    "title": "Read FHIR Resource"
+    "title": "Read FHIR Resource",
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
   },
   {
     "name": "fhir_r4_vread",
@@ -757,163 +166,7 @@
       "properties": {
         "resourceType": {
           "type": "string",
-          "enum": [
-            "AccessPolicyV2",
-            "AccessPolicyV2Assignment",
-            "Account",
-            "ActivityDefinition",
-            "AdverseEvent",
-            "AllergyIntolerance",
-            "Appointment",
-            "AppointmentResponse",
-            "AuditEvent",
-            "Basic",
-            "Binary",
-            "BiologicallyDerivedProduct",
-            "BodyStructure",
-            "Bundle",
-            "CapabilityStatement",
-            "CarePlan",
-            "CareTeam",
-            "CatalogEntry",
-            "ChargeItem",
-            "ChargeItemDefinition",
-            "Claim",
-            "ClaimResponse",
-            "ClientApplication",
-            "ClinicalImpression",
-            "CodeSystem",
-            "Communication",
-            "CommunicationRequest",
-            "CompartmentDefinition",
-            "Composition",
-            "ConceptMap",
-            "Condition",
-            "Consent",
-            "Contract",
-            "Coverage",
-            "CoverageEligibilityRequest",
-            "CoverageEligibilityResponse",
-            "DetectedIssue",
-            "Device",
-            "DeviceDefinition",
-            "DeviceMetric",
-            "DeviceRequest",
-            "DeviceUseStatement",
-            "DiagnosticReport",
-            "DocumentManifest",
-            "DocumentReference",
-            "EffectEvidenceSynthesis",
-            "Encounter",
-            "Endpoint",
-            "EnrollmentRequest",
-            "EnrollmentResponse",
-            "EpisodeOfCare",
-            "EventDefinition",
-            "Evidence",
-            "EvidenceVariable",
-            "ExampleScenario",
-            "ExplanationOfBenefit",
-            "FamilyMemberHistory",
-            "Flag",
-            "Goal",
-            "GraphDefinition",
-            "Group",
-            "GuidanceResponse",
-            "HealthcareService",
-            "HL7V2",
-            "IdentityProvider",
-            "ImagingStudy",
-            "Immunization",
-            "ImmunizationEvaluation",
-            "ImmunizationRecommendation",
-            "ImplementationGuide",
-            "InsurancePlan",
-            "Invoice",
-            "Library",
-            "Linkage",
-            "List",
-            "Location",
-            "Measure",
-            "MeasureReport",
-            "Media",
-            "Medication",
-            "MedicationAdministration",
-            "MedicationDispense",
-            "MedicationKnowledge",
-            "MedicationRequest",
-            "MedicationStatement",
-            "MedicinalProduct",
-            "MedicinalProductAuthorization",
-            "MedicinalProductContraindication",
-            "MedicinalProductIndication",
-            "MedicinalProductIngredient",
-            "MedicinalProductInteraction",
-            "MedicinalProductManufactured",
-            "MedicinalProductPackaged",
-            "MedicinalProductPharmaceutical",
-            "MedicinalProductUndesirableEffect",
-            "Membership",
-            "MessageDefinition",
-            "MessageHeader",
-            "MolecularSequence",
-            "NamingSystem",
-            "NutritionOrder",
-            "Observation",
-            "ObservationDefinition",
-            "OperationDefinition",
-            "OperationOutcome",
-            "Organization",
-            "OrganizationAffiliation",
-            "Parameters",
-            "Patient",
-            "PaymentNotice",
-            "PaymentReconciliation",
-            "Person",
-            "PlanDefinition",
-            "Practitioner",
-            "PractitionerRole",
-            "Procedure",
-            "Project",
-            "Provenance",
-            "Questionnaire",
-            "QuestionnaireResponse",
-            "RelatedPerson",
-            "RequestGroup",
-            "ResearchDefinition",
-            "ResearchElementDefinition",
-            "ResearchStudy",
-            "ResearchSubject",
-            "RiskAssessment",
-            "RiskEvidenceSynthesis",
-            "Schedule",
-            "SearchParameter",
-            "ServiceRequest",
-            "Slot",
-            "Specimen",
-            "SpecimenDefinition",
-            "StructureDefinition",
-            "StructureMap",
-            "Subscription",
-            "Substance",
-            "SubstanceNucleicAcid",
-            "SubstancePolymer",
-            "SubstanceProtein",
-            "SubstanceReferenceInformation",
-            "SubstanceSourceMaterial",
-            "SubstanceSpecification",
-            "SupplyDelivery",
-            "SupplyRequest",
-            "Task",
-            "TerminologyCapabilities",
-            "TestReport",
-            "TestScript",
-            "User",
-            "ValueSet",
-            "VerificationResult",
-            "ViewDefinition",
-            "VisionPrescription"
-          ]
+          "description": "FHIR resource type, e.g. Patient or Observation (case-sensitive). The 'fhir_r4_capabilities' tool lists every type this project supports."
         },
         "id": {
           "type": "string",
@@ -934,7 +187,13 @@
       "type": "object",
       "description": "The requested version of the FHIR resource. Shape depends on the resourceType - use the 'fhir_r4_get_resource_schema' tool to get its exact schema."
     },
-    "title": "Version Read FHIR Resource"
+    "title": "Version Read FHIR Resource",
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
   },
   {
     "name": "fhir_r4_create",
@@ -944,163 +203,7 @@
       "properties": {
         "resourceType": {
           "type": "string",
-          "enum": [
-            "AccessPolicyV2",
-            "AccessPolicyV2Assignment",
-            "Account",
-            "ActivityDefinition",
-            "AdverseEvent",
-            "AllergyIntolerance",
-            "Appointment",
-            "AppointmentResponse",
-            "AuditEvent",
-            "Basic",
-            "Binary",
-            "BiologicallyDerivedProduct",
-            "BodyStructure",
-            "Bundle",
-            "CapabilityStatement",
-            "CarePlan",
-            "CareTeam",
-            "CatalogEntry",
-            "ChargeItem",
-            "ChargeItemDefinition",
-            "Claim",
-            "ClaimResponse",
-            "ClientApplication",
-            "ClinicalImpression",
-            "CodeSystem",
-            "Communication",
-            "CommunicationRequest",
-            "CompartmentDefinition",
-            "Composition",
-            "ConceptMap",
-            "Condition",
-            "Consent",
-            "Contract",
-            "Coverage",
-            "CoverageEligibilityRequest",
-            "CoverageEligibilityResponse",
-            "DetectedIssue",
-            "Device",
-            "DeviceDefinition",
-            "DeviceMetric",
-            "DeviceRequest",
-            "DeviceUseStatement",
-            "DiagnosticReport",
-            "DocumentManifest",
-            "DocumentReference",
-            "EffectEvidenceSynthesis",
-            "Encounter",
-            "Endpoint",
-            "EnrollmentRequest",
-            "EnrollmentResponse",
-            "EpisodeOfCare",
-            "EventDefinition",
-            "Evidence",
-            "EvidenceVariable",
-            "ExampleScenario",
-            "ExplanationOfBenefit",
-            "FamilyMemberHistory",
-            "Flag",
-            "Goal",
-            "GraphDefinition",
-            "Group",
-            "GuidanceResponse",
-            "HealthcareService",
-            "HL7V2",
-            "IdentityProvider",
-            "ImagingStudy",
-            "Immunization",
-            "ImmunizationEvaluation",
-            "ImmunizationRecommendation",
-            "ImplementationGuide",
-            "InsurancePlan",
-            "Invoice",
-            "Library",
-            "Linkage",
-            "List",
-            "Location",
-            "Measure",
-            "MeasureReport",
-            "Media",
-            "Medication",
-            "MedicationAdministration",
-            "MedicationDispense",
-            "MedicationKnowledge",
-            "MedicationRequest",
-            "MedicationStatement",
-            "MedicinalProduct",
-            "MedicinalProductAuthorization",
-            "MedicinalProductContraindication",
-            "MedicinalProductIndication",
-            "MedicinalProductIngredient",
-            "MedicinalProductInteraction",
-            "MedicinalProductManufactured",
-            "MedicinalProductPackaged",
-            "MedicinalProductPharmaceutical",
-            "MedicinalProductUndesirableEffect",
-            "Membership",
-            "MessageDefinition",
-            "MessageHeader",
-            "MolecularSequence",
-            "NamingSystem",
-            "NutritionOrder",
-            "Observation",
-            "ObservationDefinition",
-            "OperationDefinition",
-            "OperationOutcome",
-            "Organization",
-            "OrganizationAffiliation",
-            "Parameters",
-            "Patient",
-            "PaymentNotice",
-            "PaymentReconciliation",
-            "Person",
-            "PlanDefinition",
-            "Practitioner",
-            "PractitionerRole",
-            "Procedure",
-            "Project",
-            "Provenance",
-            "Questionnaire",
-            "QuestionnaireResponse",
-            "RelatedPerson",
-            "RequestGroup",
-            "ResearchDefinition",
-            "ResearchElementDefinition",
-            "ResearchStudy",
-            "ResearchSubject",
-            "RiskAssessment",
-            "RiskEvidenceSynthesis",
-            "Schedule",
-            "SearchParameter",
-            "ServiceRequest",
-            "Slot",
-            "Specimen",
-            "SpecimenDefinition",
-            "StructureDefinition",
-            "StructureMap",
-            "Subscription",
-            "Substance",
-            "SubstanceNucleicAcid",
-            "SubstancePolymer",
-            "SubstanceProtein",
-            "SubstanceReferenceInformation",
-            "SubstanceSourceMaterial",
-            "SubstanceSpecification",
-            "SupplyDelivery",
-            "SupplyRequest",
-            "Task",
-            "TerminologyCapabilities",
-            "TestReport",
-            "TestScript",
-            "User",
-            "ValueSet",
-            "VerificationResult",
-            "ViewDefinition",
-            "VisionPrescription"
-          ]
+          "description": "FHIR resource type, e.g. Patient or Observation (case-sensitive). The 'fhir_r4_capabilities' tool lists every type this project supports."
         },
         "resource": {
           "type": "object",
@@ -1116,7 +219,13 @@
       "type": "object",
       "description": "The created FHIR resource with server-assigned ID. Shape depends on the resourceType - use the 'fhir_r4_get_resource_schema' tool to get its exact schema."
     },
-    "title": "Create FHIR Resource"
+    "title": "Create FHIR Resource",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false
+    }
   },
   {
     "name": "fhir_r4_update",
@@ -1126,163 +235,7 @@
       "properties": {
         "resourceType": {
           "type": "string",
-          "enum": [
-            "AccessPolicyV2",
-            "AccessPolicyV2Assignment",
-            "Account",
-            "ActivityDefinition",
-            "AdverseEvent",
-            "AllergyIntolerance",
-            "Appointment",
-            "AppointmentResponse",
-            "AuditEvent",
-            "Basic",
-            "Binary",
-            "BiologicallyDerivedProduct",
-            "BodyStructure",
-            "Bundle",
-            "CapabilityStatement",
-            "CarePlan",
-            "CareTeam",
-            "CatalogEntry",
-            "ChargeItem",
-            "ChargeItemDefinition",
-            "Claim",
-            "ClaimResponse",
-            "ClientApplication",
-            "ClinicalImpression",
-            "CodeSystem",
-            "Communication",
-            "CommunicationRequest",
-            "CompartmentDefinition",
-            "Composition",
-            "ConceptMap",
-            "Condition",
-            "Consent",
-            "Contract",
-            "Coverage",
-            "CoverageEligibilityRequest",
-            "CoverageEligibilityResponse",
-            "DetectedIssue",
-            "Device",
-            "DeviceDefinition",
-            "DeviceMetric",
-            "DeviceRequest",
-            "DeviceUseStatement",
-            "DiagnosticReport",
-            "DocumentManifest",
-            "DocumentReference",
-            "EffectEvidenceSynthesis",
-            "Encounter",
-            "Endpoint",
-            "EnrollmentRequest",
-            "EnrollmentResponse",
-            "EpisodeOfCare",
-            "EventDefinition",
-            "Evidence",
-            "EvidenceVariable",
-            "ExampleScenario",
-            "ExplanationOfBenefit",
-            "FamilyMemberHistory",
-            "Flag",
-            "Goal",
-            "GraphDefinition",
-            "Group",
-            "GuidanceResponse",
-            "HealthcareService",
-            "HL7V2",
-            "IdentityProvider",
-            "ImagingStudy",
-            "Immunization",
-            "ImmunizationEvaluation",
-            "ImmunizationRecommendation",
-            "ImplementationGuide",
-            "InsurancePlan",
-            "Invoice",
-            "Library",
-            "Linkage",
-            "List",
-            "Location",
-            "Measure",
-            "MeasureReport",
-            "Media",
-            "Medication",
-            "MedicationAdministration",
-            "MedicationDispense",
-            "MedicationKnowledge",
-            "MedicationRequest",
-            "MedicationStatement",
-            "MedicinalProduct",
-            "MedicinalProductAuthorization",
-            "MedicinalProductContraindication",
-            "MedicinalProductIndication",
-            "MedicinalProductIngredient",
-            "MedicinalProductInteraction",
-            "MedicinalProductManufactured",
-            "MedicinalProductPackaged",
-            "MedicinalProductPharmaceutical",
-            "MedicinalProductUndesirableEffect",
-            "Membership",
-            "MessageDefinition",
-            "MessageHeader",
-            "MolecularSequence",
-            "NamingSystem",
-            "NutritionOrder",
-            "Observation",
-            "ObservationDefinition",
-            "OperationDefinition",
-            "OperationOutcome",
-            "Organization",
-            "OrganizationAffiliation",
-            "Parameters",
-            "Patient",
-            "PaymentNotice",
-            "PaymentReconciliation",
-            "Person",
-            "PlanDefinition",
-            "Practitioner",
-            "PractitionerRole",
-            "Procedure",
-            "Project",
-            "Provenance",
-            "Questionnaire",
-            "QuestionnaireResponse",
-            "RelatedPerson",
-            "RequestGroup",
-            "ResearchDefinition",
-            "ResearchElementDefinition",
-            "ResearchStudy",
-            "ResearchSubject",
-            "RiskAssessment",
-            "RiskEvidenceSynthesis",
-            "Schedule",
-            "SearchParameter",
-            "ServiceRequest",
-            "Slot",
-            "Specimen",
-            "SpecimenDefinition",
-            "StructureDefinition",
-            "StructureMap",
-            "Subscription",
-            "Substance",
-            "SubstanceNucleicAcid",
-            "SubstancePolymer",
-            "SubstanceProtein",
-            "SubstanceReferenceInformation",
-            "SubstanceSourceMaterial",
-            "SubstanceSpecification",
-            "SupplyDelivery",
-            "SupplyRequest",
-            "Task",
-            "TerminologyCapabilities",
-            "TestReport",
-            "TestScript",
-            "User",
-            "ValueSet",
-            "VerificationResult",
-            "ViewDefinition",
-            "VisionPrescription"
-          ]
+          "description": "FHIR resource type, e.g. Patient or Observation (case-sensitive). The 'fhir_r4_capabilities' tool lists every type this project supports."
         },
         "id": {
           "type": "string",
@@ -1303,7 +256,13 @@
       "type": "object",
       "description": "The updated FHIR resource. Shape depends on the resourceType - use the 'fhir_r4_get_resource_schema' tool to get its exact schema."
     },
-    "title": "Update FHIR Resource"
+    "title": "Update FHIR Resource",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
   },
   {
     "name": "fhir_r4_patch",
@@ -1313,163 +272,7 @@
       "properties": {
         "resourceType": {
           "type": "string",
-          "enum": [
-            "AccessPolicyV2",
-            "AccessPolicyV2Assignment",
-            "Account",
-            "ActivityDefinition",
-            "AdverseEvent",
-            "AllergyIntolerance",
-            "Appointment",
-            "AppointmentResponse",
-            "AuditEvent",
-            "Basic",
-            "Binary",
-            "BiologicallyDerivedProduct",
-            "BodyStructure",
-            "Bundle",
-            "CapabilityStatement",
-            "CarePlan",
-            "CareTeam",
-            "CatalogEntry",
-            "ChargeItem",
-            "ChargeItemDefinition",
-            "Claim",
-            "ClaimResponse",
-            "ClientApplication",
-            "ClinicalImpression",
-            "CodeSystem",
-            "Communication",
-            "CommunicationRequest",
-            "CompartmentDefinition",
-            "Composition",
-            "ConceptMap",
-            "Condition",
-            "Consent",
-            "Contract",
-            "Coverage",
-            "CoverageEligibilityRequest",
-            "CoverageEligibilityResponse",
-            "DetectedIssue",
-            "Device",
-            "DeviceDefinition",
-            "DeviceMetric",
-            "DeviceRequest",
-            "DeviceUseStatement",
-            "DiagnosticReport",
-            "DocumentManifest",
-            "DocumentReference",
-            "EffectEvidenceSynthesis",
-            "Encounter",
-            "Endpoint",
-            "EnrollmentRequest",
-            "EnrollmentResponse",
-            "EpisodeOfCare",
-            "EventDefinition",
-            "Evidence",
-            "EvidenceVariable",
-            "ExampleScenario",
-            "ExplanationOfBenefit",
-            "FamilyMemberHistory",
-            "Flag",
-            "Goal",
-            "GraphDefinition",
-            "Group",
-            "GuidanceResponse",
-            "HealthcareService",
-            "HL7V2",
-            "IdentityProvider",
-            "ImagingStudy",
-            "Immunization",
-            "ImmunizationEvaluation",
-            "ImmunizationRecommendation",
-            "ImplementationGuide",
-            "InsurancePlan",
-            "Invoice",
-            "Library",
-            "Linkage",
-            "List",
-            "Location",
-            "Measure",
-            "MeasureReport",
-            "Media",
-            "Medication",
-            "MedicationAdministration",
-            "MedicationDispense",
-            "MedicationKnowledge",
-            "MedicationRequest",
-            "MedicationStatement",
-            "MedicinalProduct",
-            "MedicinalProductAuthorization",
-            "MedicinalProductContraindication",
-            "MedicinalProductIndication",
-            "MedicinalProductIngredient",
-            "MedicinalProductInteraction",
-            "MedicinalProductManufactured",
-            "MedicinalProductPackaged",
-            "MedicinalProductPharmaceutical",
-            "MedicinalProductUndesirableEffect",
-            "Membership",
-            "MessageDefinition",
-            "MessageHeader",
-            "MolecularSequence",
-            "NamingSystem",
-            "NutritionOrder",
-            "Observation",
-            "ObservationDefinition",
-            "OperationDefinition",
-            "OperationOutcome",
-            "Organization",
-            "OrganizationAffiliation",
-            "Parameters",
-            "Patient",
-            "PaymentNotice",
-            "PaymentReconciliation",
-            "Person",
-            "PlanDefinition",
-            "Practitioner",
-            "PractitionerRole",
-            "Procedure",
-            "Project",
-            "Provenance",
-            "Questionnaire",
-            "QuestionnaireResponse",
-            "RelatedPerson",
-            "RequestGroup",
-            "ResearchDefinition",
-            "ResearchElementDefinition",
-            "ResearchStudy",
-            "ResearchSubject",
-            "RiskAssessment",
-            "RiskEvidenceSynthesis",
-            "Schedule",
-            "SearchParameter",
-            "ServiceRequest",
-            "Slot",
-            "Specimen",
-            "SpecimenDefinition",
-            "StructureDefinition",
-            "StructureMap",
-            "Subscription",
-            "Substance",
-            "SubstanceNucleicAcid",
-            "SubstancePolymer",
-            "SubstanceProtein",
-            "SubstanceReferenceInformation",
-            "SubstanceSourceMaterial",
-            "SubstanceSpecification",
-            "SupplyDelivery",
-            "SupplyRequest",
-            "Task",
-            "TerminologyCapabilities",
-            "TestReport",
-            "TestScript",
-            "User",
-            "ValueSet",
-            "VerificationResult",
-            "ViewDefinition",
-            "VisionPrescription"
-          ]
+          "description": "FHIR resource type, e.g. Patient or Observation (case-sensitive). The 'fhir_r4_capabilities' tool lists every type this project supports."
         },
         "id": {
           "type": "string",
@@ -1521,7 +324,13 @@
       "type": "object",
       "description": "The patched FHIR resource. Shape depends on the resourceType - use the 'fhir_r4_get_resource_schema' tool to get its exact schema."
     },
-    "title": "Patch FHIR Resource"
+    "title": "Patch FHIR Resource",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": false
+    }
   },
   {
     "name": "fhir_r4_delete",
@@ -1531,163 +340,7 @@
       "properties": {
         "resourceType": {
           "type": "string",
-          "enum": [
-            "AccessPolicyV2",
-            "AccessPolicyV2Assignment",
-            "Account",
-            "ActivityDefinition",
-            "AdverseEvent",
-            "AllergyIntolerance",
-            "Appointment",
-            "AppointmentResponse",
-            "AuditEvent",
-            "Basic",
-            "Binary",
-            "BiologicallyDerivedProduct",
-            "BodyStructure",
-            "Bundle",
-            "CapabilityStatement",
-            "CarePlan",
-            "CareTeam",
-            "CatalogEntry",
-            "ChargeItem",
-            "ChargeItemDefinition",
-            "Claim",
-            "ClaimResponse",
-            "ClientApplication",
-            "ClinicalImpression",
-            "CodeSystem",
-            "Communication",
-            "CommunicationRequest",
-            "CompartmentDefinition",
-            "Composition",
-            "ConceptMap",
-            "Condition",
-            "Consent",
-            "Contract",
-            "Coverage",
-            "CoverageEligibilityRequest",
-            "CoverageEligibilityResponse",
-            "DetectedIssue",
-            "Device",
-            "DeviceDefinition",
-            "DeviceMetric",
-            "DeviceRequest",
-            "DeviceUseStatement",
-            "DiagnosticReport",
-            "DocumentManifest",
-            "DocumentReference",
-            "EffectEvidenceSynthesis",
-            "Encounter",
-            "Endpoint",
-            "EnrollmentRequest",
-            "EnrollmentResponse",
-            "EpisodeOfCare",
-            "EventDefinition",
-            "Evidence",
-            "EvidenceVariable",
-            "ExampleScenario",
-            "ExplanationOfBenefit",
-            "FamilyMemberHistory",
-            "Flag",
-            "Goal",
-            "GraphDefinition",
-            "Group",
-            "GuidanceResponse",
-            "HealthcareService",
-            "HL7V2",
-            "IdentityProvider",
-            "ImagingStudy",
-            "Immunization",
-            "ImmunizationEvaluation",
-            "ImmunizationRecommendation",
-            "ImplementationGuide",
-            "InsurancePlan",
-            "Invoice",
-            "Library",
-            "Linkage",
-            "List",
-            "Location",
-            "Measure",
-            "MeasureReport",
-            "Media",
-            "Medication",
-            "MedicationAdministration",
-            "MedicationDispense",
-            "MedicationKnowledge",
-            "MedicationRequest",
-            "MedicationStatement",
-            "MedicinalProduct",
-            "MedicinalProductAuthorization",
-            "MedicinalProductContraindication",
-            "MedicinalProductIndication",
-            "MedicinalProductIngredient",
-            "MedicinalProductInteraction",
-            "MedicinalProductManufactured",
-            "MedicinalProductPackaged",
-            "MedicinalProductPharmaceutical",
-            "MedicinalProductUndesirableEffect",
-            "Membership",
-            "MessageDefinition",
-            "MessageHeader",
-            "MolecularSequence",
-            "NamingSystem",
-            "NutritionOrder",
-            "Observation",
-            "ObservationDefinition",
-            "OperationDefinition",
-            "OperationOutcome",
-            "Organization",
-            "OrganizationAffiliation",
-            "Parameters",
-            "Patient",
-            "PaymentNotice",
-            "PaymentReconciliation",
-            "Person",
-            "PlanDefinition",
-            "Practitioner",
-            "PractitionerRole",
-            "Procedure",
-            "Project",
-            "Provenance",
-            "Questionnaire",
-            "QuestionnaireResponse",
-            "RelatedPerson",
-            "RequestGroup",
-            "ResearchDefinition",
-            "ResearchElementDefinition",
-            "ResearchStudy",
-            "ResearchSubject",
-            "RiskAssessment",
-            "RiskEvidenceSynthesis",
-            "Schedule",
-            "SearchParameter",
-            "ServiceRequest",
-            "Slot",
-            "Specimen",
-            "SpecimenDefinition",
-            "StructureDefinition",
-            "StructureMap",
-            "Subscription",
-            "Substance",
-            "SubstanceNucleicAcid",
-            "SubstancePolymer",
-            "SubstanceProtein",
-            "SubstanceReferenceInformation",
-            "SubstanceSourceMaterial",
-            "SubstanceSpecification",
-            "SupplyDelivery",
-            "SupplyRequest",
-            "Task",
-            "TerminologyCapabilities",
-            "TestReport",
-            "TestScript",
-            "User",
-            "ValueSet",
-            "VerificationResult",
-            "ViewDefinition",
-            "VisionPrescription"
-          ]
+          "description": "FHIR resource type, e.g. Patient or Observation (case-sensitive). The 'fhir_r4_capabilities' tool lists every type this project supports."
         },
         "id": {
           "type": "string",
@@ -1710,7 +363,13 @@
         }
       }
     },
-    "title": "Delete FHIR Resource"
+    "title": "Delete FHIR Resource",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
   },
   {
     "name": "fhir_r4_history_instance",
@@ -1720,163 +379,7 @@
       "properties": {
         "resourceType": {
           "type": "string",
-          "enum": [
-            "AccessPolicyV2",
-            "AccessPolicyV2Assignment",
-            "Account",
-            "ActivityDefinition",
-            "AdverseEvent",
-            "AllergyIntolerance",
-            "Appointment",
-            "AppointmentResponse",
-            "AuditEvent",
-            "Basic",
-            "Binary",
-            "BiologicallyDerivedProduct",
-            "BodyStructure",
-            "Bundle",
-            "CapabilityStatement",
-            "CarePlan",
-            "CareTeam",
-            "CatalogEntry",
-            "ChargeItem",
-            "ChargeItemDefinition",
-            "Claim",
-            "ClaimResponse",
-            "ClientApplication",
-            "ClinicalImpression",
-            "CodeSystem",
-            "Communication",
-            "CommunicationRequest",
-            "CompartmentDefinition",
-            "Composition",
-            "ConceptMap",
-            "Condition",
-            "Consent",
-            "Contract",
-            "Coverage",
-            "CoverageEligibilityRequest",
-            "CoverageEligibilityResponse",
-            "DetectedIssue",
-            "Device",
-            "DeviceDefinition",
-            "DeviceMetric",
-            "DeviceRequest",
-            "DeviceUseStatement",
-            "DiagnosticReport",
-            "DocumentManifest",
-            "DocumentReference",
-            "EffectEvidenceSynthesis",
-            "Encounter",
-            "Endpoint",
-            "EnrollmentRequest",
-            "EnrollmentResponse",
-            "EpisodeOfCare",
-            "EventDefinition",
-            "Evidence",
-            "EvidenceVariable",
-            "ExampleScenario",
-            "ExplanationOfBenefit",
-            "FamilyMemberHistory",
-            "Flag",
-            "Goal",
-            "GraphDefinition",
-            "Group",
-            "GuidanceResponse",
-            "HealthcareService",
-            "HL7V2",
-            "IdentityProvider",
-            "ImagingStudy",
-            "Immunization",
-            "ImmunizationEvaluation",
-            "ImmunizationRecommendation",
-            "ImplementationGuide",
-            "InsurancePlan",
-            "Invoice",
-            "Library",
-            "Linkage",
-            "List",
-            "Location",
-            "Measure",
-            "MeasureReport",
-            "Media",
-            "Medication",
-            "MedicationAdministration",
-            "MedicationDispense",
-            "MedicationKnowledge",
-            "MedicationRequest",
-            "MedicationStatement",
-            "MedicinalProduct",
-            "MedicinalProductAuthorization",
-            "MedicinalProductContraindication",
-            "MedicinalProductIndication",
-            "MedicinalProductIngredient",
-            "MedicinalProductInteraction",
-            "MedicinalProductManufactured",
-            "MedicinalProductPackaged",
-            "MedicinalProductPharmaceutical",
-            "MedicinalProductUndesirableEffect",
-            "Membership",
-            "MessageDefinition",
-            "MessageHeader",
-            "MolecularSequence",
-            "NamingSystem",
-            "NutritionOrder",
-            "Observation",
-            "ObservationDefinition",
-            "OperationDefinition",
-            "OperationOutcome",
-            "Organization",
-            "OrganizationAffiliation",
-            "Parameters",
-            "Patient",
-            "PaymentNotice",
-            "PaymentReconciliation",
-            "Person",
-            "PlanDefinition",
-            "Practitioner",
-            "PractitionerRole",
-            "Procedure",
-            "Project",
-            "Provenance",
-            "Questionnaire",
-            "QuestionnaireResponse",
-            "RelatedPerson",
-            "RequestGroup",
-            "ResearchDefinition",
-            "ResearchElementDefinition",
-            "ResearchStudy",
-            "ResearchSubject",
-            "RiskAssessment",
-            "RiskEvidenceSynthesis",
-            "Schedule",
-            "SearchParameter",
-            "ServiceRequest",
-            "Slot",
-            "Specimen",
-            "SpecimenDefinition",
-            "StructureDefinition",
-            "StructureMap",
-            "Subscription",
-            "Substance",
-            "SubstanceNucleicAcid",
-            "SubstancePolymer",
-            "SubstanceProtein",
-            "SubstanceReferenceInformation",
-            "SubstanceSourceMaterial",
-            "SubstanceSpecification",
-            "SupplyDelivery",
-            "SupplyRequest",
-            "Task",
-            "TerminologyCapabilities",
-            "TestReport",
-            "TestScript",
-            "User",
-            "ValueSet",
-            "VerificationResult",
-            "ViewDefinition",
-            "VisionPrescription"
-          ]
+          "description": "FHIR resource type, e.g. Patient or Observation (case-sensitive). The 'fhir_r4_capabilities' tool lists every type this project supports."
         },
         "id": {
           "type": "string",
@@ -1919,21 +422,23 @@
                 "type": "object"
               }
             },
-            "required": [
-              "resource"
-            ],
             "additionalProperties": true
           }
         }
       },
       "required": [
         "resourceType",
-        "type",
-        "entry"
+        "type"
       ],
-      "additionalProperties": false
+      "additionalProperties": true
     },
-    "title": "Instance History"
+    "title": "Instance History",
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
   },
   {
     "name": "fhir_r4_history_type",
@@ -1943,163 +448,7 @@
       "properties": {
         "resourceType": {
           "type": "string",
-          "enum": [
-            "AccessPolicyV2",
-            "AccessPolicyV2Assignment",
-            "Account",
-            "ActivityDefinition",
-            "AdverseEvent",
-            "AllergyIntolerance",
-            "Appointment",
-            "AppointmentResponse",
-            "AuditEvent",
-            "Basic",
-            "Binary",
-            "BiologicallyDerivedProduct",
-            "BodyStructure",
-            "Bundle",
-            "CapabilityStatement",
-            "CarePlan",
-            "CareTeam",
-            "CatalogEntry",
-            "ChargeItem",
-            "ChargeItemDefinition",
-            "Claim",
-            "ClaimResponse",
-            "ClientApplication",
-            "ClinicalImpression",
-            "CodeSystem",
-            "Communication",
-            "CommunicationRequest",
-            "CompartmentDefinition",
-            "Composition",
-            "ConceptMap",
-            "Condition",
-            "Consent",
-            "Contract",
-            "Coverage",
-            "CoverageEligibilityRequest",
-            "CoverageEligibilityResponse",
-            "DetectedIssue",
-            "Device",
-            "DeviceDefinition",
-            "DeviceMetric",
-            "DeviceRequest",
-            "DeviceUseStatement",
-            "DiagnosticReport",
-            "DocumentManifest",
-            "DocumentReference",
-            "EffectEvidenceSynthesis",
-            "Encounter",
-            "Endpoint",
-            "EnrollmentRequest",
-            "EnrollmentResponse",
-            "EpisodeOfCare",
-            "EventDefinition",
-            "Evidence",
-            "EvidenceVariable",
-            "ExampleScenario",
-            "ExplanationOfBenefit",
-            "FamilyMemberHistory",
-            "Flag",
-            "Goal",
-            "GraphDefinition",
-            "Group",
-            "GuidanceResponse",
-            "HealthcareService",
-            "HL7V2",
-            "IdentityProvider",
-            "ImagingStudy",
-            "Immunization",
-            "ImmunizationEvaluation",
-            "ImmunizationRecommendation",
-            "ImplementationGuide",
-            "InsurancePlan",
-            "Invoice",
-            "Library",
-            "Linkage",
-            "List",
-            "Location",
-            "Measure",
-            "MeasureReport",
-            "Media",
-            "Medication",
-            "MedicationAdministration",
-            "MedicationDispense",
-            "MedicationKnowledge",
-            "MedicationRequest",
-            "MedicationStatement",
-            "MedicinalProduct",
-            "MedicinalProductAuthorization",
-            "MedicinalProductContraindication",
-            "MedicinalProductIndication",
-            "MedicinalProductIngredient",
-            "MedicinalProductInteraction",
-            "MedicinalProductManufactured",
-            "MedicinalProductPackaged",
-            "MedicinalProductPharmaceutical",
-            "MedicinalProductUndesirableEffect",
-            "Membership",
-            "MessageDefinition",
-            "MessageHeader",
-            "MolecularSequence",
-            "NamingSystem",
-            "NutritionOrder",
-            "Observation",
-            "ObservationDefinition",
-            "OperationDefinition",
-            "OperationOutcome",
-            "Organization",
-            "OrganizationAffiliation",
-            "Parameters",
-            "Patient",
-            "PaymentNotice",
-            "PaymentReconciliation",
-            "Person",
-            "PlanDefinition",
-            "Practitioner",
-            "PractitionerRole",
-            "Procedure",
-            "Project",
-            "Provenance",
-            "Questionnaire",
-            "QuestionnaireResponse",
-            "RelatedPerson",
-            "RequestGroup",
-            "ResearchDefinition",
-            "ResearchElementDefinition",
-            "ResearchStudy",
-            "ResearchSubject",
-            "RiskAssessment",
-            "RiskEvidenceSynthesis",
-            "Schedule",
-            "SearchParameter",
-            "ServiceRequest",
-            "Slot",
-            "Specimen",
-            "SpecimenDefinition",
-            "StructureDefinition",
-            "StructureMap",
-            "Subscription",
-            "Substance",
-            "SubstanceNucleicAcid",
-            "SubstancePolymer",
-            "SubstanceProtein",
-            "SubstanceReferenceInformation",
-            "SubstanceSourceMaterial",
-            "SubstanceSpecification",
-            "SupplyDelivery",
-            "SupplyRequest",
-            "Task",
-            "TerminologyCapabilities",
-            "TestReport",
-            "TestScript",
-            "User",
-            "ValueSet",
-            "VerificationResult",
-            "ViewDefinition",
-            "VisionPrescription"
-          ]
+          "description": "FHIR resource type, e.g. Patient or Observation (case-sensitive). The 'fhir_r4_capabilities' tool lists every type this project supports."
         },
         "_count": {
           "type": "string",
@@ -2137,21 +486,23 @@
                 "type": "object"
               }
             },
-            "required": [
-              "resource"
-            ],
             "additionalProperties": true
           }
         }
       },
       "required": [
         "resourceType",
-        "type",
-        "entry"
+        "type"
       ],
-      "additionalProperties": false
+      "additionalProperties": true
     },
-    "title": "Type History"
+    "title": "Type History",
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
   },
   {
     "name": "fhir_r4_capabilities",
@@ -2164,7 +515,13 @@
       "type": "object",
       "description": "FHIR CapabilityStatement resource describing server capabilities"
     },
-    "title": "Server Capabilities"
+    "title": "Server Capabilities",
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
   },
   {
     "name": "fhir_r4_transaction",
@@ -2173,8 +530,70 @@
       "type": "object",
       "properties": {
         "bundle": {
-          "$ref": "https://api.haste.health/schemas/fhir/Bundle",
-          "description": "A FHIR Bundle with type 'transaction'. Each entry must have a request element with method and url."
+          "type": "object",
+          "description": "A FHIR Bundle with type 'transaction'. Each entry must have a request element with method and url.",
+          "properties": {
+            "resourceType": {
+              "const": "Bundle"
+            },
+            "type": {
+              "const": "transaction"
+            },
+            "entry": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "fullUrl": {
+                    "type": "string",
+                    "description": "Identifies the entry, so other entries can reference a resource created in this Bundle (for example 'urn:uuid:...')."
+                  },
+                  "resource": {
+                    "type": "object",
+                    "description": "The FHIR resource to create or update. Use the 'fhir_r4_get_resource_schema' tool to get its exact schema."
+                  },
+                  "request": {
+                    "type": "object",
+                    "properties": {
+                      "method": {
+                        "enum": [
+                          "DELETE",
+                          "GET",
+                          "HEAD",
+                          "PATCH",
+                          "POST",
+                          "PUT"
+                        ]
+                      },
+                      "url": {
+                        "type": "string",
+                        "description": "URL relative to the FHIR base, such as 'Patient', 'Patient/123' or 'Observation?subject=Patient/123'."
+                      },
+                      "ifNoneExist": {
+                        "type": "string",
+                        "description": "Search query for a conditional create, such as 'identifier=http://example.org|123'."
+                      },
+                      "ifMatch": {
+                        "type": "string",
+                        "description": "ETag the resource must have for the update or delete to proceed, such as 'W/\"3\"'."
+                      }
+                    },
+                    "required": [
+                      "method",
+                      "url"
+                    ]
+                  }
+                },
+                "required": [
+                  "request"
+                ]
+              }
+            }
+          },
+          "required": [
+            "resourceType",
+            "type"
+          ]
         }
       },
       "required": [
@@ -2183,10 +602,59 @@
     },
     "outputSchema": {
       "type": "object",
-      "$ref": "https://api.haste.health/schemas/fhir/Bundle",
-      "description": "Transaction response Bundle with one entry per request, containing status and resource outcomes."
+      "description": "Transaction response Bundle with one entry per request, containing status and resource outcomes.",
+      "properties": {
+        "resourceType": {
+          "const": "Bundle"
+        },
+        "type": {
+          "const": "transaction-response"
+        },
+        "entry": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "resource": {
+                "type": "object"
+              },
+              "response": {
+                "type": "object",
+                "properties": {
+                  "status": {
+                    "type": "string"
+                  },
+                  "location": {
+                    "type": "string"
+                  },
+                  "etag": {
+                    "type": "string"
+                  },
+                  "lastModified": {
+                    "type": "string"
+                  },
+                  "outcome": {
+                    "type": "object",
+                    "description": "OperationOutcome describing why this entry failed."
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "required": [
+        "resourceType",
+        "type"
+      ]
     },
-    "title": "FHIR Transaction"
+    "title": "FHIR Transaction",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": false
+    }
   },
   {
     "name": "fhir_r4_batch",
@@ -2195,8 +663,70 @@
       "type": "object",
       "properties": {
         "bundle": {
-          "$ref": "https://api.haste.health/schemas/fhir/Bundle",
-          "description": "A FHIR Bundle with type 'batch'. Each entry must have a request element with method and url."
+          "type": "object",
+          "description": "A FHIR Bundle with type 'batch'. Each entry must have a request element with method and url.",
+          "properties": {
+            "resourceType": {
+              "const": "Bundle"
+            },
+            "type": {
+              "const": "batch"
+            },
+            "entry": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "fullUrl": {
+                    "type": "string",
+                    "description": "Identifies the entry, so other entries can reference a resource created in this Bundle (for example 'urn:uuid:...')."
+                  },
+                  "resource": {
+                    "type": "object",
+                    "description": "The FHIR resource to create or update. Use the 'fhir_r4_get_resource_schema' tool to get its exact schema."
+                  },
+                  "request": {
+                    "type": "object",
+                    "properties": {
+                      "method": {
+                        "enum": [
+                          "DELETE",
+                          "GET",
+                          "HEAD",
+                          "PATCH",
+                          "POST",
+                          "PUT"
+                        ]
+                      },
+                      "url": {
+                        "type": "string",
+                        "description": "URL relative to the FHIR base, such as 'Patient', 'Patient/123' or 'Observation?subject=Patient/123'."
+                      },
+                      "ifNoneExist": {
+                        "type": "string",
+                        "description": "Search query for a conditional create, such as 'identifier=http://example.org|123'."
+                      },
+                      "ifMatch": {
+                        "type": "string",
+                        "description": "ETag the resource must have for the update or delete to proceed, such as 'W/\"3\"'."
+                      }
+                    },
+                    "required": [
+                      "method",
+                      "url"
+                    ]
+                  }
+                },
+                "required": [
+                  "request"
+                ]
+              }
+            }
+          },
+          "required": [
+            "resourceType",
+            "type"
+          ]
         }
       },
       "required": [
@@ -2205,14 +735,63 @@
     },
     "outputSchema": {
       "type": "object",
-      "$ref": "https://api.haste.health/schemas/fhir/Bundle",
-      "description": "Batch response Bundle with one entry per request, containing individual status codes and outcomes."
+      "description": "Batch response Bundle with one entry per request, containing individual status codes and outcomes.",
+      "properties": {
+        "resourceType": {
+          "const": "Bundle"
+        },
+        "type": {
+          "const": "batch-response"
+        },
+        "entry": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "resource": {
+                "type": "object"
+              },
+              "response": {
+                "type": "object",
+                "properties": {
+                  "status": {
+                    "type": "string"
+                  },
+                  "location": {
+                    "type": "string"
+                  },
+                  "etag": {
+                    "type": "string"
+                  },
+                  "lastModified": {
+                    "type": "string"
+                  },
+                  "outcome": {
+                    "type": "object",
+                    "description": "OperationOutcome describing why this entry failed."
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "required": [
+        "resourceType",
+        "type"
+      ]
     },
-    "title": "FHIR Batch"
+    "title": "FHIR Batch",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": false
+    }
   },
   {
-    "name": "fhir_op_viewdefinition_run",
-    "description": "Execute a view definition against supplied or server data. (FHIR operation $viewdefinition-run on ViewDefinition)",
+    "name": "fhir_op_everything",
+    "description": "This operation is used to return all the information related to one or more patients described in the resource or context on which this operation is invoked. The response is a bundle of type \"searchset\". At a minimum, the patient resource(s) itself is returned, along with any other resources that the server has that are related to the patient(s), and that are available for the given user. The server also returns whatever resources are needed to support the records - e.g. linked practitioners, medications, locations, organizations etc.   \n\nThe intended use for this operation is to provide a patient with access to their entire record (e.g. \"Blue Button\"), or for provider or other user to perform a bulk data download.  The server SHOULD return at least all resources that it has that are in the patient compartment for the identified patient(s), and any resource referenced from those, including binaries and attachments. In the US Realm, at a minimum, the resources returned SHALL include all the data covered by the meaningful use common data elements as defined in the US Core Implementation Guide. Other applicable implementation guides may make additional rules about how much information that is returned. (FHIR operation $everything on Patient)",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -2220,63 +799,34 @@
           "type": "string",
           "description": "Logical ID of the resource to invoke the operation on. Omit to invoke the operation at the type or system level."
         },
-        "_format": {
+        "start": {
           "type": "string",
-          "description": "Output format for the result (for example json, ndjson, csv, parquet). Optional; if omitted, the server returns ndjson by default.",
-          "x-fhir-type": "code"
+          "description": "The date range relates to care dates, not record currency dates - e.g. all records relating to care provided in a certain date range. If no start date is provided, all records prior to the end date are in scope.",
+          "x-fhir-type": "date"
         },
-        "header": {
-          "type": "boolean",
-          "description": "Include CSV headers (default true). Applies only when csv output is requested.",
-          "x-fhir-type": "boolean"
-        },
-        "viewReference": {
-          "type": "object",
-          "description": "Reference to a ViewDefinition stored on the server.",
-          "x-fhir-type": "Reference"
-        },
-        "viewResource": {
-          "type": "object",
-          "description": "Inline ViewDefinition resource to execute.",
-          "x-fhir-type": "ViewDefinition"
-        },
-        "patient": {
-          "type": "object",
-          "description": "Restrict execution to the specified patient.",
-          "x-fhir-type": "Reference"
-        },
-        "group": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "description": "Restrict execution to members of the given group(s).",
-            "x-fhir-type": "Reference"
-          },
-          "description": "Restrict execution to members of the given group(s)."
-        },
-        "source": {
+        "end": {
           "type": "string",
-          "description": "External data source to use (for example a URI or bucket name).",
-          "x-fhir-type": "string"
-        },
-        "resource": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "description": "FHIR resources to transform instead of using server data.",
-            "x-fhir-type": "Resource"
-          },
-          "description": "FHIR resources to transform instead of using server data."
-        },
-        "_limit": {
-          "type": "integer",
-          "description": "Maximum number of rows to return.",
-          "x-fhir-type": "integer"
+          "description": "The date range relates to care dates, not record currency dates - e.g. all records relating to care provided in a certain date range. If no end date is provided, all records subsequent to the start date are in scope.",
+          "x-fhir-type": "date"
         },
         "_since": {
           "type": "string",
-          "description": "Include only resources modified after this instant.",
+          "description": "Resources updated after this period will be included in the response. The intent of this parameter is to allow a client to request only records that have changed since the last request, based on either the return header time, or or (for asynchronous use), the transaction time",
           "x-fhir-type": "instant"
+        },
+        "_type": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "description": "One or more parameters, each containing one or more comma-delimited FHIR resource types to include in the return resources. In the absence of any specified types, the server returns all resource types",
+            "x-fhir-type": "code"
+          },
+          "description": "One or more parameters, each containing one or more comma-delimited FHIR resource types to include in the return resources. In the absence of any specified types, the server returns all resource types"
+        },
+        "_count": {
+          "type": "integer",
+          "description": "See discussion below on the utility of paging through the results of the $everything operation",
+          "x-fhir-type": "integer"
         }
       }
     },
@@ -2284,7 +834,7 @@
       "type": "object",
       "description": "The operation result. Operations return either a FHIR Parameters resource or the resource named by the operation's output definition."
     },
-    "title": "ViewDefinition Run"
+    "title": "Fetch Patient Record"
   },
   {
     "name": "fhir_op_expand",
@@ -2430,160 +980,6 @@
     "title": "Value Set Expansion"
   },
   {
-    "name": "fhir_op_current_project",
-    "description": "Get Project resource for the current project. (FHIR operation $current-project)",
-    "inputSchema": {
-      "type": "object",
-      "properties": {}
-    },
-    "outputSchema": {
-      "type": "object",
-      "description": "The operation result. Operations return either a FHIR Parameters resource or the resource named by the operation's output definition."
-    },
-    "title": "Current Project Information"
-  },
-  {
-    "name": "fhir_op_refresh_tokens",
-    "description": "Show list of users refresh tokens. (FHIR operation $refresh-tokens)",
-    "inputSchema": {
-      "type": "object",
-      "properties": {}
-    },
-    "outputSchema": {
-      "type": "object",
-      "description": "The operation result. Operations return either a FHIR Parameters resource or the resource named by the operation's output definition."
-    },
-    "title": "Show Refresh Tokens"
-  },
-  {
-    "name": "fhir_op_scopes",
-    "description": "Show list of user accepted scopes for apps. (FHIR operation $scopes)",
-    "inputSchema": {
-      "type": "object",
-      "properties": {}
-    },
-    "outputSchema": {
-      "type": "object",
-      "description": "The operation result. Operations return either a FHIR Parameters resource or the resource named by the operation's output definition."
-    },
-    "title": "Show Scopes"
-  },
-  {
-    "name": "fhir_op_delete_scope",
-    "description": "Delete scope from user accepted scopes for the client. (FHIR operation $delete-scope)",
-    "inputSchema": {
-      "type": "object",
-      "properties": {
-        "client_id": {
-          "type": "string",
-          "description": "Client for which scopes are being shown.",
-          "x-fhir-type": "id"
-        }
-      },
-      "required": [
-        "client_id"
-      ]
-    },
-    "outputSchema": {
-      "type": "object",
-      "description": "The operation result. Operations return either a FHIR Parameters resource or the resource named by the operation's output definition."
-    },
-    "title": "Delete Scope"
-  },
-  {
-    "name": "fhir_op_delete_refresh_token",
-    "description": "Delete refresh token from the user for the client. (FHIR operation $delete-refresh-token)",
-    "inputSchema": {
-      "type": "object",
-      "properties": {
-        "client_id": {
-          "type": "string",
-          "description": "Client id for refresh token to delete.",
-          "x-fhir-type": "id"
-        },
-        "user_agent": {
-          "type": "string",
-          "description": "User agent of the refresh token to delete.",
-          "x-fhir-type": "string"
-        }
-      },
-      "required": [
-        "client_id"
-      ]
-    },
-    "outputSchema": {
-      "type": "object",
-      "description": "The operation result. Operations return either a FHIR Parameters resource or the resource named by the operation's output definition."
-    },
-    "title": "Delete refresh token"
-  },
-  {
-    "name": "fhir_op_endpoints",
-    "description": "Get tenant endpoint information for the current tenant. (FHIR operation $endpoints)",
-    "inputSchema": {
-      "type": "object",
-      "properties": {}
-    },
-    "outputSchema": {
-      "type": "object",
-      "description": "The operation result. Operations return either a FHIR Parameters resource or the resource named by the operation's output definition."
-    },
-    "title": "Current Tenant Endpoint Information"
-  },
-  {
-    "name": "fhir_op_registration_info",
-    "description": "Get the registration information for an identity provider. (FHIR operation $registration-info on IdentityProvider)",
-    "inputSchema": {
-      "type": "object",
-      "properties": {
-        "id": {
-          "type": "string",
-          "description": "Logical ID of the resource to invoke the operation on."
-        }
-      },
-      "required": [
-        "id"
-      ]
-    },
-    "outputSchema": {
-      "type": "object",
-      "description": "The operation result. Operations return either a FHIR Parameters resource or the resource named by the operation's output definition."
-    },
-    "title": "IdentityProviderRegistrationInformation"
-  },
-  {
-    "name": "fhir_op_evaluate_policy",
-    "description": "Evaluate an Access Policy. (FHIR operation $evaluate-policy on AccessPolicyV2)",
-    "inputSchema": {
-      "type": "object",
-      "properties": {
-        "id": {
-          "type": "string",
-          "description": "Logical ID of the resource to invoke the operation on."
-        },
-        "user": {
-          "type": "object",
-          "description": "The user to evaluate the policy against. Defaults to logged in user if not present.",
-          "x-fhir-type": "Reference"
-        },
-        "request": {
-          "type": "object",
-          "description": "The requests to evaluate against the policy.",
-          "x-fhir-type": "Bundle"
-        }
-      },
-      "required": [
-        "id",
-        "request"
-      ]
-    },
-    "outputSchema": {
-      "type": "object",
-      "description": "The operation result. Operations return either a FHIR Parameters resource or the resource named by the operation's output definition."
-    },
-    "title": "EvaluateAccessPolicy"
-  },
-  {
     "name": "fhir_op_validate_code",
     "description": "Validate that a coded value is in the set of codes allowed by a value set.\n\nIf the operation is not called at the instance level, one of the in parameters url, context or  valueSet must be provided.  One (and only one) of the in parameters code, coding, or codeableConcept must be provided.  The operation returns a result (true / false), an error message, and the recommended display for the code (FHIR operation $validate-code on ValueSet)",
     "inputSchema": {
@@ -2667,26 +1063,292 @@
     "title": "Value Set based Validation"
   },
   {
-    "name": "fhir_op_hl7v2_parse",
-    "description": "Parse HL7v2 messages. (FHIR operation $hl7v2-parse)",
+    "name": "fhir_op_viewdefinition_run",
+    "description": "Execute a view definition against supplied or server data. (FHIR operation $viewdefinition-run on ViewDefinition)",
     "inputSchema": {
       "type": "object",
       "properties": {
-        "hl7v2": {
+        "id": {
           "type": "string",
-          "description": "HL7v2 message to be parsed.",
+          "description": "Logical ID of the resource to invoke the operation on. Omit to invoke the operation at the type or system level."
+        },
+        "_format": {
+          "type": "string",
+          "description": "Output format for the result (for example json, ndjson, csv, parquet). Optional; if omitted, the server returns ndjson by default.",
+          "x-fhir-type": "code"
+        },
+        "header": {
+          "type": "boolean",
+          "description": "Include CSV headers (default true). Applies only when csv output is requested.",
+          "x-fhir-type": "boolean"
+        },
+        "viewReference": {
+          "type": "object",
+          "description": "Reference to a ViewDefinition stored on the server.",
+          "x-fhir-type": "Reference"
+        },
+        "viewResource": {
+          "type": "object",
+          "description": "Inline ViewDefinition resource to execute.",
+          "x-fhir-type": "ViewDefinition"
+        },
+        "patient": {
+          "type": "object",
+          "description": "Restrict execution to the specified patient.",
+          "x-fhir-type": "Reference"
+        },
+        "group": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "description": "Restrict execution to members of the given group(s).",
+            "x-fhir-type": "Reference"
+          },
+          "description": "Restrict execution to members of the given group(s)."
+        },
+        "source": {
+          "type": "string",
+          "description": "External data source to use (for example a URI or bucket name).",
+          "x-fhir-type": "string"
+        },
+        "resource": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "description": "FHIR resources to transform instead of using server data.",
+            "x-fhir-type": "Resource"
+          },
+          "description": "FHIR resources to transform instead of using server data."
+        },
+        "_limit": {
+          "type": "integer",
+          "description": "Maximum number of rows to return.",
+          "x-fhir-type": "integer"
+        },
+        "_since": {
+          "type": "string",
+          "description": "Include only resources modified after this instant.",
+          "x-fhir-type": "instant"
+        }
+      }
+    },
+    "outputSchema": {
+      "type": "object",
+      "description": "The operation result. Operations return either a FHIR Parameters resource or the resource named by the operation's output definition."
+    },
+    "title": "ViewDefinition Run"
+  },
+  {
+    "name": "fhir_op_delete_refresh_token",
+    "description": "Delete refresh token from the user for the client. (FHIR operation $delete-refresh-token; modifies server state)",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "client_id": {
+          "type": "string",
+          "description": "Client id for refresh token to delete.",
+          "x-fhir-type": "id"
+        },
+        "user_agent": {
+          "type": "string",
+          "description": "User agent of the refresh token to delete.",
           "x-fhir-type": "string"
         }
       },
       "required": [
-        "hl7v2"
+        "client_id"
       ]
     },
     "outputSchema": {
       "type": "object",
       "description": "The operation result. Operations return either a FHIR Parameters resource or the resource named by the operation's output definition."
     },
-    "title": "HL7v2 Parse"
+    "title": "Delete refresh token",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "fhir_op_delete_scope",
+    "description": "Delete scope from user accepted scopes for the client. (FHIR operation $delete-scope; modifies server state)",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "client_id": {
+          "type": "string",
+          "description": "Client for which scopes are being shown.",
+          "x-fhir-type": "id"
+        }
+      },
+      "required": [
+        "client_id"
+      ]
+    },
+    "outputSchema": {
+      "type": "object",
+      "description": "The operation result. Operations return either a FHIR Parameters resource or the resource named by the operation's output definition."
+    },
+    "title": "Delete Scope",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "fhir_op_evaluate_policy",
+    "description": "Evaluate an access policy against requests without running them: a stored policy on its instance, or a draft AccessPolicyV3 given as `policy` on the type. Nothing is read for the caller, written or stored. (FHIR operation $evaluate-policy on AccessPolicyV2, AccessPolicyV3)",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Logical ID of the resource to invoke the operation on. Omit to invoke the operation at the type or system level."
+        },
+        "resourceType": {
+          "type": "string",
+          "enum": [
+            "AccessPolicyV2",
+            "AccessPolicyV3"
+          ],
+          "description": "Resource type to invoke the operation against."
+        },
+        "user": {
+          "type": "object",
+          "description": "The User or Membership to evaluate the policy as; a Membership carries the practitioner it links. Only an admin or owner may name another. Defaults to the caller.",
+          "x-fhir-type": "Reference"
+        },
+        "policy": {
+          "type": "object",
+          "description": "A draft AccessPolicyV3 to evaluate in place of a stored one, when the operation is invoked on the type. It is checked as a save would check it, and refused the same way, and is not stored. Only an admin or owner may give one.",
+          "x-fhir-type": "AccessPolicyV3"
+        },
+        "explain": {
+          "type": "boolean",
+          "description": "For an AccessPolicyV3: evaluate every request, and say for each what every rule decided and why and which attributes have a value. The issues then carry an expression that locates them: entry[0] for a request's decision, entry[0].rule[1].rule[0] for a rule, entry[0].attribute[2] for an attribute. Only an admin or owner may ask.",
+          "x-fhir-type": "boolean"
+        },
+        "request": {
+          "type": "object",
+          "description": "The requests to evaluate against the policy, as the entries of a batch. A create or update may leave its resource out, and is then evaluated with an empty resource of its type. Without explain only the first is evaluated.",
+          "x-fhir-type": "Bundle"
+        }
+      },
+      "required": [
+        "request"
+      ]
+    },
+    "outputSchema": {
+      "type": "object",
+      "description": "The operation result. Operations return either a FHIR Parameters resource or the resource named by the operation's output definition."
+    },
+    "title": "EvaluateAccessPolicy"
+  },
+  {
+    "name": "fhir_op_registration_info",
+    "description": "Get the registration information for an identity provider. (FHIR operation $registration-info on IdentityProvider)",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Logical ID of the resource to invoke the operation on."
+        }
+      },
+      "required": [
+        "id"
+      ]
+    },
+    "outputSchema": {
+      "type": "object",
+      "description": "The operation result. Operations return either a FHIR Parameters resource or the resource named by the operation's output definition."
+    },
+    "title": "IdentityProviderRegistrationInformation"
+  },
+  {
+    "name": "fhir_op_install",
+    "description": "Install FHIR packages (implementation guides) into the current project: their profiles, extensions, ValueSets, CodeSystems, ConceptMaps, NamingSystems and SearchParameters. Name a package to fetch it from the package registry, or upload its .tgz. Each installed package is recorded as an ImplementationGuide whose id is the package name. Installing a package that is already installed replaces it with the version given. Everything is written in one transaction. (FHIR operation $install on ImplementationGuide; modifies server state)",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "package": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "description": "A package to fetch from the package registry: 'name@version' (or 'name#version'), 'name@6.1.x' for the newest patch, or 'name' alone for the latest version. Example: 'hl7.fhir.us.core@6.1.0'.",
+            "x-fhir-type": "string"
+          },
+          "description": "A package to fetch from the package registry: 'name@version' (or 'name#version'), 'name@6.1.x' for the newest patch, or 'name' alone for the latest version. Example: 'hl7.fhir.us.core@6.1.0'."
+        },
+        "npmContent": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "description": "A package tarball (.tgz), base64 encoded. Its dependencies are taken from the other uploaded tarballs first, then from the package registry.",
+            "x-fhir-type": "base64Binary"
+          },
+          "description": "A package tarball (.tgz), base64 encoded. Its dependencies are taken from the other uploaded tarballs first, then from the package registry."
+        },
+        "dependencies": {
+          "type": "boolean",
+          "description": "Also install the packages these depend on (default true). A dependency that is already installed, in any version, is left as it is. The FHIR core packages are built in, and the server skips the large terminology packages (hl7.terminology, VSAC, PHIN VADS) unless they are named directly.",
+          "x-fhir-type": "boolean"
+        },
+        "examples": {
+          "type": "boolean",
+          "description": "Also install the example resources of the packages named or uploaded (default false). Dependencies' examples are never installed.",
+          "x-fhir-type": "boolean"
+        }
+      }
+    },
+    "outputSchema": {
+      "type": "object",
+      "description": "The operation result. Operations return either a FHIR Parameters resource or the resource named by the operation's output definition."
+    },
+    "title": "Install Implementation Guide",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "fhir_op_uninstall",
+    "description": "Uninstall a package that $install installed in the current project: delete the resources it installed and its ImplementationGuide record. Packages it depends on stay installed. (FHIR operation $uninstall on ImplementationGuide; modifies server state)",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "The package name, for example 'hl7.fhir.us.core'.",
+          "x-fhir-type": "string"
+        },
+        "version": {
+          "type": "string",
+          "description": "The installed version. When given and another version is installed, nothing is uninstalled.",
+          "x-fhir-type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ]
+    },
+    "outputSchema": {
+      "type": "object",
+      "description": "The operation result. Operations return either a FHIR Parameters resource or the resource named by the operation's output definition."
+    },
+    "title": "Uninstall Implementation Guide",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": false
+    }
   },
   {
     "name": "fhir_op_indexing_errors",
@@ -2708,32 +1370,8 @@
     "title": "Show Indexing Errors"
   },
   {
-    "name": "fhir_op_tenant_customization",
-    "description": "Set display customization for the current tenant, such as its display name and logo. (FHIR operation $tenant-customization)",
-    "inputSchema": {
-      "type": "object",
-      "properties": {
-        "name": {
-          "type": "string",
-          "description": "Display name for the tenant. Omit to clear the tenant's display name.",
-          "x-fhir-type": "string"
-        },
-        "logo": {
-          "type": "object",
-          "description": "Logo for the tenant. Omit to clear the tenant's logo.",
-          "x-fhir-type": "Attachment"
-        }
-      }
-    },
-    "outputSchema": {
-      "type": "object",
-      "description": "The operation result. Operations return either a FHIR Parameters resource or the resource named by the operation's output definition."
-    },
-    "title": "Tenant Customization"
-  },
-  {
-    "name": "fhir_op_tenant_branding",
-    "description": "Get the current tenant's display name and logo, if set. (FHIR operation $tenant-branding)",
+    "name": "fhir_op_refresh_tokens",
+    "description": "Show list of users refresh tokens. (FHIR operation $refresh-tokens)",
     "inputSchema": {
       "type": "object",
       "properties": {}
@@ -2742,58 +1380,24 @@
       "type": "object",
       "description": "The operation result. Operations return either a FHIR Parameters resource or the resource named by the operation's output definition."
     },
-    "title": "Tenant Branding"
+    "title": "Show Refresh Tokens"
   },
   {
-    "name": "fhir_op_everything",
-    "description": "This operation is used to return all the information related to one or more patients described in the resource or context on which this operation is invoked. The response is a bundle of type \"searchset\". At a minimum, the patient resource(s) itself is returned, along with any other resources that the server has that are related to the patient(s), and that are available for the given user. The server also returns whatever resources are needed to support the records - e.g. linked practitioners, medications, locations, organizations etc.   \n\nThe intended use for this operation is to provide a patient with access to their entire record (e.g. \"Blue Button\"), or for provider or other user to perform a bulk data download.  The server SHOULD return at least all resources that it has that are in the patient compartment for the identified patient(s), and any resource referenced from those, including binaries and attachments. In the US Realm, at a minimum, the resources returned SHALL include all the data covered by the meaningful use common data elements as defined in the US Core Implementation Guide. Other applicable implementation guides may make additional rules about how much information that is returned. (FHIR operation $everything on Patient)",
+    "name": "fhir_op_scopes",
+    "description": "Show list of user accepted scopes for apps. (FHIR operation $scopes)",
     "inputSchema": {
       "type": "object",
-      "properties": {
-        "id": {
-          "type": "string",
-          "description": "Logical ID of the resource to invoke the operation on. Omit to invoke the operation at the type or system level."
-        },
-        "start": {
-          "type": "string",
-          "description": "The date range relates to care dates, not record currency dates - e.g. all records relating to care provided in a certain date range. If no start date is provided, all records prior to the end date are in scope.",
-          "x-fhir-type": "date"
-        },
-        "end": {
-          "type": "string",
-          "description": "The date range relates to care dates, not record currency dates - e.g. all records relating to care provided in a certain date range. If no end date is provided, all records subsequent to the start date are in scope.",
-          "x-fhir-type": "date"
-        },
-        "_since": {
-          "type": "string",
-          "description": "Resources updated after this period will be included in the response. The intent of this parameter is to allow a client to request only records that have changed since the last request, based on either the return header time, or or (for asynchronous use), the transaction time",
-          "x-fhir-type": "instant"
-        },
-        "_type": {
-          "type": "array",
-          "items": {
-            "type": "string",
-            "description": "One or more parameters, each containing one or more comma-delimited FHIR resource types to include in the return resources. In the absence of any specified types, the server returns all resource types",
-            "x-fhir-type": "code"
-          },
-          "description": "One or more parameters, each containing one or more comma-delimited FHIR resource types to include in the return resources. In the absence of any specified types, the server returns all resource types"
-        },
-        "_count": {
-          "type": "integer",
-          "description": "See discussion below on the utility of paging through the results of the $everything operation",
-          "x-fhir-type": "integer"
-        }
-      }
+      "properties": {}
     },
     "outputSchema": {
       "type": "object",
       "description": "The operation result. Operations return either a FHIR Parameters resource or the resource named by the operation's output definition."
     },
-    "title": "Fetch Patient Record"
+    "title": "Show Scopes"
   },
   {
     "name": "fhir_op_launch",
-    "description": "Starts a SMART App Launch EHR launch of this client application for a patient, and optionally one of the patient's encounters. Only a signed-in user can start a launch, and the same user must then authorize the app. Open the returned url to start the app. (FHIR operation $launch on ClientApplication)",
+    "description": "Starts a SMART App Launch EHR launch of this client application for a patient, and optionally one of the patient's encounters. Only a signed-in user can start a launch, and the same user must then authorize the app. Open the returned url to start the app. (FHIR operation $launch on ClientApplication; modifies server state)",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -2821,6 +1425,103 @@
       "type": "object",
       "description": "The operation result. Operations return either a FHIR Parameters resource or the resource named by the operation's output definition."
     },
-    "title": "SMART EHR launch"
+    "title": "SMART EHR launch",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "fhir_op_tenant_branding",
+    "description": "Get the current tenant's display name and logo, if set. (FHIR operation $tenant-branding)",
+    "inputSchema": {
+      "type": "object",
+      "properties": {}
+    },
+    "outputSchema": {
+      "type": "object",
+      "description": "The operation result. Operations return either a FHIR Parameters resource or the resource named by the operation's output definition."
+    },
+    "title": "Tenant Branding"
+  },
+  {
+    "name": "fhir_op_tenant_customization",
+    "description": "Set display customization for the current tenant, such as its display name and logo. (FHIR operation $tenant-customization; modifies server state)",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Display name for the tenant. Omit to clear the tenant's display name.",
+          "x-fhir-type": "string"
+        },
+        "logo": {
+          "type": "object",
+          "description": "Logo for the tenant, a square PNG as a Binary. Omit to clear the tenant's logo.",
+          "x-fhir-type": "Binary"
+        }
+      }
+    },
+    "outputSchema": {
+      "type": "object",
+      "description": "The operation result. Operations return either a FHIR Parameters resource or the resource named by the operation's output definition."
+    },
+    "title": "Tenant Customization",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "fhir_op_hl7v2_parse",
+    "description": "Parse HL7v2 messages. (FHIR operation $hl7v2-parse)",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "hl7v2": {
+          "type": "string",
+          "description": "HL7v2 message to be parsed.",
+          "x-fhir-type": "string"
+        }
+      },
+      "required": [
+        "hl7v2"
+      ]
+    },
+    "outputSchema": {
+      "type": "object",
+      "description": "The operation result. Operations return either a FHIR Parameters resource or the resource named by the operation's output definition."
+    },
+    "title": "HL7v2 Parse"
+  },
+  {
+    "name": "fhir_op_current_project",
+    "description": "Get Project resource for the current project. (FHIR operation $current-project)",
+    "inputSchema": {
+      "type": "object",
+      "properties": {}
+    },
+    "outputSchema": {
+      "type": "object",
+      "description": "The operation result. Operations return either a FHIR Parameters resource or the resource named by the operation's output definition."
+    },
+    "title": "Current Project Information"
+  },
+  {
+    "name": "fhir_op_endpoints",
+    "description": "Get tenant endpoint information for the current tenant. (FHIR operation $endpoints)",
+    "inputSchema": {
+      "type": "object",
+      "properties": {}
+    },
+    "outputSchema": {
+      "type": "object",
+      "description": "The operation result. Operations return either a FHIR Parameters resource or the resource named by the operation's output definition."
+    },
+    "title": "Current Tenant Endpoint Information"
   }
 ]

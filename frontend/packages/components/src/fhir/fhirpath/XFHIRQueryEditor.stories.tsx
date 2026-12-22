@@ -76,6 +76,7 @@ export const Read: Story = {
 /** What the server refuses: an empty expression, an empty pair, a stray `}}`. */
 export const WithProblems: Story = {
   args: {
+    fhirVersion: R4,
     shape: "Parameters",
     value: "patient={{ }}&&status=active}}",
   },
@@ -101,7 +102,7 @@ function PolicyQuery(
   props: Readonly<XFHIRQueryEditorProps & { site: AccessPolicyV3Site }>,
 ) {
   const { site, ...rest } = props;
-  const scope = useAccessPolicyV3Scope(policy, site);
+  const scope = useAccessPolicyV3Scope(policy, site, rest.fhirVersion);
   const query =
     site.kind === "operation"
       ? accessPolicyV3OperationQuery(policy.attribute?.[site.attribute])

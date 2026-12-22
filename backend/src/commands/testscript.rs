@@ -1,17 +1,18 @@
-use crate::cli::state::CliState;
+//! `haste-health testscript`: runs TestScripts against the active profile's
+//! server, as the release that server speaks, and reports them as a
+//! transaction Bundle of that release's TestReports.
+
+use crate::cli::{client::profile_release, state::CliState};
 use clap::Subcommand;
 use haste_fhir_client::http::{HeaderMap, HttpRequestHeaders, WithRequestHeaders};
-use haste_fhir_model::r4::generated::resources as r4;
-use haste_fhir_model::terminology::IssueType;
 use haste_fhir_model::{
-    r4::generated::{
-        resources::{Bundle, BundleEntry, BundleEntryRequest, TestReport, TestScript},
-        types::{Extension, ExtensionValueTypeChoice, FHIRBoolean, FHIRUri},
-    },
-    terminology::{BundleType, HttpVerb, ReportResultCodes},
+    Bundle, BundleEntry, FHIRRelease, Json,
+    shared::generated::resources::BundleEntryRequest,
+    terminology::{BundleType, HttpVerb, IssueType, ReportResultCodes},
+    types::{Extension, ExtensionValueTypeChoice, FHIRBoolean, FHIRUri},
 };
 use haste_fhir_operation_error::OperationOutcomeError;
-use haste_testscript_runner::TestRunnerOptions;
+use haste_testscript_runner::{TestReport, TestRunnerOptions, TestScript};
 use std::{path::Path, sync::Arc};
 use tokio::{sync::Mutex, task::JoinSet};
 use tracing::{error, info, warn};
@@ -66,40 +67,24 @@ pub(crate) enum TestScriptCommands {
     },
 }
 
-/// The TestScripts in a file (a TestScript or a Bundle of them). A file that
-/// can't be read or parsed is an error, so a broken script fails the run
-/// instead of silently not running.
-fn load_testscript_files(path: &Path) -> Result<Vec<TestScript>, String> {
-    let mut testscripts = vec![];
-
-    let data = std::fs::read_to_string(path).map_err(|e| format!("Failed to read file: {e}"))?;
-    let resource = serde_json::from_str::<r4::Resource>(&data)
+/// The TestScripts in a file (a TestScript or a Bundle of them), read as
+/// `release`. A file that can't be read or parsed is an error, so a broken
+/// script fails the run instead of silently not running.
+fn load_testscript_files(release: FHIRRelease, path: &Path) -> Result<Vec<TestScript>, String> {
+    let data = std::fs::read(path).map_err(|e| format!("Failed to read file: {e}"))?;
+    let resource = release
+        .parse_any_type(&data)
         .map_err(|e| format!("Failed to parse FHIR resource: {e}"))?;
 
-    match resource {
-        r4::Resource::Bundle(bundle) => {
-            bundle
-                .entry
-                .unwrap_or(vec![])
-                .into_iter()
-                .for_each(|entry| {
-                    if let Some(resource) = entry.resource {
-                        match *resource {
-                            r4::Resource::TestScript(testscript) => {
-                                testscripts.push(testscript);
-                            }
-                            _ => {}
-                        }
-                    }
-                })
-        }
-        r4::Resource::TestScript(testscript) => {
-            testscripts.push(testscript);
-        }
-        _ => {}
-    }
-
-    Ok(testscripts)
+    Ok(match Bundle::try_from(resource) {
+        Ok(bundle) => bundle
+            .entry
+            .unwrap_or_default()
+            .into_iter()
+            .filter_map(|entry| TestScript::try_from(*entry.resource?).ok())
+            .collect(),
+        Err(resource) => TestScript::try_from(resource).into_iter().collect(),
+    })
 }
 
 /// Marks a TestReport whose failure is known (`--allow-failure`). It stays
@@ -109,17 +94,14 @@ const EXPECTED_FAILURE_URL: &str =
     "https://haste.health/fhir/StructureDefinition/testreport-expected-failure";
 
 fn mark_expected_failure(test_report: &mut TestReport) {
-    test_report
-        .extension
-        .get_or_insert_with(Vec::new)
-        .push(Extension {
-            url: EXPECTED_FAILURE_URL.to_string(),
-            value: Some(ExtensionValueTypeChoice::Boolean(Box::new(FHIRBoolean {
-                value: Some(true),
-                ..Default::default()
-            }))),
+    test_report.extension.push(Extension {
+        url: EXPECTED_FAILURE_URL.to_string(),
+        value: Some(ExtensionValueTypeChoice::Boolean(Box::new(FHIRBoolean {
+            value: Some(true),
             ..Default::default()
-        });
+        }))),
+        ..Default::default()
+    });
 }
 
 /// Runs the `testscript` command group.
@@ -135,6 +117,7 @@ pub(crate) async fn run(
             index_wait_ms,
             allowed_failures,
         } => {
+            let release = profile_release(&state).await?;
             let fhir_client = crate::cli::client::fhir_client(state).await?;
 
             let mut testreport_entries = vec![];
@@ -162,7 +145,7 @@ pub(crate) async fn run(
                     .filter(|f| f.file_name().to_string_lossy().ends_with(".json"))
                 {
                     println!("Processing file: {}", entry.path().display());
-                    let testscripts = match load_testscript_files(entry.path()) {
+                    let testscripts = match load_testscript_files(release, entry.path()) {
                         Ok(testscripts) => testscripts,
                         Err(e) => {
                             status_code = 1;
@@ -181,22 +164,15 @@ pub(crate) async fn run(
                             continue;
                         };
 
-                        info!(
-                            "Running TestScript '{}' from file: {}",
-                            testscript
-                                .name
-                                .value
-                                .clone()
-                                .unwrap_or("<Unnamed TestScript>".to_string()),
-                            entry.path().to_string_lossy()
-                        );
-
                         let testscript_id = testscript_id.clone();
                         let testscript_name = testscript
                             .name
-                            .value
                             .clone()
                             .unwrap_or("<Unnamed TestScript>".to_string());
+                        info!(
+                            "Running TestScript '{testscript_name}' from file: {}",
+                            entry.path().to_string_lossy()
+                        );
                         let testscript_file = entry.path().to_string_lossy().to_string();
                         let testrunner_options = testrunner_options.clone();
                         let fhir_client = fhir_client.clone();
@@ -263,19 +239,21 @@ pub(crate) async fn run(
                             _ => status_code = 1,
                         }
 
+                        let url = format!(
+                            "TestReport/{}",
+                            test_report.id.as_deref().unwrap_or_default()
+                        );
+                        let test_report = test_report.into_resource();
                         testreport_entries.push(BundleEntry {
                             request: Some(BundleEntryRequest {
                                 method: HttpVerb::put(),
                                 url: Box::new(FHIRUri {
-                                    value: Some(format!(
-                                        "TestReport/{}",
-                                        test_report.id.as_ref().map(|id| id.as_str()).unwrap_or("")
-                                    )),
+                                    value: Some(url),
                                     ..Default::default()
                                 }),
                                 ..Default::default()
                             }),
-                            resource: Some(Box::new(r4::Resource::TestReport(test_report))),
+                            resource: Some(Box::new(test_report)),
                             ..Default::default()
                         });
                     }
@@ -288,16 +266,23 @@ pub(crate) async fn run(
                 }
             }
 
-            let testreport_bundle = Bundle {
-                type_: BundleType::transaction(),
-                entry: Some(testreport_entries),
-                ..Default::default()
-            };
+            let testreport_bundle = release
+                .bundle(Bundle {
+                    type_: BundleType::transaction(),
+                    entry: Some(testreport_entries),
+                    ..Default::default()
+                })
+                .ok_or_else(|| {
+                    OperationOutcomeError::fatal(
+                        IssueType::not_supported(),
+                        format!("TestReports cannot be written as {}.", release.name()),
+                    )
+                })?;
 
             if let Some(output) = output {
                 tokio::fs::write(
                     output,
-                    serde_json::to_string(&testreport_bundle).map_err(|e| {
+                    testreport_bundle.to_json_string().map_err(|e| {
                         OperationOutcomeError::fatal(
                             IssueType::exception(),
                             format!("Failed to serialize TestReport bundle: {}", e),
@@ -309,7 +294,7 @@ pub(crate) async fn run(
             } else {
                 println!(
                     "{}",
-                    serde_json::to_string(&testreport_bundle).map_err(|e| {
+                    testreport_bundle.to_json_string().map_err(|e| {
                         OperationOutcomeError::fatal(
                             IssueType::exception(),
                             format!("Failed to serialize TestReport bundle: {}", e),

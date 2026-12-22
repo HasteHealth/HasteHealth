@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from "react";
 
-import { ViewDefinitionRun } from "@haste-health/generated-ops/r4";
+import { releaseName } from "@haste-health/fhir-types/versions";
+import * as ops from "@haste-health/generated-ops";
 import {
   code,
   instant,
@@ -749,7 +750,7 @@ export function ViewDefinitionSqlRunner({
       const parsedLimit = limit.trim() ? Number(limit) : undefined;
 
       const binary = await client.invoke_system(
-        ViewDefinitionRun.Op,
+        ops[releaseName(fhirVersion)].ViewDefinitionRun.Op,
         {},
         fhirVersion,
         {

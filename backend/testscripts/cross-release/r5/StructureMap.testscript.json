@@ -1,0 +1,3365 @@
+{
+    "id": "cross-release-r5-structuremap",
+    "url": "https://haste.health/fhir/TestScript/cross-release-r5-structuremap",
+    "title": "R5 refuses R4's StructureMap elements",
+    "name": "R5 refuses R4's StructureMap elements",
+    "status": "active",
+    "description": "Every element only R4's StructureMap has is refused by a R5 project: each is added by a JSON Patch to a StructureMap the project accepted, and the patch is refused.",
+    "resourceType": "TestScript",
+    "contained": [
+        {
+            "url": "http://example.org/fhir/example",
+            "name": "example",
+            "status": "draft",
+            "group": [
+                {
+                    "name": "example",
+                    "input": [
+                        {
+                            "name": "example",
+                            "mode": "source"
+                        }
+                    ]
+                }
+            ],
+            "id": "structuremap-accepted-1",
+            "resourceType": "StructureMap",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "cross-release-r5-structuremap-test"
+                    }
+                ]
+            }
+        },
+        {
+            "id": "patch-1",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2dyb3VwIiwgInZhbHVlIjogW3sibmFtZSI6ICJleGFtcGxlIiwgImlucHV0IjogW3sibmFtZSI6ICJleGFtcGxlIiwgIm1vZGUiOiAic291cmNlIn1dLCAicnVsZSI6IFt7InNvdXJjZSI6IFt7ImNvbnRleHQiOiAiZXhhbXBsZSJ9XSwgImRlcGVuZGVudCI6IFt7Im5hbWUiOiAiZXhhbXBsZSIsICJwYXJhbWV0ZXIiOiBbeyJ2YWx1ZUlkIjogImV4YW1wbGUifV0sICJ2YXJpYWJsZSI6IFsiZXhhbXBsZSJdfV19XX1dfV0="
+        },
+        {
+            "id": "patch-2",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2dyb3VwIiwgInZhbHVlIjogW3sibmFtZSI6ICJleGFtcGxlIiwgImlucHV0IjogW3sibmFtZSI6ICJleGFtcGxlIiwgIm1vZGUiOiAic291cmNlIn1dLCAicnVsZSI6IFt7InNvdXJjZSI6IFt7ImNvbnRleHQiOiAiZXhhbXBsZSIsICJkZWZhdWx0VmFsdWVBZGRyZXNzIjogeyJ0ZXh0IjogIkV4YW1wbGUifX1dfV19XX1d"
+        },
+        {
+            "id": "patch-3",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2dyb3VwIiwgInZhbHVlIjogW3sibmFtZSI6ICJleGFtcGxlIiwgImlucHV0IjogW3sibmFtZSI6ICJleGFtcGxlIiwgIm1vZGUiOiAic291cmNlIn1dLCAicnVsZSI6IFt7InNvdXJjZSI6IFt7ImNvbnRleHQiOiAiZXhhbXBsZSIsICJkZWZhdWx0VmFsdWVBZ2UiOiB7InZhbHVlIjogMSwgInN5c3RlbSI6ICJodHRwOi8vdW5pdHNvZm1lYXN1cmUub3JnIiwgImNvZGUiOiAiYSJ9fV19XX1dfV0="
+        },
+        {
+            "id": "patch-4",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2dyb3VwIiwgInZhbHVlIjogW3sibmFtZSI6ICJleGFtcGxlIiwgImlucHV0IjogW3sibmFtZSI6ICJleGFtcGxlIiwgIm1vZGUiOiAic291cmNlIn1dLCAicnVsZSI6IFt7InNvdXJjZSI6IFt7ImNvbnRleHQiOiAiZXhhbXBsZSIsICJkZWZhdWx0VmFsdWVBbm5vdGF0aW9uIjogeyJ0ZXh0IjogImV4YW1wbGUifX1dfV19XX1d"
+        },
+        {
+            "id": "patch-5",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2dyb3VwIiwgInZhbHVlIjogW3sibmFtZSI6ICJleGFtcGxlIiwgImlucHV0IjogW3sibmFtZSI6ICJleGFtcGxlIiwgIm1vZGUiOiAic291cmNlIn1dLCAicnVsZSI6IFt7InNvdXJjZSI6IFt7ImNvbnRleHQiOiAiZXhhbXBsZSIsICJkZWZhdWx0VmFsdWVBdHRhY2htZW50IjogeyJjb250ZW50VHlwZSI6ICJ0ZXh0L3BsYWluIiwgImRhdGEiOiAiV0E9PSJ9fV19XX1dfV0="
+        },
+        {
+            "id": "patch-6",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2dyb3VwIiwgInZhbHVlIjogW3sibmFtZSI6ICJleGFtcGxlIiwgImlucHV0IjogW3sibmFtZSI6ICJleGFtcGxlIiwgIm1vZGUiOiAic291cmNlIn1dLCAicnVsZSI6IFt7InNvdXJjZSI6IFt7ImNvbnRleHQiOiAiZXhhbXBsZSIsICJkZWZhdWx0VmFsdWVCYXNlNjRCaW5hcnkiOiAiV0E9PSJ9XX1dfV19XQ=="
+        },
+        {
+            "id": "patch-7",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2dyb3VwIiwgInZhbHVlIjogW3sibmFtZSI6ICJleGFtcGxlIiwgImlucHV0IjogW3sibmFtZSI6ICJleGFtcGxlIiwgIm1vZGUiOiAic291cmNlIn1dLCAicnVsZSI6IFt7InNvdXJjZSI6IFt7ImNvbnRleHQiOiAiZXhhbXBsZSIsICJkZWZhdWx0VmFsdWVCb29sZWFuIjogdHJ1ZX1dfV19XX1d"
+        },
+        {
+            "id": "patch-8",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2dyb3VwIiwgInZhbHVlIjogW3sibmFtZSI6ICJleGFtcGxlIiwgImlucHV0IjogW3sibmFtZSI6ICJleGFtcGxlIiwgIm1vZGUiOiAic291cmNlIn1dLCAicnVsZSI6IFt7InNvdXJjZSI6IFt7ImNvbnRleHQiOiAiZXhhbXBsZSIsICJkZWZhdWx0VmFsdWVDYW5vbmljYWwiOiAiaHR0cDovL2V4YW1wbGUub3JnL2ZoaXIvU3RydWN0dXJlRGVmaW5pdGlvbi9leGFtcGxlIn1dfV19XX1d"
+        },
+        {
+            "id": "patch-9",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2dyb3VwIiwgInZhbHVlIjogW3sibmFtZSI6ICJleGFtcGxlIiwgImlucHV0IjogW3sibmFtZSI6ICJleGFtcGxlIiwgIm1vZGUiOiAic291cmNlIn1dLCAicnVsZSI6IFt7InNvdXJjZSI6IFt7ImNvbnRleHQiOiAiZXhhbXBsZSIsICJkZWZhdWx0VmFsdWVDb2RlIjogImV4YW1wbGUifV19XX1dfV0="
+        },
+        {
+            "id": "patch-10",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2dyb3VwIiwgInZhbHVlIjogW3sibmFtZSI6ICJleGFtcGxlIiwgImlucHV0IjogW3sibmFtZSI6ICJleGFtcGxlIiwgIm1vZGUiOiAic291cmNlIn1dLCAicnVsZSI6IFt7InNvdXJjZSI6IFt7ImNvbnRleHQiOiAiZXhhbXBsZSIsICJkZWZhdWx0VmFsdWVDb2RlYWJsZUNvbmNlcHQiOiB7InRleHQiOiAiZXhhbXBsZSJ9fV19XX1dfV0="
+        },
+        {
+            "id": "patch-11",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2dyb3VwIiwgInZhbHVlIjogW3sibmFtZSI6ICJleGFtcGxlIiwgImlucHV0IjogW3sibmFtZSI6ICJleGFtcGxlIiwgIm1vZGUiOiAic291cmNlIn1dLCAicnVsZSI6IFt7InNvdXJjZSI6IFt7ImNvbnRleHQiOiAiZXhhbXBsZSIsICJkZWZhdWx0VmFsdWVDb2RpbmciOiB7ImNvZGUiOiAiZXhhbXBsZSJ9fV19XX1dfV0="
+        },
+        {
+            "id": "patch-12",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2dyb3VwIiwgInZhbHVlIjogW3sibmFtZSI6ICJleGFtcGxlIiwgImlucHV0IjogW3sibmFtZSI6ICJleGFtcGxlIiwgIm1vZGUiOiAic291cmNlIn1dLCAicnVsZSI6IFt7InNvdXJjZSI6IFt7ImNvbnRleHQiOiAiZXhhbXBsZSIsICJkZWZhdWx0VmFsdWVDb250YWN0RGV0YWlsIjogeyJpZCI6ICJleGFtcGxlIn19XX1dfV19XQ=="
+        },
+        {
+            "id": "patch-13",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2dyb3VwIiwgInZhbHVlIjogW3sibmFtZSI6ICJleGFtcGxlIiwgImlucHV0IjogW3sibmFtZSI6ICJleGFtcGxlIiwgIm1vZGUiOiAic291cmNlIn1dLCAicnVsZSI6IFt7InNvdXJjZSI6IFt7ImNvbnRleHQiOiAiZXhhbXBsZSIsICJkZWZhdWx0VmFsdWVDb250YWN0UG9pbnQiOiB7InN5c3RlbSI6ICJlbWFpbCIsICJ2YWx1ZSI6ICJleGFtcGxlQGV4YW1wbGUub3JnIn19XX1dfV19XQ=="
+        },
+        {
+            "id": "patch-14",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2dyb3VwIiwgInZhbHVlIjogW3sibmFtZSI6ICJleGFtcGxlIiwgImlucHV0IjogW3sibmFtZSI6ICJleGFtcGxlIiwgIm1vZGUiOiAic291cmNlIn1dLCAicnVsZSI6IFt7InNvdXJjZSI6IFt7ImNvbnRleHQiOiAiZXhhbXBsZSIsICJkZWZhdWx0VmFsdWVDb250cmlidXRvciI6IHsidHlwZSI6ICJhdXRob3IiLCAibmFtZSI6ICJleGFtcGxlIn19XX1dfV19XQ=="
+        },
+        {
+            "id": "patch-15",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2dyb3VwIiwgInZhbHVlIjogW3sibmFtZSI6ICJleGFtcGxlIiwgImlucHV0IjogW3sibmFtZSI6ICJleGFtcGxlIiwgIm1vZGUiOiAic291cmNlIn1dLCAicnVsZSI6IFt7InNvdXJjZSI6IFt7ImNvbnRleHQiOiAiZXhhbXBsZSIsICJkZWZhdWx0VmFsdWVDb3VudCI6IHsiaWQiOiAiZXhhbXBsZSJ9fV19XX1dfV0="
+        },
+        {
+            "id": "patch-16",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2dyb3VwIiwgInZhbHVlIjogW3sibmFtZSI6ICJleGFtcGxlIiwgImlucHV0IjogW3sibmFtZSI6ICJleGFtcGxlIiwgIm1vZGUiOiAic291cmNlIn1dLCAicnVsZSI6IFt7InNvdXJjZSI6IFt7ImNvbnRleHQiOiAiZXhhbXBsZSIsICJkZWZhdWx0VmFsdWVEYXRhUmVxdWlyZW1lbnQiOiB7InR5cGUiOiAiZXhhbXBsZSJ9fV19XX1dfV0="
+        },
+        {
+            "id": "patch-17",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2dyb3VwIiwgInZhbHVlIjogW3sibmFtZSI6ICJleGFtcGxlIiwgImlucHV0IjogW3sibmFtZSI6ICJleGFtcGxlIiwgIm1vZGUiOiAic291cmNlIn1dLCAicnVsZSI6IFt7InNvdXJjZSI6IFt7ImNvbnRleHQiOiAiZXhhbXBsZSIsICJkZWZhdWx0VmFsdWVEYXRlIjogIjIwMjAtMDEtMDEifV19XX1dfV0="
+        },
+        {
+            "id": "patch-18",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2dyb3VwIiwgInZhbHVlIjogW3sibmFtZSI6ICJleGFtcGxlIiwgImlucHV0IjogW3sibmFtZSI6ICJleGFtcGxlIiwgIm1vZGUiOiAic291cmNlIn1dLCAicnVsZSI6IFt7InNvdXJjZSI6IFt7ImNvbnRleHQiOiAiZXhhbXBsZSIsICJkZWZhdWx0VmFsdWVEYXRlVGltZSI6ICIyMDIwLTAxLTAxVDAwOjAwOjAwWiJ9XX1dfV19XQ=="
+        },
+        {
+            "id": "patch-19",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2dyb3VwIiwgInZhbHVlIjogW3sibmFtZSI6ICJleGFtcGxlIiwgImlucHV0IjogW3sibmFtZSI6ICJleGFtcGxlIiwgIm1vZGUiOiAic291cmNlIn1dLCAicnVsZSI6IFt7InNvdXJjZSI6IFt7ImNvbnRleHQiOiAiZXhhbXBsZSIsICJkZWZhdWx0VmFsdWVEZWNpbWFsIjogMX1dfV19XX1d"
+        },
+        {
+            "id": "patch-20",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2dyb3VwIiwgInZhbHVlIjogW3sibmFtZSI6ICJleGFtcGxlIiwgImlucHV0IjogW3sibmFtZSI6ICJleGFtcGxlIiwgIm1vZGUiOiAic291cmNlIn1dLCAicnVsZSI6IFt7InNvdXJjZSI6IFt7ImNvbnRleHQiOiAiZXhhbXBsZSIsICJkZWZhdWx0VmFsdWVEaXN0YW5jZSI6IHsiaWQiOiAiZXhhbXBsZSJ9fV19XX1dfV0="
+        },
+        {
+            "id": "patch-21",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2dyb3VwIiwgInZhbHVlIjogW3sibmFtZSI6ICJleGFtcGxlIiwgImlucHV0IjogW3sibmFtZSI6ICJleGFtcGxlIiwgIm1vZGUiOiAic291cmNlIn1dLCAicnVsZSI6IFt7InNvdXJjZSI6IFt7ImNvbnRleHQiOiAiZXhhbXBsZSIsICJkZWZhdWx0VmFsdWVEb3NhZ2UiOiB7InRleHQiOiAiZXhhbXBsZSJ9fV19XX1dfV0="
+        },
+        {
+            "id": "patch-22",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2dyb3VwIiwgInZhbHVlIjogW3sibmFtZSI6ICJleGFtcGxlIiwgImlucHV0IjogW3sibmFtZSI6ICJleGFtcGxlIiwgIm1vZGUiOiAic291cmNlIn1dLCAicnVsZSI6IFt7InNvdXJjZSI6IFt7ImNvbnRleHQiOiAiZXhhbXBsZSIsICJkZWZhdWx0VmFsdWVEdXJhdGlvbiI6IHsidmFsdWUiOiAxLCAic3lzdGVtIjogImh0dHA6Ly91bml0c29mbWVhc3VyZS5vcmciLCAiY29kZSI6ICJtaW4ifX1dfV19XX1d"
+        },
+        {
+            "id": "patch-23",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2dyb3VwIiwgInZhbHVlIjogW3sibmFtZSI6ICJleGFtcGxlIiwgImlucHV0IjogW3sibmFtZSI6ICJleGFtcGxlIiwgIm1vZGUiOiAic291cmNlIn1dLCAicnVsZSI6IFt7InNvdXJjZSI6IFt7ImNvbnRleHQiOiAiZXhhbXBsZSIsICJkZWZhdWx0VmFsdWVFeHByZXNzaW9uIjogeyJsYW5ndWFnZSI6ICJ0ZXh0L2ZoaXJwYXRoIiwgImV4cHJlc3Npb24iOiAidHJ1ZSJ9fV19XX1dfV0="
+        },
+        {
+            "id": "patch-24",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2dyb3VwIiwgInZhbHVlIjogW3sibmFtZSI6ICJleGFtcGxlIiwgImlucHV0IjogW3sibmFtZSI6ICJleGFtcGxlIiwgIm1vZGUiOiAic291cmNlIn1dLCAicnVsZSI6IFt7InNvdXJjZSI6IFt7ImNvbnRleHQiOiAiZXhhbXBsZSIsICJkZWZhdWx0VmFsdWVIdW1hbk5hbWUiOiB7ImZhbWlseSI6ICJFeGFtcGxlIn19XX1dfV19XQ=="
+        },
+        {
+            "id": "patch-25",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2dyb3VwIiwgInZhbHVlIjogW3sibmFtZSI6ICJleGFtcGxlIiwgImlucHV0IjogW3sibmFtZSI6ICJleGFtcGxlIiwgIm1vZGUiOiAic291cmNlIn1dLCAicnVsZSI6IFt7InNvdXJjZSI6IFt7ImNvbnRleHQiOiAiZXhhbXBsZSIsICJkZWZhdWx0VmFsdWVJZCI6ICJleGFtcGxlIn1dfV19XX1d"
+        },
+        {
+            "id": "patch-26",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2dyb3VwIiwgInZhbHVlIjogW3sibmFtZSI6ICJleGFtcGxlIiwgImlucHV0IjogW3sibmFtZSI6ICJleGFtcGxlIiwgIm1vZGUiOiAic291cmNlIn1dLCAicnVsZSI6IFt7InNvdXJjZSI6IFt7ImNvbnRleHQiOiAiZXhhbXBsZSIsICJkZWZhdWx0VmFsdWVJZGVudGlmaWVyIjogeyJ2YWx1ZSI6ICJleGFtcGxlIn19XX1dfV19XQ=="
+        },
+        {
+            "id": "patch-27",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2dyb3VwIiwgInZhbHVlIjogW3sibmFtZSI6ICJleGFtcGxlIiwgImlucHV0IjogW3sibmFtZSI6ICJleGFtcGxlIiwgIm1vZGUiOiAic291cmNlIn1dLCAicnVsZSI6IFt7InNvdXJjZSI6IFt7ImNvbnRleHQiOiAiZXhhbXBsZSIsICJkZWZhdWx0VmFsdWVJbnN0YW50IjogIjIwMjAtMDEtMDFUMDA6MDA6MDBaIn1dfV19XX1d"
+        },
+        {
+            "id": "patch-28",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2dyb3VwIiwgInZhbHVlIjogW3sibmFtZSI6ICJleGFtcGxlIiwgImlucHV0IjogW3sibmFtZSI6ICJleGFtcGxlIiwgIm1vZGUiOiAic291cmNlIn1dLCAicnVsZSI6IFt7InNvdXJjZSI6IFt7ImNvbnRleHQiOiAiZXhhbXBsZSIsICJkZWZhdWx0VmFsdWVJbnRlZ2VyIjogMX1dfV19XX1d"
+        },
+        {
+            "id": "patch-29",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2dyb3VwIiwgInZhbHVlIjogW3sibmFtZSI6ICJleGFtcGxlIiwgImlucHV0IjogW3sibmFtZSI6ICJleGFtcGxlIiwgIm1vZGUiOiAic291cmNlIn1dLCAicnVsZSI6IFt7InNvdXJjZSI6IFt7ImNvbnRleHQiOiAiZXhhbXBsZSIsICJkZWZhdWx0VmFsdWVNYXJrZG93biI6ICJleGFtcGxlIn1dfV19XX1d"
+        },
+        {
+            "id": "patch-30",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2dyb3VwIiwgInZhbHVlIjogW3sibmFtZSI6ICJleGFtcGxlIiwgImlucHV0IjogW3sibmFtZSI6ICJleGFtcGxlIiwgIm1vZGUiOiAic291cmNlIn1dLCAicnVsZSI6IFt7InNvdXJjZSI6IFt7ImNvbnRleHQiOiAiZXhhbXBsZSIsICJkZWZhdWx0VmFsdWVNZXRhIjogeyJ2ZXJzaW9uSWQiOiAiMSJ9fV19XX1dfV0="
+        },
+        {
+            "id": "patch-31",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2dyb3VwIiwgInZhbHVlIjogW3sibmFtZSI6ICJleGFtcGxlIiwgImlucHV0IjogW3sibmFtZSI6ICJleGFtcGxlIiwgIm1vZGUiOiAic291cmNlIn1dLCAicnVsZSI6IFt7InNvdXJjZSI6IFt7ImNvbnRleHQiOiAiZXhhbXBsZSIsICJkZWZhdWx0VmFsdWVNb25leSI6IHsidmFsdWUiOiAxLCAiY3VycmVuY3kiOiAiVVNEIn19XX1dfV19XQ=="
+        },
+        {
+            "id": "patch-32",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2dyb3VwIiwgInZhbHVlIjogW3sibmFtZSI6ICJleGFtcGxlIiwgImlucHV0IjogW3sibmFtZSI6ICJleGFtcGxlIiwgIm1vZGUiOiAic291cmNlIn1dLCAicnVsZSI6IFt7InNvdXJjZSI6IFt7ImNvbnRleHQiOiAiZXhhbXBsZSIsICJkZWZhdWx0VmFsdWVPaWQiOiAidXJuOm9pZDoxLjIuMy40In1dfV19XX1d"
+        },
+        {
+            "id": "patch-33",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2dyb3VwIiwgInZhbHVlIjogW3sibmFtZSI6ICJleGFtcGxlIiwgImlucHV0IjogW3sibmFtZSI6ICJleGFtcGxlIiwgIm1vZGUiOiAic291cmNlIn1dLCAicnVsZSI6IFt7InNvdXJjZSI6IFt7ImNvbnRleHQiOiAiZXhhbXBsZSIsICJkZWZhdWx0VmFsdWVQYXJhbWV0ZXJEZWZpbml0aW9uIjogeyJ1c2UiOiAiaW4iLCAidHlwZSI6ICJleGFtcGxlIn19XX1dfV19XQ=="
+        },
+        {
+            "id": "patch-34",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2dyb3VwIiwgInZhbHVlIjogW3sibmFtZSI6ICJleGFtcGxlIiwgImlucHV0IjogW3sibmFtZSI6ICJleGFtcGxlIiwgIm1vZGUiOiAic291cmNlIn1dLCAicnVsZSI6IFt7InNvdXJjZSI6IFt7ImNvbnRleHQiOiAiZXhhbXBsZSIsICJkZWZhdWx0VmFsdWVQZXJpb2QiOiB7InN0YXJ0IjogIjIwMjAtMDEtMDEifX1dfV19XX1d"
+        },
+        {
+            "id": "patch-35",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2dyb3VwIiwgInZhbHVlIjogW3sibmFtZSI6ICJleGFtcGxlIiwgImlucHV0IjogW3sibmFtZSI6ICJleGFtcGxlIiwgIm1vZGUiOiAic291cmNlIn1dLCAicnVsZSI6IFt7InNvdXJjZSI6IFt7ImNvbnRleHQiOiAiZXhhbXBsZSIsICJkZWZhdWx0VmFsdWVQb3NpdGl2ZUludCI6IDF9XX1dfV19XQ=="
+        },
+        {
+            "id": "patch-36",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2dyb3VwIiwgInZhbHVlIjogW3sibmFtZSI6ICJleGFtcGxlIiwgImlucHV0IjogW3sibmFtZSI6ICJleGFtcGxlIiwgIm1vZGUiOiAic291cmNlIn1dLCAicnVsZSI6IFt7InNvdXJjZSI6IFt7ImNvbnRleHQiOiAiZXhhbXBsZSIsICJkZWZhdWx0VmFsdWVRdWFudGl0eSI6IHsidmFsdWUiOiAxfX1dfV19XX1d"
+        },
+        {
+            "id": "patch-37",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2dyb3VwIiwgInZhbHVlIjogW3sibmFtZSI6ICJleGFtcGxlIiwgImlucHV0IjogW3sibmFtZSI6ICJleGFtcGxlIiwgIm1vZGUiOiAic291cmNlIn1dLCAicnVsZSI6IFt7InNvdXJjZSI6IFt7ImNvbnRleHQiOiAiZXhhbXBsZSIsICJkZWZhdWx0VmFsdWVSYW5nZSI6IHsibG93IjogeyJ2YWx1ZSI6IDF9fX1dfV19XX1d"
+        },
+        {
+            "id": "patch-38",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2dyb3VwIiwgInZhbHVlIjogW3sibmFtZSI6ICJleGFtcGxlIiwgImlucHV0IjogW3sibmFtZSI6ICJleGFtcGxlIiwgIm1vZGUiOiAic291cmNlIn1dLCAicnVsZSI6IFt7InNvdXJjZSI6IFt7ImNvbnRleHQiOiAiZXhhbXBsZSIsICJkZWZhdWx0VmFsdWVSYXRpbyI6IHsibnVtZXJhdG9yIjogeyJ2YWx1ZSI6IDF9fX1dfV19XX1d"
+        },
+        {
+            "id": "patch-39",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2dyb3VwIiwgInZhbHVlIjogW3sibmFtZSI6ICJleGFtcGxlIiwgImlucHV0IjogW3sibmFtZSI6ICJleGFtcGxlIiwgIm1vZGUiOiAic291cmNlIn1dLCAicnVsZSI6IFt7InNvdXJjZSI6IFt7ImNvbnRleHQiOiAiZXhhbXBsZSIsICJkZWZhdWx0VmFsdWVSZWZlcmVuY2UiOiB7ImRpc3BsYXkiOiAiZXhhbXBsZSJ9fV19XX1dfV0="
+        },
+        {
+            "id": "patch-40",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2dyb3VwIiwgInZhbHVlIjogW3sibmFtZSI6ICJleGFtcGxlIiwgImlucHV0IjogW3sibmFtZSI6ICJleGFtcGxlIiwgIm1vZGUiOiAic291cmNlIn1dLCAicnVsZSI6IFt7InNvdXJjZSI6IFt7ImNvbnRleHQiOiAiZXhhbXBsZSIsICJkZWZhdWx0VmFsdWVSZWxhdGVkQXJ0aWZhY3QiOiB7InR5cGUiOiAiZG9jdW1lbnRhdGlvbiJ9fV19XX1dfV0="
+        },
+        {
+            "id": "patch-41",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2dyb3VwIiwgInZhbHVlIjogW3sibmFtZSI6ICJleGFtcGxlIiwgImlucHV0IjogW3sibmFtZSI6ICJleGFtcGxlIiwgIm1vZGUiOiAic291cmNlIn1dLCAicnVsZSI6IFt7InNvdXJjZSI6IFt7ImNvbnRleHQiOiAiZXhhbXBsZSIsICJkZWZhdWx0VmFsdWVTYW1wbGVkRGF0YSI6IHsib3JpZ2luIjogeyJ2YWx1ZSI6IDF9LCAicGVyaW9kIjogMSwgImRpbWVuc2lvbnMiOiAxfX1dfV19XX1d"
+        },
+        {
+            "id": "patch-42",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2dyb3VwIiwgInZhbHVlIjogW3sibmFtZSI6ICJleGFtcGxlIiwgImlucHV0IjogW3sibmFtZSI6ICJleGFtcGxlIiwgIm1vZGUiOiAic291cmNlIn1dLCAicnVsZSI6IFt7InNvdXJjZSI6IFt7ImNvbnRleHQiOiAiZXhhbXBsZSIsICJkZWZhdWx0VmFsdWVTaWduYXR1cmUiOiB7InR5cGUiOiBbeyJjb2RlIjogImV4YW1wbGUifV0sICJ3aGVuIjogIjIwMjAtMDEtMDFUMDA6MDA6MDBaIiwgIndobyI6IHsiZGlzcGxheSI6ICJleGFtcGxlIn19fV19XX1dfV0="
+        },
+        {
+            "id": "patch-43",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2dyb3VwIiwgInZhbHVlIjogW3sibmFtZSI6ICJleGFtcGxlIiwgImlucHV0IjogW3sibmFtZSI6ICJleGFtcGxlIiwgIm1vZGUiOiAic291cmNlIn1dLCAicnVsZSI6IFt7InNvdXJjZSI6IFt7ImNvbnRleHQiOiAiZXhhbXBsZSIsICJkZWZhdWx0VmFsdWVTdHJpbmciOiAiZXhhbXBsZSJ9XX1dfV19XQ=="
+        },
+        {
+            "id": "patch-44",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2dyb3VwIiwgInZhbHVlIjogW3sibmFtZSI6ICJleGFtcGxlIiwgImlucHV0IjogW3sibmFtZSI6ICJleGFtcGxlIiwgIm1vZGUiOiAic291cmNlIn1dLCAicnVsZSI6IFt7InNvdXJjZSI6IFt7ImNvbnRleHQiOiAiZXhhbXBsZSIsICJkZWZhdWx0VmFsdWVUaW1lIjogIjEwOjAwOjAwIn1dfV19XX1d"
+        },
+        {
+            "id": "patch-45",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2dyb3VwIiwgInZhbHVlIjogW3sibmFtZSI6ICJleGFtcGxlIiwgImlucHV0IjogW3sibmFtZSI6ICJleGFtcGxlIiwgIm1vZGUiOiAic291cmNlIn1dLCAicnVsZSI6IFt7InNvdXJjZSI6IFt7ImNvbnRleHQiOiAiZXhhbXBsZSIsICJkZWZhdWx0VmFsdWVUaW1pbmciOiB7ImV2ZW50IjogWyIyMDIwLTAxLTAxVDAwOjAwOjAwWiJdfX1dfV19XX1d"
+        },
+        {
+            "id": "patch-46",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2dyb3VwIiwgInZhbHVlIjogW3sibmFtZSI6ICJleGFtcGxlIiwgImlucHV0IjogW3sibmFtZSI6ICJleGFtcGxlIiwgIm1vZGUiOiAic291cmNlIn1dLCAicnVsZSI6IFt7InNvdXJjZSI6IFt7ImNvbnRleHQiOiAiZXhhbXBsZSIsICJkZWZhdWx0VmFsdWVUcmlnZ2VyRGVmaW5pdGlvbiI6IHsidHlwZSI6ICJuYW1lZC1ldmVudCJ9fV19XX1dfV0="
+        },
+        {
+            "id": "patch-47",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2dyb3VwIiwgInZhbHVlIjogW3sibmFtZSI6ICJleGFtcGxlIiwgImlucHV0IjogW3sibmFtZSI6ICJleGFtcGxlIiwgIm1vZGUiOiAic291cmNlIn1dLCAicnVsZSI6IFt7InNvdXJjZSI6IFt7ImNvbnRleHQiOiAiZXhhbXBsZSIsICJkZWZhdWx0VmFsdWVVbnNpZ25lZEludCI6IDF9XX1dfV19XQ=="
+        },
+        {
+            "id": "patch-48",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2dyb3VwIiwgInZhbHVlIjogW3sibmFtZSI6ICJleGFtcGxlIiwgImlucHV0IjogW3sibmFtZSI6ICJleGFtcGxlIiwgIm1vZGUiOiAic291cmNlIn1dLCAicnVsZSI6IFt7InNvdXJjZSI6IFt7ImNvbnRleHQiOiAiZXhhbXBsZSIsICJkZWZhdWx0VmFsdWVVcmkiOiAiaHR0cDovL2V4YW1wbGUub3JnL2ZoaXIvZXhhbXBsZSJ9XX1dfV19XQ=="
+        },
+        {
+            "id": "patch-49",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2dyb3VwIiwgInZhbHVlIjogW3sibmFtZSI6ICJleGFtcGxlIiwgImlucHV0IjogW3sibmFtZSI6ICJleGFtcGxlIiwgIm1vZGUiOiAic291cmNlIn1dLCAicnVsZSI6IFt7InNvdXJjZSI6IFt7ImNvbnRleHQiOiAiZXhhbXBsZSIsICJkZWZhdWx0VmFsdWVVcmwiOiAiaHR0cDovL2V4YW1wbGUub3JnL2ZoaXIvZXhhbXBsZSJ9XX1dfV19XQ=="
+        },
+        {
+            "id": "patch-50",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2dyb3VwIiwgInZhbHVlIjogW3sibmFtZSI6ICJleGFtcGxlIiwgImlucHV0IjogW3sibmFtZSI6ICJleGFtcGxlIiwgIm1vZGUiOiAic291cmNlIn1dLCAicnVsZSI6IFt7InNvdXJjZSI6IFt7ImNvbnRleHQiOiAiZXhhbXBsZSIsICJkZWZhdWx0VmFsdWVVc2FnZUNvbnRleHQiOiB7ImNvZGUiOiB7ImNvZGUiOiAiZXhhbXBsZSJ9LCAidmFsdWVDb2RlYWJsZUNvbmNlcHQiOiB7InRleHQiOiAiZXhhbXBsZSJ9fX1dfV19XX1d"
+        },
+        {
+            "id": "patch-51",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2dyb3VwIiwgInZhbHVlIjogW3sibmFtZSI6ICJleGFtcGxlIiwgImlucHV0IjogW3sibmFtZSI6ICJleGFtcGxlIiwgIm1vZGUiOiAic291cmNlIn1dLCAicnVsZSI6IFt7InNvdXJjZSI6IFt7ImNvbnRleHQiOiAiZXhhbXBsZSIsICJkZWZhdWx0VmFsdWVVdWlkIjogInVybjp1dWlkOjBiMGM4ZjhlLTNjNmUtNGQ0ZS05YTNiLTFjMmQzZTRmNWE2YiJ9XX1dfV19XQ=="
+        },
+        {
+            "id": "patch-52",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2dyb3VwIiwgInZhbHVlIjogW3sibmFtZSI6ICJleGFtcGxlIiwgImlucHV0IjogW3sibmFtZSI6ICJleGFtcGxlIiwgIm1vZGUiOiAic291cmNlIn1dLCAicnVsZSI6IFt7InNvdXJjZSI6IFt7ImNvbnRleHQiOiAiZXhhbXBsZSJ9XSwgInRhcmdldCI6IFt7ImNvbnRleHRUeXBlIjogImV4YW1wbGUifV19XX1dfV0="
+        }
+    ],
+    "fixture": [
+        {
+            "id": "fixture-structuremap-accepted-1",
+            "resource": {
+                "reference": "#structuremap-accepted-1"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-1",
+            "resource": {
+                "reference": "#patch-1"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-2",
+            "resource": {
+                "reference": "#patch-2"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-3",
+            "resource": {
+                "reference": "#patch-3"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-4",
+            "resource": {
+                "reference": "#patch-4"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-5",
+            "resource": {
+                "reference": "#patch-5"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-6",
+            "resource": {
+                "reference": "#patch-6"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-7",
+            "resource": {
+                "reference": "#patch-7"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-8",
+            "resource": {
+                "reference": "#patch-8"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-9",
+            "resource": {
+                "reference": "#patch-9"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-10",
+            "resource": {
+                "reference": "#patch-10"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-11",
+            "resource": {
+                "reference": "#patch-11"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-12",
+            "resource": {
+                "reference": "#patch-12"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-13",
+            "resource": {
+                "reference": "#patch-13"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-14",
+            "resource": {
+                "reference": "#patch-14"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-15",
+            "resource": {
+                "reference": "#patch-15"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-16",
+            "resource": {
+                "reference": "#patch-16"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-17",
+            "resource": {
+                "reference": "#patch-17"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-18",
+            "resource": {
+                "reference": "#patch-18"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-19",
+            "resource": {
+                "reference": "#patch-19"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-20",
+            "resource": {
+                "reference": "#patch-20"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-21",
+            "resource": {
+                "reference": "#patch-21"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-22",
+            "resource": {
+                "reference": "#patch-22"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-23",
+            "resource": {
+                "reference": "#patch-23"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-24",
+            "resource": {
+                "reference": "#patch-24"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-25",
+            "resource": {
+                "reference": "#patch-25"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-26",
+            "resource": {
+                "reference": "#patch-26"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-27",
+            "resource": {
+                "reference": "#patch-27"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-28",
+            "resource": {
+                "reference": "#patch-28"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-29",
+            "resource": {
+                "reference": "#patch-29"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-30",
+            "resource": {
+                "reference": "#patch-30"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-31",
+            "resource": {
+                "reference": "#patch-31"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-32",
+            "resource": {
+                "reference": "#patch-32"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-33",
+            "resource": {
+                "reference": "#patch-33"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-34",
+            "resource": {
+                "reference": "#patch-34"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-35",
+            "resource": {
+                "reference": "#patch-35"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-36",
+            "resource": {
+                "reference": "#patch-36"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-37",
+            "resource": {
+                "reference": "#patch-37"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-38",
+            "resource": {
+                "reference": "#patch-38"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-39",
+            "resource": {
+                "reference": "#patch-39"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-40",
+            "resource": {
+                "reference": "#patch-40"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-41",
+            "resource": {
+                "reference": "#patch-41"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-42",
+            "resource": {
+                "reference": "#patch-42"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-43",
+            "resource": {
+                "reference": "#patch-43"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-44",
+            "resource": {
+                "reference": "#patch-44"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-45",
+            "resource": {
+                "reference": "#patch-45"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-46",
+            "resource": {
+                "reference": "#patch-46"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-47",
+            "resource": {
+                "reference": "#patch-47"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-48",
+            "resource": {
+                "reference": "#patch-48"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-49",
+            "resource": {
+                "reference": "#patch-49"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-50",
+            "resource": {
+                "reference": "#patch-50"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-51",
+            "resource": {
+                "reference": "#patch-51"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-52",
+            "resource": {
+                "reference": "#patch-52"
+            },
+            "autocreate": false,
+            "autodelete": false
+        }
+    ],
+    "test": [
+        {
+            "id": "01-create-structuremap",
+            "name": "An R5 StructureMap is accepted",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "create"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "create"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "StructureMap",
+                        "sourceId": "fixture-structuremap-accepted-1",
+                        "responseId": "structuremap-accepted-1-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "resource": "StructureMap",
+                        "direction": "response",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "structuremap-accepted-1-created"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "02-refuse-1",
+            "name": "StructureMap.group.rule.dependent.variable (R4 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "StructureMap",
+                        "targetId": "structuremap-accepted-1-response",
+                        "sourceId": "fixture-patch-1",
+                        "responseId": "patch-1-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "patch-1-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]variable[^A-Za-z0-9].*')",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "patch-1-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "03-refuse-2",
+            "name": "StructureMap.group.rule.source.defaultValueAddress (R4 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "StructureMap",
+                        "targetId": "structuremap-accepted-1-response",
+                        "sourceId": "fixture-patch-2",
+                        "responseId": "patch-2-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "patch-2-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]defaultValueAddress[^A-Za-z0-9].*')",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "patch-2-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "04-refuse-3",
+            "name": "StructureMap.group.rule.source.defaultValueAge (R4 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "StructureMap",
+                        "targetId": "structuremap-accepted-1-response",
+                        "sourceId": "fixture-patch-3",
+                        "responseId": "patch-3-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "patch-3-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]defaultValueAge[^A-Za-z0-9].*')",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "patch-3-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "05-refuse-4",
+            "name": "StructureMap.group.rule.source.defaultValueAnnotation (R4 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "StructureMap",
+                        "targetId": "structuremap-accepted-1-response",
+                        "sourceId": "fixture-patch-4",
+                        "responseId": "patch-4-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "patch-4-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]defaultValueAnnotation[^A-Za-z0-9].*')",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "patch-4-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "06-refuse-5",
+            "name": "StructureMap.group.rule.source.defaultValueAttachment (R4 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "StructureMap",
+                        "targetId": "structuremap-accepted-1-response",
+                        "sourceId": "fixture-patch-5",
+                        "responseId": "patch-5-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "patch-5-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]defaultValueAttachment[^A-Za-z0-9].*')",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "patch-5-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "07-refuse-6",
+            "name": "StructureMap.group.rule.source.defaultValueBase64Binary (R4 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "StructureMap",
+                        "targetId": "structuremap-accepted-1-response",
+                        "sourceId": "fixture-patch-6",
+                        "responseId": "patch-6-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "patch-6-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]defaultValueBase64Binary[^A-Za-z0-9].*')",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "patch-6-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "08-refuse-7",
+            "name": "StructureMap.group.rule.source.defaultValueBoolean (R4 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "StructureMap",
+                        "targetId": "structuremap-accepted-1-response",
+                        "sourceId": "fixture-patch-7",
+                        "responseId": "patch-7-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "patch-7-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]defaultValueBoolean[^A-Za-z0-9].*')",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "patch-7-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "09-refuse-8",
+            "name": "StructureMap.group.rule.source.defaultValueCanonical (R4 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "StructureMap",
+                        "targetId": "structuremap-accepted-1-response",
+                        "sourceId": "fixture-patch-8",
+                        "responseId": "patch-8-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "patch-8-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]defaultValueCanonical[^A-Za-z0-9].*')",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "patch-8-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "10-refuse-9",
+            "name": "StructureMap.group.rule.source.defaultValueCode (R4 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "StructureMap",
+                        "targetId": "structuremap-accepted-1-response",
+                        "sourceId": "fixture-patch-9",
+                        "responseId": "patch-9-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "patch-9-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]defaultValueCode[^A-Za-z0-9].*')",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "patch-9-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "11-refuse-10",
+            "name": "StructureMap.group.rule.source.defaultValueCodeableConcept (R4 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "StructureMap",
+                        "targetId": "structuremap-accepted-1-response",
+                        "sourceId": "fixture-patch-10",
+                        "responseId": "patch-10-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "patch-10-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]defaultValueCodeableConcept[^A-Za-z0-9].*')",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "patch-10-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "12-refuse-11",
+            "name": "StructureMap.group.rule.source.defaultValueCoding (R4 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "StructureMap",
+                        "targetId": "structuremap-accepted-1-response",
+                        "sourceId": "fixture-patch-11",
+                        "responseId": "patch-11-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "patch-11-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]defaultValueCoding[^A-Za-z0-9].*')",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "patch-11-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "13-refuse-12",
+            "name": "StructureMap.group.rule.source.defaultValueContactDetail (R4 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "StructureMap",
+                        "targetId": "structuremap-accepted-1-response",
+                        "sourceId": "fixture-patch-12",
+                        "responseId": "patch-12-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "patch-12-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]defaultValueContactDetail[^A-Za-z0-9].*')",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "patch-12-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "14-refuse-13",
+            "name": "StructureMap.group.rule.source.defaultValueContactPoint (R4 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "StructureMap",
+                        "targetId": "structuremap-accepted-1-response",
+                        "sourceId": "fixture-patch-13",
+                        "responseId": "patch-13-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "patch-13-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]defaultValueContactPoint[^A-Za-z0-9].*')",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "patch-13-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "15-refuse-14",
+            "name": "StructureMap.group.rule.source.defaultValueContributor (R4 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "StructureMap",
+                        "targetId": "structuremap-accepted-1-response",
+                        "sourceId": "fixture-patch-14",
+                        "responseId": "patch-14-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "patch-14-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]defaultValueContributor[^A-Za-z0-9].*')",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "patch-14-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "16-refuse-15",
+            "name": "StructureMap.group.rule.source.defaultValueCount (R4 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "StructureMap",
+                        "targetId": "structuremap-accepted-1-response",
+                        "sourceId": "fixture-patch-15",
+                        "responseId": "patch-15-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "patch-15-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]defaultValueCount[^A-Za-z0-9].*')",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "patch-15-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "17-refuse-16",
+            "name": "StructureMap.group.rule.source.defaultValueDataRequirement (R4 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "StructureMap",
+                        "targetId": "structuremap-accepted-1-response",
+                        "sourceId": "fixture-patch-16",
+                        "responseId": "patch-16-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "patch-16-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]defaultValueDataRequirement[^A-Za-z0-9].*')",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "patch-16-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "18-refuse-17",
+            "name": "StructureMap.group.rule.source.defaultValueDate (R4 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "StructureMap",
+                        "targetId": "structuremap-accepted-1-response",
+                        "sourceId": "fixture-patch-17",
+                        "responseId": "patch-17-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "patch-17-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]defaultValueDate[^A-Za-z0-9].*')",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "patch-17-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "19-refuse-18",
+            "name": "StructureMap.group.rule.source.defaultValueDateTime (R4 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "StructureMap",
+                        "targetId": "structuremap-accepted-1-response",
+                        "sourceId": "fixture-patch-18",
+                        "responseId": "patch-18-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "patch-18-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]defaultValueDateTime[^A-Za-z0-9].*')",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "patch-18-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "20-refuse-19",
+            "name": "StructureMap.group.rule.source.defaultValueDecimal (R4 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "StructureMap",
+                        "targetId": "structuremap-accepted-1-response",
+                        "sourceId": "fixture-patch-19",
+                        "responseId": "patch-19-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "patch-19-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]defaultValueDecimal[^A-Za-z0-9].*')",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "patch-19-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "21-refuse-20",
+            "name": "StructureMap.group.rule.source.defaultValueDistance (R4 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "StructureMap",
+                        "targetId": "structuremap-accepted-1-response",
+                        "sourceId": "fixture-patch-20",
+                        "responseId": "patch-20-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "patch-20-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]defaultValueDistance[^A-Za-z0-9].*')",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "patch-20-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "22-refuse-21",
+            "name": "StructureMap.group.rule.source.defaultValueDosage (R4 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "StructureMap",
+                        "targetId": "structuremap-accepted-1-response",
+                        "sourceId": "fixture-patch-21",
+                        "responseId": "patch-21-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "patch-21-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]defaultValueDosage[^A-Za-z0-9].*')",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "patch-21-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "23-refuse-22",
+            "name": "StructureMap.group.rule.source.defaultValueDuration (R4 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "StructureMap",
+                        "targetId": "structuremap-accepted-1-response",
+                        "sourceId": "fixture-patch-22",
+                        "responseId": "patch-22-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "patch-22-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]defaultValueDuration[^A-Za-z0-9].*')",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "patch-22-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "24-refuse-23",
+            "name": "StructureMap.group.rule.source.defaultValueExpression (R4 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "StructureMap",
+                        "targetId": "structuremap-accepted-1-response",
+                        "sourceId": "fixture-patch-23",
+                        "responseId": "patch-23-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "patch-23-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]defaultValueExpression[^A-Za-z0-9].*')",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "patch-23-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "25-refuse-24",
+            "name": "StructureMap.group.rule.source.defaultValueHumanName (R4 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "StructureMap",
+                        "targetId": "structuremap-accepted-1-response",
+                        "sourceId": "fixture-patch-24",
+                        "responseId": "patch-24-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "patch-24-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]defaultValueHumanName[^A-Za-z0-9].*')",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "patch-24-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "26-refuse-25",
+            "name": "StructureMap.group.rule.source.defaultValueId (R4 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "StructureMap",
+                        "targetId": "structuremap-accepted-1-response",
+                        "sourceId": "fixture-patch-25",
+                        "responseId": "patch-25-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "patch-25-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]defaultValueId[^A-Za-z0-9].*')",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "patch-25-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "27-refuse-26",
+            "name": "StructureMap.group.rule.source.defaultValueIdentifier (R4 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "StructureMap",
+                        "targetId": "structuremap-accepted-1-response",
+                        "sourceId": "fixture-patch-26",
+                        "responseId": "patch-26-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "patch-26-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]defaultValueIdentifier[^A-Za-z0-9].*')",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "patch-26-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "28-refuse-27",
+            "name": "StructureMap.group.rule.source.defaultValueInstant (R4 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "StructureMap",
+                        "targetId": "structuremap-accepted-1-response",
+                        "sourceId": "fixture-patch-27",
+                        "responseId": "patch-27-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "patch-27-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]defaultValueInstant[^A-Za-z0-9].*')",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "patch-27-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "29-refuse-28",
+            "name": "StructureMap.group.rule.source.defaultValueInteger (R4 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "StructureMap",
+                        "targetId": "structuremap-accepted-1-response",
+                        "sourceId": "fixture-patch-28",
+                        "responseId": "patch-28-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "patch-28-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]defaultValueInteger[^A-Za-z0-9].*')",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "patch-28-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "30-refuse-29",
+            "name": "StructureMap.group.rule.source.defaultValueMarkdown (R4 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "StructureMap",
+                        "targetId": "structuremap-accepted-1-response",
+                        "sourceId": "fixture-patch-29",
+                        "responseId": "patch-29-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "patch-29-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]defaultValueMarkdown[^A-Za-z0-9].*')",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "patch-29-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "31-refuse-30",
+            "name": "StructureMap.group.rule.source.defaultValueMeta (R4 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "StructureMap",
+                        "targetId": "structuremap-accepted-1-response",
+                        "sourceId": "fixture-patch-30",
+                        "responseId": "patch-30-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "patch-30-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]defaultValueMeta[^A-Za-z0-9].*')",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "patch-30-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "32-refuse-31",
+            "name": "StructureMap.group.rule.source.defaultValueMoney (R4 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "StructureMap",
+                        "targetId": "structuremap-accepted-1-response",
+                        "sourceId": "fixture-patch-31",
+                        "responseId": "patch-31-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "patch-31-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]defaultValueMoney[^A-Za-z0-9].*')",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "patch-31-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "33-refuse-32",
+            "name": "StructureMap.group.rule.source.defaultValueOid (R4 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "StructureMap",
+                        "targetId": "structuremap-accepted-1-response",
+                        "sourceId": "fixture-patch-32",
+                        "responseId": "patch-32-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "patch-32-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]defaultValueOid[^A-Za-z0-9].*')",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "patch-32-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "34-refuse-33",
+            "name": "StructureMap.group.rule.source.defaultValueParameterDefinition (R4 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "StructureMap",
+                        "targetId": "structuremap-accepted-1-response",
+                        "sourceId": "fixture-patch-33",
+                        "responseId": "patch-33-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "patch-33-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]defaultValueParameterDefinition[^A-Za-z0-9].*')",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "patch-33-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "35-refuse-34",
+            "name": "StructureMap.group.rule.source.defaultValuePeriod (R4 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "StructureMap",
+                        "targetId": "structuremap-accepted-1-response",
+                        "sourceId": "fixture-patch-34",
+                        "responseId": "patch-34-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "patch-34-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]defaultValuePeriod[^A-Za-z0-9].*')",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "patch-34-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "36-refuse-35",
+            "name": "StructureMap.group.rule.source.defaultValuePositiveInt (R4 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "StructureMap",
+                        "targetId": "structuremap-accepted-1-response",
+                        "sourceId": "fixture-patch-35",
+                        "responseId": "patch-35-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "patch-35-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]defaultValuePositiveInt[^A-Za-z0-9].*')",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "patch-35-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "37-refuse-36",
+            "name": "StructureMap.group.rule.source.defaultValueQuantity (R4 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "StructureMap",
+                        "targetId": "structuremap-accepted-1-response",
+                        "sourceId": "fixture-patch-36",
+                        "responseId": "patch-36-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "patch-36-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]defaultValueQuantity[^A-Za-z0-9].*')",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "patch-36-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "38-refuse-37",
+            "name": "StructureMap.group.rule.source.defaultValueRange (R4 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "StructureMap",
+                        "targetId": "structuremap-accepted-1-response",
+                        "sourceId": "fixture-patch-37",
+                        "responseId": "patch-37-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "patch-37-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]defaultValueRange[^A-Za-z0-9].*')",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "patch-37-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "39-refuse-38",
+            "name": "StructureMap.group.rule.source.defaultValueRatio (R4 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "StructureMap",
+                        "targetId": "structuremap-accepted-1-response",
+                        "sourceId": "fixture-patch-38",
+                        "responseId": "patch-38-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "patch-38-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]defaultValueRatio[^A-Za-z0-9].*')",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "patch-38-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "40-refuse-39",
+            "name": "StructureMap.group.rule.source.defaultValueReference (R4 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "StructureMap",
+                        "targetId": "structuremap-accepted-1-response",
+                        "sourceId": "fixture-patch-39",
+                        "responseId": "patch-39-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "patch-39-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]defaultValueReference[^A-Za-z0-9].*')",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "patch-39-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "41-refuse-40",
+            "name": "StructureMap.group.rule.source.defaultValueRelatedArtifact (R4 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "StructureMap",
+                        "targetId": "structuremap-accepted-1-response",
+                        "sourceId": "fixture-patch-40",
+                        "responseId": "patch-40-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "patch-40-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]defaultValueRelatedArtifact[^A-Za-z0-9].*')",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "patch-40-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "42-refuse-41",
+            "name": "StructureMap.group.rule.source.defaultValueSampledData (R4 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "StructureMap",
+                        "targetId": "structuremap-accepted-1-response",
+                        "sourceId": "fixture-patch-41",
+                        "responseId": "patch-41-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "patch-41-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]defaultValueSampledData[^A-Za-z0-9].*')",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "patch-41-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "43-refuse-42",
+            "name": "StructureMap.group.rule.source.defaultValueSignature (R4 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "StructureMap",
+                        "targetId": "structuremap-accepted-1-response",
+                        "sourceId": "fixture-patch-42",
+                        "responseId": "patch-42-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "patch-42-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]defaultValueSignature[^A-Za-z0-9].*')",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "patch-42-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "44-refuse-43",
+            "name": "StructureMap.group.rule.source.defaultValueString (R4 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "StructureMap",
+                        "targetId": "structuremap-accepted-1-response",
+                        "sourceId": "fixture-patch-43",
+                        "responseId": "patch-43-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "patch-43-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]defaultValueString[^A-Za-z0-9].*')",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "patch-43-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "45-refuse-44",
+            "name": "StructureMap.group.rule.source.defaultValueTime (R4 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "StructureMap",
+                        "targetId": "structuremap-accepted-1-response",
+                        "sourceId": "fixture-patch-44",
+                        "responseId": "patch-44-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "patch-44-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]defaultValueTime[^A-Za-z0-9].*')",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "patch-44-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "46-refuse-45",
+            "name": "StructureMap.group.rule.source.defaultValueTiming (R4 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "StructureMap",
+                        "targetId": "structuremap-accepted-1-response",
+                        "sourceId": "fixture-patch-45",
+                        "responseId": "patch-45-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "patch-45-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]defaultValueTiming[^A-Za-z0-9].*')",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "patch-45-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "47-refuse-46",
+            "name": "StructureMap.group.rule.source.defaultValueTriggerDefinition (R4 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "StructureMap",
+                        "targetId": "structuremap-accepted-1-response",
+                        "sourceId": "fixture-patch-46",
+                        "responseId": "patch-46-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "patch-46-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]defaultValueTriggerDefinition[^A-Za-z0-9].*')",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "patch-46-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "48-refuse-47",
+            "name": "StructureMap.group.rule.source.defaultValueUnsignedInt (R4 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "StructureMap",
+                        "targetId": "structuremap-accepted-1-response",
+                        "sourceId": "fixture-patch-47",
+                        "responseId": "patch-47-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "patch-47-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]defaultValueUnsignedInt[^A-Za-z0-9].*')",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "patch-47-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "49-refuse-48",
+            "name": "StructureMap.group.rule.source.defaultValueUri (R4 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "StructureMap",
+                        "targetId": "structuremap-accepted-1-response",
+                        "sourceId": "fixture-patch-48",
+                        "responseId": "patch-48-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "patch-48-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]defaultValueUri[^A-Za-z0-9].*')",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "patch-48-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "50-refuse-49",
+            "name": "StructureMap.group.rule.source.defaultValueUrl (R4 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "StructureMap",
+                        "targetId": "structuremap-accepted-1-response",
+                        "sourceId": "fixture-patch-49",
+                        "responseId": "patch-49-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "patch-49-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]defaultValueUrl[^A-Za-z0-9].*')",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "patch-49-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "51-refuse-50",
+            "name": "StructureMap.group.rule.source.defaultValueUsageContext (R4 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "StructureMap",
+                        "targetId": "structuremap-accepted-1-response",
+                        "sourceId": "fixture-patch-50",
+                        "responseId": "patch-50-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "patch-50-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]defaultValueUsageContext[^A-Za-z0-9].*')",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "patch-50-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "52-refuse-51",
+            "name": "StructureMap.group.rule.source.defaultValueUuid (R4 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "StructureMap",
+                        "targetId": "structuremap-accepted-1-response",
+                        "sourceId": "fixture-patch-51",
+                        "responseId": "patch-51-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "patch-51-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]defaultValueUuid[^A-Za-z0-9].*')",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "patch-51-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "53-refuse-52",
+            "name": "StructureMap.group.rule.target.contextType (R4 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "StructureMap",
+                        "targetId": "structuremap-accepted-1-response",
+                        "sourceId": "fixture-patch-52",
+                        "responseId": "patch-52-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "patch-52-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]contextType[^A-Za-z0-9].*')",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "patch-52-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "54-unchanged-structuremap",
+            "name": "The StructureMap is as it was created",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "read"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "read"
+                                    }
+                                ]
+                            }
+                        ],
+                        "targetId": "structuremap-accepted-1-response",
+                        "responseId": "structuremap-accepted-1-response-read"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "StructureMap.meta.versionId",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "structuremap-accepted-1-response-unchanged",
+                        "operator": "equals",
+                        "compareToSourceId": "structuremap-accepted-1-response",
+                        "compareToSourceExpression": "StructureMap.meta.versionId"
+                    }
+                }
+            ]
+        }
+    ],
+    "teardown": {
+        "action": [
+            {
+                "operation": {
+                    "type": {
+                        "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                        "code": "deleteCondMultiple"
+                    },
+                    "resource": "StructureMap",
+                    "params": "_tag=cross-release-r5-structuremap-test",
+                    "description": "Delete StructureMap resources created in test.",
+                    "encodeRequestUrl": false
+                }
+            }
+        ]
+    }
+}

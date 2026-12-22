@@ -17,7 +17,7 @@ use haste_fhir_model::{
     shared::generated::{resources::OperationOutcomeIssue, types::FHIRString},
     terminology::{BoundCode, IssueSeverity, IssueType},
 };
-use haste_fhir_serialization_json::derive::FHIRSerdeSerialize;
+use haste_fhir_serialization_json::derive::{FHIRSerdeDeserialize, FHIRSerdeSerialize};
 use haste_reflect::{MetaValue, derive::Reflect};
 
 #[cfg(feature = "derive")]
@@ -30,14 +30,17 @@ pub mod axum;
 ///
 /// An issue is the same type in every release, so an outcome that holds
 /// nothing else is too. It is written as JSON and reflected as the
-/// `OperationOutcome` of whichever release answers.
-#[derive(Clone, Debug, Default, Reflect, FHIRSerdeSerialize)]
+/// `OperationOutcome` of whichever release answers. Read back as a release
+/// (`FHIRRelease::parse_value_as`), it is what was written.
+#[derive(Clone, Debug, Default, Reflect, FHIRSerdeSerialize, FHIRSerdeDeserialize)]
 #[fhir_type = "OperationOutcome"]
 #[fhir_resource_type = "OperationOutcome"]
 #[fhir_serialize_type = "resource"]
 pub struct Outcome {
     pub issue: Vec<OperationOutcomeIssue>,
 }
+
+haste_fhir_model::implement_json!(Outcome);
 
 impl From<Vec<OperationOutcomeIssue>> for Outcome {
     fn from(issue: Vec<OperationOutcomeIssue>) -> Self {

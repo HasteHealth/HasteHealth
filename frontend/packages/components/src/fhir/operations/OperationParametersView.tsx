@@ -5,6 +5,7 @@ import {
   OperationDefinitionParameter,
   ParametersParameter,
 } from "@haste-health/fhir-types/r4/types";
+import { FHIR_VERSION } from "@haste-health/fhir-types/versions";
 
 import { contentKeys } from "../../base/keys";
 import { JSONValueView, ParameterValueView } from "./ParameterValue";
@@ -20,6 +21,8 @@ import {
 } from "./parameters";
 
 export type OperationParametersViewProps = {
+  /** The FHIR version the operation is defined in. */
+  fhirVersion: FHIR_VERSION;
   /** The operation whose parameters are shown. */
   operationDefinition: OperationDefinition;
   /** Which parameters to show. Defaults to the output parameters. */
@@ -67,9 +70,11 @@ function EntryValue({ entry }: Readonly<{ entry: ParametersParameter }>) {
 
 /** An entry shown as its definition describes it. */
 function DeclaredEntryValue({
+  fhirVersion,
   definition,
   entry,
 }: Readonly<{
+  fhirVersion: FHIR_VERSION;
   definition: OperationDefinitionParameter;
   entry: ParametersParameter;
 }>) {
@@ -77,6 +82,7 @@ function DeclaredEntryValue({
     return (
       <div className="border-l-2 border-line pl-3">
         <ParameterList
+          fhirVersion={fhirVersion}
           definitions={definition.part ?? []}
           list={entry.part ?? []}
           ran={true}
@@ -84,7 +90,7 @@ function DeclaredEntryValue({
       </div>
     );
   }
-  if (isResourceParameter(definition)) {
+  if (isResourceParameter(fhirVersion, definition)) {
     return <JSONValueView value={entry.resource} />;
   }
   if (definition.type) {
@@ -98,10 +104,12 @@ function DeclaredEntryValue({
 }
 
 function ParameterList({
+  fhirVersion,
   definitions,
   list,
   ran,
 }: Readonly<{
+  fhirVersion: FHIR_VERSION;
   definitions: OperationDefinitionParameter[];
   list: ParametersParameter[];
   /** Whether `list` is a response, so a missing value means none came back. */
@@ -124,6 +132,7 @@ function ParameterList({
               entries.map((entry, index) => (
                 <DeclaredEntryValue
                   key={keys[index]}
+                  fhirVersion={fhirVersion}
                   definition={definition}
                   entry={entry}
                 />
@@ -143,6 +152,7 @@ function ParameterList({
  * are listed after them.
  */
 export function OperationParametersView({
+  fhirVersion,
   operationDefinition,
   use = "out",
   value,
@@ -157,6 +167,7 @@ export function OperationParametersView({
     );
     return returned ? (
       <ParameterList
+        fhirVersion={fhirVersion}
         definitions={[returned]}
         list={[
           {
@@ -192,7 +203,12 @@ export function OperationParametersView({
 
   return (
     <div className="space-y-4">
-      <ParameterList definitions={definitions} list={list} ran={ran} />
+      <ParameterList
+        fhirVersion={fhirVersion}
+        definitions={definitions}
+        list={list}
+        ran={ran}
+      />
       {undeclared.length > 0 && (
         <div className="space-y-3 border-t border-line pt-3">
           <p className="text-xs font-medium text-ink-muted">

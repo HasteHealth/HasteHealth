@@ -5,7 +5,6 @@ import classNames from "classnames";
 import { basicSetup } from "codemirror";
 import React, { useEffect, useMemo, useState } from "react";
 
-import { resourceTypes } from "@haste-health/fhir-types/r4/sets";
 import {
   OperationDefinition,
   Parameters,
@@ -16,6 +15,7 @@ import { CodeMirror } from "../../base/codemirror";
 import { Input } from "../../base/input";
 import { Loading } from "../../base/loading";
 import { Select } from "../../base/select";
+import { fhirTypeProvider } from "../fhirpath/types";
 import { Outcome, OutcomePanel, toOutcome } from "../resources/OutcomePanel";
 import { ClientProps } from "../types";
 import { OperationParametersEditor } from "./OperationParametersEditor";
@@ -168,11 +168,13 @@ export function OperationInvocationPanel({
 
   const typeOptions = useMemo(
     () =>
-      (allowedTypes.length > 0
-        ? allowedTypes
-        : [...resourceTypes].sort((a, b) => a.localeCompare(b))
+      (
+        (allowedTypes.length > 0
+          ? allowedTypes
+          : (fhirTypeProvider(fhirVersion).resourceTypes?.() ??
+            [])) as readonly string[]
       ).map((type) => ({ value: type, label: type })),
-    [typesKey],
+    [typesKey, fhirVersion],
   );
 
   const target = invocationTarget(level, resourceType, id);
@@ -378,6 +380,7 @@ export function OperationInvocationPanel({
         {(result.status === "idle" ||
           (result.status === "success" && outputMode === "form")) && (
           <OperationParametersView
+            fhirVersion={fhirVersion}
             operationDefinition={operationDefinition}
             value={result.status === "success" ? result.output : undefined}
           />

@@ -155,6 +155,12 @@ Configure Claude to connect with Haste Health via MCP.
    - Set ClientID to the ClientApplication ID created in Step 1
 6. Click Add
 
+:::note[R4 and R5 projects]
+
+The setup is the same for an R4 and an R5 project, and so is the URL: it names no FHIR version. Claude reads the tool list from the server, so in an R5 project it calls the `fhir_r5_*` tools and works with R5 resources. See [FHIR version](/docs/api/rest_api/model_context_protocol/endpoint#fhir-version).
+
+:::
+
 
 ## Step 4: Authenticate Claude with Haste Health
 

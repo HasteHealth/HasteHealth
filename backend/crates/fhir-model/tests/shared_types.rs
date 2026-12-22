@@ -115,6 +115,28 @@ fn a_code_a_later_release_added_is_read_in_that_release_only() {
     assert_eq!(EventTiming::imd().added_in(), Some(FHIRRelease::R5));
 }
 
+/// Source that names a code asks whether every release has it as a constant:
+/// what `BoundCode::new` reads, and nothing else.
+#[test]
+fn whether_every_release_has_a_code_is_a_constant() {
+    use haste_fhir_model::terminology::IssueType;
+
+    const NOT_FOUND: bool = BoundCode::<IssueType>::every_release_has("not-found");
+    // R5 added it.
+    const SUCCESS: bool = BoundCode::<IssueType>::every_release_has("success");
+    assert!(NOT_FOUND);
+    assert!(!SUCCESS);
+
+    let not_codes = ["", "not-foun", "not-found ", "Not-Found", "no-such-code"];
+    for code in IssueType::CODES.iter().copied().chain(not_codes) {
+        assert_eq!(
+            BoundCode::<IssueType>::every_release_has(code),
+            BoundCode::<IssueType>::new(code).is_some(),
+            "{code}"
+        );
+    }
+}
+
 /// A value set only a resource binds is shared too. `IssueType` gains
 /// `success` and `limited-filter` in R5.
 #[test]
@@ -160,16 +182,18 @@ fn patient_with(extension: &str) -> String {
 
 /// A release's own values are held inline, each one boxed as a shared value
 /// is: an extension with one costs the allocations one with a shared value
-/// does, and neither `Extension` nor its value grows for it.
+/// does. One release's own values alone would grow neither `Extension` nor
+/// its value. A second release's (R5's) costs the value a tag of its own: 8
+/// bytes more, and still no allocation.
 #[test]
 fn a_releases_own_extension_values_add_no_allocation_and_no_size() {
     use haste_fhir_model::shared::generated::types::Extension;
     use std::mem::size_of;
 
     assert_eq!(size_of::<r4::types::ExtensionValue>(), 16);
-    assert_eq!(size_of::<ExtensionValueTypeChoice>(), 16);
-    assert_eq!(size_of::<Option<ExtensionValueTypeChoice>>(), 16);
-    assert_eq!(size_of::<Extension>(), 88);
+    assert_eq!(size_of::<ExtensionValueTypeChoice>(), 24);
+    assert_eq!(size_of::<Option<ExtensionValueTypeChoice>>(), 24);
+    assert_eq!(size_of::<Extension>(), 96);
 }
 
 /// `Dosage` differs between releases, so a `valueDosage` is R4's `Dosage` in
@@ -220,15 +244,48 @@ fn an_extension_outside_a_resource_holds_shared_values_only() {
         "{error}"
     );
 
-    // Parsed as R4 it is R4's. No R5 model is generated yet, so R5 has no
-    // values of its own to read it as.
+    // Parsed as R4 it is R4's; as R5, R5's own `Dosage`.
     {
         let _r4 = FHIRRelease::R4.enter();
         assert!(serde_json::from_str::<Extension>(DOSAGE).is_ok());
     }
     {
         let _r5 = FHIRRelease::R5.enter();
-        assert!(serde_json::from_str::<Extension>(DOSAGE).is_err());
+        assert!(matches!(
+            serde_json::from_str::<Extension>(DOSAGE).unwrap().value,
+            Some(ExtensionValueTypeChoice::R5(_))
+        ));
+    }
+}
+
+const CONTRIBUTOR: &str =
+    r#"{"url":"http://example.org/by","valueContributor":{"type":"author","name":"A. Author"}}"#;
+
+/// R4 and R5 define `Contributor` alike, and only R4 lists it among the types
+/// an extension can hold: it is R4's value, so an R5 resource refuses it.
+#[test]
+fn a_shared_type_one_release_cannot_hold_is_a_value_of_the_others_only() {
+    let json = patient_with(CONTRIBUTOR);
+
+    let patient: r4::resources::Patient = serde_json::from_str(&json).unwrap();
+    assert!(matches!(
+        patient.extension.as_ref().unwrap()[0].value,
+        Some(ExtensionValueTypeChoice::R4(
+            r4::types::ExtensionValue::Contributor(_)
+        ))
+    ));
+    assert_eq!(serde_json::to_string(&patient).unwrap(), json);
+
+    {
+        let error =
+            serde_json::from_str::<haste_fhir_model::r5::generated::resources::Patient>(&json)
+                .unwrap_err();
+        assert!(
+            error
+                .to_string()
+                .contains("'valueContributor' is not a value of the FHIR release being read"),
+            "{error}"
+        );
     }
 }
 
@@ -292,7 +349,14 @@ fn a_shared_resource_element_reads_extensions_as_its_resources_release() {
     }
     {
         let _r5 = FHIRRelease::R5.enter();
-        assert!(serde_json::from_str::<Issue>(&issue).is_err());
+        assert!(matches!(
+            &serde_json::from_str::<Issue>(&issue)
+                .unwrap()
+                .extension
+                .unwrap()[0]
+                .value,
+            Some(ExtensionValueTypeChoice::R5(_))
+        ));
     }
 }
 
@@ -383,7 +447,7 @@ fn a_shared_resource_is_read_as_the_release_that_reads_it() {
 
     // R4's resource of a type known beforehand.
     let resource = r4::resources::ResourceType::Membership
-        .deserialize(&json)
+        .deserialize(json.as_bytes())
         .unwrap();
     assert_eq!(serde_json::to_string(&resource).unwrap(), json);
     assert_eq!(FHIRRelease::current(), None);
@@ -434,4 +498,37 @@ fn a_shared_resource_read_on_its_own_is_of_no_release() {
     let plain = r#"{"resourceType":"Membership","id":"m","user":{"reference":"User/u"}}"#;
     let membership = serde_json::from_str::<Membership>(plain).unwrap();
     assert_eq!(serde_json::to_string(&membership).unwrap(), plain);
+}
+
+/// A version-agnostic resource is read out of a resource of any release, and put back
+/// in as the release asked for.
+#[test]
+fn a_version_agnostic_resource_is_read_out_of_and_into_a_release() {
+    use shared::resources::{Membership, User};
+
+    let user = User {
+        id: Some("u".to_string()),
+        ..Default::default()
+    };
+    let mut resource = FHIRRelease::R4.resource(user).unwrap();
+    assert_eq!(resource.release(), FHIRRelease::R4);
+    assert_eq!(
+        resource
+            .as_version_agnostic::<User>()
+            .and_then(|user| user.id.as_deref()),
+        Some("u")
+    );
+    assert!(resource.as_version_agnostic::<Membership>().is_none());
+
+    resource.as_version_agnostic_mut::<User>().unwrap().id = Some("v".to_string());
+    let resource = Membership::try_from(resource).unwrap_err();
+    assert_eq!(User::try_from(resource).unwrap().id.as_deref(), Some("v"));
+
+    // Put in as another release, it is that release's resource.
+    assert_eq!(
+        FHIRRelease::R5
+            .resource(User::default())
+            .map(|resource| resource.release()),
+        Some(FHIRRelease::R5)
+    );
 }

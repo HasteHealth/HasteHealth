@@ -156,3 +156,13 @@ fn a_derived_error_answers_with_its_issues() {
     );
     assert_eq!(failed.http_status(), 500);
 }
+
+#[test]
+fn an_outcome_written_is_read_back_as_a_release() {
+    let written = serde_json::to_value(Outcome::from(issues())).unwrap();
+
+    let read: Outcome = FHIRRelease::R4.parse_value_as(written.clone()).unwrap();
+
+    assert_eq!(serde_json::to_value(&read).unwrap(), written);
+    assert_eq!(read.issue.len(), issues().len());
+}

@@ -20,10 +20,10 @@ import {
   id,
   uri,
 } from "@haste-health/fhir-types/r4/types";
-import { R4 } from "@haste-health/fhir-types/versions";
 
 import { getClient } from "../../db/client";
 import { getErrorMessage } from "../../utilities";
+import { getFHIRVersion } from "../../db/fhirVersion";
 
 // How long to wait for a write to appear in search results, which are
 // indexed asynchronously.
@@ -126,6 +126,7 @@ function AddAssignment({
   onAdd: (link: Reference) => Promise<unknown>;
 }>) {
   const client = useAtomValue(getClient);
+  const fhirVersion = useAtomValue(getFHIRVersion);
   const [link, setLink] = useState<Reference | undefined>();
 
   return (
@@ -134,7 +135,7 @@ function AddAssignment({
         <FHIRReferenceEditable
           label="Assign to (Membership, ClientApplication or OperationDefinition)"
           resourceTypesAllowed={ASSIGNABLE_TYPES}
-          fhirVersion={R4}
+          fhirVersion={fhirVersion}
           client={client}
           value={link}
           onChange={setLink}
@@ -172,6 +173,7 @@ export default function AccessPolicyAssignments({
   onChange: React.Dispatch<React.SetStateAction<Resource | undefined>>;
 }>) {
   const client = useAtomValue(getClient);
+  const fhirVersion = useAtomValue(getFHIRVersion);
   const [loading, setLoading] = useState(true);
   // True while waiting for a write to show up in search results.
   const [syncing, setSyncing] = useState(false);
@@ -190,7 +192,7 @@ export default function AccessPolicyAssignments({
     if (!policyReference) return [];
     const response = await client.search_type(
       {},
-      R4,
+      fhirVersion,
       "AccessPolicyV2Assignment",
       [
         { name: "access-policy", value: [policyReference] },
@@ -263,7 +265,7 @@ export default function AccessPolicyAssignments({
     }
     let cancelled = false;
     client
-      .batch({}, R4, {
+      .batch({}, fhirVersion, {
         resourceType: "Bundle",
         type: "batch" as code,
         entry: references.map((reference) => ({
@@ -290,7 +292,7 @@ export default function AccessPolicyAssignments({
   const addAssignment = (link: Reference) => {
     if (!policyReference) return Promise.resolve();
     const promise = client
-      .create({}, R4, {
+      .create({}, fhirVersion, {
         resourceType: "AccessPolicyV2Assignment",
         accessPolicy: { reference: policyReference },
         link,
@@ -310,10 +312,16 @@ export default function AccessPolicyAssignments({
     link: Reference,
   ) => {
     const promise = client
-      .update({}, R4, "AccessPolicyV2Assignment", assignment.id as id, {
-        ...assignment,
-        link,
-      })
+      .update(
+        {},
+        fhirVersion,
+        "AccessPolicyV2Assignment",
+        assignment.id as id,
+        {
+          ...assignment,
+          link,
+        },
+      )
       .then(() =>
         refreshUntil((results) =>
           results.some(
@@ -331,7 +339,12 @@ export default function AccessPolicyAssignments({
 
   const removeAssignment = (assignment: AccessPolicyV2Assignment) => {
     const promise = client
-      .delete_instance({}, R4, "AccessPolicyV2Assignment", assignment.id as id)
+      .delete_instance(
+        {},
+        fhirVersion,
+        "AccessPolicyV2Assignment",
+        assignment.id as id,
+      )
       .then(() =>
         refreshUntil((results) => results.every((a) => a.id !== assignment.id)),
       );
@@ -360,10 +373,15 @@ export default function AccessPolicyAssignments({
     const promise = (async () => {
       // Start from the saved policy so unsaved edits in the editor are not
       // written as a side effect of the conversion.
-      const saved = await client.read({}, R4, "AccessPolicyV2", policyId);
+      const saved = await client.read(
+        {},
+        fhirVersion,
+        "AccessPolicyV2",
+        policyId,
+      );
       if (!saved) throw new Error(`AccessPolicyV2/${policyId} not found`);
 
-      const response = await client.transaction({}, R4, {
+      const response = await client.transaction({}, fhirVersion, {
         resourceType: "Bundle",
         type: "transaction" as code,
         entry: [
@@ -478,7 +496,7 @@ export default function AccessPolicyAssignments({
                   <td className="px-4 py-3 align-middle">
                     <FHIRReferenceEditable
                       resourceTypesAllowed={ASSIGNABLE_TYPES}
-                      fhirVersion={R4}
+                      fhirVersion={fhirVersion}
                       client={client}
                       value={assignment.link}
                       showValue={false}

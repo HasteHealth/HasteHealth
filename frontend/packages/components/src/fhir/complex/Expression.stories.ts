@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-webpack5";
 
 import { Expression } from "@haste-health/fhir-types/r4/types";
+import { R4 } from "@haste-health/fhir-types/versions";
 
 import { FHIRExpressionEditable } from "./Expression";
 
@@ -22,6 +23,7 @@ type Story = StoryObj<typeof meta>;
 
 export const Primary: Story = {
   args: {
+    fhirVersion: R4,
     value: {
       expression: "$this.test",
       language: "text/fhirpath",
@@ -33,6 +35,7 @@ export const Primary: Story = {
 
 export const XFHIRQuery: Story = {
   args: {
+    fhirVersion: R4,
     value: {
       expression: "Observation?subject={{%patient.id}}",
       language: "application/x-fhir-query",

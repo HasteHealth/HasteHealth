@@ -1,0 +1,869 @@
+{
+    "id": "cross-release-r5-resourcetypes",
+    "url": "https://haste.health/fhir/TestScript/cross-release-r5-resourcetypes",
+    "title": "R5 refuses R4's resource types",
+    "name": "R5 refuses R4's resource types",
+    "status": "active",
+    "description": "The resource types only R4 has are not served by a R5 project: its capability statement lists none of them and a request for one is refused.",
+    "resourceType": "TestScript",
+    "contained": [],
+    "fixture": [],
+    "test": [
+        {
+            "id": "01-not-listed",
+            "name": "The capability statement lists no R4-only resource type",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://hl7.org/fhir/restful-interaction",
+                            "code": "capabilities"
+                        },
+                        "encodeRequestUrl": false,
+                        "responseId": "capabilities"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "CapabilityStatement.rest.resource.where(type = 'CatalogEntry').empty()",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "CatalogEntry-not-listed",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "CapabilityStatement.rest.resource.where(type = 'DeviceUseStatement').empty()",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "DeviceUseStatement-not-listed",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "CapabilityStatement.rest.resource.where(type = 'DocumentManifest').empty()",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "DocumentManifest-not-listed",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "CapabilityStatement.rest.resource.where(type = 'EffectEvidenceSynthesis').empty()",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "EffectEvidenceSynthesis-not-listed",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "CapabilityStatement.rest.resource.where(type = 'Media').empty()",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "Media-not-listed",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "CapabilityStatement.rest.resource.where(type = 'MedicinalProduct').empty()",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "MedicinalProduct-not-listed",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "CapabilityStatement.rest.resource.where(type = 'MedicinalProductAuthorization').empty()",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "MedicinalProductAuthorization-not-listed",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "CapabilityStatement.rest.resource.where(type = 'MedicinalProductContraindication').empty()",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "MedicinalProductContraindication-not-listed",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "CapabilityStatement.rest.resource.where(type = 'MedicinalProductIndication').empty()",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "MedicinalProductIndication-not-listed",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "CapabilityStatement.rest.resource.where(type = 'MedicinalProductIngredient').empty()",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "MedicinalProductIngredient-not-listed",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "CapabilityStatement.rest.resource.where(type = 'MedicinalProductInteraction').empty()",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "MedicinalProductInteraction-not-listed",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "CapabilityStatement.rest.resource.where(type = 'MedicinalProductManufactured').empty()",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "MedicinalProductManufactured-not-listed",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "CapabilityStatement.rest.resource.where(type = 'MedicinalProductPackaged').empty()",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "MedicinalProductPackaged-not-listed",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "CapabilityStatement.rest.resource.where(type = 'MedicinalProductPharmaceutical').empty()",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "MedicinalProductPharmaceutical-not-listed",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "CapabilityStatement.rest.resource.where(type = 'MedicinalProductUndesirableEffect').empty()",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "MedicinalProductUndesirableEffect-not-listed",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "CapabilityStatement.rest.resource.where(type = 'RequestGroup').empty()",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "RequestGroup-not-listed",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "CapabilityStatement.rest.resource.where(type = 'ResearchDefinition').empty()",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "ResearchDefinition-not-listed",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "CapabilityStatement.rest.resource.where(type = 'ResearchElementDefinition').empty()",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "ResearchElementDefinition-not-listed",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "CapabilityStatement.rest.resource.where(type = 'RiskEvidenceSynthesis').empty()",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "RiskEvidenceSynthesis-not-listed",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "CapabilityStatement.rest.resource.where(type = 'SubstanceSpecification').empty()",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "SubstanceSpecification-not-listed",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "02-refuse-catalogentry",
+            "name": "CatalogEntry (R4 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "method": "get",
+                        "url": "CatalogEntry",
+                        "encodeRequestUrl": false,
+                        "description": "Search R4's CatalogEntry."
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "CatalogEntry-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.contains('CatalogEntry')",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "CatalogEntry-named",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "03-refuse-deviceusestatement",
+            "name": "DeviceUseStatement (R4 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "method": "get",
+                        "url": "DeviceUseStatement",
+                        "encodeRequestUrl": false,
+                        "description": "Search R4's DeviceUseStatement."
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "DeviceUseStatement-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.contains('DeviceUseStatement')",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "DeviceUseStatement-named",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "04-refuse-documentmanifest",
+            "name": "DocumentManifest (R4 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "method": "get",
+                        "url": "DocumentManifest",
+                        "encodeRequestUrl": false,
+                        "description": "Search R4's DocumentManifest."
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "DocumentManifest-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.contains('DocumentManifest')",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "DocumentManifest-named",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "05-refuse-effectevidencesynthesis",
+            "name": "EffectEvidenceSynthesis (R4 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "method": "get",
+                        "url": "EffectEvidenceSynthesis",
+                        "encodeRequestUrl": false,
+                        "description": "Search R4's EffectEvidenceSynthesis."
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "EffectEvidenceSynthesis-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.contains('EffectEvidenceSynthesis')",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "EffectEvidenceSynthesis-named",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "06-refuse-media",
+            "name": "Media (R4 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "method": "get",
+                        "url": "Media",
+                        "encodeRequestUrl": false,
+                        "description": "Search R4's Media."
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "Media-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.contains('Media')",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "Media-named",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "07-refuse-medicinalproduct",
+            "name": "MedicinalProduct (R4 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "method": "get",
+                        "url": "MedicinalProduct",
+                        "encodeRequestUrl": false,
+                        "description": "Search R4's MedicinalProduct."
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "MedicinalProduct-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.contains('MedicinalProduct')",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "MedicinalProduct-named",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "08-refuse-medicinalproductauthorization",
+            "name": "MedicinalProductAuthorization (R4 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "method": "get",
+                        "url": "MedicinalProductAuthorization",
+                        "encodeRequestUrl": false,
+                        "description": "Search R4's MedicinalProductAuthorization."
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "MedicinalProductAuthorization-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.contains('MedicinalProductAuthorization')",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "MedicinalProductAuthorization-named",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "09-refuse-medicinalproductcontraindication",
+            "name": "MedicinalProductContraindication (R4 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "method": "get",
+                        "url": "MedicinalProductContraindication",
+                        "encodeRequestUrl": false,
+                        "description": "Search R4's MedicinalProductContraindication."
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "MedicinalProductContraindication-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.contains('MedicinalProductContraindication')",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "MedicinalProductContraindication-named",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "10-refuse-medicinalproductindication",
+            "name": "MedicinalProductIndication (R4 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "method": "get",
+                        "url": "MedicinalProductIndication",
+                        "encodeRequestUrl": false,
+                        "description": "Search R4's MedicinalProductIndication."
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "MedicinalProductIndication-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.contains('MedicinalProductIndication')",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "MedicinalProductIndication-named",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "11-refuse-medicinalproductingredient",
+            "name": "MedicinalProductIngredient (R4 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "method": "get",
+                        "url": "MedicinalProductIngredient",
+                        "encodeRequestUrl": false,
+                        "description": "Search R4's MedicinalProductIngredient."
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "MedicinalProductIngredient-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.contains('MedicinalProductIngredient')",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "MedicinalProductIngredient-named",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "12-refuse-medicinalproductinteraction",
+            "name": "MedicinalProductInteraction (R4 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "method": "get",
+                        "url": "MedicinalProductInteraction",
+                        "encodeRequestUrl": false,
+                        "description": "Search R4's MedicinalProductInteraction."
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "MedicinalProductInteraction-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.contains('MedicinalProductInteraction')",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "MedicinalProductInteraction-named",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "13-refuse-medicinalproductmanufactured",
+            "name": "MedicinalProductManufactured (R4 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "method": "get",
+                        "url": "MedicinalProductManufactured",
+                        "encodeRequestUrl": false,
+                        "description": "Search R4's MedicinalProductManufactured."
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "MedicinalProductManufactured-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.contains('MedicinalProductManufactured')",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "MedicinalProductManufactured-named",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "14-refuse-medicinalproductpackaged",
+            "name": "MedicinalProductPackaged (R4 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "method": "get",
+                        "url": "MedicinalProductPackaged",
+                        "encodeRequestUrl": false,
+                        "description": "Search R4's MedicinalProductPackaged."
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "MedicinalProductPackaged-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.contains('MedicinalProductPackaged')",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "MedicinalProductPackaged-named",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "15-refuse-medicinalproductpharmaceutical",
+            "name": "MedicinalProductPharmaceutical (R4 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "method": "get",
+                        "url": "MedicinalProductPharmaceutical",
+                        "encodeRequestUrl": false,
+                        "description": "Search R4's MedicinalProductPharmaceutical."
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "MedicinalProductPharmaceutical-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.contains('MedicinalProductPharmaceutical')",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "MedicinalProductPharmaceutical-named",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "16-refuse-medicinalproductundesirableeffect",
+            "name": "MedicinalProductUndesirableEffect (R4 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "method": "get",
+                        "url": "MedicinalProductUndesirableEffect",
+                        "encodeRequestUrl": false,
+                        "description": "Search R4's MedicinalProductUndesirableEffect."
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "MedicinalProductUndesirableEffect-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.contains('MedicinalProductUndesirableEffect')",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "MedicinalProductUndesirableEffect-named",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "17-refuse-requestgroup",
+            "name": "RequestGroup (R4 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "method": "get",
+                        "url": "RequestGroup",
+                        "encodeRequestUrl": false,
+                        "description": "Search R4's RequestGroup."
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "RequestGroup-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.contains('RequestGroup')",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "RequestGroup-named",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "18-refuse-researchdefinition",
+            "name": "ResearchDefinition (R4 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "method": "get",
+                        "url": "ResearchDefinition",
+                        "encodeRequestUrl": false,
+                        "description": "Search R4's ResearchDefinition."
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "ResearchDefinition-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.contains('ResearchDefinition')",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "ResearchDefinition-named",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "19-refuse-researchelementdefinition",
+            "name": "ResearchElementDefinition (R4 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "method": "get",
+                        "url": "ResearchElementDefinition",
+                        "encodeRequestUrl": false,
+                        "description": "Search R4's ResearchElementDefinition."
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "ResearchElementDefinition-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.contains('ResearchElementDefinition')",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "ResearchElementDefinition-named",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "20-refuse-riskevidencesynthesis",
+            "name": "RiskEvidenceSynthesis (R4 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "method": "get",
+                        "url": "RiskEvidenceSynthesis",
+                        "encodeRequestUrl": false,
+                        "description": "Search R4's RiskEvidenceSynthesis."
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "RiskEvidenceSynthesis-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.contains('RiskEvidenceSynthesis')",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "RiskEvidenceSynthesis-named",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "21-refuse-substancespecification",
+            "name": "SubstanceSpecification (R4 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "method": "get",
+                        "url": "SubstanceSpecification",
+                        "encodeRequestUrl": false,
+                        "description": "Search R4's SubstanceSpecification."
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "SubstanceSpecification-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.contains('SubstanceSpecification')",
+                        "stopTestOnFail": false,
+                        "warningOnly": false,
+                        "label": "SubstanceSpecification-named",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        }
+    ]
+}

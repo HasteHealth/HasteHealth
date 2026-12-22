@@ -1,0 +1,256 @@
+{
+    "id": "cross-release-r4-immunizationrecommendation",
+    "url": "https://haste.health/fhir/TestScript/cross-release-r4-immunizationrecommendation",
+    "title": "R4 refuses R5's ImmunizationRecommendation elements",
+    "name": "R4 refuses R5's ImmunizationRecommendation elements",
+    "status": "active",
+    "description": "Every element only R5's ImmunizationRecommendation has is refused by a R4 project: each is added by a JSON Patch to a ImmunizationRecommendation the project accepted, and the patch is refused.",
+    "resourceType": "TestScript",
+    "contained": [
+        {
+            "patient": {
+                "reference": "Patient/example"
+            },
+            "date": "2020-01-01T00:00:00Z",
+            "recommendation": [
+                {
+                    "forecastStatus": {
+                        "text": "example"
+                    }
+                }
+            ],
+            "id": "immunizationrecommendation-accepted-1",
+            "resourceType": "ImmunizationRecommendation",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "cross-release-r4-immunizationrecommendation-test"
+                    }
+                ]
+            }
+        },
+        {
+            "id": "patch-1",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL3JlY29tbWVuZGF0aW9uIiwgInZhbHVlIjogW3siZm9yZWNhc3RTdGF0dXMiOiB7InRleHQiOiAiZXhhbXBsZSJ9LCAiZG9zZU51bWJlciI6ICJleGFtcGxlIn1dfV0="
+        },
+        {
+            "id": "patch-2",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL3JlY29tbWVuZGF0aW9uIiwgInZhbHVlIjogW3siZm9yZWNhc3RTdGF0dXMiOiB7InRleHQiOiAiZXhhbXBsZSJ9LCAic2VyaWVzRG9zZXMiOiAiZXhhbXBsZSJ9XX1d"
+        }
+    ],
+    "fixture": [
+        {
+            "id": "fixture-immunizationrecommendation-accepted-1",
+            "resource": {
+                "reference": "#immunizationrecommendation-accepted-1"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-1",
+            "resource": {
+                "reference": "#patch-1"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-2",
+            "resource": {
+                "reference": "#patch-2"
+            },
+            "autocreate": false,
+            "autodelete": false
+        }
+    ],
+    "test": [
+        {
+            "id": "01-create-immunizationrecommendation",
+            "name": "An R4 ImmunizationRecommendation is accepted",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "create"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "create"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "ImmunizationRecommendation",
+                        "sourceId": "fixture-immunizationrecommendation-accepted-1",
+                        "responseId": "immunizationrecommendation-accepted-1-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "resource": "ImmunizationRecommendation",
+                        "direction": "response",
+                        "warningOnly": false,
+                        "label": "immunizationrecommendation-accepted-1-created"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "02-refuse-1",
+            "name": "ImmunizationRecommendation.recommendation.doseNumber (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "ImmunizationRecommendation",
+                        "targetId": "immunizationrecommendation-accepted-1-response",
+                        "sourceId": "fixture-patch-1",
+                        "responseId": "patch-1-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "patch-1-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]doseNumber[^A-Za-z0-9].*')",
+                        "warningOnly": false,
+                        "label": "patch-1-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "03-refuse-2",
+            "name": "ImmunizationRecommendation.recommendation.seriesDoses (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "ImmunizationRecommendation",
+                        "targetId": "immunizationrecommendation-accepted-1-response",
+                        "sourceId": "fixture-patch-2",
+                        "responseId": "patch-2-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "patch-2-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]seriesDoses[^A-Za-z0-9].*')",
+                        "warningOnly": false,
+                        "label": "patch-2-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "04-unchanged-immunizationrecommendation",
+            "name": "The ImmunizationRecommendation is as it was created",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "read"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "read"
+                                    }
+                                ]
+                            }
+                        ],
+                        "targetId": "immunizationrecommendation-accepted-1-response",
+                        "responseId": "immunizationrecommendation-accepted-1-response-read"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "ImmunizationRecommendation.meta.versionId",
+                        "warningOnly": false,
+                        "label": "immunizationrecommendation-accepted-1-response-unchanged",
+                        "operator": "equals",
+                        "compareToSourceId": "immunizationrecommendation-accepted-1-response",
+                        "compareToSourceExpression": "ImmunizationRecommendation.meta.versionId"
+                    }
+                }
+            ]
+        }
+    ],
+    "teardown": {
+        "action": [
+            {
+                "operation": {
+                    "type": {
+                        "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                        "code": "deleteCondMultiple"
+                    },
+                    "resource": "ImmunizationRecommendation",
+                    "params": "_tag=cross-release-r4-immunizationrecommendation-test",
+                    "description": "Delete ImmunizationRecommendation resources created in test.",
+                    "encodeRequestUrl": false
+                }
+            }
+        ]
+    }
+}

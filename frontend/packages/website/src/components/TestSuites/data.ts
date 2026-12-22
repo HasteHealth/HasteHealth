@@ -55,7 +55,8 @@ export type SuiteId =
   | "g10"
   | "access-control"
   | "sql-on-fhir"
-  | "carin-bb";
+  | "carin-bb"
+  | "cross-release";
 
 export const REPOSITORY =
   "https://github.com/HasteHealth/HasteHealth/blob/main";

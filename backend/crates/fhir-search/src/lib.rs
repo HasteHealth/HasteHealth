@@ -29,6 +29,10 @@ pub const DEFAULT_COUNT: u64 = 50;
 /// `index.max_result_window` defaults to the same 10k.
 pub const MAX_COUNT: u64 = 10_000;
 
+/// How many parameters one search sorts by. In Postgres each is a term of the
+/// `ORDER BY`, and one on a repeating parameter is a lookup for every matching row.
+pub const MAX_SORT_KEYS: usize = 4;
+
 #[derive(Clone)]
 pub struct IndexResource {
     pub id: ResourceId,

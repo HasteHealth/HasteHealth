@@ -7,12 +7,22 @@ import {
   PlusIcon,
   TrashIcon,
 } from "@heroicons/react/24/outline";
+import classNames from "classnames";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useAtomValue } from "jotai";
 
 import { Loading, Toaster } from "@haste-health/components";
-import { R4 } from "@haste-health/fhir-types/versions";
-import { id, Project } from "@haste-health/fhir-types/lib/generated/r4/types";
+import {
+  code,
+  id,
+  Project,
+} from "@haste-health/fhir-types/lib/generated/r4/types";
+import {
+  FHIR_VERSION,
+  FHIR_VERSIONS_SUPPORTED,
+  fhirVersion as versionOfRelease,
+  releaseName,
+} from "@haste-health/fhir-types/versions";
 
 import { getClient } from "../../db/client";
 import {
@@ -22,13 +32,54 @@ import {
   slugifyProjectName,
   uniqueProjectSlug,
 } from "../../utilities";
+import { FHIRVersionBadge } from "../../components/FHIRVersionBadge";
 import { generatePath, useNavigate } from "react-router";
+import { getFHIRVersion } from "../../db/fhirVersion";
+
+/** What a new project is unless another version is picked: the oldest. */
+const DEFAULT_FHIR_VERSION = FHIR_VERSIONS_SUPPORTED[0];
 
 /**
- * `ValueSet/SupportedFHIRVersion` holds a single code, so this is a constant
- * rather than a choice in the form. A second version would change that.
+ * Picks the FHIR version of a new project, among those this console has
+ * types for. The server refuses one it does not serve.
  */
-const DEFAULT_FHIR_VERSION = "r4";
+function VersionChoice({
+  disabled,
+  onChange,
+  value,
+}: Readonly<{
+  disabled: boolean;
+  onChange: (fhirVersion: FHIR_VERSION) => void;
+  value: FHIR_VERSION;
+}>) {
+  return (
+    <div
+      aria-label="FHIR version"
+      className="inline-flex shrink-0 items-stretch rounded-md border border-line-strong bg-surface p-0.5"
+      role="radiogroup"
+    >
+      {FHIR_VERSIONS_SUPPORTED.map((fhirVersion) => (
+        <button
+          aria-checked={fhirVersion === value}
+          className={classNames(
+            "rounded-sm px-3 py-1.5 text-sm font-medium disabled:cursor-not-allowed",
+            fhirVersion === value
+              ? "bg-primary text-on-primary"
+              : "text-ink-body hover:bg-surface-muted",
+          )}
+          disabled={disabled}
+          key={fhirVersion}
+          onClick={() => onChange(fhirVersion)}
+          role="radio"
+          title={`Create a FHIR ${releaseName(fhirVersion).toUpperCase()} project`}
+          type="button"
+        >
+          {releaseName(fhirVersion).toUpperCase()}
+        </button>
+      ))}
+    </div>
+  );
+}
 
 /** The system project is this console itself, so it is never opened or edited. */
 function isSystemProject(project: Project) {
@@ -86,7 +137,9 @@ function CreateProjectForm({
   takenIds: string[];
 }>) {
   const client = useAtomValue(getClient);
+  const fhirVersion = useAtomValue(getFHIRVersion);
   const [name, setName] = useState("");
+  const [projectVersion, setProjectVersion] = useState(DEFAULT_FHIR_VERSION);
   const [creating, setCreating] = useState(false);
 
   const trimmed = name.trim();
@@ -111,11 +164,11 @@ function CreateProjectForm({
           // The id travels in the body: the Project middleware keeps
           // `project.id` and only generates one when absent. A PUT cannot be
           // used, as updating a Project requires it to exist.
-          .create({}, R4, {
+          .create({}, fhirVersion, {
             resourceType: "Project",
             id: finalSlug,
             name: trimmed,
-            fhirVersion: DEFAULT_FHIR_VERSION,
+            fhirVersion: releaseName(projectVersion) as code,
           } as Project)
           .then((created) => {
             const project = created as Project;
@@ -138,7 +191,15 @@ function CreateProjectForm({
         },
       );
     },
-    [client, creating, finalSlug, onCreated, trimmed],
+    [
+      client,
+      creating,
+      fhirVersion,
+      finalSlug,
+      onCreated,
+      projectVersion,
+      trimmed,
+    ],
   );
 
   return (
@@ -155,6 +216,11 @@ function CreateProjectForm({
           onChange={(event) => setName(event.target.value)}
           placeholder="My sandbox"
           value={name}
+        />
+        <VersionChoice
+          disabled={creating}
+          onChange={setProjectVersion}
+          value={projectVersion}
         />
         <button
           className="inline-flex shrink-0 items-center justify-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-semibold text-on-primary hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-line-strong"
@@ -174,6 +240,9 @@ function CreateProjectForm({
           slug={slug}
           typed={Boolean(trimmed)}
         />
+      </p>
+      <p className="text-xs text-ink-muted">
+        A project keeps the FHIR version it is created with.
       </p>
     </div>
   );
@@ -250,6 +319,7 @@ function ProjectCard({
   const navigate = useNavigate();
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const system = isSystemProject(project);
+  const projectVersion = versionOfRelease(project.fhirVersion as string);
 
   return (
     <article
@@ -277,9 +347,14 @@ function ProjectCard({
           {project.id}
         </p>
         <div className="mt-3 flex flex-wrap items-center gap-2">
-          <span className="inline-flex items-center rounded-full bg-primary-soft px-2 py-0.5 text-xs font-medium text-brand-700 dark:text-brand-400 group-disabled:bg-surface-muted group-disabled:text-ink-muted group-disabled:ring-1 group-disabled:ring-inset group-disabled:ring-line">
-            FHIR {project.fhirVersion?.toUpperCase()}
-          </span>
+          {projectVersion ? (
+            <FHIRVersionBadge fhirVersion={projectVersion} />
+          ) : (
+            // A version this console has no types for is still named.
+            <span className="inline-flex items-center rounded-full bg-surface-muted px-2 py-0.5 text-xs font-medium text-ink-muted ring-1 ring-inset ring-line">
+              FHIR {project.fhirVersion?.toUpperCase()}
+            </span>
+          )}
           {system && (
             <span className="inline-flex items-center rounded-full bg-surface-muted px-2 py-0.5 text-xs font-medium text-ink-muted ring-1 ring-inset ring-line">
               This console
@@ -374,6 +449,7 @@ function NewProjectCard() {
 export default function Projects() {
   const [projects, setProjects] = useState<Project[]>([]);
   const client = useAtomValue(getClient);
+  const fhirVersion = useAtomValue(getFHIRVersion);
   const [loading, setLoading] = useState(true);
   /** The project created in this session, highlighted in the grid. */
   const [createdId, setCreatedId] = useState<string | undefined>(undefined);
@@ -385,7 +461,7 @@ export default function Projects() {
   const refresh = useCallback(
     () =>
       client
-        .search_type({}, R4, "Project", [
+        .search_type({}, fhirVersion, "Project", [
           { name: "_sort", value: ["_lastUpdated"] },
         ])
         .then((res) => {
@@ -407,10 +483,12 @@ export default function Projects() {
   const handleDelete = useCallback(
     (projectId: string) => {
       Toaster.promise(
-        client.delete_instance({}, R4, "Project", projectId as id).then(() => {
-          setProjects((prev) => prev.filter((p) => p.id !== projectId));
-          void refresh();
-        }),
+        client
+          .delete_instance({}, fhirVersion, "Project", projectId as id)
+          .then(() => {
+            setProjects((prev) => prev.filter((p) => p.id !== projectId));
+            void refresh();
+          }),
         {
           loading: "Deleting project…",
           success: () => "Project deleted",

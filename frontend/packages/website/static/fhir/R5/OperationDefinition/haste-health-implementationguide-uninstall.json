@@ -1,0 +1,46 @@
+{
+  "resourceType": "OperationDefinition",
+  "id": "haste-health-implementationguide-uninstall",
+  "url": "https://haste.health/OperationDefinition/implementationguide-uninstall",
+  "version": "4.0.1",
+  "name": "Uninstall Implementation Guide",
+  "status": "draft",
+  "kind": "operation",
+  "date": "2026-10-30T22:00:00+00:00",
+  "publisher": "HasteHealth",
+  "description": "Uninstall a package that $install installed in the current project: delete the resources it installed and its ImplementationGuide record. Packages it depends on stay installed.",
+  "affectsState": true,
+  "code": "uninstall",
+  "resource": [
+    "ImplementationGuide"
+  ],
+  "system": false,
+  "type": true,
+  "instance": false,
+  "parameter": [
+    {
+      "name": "name",
+      "use": "in",
+      "min": 1,
+      "max": "1",
+      "documentation": "The package name, for example 'hl7.fhir.us.core'.",
+      "type": "string"
+    },
+    {
+      "name": "version",
+      "use": "in",
+      "min": 0,
+      "max": "1",
+      "documentation": "The installed version. When given and another version is installed, nothing is uninstalled.",
+      "type": "string"
+    },
+    {
+      "name": "return",
+      "use": "out",
+      "min": 1,
+      "max": "1",
+      "documentation": "What was uninstalled.",
+      "type": "OperationOutcome"
+    }
+  ]
+}

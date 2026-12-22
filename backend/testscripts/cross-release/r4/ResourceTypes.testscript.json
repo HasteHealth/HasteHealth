@@ -1,0 +1,1277 @@
+{
+    "id": "cross-release-r4-resourcetypes",
+    "url": "https://haste.health/fhir/TestScript/cross-release-r4-resourcetypes",
+    "title": "R4 refuses R5's resource types",
+    "name": "R4 refuses R5's resource types",
+    "status": "active",
+    "description": "The resource types only R5 has are not served by a R4 project: its capability statement lists none of them and a request for one is refused.",
+    "resourceType": "TestScript",
+    "contained": [],
+    "fixture": [],
+    "test": [
+        {
+            "id": "01-not-listed",
+            "name": "The capability statement lists no R5-only resource type",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "capabilities"
+                        },
+                        "encodeRequestUrl": false,
+                        "responseId": "capabilities"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "CapabilityStatement.rest.resource.where(type = 'ActorDefinition').empty()",
+                        "warningOnly": false,
+                        "label": "ActorDefinition-not-listed",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "CapabilityStatement.rest.resource.where(type = 'AdministrableProductDefinition').empty()",
+                        "warningOnly": false,
+                        "label": "AdministrableProductDefinition-not-listed",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "CapabilityStatement.rest.resource.where(type = 'ArtifactAssessment').empty()",
+                        "warningOnly": false,
+                        "label": "ArtifactAssessment-not-listed",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "CapabilityStatement.rest.resource.where(type = 'BiologicallyDerivedProductDispense').empty()",
+                        "warningOnly": false,
+                        "label": "BiologicallyDerivedProductDispense-not-listed",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "CapabilityStatement.rest.resource.where(type = 'Citation').empty()",
+                        "warningOnly": false,
+                        "label": "Citation-not-listed",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "CapabilityStatement.rest.resource.where(type = 'ClinicalUseDefinition').empty()",
+                        "warningOnly": false,
+                        "label": "ClinicalUseDefinition-not-listed",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "CapabilityStatement.rest.resource.where(type = 'ConditionDefinition').empty()",
+                        "warningOnly": false,
+                        "label": "ConditionDefinition-not-listed",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "CapabilityStatement.rest.resource.where(type = 'DeviceAssociation').empty()",
+                        "warningOnly": false,
+                        "label": "DeviceAssociation-not-listed",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "CapabilityStatement.rest.resource.where(type = 'DeviceDispense').empty()",
+                        "warningOnly": false,
+                        "label": "DeviceDispense-not-listed",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "CapabilityStatement.rest.resource.where(type = 'DeviceUsage').empty()",
+                        "warningOnly": false,
+                        "label": "DeviceUsage-not-listed",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "CapabilityStatement.rest.resource.where(type = 'EncounterHistory').empty()",
+                        "warningOnly": false,
+                        "label": "EncounterHistory-not-listed",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "CapabilityStatement.rest.resource.where(type = 'EvidenceReport').empty()",
+                        "warningOnly": false,
+                        "label": "EvidenceReport-not-listed",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "CapabilityStatement.rest.resource.where(type = 'FormularyItem').empty()",
+                        "warningOnly": false,
+                        "label": "FormularyItem-not-listed",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "CapabilityStatement.rest.resource.where(type = 'GenomicStudy').empty()",
+                        "warningOnly": false,
+                        "label": "GenomicStudy-not-listed",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "CapabilityStatement.rest.resource.where(type = 'ImagingSelection').empty()",
+                        "warningOnly": false,
+                        "label": "ImagingSelection-not-listed",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "CapabilityStatement.rest.resource.where(type = 'Ingredient').empty()",
+                        "warningOnly": false,
+                        "label": "Ingredient-not-listed",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "CapabilityStatement.rest.resource.where(type = 'InventoryItem').empty()",
+                        "warningOnly": false,
+                        "label": "InventoryItem-not-listed",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "CapabilityStatement.rest.resource.where(type = 'InventoryReport').empty()",
+                        "warningOnly": false,
+                        "label": "InventoryReport-not-listed",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "CapabilityStatement.rest.resource.where(type = 'ManufacturedItemDefinition').empty()",
+                        "warningOnly": false,
+                        "label": "ManufacturedItemDefinition-not-listed",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "CapabilityStatement.rest.resource.where(type = 'MedicinalProductDefinition').empty()",
+                        "warningOnly": false,
+                        "label": "MedicinalProductDefinition-not-listed",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "CapabilityStatement.rest.resource.where(type = 'NutritionIntake').empty()",
+                        "warningOnly": false,
+                        "label": "NutritionIntake-not-listed",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "CapabilityStatement.rest.resource.where(type = 'NutritionProduct').empty()",
+                        "warningOnly": false,
+                        "label": "NutritionProduct-not-listed",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "CapabilityStatement.rest.resource.where(type = 'PackagedProductDefinition').empty()",
+                        "warningOnly": false,
+                        "label": "PackagedProductDefinition-not-listed",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "CapabilityStatement.rest.resource.where(type = 'Permission').empty()",
+                        "warningOnly": false,
+                        "label": "Permission-not-listed",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "CapabilityStatement.rest.resource.where(type = 'RegulatedAuthorization').empty()",
+                        "warningOnly": false,
+                        "label": "RegulatedAuthorization-not-listed",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "CapabilityStatement.rest.resource.where(type = 'RequestOrchestration').empty()",
+                        "warningOnly": false,
+                        "label": "RequestOrchestration-not-listed",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "CapabilityStatement.rest.resource.where(type = 'Requirements').empty()",
+                        "warningOnly": false,
+                        "label": "Requirements-not-listed",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "CapabilityStatement.rest.resource.where(type = 'SubscriptionStatus').empty()",
+                        "warningOnly": false,
+                        "label": "SubscriptionStatus-not-listed",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "CapabilityStatement.rest.resource.where(type = 'SubscriptionTopic').empty()",
+                        "warningOnly": false,
+                        "label": "SubscriptionTopic-not-listed",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "CapabilityStatement.rest.resource.where(type = 'SubstanceDefinition').empty()",
+                        "warningOnly": false,
+                        "label": "SubstanceDefinition-not-listed",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "CapabilityStatement.rest.resource.where(type = 'TestPlan').empty()",
+                        "warningOnly": false,
+                        "label": "TestPlan-not-listed",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "CapabilityStatement.rest.resource.where(type = 'Transport').empty()",
+                        "warningOnly": false,
+                        "label": "Transport-not-listed",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "02-refuse-actordefinition",
+            "name": "ActorDefinition (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "method": "get",
+                        "url": "ActorDefinition",
+                        "encodeRequestUrl": false,
+                        "description": "Search R5's ActorDefinition."
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "ActorDefinition-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.contains('ActorDefinition')",
+                        "warningOnly": false,
+                        "label": "ActorDefinition-named",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "03-refuse-administrableproductdefinition",
+            "name": "AdministrableProductDefinition (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "method": "get",
+                        "url": "AdministrableProductDefinition",
+                        "encodeRequestUrl": false,
+                        "description": "Search R5's AdministrableProductDefinition."
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "AdministrableProductDefinition-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.contains('AdministrableProductDefinition')",
+                        "warningOnly": false,
+                        "label": "AdministrableProductDefinition-named",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "04-refuse-artifactassessment",
+            "name": "ArtifactAssessment (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "method": "get",
+                        "url": "ArtifactAssessment",
+                        "encodeRequestUrl": false,
+                        "description": "Search R5's ArtifactAssessment."
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "ArtifactAssessment-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.contains('ArtifactAssessment')",
+                        "warningOnly": false,
+                        "label": "ArtifactAssessment-named",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "05-refuse-biologicallyderivedproductdispense",
+            "name": "BiologicallyDerivedProductDispense (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "method": "get",
+                        "url": "BiologicallyDerivedProductDispense",
+                        "encodeRequestUrl": false,
+                        "description": "Search R5's BiologicallyDerivedProductDispense."
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "BiologicallyDerivedProductDispense-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.contains('BiologicallyDerivedProductDispense')",
+                        "warningOnly": false,
+                        "label": "BiologicallyDerivedProductDispense-named",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "06-refuse-citation",
+            "name": "Citation (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "method": "get",
+                        "url": "Citation",
+                        "encodeRequestUrl": false,
+                        "description": "Search R5's Citation."
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "Citation-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.contains('Citation')",
+                        "warningOnly": false,
+                        "label": "Citation-named",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "07-refuse-clinicalusedefinition",
+            "name": "ClinicalUseDefinition (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "method": "get",
+                        "url": "ClinicalUseDefinition",
+                        "encodeRequestUrl": false,
+                        "description": "Search R5's ClinicalUseDefinition."
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "ClinicalUseDefinition-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.contains('ClinicalUseDefinition')",
+                        "warningOnly": false,
+                        "label": "ClinicalUseDefinition-named",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "08-refuse-conditiondefinition",
+            "name": "ConditionDefinition (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "method": "get",
+                        "url": "ConditionDefinition",
+                        "encodeRequestUrl": false,
+                        "description": "Search R5's ConditionDefinition."
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "ConditionDefinition-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.contains('ConditionDefinition')",
+                        "warningOnly": false,
+                        "label": "ConditionDefinition-named",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "09-refuse-deviceassociation",
+            "name": "DeviceAssociation (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "method": "get",
+                        "url": "DeviceAssociation",
+                        "encodeRequestUrl": false,
+                        "description": "Search R5's DeviceAssociation."
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "DeviceAssociation-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.contains('DeviceAssociation')",
+                        "warningOnly": false,
+                        "label": "DeviceAssociation-named",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "10-refuse-devicedispense",
+            "name": "DeviceDispense (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "method": "get",
+                        "url": "DeviceDispense",
+                        "encodeRequestUrl": false,
+                        "description": "Search R5's DeviceDispense."
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "DeviceDispense-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.contains('DeviceDispense')",
+                        "warningOnly": false,
+                        "label": "DeviceDispense-named",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "11-refuse-deviceusage",
+            "name": "DeviceUsage (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "method": "get",
+                        "url": "DeviceUsage",
+                        "encodeRequestUrl": false,
+                        "description": "Search R5's DeviceUsage."
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "DeviceUsage-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.contains('DeviceUsage')",
+                        "warningOnly": false,
+                        "label": "DeviceUsage-named",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "12-refuse-encounterhistory",
+            "name": "EncounterHistory (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "method": "get",
+                        "url": "EncounterHistory",
+                        "encodeRequestUrl": false,
+                        "description": "Search R5's EncounterHistory."
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "EncounterHistory-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.contains('EncounterHistory')",
+                        "warningOnly": false,
+                        "label": "EncounterHistory-named",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "13-refuse-evidencereport",
+            "name": "EvidenceReport (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "method": "get",
+                        "url": "EvidenceReport",
+                        "encodeRequestUrl": false,
+                        "description": "Search R5's EvidenceReport."
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "EvidenceReport-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.contains('EvidenceReport')",
+                        "warningOnly": false,
+                        "label": "EvidenceReport-named",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "14-refuse-formularyitem",
+            "name": "FormularyItem (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "method": "get",
+                        "url": "FormularyItem",
+                        "encodeRequestUrl": false,
+                        "description": "Search R5's FormularyItem."
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "FormularyItem-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.contains('FormularyItem')",
+                        "warningOnly": false,
+                        "label": "FormularyItem-named",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "15-refuse-genomicstudy",
+            "name": "GenomicStudy (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "method": "get",
+                        "url": "GenomicStudy",
+                        "encodeRequestUrl": false,
+                        "description": "Search R5's GenomicStudy."
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "GenomicStudy-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.contains('GenomicStudy')",
+                        "warningOnly": false,
+                        "label": "GenomicStudy-named",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "16-refuse-imagingselection",
+            "name": "ImagingSelection (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "method": "get",
+                        "url": "ImagingSelection",
+                        "encodeRequestUrl": false,
+                        "description": "Search R5's ImagingSelection."
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "ImagingSelection-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.contains('ImagingSelection')",
+                        "warningOnly": false,
+                        "label": "ImagingSelection-named",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "17-refuse-ingredient",
+            "name": "Ingredient (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "method": "get",
+                        "url": "Ingredient",
+                        "encodeRequestUrl": false,
+                        "description": "Search R5's Ingredient."
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "Ingredient-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.contains('Ingredient')",
+                        "warningOnly": false,
+                        "label": "Ingredient-named",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "18-refuse-inventoryitem",
+            "name": "InventoryItem (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "method": "get",
+                        "url": "InventoryItem",
+                        "encodeRequestUrl": false,
+                        "description": "Search R5's InventoryItem."
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "InventoryItem-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.contains('InventoryItem')",
+                        "warningOnly": false,
+                        "label": "InventoryItem-named",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "19-refuse-inventoryreport",
+            "name": "InventoryReport (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "method": "get",
+                        "url": "InventoryReport",
+                        "encodeRequestUrl": false,
+                        "description": "Search R5's InventoryReport."
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "InventoryReport-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.contains('InventoryReport')",
+                        "warningOnly": false,
+                        "label": "InventoryReport-named",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "20-refuse-manufactureditemdefinition",
+            "name": "ManufacturedItemDefinition (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "method": "get",
+                        "url": "ManufacturedItemDefinition",
+                        "encodeRequestUrl": false,
+                        "description": "Search R5's ManufacturedItemDefinition."
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "ManufacturedItemDefinition-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.contains('ManufacturedItemDefinition')",
+                        "warningOnly": false,
+                        "label": "ManufacturedItemDefinition-named",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "21-refuse-medicinalproductdefinition",
+            "name": "MedicinalProductDefinition (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "method": "get",
+                        "url": "MedicinalProductDefinition",
+                        "encodeRequestUrl": false,
+                        "description": "Search R5's MedicinalProductDefinition."
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "MedicinalProductDefinition-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.contains('MedicinalProductDefinition')",
+                        "warningOnly": false,
+                        "label": "MedicinalProductDefinition-named",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "22-refuse-nutritionintake",
+            "name": "NutritionIntake (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "method": "get",
+                        "url": "NutritionIntake",
+                        "encodeRequestUrl": false,
+                        "description": "Search R5's NutritionIntake."
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "NutritionIntake-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.contains('NutritionIntake')",
+                        "warningOnly": false,
+                        "label": "NutritionIntake-named",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "23-refuse-nutritionproduct",
+            "name": "NutritionProduct (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "method": "get",
+                        "url": "NutritionProduct",
+                        "encodeRequestUrl": false,
+                        "description": "Search R5's NutritionProduct."
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "NutritionProduct-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.contains('NutritionProduct')",
+                        "warningOnly": false,
+                        "label": "NutritionProduct-named",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "24-refuse-packagedproductdefinition",
+            "name": "PackagedProductDefinition (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "method": "get",
+                        "url": "PackagedProductDefinition",
+                        "encodeRequestUrl": false,
+                        "description": "Search R5's PackagedProductDefinition."
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "PackagedProductDefinition-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.contains('PackagedProductDefinition')",
+                        "warningOnly": false,
+                        "label": "PackagedProductDefinition-named",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "25-refuse-permission",
+            "name": "Permission (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "method": "get",
+                        "url": "Permission",
+                        "encodeRequestUrl": false,
+                        "description": "Search R5's Permission."
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "Permission-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.contains('Permission')",
+                        "warningOnly": false,
+                        "label": "Permission-named",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "26-refuse-regulatedauthorization",
+            "name": "RegulatedAuthorization (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "method": "get",
+                        "url": "RegulatedAuthorization",
+                        "encodeRequestUrl": false,
+                        "description": "Search R5's RegulatedAuthorization."
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "RegulatedAuthorization-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.contains('RegulatedAuthorization')",
+                        "warningOnly": false,
+                        "label": "RegulatedAuthorization-named",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "27-refuse-requestorchestration",
+            "name": "RequestOrchestration (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "method": "get",
+                        "url": "RequestOrchestration",
+                        "encodeRequestUrl": false,
+                        "description": "Search R5's RequestOrchestration."
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "RequestOrchestration-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.contains('RequestOrchestration')",
+                        "warningOnly": false,
+                        "label": "RequestOrchestration-named",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "28-refuse-requirements",
+            "name": "Requirements (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "method": "get",
+                        "url": "Requirements",
+                        "encodeRequestUrl": false,
+                        "description": "Search R5's Requirements."
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "Requirements-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.contains('Requirements')",
+                        "warningOnly": false,
+                        "label": "Requirements-named",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "29-refuse-subscriptionstatus",
+            "name": "SubscriptionStatus (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "method": "get",
+                        "url": "SubscriptionStatus",
+                        "encodeRequestUrl": false,
+                        "description": "Search R5's SubscriptionStatus."
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "SubscriptionStatus-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.contains('SubscriptionStatus')",
+                        "warningOnly": false,
+                        "label": "SubscriptionStatus-named",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "30-refuse-subscriptiontopic",
+            "name": "SubscriptionTopic (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "method": "get",
+                        "url": "SubscriptionTopic",
+                        "encodeRequestUrl": false,
+                        "description": "Search R5's SubscriptionTopic."
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "SubscriptionTopic-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.contains('SubscriptionTopic')",
+                        "warningOnly": false,
+                        "label": "SubscriptionTopic-named",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "31-refuse-substancedefinition",
+            "name": "SubstanceDefinition (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "method": "get",
+                        "url": "SubstanceDefinition",
+                        "encodeRequestUrl": false,
+                        "description": "Search R5's SubstanceDefinition."
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "SubstanceDefinition-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.contains('SubstanceDefinition')",
+                        "warningOnly": false,
+                        "label": "SubstanceDefinition-named",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "32-refuse-testplan",
+            "name": "TestPlan (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "method": "get",
+                        "url": "TestPlan",
+                        "encodeRequestUrl": false,
+                        "description": "Search R5's TestPlan."
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "TestPlan-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.contains('TestPlan')",
+                        "warningOnly": false,
+                        "label": "TestPlan-named",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "33-refuse-transport",
+            "name": "Transport (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "method": "get",
+                        "url": "Transport",
+                        "encodeRequestUrl": false,
+                        "description": "Search R5's Transport."
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "Transport-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.contains('Transport')",
+                        "warningOnly": false,
+                        "label": "Transport-named",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        }
+    ]
+}

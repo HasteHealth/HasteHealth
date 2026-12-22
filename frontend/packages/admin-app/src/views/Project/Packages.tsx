@@ -10,20 +10,23 @@ import {
   Table,
   Toaster,
 } from "@haste-health/components";
-import {
-  ImplementationGuide,
-  base64Binary,
-} from "@haste-health/fhir-types/r4/types";
-import { R4 } from "@haste-health/fhir-types/versions";
-import {
-  HasteHealthImplementationguideInstall as Install,
-  HasteHealthImplementationguideUninstall as Uninstall,
-} from "@haste-health/generated-ops/lib/r4/ops";
+import { base64Binary } from "@haste-health/fhir-types/r4/types";
+import type { r4, r5 } from "@haste-health/generated-ops";
 
 import { getClient } from "../../db/client";
 import { getErrorMessage, readAsBase64 } from "../../utilities";
+import {
+  ProjectResource,
+  getFHIRVersion,
+  operations,
+} from "../../db/fhirVersion";
 
-type PackageResult = NonNullable<Install.Output["package"]>[number];
+type ImplementationGuide = ProjectResource<"ImplementationGuide">;
+type InstallOutput =
+  | r4.HasteHealthImplementationguideInstall.Output
+  | r5.HasteHealthImplementationguideInstall.Output;
+
+type PackageResult = NonNullable<InstallOutput["package"]>[number];
 
 /** The server's message for a failed request, whatever shape it came in. */
 function errorMessage(error: unknown): string {
@@ -110,7 +113,7 @@ function resultSummary(result: PackageResult): string | undefined {
 }
 
 /** What the last install did: one row per package, then any warnings. */
-function InstallResult({ output }: Readonly<{ output: Install.Output }>) {
+function InstallResult({ output }: Readonly<{ output: InstallOutput }>) {
   const warnings = (output.outcome?.issue ?? [])
     .map((issue) => issue.diagnostics)
     .filter((diagnostics): diagnostics is string => !!diagnostics)
@@ -232,6 +235,7 @@ function InstalledPackages({
   onUninstall: (guide: ImplementationGuide) => void;
 }>) {
   const navigate = useNavigate();
+  const fhirVersion = useAtomValue(getFHIRVersion);
 
   if (loading) {
     return (
@@ -253,6 +257,7 @@ function InstalledPackages({
 
   return (
     <Table
+      fhirVersion={fhirVersion}
       columns={[
         {
           id: "package",
@@ -302,13 +307,14 @@ function InstalledPackages({
 
 export default function Packages() {
   const client = useAtomValue(getClient);
+  const fhirVersion = useAtomValue(getFHIRVersion);
 
   const [names, setNames] = useState("");
   const [file, setFile] = useState<File>();
   const [dependencies, setDependencies] = useState(true);
   const [examples, setExamples] = useState(false);
   const [installing, setInstalling] = useState(false);
-  const [result, setResult] = useState<Install.Output>();
+  const [result, setResult] = useState<InstallOutput>();
 
   const [guides, setGuides] = useState<ImplementationGuide[]>([]);
   const [loading, setLoading] = useState(true);
@@ -316,7 +322,7 @@ export default function Packages() {
   const loadGuides = useCallback(() => {
     setLoading(true);
     client
-      .search_type({}, R4, "ImplementationGuide", [
+      .search_type({}, fhirVersion, "ImplementationGuide", [
         { name: "_count", value: [1000] },
       ])
       .then((res) =>
@@ -339,15 +345,18 @@ export default function Packages() {
   const onInstall = () => {
     setInstalling(true);
     setResult(undefined);
-    const input: Install.Input = { dependencies, examples };
+    const input: r4.HasteHealthImplementationguideInstall.Input = {
+      dependencies,
+      examples,
+    };
     if (packages.length > 0) input.package = packages;
     const promise = (file ? readAsBase64(file) : Promise.resolve(undefined))
       .then((content) => {
         if (content) input.npmContent = [content as base64Binary];
         return client.invoke_type(
-          Install.Op,
+          operations(fhirVersion).HasteHealthImplementationguideInstall.Op,
           {},
-          R4,
+          fhirVersion,
           "ImplementationGuide",
           input,
         );
@@ -369,10 +378,16 @@ export default function Packages() {
   const onUninstall = useCallback(
     (guide: ImplementationGuide) => {
       const promise = client
-        .invoke_type(Uninstall.Op, {}, R4, "ImplementationGuide", {
-          name: guide.packageId,
-          version: guide.version,
-        })
+        .invoke_type(
+          operations(fhirVersion).HasteHealthImplementationguideUninstall.Op,
+          {},
+          fhirVersion,
+          "ImplementationGuide",
+          {
+            name: guide.packageId,
+            version: guide.version,
+          },
+        )
         .then((outcome) => {
           setGuides((current) => current.filter((g) => g.id !== guide.id));
           return (

@@ -121,7 +121,7 @@ test("escaping strings.", () => {
 });
 
 test("typedpointer", () => {
-  const loc = typedPointer() as Loc<any, any>;
+  const loc = typedPointer(R4) as Loc<any, any>;
   expect(toJSONPointer(loc)).toEqual("");
   const escapedLoc = descend(descend(loc, "~name"), "/test");
   expect(escapedLoc).toEqual("4.0|Unknown|unknown/~0name/~1test");

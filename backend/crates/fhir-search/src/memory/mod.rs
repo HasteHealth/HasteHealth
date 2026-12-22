@@ -1,13 +1,10 @@
 pub mod search;
 
 use crate::{ParameterLevel, ResolvedParameter, SearchParameterResolve};
-use haste_fhir_model::{AnyResourceType, FHIRRelease, views::SearchParameterView};
+use haste_fhir_model::{AnyResourceType, FHIRRelease, PerRelease, views::SearchParameterView};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_jwt::{ProjectId, TenantId};
-use std::{
-    collections::HashMap,
-    sync::{Arc, LazyLock},
-};
+use std::{collections::HashMap, sync::Arc};
 
 #[derive(Default, Clone)]
 pub struct SearchParametersIndex {
@@ -133,30 +130,38 @@ impl SearchParameterResolve for SystemParameters {
 
 /// The parameters of every release, each built the first time it is asked
 /// for: building one reads every `SearchParameter` the release embeds.
-static SYSTEM_PARAMETERS: [LazyLock<Arc<SearchParametersIndex>>; FHIRRelease::ALL.len()] = {
-    const fn of(release: FHIRRelease) -> LazyLock<Arc<SearchParametersIndex>> {
-        // A `LazyLock` takes a function, not a closure that holds the
-        // release: one function per release.
-        match release {
-            FHIRRelease::R4 => LazyLock::new(|| load(FHIRRelease::R4)),
-            FHIRRelease::R5 => LazyLock::new(|| load(FHIRRelease::R5)),
-        }
-    }
-    fn load(release: FHIRRelease) -> Arc<SearchParametersIndex> {
-        Arc::new(create_index_map(
-            &ParameterLevel::System,
-            haste_artifacts::search_parameters(release),
-        ))
-    }
-
-    [of(FHIRRelease::R4), of(FHIRRelease::R5)]
-};
+static SYSTEM_PARAMETERS: PerRelease<Arc<SearchParametersIndex>> = PerRelease::new();
 
 /// The parameters every project of `release` has: HL7's for the release and
 /// Haste Health's own.
 #[must_use]
 pub fn system_parameters(release: FHIRRelease) -> &'static Arc<SearchParametersIndex> {
-    &SYSTEM_PARAMETERS[release as usize]
+    SYSTEM_PARAMETERS.get_or_init(release, || {
+        Arc::new(create_index_map(
+            &ParameterLevel::System,
+            haste_artifacts::search_parameters(release),
+        ))
+    })
+}
+
+static SYSTEM_PARAMETERS_BY_CODE: PerRelease<Vec<&'static SearchParameterView>> = PerRelease::new();
+
+/// The parameters every project of `release` has, ordered by code and then
+/// url: what a capability statement or an API description lists. They are
+/// the ones searches use, read from [`system_parameters`], sorted once.
+#[must_use]
+pub fn system_parameters_by_code(release: FHIRRelease) -> &'static [&'static SearchParameterView] {
+    SYSTEM_PARAMETERS_BY_CODE.get_or_init(release, || {
+        let index: &'static SearchParametersIndex = system_parameters(release);
+        let mut parameters: Vec<&'static SearchParameterView> = index
+            .by_url
+            .values()
+            .map(|parameter| &*parameter.search_parameter)
+            .collect();
+        parameters
+            .sort_by(|a, b| (&a.code.value, &a.url.value).cmp(&(&b.code.value, &b.url.value)));
+        parameters
+    })
 }
 
 /// Creates an index of search parameters for the specified parameter level.
@@ -197,8 +202,7 @@ pub fn create_index_map(
 mod tests {
     use super::*;
 
-    /// Each release has the parameters its own definitions give it. R5's are
-    /// not embedded yet, so it has none: not R4's.
+    /// Each release has the parameters its own definitions give it.
     #[test]
     fn a_release_has_its_own_system_parameters() {
         let r4 = system_parameters(FHIRRelease::R4);
@@ -212,11 +216,14 @@ mod tests {
         // Haste Health's own are among them.
         assert!(r4.get(Some(&AnyResourceType::Membership), "user").is_some());
 
-        assert!(
-            system_parameters(FHIRRelease::R5)
-                .all_parameters()
-                .is_empty()
-        );
+        // R5 has its own: Encounter's `subject-status` is R5's alone, and
+        // its `diagnosis` R4's alone.
+        let r5 = system_parameters(FHIRRelease::R5);
+        let encounter = AnyResourceType::Encounter;
+        assert!(r5.get(Some(&encounter), "subject-status").is_some());
+        assert!(r4.get(Some(&encounter), "subject-status").is_none());
+        assert!(r4.get(Some(&encounter), "diagnosis").is_some());
+        assert!(r5.get(Some(&encounter), "diagnosis").is_none());
     }
 
     /// The resolver answers with the parameters of the release it is asked
@@ -239,7 +246,7 @@ mod tests {
                 .unwrap()
         };
         assert!(by_name(FHIRRelease::R4).await.is_some());
-        assert!(by_name(FHIRRelease::R5).await.is_none());
+        assert!(by_name(FHIRRelease::R5).await.is_some());
 
         let of_type = SystemParameters
             .by_resource_type(FHIRRelease::R4, &tenant, &project, &patient)
@@ -252,7 +259,7 @@ mod tests {
                 .len()
         );
         assert!(
-            SystemParameters
+            !SystemParameters
                 .all(FHIRRelease::R5, &tenant, &project)
                 .await
                 .unwrap()

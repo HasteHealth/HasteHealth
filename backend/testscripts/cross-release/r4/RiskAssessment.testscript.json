@@ -1,0 +1,189 @@
+{
+    "id": "cross-release-r4-riskassessment",
+    "url": "https://haste.health/fhir/TestScript/cross-release-r4-riskassessment",
+    "title": "R4 refuses R5's RiskAssessment elements",
+    "name": "R4 refuses R5's RiskAssessment elements",
+    "status": "active",
+    "description": "Every element only R5's RiskAssessment has is refused by a R4 project: each is added by a JSON Patch to a RiskAssessment the project accepted, and the patch is refused.",
+    "resourceType": "TestScript",
+    "contained": [
+        {
+            "status": "registered",
+            "subject": {
+                "reference": "Patient/example"
+            },
+            "id": "riskassessment-accepted-1",
+            "resourceType": "RiskAssessment",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "cross-release-r4-riskassessment-test"
+                    }
+                ]
+            }
+        },
+        {
+            "id": "patch-1",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL3JlYXNvbiIsICJ2YWx1ZSI6IFt7ImNvbmNlcHQiOiB7InRleHQiOiAiZXhhbXBsZSJ9fV19XQ=="
+        }
+    ],
+    "fixture": [
+        {
+            "id": "fixture-riskassessment-accepted-1",
+            "resource": {
+                "reference": "#riskassessment-accepted-1"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-1",
+            "resource": {
+                "reference": "#patch-1"
+            },
+            "autocreate": false,
+            "autodelete": false
+        }
+    ],
+    "test": [
+        {
+            "id": "01-create-riskassessment",
+            "name": "An R4 RiskAssessment is accepted",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "create"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "create"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "RiskAssessment",
+                        "sourceId": "fixture-riskassessment-accepted-1",
+                        "responseId": "riskassessment-accepted-1-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "resource": "RiskAssessment",
+                        "direction": "response",
+                        "warningOnly": false,
+                        "label": "riskassessment-accepted-1-created"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "02-refuse-1",
+            "name": "RiskAssessment.reason (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "RiskAssessment",
+                        "targetId": "riskassessment-accepted-1-response",
+                        "sourceId": "fixture-patch-1",
+                        "responseId": "patch-1-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "patch-1-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]reason[^A-Za-z0-9].*')",
+                        "warningOnly": false,
+                        "label": "patch-1-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "03-unchanged-riskassessment",
+            "name": "The RiskAssessment is as it was created",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "read"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "read"
+                                    }
+                                ]
+                            }
+                        ],
+                        "targetId": "riskassessment-accepted-1-response",
+                        "responseId": "riskassessment-accepted-1-response-read"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "RiskAssessment.meta.versionId",
+                        "warningOnly": false,
+                        "label": "riskassessment-accepted-1-response-unchanged",
+                        "operator": "equals",
+                        "compareToSourceId": "riskassessment-accepted-1-response",
+                        "compareToSourceExpression": "RiskAssessment.meta.versionId"
+                    }
+                }
+            ]
+        }
+    ],
+    "teardown": {
+        "action": [
+            {
+                "operation": {
+                    "type": {
+                        "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                        "code": "deleteCondMultiple"
+                    },
+                    "resource": "RiskAssessment",
+                    "params": "_tag=cross-release-r4-riskassessment-test",
+                    "description": "Delete RiskAssessment resources created in test.",
+                    "encodeRequestUrl": false
+                }
+            }
+        ]
+    }
+}

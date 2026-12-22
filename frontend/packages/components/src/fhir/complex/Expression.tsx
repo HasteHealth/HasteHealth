@@ -2,7 +2,7 @@ import { minimalSetup } from "codemirror";
 import React from "react";
 
 import { Expression, code } from "@haste-health/fhir-types/r4/types";
-import { FHIR_VERSION, R4 } from "@haste-health/fhir-types/versions";
+import { FHIR_VERSION } from "@haste-health/fhir-types/versions";
 import { FHIRPathScope } from "@haste-health/lang-fp";
 
 import { CodeMirror, InputContainer } from "../../base";
@@ -13,7 +13,7 @@ import { EditableProps } from "../types";
 export type FHIRExpressionEditableProps = EditableProps<Expression> & {
   /** What a FHIRPath or x-fhir-query expression may read. */
   scope?: FHIRPathScope;
-  fhirVersion?: FHIR_VERSION;
+  fhirVersion: FHIR_VERSION;
 };
 
 const FHIRPATH = "text/fhirpath";
@@ -42,7 +42,7 @@ export function FHIRExpressionEditable({
   issue,
   onChange,
   scope,
-  fhirVersion = R4,
+  fhirVersion,
 }: Readonly<FHIRExpressionEditableProps>) {
   const language = (value?.language as string | undefined) ?? FHIRPATH;
   const update = (expression: string) => {

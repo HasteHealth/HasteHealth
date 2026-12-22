@@ -17,7 +17,7 @@ import {
 } from "./parserv2/types.js";
 
 export type Options = {
-  fhirVersion?: FHIR_VERSION;
+  fhirVersion: FHIR_VERSION;
 };
 
 function flatten<T>(arr: T[][]): T[] {
@@ -134,7 +134,7 @@ const fp_functions: Record<
 
     return metaUtils.flatten(
       await metaValueV2.metaValue(
-        context[0].meta(),
+        context[0].meta() ?? { fhirVersion: options.fhirVersion },
         value.replace(find, replace)
       )
     );

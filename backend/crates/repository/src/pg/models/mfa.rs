@@ -1,6 +1,7 @@
 use crate::{
     admin::TenantModelAdmin,
     pg::{PGConnection, StoreError},
+    totp_step::TotpStepProvider,
     types::mfa::{
         MFAKey, UserMFACredential, UserMFACredentialCreate, UserMFACredentialUpdate,
         UserMFASearchClaims,
@@ -314,5 +315,38 @@ impl
                 search_user_mfa(&mut **tx, tenant, claims).await
             }
         }
+    }
+}
+
+impl TotpStepProvider for PGConnection {
+    async fn accept_totp_step(
+        &self,
+        tenant: &TenantId,
+        credential_id: &str,
+        step: u64,
+    ) -> Result<bool, OperationOutcomeError> {
+        // One statement: of the requests that present one code, one moves the
+        // step forward.
+        let query = sqlx::query(
+            r"
+                UPDATE user_mfa_credential SET last_used_step = $3
+                WHERE tenant = $1 AND id::text = $2
+                    AND (last_used_step IS NULL OR last_used_step < $3)
+            ",
+        )
+        .bind(tenant.as_ref())
+        .bind(credential_id)
+        .bind(i64::try_from(step).unwrap_or(i64::MAX));
+
+        let updated = match &self {
+            PGConnection::Pool(pool, _) => query.execute(pool).await,
+            PGConnection::Transaction(tx, _, _) => {
+                let mut tx = tx.lock().await;
+                query.execute(&mut **tx).await
+            }
+        }
+        .map_err(StoreError::SQLXError)?;
+
+        Ok(updated.rows_affected() == 1)
     }
 }

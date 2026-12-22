@@ -105,7 +105,7 @@ Content-Type: application/fhir+json
 
 ## Limits
 
-An expansion is answered whole, so it is bounded. One that would hold more than 100,000 concepts, resolve more than 1,000 included value sets (`compose.include.valueSet`, at any depth) or follow value sets including one another more than 32 levels deep is refused with `422` and a `too-costly` `OperationOutcome`. A value set that includes itself, directly or through the value sets it includes, is refused with `422` and an `invalid` `OperationOutcome`. `$validate-code` expands the value set first, so the same applies to it. The limits are the server settings `terminology.max_expansion_concepts`, `terminology.max_included_value_sets` and `terminology.max_value_set_depth` (see [Configuration](/docs/reference/configuration#terminology)).
+An expansion is answered whole, so it is bounded. One that would hold more than 100,000 concepts, take more than 32 MiB as JSON for its concepts, resolve more than 1,000 included value sets (`compose.include.valueSet`, at any depth) or more than 1,000 code systems (`compose.include.system`), or follow value sets including one another more than 32 levels deep is refused with `422` and a `too-costly` `OperationOutcome`. A value set that includes itself, directly or through the value sets it includes, is refused with `422` and an `invalid` `OperationOutcome`. `$validate-code` expands the value set first, so the same applies to it. The limits are the server settings `terminology.max_expansion_concepts`, `terminology.max_expansion_bytes`, `terminology.max_included_value_sets`, `terminology.max_included_code_systems` and `terminology.max_value_set_depth` (see [Configuration](/docs/reference/configuration#terminology)).
 
 ## Error Handling
 

@@ -21,11 +21,11 @@ import {
   ViewDefinition,
   instant,
 } from "@haste-health/fhir-types/r4/types";
-import { R4 } from "@haste-health/fhir-types/versions";
 
 import { getClient } from "../../../db/client";
 import { registerResourceViews } from "../registry";
 import { JSON_EXTENSIONS, PanelHint } from "./shared";
+import { getFHIRVersion } from "../../../db/fhirVersion";
 
 /** Far enough back that a new view still returns rows. */
 const SINCE = "1980-01-01T00:00:00Z" as instant;
@@ -61,6 +61,7 @@ function ViewPane({
   onChange: (resource: Resource) => void;
 }>) {
   const client = useAtomValue(getClient);
+  const fhirVersion = useAtomValue(getFHIRVersion);
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -77,7 +78,7 @@ function ViewPane({
         }
         editorExtensions={JSON_EXTENSIONS}
         defaultPageSize={10}
-        fhirVersion={R4}
+        fhirVersion={fhirVersion}
         since={SINCE}
         activePane={pane}
         onActivePaneChange={onPaneChange}

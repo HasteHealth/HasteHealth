@@ -186,7 +186,20 @@ pub async fn activate_post<
     )
     .await?;
 
-    let is_otp_valid = totp.check_current(&mfa_activate_data.otp_code).is_some();
+    let credential_id = user_mfa_credential
+        .id
+        .ok_or(AuthError::MfaCredentialMissingId)?;
+
+    // The code that activates the credential is spent like any other.
+    let is_otp_valid = match totp.check_current(&mfa_activate_data.otp_code) {
+        Some(step) => {
+            state
+                .repo
+                .accept_totp_step(&tenant, &credential_id, step)
+                .await?
+        }
+        None => false,
+    };
 
     if !is_otp_valid {
         return Err(AuthError::InvalidOtpCode.into());
@@ -196,9 +209,7 @@ pub async fn activate_post<
         state.repo.as_ref(),
         &tenant,
         UserMFACredentialUpdate {
-            id: user_mfa_credential
-                .id
-                .ok_or(AuthError::MfaCredentialMissingId)?,
+            id: credential_id,
             user_id: UserId::new(get_auth_state.user.id),
             activated_at: Some(OffsetDateTime::now_utc()),
             is_active: true,

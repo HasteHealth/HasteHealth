@@ -1,7 +1,7 @@
 ---
 title: TypeScript
 sidebar_label: "🟦 TypeScript"
-description: Reference for Haste Health's TypeScript/JavaScript packages - FHIR client, R4 types, FHIRPath, JWT auth, SMART launch - published to npm.
+description: Reference for Haste Health's TypeScript/JavaScript packages - FHIR client, R4 and R5 types, FHIRPath, JWT auth, SMART launch - published to npm.
 sidebar_position: 2
 ---
 
@@ -30,14 +30,15 @@ npm install @haste-health/client
 
 ### @haste-health/fhir-types
 
-Complete FHIR R4 and R4B TypeScript type definitions.
+Complete FHIR R4 and R5 TypeScript type definitions.
 
 ```bash
 npm install @haste-health/fhir-types
 ```
 
 **Features**:
-- All FHIR R4 resource types
+- All FHIR R4 and R5 resource types, each version in its own module (`@haste-health/fhir-types/r4/types`, `@haste-health/fhir-types/r5/types`)
+- The versions themselves, `R4` and `R5` from `@haste-health/fhir-types/versions`, which the client takes with each call
 - Full type safety with TypeScript
 - Custom Haste Health resource types (AccessPolicyV2, User, Project, Membership, IdentityProvider)
 - Primitive types (code, uri, id, etc.)

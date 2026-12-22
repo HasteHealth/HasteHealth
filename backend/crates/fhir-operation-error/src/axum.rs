@@ -3,6 +3,7 @@ use axum::{
     http::{HeaderValue, StatusCode, header},
     response::{IntoResponse, Response},
 };
+use haste_fhir_model::Json;
 use std::sync::Arc;
 
 impl OperationOutcomeError {
@@ -16,7 +17,10 @@ impl OperationOutcomeError {
 impl IntoResponse for OperationOutcomeError {
     fn into_response(self) -> Response {
         let status = self.status();
-        let body = serde_json::to_string(self.outcome()).expect("an OperationOutcome serializes");
+        let body = self
+            .outcome()
+            .to_json_string()
+            .expect("an OperationOutcome serializes");
         let mut response = (
             status,
             [(

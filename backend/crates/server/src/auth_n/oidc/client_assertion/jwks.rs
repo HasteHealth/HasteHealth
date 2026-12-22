@@ -3,7 +3,7 @@
 //! cached.
 
 use crate::safe_fetch;
-use haste_fhir_model::r4::generated::resources::ClientApplication;
+use haste_fhir_model::shared::generated::resources::ClientApplication;
 use jsonwebtoken::jwk::{Jwk, JwkSet};
 use moka::future::Cache;
 use std::{

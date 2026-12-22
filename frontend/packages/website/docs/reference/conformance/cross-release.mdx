@@ -1,0 +1,49 @@
+---
+title: FHIR release isolation
+sidebar_label: R4 and R5 isolation
+description: Haste Health's results for keeping FHIR releases apart, an R4 project refusing the resource types and elements only R5 has and an R5 project those only R4 has.
+sidebar_position: 1.75
+hide_table_of_contents: true
+---
+
+import {
+  SuiteKnownGaps,
+  SuiteLastVerified,
+  SuiteReportTable,
+  SuiteSummary,
+} from "@site/src/components/TestSuites";
+
+# FHIR release isolation
+
+A project is of one FHIR release, R4 or R5, and stores only that release's
+resources. This suite sends each kind of project what only the other release
+has, and checks that it is refused:
+
+- **Resource types:** the types only the other release has are not in the
+  project's capability statement, and a request for one is answered `400`
+  naming the type.
+- **Elements:** for every resource type both releases have whose elements
+  differ, each element only the other release defines is refused. The test
+  creates a resource the project accepts, sends the other release's element as
+  a JSON Patch, and checks that the answer is `400`, that its OperationOutcome
+  names the element, and that the stored resource did not change.
+- **Data types:** the same for the data types both releases have, such as an
+  `Extension` holding a value of a type the project's release lacks.
+
+Not covered: an element both releases have under one name with another type or
+cardinality (`Encounter.class`), a code only one release's value set has, and
+a whole resource of the other release sent as the body of a create. See
+[FHIR versions](/docs/core_concepts/fhir_versions) for how a project gets its
+release.
+
+<SuiteLastVerified suite="cross-release" />
+
+<SuiteSummary suite="cross-release" />
+
+## Known gaps
+
+<SuiteKnownGaps suite="cross-release" />
+
+## Every TestScript
+
+<SuiteReportTable suite="cross-release" />

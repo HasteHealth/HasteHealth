@@ -7,7 +7,7 @@ import {
   Resource,
   StructureDefinition,
 } from "@haste-health/fhir-types/r4/types";
-import * as r4b from "@haste-health/fhir-types/r4b/types";
+import * as r5 from "@haste-health/fhir-types/r5/types";
 import { FHIR_VERSION, ResourceType } from "@haste-health/fhir-types/versions";
 
 import { Loading, Select } from "../../base";
@@ -94,7 +94,7 @@ const SearchResult = ({
   resource,
   onChange,
 }: {
-  resource: Resource | r4b.Resource;
+  resource: Resource | r5.Resource;
   onChange: FHIRReferenceEditableProps["onChange"];
 }) => {
   return (

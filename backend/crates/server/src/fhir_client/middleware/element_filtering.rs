@@ -10,7 +10,7 @@ use haste_fhir_client::{
 use haste_fhir_model::terminology::IssueType;
 use haste_fhir_model::{
     Bundle, Resource,
-    r4::generated::types::{Coding, FHIRUri, Meta, Narrative},
+    types::{Coding, FHIRUri, Meta, Narrative},
 };
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_reflect::MetaValue;

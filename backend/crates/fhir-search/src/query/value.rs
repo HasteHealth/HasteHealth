@@ -405,16 +405,6 @@ impl<'a> UriValues<'a> {
             Some(other) => return Err(invalid_modifier(other)),
         })
     }
-
-    /// The modifier as written after the colon; empty when there is none.
-    #[must_use]
-    pub fn modifier(&self) -> &'static str {
-        match self {
-            UriValues::Uris(_) => "",
-            UriValues::Above(_) => "above",
-            UriValues::Below(_) => "below",
-        }
-    }
 }
 
 impl<'a> ReferenceValues<'a> {

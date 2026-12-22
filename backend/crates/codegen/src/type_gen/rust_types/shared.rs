@@ -29,13 +29,16 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::hash::Hash;
 
 use indexmap::IndexMap;
-use proc_macro2::{Delimiter, Group, TokenStream, TokenTree};
-use quote::quote;
+use proc_macro2::{Delimiter, Group, Ident, TokenStream, TokenTree};
+use quote::{format_ident, quote};
 use serde::Serialize;
 
 use super::data_types::{self, GeneratedType};
 use super::terminology::{self, BoundValueSet};
-use crate::definitions::{Definitions, ElementDefinition, ResourceTypes, StructureDefinition};
+use crate::definitions::{
+    Definitions, ElementDefinition, ResourceTypes, StructureDefinition,
+    without_unheld_abstract_types,
+};
 use crate::utilities::conversion::Dependency;
 
 /// The module of the model the shared types are generated into.
@@ -56,6 +59,37 @@ pub(super) fn release_variant(release: &str) -> String {
     release.to_uppercase()
 }
 
+/// How generated code names one release. What is written for each release
+/// with a model is made from one of these per release, not from lists that
+/// must line up.
+pub(super) struct ReleaseNames {
+    /// Its variant of `FHIRRelease` and of `Resource`: `R5`.
+    pub(super) variant: Ident,
+    /// Its module of the model: `r5`.
+    pub(super) module: Ident,
+    /// The cargo feature its model is compiled with, for a release that is
+    /// not in every build.
+    feature: Option<String>,
+}
+
+impl ReleaseNames {
+    /// The attribute on code that names the release's model:
+    /// `#[cfg(feature = "r6")]`. `None` for a release every build compiles.
+    pub(super) fn gate(&self) -> Option<TokenStream> {
+        self.feature
+            .as_ref()
+            .map(|feature| quote! { #[cfg(feature = #feature)] })
+    }
+
+    /// The attribute on the arm that stands in for the release in a build
+    /// without its feature: `#[cfg(not(feature = "r6"))]`.
+    pub(super) fn gate_off(&self) -> Option<TokenStream> {
+        self.feature
+            .as_ref()
+            .map(|feature| quote! { #[cfg(not(feature = #feature))] })
+    }
+}
+
 /// A release whose data types are compared with the others'.
 #[derive(Clone, Copy)]
 pub struct Candidate<'a> {
@@ -65,14 +99,18 @@ pub struct Candidate<'a> {
     /// Whether a model is generated for the release. The shared `Extension`
     /// holds the release's own values only then: they are types of its model.
     pub generated: bool,
+    /// The cargo feature the release's model is compiled with, for a release
+    /// that is not in every build.
+    pub feature: Option<&'a str>,
 }
 
 /// The types an extension's value can be.
 #[derive(Debug, Clone, Default)]
 pub(super) struct ExtensionValues {
-    /// The shared types, in the order the releases list them.
+    /// The shared types every release lists, in the oldest release's order.
     shared: Vec<String>,
-    /// For each release, the types it defines its own way.
+    /// For each release, the rest of what it lists: the types it defines its
+    /// own way, and the shared types another release does not list.
     per_release: IndexMap<String, ReleaseValues>,
 }
 
@@ -87,6 +125,10 @@ struct ReleaseValues {
 pub struct Shared {
     /// The releases compared, oldest first.
     pub releases: Vec<String>,
+    /// The releases with a model, oldest first.
+    models: Vec<String>,
+    /// The cargo feature of each release whose model is not in every build.
+    features: BTreeMap<String, String>,
     /// The shared data types, in the oldest release's order: the id of each
     /// definition, to the names of the Rust types generated from it.
     pub(super) types: IndexMap<String, Vec<String>>,
@@ -185,8 +227,9 @@ impl<'a> Release<'a> {
             name,
             definitions,
             generated,
+            ..
         } = candidate;
-        let structure_definitions: Vec<StructureDefinition> = definitions.of_type()?;
+        let structure_definitions = without_unheld_abstract_types(definitions.of_type()?);
         let resource_types = ResourceTypes::new(&structure_definitions);
 
         let bound = terminology::bound_value_sets(definitions.of_type()?, definitions.of_type()?)?;
@@ -268,6 +311,12 @@ impl Shared {
     /// generating a data type fails, or `Extension` differs between releases
     /// in more than its value.
     pub fn compare(releases: &[Candidate]) -> Result<Self, String> {
+        let features = releases
+            .iter()
+            .filter_map(|candidate| {
+                Some((candidate.name.to_string(), candidate.feature?.to_string()))
+            })
+            .collect();
         let releases = releases
             .iter()
             .map(|candidate| {
@@ -346,6 +395,12 @@ impl Shared {
                 .iter()
                 .map(|release| release.name.to_string())
                 .collect(),
+            models: releases
+                .iter()
+                .filter(|release| release.generated)
+                .map(|release| release.name.to_string())
+                .collect(),
+            features,
             types,
             value_sets,
             per_release,
@@ -501,6 +556,48 @@ impl Shared {
             .is_some_and(|resource| resource == id)
     }
 
+    /// The resources whose own struct is shared, in the oldest release's
+    /// order: the version-agnostic resources.
+    pub(super) fn resources(&self) -> impl Iterator<Item = &str> {
+        self.types_from_resources
+            .keys()
+            .map(String::as_str)
+            .filter(|name| self.has_resource(name))
+    }
+
+    /// Whether a model is generated for `release`.
+    pub(super) fn has_model(&self, release: &str) -> bool {
+        self.models.iter().any(|model| model == release)
+    }
+
+    /// How generated code names `release`.
+    pub(super) fn names(&self, release: &str) -> ReleaseNames {
+        ReleaseNames {
+            variant: format_ident!("{}", release_variant(release)),
+            module: format_ident!("{release}"),
+            feature: self.features.get(release).cloned(),
+        }
+    }
+
+    /// How generated code names each release with a model, oldest first: one
+    /// record per release, from which each list of per-release arms is made.
+    pub(super) fn modeled(&self) -> Vec<ReleaseNames> {
+        self.releases
+            .iter()
+            .filter(|release| self.has_model(release))
+            .map(|release| self.names(release))
+            .collect()
+    }
+
+    /// The `FHIRRelease` variant of each release without a model.
+    pub(super) fn unmodeled(&self) -> Vec<Ident> {
+        self.releases
+            .iter()
+            .filter(|release| !self.has_model(release))
+            .map(|release| format_ident!("{}", release_variant(release)))
+            .collect()
+    }
+
     /// Checks that every definition `required` is shared: a resource's own
     /// struct, or a data type. They are the definitions that belong to no
     /// release, such as Haste Health's own.
@@ -619,12 +716,7 @@ impl Shared {
                 .collect(),
             per_release: &self.per_release,
             value_sets_per_release: &self.value_sets_per_release,
-            resources: self
-                .types_from_resources
-                .keys()
-                .map(String::as_str)
-                .filter(|name| self.has_resource(name))
-                .collect(),
+            resources: self.resources().collect(),
             resources_per_release: per_release(true),
             types_in_resources: self
                 .types_from_resources
@@ -792,8 +884,13 @@ struct Extension {
 }
 
 impl ExtensionValues {
-    /// The values of `Extension` in `releases`, split by whether the type is
-    /// shared. `None` when the oldest release defines no `Extension`.
+    /// The values of `Extension` in `releases`, split by whether every
+    /// release can hold the type as the same type. `None` when the oldest
+    /// release defines no `Extension`.
+    ///
+    /// A shared type one release does not list (R5 defines `Contributor` as
+    /// R4 does, and its extensions cannot hold one) is a value of the releases
+    /// that list it, so the others refuse it.
     ///
     /// `Extension` may differ between releases in the types of its value and
     /// nothing else: it is generated from the oldest release's definition.
@@ -813,41 +910,64 @@ impl ExtensionValues {
             return Ok(None);
         };
 
-        let mut values = Self::default();
+        // What each release lists.
+        let listed = releases
+            .iter()
+            .map(|release| {
+                let definition = release
+                    .data_types
+                    .get(EXTENSION)
+                    .ok_or_else(|| format!("release '{}' defines no `Extension`", release.name))?;
 
-        for release in releases {
-            let definition = release
-                .data_types
-                .get(EXTENSION)
-                .ok_or_else(|| format!("release '{}' defines no `Extension`", release.name))?;
-
-            if rest(definition) != rest(oldest) {
-                return Err(format!(
-                    "`Extension` differs in {} in more than its value",
-                    release.name
-                ));
-            }
-
-            let (shared, own): (Vec<&str>, Vec<&str>) = elements(definition)
-                .iter()
-                .filter(|element| element.path.as_deref() == Some(EXTENSION_VALUE))
-                .flat_map(|element| &element.type_)
-                .filter_map(|ty| ty.code.as_deref())
-                .partition(|fhir_type| is_shared(fhir_type));
-
-            for fhir_type in shared {
-                if !values.shared.iter().any(|listed| listed == fhir_type) {
-                    values.shared.push(fhir_type.to_string());
+                if rest(definition) != rest(oldest) {
+                    return Err(format!(
+                        "`Extension` differs in {} in more than its value",
+                        release.name
+                    ));
                 }
-            }
-            values.per_release.insert(
-                release.name.to_string(),
-                ReleaseValues {
-                    types: own.into_iter().map(str::to_string).collect(),
-                    generated: release.generated,
-                },
-            );
-        }
+
+                Ok(elements(definition)
+                    .iter()
+                    .filter(|element| element.path.as_deref() == Some(EXTENSION_VALUE))
+                    .flat_map(|element| &element.type_)
+                    .filter_map(|ty| ty.code.as_deref())
+                    .collect::<Vec<&str>>())
+            })
+            .collect::<Result<Vec<_>, String>>()?;
+
+        let in_every_release = |fhir_type: &str| {
+            is_shared(fhir_type) && listed.iter().all(|types| types.contains(&fhir_type))
+        };
+        let own = |types: &[&str]| {
+            types
+                .iter()
+                .copied()
+                .filter(|fhir_type| !in_every_release(fhir_type))
+                .map(str::to_string)
+                .collect()
+        };
+
+        let values = Self {
+            shared: listed[0]
+                .iter()
+                .copied()
+                .filter(|fhir_type| in_every_release(fhir_type))
+                .map(str::to_string)
+                .collect(),
+            per_release: releases
+                .iter()
+                .zip(&listed)
+                .map(|(release, types)| {
+                    (
+                        release.name.to_string(),
+                        ReleaseValues {
+                            types: own(types),
+                            generated: release.generated,
+                        },
+                    )
+                })
+                .collect(),
+        };
 
         Ok(Some(Extension {
             names: releases[0].generate(oldest)?.names,
@@ -1224,6 +1344,7 @@ mod tests {
             name,
             definitions,
             generated,
+            feature: None,
         }
     }
 
@@ -1582,6 +1703,61 @@ mod tests {
         );
     }
 
+    /// What names a release that is behind a cargo feature is compiled only
+    /// with it, and a build without it answers that it has no such resource.
+    /// The releases in every build share an arm.
+    #[test]
+    fn what_names_a_release_behind_a_feature_is_compiled_only_with_it() {
+        let definitions = || {
+            Definitions::from_resources(vec![string(), resource("Member", &[("user", "string")])])
+        };
+        let (oldest, newest) = (definitions(), definitions());
+        let generated = |feature| {
+            let shared = Shared::compare(&[
+                candidate("r4", &oldest, true),
+                Candidate {
+                    feature,
+                    ..candidate("r6", &newest, true)
+                },
+            ])
+            .expect("the releases compare");
+
+            data_types::version_agnostic_resources(&shared).to_string()
+        };
+        let has = |code: &str, expected: TokenStream| code.contains(&expected.to_string());
+
+        let gated = generated(Some("r6"));
+        assert!(has(
+            &gated,
+            quote! { #[cfg(feature = "r6")] crate::Resource::R6(_) => None, }
+        ));
+        assert!(has(
+            &gated,
+            quote! { #[cfg(feature = "r6")] resource @ crate::Resource::R6(_) => Err(resource), }
+        ));
+        assert!(has(
+            &gated,
+            quote! { #[cfg(feature = "r6")] FHIRRelease::R6 => Some }
+        ));
+        assert!(has(
+            &gated,
+            quote! { #[cfg(not(feature = "r6"))] FHIRRelease::R6 => None, }
+        ));
+        assert!(has(&gated, quote! { crate::Resource::R4(_) => None, }));
+        assert!(!gated.contains(r#""r4""#));
+
+        let always = generated(None);
+        assert!(!always.contains("cfg"));
+        assert!(has(
+            &always,
+            quote! { crate::Resource::R4(_) | crate::Resource::R6(_) => None, }
+        ));
+        assert!(has(
+            &always,
+            quote! { resource @ (crate::Resource::R4(_) | crate::Resource::R6(_)) => Err(resource), }
+        ));
+    }
+
     /// What a type names is recorded where its fields' types are chosen: the
     /// model's types and bound value sets, and no Rust primitive.
     #[test]
@@ -1696,7 +1872,7 @@ mod tests {
             definitions
         };
         let (r4, r5) = (
-            Definitions::from_resources(definitions("text", &[], &["string", "Dosage"])),
+            Definitions::from_resources(definitions("text", &[], &["string", "Coding", "Dosage"])),
             Definitions::from_resources(definitions(
                 "note",
                 &[complex("RatioRange", &[("low", "string")])],
@@ -1737,6 +1913,40 @@ mod tests {
         assert_eq!(
             shared.extension_value_types().collect::<Vec<_>>(),
             ["string", "Coding", "Dosage", "RatioRange"]
+        );
+    }
+
+    /// R5 defines `Contributor` as R4 does and no longer lists it among the
+    /// types an extension can hold, so it is R4's value and not every
+    /// release's: an R5 extension holding one is refused.
+    #[test]
+    fn a_shared_type_one_release_does_not_list_is_a_value_of_the_others() {
+        let definitions = |values: &[&str]| {
+            Definitions::from_resources(vec![
+                string(),
+                complex("Coding", &[("display", "string")]),
+                complex("Contributor", &[("name", "string")]),
+                extension(values),
+            ])
+        };
+        let (r4, r5) = (
+            definitions(&["string", "Contributor", "Coding"]),
+            definitions(&["string", "Coding"]),
+        );
+
+        let shared =
+            Shared::compare(&[candidate("r4", &r4, true), candidate("r5", &r5, true)]).unwrap();
+
+        assert!(shared.types.contains_key("Contributor"));
+        assert_eq!(
+            shared.shared_extension_values().collect::<Vec<_>>(),
+            ["string", "Coding"]
+        );
+        assert_eq!(shared.release_extension_values("r4"), ["Contributor"]);
+        assert!(shared.release_extension_values("r5").is_empty());
+        assert_eq!(
+            shared.generated_extension_values().collect::<Vec<_>>(),
+            ["r4"]
         );
     }
 

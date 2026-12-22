@@ -21,7 +21,6 @@ import {
   ViewDefinition,
   id,
 } from "@haste-health/fhir-types/r4/types";
-import { R4 } from "@haste-health/fhir-types/versions";
 
 import ResourceEditorComponent from "../../components/ResourceEditor";
 import { getClient } from "../../db/client";
@@ -37,6 +36,7 @@ import OperationDefinitionView from "./OperationDefinition";
 import SubscriptionView from "./Subscription";
 import QuestionnaireView from "./Questionnaire";
 import ViewDefinitionEditor from "./ViewDefinition";
+import { getFHIRVersion } from "../../db/fhirVersion";
 
 function ResourceEditorTabs({
   onStructureDefinitionChange,
@@ -44,6 +44,7 @@ function ResourceEditorTabs({
   onStructureDefinitionChange: (sd: StructureDefinition | undefined) => void;
 }>) {
   const client = useAtomValue(getClient);
+  const fhirVersion = useAtomValue(getFHIRVersion);
   const [resource, setResource] = useState<Resource | undefined>(undefined);
   const [structureDefinition, setStructureDefinition] = useState<
     StructureDefinition | undefined
@@ -60,13 +61,13 @@ function ResourceEditorTabs({
         try {
           const editPromise = (
             id === "new"
-              ? client.create({}, R4, {
+              ? client.create({}, fhirVersion, {
                   ...resource,
                   resourceType,
                 } as Resource)
               : client.update(
                   {},
-                  R4,
+                  fhirVersion,
                   resourceType as ResourceType,
                   id as id,
                   {
@@ -76,7 +77,7 @@ function ResourceEditorTabs({
                   } as Resource,
                 )
           ).then((response) => {
-            setResource(response);
+            setResource(response as Resource);
             return response;
           });
 
@@ -112,7 +113,7 @@ function ResourceEditorTabs({
             onClick: () => {
               const deletePromise = client.delete_instance(
                 {},
-                R4,
+                fhirVersion,
                 resourceType as ResourceType,
                 id as id,
               );
@@ -154,7 +155,7 @@ function ResourceEditorTabs({
     ];
 
     client
-      .batch({}, R4, {
+      .batch({}, fhirVersion, {
         type: "batch",
         resourceType: "Bundle",
         entry: entries,
@@ -168,7 +169,7 @@ function ResourceEditorTabs({
           return;
         }
 
-        setResource(response.entry?.[0]?.resource);
+        setResource(response.entry?.[0]?.resource as Resource | undefined);
         const sd = response.entry?.[1]?.resource as StructureDefinition;
         setStructureDefinition(sd);
         onStructureDefinitionChange(sd);

@@ -36,11 +36,9 @@ use futures_util::future::join_all;
 use haste_fhir_client::FHIRClient;
 use haste_fhir_model::{AnyResourceType, FHIRRelease, Resource};
 use haste_fhir_model::{
-    r4::{
-        conversion::downcast_bool,
-        generated::resources::{
-            AccessPolicyV3, AccessPolicyV3Attribute, AccessPolicyV3Manifest, AccessPolicyV3Rule,
-        },
+    conversion::downcast_bool,
+    shared::generated::resources::{
+        AccessPolicyV3, AccessPolicyV3Attribute, AccessPolicyV3Manifest, AccessPolicyV3Rule,
     },
     terminology::{Accesspolicyv3attributescope, Accesspolicyv3rulekind},
 };
@@ -432,14 +430,12 @@ mod tests {
     use super::*;
     use haste_fhir_client::request::{FHIRReadRequest, FHIRRequest};
     use haste_fhir_model::{
-        r4::generated::{
-            resources::{
-                AccessPolicyV3AttributeOperation, AccessPolicyV3Manifest,
-                AccessPolicyV3ManifestAttribute, AccessPolicyV3RuleTarget,
-            },
-            types::{FHIRCode, FHIRId, FHIRString},
+        shared::generated::resources::{
+            AccessPolicyV3AttributeOperation, AccessPolicyV3Manifest,
+            AccessPolicyV3ManifestAttribute, AccessPolicyV3RuleTarget,
         },
         terminology::{AccessPolicyAttributeOperationTypes, Accesspolicyv3ruletype},
+        types::{FHIRCode, FHIRId, FHIRString},
     };
 
     fn string(value: &str) -> Box<FHIRString> {

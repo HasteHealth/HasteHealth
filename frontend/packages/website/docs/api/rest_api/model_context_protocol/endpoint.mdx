@@ -1,6 +1,6 @@
 ---
 title: Endpoint
-description: Reference for Haste Health's Model Context Protocol endpoint, a JSON-RPC 2.0 API that lets AI agents call FHIR operations as structured tools.
+description: Reference for Haste Health's Model Context Protocol endpoint, a JSON-RPC 2.0 API that lets AI agents call FHIR R4 and R5 operations as structured tools.
 ---
 
 # Model Context Protocol Endpoint
@@ -16,11 +16,30 @@ import TabItem from '@theme/TabItem';
 POST https://api.haste.health/w/[tenant]/[project]/api/v1/mcp
 ```
 
-Replace `[tenant]` with your tenant name and `[project]` with your project ID — the same path convention used by the [FHIR REST API](/docs/category/endpoints), just with `mcp` in place of `fhir/r4`.
+Replace `[tenant]` with your tenant name and `[project]` with your project ID — the same path convention used by the [FHIR REST API](/docs/category/endpoints), just with `mcp` in place of `fhir`. The path names no FHIR version: the endpoint speaks the version of its project, R4 or R5 (see [FHIR version](#fhir-version)).
 
 ## Transport
 
 The endpoint is a single JSON-RPC 2.0 POST endpoint — every request is one HTTP `POST` with a JSON-RPC body, and every response is one JSON body (`Content-Type: application/json`). There is no Server-Sent Events stream and no chunked/Streamable HTTP framing; each MCP method call is a normal request/response cycle.
+
+## FHIR version
+
+A project is created with one [FHIR version](/docs/core_concepts/fhir_versions), R4 or R5, and its MCP endpoint speaks that version. The URL, transport, authentication and methods are the same for both. What differs is what the tools are called and which resources they take:
+
+| | R4 project | R5 project |
+| --- | --- | --- |
+| REST tools | `fhir_r4_search`, `fhir_r4_read`, ... | `fhir_r5_search`, `fhir_r5_read`, ... |
+| Resources read and written | FHIR R4 | FHIR R5 |
+| Resource types, search parameters and schemas the tools report | R4's | R5's |
+| Operation tools | `fhir_op_*` | `fhir_op_*` |
+
+- **REST tools are named for the project's version.** Both versions have the same set with the same arguments; only the `r4` or `r5` in the name changes. An R5 project has no `fhir_r4_*` tools, so calling one there fails with `Unknown tool name: 'fhir_r4_read'`. Take tool names from `tools/list` rather than hard-coding them.
+- **Resources are of the project's version.** A tool accepts the resource types and elements of that version only. `Media`, which only R4 has, is not a type in an R5 project, and `Transport`, which only R5 has, is not one in an R4 project. The call fails with a message that names the version: `Invalid resource type 'Media'. Use a FHIR R5 type such as Patient; the 'fhir_r5_capabilities' tool lists every type this project supports.`
+- **The tools describe the project's version.** `fhir_r5_capabilities` returns the R5 CapabilityStatement, `fhir_r5_get_search_parameters` R5's search parameters and `fhir_r5_get_resource_schema` the JSON Schema of the R5 type. An agent can look a type up before writing it rather than rely on what it knows of the other version.
+- **Operation tools carry no version in their name.** There is one `fhir_op_*` tool for each operation the project has; the resources it takes and returns are of the project's version.
+- **Haste Health's own resource types** (`User`, `Membership`, `ClientApplication` and the rest) are the same in both versions.
+
+A project's version is set when it is created and does not change, so a connection never moves from one set of tool names to the other. See [The FHIR version is not part of the URL](/docs/api/rest_api/fhir/intro#the-fhir-version-is-not-part-of-the-url) for how the REST API treats it.
 
 ## Authentication
 
@@ -59,10 +78,13 @@ curl -X POST "https://api.haste.health/w/[tenant]/[project]/api/v1/mcp" \
   "result": {
     "protocolVersion": "2025-03-26",
     "capabilities": { "tools": { "listChanged": false } },
-    "serverInfo": { "name": "Haste Health MCP Server", "title": "Haste Health MCP Server", "version": "0.0.1" }
+    "serverInfo": { "name": "Haste Health MCP Server", "title": "Haste Health MCP Server", "version": "0.0.1" },
+    "instructions": "Haste Health FHIR R4 server for one project. Tools named fhir_r4_* are the FHIR REST API; ..."
   }
 }
 ```
+
+`instructions` is guidance a client adds to the model's context before its first tool call: the order to work in, FHIR search syntax and when to confirm a write with the user. It is written for the project's FHIR version. In an R5 project it begins `Haste Health FHIR R5 server` and names the `fhir_r5_*` tools, so a model that reads it calls the right ones.
 
 ## Listing tools
 
@@ -73,9 +95,11 @@ curl -X POST "https://api.haste.health/w/[tenant]/[project]/api/v1/mcp" \
      -d '{ "jsonrpc": "2.0", "id": 2, "method": "tools/list" }'
 ```
 
-Returns `{ "result": { "tools": [...], "nextCursor": null } }` — see [MCP Tools](/docs/api/rest_api/model_context_protocol/tools) for the live, generated list. Every tool's `inputSchema.resourceType` enum is populated from your server's live `CapabilityStatement`, so it only lists resource types your deployment actually supports.
+Returns `{ "result": { "tools": [...], "nextCursor": null } }` — see [MCP Tools](/docs/api/rest_api/model_context_protocol/tools) for the live, generated list. The REST tools are listed under the names of the project's [FHIR version](#fhir-version): `fhir_r4_*` in an R4 project, `fhir_r5_*` in an R5 one. Every tool's `inputSchema.resourceType` enum is populated from your server's live `CapabilityStatement`, so it only lists resource types your deployment actually supports.
 
 ## Calling a tool
+
+This call reads a Patient in an R4 project. In an R5 project the tool is `fhir_r5_read`, with the same arguments.
 
 ```bash
 curl -X POST "https://api.haste.health/w/[tenant]/[project]/api/v1/mcp" \

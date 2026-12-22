@@ -1,10 +1,8 @@
 import { useAtomValue } from "jotai";
 import { useEffect, useState } from "react";
 
-import { R4 } from "@haste-health/fhir-types/versions";
-import { HasteHealthTenantBranding } from "@haste-health/generated-ops/lib/r4/ops";
-
 import { getClient } from "../db/client";
+import { getFHIRVersion, operations } from "../db/fhirVersion";
 
 export type TenantBrandingInfo = {
   name?: string;
@@ -14,6 +12,7 @@ export type TenantBrandingInfo = {
 
 export function useTenantBranding(): TenantBrandingInfo {
   const client = useAtomValue(getClient);
+  const fhirVersion = useAtomValue(getFHIRVersion);
   const [branding, setBranding] = useState<Omit<TenantBrandingInfo, "loading">>(
     {},
   );
@@ -24,7 +23,12 @@ export function useTenantBranding(): TenantBrandingInfo {
     setLoading(true);
 
     client
-      .invoke_system(HasteHealthTenantBranding.Op, {}, R4, {})
+      .invoke_system(
+        operations(fhirVersion).HasteHealthTenantBranding.Op,
+        {},
+        fhirVersion,
+        {},
+      )
       .then((res) => {
         if (cancelled) {
           return;

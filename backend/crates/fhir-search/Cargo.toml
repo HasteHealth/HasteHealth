@@ -45,3 +45,7 @@ harness = false
 [[bench]]
 name = "index_conversion_bench"
 harness = false
+
+[[bench]]
+name = "es_index_bench"
+harness = false

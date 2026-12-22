@@ -23,7 +23,7 @@ use axum_extra::{
     extract::{Cached, Form},
     routing::TypedPath,
 };
-use haste_fhir_model::r4::generated::resources::ClientApplication;
+use haste_fhir_model::shared::generated::resources::ClientApplication;
 use haste_fhir_search::SearchEngine;
 use haste_fhir_terminology::FHIRTerminology;
 use haste_jwt::scopes::{OIDCScope, Scope, Scopes, SmartScope};

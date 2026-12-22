@@ -25,7 +25,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { SUPPORT, readJson, relative, site } from "./lib.mjs";
+import { RELEASES, readJson, relative, site } from "./lib.mjs";
 
 const SVG_PATH = site("static/img/social-card.svg");
 const PNG_PATH = site("static/img/social-card.png");
@@ -65,7 +65,7 @@ const ACCENT_WORD = "AI-Native";
  * about the repository rather than a measurement.
  */
 function proofLine() {
-  const data = readJson(SUPPORT);
+  const data = readJson(RELEASES[0].support);
   const total = data.resources.length;
 
   // A resource type "passes" when no group failed and none is still unrun.

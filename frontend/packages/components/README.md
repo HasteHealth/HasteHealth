@@ -57,6 +57,8 @@ export function PatientForm({ patientSD }: { patientSD: StructureDefinition }) {
 
 `FHIRGenerativeForm` renders an editor for every element of the StructureDefinition and applies edits as JSON patches, so `setValue` receives a function from the old resource to the new one. `client` is handed to the element editors that talk to the server, such as the reference picker and the coding and identifier editors.
 
+Every component that reads FHIR types takes the `fhirVersion` of its data (`R4` or `R5`); none assumes one. Inside a `HasteHealthProvider`, `useHasteHealth().fhirVersion` is the version of the project signed in to.
+
 ## Theming
 
 The theme is a set of CSS custom properties, defined in [`theme.css`](./theme.css) and shipped in `dist/index.css`. A host app re-themes the components by overriding them: on `:root` for the light theme, on `[data-theme="dark"]` for the dark one.
@@ -140,7 +142,7 @@ Import the theme next to Tailwind to use the role utilities and the `dark:` vari
 | FHIR resources  | `JSONResourceEditor`, `OutcomePanel`, `FHIROperationOutcomeDisplay`, `FHIRQuestionnaireRenderer`                                                                                                                                                                                                                                                                                                              |
 | FHIR data types | Editable components for every R4 primitive (`FHIRStringEditable`, `FHIRDateEditable`, `FHIRCodeEditable`, ...) and for Address, Annotation, Attachment, CodeableConcept, Coding, ContactDetail, ContactPoint, Expression, HumanName, Identifier, Money, Period, Range, Ratio, Reference, SampledData, Signature, SimpleQuantity and Timing, plus read-only variants of the common ones and `FHIRMetaReadOnly` |
 | SQL on FHIR     | `ViewDefinitionSqlRunner`: runs a ViewDefinition against the server and exports CSV, JSON or NDJSON                                                                                                                                                                                                                                                                                                           |
-| Haste Health    | `HasteHealthProvider` and `useHasteHealth` (OAuth 2.0 login against a Haste Health tenant and project, with a ready-made client), `Login`, `EmailForm`, `PasswordResetForm`, `TenantSelect`, `ScopeVerifyForm`, `Feedback`, `Container`                                                                                                                                                                       |
+| Haste Health    | `HasteHealthProvider` and `useHasteHealth` (OAuth 2.0 login against a Haste Health tenant and project, with a ready-made client and the project's `fhirVersion`), `Login`, `EmailForm`, `PasswordResetForm`, `TenantSelect`, `ScopeVerifyForm`, `Feedback`, `Container`                                                                                                                                       |
 
 ## Links
 

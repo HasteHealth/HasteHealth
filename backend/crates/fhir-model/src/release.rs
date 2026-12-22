@@ -15,11 +15,41 @@ use haste_fhir_serialization_json::{derive::FHIRSerdeSerialize, errors::Deserial
 use haste_reflect::{MetaValue, derive::Reflect};
 use serde::{
     Deserialize, Deserializer,
-    de::{DeserializeOwned, DeserializeSeed, Error},
+    de::{DeserializeSeed, Error},
 };
 
+use crate::Json;
 use crate::r4::generated::resources as r4;
+use crate::r5::generated::resources as r5;
 use crate::shared::generated::{FHIRRelease, resources::AnyResourceType};
+use std::sync::OnceLock;
+
+/// A value for each release, made the first time it is asked for: what is
+/// built once from a release's definitions, such as its compartments.
+pub struct PerRelease<T> {
+    values: [OnceLock<T>; FHIRRelease::ALL.len()],
+}
+
+impl<T> PerRelease<T> {
+    #[must_use]
+    pub const fn new() -> Self {
+        PerRelease {
+            values: [const { OnceLock::new() }; FHIRRelease::ALL.len()],
+        }
+    }
+
+    /// The value of `release`, made by `init` if it is not made yet.
+    #[inline]
+    pub fn get_or_init(&self, release: FHIRRelease, init: impl FnOnce() -> T) -> &T {
+        self.values[release as usize].get_or_init(init)
+    }
+}
+
+impl<T> Default for PerRelease<T> {
+    fn default() -> Self {
+        Self::new()
+    }
+}
 
 /// A resource of any release: the release it is of, and that release's
 /// resource.
@@ -30,15 +60,14 @@ use crate::shared::generated::{FHIRRelease, resources::AnyResourceType};
 /// (a [`Bundle`](crate::Bundle) entry), as the release being read. Read
 /// anywhere else it is refused.
 ///
-/// R4 is the one release with a model, so it is the one variant for now.
-/// Code outside this module takes a release's resource out with
-/// [`Resource::as_r4`] or [`Resource::into_r4`], or matches one of its types
-/// (`Resource::R4(r4::Resource::Patient(patient))`), and so reads the same
-/// whichever releases the model is built with.
+/// A variant for each release. Code outside this module takes a release's
+/// resource out with [`Resource::as_r4`] or [`Resource::into_r4`], or matches
+/// one of its types (`Resource::R4(r4::Resource::Patient(patient))`).
 #[derive(Clone, Debug, Reflect, FHIRSerdeSerialize)]
 #[fhir_serialize_type = "enum-variant"]
 pub enum Resource {
     R4(r4::Resource),
+    R5(r5::Resource),
 }
 
 impl Resource {
@@ -48,6 +77,7 @@ impl Resource {
     pub fn release(&self) -> FHIRRelease {
         match self {
             Resource::R4(_) => FHIRRelease::R4,
+            Resource::R5(_) => FHIRRelease::R5,
         }
     }
 
@@ -57,6 +87,7 @@ impl Resource {
     pub fn resource_type(&self) -> AnyResourceType {
         match self {
             Resource::R4(resource) => resource.resource_type().into(),
+            Resource::R5(resource) => resource.resource_type().into(),
         }
     }
 
@@ -74,6 +105,7 @@ impl Resource {
     pub fn id(&self) -> &Option<String> {
         match self {
             Resource::R4(resource) => resource.id(),
+            Resource::R5(resource) => resource.id(),
         }
     }
 
@@ -88,6 +120,7 @@ impl Resource {
     pub fn filter(self, fields: &[&str]) -> Result<Resource, r4::FilterFieldsError> {
         match self {
             Resource::R4(resource) => resource.filter(fields).map(Resource::R4),
+            Resource::R5(resource) => resource.filter(fields).map(Resource::R5),
         }
     }
 
@@ -97,6 +130,7 @@ impl Resource {
     pub fn as_r4(&self) -> Option<&r4::Resource> {
         match self {
             Resource::R4(resource) => Some(resource),
+            Resource::R5(_) => None,
         }
     }
 
@@ -106,6 +140,7 @@ impl Resource {
     pub fn as_r4_mut(&mut self) -> Option<&mut r4::Resource> {
         match self {
             Resource::R4(resource) => Some(resource),
+            Resource::R5(_) => None,
         }
     }
 
@@ -120,6 +155,42 @@ impl Resource {
     pub fn into_r4(self) -> Result<r4::Resource, Resource> {
         match self {
             Resource::R4(resource) => Ok(resource),
+            resource @ Resource::R5(_) => Err(resource),
+        }
+    }
+
+    /// The R5 resource this is, or `None` if it is of another release.
+    #[inline]
+    #[must_use]
+    pub fn as_r5(&self) -> Option<&r5::Resource> {
+        match self {
+            Resource::R5(resource) => Some(resource),
+            Resource::R4(_) => None,
+        }
+    }
+
+    /// The R5 resource this is, or `None` if it is of another release.
+    #[inline]
+    #[must_use]
+    pub fn as_r5_mut(&mut self) -> Option<&mut r5::Resource> {
+        match self {
+            Resource::R5(resource) => Some(resource),
+            Resource::R4(_) => None,
+        }
+    }
+
+    /// The R5 resource this is.
+    ///
+    /// # Errors
+    ///
+    /// Returns the resource as it is if it is of another release.
+    // The error is the resource handed back, no larger than what `Ok` holds.
+    #[allow(clippy::result_large_err)]
+    #[inline]
+    pub fn into_r5(self) -> Result<r5::Resource, Resource> {
+        match self {
+            Resource::R5(resource) => Ok(resource),
+            resource @ Resource::R4(_) => Err(resource),
         }
     }
 }
@@ -131,7 +202,23 @@ impl From<r4::Resource> for Resource {
     }
 }
 
+impl From<r5::Resource> for Resource {
+    #[inline]
+    fn from(resource: r5::Resource) -> Self {
+        Resource::R5(resource)
+    }
+}
+
 impl FHIRRelease {
+    /// The FHIR version the release is: `4.0.1` for R4.
+    #[must_use]
+    pub const fn version(self) -> &'static str {
+        match self {
+            FHIRRelease::R4 => "4.0.1",
+            FHIRRelease::R5 => "5.0.0",
+        }
+    }
+
     /// Reads `json` as this release's resource of `resource_type`.
     ///
     /// The type comes from outside the JSON: the URL of a create or an
@@ -154,7 +241,10 @@ impl FHIRRelease {
                 Ok(resource_type) => resource_type.deserialize(json).map(Resource::R4),
                 Err(_) => Err(not_defined(resource_type)),
             },
-            FHIRRelease::R5 => Err(not_defined(resource_type)),
+            FHIRRelease::R5 => match r5::ResourceType::try_from(resource_type) {
+                Ok(resource_type) => resource_type.deserialize(json).map(Resource::R5),
+                Err(_) => Err(not_defined(resource_type)),
+            },
         }
     }
 
@@ -171,7 +261,9 @@ impl FHIRRelease {
             FHIRRelease::R4 => r4::ResourceType::try_from(resource_type)
                 .ok()
                 .map(|resource_type| Resource::R4(resource_type.default_resource())),
-            FHIRRelease::R5 => None,
+            FHIRRelease::R5 => r5::ResourceType::try_from(resource_type)
+                .ok()
+                .map(|resource_type| Resource::R5(resource_type.default_resource())),
         }
     }
 }
@@ -187,10 +279,10 @@ impl<'de> DeserializeSeed<'de> for FHIRRelease {
 
     fn deserialize<D: Deserializer<'de>>(self, deserializer: D) -> Result<Resource, D::Error> {
         match self {
-            // R4's enum is tagged by `resourceType`: serde reads the object,
-            // and its `resourceType` picks the variant.
+            // A release's enum is tagged by `resourceType`: serde reads the
+            // object, and its `resourceType` picks the variant.
             FHIRRelease::R4 => r4::Resource::deserialize(deserializer).map(Resource::R4),
-            FHIRRelease::R5 => Err(D::Error::custom("the model has no R5 resources")),
+            FHIRRelease::R5 => r5::Resource::deserialize(deserializer).map(Resource::R5),
         }
     }
 }
@@ -215,12 +307,15 @@ impl FHIRRelease {
     /// [`Bundle`](crate::Bundle). Its resources, and the values an extension
     /// of it holds, are this release's.
     ///
+    /// `T` is read by its [`Json`], which is compiled where `T` is defined
+    /// and not again by the crate that calls this.
+    ///
     /// # Errors
     ///
     /// Returns an error if `json` is not a valid `T` of the release.
-    pub fn parse_as<T: DeserializeOwned>(self, json: &[u8]) -> Result<T, serde_json::Error> {
+    pub fn parse_as<T: Json>(self, json: &[u8]) -> Result<T, serde_json::Error> {
         let _release = self.enter();
-        serde_json::from_slice(json)
+        T::from_json(json)
     }
 
     /// [`FHIRRelease::parse_as`] of JSON already parsed into a value.
@@ -228,12 +323,9 @@ impl FHIRRelease {
     /// # Errors
     ///
     /// Returns an error if `value` is not a valid `T` of the release.
-    pub fn parse_value_as<T: DeserializeOwned>(
-        self,
-        value: serde_json::Value,
-    ) -> Result<T, serde_json::Error> {
+    pub fn parse_value_as<T: Json>(self, value: serde_json::Value) -> Result<T, serde_json::Error> {
         let _release = self.enter();
-        serde_json::from_value(value)
+        T::from_json_value(value)
     }
 }
 
@@ -268,7 +360,7 @@ impl FHIRRelease {
 }
 
 /// The release has no resource to read the type as: it does not define the
-/// type, or it has no model.
+/// type.
 #[cold]
 fn not_defined(resource_type: AnyResourceType) -> DeserializeError {
     DeserializeError::InvalidType(resource_type.as_ref().to_string())

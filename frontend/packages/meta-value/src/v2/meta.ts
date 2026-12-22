@@ -9,7 +9,7 @@ import type {
   TypeNode,
 } from "@haste-health/codegen/generate/meta-data";
 import { uri } from "@haste-health/fhir-types/r4/types";
-import { FHIR_VERSION, R4, R4B } from "@haste-health/fhir-types/versions";
+import { FHIR_VERSION, R4, R5 } from "@haste-health/fhir-types/versions";
 
 import {
   FHIRPathPrimitive as FHIRPrimitive,
@@ -17,10 +17,10 @@ import {
   isObject,
 } from "../utilities.js";
 import _r4Meta from "./generated/meta/r4.js";
-import _r4bMeta from "./generated/meta/r4b.js";
+import _r5Meta from "./generated/meta/r5.js";
 
 const R4_META: MetaV2Compiled = _r4Meta as unknown as MetaV2Compiled;
-const R4B_META: MetaV2Compiled = _r4bMeta as unknown as MetaV2Compiled;
+const R5_META: MetaV2Compiled = _r5Meta as unknown as MetaV2Compiled;
 
 export { MetaNode, ElementNode, TypeNode, TypeChoiceNode };
 
@@ -28,8 +28,8 @@ function getGlobalMeta(fhirVersion: FHIR_VERSION): MetaV2Compiled {
   switch (fhirVersion) {
     case R4:
       return R4_META;
-    case R4B:
-      return R4B_META;
+    case R5:
+      return R5_META;
     default:
       throw new Error(`Unsupported FHIR version: ${fhirVersion}`);
   }

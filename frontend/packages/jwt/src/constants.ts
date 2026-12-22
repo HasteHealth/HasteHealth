@@ -7,6 +7,7 @@ export const CUSTOM_CLAIMS = {
   TENANT: <const>"https://haste.health/tenant",
   PROJECT: <const>"https://haste.health/project",
   ROLE: <const>"https://haste.health/user_role",
+  FHIR_VERSION: <const>"https://haste.health/fhir_version",
 };
 
 export type ALGORITHMS_ALLOWED = (typeof ALGORITHMS)[keyof typeof ALGORITHMS];

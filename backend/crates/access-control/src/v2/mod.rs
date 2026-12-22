@@ -40,23 +40,21 @@ mod tests;
 mod text;
 
 use haste_fhir_model::{
-    r4::generated::{
-        resources::{
-            AccessPolicyV2, AccessPolicyV2Attribute, AccessPolicyV2Rule, AccessPolicyV3,
-            AccessPolicyV3Attribute, AccessPolicyV3AttributeOperation, AccessPolicyV3Rule,
-            AccessPolicyV3RuleCondition, AccessPolicyV3RuleTarget,
-        },
-        types::{FHIRCode, FHIRId, FHIRString},
+    shared::generated::resources::{
+        AccessPolicyV2, AccessPolicyV2Attribute, AccessPolicyV2Rule, AccessPolicyV3,
+        AccessPolicyV3Attribute, AccessPolicyV3AttributeOperation, AccessPolicyV3Rule,
+        AccessPolicyV3RuleCondition, AccessPolicyV3RuleTarget,
     },
     terminology::{
         AccessPolicyAttributeOperationTypes, AccessPolicyRuleEffect, AccessPolicyv2CombineBehavior,
         AccessPolicyv2Engine, Accesspolicyv3attributescope, Accesspolicyv3combining,
         Accesspolicyv3rulekind, Accesspolicyv3ruletype, BoundCode, IssueType,
     },
+    types::{FHIRCode, FHIRId, FHIRString},
 };
 // AccessPolicyV2's own expression element. It reads as FHIR's `Expression`
 // does, and is the same in every FHIR version, which that type is not.
-use haste_fhir_model::r4::generated::resources::AccessPolicyV2RuleTargetExpression as Expression;
+use haste_fhir_model::shared::generated::resources::AccessPolicyV2RuleTargetExpression as Expression;
 use haste_fhir_model::{AnyResourceType, FHIRRelease};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhirpath::external_constants;

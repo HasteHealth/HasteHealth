@@ -180,8 +180,8 @@ async fn config_to_fhir_http_state(
 
     let state = state.clone();
     let http_state = FHIRHttpState::new(
-        &active_profile.r4_url.clone(),
-        FHIRRelease::R4,
+        &active_profile.fhir_url,
+        active_profile.fhir_version,
         match active_profile.auth {
             ProfileAuth::Public {} => None,
             ProfileAuth::ClientCredentails { client_id, scope } => {
@@ -361,6 +361,19 @@ async fn config_to_fhir_http_state(
     )?;
 
     Ok(http_state)
+}
+
+/// The active profile's FHIR version: what the CLI reads and writes through
+/// the profile is of this release.
+pub(crate) async fn profile_release(
+    state: &Arc<Mutex<CliState>>,
+) -> Result<FHIRRelease, OperationOutcomeError> {
+    Ok(state
+        .lock()
+        .await
+        .config
+        .require_current_profile()?
+        .fhir_version)
 }
 
 pub(crate) async fn fhir_client<CTX>(

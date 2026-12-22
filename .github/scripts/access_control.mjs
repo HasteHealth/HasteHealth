@@ -115,7 +115,7 @@ const signInBy = {
 function profileFlags(scenario, authMode) {
   return {
     "auth-mode": authMode,
-    "r4-url": `${HASTE_API_URI}/w/${TENANT}/${PROJECT}/api/v1/fhir/r4`,
+    "fhir-url": `${HASTE_API_URI}/w/${TENANT}/${PROJECT}/api/v1/fhir/r4`,
     "discovery-uri": `${HASTE_API_URI}/.well-known/openid-configuration/w/${TENANT}/${PROJECT}`,
     "client-id": scenario.clientId,
     scope: scenario.scope,

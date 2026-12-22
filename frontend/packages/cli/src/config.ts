@@ -15,7 +15,7 @@ export const CONFIG_LOCATION = path.join(
 export interface Tenant extends JsonMap {
   name: string;
   r4_url: string;
-  r4b_url: string;
+  r5_url: string;
   oidc_discovery_uri: string;
   auth: {
     type: "public" | "client_credentials";
@@ -134,7 +134,7 @@ export function configurationCommands(command: Command) {
     .command("add-tenant")
     .description("Add a tenant to the configuration file")
     .option("--r4-url <r4Url>", "r4 URL")
-    .option("--r4b-url <r4bUrl>", "r4b URL")
+    .option("--r5-url <r5Url>", "r5 URL")
     .option("-i, --oidc <oidcDiscovery>", "Enter the OIDC discovery URL")
     .option("-a, --auth <authMethod>", "Enter auth method")
     .option("-n, --name <name>", "Tenant name")
@@ -162,10 +162,10 @@ export function configurationCommands(command: Command) {
         : await inquirer.input({
             message: "Enter the R4 URL",
           });
-      const r4bUrl = options.r4bUrl
-        ? options.r4bUrl
+      const r5Url = options.r5Url
+        ? options.r5Url
         : await inquirer.input({
-            message: "Enter an R4B URL. ",
+            message: "Enter an R5 URL. ",
           });
 
       const authMethod = options.auth
@@ -202,7 +202,7 @@ export function configurationCommands(command: Command) {
 
       config.tenants.push({
         r4_url: r4Url,
-        r4b_url: r4bUrl,
+        r5_url: r5Url,
         oidc_discovery_uri: oidcDiscovery,
         name,
         auth: {

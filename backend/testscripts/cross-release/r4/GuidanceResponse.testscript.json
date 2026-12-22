@@ -1,0 +1,187 @@
+{
+    "id": "cross-release-r4-guidanceresponse",
+    "url": "https://haste.health/fhir/TestScript/cross-release-r4-guidanceresponse",
+    "title": "R4 refuses R5's GuidanceResponse elements",
+    "name": "R4 refuses R5's GuidanceResponse elements",
+    "status": "active",
+    "description": "Every element only R5's GuidanceResponse has is refused by a R4 project: each is added by a JSON Patch to a GuidanceResponse the project accepted, and the patch is refused.",
+    "resourceType": "TestScript",
+    "contained": [
+        {
+            "moduleUri": "http://example.org/fhir/example",
+            "status": "success",
+            "id": "guidanceresponse-accepted-1",
+            "resourceType": "GuidanceResponse",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "cross-release-r4-guidanceresponse-test"
+                    }
+                ]
+            }
+        },
+        {
+            "id": "patch-1",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL3JlYXNvbiIsICJ2YWx1ZSI6IFt7ImNvbmNlcHQiOiB7InRleHQiOiAiZXhhbXBsZSJ9fV19XQ=="
+        }
+    ],
+    "fixture": [
+        {
+            "id": "fixture-guidanceresponse-accepted-1",
+            "resource": {
+                "reference": "#guidanceresponse-accepted-1"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-1",
+            "resource": {
+                "reference": "#patch-1"
+            },
+            "autocreate": false,
+            "autodelete": false
+        }
+    ],
+    "test": [
+        {
+            "id": "01-create-guidanceresponse",
+            "name": "An R4 GuidanceResponse is accepted",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "create"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "create"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "GuidanceResponse",
+                        "sourceId": "fixture-guidanceresponse-accepted-1",
+                        "responseId": "guidanceresponse-accepted-1-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "resource": "GuidanceResponse",
+                        "direction": "response",
+                        "warningOnly": false,
+                        "label": "guidanceresponse-accepted-1-created"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "02-refuse-1",
+            "name": "GuidanceResponse.reason (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "GuidanceResponse",
+                        "targetId": "guidanceresponse-accepted-1-response",
+                        "sourceId": "fixture-patch-1",
+                        "responseId": "patch-1-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "patch-1-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]reason[^A-Za-z0-9].*')",
+                        "warningOnly": false,
+                        "label": "patch-1-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "03-unchanged-guidanceresponse",
+            "name": "The GuidanceResponse is as it was created",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "read"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "read"
+                                    }
+                                ]
+                            }
+                        ],
+                        "targetId": "guidanceresponse-accepted-1-response",
+                        "responseId": "guidanceresponse-accepted-1-response-read"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "GuidanceResponse.meta.versionId",
+                        "warningOnly": false,
+                        "label": "guidanceresponse-accepted-1-response-unchanged",
+                        "operator": "equals",
+                        "compareToSourceId": "guidanceresponse-accepted-1-response",
+                        "compareToSourceExpression": "GuidanceResponse.meta.versionId"
+                    }
+                }
+            ]
+        }
+    ],
+    "teardown": {
+        "action": [
+            {
+                "operation": {
+                    "type": {
+                        "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                        "code": "deleteCondMultiple"
+                    },
+                    "resource": "GuidanceResponse",
+                    "params": "_tag=cross-release-r4-guidanceresponse-test",
+                    "description": "Delete GuidanceResponse resources created in test.",
+                    "encodeRequestUrl": false
+                }
+            }
+        ]
+    }
+}

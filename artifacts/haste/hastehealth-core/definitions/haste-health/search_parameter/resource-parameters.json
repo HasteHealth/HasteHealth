@@ -52,8 +52,7 @@
         "base": [
           "Resource"
         ],
-        "type": "token",
-        "xpathUsage": "other"
+        "type": "token"
       }
     }
   ]

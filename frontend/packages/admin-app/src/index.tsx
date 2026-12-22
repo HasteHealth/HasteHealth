@@ -51,12 +51,14 @@ import {
   isResourceId,
   isResourceTypeName,
   legacyHostnameRedirectUrl,
+  projectUrl,
 } from "./utilities";
 import * as r4Types from "@haste-health/fhir-types/r4/types";
 import SystemResources from "./views/System";
-import { ProjectInformation } from "@haste-health/generated-ops/r4";
-import { R4 } from "@haste-health/fhir-types/versions";
+import { CUSTOM_CLAIMS } from "@haste-health/jwt/types";
 import { AppLogo } from "./components/AppLogo";
+import { FHIRVersionBadge } from "./components/FHIRVersionBadge";
+import { getFHIRVersion, operations } from "./db/fhirVersion";
 import { ThemeToggle } from "./components/ThemeToggle";
 import { ThemeProvider } from "./theme/ThemeProvider";
 
@@ -98,22 +100,42 @@ function LoginWrapper() {
 function ServiceSetup() {
   const hasteHealth = useHasteHealth({ searchMethod: "POST" });
   const client = hasteHealth.isAuthenticated ? hasteHealth.client : undefined;
+  const fhirVersion = hasteHealth.fhirVersion;
   const [c, setClient] = useAtom(getClient);
+  const [, setFHIRVersion] = useAtom(getFHIRVersion);
   const [, setStructures] = useAtom(getStructures);
 
   React.useEffect(() => {
-    if (client) {
+    if (client && fhirVersion) {
       const adminClient = createAdminAppClient(client);
+      // Before the client: what renders once it is set reads the version.
+      setFHIRVersion(fhirVersion);
       setClient(adminClient);
       // The inspector reads element definitions through this cache.
-      setStructures(new StructureCache(adminClient));
+      setStructures(new StructureCache(adminClient, fhirVersion));
     }
   }, [
     setClient,
+    setFHIRVersion,
     setStructures,
     hasteHealth.isAuthenticated,
     hasteHealth.client,
+    fhirVersion,
   ]);
+
+  // Signed in to a project of a FHIR version this console has no types for.
+  if (client && !fhirVersion) {
+    return (
+      <div className="flex h-screen flex-1 items-center justify-center">
+        <div className="space-y-2 rounded-md border border-error-line bg-error-soft p-4 text-error">
+          <div className="font-bold">Unsupported FHIR version</div>
+          <div>
+            This project is of a FHIR version this console does not support.
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <>
@@ -125,6 +147,9 @@ function ServiceSetup() {
     </>
   );
 }
+
+/** The tenant roles the server lets sign in to any project, `system` included. */
+const SYSTEM_CONSOLE_ROLES = new Set(["owner", "admin"]);
 
 function HasteHealthWrapper() {
   const navigate = useNavigate();
@@ -440,10 +465,23 @@ function ProjectRoot() {
   const capabilities = useAtomValue(getCapabilities);
   const branding = useTenantBranding();
   const tenantDisplayName = branding.name || hasteHealth.tenant;
+  const fhirVersion = useAtomValue(getFHIRVersion);
+  // A member reaches the system console only with a membership there, which
+  // a token for this project does not say, so a member is offered no way back.
+  const systemConsoleUrl = SYSTEM_CONSOLE_ROLES.has(
+    hasteHealth.user?.[CUSTOM_CLAIMS.ROLE] ?? "",
+  )
+    ? projectUrl("system")
+    : undefined;
 
   useEffect(() => {
     hasteHealth.client
-      .invoke_system(ProjectInformation.Op, {}, R4, {})
+      .invoke_system(
+        operations(fhirVersion).ProjectInformation.Op,
+        {},
+        fhirVersion,
+        {},
+      )
       .then((res) => setProject(res.project))
       .catch(() => setProject(null));
   }, []);
@@ -619,18 +657,35 @@ function ProjectRoot() {
           className="h-7 w-7 shrink-0 cursor-pointer text-brand-500"
           onClick={() => go("/")}
         />
-        <button
-          className="min-w-0 truncate text-left text-sm font-semibold text-ink hover:underline"
-          onClick={() => go("/")}
-          type="button"
-        >
-          {tenantDisplayName}
-          {project?.name && (
-            <span className="ml-1 font-normal text-ink-subtle">
-              / {project.name}
+        {/* The tenant is the way back to its projects; the project is home. */}
+        <div className="flex min-w-0 items-center gap-1 text-sm">
+          {systemConsoleUrl ? (
+            <a
+              className="shrink-0 font-semibold text-ink hover:underline"
+              href={systemConsoleUrl}
+              title="All projects, users and identity providers"
+            >
+              {tenantDisplayName}
+            </a>
+          ) : (
+            <span className="shrink-0 font-semibold text-ink">
+              {tenantDisplayName}
             </span>
           )}
-        </button>
+          {project?.name && (
+            <>
+              <span className="text-ink-subtle">/</span>
+              <button
+                className="min-w-0 truncate text-left text-ink-body hover:underline"
+                onClick={() => go("/")}
+                type="button"
+              >
+                {project.name}
+              </button>
+            </>
+          )}
+          <FHIRVersionBadge className="ml-1" fhirVersion={fhirVersion} />
+        </div>
 
         <div className="flex flex-1 justify-end items-center gap-4">
           <a
@@ -649,6 +704,14 @@ function ProjectRoot() {
             }}
           >
             <div className="mt-2">
+              {systemConsoleUrl && (
+                <a
+                  className="block w-full cursor-pointer px-4 py-2 text-left text-sm hover:bg-brand-200 dark:hover:bg-primary-soft hover:text-brand-800 dark:hover:text-brand-200"
+                  href={systemConsoleUrl}
+                >
+                  All projects
+                </a>
+              )}
               <button
                 className="block w-full cursor-pointer px-4 py-2 text-left text-sm hover:bg-brand-200 dark:hover:bg-primary-soft hover:text-brand-800 dark:hover:text-brand-200"
                 onClick={() => go("/settings")}

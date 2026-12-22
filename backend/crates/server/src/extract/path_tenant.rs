@@ -8,8 +8,7 @@ use axum::{
     http::request::Parts,
     response::{IntoResponse, Response},
 };
-use haste_fhir_model::r4::generated::resources as r4;
-use haste_fhir_model::{AnyResourceType, Resource};
+use haste_fhir_model::{AnyResourceType, shared::generated::resources::Project as ProjectResource};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_search::SearchEngine;
 use haste_fhir_terminology::FHIRTerminology;
@@ -19,7 +18,7 @@ use serde::Deserialize;
 use std::sync::Arc;
 
 #[derive(Clone)]
-pub struct Project(pub haste_fhir_model::r4::generated::resources::Project);
+pub struct Project(pub ProjectResource);
 
 impl<Repo, Search, Terminology> FromRequestParts<Arc<ServerState<Repo, Search, Terminology>>>
     for Project
@@ -53,8 +52,8 @@ where
             .await
             .map_err(|err| err.into_response())?;
 
-        if let Some(resource) = project_resource
-            && let Resource::R4(r4::Resource::Project(project)) = resource
+        if let Some(project) =
+            project_resource.and_then(|resource| ProjectResource::try_from(resource).ok())
         {
             Ok(Self(project))
         } else {

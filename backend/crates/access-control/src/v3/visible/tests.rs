@@ -12,13 +12,11 @@ use haste_fhir_client::{
 };
 use haste_fhir_model::{AnyResourceType, FHIRRelease};
 use haste_fhir_model::{
-    r4::generated::{
-        resources::{
-            AccessPolicyV3, AccessPolicyV3Rule, AccessPolicyV3RuleData, AccessPolicyV3RuleTarget,
-        },
-        types::{FHIRCode, FHIRString},
+    shared::generated::resources::{
+        AccessPolicyV3, AccessPolicyV3Rule, AccessPolicyV3RuleData, AccessPolicyV3RuleTarget,
     },
     terminology::{Accesspolicyv3combining, Accesspolicyv3rulekind, Accesspolicyv3ruletype},
+    types::{FHIRCode, FHIRString},
 };
 
 fn type_of(type_: &str) -> haste_fhir_model::terminology::BoundCode<Accesspolicyv3ruletype> {

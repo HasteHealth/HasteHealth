@@ -1,0 +1,18 @@
+---
+title: FHIR R5 data types
+sidebar_label: All data types
+description: The FHIR R5 primitive and complex data types used by the resources of a Haste Health R5 project.
+hide_table_of_contents: true
+---
+
+import { ModelIndex } from '@site/src/components/FhirModel';
+import index from '@site/src/fhir-model/r5/index.json';
+
+# FHIR R5 data types
+
+The building blocks of every R5 resource. Primitive types hold a single value
+(`string`, `dateTime`, `integer64`); complex types group elements
+(`HumanName`, `CodeableConcept`, `CodeableReference`). The R4 ones are
+[here](/docs/reference/fhir/model/types).
+
+<ModelIndex kind="types" entries={index} />

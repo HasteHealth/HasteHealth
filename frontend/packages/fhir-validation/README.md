@@ -1,6 +1,6 @@
 # @haste-health/fhir-validation
 
-Validates FHIR R4 and R4B resources in TypeScript. `validate` checks a value against the base StructureDefinition of its type (element structure, cardinality, primitive formats, required bindings, reference targets) and then against every profile listed in `meta.profile` (cardinality, fixed values, patterns, slicing, type constraints, nested profiles). It returns `OperationOutcome` issues that name the failing element, ready to show in a UI or return as a FHIR `OperationOutcome`.
+Validates FHIR R4 and R5 resources in TypeScript. `validate` checks a value against the base StructureDefinition of its type (element structure, cardinality, primitive formats, required bindings, reference targets) and then against every profile listed in `meta.profile` (cardinality, fixed values, patterns, slicing, type constraints, nested profiles). It returns `OperationOutcome` issues that name the failing element, ready to show in a UI or return as a FHIR `OperationOutcome`.
 
 [`@haste-health/operation-execution`](https://www.npmjs.com/package/@haste-health/operation-execution) uses it to validate operation parameters. The Haste Health server validates writes with the Rust equivalent, [haste-fhir-profiling](https://crates.io/crates/haste-fhir-profiling).
 

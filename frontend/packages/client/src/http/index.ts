@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { Bundle, id } from "@haste-health/fhir-types/r4/types";
-import * as r4b from "@haste-health/fhir-types/r4b/types";
+import * as r5 from "@haste-health/fhir-types/r5/types";
 import { FHIR_VERSION } from "@haste-health/fhir-types/versions";
 import { OperationError, outcomeError } from "@haste-health/operation-outcomes";
 
@@ -541,7 +541,7 @@ async function httpResponseToFHIRResponse<Version extends FHIR_VERSION>(
       if (!response.body)
         throw new OperationError(outcomeError("exception", "No response body"));
 
-      const bundle = (await response.json()) as Bundle | r4b.Bundle;
+      const bundle = (await response.json()) as Bundle | r5.Bundle;
       switch (request.level) {
         case "system": {
           return {
@@ -590,7 +590,7 @@ async function httpResponseToFHIRResponse<Version extends FHIR_VERSION>(
     case "search-request": {
       if (!response.body)
         throw new OperationError(outcomeError("exception", "No response body"));
-      const bundle = (await response.json()) as Bundle | r4b.Bundle;
+      const bundle = (await response.json()) as Bundle | r5.Bundle;
       switch (request.level) {
         case "system": {
           return {

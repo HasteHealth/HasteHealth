@@ -38,7 +38,7 @@ use haste_fhir_client::{
 use haste_fhir_model::{AnyResourceType, FHIRRelease, Resource, terminology::IssueType};
 use haste_fhir_model::{
     Bundle, BundleEntry,
-    r4::generated::resources::{AccessPolicyV3, AccessPolicyV3Attribute},
+    shared::generated::resources::{AccessPolicyV3, AccessPolicyV3Attribute},
     terminology::{
         AccessPolicyAttributeOperationTypes, Accesspolicyv3attributescope, BoundCode,
         SearchEntryMode,
@@ -757,10 +757,11 @@ fn invalid(message: String) -> OperationOutcomeError {
 mod tests {
     use super::*;
     use haste_fhir_model::r4::generated::resources as r4;
-    use haste_fhir_model::r4::generated::{
-        resources::{
+    use haste_fhir_model::{
+        r4::generated::resources::{CareTeam, List},
+        shared::generated::resources::{
             AccessPolicyV3AttributeOperation, AccessPolicyV3Manifest,
-            AccessPolicyV3ManifestAttribute, CareTeam, List,
+            AccessPolicyV3ManifestAttribute,
         },
         types::{FHIRCode, FHIRId, FHIRString, Reference},
     };

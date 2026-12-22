@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
 use super::GenerationTarget;
-use super::shared::{self, Shared, shared_module};
+use super::shared::{self, ReleaseNames, Shared, shared_module};
 use crate::definitions::{ElementDefinition, ResourceTypes, StructureDefinition};
 use crate::documentation::{format_documentation, generate_doc_attributes};
 use crate::{
@@ -17,6 +17,8 @@ use crate::{
 use indexmap::IndexMap;
 use proc_macro2::{Ident, TokenStream};
 use quote::{format_ident, quote};
+
+mod parameters;
 
 /// One generated type: a struct, or the enum of a choice element.
 pub(super) struct GeneratedType {
@@ -68,11 +70,19 @@ impl<'a> Context<'a> {
     }
 
     /// The FHIR types a choice element's keys are read for. For the value of
-    /// the shared `Extension` that is every type of every generated release.
+    /// the shared `Extension`, and of the any-release `Parameters`' parameter,
+    /// that is every type of every generated release.
     fn choice_types(self, element: &'a ElementDefinition) -> Vec<&'a str> {
-        match self.extension_values(element) {
-            Some(shared) => shared.extension_value_types().collect(),
-            None => extract::field_types(element),
+        match self.target {
+            GenerationTarget::SharedAcrossReleases(shared)
+                if matches!(
+                    element.path.as_deref(),
+                    Some(EXTENSION_VALUE | parameters::PARAMETER_VALUE)
+                ) =>
+            {
+                shared.extension_value_types().collect()
+            }
+            _ => extract::field_types(element),
         }
     }
 
@@ -388,14 +398,18 @@ fn create_type_choice(
     match ctx.extension_values(element) {
         Some(shared) => {
             let release_values = shared.generated_extension_values().map(|release| {
-                let variant = format_ident!("{}", shared::release_variant(release));
-                let module = format_ident!("{release}");
+                let names = shared.names(release);
+                let gate = names.gate();
+                let ReleaseNames {
+                    variant, module, ..
+                } = names;
                 let release = release_path(release);
 
                 // Not boxed: each value of a release is boxed already, so a
                 // box around them would be a second allocation for every one,
                 // and they are no larger than the shared values without it.
                 quote! {
+                    #gate
                     #[fhir_release(#release)]
                     #variant(crate::#module::generated::types::ExtensionValue)
                 }
@@ -536,7 +550,13 @@ fn process_leaf(
         return get_struct_key_value(element, type_choice, ctx);
     }
 
-    let fhir_type = extract::field_types(element)[0];
+    let Some(&fhir_type) = extract::field_types(element).first() else {
+        panic!(
+            "{}: element '{}' has no type",
+            sd.id.as_deref().unwrap_or("?"),
+            element.path.as_deref().unwrap_or("?")
+        );
+    };
 
     let rust_type = fhir_type_to_rust_type(element, fhir_type, ctx.inlined_terminology);
 
@@ -1077,6 +1097,7 @@ fn shared_resources(shared: &Shared) -> TokenStream {
     });
     // A shared resource filters its own elements, so the error is shared.
     let filter_fields_error = generate_filter_fields_error();
+    let version_agnostic = version_agnostic_resources(shared);
 
     // Generated code: a match on a resource type has an arm for each of them.
     quote! {
@@ -1089,7 +1110,143 @@ fn shared_resources(shared: &Shared) -> TokenStream {
         #definition
         #releases
         #filter_fields_error
+        #version_agnostic
     }
+}
+
+/// The arms that give `body` for a resource of any release with a model.
+/// `pattern` is what matches one release's, and `bound` binds the whole
+/// resource as `resource`. The releases every build compiles share one arm.
+/// A release behind a feature has its own, compiled with its model: an
+/// alternative of a pattern takes no attribute.
+fn resource_arms(
+    releases: &[ReleaseNames],
+    bound: bool,
+    pattern: impl Fn(&ReleaseNames) -> TokenStream,
+    body: &TokenStream,
+) -> TokenStream {
+    let binding = bound.then(|| quote! { resource @ });
+    let (gated, always): (Vec<_>, Vec<_>) = releases
+        .iter()
+        .partition(|release| release.gate().is_some());
+    let always = match always
+        .iter()
+        .map(|release| pattern(release))
+        .collect::<Vec<_>>()
+        .as_slice()
+    {
+        [] => quote! {},
+        [only] => quote! { #binding #only => #body, },
+        several if bound => quote! { #binding (#(#several)|*) => #body, },
+        several => quote! { #(#several)|* => #body, },
+    };
+    let gated = gated.iter().map(|release| {
+        let (gate, pattern) = (release.gate(), pattern(release));
+        quote! { #gate #binding #pattern => #body, }
+    });
+
+    quote! { #always #(#gated)* }
+}
+
+/// The arms that answer `None` for each release whose model a build may
+/// leave out: what stands in for the release's own arm in a build without
+/// its feature.
+fn not_compiled(releases: &[ReleaseNames], release: &TokenStream) -> TokenStream {
+    releases
+        .iter()
+        .filter_map(|names| {
+            let (variant, gate_off) = (&names.variant, names.gate_off()?);
+            Some(quote! { #gate_off #release::#variant => None, })
+        })
+        .collect()
+}
+
+/// `VersionAgnosticResource` and `TryFrom<Resource>` for each shared resource:
+/// the variant of its name in the `Resource` of each release with a model.
+pub(super) fn version_agnostic_resources(shared: &Shared) -> TokenStream {
+    // An arm for each release with a model.
+    let releases = shared.modeled();
+    let not_compiled = not_compiled(&releases, &quote! { FHIRRelease });
+    let unmodeled = shared.unmodeled();
+    let unmodeled =
+        (!unmodeled.is_empty()).then(|| quote! { #(FHIRRelease::#unmodeled)|* => None, });
+    // Every release's resource, named: a wildcard would match a release
+    // `Resource` gains without the generator knowing it.
+    let other = |ReleaseNames {
+                     variant: release, ..
+                 }: &ReleaseNames| quote! { crate::Resource::#release(_) };
+    let none = resource_arms(&releases, false, other, &quote! { None });
+    let handed_back = resource_arms(&releases, true, other, &quote! { Err(resource) });
+
+    let impls = shared.resources().map(|name| {
+        let resource = type_ident(name);
+        // The resource's variant of each release's `Resource`.
+        let resource_variant = rust_resource_ident(name);
+        // The resource is one type in every release.
+        let held = |ReleaseNames { variant: release, module, .. }: &ReleaseNames| quote! {
+            crate::Resource::#release(crate::#module::generated::resources::Resource::#resource_variant(resource))
+        };
+        let some = resource_arms(&releases, false, held, &quote! { Some(resource) });
+        let ok = resource_arms(&releases, false, held, &quote! { Ok(resource) });
+        let into_release: TokenStream = releases
+            .iter()
+            .map(|names| {
+                let gate = names.gate();
+                let ReleaseNames { variant: release, module, .. } = names;
+
+                quote! {
+                    #gate FHIRRelease::#release => Some(crate::Resource::#release(
+                        crate::#module::generated::resources::Resource::#resource_variant(self),
+                    )),
+                }
+            })
+            .collect();
+
+        quote! {
+            impl crate::VersionAgnosticResource for #resource {
+                #[inline]
+                fn of(resource: &crate::Resource) -> Option<&Self> {
+                    match resource {
+                        #some
+                        #none
+                    }
+                }
+
+                #[inline]
+                fn of_mut(resource: &mut crate::Resource) -> Option<&mut Self> {
+                    match resource {
+                        #some
+                        #none
+                    }
+                }
+
+                #[inline]
+                fn into_release(self, release: FHIRRelease) -> Option<crate::Resource> {
+                    match release {
+                        #into_release
+                        #not_compiled
+                        #unmodeled
+                    }
+                }
+            }
+
+            impl TryFrom<crate::Resource> for #resource {
+                type Error = crate::Resource;
+
+                /// The resource `resource` holds. A resource of any other type
+                /// is handed back.
+                #[inline]
+                fn try_from(resource: crate::Resource) -> Result<Self, crate::Resource> {
+                    match resource {
+                        #ok
+                        #handed_back
+                    }
+                }
+            }
+        }
+    });
+
+    quote! { #(#impls)* }
 }
 
 /// A release's `ResourceType` to and from `AnyResourceType`. Every type of a
@@ -1159,7 +1316,7 @@ fn resource_type_resources(
         quote! {
             ResourceType::#variant => {
                 #scope
-                Ok(Resource::#variant(serde_json::from_slice::<#variant>(data.as_ref())?))
+                Ok(Resource::#variant(serde_json::from_slice::<#variant>(data)?))
             }
         }
     });
@@ -1172,10 +1329,14 @@ fn resource_type_resources(
         impl ResourceType {
             /// Deserializes `data` as a resource of this type.
             ///
+            /// Not generic, so the readers of every resource type are compiled
+            /// here once: a generic function is compiled again by each crate
+            /// that calls it.
+            ///
             /// # Errors
             ///
             /// Returns a `DeserializeError` if `data` is not a valid resource of this type.
-            pub fn deserialize<D: AsRef<[u8]>>(self, data: D) -> Result<Resource, haste_fhir_serialization_json::errors::DeserializeError> {
+            pub fn deserialize(self, data: &[u8]) -> Result<Resource, haste_fhir_serialization_json::errors::DeserializeError> {
                 match self {
                     #(#deserialize_arms)*
                 }
@@ -1258,6 +1419,7 @@ pub fn generate(
 
     type_code.extend(generated.types);
     type_code.extend(release_extension_values(definitions, level, ctx));
+    type_code.extend(parameters::values(definitions, level, ctx));
 
     if let GenerationTarget::SharedAcrossReleases(shared) = target {
         let mut resources = shared_resources(shared);
@@ -1270,6 +1432,7 @@ pub fn generate(
     }
 
     resource_code.extend(generated.resources);
+    resource_code.extend(parameters::conversions(definitions, level, ctx)?);
 
     // A release that shares types reads its `Resource` as itself: a shared
     // resource has no release of its own.
@@ -1402,6 +1565,8 @@ fn generate_headers(target: GenerationTarget) -> (TokenStream, TokenStream) {
             quote! {
                 #![allow(non_snake_case)]
                 #![doc = " @generated by `cargo codegen types` - do not edit."]
+                // R4's own types hold a resource; another release's may not.
+                #[allow(unused_imports)]
                 use self::super::resources::Resource;
                 use self::super::terminology;
                 use haste_reflect::{MetaValue, derive::Reflect};

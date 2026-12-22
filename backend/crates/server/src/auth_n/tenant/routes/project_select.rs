@@ -10,8 +10,7 @@ use axum::{
 };
 use axum_extra::{extract::Cached, routing::TypedPath};
 use haste_fhir_client::FHIRClient;
-use haste_fhir_model::AnyResourceType;
-use haste_fhir_model::r4::generated::resources as r4;
+use haste_fhir_model::{AnyResourceType, shared::generated::resources::Project};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_search::SearchEngine;
 use haste_fhir_terminology::FHIRTerminology;
@@ -50,10 +49,7 @@ pub async fn project_get<
         .unwrap_or(vec![])
         .into_iter()
         .filter_map(|e| e.resource)
-        .filter_map(|r| match r.into_r4() {
-            Ok(r4::Resource::Project(project)) => Some(project),
-            _ => None,
-        })
+        .filter_map(|resource| Project::try_from(*resource).ok())
         .collect::<Vec<_>>();
 
     // If there is only one project, skip the project select page and go directly to the login page for that project

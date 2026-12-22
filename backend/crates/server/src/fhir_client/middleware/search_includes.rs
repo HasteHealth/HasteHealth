@@ -482,10 +482,13 @@ async fn find_referrers<B: Backend>(
         // Confined as the caller's own searches of the type are: to the
         // compartment, and to what granular scopes on the type reach. An
         // include is a read, so the read scopes decide.
-        let compartment = ctx
-            .compartment
-            .as_deref()
-            .and_then(|patient_id| patient_scope::search_filter(patient_id, Some(&resource_type)));
+        let compartment = ctx.compartment.as_deref().and_then(|patient_id| {
+            patient_scope::search_filter(
+                ctx.fhir_version.release(),
+                patient_id,
+                Some(&resource_type),
+            )
+        });
         let granular = granular_scope::search_filter(
             &ctx.user.claims.scope,
             &resource_type,

@@ -120,7 +120,7 @@ pub fn points_for_operation(config: &ServerConfig, request: &FHIRRequest) -> u32
 mod tests {
     use super::*;
     use haste_fhir_model::{
-        BundleEntry, r4::generated::resources::BundleEntryRequest, terminology::BoundCode,
+        BundleEntry, shared::generated::resources::BundleEntryRequest, terminology::BoundCode,
     };
 
     fn entry(method: BoundCode<HttpVerb>, url: &str) -> BundleEntry {

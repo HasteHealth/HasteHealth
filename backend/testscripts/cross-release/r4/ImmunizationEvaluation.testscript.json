@@ -1,0 +1,258 @@
+{
+    "id": "cross-release-r4-immunizationevaluation",
+    "url": "https://haste.health/fhir/TestScript/cross-release-r4-immunizationevaluation",
+    "title": "R4 refuses R5's ImmunizationEvaluation elements",
+    "name": "R4 refuses R5's ImmunizationEvaluation elements",
+    "status": "active",
+    "description": "Every element only R5's ImmunizationEvaluation has is refused by a R4 project: each is added by a JSON Patch to a ImmunizationEvaluation the project accepted, and the patch is refused.",
+    "resourceType": "TestScript",
+    "contained": [
+        {
+            "status": "completed",
+            "patient": {
+                "reference": "Patient/example"
+            },
+            "targetDisease": {
+                "text": "example"
+            },
+            "immunizationEvent": {
+                "reference": "Immunization/example"
+            },
+            "doseStatus": {
+                "text": "example"
+            },
+            "id": "immunizationevaluation-accepted-1",
+            "resourceType": "ImmunizationEvaluation",
+            "meta": {
+                "tag": [
+                    {
+                        "code": "cross-release-r4-immunizationevaluation-test"
+                    }
+                ]
+            }
+        },
+        {
+            "id": "patch-1",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL2Rvc2VOdW1iZXIiLCAidmFsdWUiOiAiZXhhbXBsZSJ9XQ=="
+        },
+        {
+            "id": "patch-2",
+            "resourceType": "Binary",
+            "contentType": "application/json-patch+json",
+            "data": "W3sib3AiOiAiYWRkIiwgInBhdGgiOiAiL3Nlcmllc0Rvc2VzIiwgInZhbHVlIjogImV4YW1wbGUifV0="
+        }
+    ],
+    "fixture": [
+        {
+            "id": "fixture-immunizationevaluation-accepted-1",
+            "resource": {
+                "reference": "#immunizationevaluation-accepted-1"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-1",
+            "resource": {
+                "reference": "#patch-1"
+            },
+            "autocreate": false,
+            "autodelete": false
+        },
+        {
+            "id": "fixture-patch-2",
+            "resource": {
+                "reference": "#patch-2"
+            },
+            "autocreate": false,
+            "autodelete": false
+        }
+    ],
+    "test": [
+        {
+            "id": "01-create-immunizationevaluation",
+            "name": "An R4 ImmunizationEvaluation is accepted",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "create"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "create"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "ImmunizationEvaluation",
+                        "sourceId": "fixture-immunizationevaluation-accepted-1",
+                        "responseId": "immunizationevaluation-accepted-1-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "resource": "ImmunizationEvaluation",
+                        "direction": "response",
+                        "warningOnly": false,
+                        "label": "immunizationevaluation-accepted-1-created"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "02-refuse-1",
+            "name": "ImmunizationEvaluation.doseNumber (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "ImmunizationEvaluation",
+                        "targetId": "immunizationevaluation-accepted-1-response",
+                        "sourceId": "fixture-patch-1",
+                        "responseId": "patch-1-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "patch-1-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]doseNumber[^A-Za-z0-9].*')",
+                        "warningOnly": false,
+                        "label": "patch-1-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "03-refuse-2",
+            "name": "ImmunizationEvaluation.seriesDoses (R5 only) is refused",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "patch"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "patch"
+                                    }
+                                ]
+                            }
+                        ],
+                        "resource": "ImmunizationEvaluation",
+                        "targetId": "immunizationevaluation-accepted-1-response",
+                        "sourceId": "fixture-patch-2",
+                        "responseId": "patch-2-response"
+                    }
+                },
+                {
+                    "assert": {
+                        "responseCode": "400",
+                        "warningOnly": false,
+                        "label": "patch-2-refused"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "OperationOutcome.issue.diagnostics.matches('.*[^A-Za-z0-9]seriesDoses[^A-Za-z0-9].*')",
+                        "warningOnly": false,
+                        "label": "patch-2-names-element",
+                        "operator": "equals",
+                        "value": "true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "04-unchanged-immunizationevaluation",
+            "name": "The ImmunizationEvaluation is as it was created",
+            "action": [
+                {
+                    "operation": {
+                        "type": {
+                            "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                            "code": "read"
+                        },
+                        "encodeRequestUrl": false,
+                        "extension": [
+                            {
+                                "url": "https://haste.health/fhir/StructureDefinition/testscript-category",
+                                "extension": [
+                                    {
+                                        "url": "group",
+                                        "valueCode": "read"
+                                    }
+                                ]
+                            }
+                        ],
+                        "targetId": "immunizationevaluation-accepted-1-response",
+                        "responseId": "immunizationevaluation-accepted-1-response-read"
+                    }
+                },
+                {
+                    "assert": {
+                        "expression": "ImmunizationEvaluation.meta.versionId",
+                        "warningOnly": false,
+                        "label": "immunizationevaluation-accepted-1-response-unchanged",
+                        "operator": "equals",
+                        "compareToSourceId": "immunizationevaluation-accepted-1-response",
+                        "compareToSourceExpression": "ImmunizationEvaluation.meta.versionId"
+                    }
+                }
+            ]
+        }
+    ],
+    "teardown": {
+        "action": [
+            {
+                "operation": {
+                    "type": {
+                        "system": "http://terminology.hl7.org/CodeSystem/testscript-operation-codes",
+                        "code": "deleteCondMultiple"
+                    },
+                    "resource": "ImmunizationEvaluation",
+                    "params": "_tag=cross-release-r4-immunizationevaluation-test",
+                    "description": "Delete ImmunizationEvaluation resources created in test.",
+                    "encodeRequestUrl": false
+                }
+            }
+        ]
+    }
+}

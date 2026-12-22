@@ -90,7 +90,7 @@ The receiver writes converted resources to your FHIR API as an authenticated cli
 
 ```bash
 haste-health profile create hl7v2-receiver \
-  --r4-url https://api.haste.health/w/[tenant]/[project]/api/v1/fhir \
+  --fhir-url https://api.haste.health/w/[tenant]/[project]/api/v1/fhir \
   --discovery-uri https://api.haste.health/.well-known/openid-configuration/w/[tenant]/[project] \
   --auth-mode client-credentials \
   --client-id <client_id> \

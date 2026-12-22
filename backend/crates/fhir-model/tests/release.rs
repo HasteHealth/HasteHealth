@@ -64,7 +64,7 @@ fn a_release_reads_what_its_own_resource_type_reads() {
         "not json",
     ] {
         let through_release = FHIRRelease::R4.parse(AnyResourceType::Observation, json.as_bytes());
-        let through_type = ResourceType::Observation.deserialize(json);
+        let through_type = ResourceType::Observation.deserialize(json.as_bytes());
 
         assert_eq!(
             through_release
@@ -90,19 +90,6 @@ fn an_empty_resource_is_of_its_type_for_every_type_the_release_defines() {
             "{resource_type:?}"
         );
     }
-}
-
-/// R5 has no model yet: nothing is read as it, not even a type it defines.
-#[test]
-fn a_release_without_a_model_reads_nothing() {
-    assert!(FHIRRelease::R5.empty(AnyResourceType::Patient).is_none());
-    assert_eq!(
-        FHIRRelease::R5
-            .parse(AnyResourceType::Patient, br#"{"resourceType":"Patient"}"#)
-            .unwrap_err()
-            .to_string(),
-        "Invalid type encountered: Patient"
-    );
 }
 
 const PATIENT: &str = r#"{"resourceType":"Patient","id":"p1","active":true}"#;
@@ -140,7 +127,6 @@ fn json_that_is_not_one_resource_of_the_release_is_refused() {
             "{json}"
         );
     }
-    assert!(FHIRRelease::R5.parse_any_type(PATIENT.as_bytes()).is_err());
 }
 
 /// The any-release resource is written, and reflected, as the resource it

@@ -5,14 +5,15 @@ import { generatePath, useNavigate } from "react-router";
 
 import { Button, Input, Toaster } from "@haste-health/components";
 import { Bundle } from "@haste-health/fhir-types/r4/types";
-import { R4 } from "@haste-health/fhir-types/versions";
 
 import { getClient } from "../../db/client";
 import { getErrorMessage, readAsBase64 } from "../../utilities";
+import { getFHIRVersion } from "../../db/fhirVersion";
 
 export default function BatchImportView() {
   const navigate = useNavigate();
   const client = useAtomValue(getClient);
+  const fhirVersion = useAtomValue(getFHIRVersion);
   const [bundle, setBundle] = useState<Bundle>();
   const [issues, setIssues] = useState<string[]>([]);
   const [fileName, setFileName] = useState<string | undefined>(undefined);
@@ -95,8 +96,8 @@ export default function BatchImportView() {
               if (bundle) {
                 const batchPromise =
                   bundle.type === "transaction"
-                    ? client.transaction({}, R4, bundle)
-                    : client.batch({}, R4, bundle);
+                    ? client.transaction({}, fhirVersion, bundle)
+                    : client.batch({}, fhirVersion, bundle);
                 Toaster.promise(batchPromise, {
                   loading: "Uploading Bundle",
                   success: () => "Bundle was uploaded",

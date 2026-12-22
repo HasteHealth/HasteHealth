@@ -1,7 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import * as fpointer from "@haste-health/fhir-pointer";
-import { ElementDefinition } from "@haste-health/fhir-types/r4/types";
-import { FHIR_VERSION, Resource } from "@haste-health/fhir-types/versions";
+import { OperationOutcomeIssue } from "@haste-health/fhir-types/r4/types";
 import { isObject } from "@haste-health/meta-value/utilities";
 import {
   OperationError,
@@ -9,7 +8,7 @@ import {
   outcomeError,
 } from "@haste-health/operation-outcomes";
 
-import { ValidationCTX } from "../types.js";
+import { ElementDefinition, ValidationCTX } from "../types.js";
 
 const REGEX: Record<string, RegExp> = {
   // base64Binary: /^(\s*([0-9a-zA-Z+=]){4}\s*)+$/,
@@ -32,7 +31,7 @@ export async function validatePrimitive(
   rootValue: unknown,
   path: fpointer.Loc<object, any, any>,
   type: string
-): Promise<Resource<FHIR_VERSION, "OperationOutcome">["issue"]> {
+): Promise<OperationOutcomeIssue[]> {
   let value;
 
   if (isObject(rootValue)) value = fpointer.get(path, rootValue);

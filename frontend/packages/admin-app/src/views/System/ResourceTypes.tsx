@@ -2,7 +2,7 @@ import { PlusIcon } from "@heroicons/react/24/outline";
 import { FHIRGenerativeSearchTable } from "@haste-health/components";
 import {
   AllResourceTypes,
-  R4,
+  FHIR_VERSION,
   Resource,
   ResourceType,
 } from "@haste-health/fhir-types/versions";
@@ -10,6 +10,7 @@ import { useAtomValue } from "jotai";
 import { useState } from "react";
 import { generatePath, useNavigate, useParams } from "react-router";
 import { getClient } from "../../db/client";
+import { getFHIRVersion } from "../../db/fhirVersion";
 
 /** What each type is for, in terms of the projects it grants access to. */
 const RESOURCE_DESCRIPTIONS: Record<string, string> = {
@@ -32,6 +33,7 @@ function pluralizeResourceType(resourceType: string) {
 
 export default function ResourceTypes() {
   const client = useAtomValue(getClient);
+  const fhirVersion = useAtomValue(getFHIRVersion);
   const navigate = useNavigate();
   const params = useParams();
   const [refresh, setRefresh] = useState<(() => void) | undefined>(undefined);
@@ -82,15 +84,16 @@ export default function ResourceTypes() {
           onRowClick={(row) => {
             navigate(
               generatePath("/r/:resourceType/:id", {
-                resourceType: (row as Resource<R4, AllResourceTypes>)
+                resourceType: (row as Resource<FHIR_VERSION, AllResourceTypes>)
                   .resourceType,
-                id: (row as Resource<R4, AllResourceTypes>).id as string,
+                id: (row as Resource<FHIR_VERSION, AllResourceTypes>)
+                  .id as string,
               }),
             );
           }}
           client={client}
-          fhirVersion={R4}
-          resourceType={resourceType as ResourceType<R4>}
+          fhirVersion={fhirVersion}
+          resourceType={resourceType as ResourceType<FHIR_VERSION>}
         />
       </section>
     </div>

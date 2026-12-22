@@ -128,7 +128,7 @@ With `dependencies` on (the default), the packages a package depends on are inst
 
 Some dependencies are skipped:
 
-- **The FHIR core packages** (`hl7.fhir.r4.core` and its `.examples`, `.expansions` and `.elements`) are built into the server.
+- **The FHIR core packages** (`hl7.fhir.r4.core`, `hl7.fhir.r5.core` and their `.examples`, `.expansions` and `.elements`) are built into the server.
 - **Large terminology and cross-version packages** hold thousands of resources most projects never use: `hl7.terminology`, `hl7.terminology.r4`, `hl7.terminology.r5`, `us.nlm.vsac`, `us.cdc.phinvads`, and the cross-version extensions `hl7.fhir.uv.xver-r5.r4`, `hl7.fhir.uv.xver-r4b.r4`, `hl7.fhir.uv.xver-r3.r4` and `hl7.fhir.uv.xver-r2.r4` (US Core 9.0.0 and SDC 4.0.0 depend on the 150 MB `xver-r5.r4`). Name one directly to install it: `hl7.terminology.r4` and the cross-version packages fit the default limits, while `us.nlm.vsac` is larger and needs them raised (below). The list is configurable.
 - **A dependency that is already installed**, in any version, is left as it is. Name it directly to upgrade it.
 - **A dependency that cannot be fetched** is skipped with the reason; the packages that depend on it still install.
@@ -143,7 +143,7 @@ Uninstalling deletes the resources the package installed and its `Implementation
 
 ## FHIR versions
 
-Haste Health serves FHIR R4, so it installs packages for R4: those whose `package.json` lists a 4.0.x version in `fhirVersions`, or lists none. A package for another version is refused, or skipped when it is a dependency. Some R4 packages, such as `hl7.fhir.uv.extensions.r4` 1.0.0, contain StructureDefinitions that name a later FHIR version; these are installed as R4 and the response says so in a warning.
+A project speaks [one FHIR version](/docs/core_concepts/fhir_versions), and takes packages for that version: an R4 project those whose `package.json` lists a 4.0.x version in `fhirVersions`, an R5 project those that list a 5.0.x version, and either one a package that lists none. A package for another version is refused, or skipped when it is a dependency. Some R4 packages, such as `hl7.fhir.uv.extensions.r4` 1.0.0, contain StructureDefinitions that name a later FHIR version; these are installed as R4 and the response says so in a warning.
 
 ## Limits and configuration
 
