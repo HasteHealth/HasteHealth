@@ -1,6 +1,6 @@
 #!/bin/bash
 # Waits until every write in the repo database can be searched: the search
-# worker has indexed it (every project's search_index_locks position, for the
+# worker has indexed it (every project's feed_cursors position, for the
 # active backend, has reached its latest resource) and, on Elasticsearch, the
 # index has been refreshed since.
 #
@@ -37,11 +37,11 @@ refresh_search_index() {
   fi
 }
 
-behind_query="SELECT count(*) FROM search_index_locks l
-  WHERE l.backend = :'backend'
-  AND l.index_sequence_position <
+behind_query="SELECT count(*) FROM feed_cursors c
+  WHERE c.consumer = :'backend'
+  AND c.position <
     COALESCE((SELECT max(r.sequence) FROM resources r
-      WHERE r.tenant = l.tenant AND r.project = l.project), 0)"
+      WHERE r.tenant = c.tenant AND r.project = c.project), 0)"
 
 for ((elapsed = 0; elapsed < timeout; elapsed += 2)); do
   # `-v`-substituted `:'backend'` only expands for script input, not `-c`, so
@@ -52,7 +52,7 @@ for ((elapsed = 0; elapsed < timeout; elapsed += 2)); do
     echo "Search index caught up after ${elapsed}s."
     exit 0
   fi
-  echo "Waiting for indexing: $behind project lock(s) behind..."
+  echo "Waiting for indexing: $behind project(s) behind..."
   sleep 2
 done
 
