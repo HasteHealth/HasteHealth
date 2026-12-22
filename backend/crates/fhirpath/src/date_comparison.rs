@@ -23,7 +23,7 @@ pub enum TemporalOrder {
     Unknown,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 enum Kind {
     /// A Date, `DateTime` or `instant`.
     DateTime,
@@ -33,6 +33,7 @@ enum Kind {
 /// A value's parts from the coarsest precision down: year, month, day, hour, minute and
 /// second for a `DateTime`, hour, minute and second for a Time. The second is in
 /// nanoseconds, so a fraction is part of it.
+#[derive(PartialEq, Eq, Hash)]
 struct Parts {
     kind: Kind,
     values: [i64; 6],
@@ -153,6 +154,23 @@ fn is_temporal(fhir_type: &str) -> bool {
             | "http://hl7.org/fhirpath/System.Instant"
             | "http://hl7.org/fhirpath/System.Time"
     )
+}
+
+/// What a Date, `DateTime` or Time equals others by: two have the same key exactly when
+/// [`temporal_order`] finds them equal.
+#[derive(PartialEq, Eq, Hash)]
+pub struct TemporalKey(Parts);
+
+/// `None` for a value that is not a Date, `DateTime` or Time, or holds none.
+pub fn temporal_key(value: &dyn MetaValue) -> Option<TemporalKey> {
+    let fhir_type = value.fhir_type();
+    if !is_temporal(fhir_type) {
+        return None;
+    }
+    let mut parts = Parts::of(value, fhir_type)?;
+    // Only the parts a value has are compared.
+    parts.values[parts.len..].fill(0);
+    Some(TemporalKey(parts))
 }
 
 /// How `left` compares with `right`, or `None` when they are not both Date or `DateTime`

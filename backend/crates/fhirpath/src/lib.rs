@@ -27,9 +27,9 @@ use haste_reflect::MetaValue;
 use haste_reflect_derive::Reflect;
 pub use references::{ExternalConstant, external_constants};
 use regex::{Regex, RegexBuilder};
-use std::{cmp::Ordering, pin::Pin};
+use std::{borrow::Cow, cmp::Ordering, pin::Pin};
 use std::{
-    collections::{HashMap, HashSet},
+    collections::{HashMap, HashSet, VecDeque},
     sync::{
         Arc, LazyLock, Mutex, MutexGuard,
         atomic::{AtomicUsize, Ordering as AtomicOrdering},
@@ -46,14 +46,16 @@ pub use fhir_functions::{Code, FHIRServices, ServiceFuture};
 pub use partial_datetime::PartialDateTime;
 
 #[cfg(test)]
+mod equality_key_tests;
+#[cfg(test)]
 mod proptests;
 #[cfg(test)]
 mod spec_tests;
 use allocators::AllocatorTrait;
 use date_arithmetic::{Shifted, Temporal};
-use date_comparison::{TemporalOrder, temporal_order};
+use date_comparison::{TemporalKey, TemporalOrder, temporal_key, temporal_order};
 use partial_datetime::{AnyDateTime, parse_any_datetime};
-use quantity_comparison::{time_equivalent, time_order};
+use quantity_comparison::{DurationKey, duration_key, time_equivalent, time_order};
 
 fn evaluate_literal<'b>(
     literal: &Literal,
@@ -1172,16 +1174,128 @@ fn contains_value(
     Ok(false)
 }
 
+/// The number of items from which a collection's are told apart by [`EqualityKey`]. Fewer
+/// are compared in pairs, which is faster for them.
+const KEYED_FROM: usize = 16;
+
+/// A number's bits, the same for both zeros; `None` for one that equals no number.
+fn number_key(number: f64) -> Option<u64> {
+    (!number.is_nan()).then(|| if number == 0.0 { 0.0 } else { number }.to_bits())
+}
+
+/// What an item equals others by, so that the items of a large collection are told apart
+/// without comparing every pair: two items are equal, as [`equality`] has it, exactly when
+/// they have a key in common. A time-valued Quantity has two, as it equals what has its
+/// unit and value and what converts to them (`7 days = 1 week`).
+#[derive(PartialEq, Eq, Hash)]
+enum EqualityKey<'a> {
+    Number(u64),
+    String(Cow<'a, str>),
+    Boolean(bool),
+    Temporal(TemporalKey),
+    /// A Quantity's unit as written, and its value.
+    Quantity(Option<&'a str>, u64),
+    Duration(DurationKey),
+    /// Anything else equals only itself.
+    Item(usize, &'static str),
+}
+
+impl<'a> EqualityKey<'a> {
+    /// The keys of `value` for `=`, or for `~` ([`value_equivalent`]) when `equivalent`.
+    fn of(
+        value: &'a dyn MetaValue,
+        equivalent: bool,
+    ) -> Result<(Self, Option<Self>), FHIRPathError> {
+        let fhir_type = value.fhir_type();
+        let itself = || Self::Item(std::ptr::from_ref(value).cast::<()>().addr(), fhir_type);
+        let key = match Primitive::of(fhir_type) {
+            Some(Primitive::Number) => {
+                number_key(downcast_number(value)?).map_or_else(itself, Self::Number)
+            }
+            Some(Primitive::String) => {
+                let text = string_text(value)?;
+                Self::String(if equivalent {
+                    Cow::Owned(equivalence_text(text).join(" "))
+                } else {
+                    Cow::Borrowed(text)
+                })
+            }
+            Some(Primitive::Boolean) => Self::Boolean(downcast_bool(value)?),
+            None => {
+                if let Some(key) = temporal_key(value) {
+                    Self::Temporal(key)
+                } else if let Some(quantity) = value.as_any().downcast_ref::<Quantity>()
+                    && let Some(amount) = quantity.value.as_ref().and_then(|value| value.value)
+                    && let Some(amount) = number_key(amount)
+                {
+                    return Ok((
+                        Self::Quantity(quantity_unit_text(quantity), amount),
+                        duration_key(quantity, equivalent).map(Self::Duration),
+                    ));
+                } else {
+                    itself()
+                }
+            }
+        };
+        Ok((key, None))
+    }
+}
+
+/// The keys of a collection's items.
+struct EqualityKeys<'a>(HashSet<EqualityKey<'a>>);
+
+impl<'a> EqualityKeys<'a> {
+    fn of(values: &[&'a dyn MetaValue]) -> Result<Self, FHIRPathError> {
+        let mut keys = HashSet::with_capacity(values.len());
+        for value in values {
+            let (key, other) = EqualityKey::of(*value, false)?;
+            keys.insert(key);
+            keys.extend(other);
+        }
+        Ok(Self(keys))
+    }
+
+    /// Whether `value` equals an item of the collection.
+    fn has(&self, value: &'a dyn MetaValue) -> Result<bool, FHIRPathError> {
+        let (key, other) = EqualityKey::of(value, false)?;
+        Ok(self.0.contains(&key) || other.is_some_and(|other| self.0.contains(&other)))
+    }
+
+    /// Adds `value` to the collection unless it equals an item of it; whether it was added.
+    fn add(&mut self, value: &'a dyn MetaValue) -> Result<bool, FHIRPathError> {
+        Ok(match EqualityKey::of(value, false)? {
+            (key, None) => self.0.insert(key),
+            (key, Some(other)) => {
+                let new = !self.0.contains(&key) && !self.0.contains(&other);
+                if new {
+                    self.0.extend([key, other]);
+                }
+                new
+            }
+        })
+    }
+}
+
 /// The items of `values` whose membership in `other` is `member`.
 fn filter_by_membership<'a>(
-    values: impl IntoIterator<Item = &'a dyn MetaValue>,
-    other: &[&dyn MetaValue],
+    values: &[&'a dyn MetaValue],
+    other: &[&'a dyn MetaValue],
     member: bool,
 ) -> Result<Vec<&'a dyn MetaValue>, FHIRPathError> {
+    // A few items on either side are few comparisons for each item of the other.
+    let others = if values.len().min(other.len()) < KEYED_FROM {
+        None
+    } else {
+        Some(EqualityKeys::of(other)?)
+    };
     let mut filtered = Vec::new();
     for value in values {
-        if contains_value(other, value)? == member {
-            filtered.push(value);
+        let is_member = match &others {
+            Some(others) => others.has(*value)?,
+            None => contains_value(other, *value)?,
+        };
+        if is_member == member {
+            filtered.push(*value);
         }
     }
     Ok(filtered)
@@ -1190,9 +1304,19 @@ fn filter_by_membership<'a>(
 fn distinct_values<'a>(
     values: impl IntoIterator<Item = &'a dyn MetaValue>,
 ) -> Result<Vec<&'a dyn MetaValue>, FHIRPathError> {
+    let mut values = values.into_iter();
     let mut distinct = Vec::new();
-    for value in values {
+    while distinct.len() < KEYED_FROM {
+        let Some(value) = values.next() else {
+            return Ok(distinct);
+        };
         if !contains_value(&distinct, value)? {
+            distinct.push(value);
+        }
+    }
+    let mut kept = EqualityKeys::of(&distinct)?;
+    for value in values {
+        if kept.add(value)? {
             distinct.push(value);
         }
     }
@@ -1364,7 +1488,7 @@ async fn evaluate_subset<'a>(
         (&other.values, &context.values)
     };
 
-    let missing = filter_by_membership(subset.iter().copied(), superset, false)?;
+    let missing = filter_by_membership(subset, superset, false)?;
     Ok(boolean_result(&context, missing.is_empty()))
 }
 
@@ -1455,8 +1579,8 @@ async fn evaluate_combining<'a>(
     let values = match function.name.0.as_str() {
         "union" => distinct_values(both)?,
         "combine" => both.collect(),
-        "intersect" => filter_by_membership(distinct_values(input)?, &other.values, true)?,
-        "exclude" => filter_by_membership(input, &other.values, false)?,
+        "intersect" => filter_by_membership(&distinct_values(input)?, &other.values, true)?,
+        "exclude" => filter_by_membership(&context.values, &other.values, false)?,
         _ => unreachable!(),
     };
 
@@ -3094,22 +3218,77 @@ async fn evaluate_not_equal<'a>(
     evaluate_equality(left, right, context, config, true).await
 }
 
+/// A string's words in lower case: what `~` compares of it.
+fn equivalence_text(text: &str) -> Vec<String> {
+    text.split_whitespace().map(str::to_lowercase).collect()
+}
+
 /// Strings are equivalent ignoring case and whitespace differences; other
 /// types follow `=`.
 fn value_equivalent(left: &dyn MetaValue, right: &dyn MetaValue) -> Result<bool, FHIRPathError> {
     if STRING_TYPES.contains(left.fhir_type()) && STRING_TYPES.contains(right.fhir_type()) {
-        let normalize = |value: &str| {
-            value
-                .split_whitespace()
-                .map(str::to_lowercase)
-                .collect::<Vec<_>>()
-        };
-        Ok(normalize(&downcast_string(left)?) == normalize(&downcast_string(right)?))
+        Ok(equivalence_text(string_text(left)?) == equivalence_text(string_text(right)?))
     } else if let Some(equivalent) = time_equivalent(left, right) {
         Ok(equivalent)
     } else {
         value_equal(left, right)
     }
+}
+
+/// Whether each item of `left` pairs with an item of `right` it is equivalent to that no
+/// earlier item took, each taking the first there is: `left` and `right` have as many items.
+fn equivalent_collections(
+    left: &[&dyn MetaValue],
+    right: &[&dyn MetaValue],
+) -> Result<bool, FHIRPathError> {
+    // In the same order, each item takes the one at its own place.
+    let mut same = 0;
+    while same < left.len() && value_equivalent(left[same], right[same])? {
+        same += 1;
+    }
+    let (left, right) = (&left[same..], &right[same..]);
+
+    let mut taken = vec![false; right.len()];
+    if left.len() < KEYED_FROM {
+        'left: for item in left {
+            for (index, candidate) in right.iter().enumerate() {
+                if !taken[index] && value_equivalent(*item, *candidate)? {
+                    taken[index] = true;
+                    continue 'left;
+                }
+            }
+            return Ok(false);
+        }
+        return Ok(true);
+    }
+
+    // The items of `right` with each key, in order.
+    let mut keyed: HashMap<EqualityKey<'_>, VecDeque<usize>> = HashMap::new();
+    for (index, item) in right.iter().enumerate() {
+        let (key, other) = EqualityKey::of(*item, true)?;
+        keyed.entry(key).or_default().push_back(index);
+        if let Some(other) = other {
+            keyed.entry(other).or_default().push_back(index);
+        }
+    }
+    for item in left {
+        let (key, other) = EqualityKey::of(*item, true)?;
+        let mut first = None;
+        for key in std::iter::once(key).chain(other) {
+            let Some(indexes) = keyed.get_mut(&key) else {
+                continue;
+            };
+            while indexes.front().is_some_and(|index| taken[*index]) {
+                indexes.pop_front();
+            }
+            first = first.into_iter().chain(indexes.front().copied()).min();
+        }
+        let Some(index) = first else {
+            return Ok(false);
+        };
+        taken[index] = true;
+    }
+    Ok(true)
 }
 
 /// <https://hl7.org/fhirpath/N1/#equivalent> and
@@ -3122,20 +3301,8 @@ async fn evaluate_equivalence<'a>(
     negate: bool,
 ) -> Result<Context<'a>, FHIRPathError> {
     operation_n(left, right, context, config, |left, right| {
-        let mut equivalent = left.values.len() == right.values.len();
-        if equivalent {
-            let mut matched = vec![false; right.values.len()];
-            'left: for item in &left.values {
-                for (index, candidate) in right.values.iter().enumerate() {
-                    if !matched[index] && value_equivalent(*item, *candidate)? {
-                        matched[index] = true;
-                        continue 'left;
-                    }
-                }
-                equivalent = false;
-                break;
-            }
-        }
+        let equivalent = left.values.len() == right.values.len()
+            && equivalent_collections(&left.values, &right.values)?;
         Ok(boolean_result(&left, equivalent != negate))
     })
     .await
