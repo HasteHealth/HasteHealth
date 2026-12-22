@@ -9,9 +9,10 @@
 //! A search of these types supports less than one of other types: what the
 //! in-memory search refuses (`:text`, a chain), and
 //! `_include` and `_revinclude`, refuse the whole search rather than return
-//! only the project's half. A search by a parameter the release doesn't
-//! define (a project's own, `_list`) finds only the project's: the release's
-//! definitions aren't indexed by it.
+//! only the project's half, as do more values than the in-memory search takes
+//! ([`MAX_VALUES`](haste_fhir_search::memory::search::MAX_VALUES)). A search
+//! by a parameter the release doesn't define (a project's own, `_list`) finds
+//! only the project's: the release's definitions aren't indexed by it.
 use crate::{
     fhir_client::{
         ClientState, Lane, ServerCTX,
@@ -37,7 +38,9 @@ use haste_fhir_model::{
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_fhir_search::{
     DEFAULT_COUNT, MAX_COUNT,
-    memory::search::{Matches, MemorySearch, Sort, SortValues, by_release_parameters},
+    memory::search::{
+        Matches, MemorySearch, Sort, SortValues, by_release_parameters, check_values,
+    },
 };
 use std::sync::Arc;
 use url::Url;
@@ -200,6 +203,8 @@ async fn search<'a, B: Backend>(
             .run(state, ctx, FHIRRequest::Search(SearchRequest::Type(search)))
             .await;
     }
+    // Refused before the project's half runs.
+    check_values(&search.parameters)?;
     let fhir_api_root = api_fhir_root_url(&state.config.api_uri, &ctx.tenant, &ctx.project)?;
     let bundle = match Sort::new(release, Some(&search.resource_type), &search.parameters)? {
         None => unsorted(state, &ctx, search, next, &fhir_api_root).await?,
