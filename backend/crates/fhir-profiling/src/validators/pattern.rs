@@ -1,20 +1,23 @@
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_reflect::MetaValue;
 
-use crate::{slicing::items, validators::utilities};
+use crate::{slicing::items, steps::Steps, validators::utilities};
 
+/// Whether `value` holds everything `pattern` does. Out of `steps` the answer is `false`
+/// and means nothing ([`Steps::spent`]).
 pub fn validate_pattern(
     value: &dyn MetaValue,
     pattern: &dyn MetaValue,
+    steps: &Steps,
 ) -> Result<bool, OperationOutcomeError> {
-    if value.fhir_type() != pattern.fhir_type() {
+    if !steps.take(1) || value.fhir_type() != pattern.fhir_type() {
         return Ok(false);
     }
 
     let pattern_fields = pattern.fields();
 
     if pattern_fields.is_empty() {
-        utilities::check_bare_primitive_pattern(value, pattern)
+        utilities::check_bare_primitive_pattern(value, pattern, steps)
     } else {
         for key in pattern_fields {
             if let Some(pattern_value) = pattern.get_field(key) {
@@ -22,7 +25,8 @@ pub fn validate_pattern(
                     return Ok(false);
                 };
 
-                if items(pattern_value).count() > items(data_value).count() {
+                let (wanted, held) = (items(pattern_value).count(), items(data_value).count());
+                if !steps.take(wanted + held) || wanted > held {
                     return Ok(false);
                 }
 
@@ -30,7 +34,7 @@ pub fn validate_pattern(
                 // of the data, in any order.
                 for pattern_value in items(pattern_value) {
                     let found = items(data_value)
-                        .any(|v| validate_pattern(v, pattern_value).unwrap_or(false));
+                        .any(|v| validate_pattern(v, pattern_value, steps).unwrap_or(false));
 
                     if !found {
                         return Ok(false);
@@ -49,15 +53,19 @@ mod tests {
 
     use super::*;
 
+    fn matches(value: &dyn MetaValue, pattern: &dyn MetaValue) -> bool {
+        validate_pattern(value, pattern, &Steps::new(1_000)).unwrap()
+    }
+
     #[test]
     fn test_validate_pattern() {
         let pattern = "test".to_string();
         let data = "test".to_string();
-        assert!(validate_pattern(&data, &pattern).unwrap());
+        assert!(matches(&data, &pattern));
 
         let pattern: u64 = 42;
         let data: u64 = 42;
-        assert!(validate_pattern(&data, &pattern).unwrap());
+        assert!(matches(&data, &pattern));
     }
 
     #[test]
@@ -82,7 +90,7 @@ mod tests {
             ..Default::default()
         };
 
-        assert!(validate_pattern(&data, &pattern).unwrap());
+        assert!(matches(&data, &pattern));
 
         let data2 = CodeableConcept {
             coding: None,
@@ -93,7 +101,7 @@ mod tests {
             ..Default::default()
         };
 
-        assert!(!validate_pattern(&data2, &pattern).unwrap());
+        assert!(!matches(&data2, &pattern));
     }
 
     /// `Reference.type` is the Rust field `type_`: a pattern that sets it is
@@ -120,9 +128,9 @@ mod tests {
             ..Default::default()
         };
 
-        assert!(validate_pattern(&reference(Some("Patient")), &pattern).unwrap());
-        assert!(!validate_pattern(&reference(Some("Group")), &pattern).unwrap());
-        assert!(!validate_pattern(&reference(None), &pattern).unwrap());
+        assert!(matches(&reference(Some("Patient")), &pattern));
+        assert!(!matches(&reference(Some("Group")), &pattern));
+        assert!(!matches(&reference(None), &pattern));
     }
 
     #[test]
@@ -147,6 +155,6 @@ mod tests {
             ..Default::default()
         };
 
-        assert!(validate_pattern(&data, &pattern).unwrap());
+        assert!(matches(&data, &pattern));
     }
 }

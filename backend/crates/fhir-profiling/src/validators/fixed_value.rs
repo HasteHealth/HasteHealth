@@ -1,13 +1,23 @@
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_reflect::MetaValue;
 
-use crate::{slicing::items, validators::utilities};
+use crate::{slicing::items, steps::Steps, validators::utilities};
 
 /// Validates perfect match between fixed value and data.
-/// Effectively this is a deep equality check between v1 and
-pub fn is_equal(v1: &dyn MetaValue, v2: &dyn MetaValue) -> Result<bool, OperationOutcomeError> {
+/// Effectively this is a deep equality check between v1 and v2. Out of `steps` the
+/// answer is `false` and means nothing ([`Steps::spent`]).
+pub fn is_equal(
+    v1: &dyn MetaValue,
+    v2: &dyn MetaValue,
+    steps: &Steps,
+) -> Result<bool, OperationOutcomeError> {
+    if !steps.take(1) {
+        return Ok(false);
+    }
     if let Some(primitive) = utilities::primitive_conversion(v1)? {
-        return Ok(Some(primitive) == utilities::primitive_conversion(v2)?);
+        let other = utilities::primitive_conversion(v2)?;
+        let text = primitive.text_steps();
+        return Ok((text == 0 || steps.take(text)) && Some(primitive) == other);
     }
     if v1.fhir_type() != v2.fhir_type() {
         return Ok(false);
@@ -21,11 +31,12 @@ pub fn is_equal(v1: &dyn MetaValue, v2: &dyn MetaValue) -> Result<bool, Operatio
         {
             // Could be an array, so compare the values pairwise and confirm
             // the lengths agree.
-            if items(v1).count() != items(v2).count() {
+            let (held, other) = (items(v1).count(), items(v2).count());
+            if !steps.take(held + other) || held != other {
                 return Ok(false);
             }
             for (v1_value, v2_value) in items(v1).zip(items(v2)) {
-                if !is_equal(v1_value, v2_value)? {
+                if !is_equal(v1_value, v2_value, steps)? {
                     return Ok(false);
                 }
             }
@@ -47,6 +58,10 @@ mod tests {
     };
 
     use super::*;
+
+    fn equal(v1: &dyn MetaValue, v2: &dyn MetaValue) -> bool {
+        is_equal(v1, v2, &Steps::new(1_000)).unwrap()
+    }
 
     #[test]
     fn test_are_metavalues_equal() {
@@ -70,7 +85,7 @@ mod tests {
             ..Default::default()
         };
 
-        assert!(!is_equal(&data, &pattern).unwrap());
+        assert!(!equal(&data, &pattern));
     }
 
     fn uri(value: &str) -> FHIRUri {
@@ -86,8 +101,8 @@ mod tests {
         let b = uri("http://hl7.org/fhir/StructureDefinition/us-core-race");
         let c = uri("http://hl7.org/fhir/StructureDefinition/us-core-ethnicity");
 
-        assert!(is_equal(&a, &b).unwrap());
-        assert!(!is_equal(&a, &c).unwrap());
+        assert!(equal(&a, &b));
+        assert!(!equal(&a, &c));
     }
 
     #[test]
@@ -97,9 +112,9 @@ mod tests {
             ..Default::default()
         };
 
-        assert!(is_equal(&code, &uri("vital-signs")).unwrap());
-        assert!(is_equal(&uri("vital-signs"), &code).unwrap());
-        assert!(!is_equal(&code, &uri("laboratory")).unwrap());
+        assert!(equal(&code, &uri("vital-signs")));
+        assert!(equal(&uri("vital-signs"), &code));
+        assert!(!equal(&code, &uri("laboratory")));
     }
 
     #[test]
@@ -110,8 +125,8 @@ mod tests {
             ..Default::default()
         };
 
-        assert!(is_equal(&missing, &empty).unwrap());
-        assert!(is_equal(&empty, &missing).unwrap());
+        assert!(equal(&missing, &empty));
+        assert!(equal(&empty, &missing));
     }
 
     #[test]
@@ -129,8 +144,8 @@ mod tests {
             ..Default::default()
         };
 
-        assert!(is_equal(&integer, &decimal).unwrap());
-        assert!(!is_equal(&integer, &other_decimal).unwrap());
+        assert!(equal(&integer, &decimal));
+        assert!(!equal(&integer, &other_decimal));
     }
 
     /// `Reference.type` is the Rust field `type_`: it is compared like any other
@@ -144,10 +159,16 @@ mod tests {
             ..Default::default()
         };
 
-        assert!(is_equal(&reference(Some("Patient")), &reference(Some("Patient"))).unwrap());
-        assert!(!is_equal(&reference(Some("Patient")), &reference(Some("Group"))).unwrap());
-        assert!(!is_equal(&reference(Some("Patient")), &reference(None)).unwrap());
-        assert!(!is_equal(&reference(None), &reference(Some("Patient"))).unwrap());
+        assert!(equal(
+            &reference(Some("Patient")),
+            &reference(Some("Patient"))
+        ));
+        assert!(!equal(
+            &reference(Some("Patient")),
+            &reference(Some("Group"))
+        ));
+        assert!(!equal(&reference(Some("Patient")), &reference(None)));
+        assert!(!equal(&reference(None), &reference(Some("Patient"))));
     }
 
     #[test]
@@ -163,7 +184,7 @@ mod tests {
             ..Default::default()
         };
 
-        assert!(is_equal(&coding("vital-signs"), &coding("vital-signs")).unwrap());
-        assert!(!is_equal(&coding("vital-signs"), &coding("laboratory")).unwrap());
+        assert!(equal(&coding("vital-signs"), &coding("vital-signs")));
+        assert!(!equal(&coding("vital-signs"), &coding("laboratory")));
     }
 }

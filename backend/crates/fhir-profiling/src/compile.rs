@@ -8,6 +8,8 @@
 //! list; the result is self-contained (it clones the constraint values it
 //! needs) so it can be cached and shared between requests.
 
+use std::collections::HashMap;
+
 use haste_codegen::utilities::extract::field_name;
 use haste_fhir_model::{
     terminology::{BindingStrength, DiscriminatorType},
@@ -136,6 +138,16 @@ pub(crate) enum DiscriminatorPath {
     Expression(String),
 }
 
+impl DiscriminatorPath {
+    /// How many member names the path goes through.
+    pub(crate) fn depth(&self) -> usize {
+        match self {
+            DiscriminatorPath::Members(members) => members.len(),
+            DiscriminatorPath::This | DiscriminatorPath::Expression(_) => 0,
+        }
+    }
+}
+
 #[derive(Debug)]
 pub(crate) enum SlicingError {
     NoDiscriminators,
@@ -203,23 +215,32 @@ pub(crate) fn compile(sd: &dyn StructureDefinitionView) -> Result<CompiledProfil
     Ok(CompiledProfile {
         id: sd.id().unwrap_or("unknown").to_string(),
         nodes,
-        canonicals: canonicals.0,
+        canonicals: canonicals.by_slot(),
         matcher_count,
     })
 }
 
+/// The slot of each canonical, numbered in order of first use.
 #[derive(Default)]
-struct Canonicals(Vec<String>);
+struct Canonicals(HashMap<String, CanonicalSlot>);
 
 impl Canonicals {
     fn slot(&mut self, canonical: &str) -> CanonicalSlot {
-        self.0
-            .iter()
-            .position(|known| known == canonical)
-            .unwrap_or_else(|| {
-                self.0.push(canonical.to_string());
-                self.0.len() - 1
-            })
+        if let Some(slot) = self.0.get(canonical) {
+            return *slot;
+        }
+        let slot = self.0.len();
+        self.0.insert(canonical.to_string(), slot);
+        slot
+    }
+
+    /// The canonicals by slot.
+    fn by_slot(self) -> Vec<String> {
+        let mut canonicals = vec![String::new(); self.0.len()];
+        for (canonical, slot) in self.0 {
+            canonicals[slot] = canonical;
+        }
+        canonicals
     }
 }
 

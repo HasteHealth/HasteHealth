@@ -19,16 +19,45 @@ use std::sync::Arc;
 mod compile;
 mod graph;
 mod slicing;
+mod steps;
 mod validate;
 mod validators;
 
+/// What one validation of a value against a profile may cost.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ValidationLimits {
+    /// Most steps the validation takes: a value read against an element, a type, a slice
+    /// or an entry of a pattern, 64 bytes of text compared, or a byte of an issue
+    /// reported. One that would take more is refused as `too-costly`.
+    pub max_steps: u64,
+}
+
+impl Default for ValidationLimits {
+    fn default() -> Self {
+        Self {
+            max_steps: steps::MAX_STEPS,
+        }
+    }
+}
+
 pub struct FHIRProfileArguments<Resolver: CanonicalResolver> {
     resolver: Arc<Resolver>,
+    limits: ValidationLimits,
 }
 
 impl<Resolver: CanonicalResolver> FHIRProfileArguments<Resolver> {
     pub fn new(resolver: Arc<Resolver>) -> Self {
-        Self { resolver }
+        Self {
+            resolver,
+            limits: ValidationLimits::default(),
+        }
+    }
+
+    /// The arguments, with `limits` in place of the default ones.
+    #[must_use]
+    pub fn with_limits(mut self, limits: ValidationLimits) -> Self {
+        self.limits = limits;
+        self
     }
 }
 
@@ -37,6 +66,7 @@ pub struct FHIRProfileCTX<'a, Resolver: CanonicalResolver> {
     resolver: Arc<Resolver>,
     profile: Arc<Resource>,
     root: &'a dyn MetaValue,
+    limits: ValidationLimits,
 }
 
 impl<'a, Resolver: CanonicalResolver> FHIRProfileCTX<'a, Resolver> {
@@ -61,6 +91,7 @@ impl<'a, Resolver: CanonicalResolver> FHIRProfileCTX<'a, Resolver> {
             resolver,
             profile,
             root,
+            limits: ValidationLimits::default(),
         })
     }
 
@@ -84,8 +115,10 @@ impl<'a, Resolver: CanonicalResolver> FHIRProfileCTX<'a, Resolver> {
 /// # Errors
 ///
 /// Returns [`OperationOutcomeError`] if:
-/// - validating an element fails; or
-/// - the profile does not have a derivation of `constraint`.
+/// - validating an element fails;
+/// - the profile does not have a derivation of `constraint`; or
+/// - the value takes more work to validate against the profile than one validation may
+///   do (`too-costly`, 422).
 pub async fn validate_profile(
     ctx: Arc<FHIRProfileCTX<'_, impl CanonicalResolver>>,
 ) -> Result<Outcome, OperationOutcomeError> {
@@ -97,7 +130,7 @@ pub async fn validate_profile(
     }
     let graph = graph::graph_for(ctx.resolver.as_ref(), &ctx.profile).await?;
     Ok(Outcome {
-        issue: validate::validate(&graph, ctx.root)?,
+        issue: validate::validate(&graph, ctx.root, ctx.limits.max_steps)?,
     })
 }
 
@@ -121,7 +154,8 @@ pub async fn validate_profile_by_url(
         return Ok(Outcome::default());
     };
 
-    let ctx = Arc::new(FHIRProfileCTX::new(args.resolver.clone(), profile, value)?);
+    let mut ctx = FHIRProfileCTX::new(args.resolver.clone(), profile, value)?;
+    ctx.limits = args.limits;
 
-    validate_profile(ctx).await
+    validate_profile(Arc::new(ctx)).await
 }
