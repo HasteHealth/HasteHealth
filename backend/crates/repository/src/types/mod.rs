@@ -34,19 +34,26 @@ impl FHIRMethod {
     }
 }
 
-#[derive(sqlx::Type, Debug, Clone, Copy, PartialEq, Eq, Hash)]
-#[sqlx(type_name = "search_index_backend", rename_all = "lowercase")]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum SearchIndexBackend {
     Elasticsearch,
     Postgres,
 }
 
+impl SearchIndexBackend {
+    /// The backend's name, which is also its consumer in `feed_cursors`.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            SearchIndexBackend::Elasticsearch => "elasticsearch",
+            SearchIndexBackend::Postgres => "postgres",
+        }
+    }
+}
+
 impl std::fmt::Display for SearchIndexBackend {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            SearchIndexBackend::Elasticsearch => write!(f, "elasticsearch"),
-            SearchIndexBackend::Postgres => write!(f, "postgres"),
-        }
+        f.write_str(self.as_str())
     }
 }
 

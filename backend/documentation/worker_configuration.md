@@ -49,6 +49,26 @@ This is the same `HASTE_` prefix and TOML file used by the [server](./server_con
 | ---------------------- | ---------------------------- | ------- | ------------------------------------------------------------------------------------- |
 | `max_concurrent_limit` | `HASTE_MAX_CONCURRENT_LIMIT` | `1000`  | Max number of resources fetched/indexed per tenant on each pass of the indexing loop. |
 | `poll_interval_ms`     | `HASTE_POLL_INTERVAL_MS`     | `100`   | How long the loop sleeps after a pass in which no project had anything new to index. Passes that found rows run back to back. |
+| `project_concurrency`  | `HASTE_PROJECT_CONCURRENCY`  | `10`    | How many projects one pass claims and indexes at the same time. Its earlier name, `tenant_concurrency` (`HASTE_TENANT_CONCURRENCY`), is still read; the worker does not start when both names are given. |
+| `lease_seconds`        | `HASTE_LEASE_SECONDS`        | `30`    | How long a claim holds a project for this worker. See [Leases](#leases).              |
+
+#### Leases
+
+Any number of indexing workers can run against one database. Each pass, a
+worker claims projects that have rows to index and that no other worker holds,
+the ones claimed longest ago first, and holds each for `lease_seconds`: the
+lease is recorded in the project's row of `feed_cursors`. While a batch is being
+indexed its lease is renewed every third of `lease_seconds`, so a batch may take
+longer than a lease. Acknowledging the batch moves the project's position and
+ends the lease.
+
+A worker that dies, or loses its database connection for a whole lease, stops
+renewing, and another worker claims its projects once their leases run out. The
+first worker's batch is then not acknowledged, and its rows are indexed again by
+the second. A batch whose write to the search index failed also keeps its lease
+until it runs out, so that project is retried after up to `lease_seconds`. A
+shorter lease recovers sooner; one shorter than a few seconds risks losing
+projects to a slow renewal.
 
 #### `[repo]` — resource storage backend
 
@@ -100,6 +120,8 @@ values as the server.
 ```toml
 max_concurrent_limit = 1000
 poll_interval_ms = 100
+project_concurrency = 10
+lease_seconds = 30
 
 [repo]
 backend = "postgres"

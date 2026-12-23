@@ -33,4 +33,5 @@ tokio = { workspace = true, features = ["macros", "rt", "rt-multi-thread", "sync
 tracing = { workspace = true }
 
 [dev-dependencies]
+figment = { workspace = true, features = ["toml", "env", "test"] }
 haste-fhir-client = { path = "../fhir-client", version = "0.*" }

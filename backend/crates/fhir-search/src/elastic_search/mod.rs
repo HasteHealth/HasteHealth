@@ -302,6 +302,35 @@ struct BulkResponse {
     errors: bool,
 }
 
+/// Why the operation of a bulk item did not take effect, if it did not. An
+/// item is a single-key object named for its action, e.g. `{"index": {...}}`
+/// or `{"delete": {...}}`.
+///
+/// A delete of a document the index does not hold answers 404 with the
+/// result `not_found` and no error. The document is gone, as the delete
+/// asks, so it is done: a delete sent again after its batch failed part-way,
+/// or of a resource whose create never reached the index, answers so. A
+/// delete that failed (no such index, say) carries an error and no result.
+fn item_failure(item: &serde_json::Value) -> Option<String> {
+    let Some((action, result)) = item.as_object().and_then(|item| item.iter().next()) else {
+        return Some(format!(
+            "Unexpected Elasticsearch bulk item shape: '{item}'"
+        ));
+    };
+    match result["status"].as_u64() {
+        Some(status) if (200..300).contains(&status) => None,
+        Some(404) if action == "delete" && result["result"] == "not_found" => None,
+        status => {
+            let reason = result["error"]["reason"]
+                .as_str()
+                .unwrap_or("unknown error");
+            Some(format!(
+                "Elasticsearch indexing failed (status {status:?}): {reason}"
+            ))
+        }
+    }
+}
+
 /// Processes the Elasticsearch bulk response, attributing each per-item result
 /// back to the resource that produced it. Elasticsearch indexes bulk items
 /// independently, so one bad document does not prevent the rest of the batch
@@ -328,31 +357,12 @@ fn process_bulk_response(
     // See https://www.elastic.co/docs/api/doc/elasticsearch/operation/operation-bulk.
 
     for (item, resource) in bulk_response.items.iter().zip(sent_resources) {
-        // Each item is a single-key object, e.g. `{"index": {...}}` or `{"delete": {...}}`.
-        if let Some(op_result) = item.as_object().and_then(|o| o.values().next()) {
-            match op_result["status"].as_u64() {
-                Some(status) if (200..300).contains(&status) => succeeded += 1,
-                status => {
-                    let reason = op_result["error"]["reason"]
-                        .as_str()
-                        .unwrap_or("unknown error");
-                    failed.push(IndexFailure {
-                        error: OperationOutcomeError::fatal(
-                            IssueType::exception(),
-                            format!("Elasticsearch indexing failed (status {status:?}): {reason}"),
-                        ),
-                        resource,
-                    });
-                }
-            }
-        } else {
-            failed.push(IndexFailure {
-                error: OperationOutcomeError::fatal(
-                    IssueType::exception(),
-                    format!("Unexpected Elasticsearch bulk item shape: '{item}'"),
-                ),
+        match item_failure(item) {
+            None => succeeded += 1,
+            Some(message) => failed.push(IndexFailure {
+                error: OperationOutcomeError::fatal(IssueType::exception(), message),
                 resource,
-            });
+            }),
         }
     }
 
@@ -952,6 +962,7 @@ impl<SearchParameterResolver: SearchParameterResolve> SearchEngine
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde_json::json;
 
     /// R4's index keeps the name it has in every deployment, and each
     /// release has an index of its own.
@@ -1131,6 +1142,71 @@ WiqMJDeiOPDQ1AIgIz42qTedyb4B+Hl7coBkQWEy7YXIQ71RNWfWkJGp6vQ=\n\
             flatten_parameter_field_name("https://sub.acme.io/v1.2/x"),
             "https://sub_acme_io/v1_2/x"
         );
+    }
+
+    #[test]
+    fn a_bulk_item_that_took_effect_has_no_failure() {
+        for item in [
+            json!({"index": {"_id": "1", "result": "created", "status": 201}}),
+            json!({"index": {"_id": "1", "result": "updated", "status": 200}}),
+            json!({"delete": {"_id": "1", "result": "deleted", "status": 200}}),
+        ] {
+            assert_eq!(item_failure(&item), None, "{item}");
+        }
+    }
+
+    /// As Elasticsearch answers a delete of a document it does not hold.
+    #[test]
+    fn a_delete_of_a_document_already_gone_has_no_failure() {
+        let item = json!({"delete": {
+            "_index": "test", "_id": "2", "_version": 1, "result": "not_found",
+            "_shards": {"total": 2, "successful": 1, "failed": 0},
+            "status": 404, "_seq_no": 1, "_primary_term": 2
+        }});
+        assert_eq!(item_failure(&item), None);
+    }
+
+    /// A 404 is a failure of anything but a delete that found no document:
+    /// a delete from an index that is not there, and a write that found none.
+    #[test]
+    fn any_other_404_is_a_failure() {
+        for (item, reason) in [
+            (
+                json!({"delete": {"_id": "2", "status": 404, "error": {
+                    "type": "index_not_found_exception", "reason": "no such index [test]"}}}),
+                "no such index [test]",
+            ),
+            (
+                json!({"index": {"_id": "2", "status": 404, "error": {
+                    "type": "index_not_found_exception", "reason": "no such index [test]"}}}),
+                "no such index [test]",
+            ),
+            (
+                json!({"index": {"_id": "2", "result": "not_found", "status": 404}}),
+                "unknown error",
+            ),
+        ] {
+            assert_eq!(
+                item_failure(&item),
+                Some(format!(
+                    "Elasticsearch indexing failed (status Some(404)): {reason}"
+                )),
+                "{item}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_bulk_item_that_failed_or_has_no_action_is_a_failure() {
+        let rejected = json!({"index": {"_id": "1", "status": 400, "error": {
+            "type": "mapper_parsing_exception", "reason": "failed to parse"}}});
+        assert_eq!(
+            item_failure(&rejected).as_deref(),
+            Some("Elasticsearch indexing failed (status Some(400)): failed to parse")
+        );
+        assert!(item_failure(&json!({})).is_some());
+        assert!(item_failure(&json!("index")).is_some());
+        assert!(item_failure(&json!({"delete": {"result": "not_found"}})).is_some());
     }
 
     #[test]

@@ -137,8 +137,8 @@ impl SearchEngineBackend {
         }
     }
 
-    /// Which `search_index_locks` row this backend's indexing progress is
-    /// tracked under.
+    /// Which consumer's `feed_cursors` rows hold this backend's indexing
+    /// progress.
     #[must_use]
     pub const fn lock_kind(&self) -> SearchIndexBackend {
         match self {
