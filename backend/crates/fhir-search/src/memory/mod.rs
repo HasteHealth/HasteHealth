@@ -20,18 +20,19 @@ pub struct SearchParametersIndex {
 }
 
 impl SearchParametersIndex {
-    /// `search_parameters`, each placed where the list has it.
+    /// `search_parameters`, each placed where the list has it. One without a
+    /// code is left out: it has no name to be indexed or searched by.
     ///
     /// # Panics
     ///
-    /// Panics if a search parameter has no id or no code.
+    /// Panics if a search parameter has no id.
     #[must_use]
     pub fn new(level: &ParameterLevel, search_parameters: Vec<SearchParameterView>) -> Self {
         let mut index = SearchParametersIndex {
             by_id: (0..)
                 .zip(search_parameters)
+                .filter(|(_, parameter)| parameter.code.value.is_some())
                 .map(|(place, parameter)| {
-                    assert!(parameter.code.value.is_some(), "it has a code");
                     let id = parameter.id.clone().expect("it has an id");
                     let parameter = ResolvedParameter::new(level.clone(), Arc::new(parameter));
                     (id, (place, parameter))
@@ -251,6 +252,42 @@ pub fn system_parameters_by_code(release: FHIRRelease) -> &'static [&'static Sea
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A `SearchParameter` of Patient with id `id`, whose code is `code`.
+    fn parameter(id: &str, code: &str) -> SearchParameterView {
+        let json = format!(
+            r#"{{"resourceType":"SearchParameter","id":"{id}","url":"http://example.org/SearchParameter/{id}","name":"{id}","status":"active","description":"{id}",{code},"base":["Patient"],"type":"string","expression":"Patient.id"}}"#
+        );
+        SearchParameterView::all_in(
+            FHIRRelease::R4
+                .parse_any_type(json.as_bytes())
+                .expect("a SearchParameter"),
+        )
+        .pop()
+        .expect("it is one")
+    }
+
+    /// A code may be extensions alone, with no value.
+    #[test]
+    fn a_parameter_without_a_code_is_left_out() {
+        let without = parameter(
+            "without",
+            r#""_code":{"extension":[{"url":"http://example.org/reason","valueString":"none"}]}"#,
+        );
+        assert!(without.code.value.is_none());
+
+        let index = SearchParametersIndex::new(
+            &ParameterLevel::Project,
+            vec![without, parameter("with", r#""code":"nick""#)],
+        );
+        let ids: Vec<_> = index
+            .all_parameters()
+            .into_iter()
+            .filter_map(|parameter| parameter.search_parameter.id.clone())
+            .collect();
+        assert_eq!(ids, ["with"]);
+        assert!(index.get(Some(&AnyResourceType::Patient), "nick").is_some());
+    }
 
     /// Each release has the parameters its own definitions give it.
     #[test]
