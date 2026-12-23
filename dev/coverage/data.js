@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798055013384,
+  "lastUpdate": 1798056435185,
   "repoUrl": "https://github.com/HasteHealth/HasteHealth",
   "entries": {
     "Coverage": [
@@ -5310,6 +5310,36 @@ window.BENCHMARK_DATA = {
             "value": 56,
             "unit": "%",
             "extra": "48066 of 85858 lines"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "ralph@haste.health",
+            "name": "RP",
+            "username": "confused-moniker"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "eb429edaacac9f69e6c346686212cae8dfc55fd5",
+          "message": "frontend: domutils stays on the versions its users are written for (#1782)",
+          "timestamp": "2026-12-23T13:51:44-06:00",
+          "tree_id": "baf574dde01630e26096736f245dfb78797c1b01",
+          "url": "https://github.com/HasteHealth/HasteHealth/commit/eb429edaacac9f69e6c346686212cae8dfc55fd5"
+        },
+        "date": 1798056433272,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "Unit test line coverage",
+            "value": 56,
+            "unit": "%",
+            "extra": "48046 of 85858 lines"
           }
         ]
       }
