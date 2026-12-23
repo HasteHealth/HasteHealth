@@ -1320,7 +1320,7 @@ fn bind_columns<'q>(
             Some(ColumnValue::BigInt(value)) => query.bind(*value),
             Some(ColumnValue::Double(value)) => query.bind(*value),
             None => match column.column_type {
-                ColumnType::Text => query.bind(None::<String>),
+                ColumnType::Text | ColumnType::ExactText => query.bind(None::<String>),
                 ColumnType::BigInt => query.bind(None::<i64>),
                 ColumnType::Double => query.bind(None::<f64>),
             },
