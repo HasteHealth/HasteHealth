@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797995009159,
+  "lastUpdate": 1798055013384,
   "repoUrl": "https://github.com/HasteHealth/HasteHealth",
   "entries": {
     "Coverage": [
@@ -5280,6 +5280,36 @@ window.BENCHMARK_DATA = {
             "value": 56,
             "unit": "%",
             "extra": "48047 of 85858 lines"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "41898282+github-actions[bot]@users.noreply.github.com",
+            "name": "github-actions[bot]",
+            "username": "github-actions[bot]"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "81b583d902b49e60d0d9c4a348809244d1bcb988",
+          "message": "Fix frontend audit findings (#1778)\n\nCo-authored-by: github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>",
+          "timestamp": "2026-12-23T13:28:00-06:00",
+          "tree_id": "ad969ed873d3ca2d26b7c5db18a64606ee38a9ea",
+          "url": "https://github.com/HasteHealth/HasteHealth/commit/81b583d902b49e60d0d9c4a348809244d1bcb988"
+        },
+        "date": 1798055012303,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "Unit test line coverage",
+            "value": 56,
+            "unit": "%",
+            "extra": "48066 of 85858 lines"
           }
         ]
       }
