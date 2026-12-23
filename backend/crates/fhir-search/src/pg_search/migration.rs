@@ -450,8 +450,9 @@ fn statistics_target(name: &str) -> String {
 /// statistics objects over the table.
 struct CollatedTable {
     name: String,
-    /// `(column, collation)`.
-    columns: Vec<(String, &'static str)>,
+    /// Only the columns under a collation of their own, not every column of
+    /// the table: `(column, collation)`.
+    collated_columns: Vec<(String, &'static str)>,
     statistics: Vec<String>,
 }
 
@@ -469,7 +470,7 @@ fn collated_tables(registry: &SchemaRegistry) -> Vec<CollatedTable> {
 
     std::iter::once(CollatedTable {
         name: resource_table_name(registry.release),
-        columns: ANCHOR_EXACT_TEXT
+        collated_columns: ANCHOR_EXACT_TEXT
             .into_iter()
             .map(|column| (column.to_string(), EXACT_TEXT_COLLATION))
             .chain(of_defs(&registry.anchor.columns))
@@ -479,7 +480,7 @@ fn collated_tables(registry: &SchemaRegistry) -> Vec<CollatedTable> {
     .chain(SHARED_TABLES.into_iter().map(|table| {
         CollatedTable {
             name: shared_table_name(registry.release, table),
-            columns: shared_value_columns(table)
+            collated_columns: shared_value_columns(table)
                 .iter()
                 .filter_map(|column| Some((column.name.to_string(), column.collation?)))
                 .collect(),
@@ -494,7 +495,7 @@ fn collated_tables(registry: &SchemaRegistry) -> Vec<CollatedTable> {
     }))
     .chain(types.into_iter().map(|schema| CollatedTable {
         name: schema.table_name.clone(),
-        columns: of_defs(&schema.columns),
+        collated_columns: of_defs(&schema.columns),
         statistics: vec![],
     }))
     .collect()
@@ -509,7 +510,7 @@ fn collated_tables(registry: &SchemaRegistry) -> Vec<CollatedTable> {
 /// objects over them, so the targets are set again and the table analyzed.
 fn collate(existing: &HashSet<Object>, table: &CollatedTable) -> Option<String> {
     let alterations: Vec<String> = table
-        .columns
+        .collated_columns
         .iter()
         .filter(|(column, collation)| {
             existing.contains(&Object::Column {
@@ -641,7 +642,7 @@ mod tests {
     fn collated_table() -> CollatedTable {
         CollatedTable {
             name: "t".to_string(),
-            columns: vec![
+            collated_columns: vec![
                 ("system".to_string(), EXACT_TEXT_COLLATION),
                 ("code".to_string(), EXACT_TEXT_COLLATION),
             ],
@@ -710,7 +711,7 @@ mod tests {
             collated_tables(&registry)
                 .into_iter()
                 .find(|collated| collated.name == name)
-                .map(|collated| (collated.columns, collated.statistics))
+                .map(|collated| (collated.collated_columns, collated.statistics))
         };
 
         assert_eq!(
