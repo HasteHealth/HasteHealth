@@ -6,7 +6,9 @@
 //! 2. **Write**: one set-based statement per table for the whole batch, in a
 //!    single transaction (~15 statements for 1000 resources). Postgres aborts
 //!    the transaction on any error, so a failure here fails the batch and the
-//!    worker retries it.
+//!    worker retries it. The transaction first checks that the batch's lease
+//!    is still the latest the project has been written under, and writes
+//!    nothing otherwise.
 
 use std::collections::HashMap;
 use std::fmt::Write as _;
@@ -21,12 +23,13 @@ use sqlx::{AssertSqlSafe, Pool, Postgres, Row, postgres::PgRow};
 use super::{
     PgSearchError, keys, resource_to_search_index,
     schema::{
-        ColumnDef, ColumnType, ParamColumns, ResourceTypeSchema, SHARED_TABLES, SchemaRegistry,
-        SharedTable, column_index, resource_table_name, shared_table_name, shared_value_columns,
+        ColumnDef, ColumnType, LEASE_EPOCHS_TABLE, ParamColumns, ResourceTypeSchema, SHARED_TABLES,
+        SchemaRegistry, SharedTable, column_index, resource_table_name, shared_table_name,
+        shared_value_columns,
     },
 };
 use crate::{
-    IndexFailure, IndexOutcome, IndexResource, ParameterLevel, ResolvedParameter,
+    IndexFailure, IndexOutcome, IndexResource, LeaseSuperseded, ParameterLevel, ResolvedParameter,
     expression_branches,
     indexing_conversion::{
         DateRange, DynamicParameterEntry, InsertableIndex, QuantityRange, ReferenceIndex,
@@ -65,6 +68,7 @@ pub async fn index_resources(
     schema_registry: &Arc<SchemaRegistry>,
     fp_engine: Arc<FPEngine>,
     resources: Vec<IndexResource>,
+    lease_epoch: i64,
 ) -> Result<IndexOutcome, OperationOutcomeError> {
     let total = resources.len();
     tracing::trace!("PG search: indexing {} resources", total);
@@ -100,7 +104,7 @@ pub async fn index_resources(
         );
     }
 
-    failed.extend(write_converted(pool, schema_registry, converted).await?);
+    failed.extend(write_converted(pool, schema_registry, converted, lease_epoch).await?);
 
     Ok(IndexOutcome {
         succeeded: total - failed.len(),
@@ -986,11 +990,13 @@ fn assemble_rows<'a>(
         )
 }
 
-/// Writes the batch in one transaction.
+/// Writes the batch in one transaction, under the lease of `lease_epoch`.
 ///
-/// The anchor goes first: its upsert allocates or keeps each `res_key` and
-/// reports which resources already existed. Only those and deletes have old
-/// rows to clear. Any failure aborts the transaction.
+/// The lease goes first: the transaction writes nothing unless each project
+/// of the batch is still its lease's to write (see [`hold_lease`]). Then the
+/// anchor: its upsert allocates or keeps each `res_key` and reports which
+/// resources already existed. Only those and deletes have old rows to clear.
+/// Any failure aborts the transaction.
 ///
 /// `converted` is sorted by key: one lock order for every writer, so
 /// overlapping batches queue instead of deadlocking.
@@ -998,6 +1004,7 @@ async fn write_batch(
     pool: &Pool<Postgres>,
     schema_registry: &SchemaRegistry,
     converted: &[Converted],
+    lease_epoch: i64,
 ) -> Result<(), OperationOutcomeError> {
     let (deletes, writes): (Vec<&Converted>, Vec<&Converted>) =
         converted.iter().partition(|entry| entry.write.is_none());
@@ -1006,6 +1013,23 @@ async fn write_batch(
         .begin()
         .await
         .map_err(|e| write_error("Failed to begin PG search transaction", e))?;
+
+    // One project in a worker's batch; sorted, so any more are held in order.
+    let mut projects: Vec<(&str, &str)> = converted
+        .iter()
+        .map(|entry| (entry.key.tenant.as_str(), entry.key.project.as_str()))
+        .collect();
+    projects.dedup();
+    for (tenant, project) in projects {
+        if let Some(superseded) = hold_lease(tx.as_mut(), tenant, project, lease_epoch).await? {
+            // Ends the transaction now, and with it this writer's hold on
+            // the row a later lease's writers are checking.
+            tx.rollback()
+                .await
+                .map_err(|e| write_error("Failed to end a refused PG search transaction", e))?;
+            return Err(superseded.into());
+        }
+    }
 
     let removed = delete_anchors(tx.as_mut(), schema_registry, &deletes).await?;
     let anchors = upsert_anchors(tx.as_mut(), schema_registry, &writes).await?;
@@ -1047,13 +1071,14 @@ async fn write_converted(
     pool: &Pool<Postgres>,
     schema_registry: &SchemaRegistry,
     mut converted: Vec<Converted>,
+    lease_epoch: i64,
 ) -> Result<Vec<IndexFailure>, OperationOutcomeError> {
     if converted.is_empty() {
         return Ok(Vec::new());
     }
     converted.sort_by(|a, b| a.key.cmp(&b.key));
 
-    match write_batch(pool, schema_registry, &converted).await {
+    match write_batch(pool, schema_registry, &converted, lease_epoch).await {
         Ok(()) => Ok(Vec::new()),
         Err(error) if rejects_the_rows(&error) => {
             tracing::warn!(
@@ -1061,7 +1086,7 @@ async fn write_converted(
                 "PG search: a batch of {} was rejected; writing its resources one at a time.",
                 converted.len()
             );
-            write_each(pool, schema_registry, converted).await
+            write_each(pool, schema_registry, converted, lease_epoch).await
         }
         Err(error) => Err(error),
     }
@@ -1073,11 +1098,19 @@ async fn write_each(
     pool: &Pool<Postgres>,
     schema_registry: &SchemaRegistry,
     converted: Vec<Converted>,
+    lease_epoch: i64,
 ) -> Result<Vec<IndexFailure>, OperationOutcomeError> {
     let mut failed = Vec::new();
 
     for entry in converted {
-        match write_batch(pool, schema_registry, std::slice::from_ref(&entry)).await {
+        match write_batch(
+            pool,
+            schema_registry,
+            std::slice::from_ref(&entry),
+            lease_epoch,
+        )
+        .await
+        {
             Ok(()) => {}
             Err(error) if rejects_the_rows(&error) => failed.push(IndexFailure {
                 resource: entry.resource,
@@ -1110,6 +1143,93 @@ fn rejects_the_rows(error: &OperationOutcomeError) -> bool {
 fn write_error(step: &str, error: sqlx::Error) -> OperationOutcomeError {
     OperationOutcomeError::fatal(IssueType::exception(), format!("{step}: {error}"))
         .with_source(error)
+}
+
+/// Has the transaction of `conn` hold the project for the lease of
+/// `lease_epoch`, or returns what superseded that lease.
+///
+/// [`LEASE_EPOCHS_TABLE`] holds the highest epoch the project's index has
+/// been written to under. A lease's later writers find the row at their
+/// epoch and share it, so they write at the same time. Its first writer
+/// finds the row lower, or missing, and raises it, which waits for the
+/// writers of earlier leases still sharing it: what they write lands before
+/// anything of this lease does. A writer that finds the row higher has lost
+/// the cursor to the lease that raised it, and is refused.
+///
+/// Either way the row is held until the transaction ends, so no later lease
+/// raises it, and so writes, while this one is still writing.
+async fn hold_lease(
+    conn: &mut sqlx::PgConnection,
+    tenant: &str,
+    project: &str,
+    lease_epoch: i64,
+) -> Result<Option<LeaseSuperseded>, OperationOutcomeError> {
+    let failed = |e| write_error("Failed to check the lease of a PG search write", e);
+
+    if shares_lease(&mut *conn, tenant, project, lease_epoch)
+        .await
+        .map_err(failed)?
+    {
+        return Ok(None);
+    }
+
+    let raised = sqlx::query(AssertSqlSafe(format!(
+        "INSERT INTO {LEASE_EPOCHS_TABLE} AS held (tenant, project, epoch) VALUES ($1, $2, $3) \
+         ON CONFLICT (tenant, project) DO UPDATE SET epoch = EXCLUDED.epoch \
+         WHERE held.epoch < EXCLUDED.epoch \
+         RETURNING epoch"
+    )))
+    .bind(tenant)
+    .bind(project)
+    .bind(lease_epoch)
+    .fetch_optional(&mut *conn)
+    .await
+    .map_err(failed)?;
+    if raised.is_some() {
+        return Ok(None);
+    }
+
+    // Not raised: the row is at this epoch (another writer of the lease
+    // raised it meanwhile) or above it.
+    if shares_lease(&mut *conn, tenant, project, lease_epoch)
+        .await
+        .map_err(failed)?
+    {
+        return Ok(None);
+    }
+    let seen: i64 = sqlx::query_scalar(AssertSqlSafe(format!(
+        "SELECT epoch FROM {LEASE_EPOCHS_TABLE} WHERE tenant = $1 AND project = $2"
+    )))
+    .bind(tenant)
+    .bind(project)
+    .fetch_one(conn)
+    .await
+    .map_err(failed)?;
+    Ok(Some(LeaseSuperseded {
+        held: lease_epoch,
+        seen,
+    }))
+}
+
+/// Whether the project's row is at `lease_epoch`, which then shares it until
+/// the transaction ends. A row at another epoch is not locked: it is left to
+/// the lease it belongs to.
+async fn shares_lease(
+    conn: &mut sqlx::PgConnection,
+    tenant: &str,
+    project: &str,
+    lease_epoch: i64,
+) -> Result<bool, sqlx::Error> {
+    sqlx::query(AssertSqlSafe(format!(
+        "SELECT 1 FROM {LEASE_EPOCHS_TABLE} \
+         WHERE tenant = $1 AND project = $2 AND epoch = $3 FOR SHARE"
+    )))
+    .bind(tenant)
+    .bind(project)
+    .bind(lease_epoch)
+    .fetch_optional(conn)
+    .await
+    .map(|row| row.is_some())
 }
 
 /// Deletes the anchor rows of deleted resources and returns their
@@ -1386,6 +1506,61 @@ async fn insert_type_rows(
 mod tests {
     use super::*;
     use haste_jwt::{ProjectId, ResourceId, TenantId, VersionId};
+
+    /// The epoch [`hold_lease`] finds a transaction's lease superseded by,
+    /// or `None` once the transaction holds the project.
+    async fn held(conn: &mut sqlx::PgConnection, lease_epoch: i64) -> Option<i64> {
+        hold_lease(conn, "tenant", "project", lease_epoch)
+            .await
+            .expect("the lease is checked")
+            .map(|superseded| superseded.seen)
+    }
+
+    /// Writers of one lease hold the project at once. The first writer of a
+    /// later lease waits for them, so everything they write lands before
+    /// anything of the later lease does, and writers of the earlier lease
+    /// that come after it are refused.
+    #[sqlx::test(migrations = "../migrations/sql/search")]
+    async fn a_later_lease_writes_once_the_writers_of_an_earlier_one_are_done(
+        pool: Pool<Postgres>,
+    ) -> sqlx::Result<()> {
+        let mut first = pool.begin().await?;
+        assert_eq!(held(first.as_mut(), 1).await, None);
+        first.commit().await?;
+
+        let (mut one, mut other) = (pool.begin().await?, pool.begin().await?);
+        assert_eq!(held(one.as_mut(), 1).await, None);
+        assert_eq!(held(other.as_mut(), 1).await, None);
+
+        let later = tokio::spawn({
+            let pool = pool.clone();
+            async move {
+                let mut later = pool.begin().await?;
+                let superseded_by = held(later.as_mut(), 2).await;
+                later.commit().await?;
+                Ok::<_, sqlx::Error>(superseded_by)
+            }
+        });
+        // A lease that did not wait would be done long before this.
+        let pause = std::time::Duration::from_millis(300);
+        tokio::time::sleep(pause).await;
+        assert!(!later.is_finished(), "waits for both writers");
+        one.commit().await?;
+        tokio::time::sleep(pause).await;
+        assert!(!later.is_finished(), "waits for the other writer");
+        other.rollback().await?;
+        assert_eq!(later.await.expect("joined")?, None);
+
+        // The earlier lease is refused from here on. A refused writer holds
+        // the project until its transaction ends, which `write_batch` has it
+        // do at once.
+        let mut late = pool.begin().await?;
+        assert_eq!(held(late.as_mut(), 1).await, Some(2));
+        late.rollback().await?;
+        let mut next = pool.begin().await?;
+        assert_eq!(held(next.as_mut(), 3).await, None);
+        Ok(())
+    }
 
     /// The columns of `INSERT INTO <table> (...)`.
     fn inserted_columns(sql: &str) -> Vec<String> {

@@ -15,7 +15,7 @@ use elasticsearch::{
         request::Body,
         transport::{BuildError, SingleNodeConnectionPool, TransportBuilder},
     },
-    params::Refresh,
+    params::{Refresh, VersionType},
 };
 use haste_fhir_client::request::SearchRequest;
 use haste_fhir_model::terminology::{BoundCode, SearchParamType};
@@ -181,6 +181,17 @@ pub fn create_es_client(
     Ok(Arc::new(elasticsearch_client))
 }
 
+/// How a document's version, its row's `sequence` in the repository, is
+/// compared with the one the index holds for the document: a write or a
+/// delete at an older version is refused, so one that comes late or out of
+/// order cannot put a resource back to an earlier state. The same version is
+/// written again, as a batch indexed a second time and a reindex need.
+///
+/// Elasticsearch remembers the version a document was deleted at for the
+/// index's `gc_deletes` ([`migration::GC_DELETES`]) and no longer: an older
+/// version written after that is taken as a new document.
+const WRITE_VERSION_TYPE: VersionType = VersionType::ExternalGte;
+
 type Tasks = tokio::task::JoinHandle<(IndexResource, Result<Bytes, OperationOutcomeError>)>;
 
 /// What a batch's resources are indexed with, resolved once for each type it
@@ -302,6 +313,9 @@ struct BulkResponse {
     errors: bool,
 }
 
+/// The `error.type` of a bulk item that Elasticsearch refused for its version.
+const VERSION_CONFLICT: &str = "version_conflict_engine_exception";
+
 /// Why the operation of a bulk item did not take effect, if it did not. An
 /// item is a single-key object named for its action, e.g. `{"index": {...}}`
 /// or `{"delete": {...}}`.
@@ -311,6 +325,11 @@ struct BulkResponse {
 /// asks, so it is done: a delete sent again after its batch failed part-way,
 /// or of a resource whose create never reached the index, answers so. A
 /// delete that failed (no such index, say) carries an error and no result.
+///
+/// An item whose version is older than the one the index holds for its
+/// document, or remembers deleting it at, answers 409 with a version
+/// conflict. The index is past that version, so the item is done too: it
+/// came late, or from a worker that has lost its lease.
 fn item_failure(item: &serde_json::Value) -> Option<String> {
     let Some((action, result)) = item.as_object().and_then(|item| item.iter().next()) else {
         return Some(format!(
@@ -320,6 +339,7 @@ fn item_failure(item: &serde_json::Value) -> Option<String> {
     match result["status"].as_u64() {
         Some(status) if (200..300).contains(&status) => None,
         Some(404) if action == "delete" && result["result"] == "not_found" => None,
+        Some(409) if result["error"]["type"] == VERSION_CONFLICT => None,
         status => {
             let reason = result["error"]["reason"]
                 .as_str()
@@ -598,6 +618,8 @@ impl<SearchParameterResolver: SearchParameterResolve + 'static>
                 let op: BulkOperation<HashMap<String, InsertableIndex>> =
                     BulkOperation::delete(index_id)
                         .index(search_index_name)
+                        .version(resource.sequence)
+                        .version_type(WRITE_VERSION_TYPE)
                         .into();
 
                 serialize_bulk_operation(&op)
@@ -635,6 +657,8 @@ impl<SearchParameterResolver: SearchParameterResolve + 'static>
         let op = BulkOperation::index(elastic_index)
             .id(index_id)
             .index(search_index_name)
+            .version(resource.sequence)
+            .version_type(WRITE_VERSION_TYPE)
             .into();
 
         serialize_bulk_operation(&op)
@@ -931,6 +955,9 @@ impl<SearchParameterResolver: SearchParameterResolve> SearchEngine
         fhir_version: SupportedFHIRVersions,
         resources: Vec<IndexResource>,
         own_parameters: Option<&SearchParametersIndex>,
+        // No transaction to check a lease in: each document is written under
+        // its version instead (`WRITE_VERSION_TYPE`).
+        _lease_epoch: i64,
     ) -> Result<IndexOutcome, OperationOutcomeError> {
         // A batch that writes a `SearchParameter` is searchable once this
         // returns: a search by a new parameter finds it in the index.
@@ -1196,6 +1223,35 @@ WiqMJDeiOPDQ1AIgIz42qTedyb4B+Hl7coBkQWEy7YXIQ71RNWfWkJGp6vQ=\n\
         }
     }
 
+    /// As Elasticsearch answers a write or a delete at a version older than
+    /// the one it holds, or remembers deleting, for the document.
+    #[test]
+    fn an_item_older_than_the_indexed_version_has_no_failure() {
+        for action in ["index", "delete"] {
+            let item = json!({action: {
+                "_index": "test", "_id": "2", "status": 409,
+                "error": {
+                    "type": "version_conflict_engine_exception",
+                    "reason": "[2]: version conflict, current version [7] is higher than the one provided [5]",
+                    "index_uuid": "aAsFqTI0Tc2W0LCWgPNrOA", "shard": "0", "index": "test"
+                }
+            }});
+            assert_eq!(item_failure(&item), None, "{action}");
+        }
+    }
+
+    /// A 409 that is not a version conflict is still a failure.
+    #[test]
+    fn any_other_409_is_a_failure() {
+        let item = json!({"index": {"_id": "2", "status": 409, "error": {
+            "type": "cluster_block_exception", "reason": "blocked"}}});
+        assert_eq!(
+            item_failure(&item).as_deref(),
+            Some("Elasticsearch indexing failed (status Some(409)): blocked")
+        );
+        assert!(item_failure(&json!({"index": {"_id": "2", "status": 409}})).is_some());
+    }
+
     #[test]
     fn a_bulk_item_that_failed_or_has_no_action_is_a_failure() {
         let rejected = json!({"index": {"_id": "1", "status": 400, "error": {
@@ -1248,6 +1304,8 @@ WiqMJDeiOPDQ1AIgIz42qTedyb4B+Hl7coBkQWEy7YXIQ71RNWfWkJGp6vQ=\n\
         let op: BulkOperation<HashMap<String, InsertableIndex>> = BulkOperation::index(doc)
             .id("t/p/Patient/1")
             .index("r4_search_index_v2")
+            .version(42)
+            .version_type(WRITE_VERSION_TYPE)
             .into();
 
         let bytes = serialize_bulk_operation(&op).unwrap();
@@ -1260,6 +1318,7 @@ WiqMJDeiOPDQ1AIgIz42qTedyb4B+Hl7coBkQWEy7YXIQ71RNWfWkJGp6vQ=\n\
         assert_eq!(lines.len(), 2);
         assert!(lines[0].contains(r#""index""#));
         assert!(lines[0].contains(r#""_id":"t/p/Patient/1""#));
+        assert!(lines[0].contains(r#""version":42,"version_type":"external_gte""#));
         assert!(text.ends_with('\n'));
     }
 
@@ -1268,6 +1327,8 @@ WiqMJDeiOPDQ1AIgIz42qTedyb4B+Hl7coBkQWEy7YXIQ71RNWfWkJGp6vQ=\n\
         let op: BulkOperation<HashMap<String, InsertableIndex>> =
             BulkOperation::delete("t/p/Patient/1")
                 .index("r4_search_index_v2")
+                .version(43)
+                .version_type(WRITE_VERSION_TYPE)
                 .into();
 
         let bytes = serialize_bulk_operation(&op).unwrap();
@@ -1277,6 +1338,7 @@ WiqMJDeiOPDQ1AIgIz42qTedyb4B+Hl7coBkQWEy7YXIQ71RNWfWkJGp6vQ=\n\
         // No document body for a delete -- just the action line.
         assert_eq!(lines.len(), 1);
         assert!(lines[0].contains(r#""delete""#));
+        assert!(lines[0].contains(r#""version":43,"version_type":"external_gte""#));
         assert!(text.ends_with('\n'));
     }
 

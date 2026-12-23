@@ -70,6 +70,27 @@ until it runs out, so that project is retried after up to `lease_seconds`. A
 shorter lease recovers sooner; one shorter than a few seconds risks losing
 projects to a slow renewal.
 
+A worker that has lost a project may still have a write on its way to the
+search index. The index refuses it once it would undo what a later worker
+wrote:
+
+- Each claim of a project has a higher epoch than the claims before it. The
+  Postgres index keeps, in `search_index_lease_epochs`, the highest epoch each
+  project has been written under, and a write under a lower one writes nothing.
+  A later claim's first write waits for earlier claims' writes still under way.
+- Elasticsearch takes each document with its row's sequence as the document's
+  version and refuses an older one. It remembers the version of a deleted
+  document for `index.gc_deletes`, which the server sets to 5 minutes on its
+  indexes: a version of a deleted resource that reaches the index later than
+  that is indexed again.
+
+Epochs come from a sequence of the repository database. If that database is
+set back to an earlier time under a Postgres search index that is not, the
+index holds higher epochs than the workers claim, and every batch is refused
+with `the search index has been written to under lease epoch ...` until
+`search_index_lease_epochs` is emptied. Such an index holds rows newer than the
+repository's and is to be built again in any case.
+
 #### `[repo]` — resource storage backend
 
 Tagged by `backend`; only `postgres` exists today.

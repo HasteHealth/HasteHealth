@@ -194,13 +194,16 @@ impl SearchEngine for SearchEngineBackend {
         fhir_version: haste_repository::types::SupportedFHIRVersions,
         resources: Vec<IndexResource>,
         own_parameters: Option<&SearchParametersIndex>,
+        lease_epoch: i64,
     ) -> Result<IndexOutcome, OperationOutcomeError> {
         match self {
             SearchEngineBackend::Elasticsearch(e) => {
-                e.index(fhir_version, resources, own_parameters).await
+                e.index(fhir_version, resources, own_parameters, lease_epoch)
+                    .await
             }
             SearchEngineBackend::Postgres(e) => {
-                e.index(fhir_version, resources, own_parameters).await
+                e.index(fhir_version, resources, own_parameters, lease_epoch)
+                    .await
             }
         }
     }

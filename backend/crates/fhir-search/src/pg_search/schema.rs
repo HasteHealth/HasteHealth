@@ -345,6 +345,12 @@ pub fn shared_table_for(param_type: &BoundCode<SearchParamType>) -> Option<Share
     .find_map(|(candidate, table)| (param_type == &candidate).then_some(table))
 }
 
+/// For each project, the highest epoch of a lease the index has been written
+/// to under. One table for every release: a project is of one release, and
+/// the epochs of its cursor's leases are the same whichever tables its rows
+/// are in.
+pub const LEASE_EPOCHS_TABLE: &str = "search_index_lease_epochs";
+
 /// `r4_resource_idx`: the anchor, one row per indexed resource.
 #[must_use]
 pub fn resource_table_name(release: FHIRRelease) -> String {

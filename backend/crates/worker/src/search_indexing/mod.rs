@@ -6,7 +6,7 @@ use haste_fhir_model::ResourceTypeError;
 use haste_fhir_operation_error::{OperationOutcomeError, derive::OperationOutcomeError};
 use haste_fhir_search::config::{SearchConfig, SearchEngineBackend};
 use haste_fhir_search::project_parameters::ParametersByProject;
-use haste_fhir_search::{IndexOutcome, IndexResource, SearchEngine};
+use haste_fhir_search::{IndexOutcome, IndexResource, LeaseSuperseded, SearchEngine};
 use haste_fhirpath::FHIRPathError;
 use haste_jwt::{ProjectId, TenantId, VersionId};
 use haste_repository::config::{RepoConfig, create_repo};
@@ -198,6 +198,9 @@ enum Unacknowledged {
     ReadFailed(IndexingWorkerError),
     /// The search index may hold part of the batch, or still be writing it.
     WriteFailed(IndexingWorkerError),
+    /// The search index wrote none of the batch: it has been written to
+    /// under a later lease of the cursor than this one.
+    Superseded(LeaseSuperseded),
     /// Another worker may have the cursor by now.
     LeaseLost,
 }
@@ -293,10 +296,11 @@ static TOTAL_INDEXED: std::sync::LazyLock<Mutex<usize>> =
 /// Reads the next batch of the leased cursor, indexes it and acknowledges
 /// it, with no transaction open: the lease alone keeps other workers off
 /// the cursor meanwhile. The batch is indexed with the parameters of the
-/// project's release and the project's own as of its rows. The cursor moves to the batch's last row, in the
-/// statement that parks the rows the search engine failed on and ends the
-/// lease, and only if the lease still holds it. Returns the rows
-/// acknowledged.
+/// project's release and the project's own as of its rows, under the
+/// lease's epoch, so the search index can refuse it once a later lease has
+/// written. The cursor moves to the batch's last row, in the statement that
+/// parks the rows the search engine failed on and ends the lease, and only
+/// if the lease still holds it. Returns the rows acknowledged.
 async fn index_batch<Engine: SearchEngine>(
     indexing: &Indexing<Engine>,
     lease: &Lease,
@@ -342,9 +346,15 @@ async fn index_batch<Engine: SearchEngine>(
             lease.fhir_version.clone(),
             resources,
             own_parameters.as_deref(),
+            lease.epoch,
         )
         .await
-        .map_err(Unacknowledged::write_failed)?;
+        .map_err(|error| {
+            LeaseSuperseded::cause_of(&error).map_or_else(
+                || Unacknowledged::write_failed(error),
+                Unacknowledged::Superseded,
+            )
+        })?;
     let succeeded = outcome.succeeded;
     let failures = failed_records(lease, total, outcome).map_err(Unacknowledged::write_failed)?;
 
@@ -411,7 +421,9 @@ async fn release<Engine>(indexing: &Indexing<Engine>, lease: &Lease) {
 /// A batch that never reached the search index gives its lease back, to be
 /// tried again at once. One that failed in the write, or after it, keeps its
 /// lease until it lapses, so that a write the search backend may still be
-/// carrying out lands before another worker writes the project.
+/// carrying out lands before another worker writes the project. One the
+/// search index refused has lost its lease to the worker that wrote since,
+/// and has nothing to give back.
 async fn index_leased<Engine: SearchEngine>(
     indexing: Arc<Indexing<Engine>>,
     lease: Lease,
@@ -453,6 +465,16 @@ async fn index_leased<Engine: SearchEngine>(
                 lease.project.as_ref(),
                 indexing.holder.lease_duration,
                 error
+            );
+            0
+        }
+        Err(Unacknowledged::Superseded(superseded)) => {
+            tracing::warn!(
+                "Indexed nothing for tenant '{}' project '{}': {}. The worker that holds the {} lease now indexes the batch. If none does, the index's lease epochs are ahead of the repository's: see 'Leases' in the worker configuration.",
+                lease.tenant,
+                lease.project.as_ref(),
+                superseded,
+                indexing.holder.consumer
             );
             0
         }

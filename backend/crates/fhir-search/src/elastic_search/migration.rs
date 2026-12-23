@@ -6,7 +6,10 @@ use elasticsearch::{
     },
     params::Slices,
 };
-use haste_fhir_model::{FHIRRelease, terminology::SearchParamType};
+use haste_fhir_model::{
+    FHIRRelease,
+    terminology::{IssueType, SearchParamType},
+};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_jwt::{ProjectId, TenantId};
 use serde_json::{Map, Value, json};
@@ -222,8 +225,24 @@ fn diff_property_keys(
 
 /// Constructs the body for creating an Elasticsearch index, including settings
 /// for nested and total fields limits, and optionally the number of replicas.
+/// How long the index remembers the version a document was deleted at
+/// (`index.gc_deletes`; Elasticsearch's own default is 60 seconds). Until
+/// then a write at an older version is refused, as one for a document it
+/// still holds is; after it, the write is taken as a new document and puts
+/// the deleted resource back. Such a write comes from a worker whose lease
+/// on the project lapsed while it had the write to send, so this is how
+/// long that worker can be held up (stopped, or cut off from the cluster)
+/// and still be refused: ten leases of the default length.
+///
+/// Each remembered delete takes memory on the node that holds its shard
+/// until then: 205 bytes measured on Elasticsearch 9.2.4 for a 66-character
+/// id, and neither a refresh nor a flush frees it. That is 61 MB for every
+/// 1,000 resources deleted a second.
+pub const GC_DELETES: &str = "5m";
+
 fn index_creation_body(mapping_body: &Value, number_of_replicas: Option<u32>) -> Value {
     let mut index_settings = json!({
+        "gc_deletes": GC_DELETES,
         "mapping": {
             "nested_fields": {
                 "limit": 2000
@@ -294,6 +313,42 @@ async fn delete_index(elastic_search: &Elasticsearch, index: &str) {
     }
 }
 
+/// A copy of the documents of `source` into `to_index` under the versions
+/// they have. A copy that gave them new versions would let a write at any
+/// version replace them afterwards, an older one included.
+fn reindex_body(source: &Value, to_index: &str) -> Value {
+    json!({
+        "source": source,
+        "dest": { "index": to_index, "version_type": "external" }
+    })
+}
+
+/// Has an index created before [`GC_DELETES`] was set remember its deletes
+/// for as long. The setting is one Elasticsearch changes on an open index.
+async fn remember_deletes(
+    elastic_search: &Elasticsearch,
+    index: &str,
+) -> Result<(), OperationOutcomeError> {
+    let res = elastic_search
+        .indices()
+        .put_settings(IndicesPutSettingsParts::Index(&[index]))
+        .body(json!({ "index": { "gc_deletes": GC_DELETES } }))
+        .send()
+        .await
+        .map_err(super::SearchError::from)?;
+
+    if res.status_code().is_success() {
+        return Ok(());
+    }
+    Err(OperationOutcomeError::fatal(
+        IssueType::exception(),
+        format!(
+            "Failed to set 'gc_deletes' on Elasticsearch index '{index}': {}",
+            res.text().await.unwrap_or_default()
+        ),
+    ))
+}
+
 /// Copies documents from `from_index` into `to_index`. When `keep_fields` is
 /// set, only those top-level `_source` fields are carried over -- this is
 /// what actually drops data for search parameters that no longer exist,
@@ -311,10 +366,7 @@ async fn reindex(
 
     let res = elastic_search
         .reindex()
-        .body(json!({
-            "source": source,
-            "dest": { "index": to_index }
-        }))
+        .body(reindex_body(&source, to_index))
         .refresh(true)
         .slices(Slices::Auto)
         .wait_for_completion(true)
@@ -498,6 +550,7 @@ pub async fn create_mapping<ParameterResolver: SearchParameterResolve>(
         create_index(elastic_search, index, &expected_mapping_body, None).await;
         return Ok(());
     }
+    remember_deletes(elastic_search, index).await?;
 
     let expected_properties = expected_mapping_body
         .get("properties")
@@ -610,6 +663,24 @@ mod tests {
         keys.iter()
             .map(|key| ((*key).to_string(), json!({ "type": "keyword" })))
             .collect()
+    }
+
+    #[test]
+    fn a_new_index_remembers_its_deletes() {
+        for replicas in [None, Some(0)] {
+            let body = index_creation_body(&json!({}), replicas);
+            assert_eq!(body["settings"]["index"]["gc_deletes"], GC_DELETES);
+        }
+    }
+
+    #[test]
+    fn a_copied_document_keeps_its_version() {
+        let body = reindex_body(&json!({ "index": "from" }), "to");
+        assert_eq!(
+            body["dest"],
+            json!({ "index": "to", "version_type": "external" })
+        );
+        assert_eq!(body["source"], json!({ "index": "from" }));
     }
 
     #[test]

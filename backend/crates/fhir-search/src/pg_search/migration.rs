@@ -21,8 +21,8 @@ use sqlx::{Pool, Postgres};
 
 use super::PgSearchError;
 use super::schema::{
-    ColumnDef, EXACT_TEXT_COLLATION, IndexKind, SHARED_TABLES, SchemaRegistry, SharedTable,
-    collation, resource_table_name, shared_table_name, shared_value_columns, sql_type,
+    ColumnDef, EXACT_TEXT_COLLATION, IndexKind, LEASE_EPOCHS_TABLE, SHARED_TABLES, SchemaRegistry,
+    SharedTable, collation, resource_table_name, shared_table_name, shared_value_columns, sql_type,
     string_prefix_expr,
 };
 
@@ -191,6 +191,7 @@ fn schema(registry: &SchemaRegistry) -> Vec<(Object, String)> {
     ["pg_trgm", "btree_gin"]
         .into_iter()
         .map(extension)
+        .chain([create_table(LEASE_EPOCHS_TABLE, LEASE_EPOCHS_COLUMNS)])
         .chain(parameter_table(
             &resource_table_name(registry.release),
             ANCHOR_COLUMNS,
@@ -212,6 +213,19 @@ fn schema(registry: &SchemaRegistry) -> Vec<(Object, String)> {
         }))
         .collect()
 }
+
+/// [`LEASE_EPOCHS_TABLE`]: one row per project that has been indexed. A write
+/// transaction checks its lease's `epoch` against the row and holds the row
+/// until it commits, so the writes of a worker that has lost the project's
+/// cursor to another are refused once the other has written. The epochs come
+/// from the repository's `feed_cursors_epoch_seq`: if that sequence is ever
+/// set back (a repository restored to an earlier time under an index that
+/// was not), every write is refused until the rows here are deleted.
+const LEASE_EPOCHS_COLUMNS: &str = "
+    tenant  TEXT COLLATE pg_c_utf8 NOT NULL,
+    project TEXT COLLATE pg_c_utf8 NOT NULL,
+    epoch   BIGINT NOT NULL,
+    PRIMARY KEY (tenant, project)";
 
 /// The anchor: one row per indexed resource. Other tables reference it by
 /// `res_key`, which is never reused. `sequence` is the repository write
