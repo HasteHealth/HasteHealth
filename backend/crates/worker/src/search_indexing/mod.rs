@@ -5,6 +5,7 @@ use crate::{
 use haste_fhir_model::ResourceTypeError;
 use haste_fhir_operation_error::{OperationOutcomeError, derive::OperationOutcomeError};
 use haste_fhir_search::config::{SearchConfig, SearchEngineBackend};
+use haste_fhir_search::project_parameters::ParametersByProject;
 use haste_fhir_search::{IndexOutcome, IndexResource, SearchEngine};
 use haste_fhirpath::FHIRPathError;
 use haste_jwt::{ProjectId, TenantId, VersionId};
@@ -57,6 +58,9 @@ pub enum IndexingWorkerError {
 struct Indexing<Engine> {
     repo: Arc<PGConnection>,
     engine: Arc<Engine>,
+    /// Each project's own `SearchParameter`s, as this process has read them
+    /// from the repository.
+    parameters: ParametersByProject,
     holder: Leaseholder,
     in_flight: Arc<InFlight>,
     /// The most rows of a project read and indexed in one batch.
@@ -287,7 +291,8 @@ static TOTAL_INDEXED: std::sync::LazyLock<Mutex<usize>> =
 
 /// Reads the next batch of the leased cursor, indexes it and acknowledges
 /// it, with no transaction open: the lease alone keeps other workers off
-/// the cursor meanwhile. The cursor moves to the batch's last row, in the
+/// the cursor meanwhile. The batch is indexed with the parameters of the
+/// project's release and the project's own as of its rows. The cursor moves to the batch's last row, in the
 /// statement that parks the rows the search engine failed on and ends the
 /// lease, and only if the lease still holds it. Returns the rows
 /// acknowledged.
@@ -314,9 +319,29 @@ async fn index_batch<Engine: SearchEngine>(
     };
     let (first, position, total) = (first.sequence, last.sequence, resources.len());
 
+    // Every row of the project above the cursor up to the batch's last, read
+    // up to the watermark: what `of_batch` asks of a batch.
+    let resources = to_index_resources(resources);
+    let own_parameters = indexing
+        .parameters
+        .of_batch(
+            &*indexing.repo,
+            &lease.tenant,
+            &lease.project,
+            lease.position,
+            safe_sequence,
+            &resources,
+        )
+        .await
+        .map_err(Unacknowledged::read_failed)?;
+
     let outcome = indexing
         .engine
-        .index(lease.fhir_version.clone(), to_index_resources(resources))
+        .index(
+            lease.fhir_version.clone(),
+            resources,
+            own_parameters.as_deref(),
+        )
         .await
         .map_err(Unacknowledged::write_failed)?;
     let succeeded = outcome.succeeded;
@@ -612,6 +637,7 @@ impl Worker for IndexingWorker {
         let indexing = Arc::new(Indexing {
             repo: self.repo.clone(),
             engine: self.search_engine.clone(),
+            parameters: ParametersByProject::default(),
             holder: Leaseholder::new(self.search_engine.lock_kind().as_str(), self.lease),
             in_flight: Arc::default(),
             batch_size: self.max_concurrent_limit.unwrap_or(1000),

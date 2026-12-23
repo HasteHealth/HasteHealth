@@ -158,6 +158,20 @@ auditConfig:
     # tinyglobby under changesets, micromatch and chokidar under jest and the
     # website's Docusaurus build. Remove once picomatch ships a fix.
     - 'GHSA-fc5q-39xc-vjpf'
+    # domutils <=4.0.2 (only 4.1.0 and later are patched; domutils 3 has no
+    # fix): removeSubsets() is slow on many nodes. Do not override domutils to
+    # 4: cheerio (latest 1.2.0), cheerio-select and css-select 4 and 5 are
+    # written for domutils 2 and 3, and the website build fails on 4
+    # ("adapter.isTag is not a function"). Only reached by build tooling,
+    # through css-select: cheerio under Docusaurus's blog plugin, on the HTML
+    # Docusaurus renders from our own blog posts, and renderkid under
+    # html-webpack-plugin, on the build's own error messages. svgo brings its
+    # own removeSubsets(). Remove once Docusaurus's cheerio depends on
+    # domutils 4.1.0 or later.
+    - 'GHSA-42h4-gpjh-8xhf'
+    # domutils <=4.0.2, as above: getFeed(). Nothing installed calls it or
+    # htmlparser2's parseFeed(). Remove with the entry above.
+    - 'GHSA-67qx-9g9r-35qr'
 
 minimumReleaseAgeExclude:
   - brace-expansion@1.1.16 || 1.1.18 || 1.1.21 || 2.1.2 || 2.1.4 || 2.1.7 || 5.0.8 || 5.0.9 || 5.0.12

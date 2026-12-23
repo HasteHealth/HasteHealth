@@ -1,7 +1,16 @@
 use super::*;
-use haste_fhir_client::request::SearchRequest;
+use haste_fhir_client::{
+    request::{FHIRSearchTypeRequest, SearchRequest},
+    url::ParsedParameters,
+};
 use haste_fhir_model::{AnyResourceType, terminology::IssueType};
-use haste_fhir_search::{AnyOf, IndexFailure, SearchOptions, SearchReturn};
+use haste_fhir_search::{
+    AnyOf, IndexFailure, SearchOptions, SearchReturn,
+    memory::SearchParametersIndex,
+    pg_search::{PgSearchEngine, search_parameter_resolver::PgIndexSearch},
+    project_parameters::ProjectParameterResolver,
+};
+use haste_fhirpath::FPEngine;
 use haste_repository::types::{SearchIndexBackend, SupportedFHIRVersions};
 use sqlx::{
     PgPool,
@@ -46,6 +55,7 @@ fn worker<Engine>(
     Arc::new(Indexing {
         repo: Arc::new(PGConnection::pool(pool.clone())),
         engine,
+        parameters: ParametersByProject::default(),
         holder: holder(owner, lease),
         in_flight: Arc::default(),
         batch_size,
@@ -147,6 +157,7 @@ impl SearchEngine for RecordingEngine {
         &self,
         _fhir_version: SupportedFHIRVersions,
         mut resources: Vec<IndexResource>,
+        _own_parameters: Option<&SearchParametersIndex>,
     ) -> Result<IndexOutcome, OperationOutcomeError> {
         if let Some(pause) = &self.pause {
             pause.reached.notify_one();
@@ -371,7 +382,7 @@ async fn cursors_behind(pool: &PgPool) -> sqlx::Result<i64> {
     .await
 }
 
-async fn one_pass(worker: &Arc<Indexing<RecordingEngine>>) -> usize {
+async fn one_pass<Engine: SearchEngine + 'static>(worker: &Arc<Indexing<Engine>>) -> usize {
     pass(worker).await.expect("a pass")
 }
 
@@ -1093,5 +1104,202 @@ async fn the_migration_carries_every_cursor_over(pool: PgPool) -> sqlx::Result<(
     })
     .collect();
     assert_eq!(cursors, expected);
+    Ok(())
+}
+
+/// The project the tests of a project's own parameters index.
+const PROJECT: &str = "project-a";
+
+/// A `SearchParameter` of the project's own: a Patient's nicknames.
+const NICKNAME: &str = r#"{"resourceType":"SearchParameter","id":"nickname","url":"http://example.org/SearchParameter/nickname","name":"nickname","status":"active","description":"A nickname","code":"nickname","base":["Patient"],"type":"string","expression":"Patient.name.where(use = 'nickname').given"}"#;
+
+/// A Patient with id `id` that a search for the nickname `Bo` finds.
+fn nicknamed(id: &str) -> String {
+    format!(
+        r#"{{"resourceType":"Patient","id":"{id}","name":[{{"use":"nickname","given":["Bo"]}}]}}"#
+    )
+}
+
+/// A search engine as a process builds it for Postgres, with a copy of its
+/// own of each project's parameters to search with.
+fn pg_engine(pool: &PgPool) -> Arc<SearchEngineBackend> {
+    Arc::new(SearchEngineBackend::Postgres(PgSearchEngine::new(
+        Arc::new(ProjectParameterResolver::new(
+            PgIndexSearch::new(pool.clone()),
+            Arc::new(PGConnection::pool(pool.clone())),
+        )),
+        Arc::new(FPEngine::new()),
+        pool.clone(),
+    )))
+}
+
+/// One process that indexes into the PG search index, `batch_size` rows of
+/// a project at a time.
+fn pg_worker(pool: &PgPool, owner: &str, batch_size: u64) -> Arc<Indexing<SearchEngineBackend>> {
+    worker(pool, pg_engine(pool), owner, LEASE, batch_size, 10)
+}
+
+/// The project, in a database that holds the repository's tables and the PG
+/// search index's.
+async fn project_with_a_search_index(pool: &PgPool) -> sqlx::Result<()> {
+    let mut search = sqlx::migrate!("../migrations/sql/search");
+    search.dangerous_set_table_name("_sqlx_search_migrations");
+    search.run(pool).await?;
+    create_projects(pool, &[PROJECT]).await
+}
+
+/// Writes `resource` to the project as a version of its own.
+async fn write_resource(pool: &PgPool, method: &str, resource: &str) -> sqlx::Result<()> {
+    let mut tx = pool.begin_with(BEGIN_WRITE).await?;
+    sqlx::query(
+        "INSERT INTO resources (tenant, project, author_id, author_type, fhir_version, fhir_method, resource)
+         VALUES ($1, $2, 'author', 'Membership', 'r4', $4::fhir_method,
+             $3::jsonb || jsonb_build_object(
+                 'meta', jsonb_build_object(
+                     'versionId', gen_random_uuid()::text,
+                     'lastUpdated', '2026-01-01T00:00:00Z')))",
+    )
+    .bind(TENANT)
+    .bind(PROJECT)
+    .bind(resource)
+    .bind(method)
+    .execute(&mut *tx)
+    .await?;
+    tx.commit().await
+}
+
+/// How many Patients a server's search for the nickname `Bo` finds.
+async fn found_by_nickname(pool: &PgPool) -> usize {
+    let fhir_version: SupportedFHIRVersions =
+        sqlx::query_scalar("SELECT fhir_version FROM projects WHERE tenant = $1 AND id = $2")
+            .bind(TENANT)
+            .bind(PROJECT)
+            .fetch_one(pool)
+            .await
+            .expect("the project is read");
+    pg_engine(pool)
+        .search(
+            &fhir_version,
+            &tenant(),
+            &project_id(PROJECT),
+            &SearchRequest::Type(FHIRSearchTypeRequest {
+                resource_type: AnyResourceType::Patient,
+                parameters: ParsedParameters::try_from("nickname=Bo&_count=100").expect("parses"),
+            }),
+            None,
+        )
+        .await
+        .expect("the project has the parameter")
+        .entries
+        .len()
+}
+
+/// Three processes index one project. Each has indexed it before one of
+/// them indexes a new `SearchParameter`; the other two then index 40
+/// Patients it matches, taking turns. A search by it finds all 40: each
+/// was indexed with the parameter, whichever process indexed it. With
+/// each process indexing from a copy of the parameters it kept for
+/// minutes, the two that had not indexed the parameter left it out.
+#[sqlx::test(migrations = "../migrations/sql/repository")]
+async fn three_workers_index_with_a_parameter_one_of_them_indexed(
+    pool: PgPool,
+) -> sqlx::Result<()> {
+    project_with_a_search_index(&pool).await?;
+    let workers = ["worker-a", "worker-b", "worker-c"].map(|owner| pg_worker(&pool, owner, 1000));
+
+    for (n, worker) in workers.iter().enumerate() {
+        write_resource(&pool, "create", &nicknamed(&format!("early-{n}"))).await?;
+        assert_eq!(one_pass(worker).await, 1);
+    }
+
+    write_resource(&pool, "create", NICKNAME).await?;
+    assert_eq!(one_pass(&workers[0]).await, 1);
+
+    for batch in 0..10 {
+        for n in 0..4 {
+            write_resource(&pool, "create", &nicknamed(&format!("late-{batch}-{n}"))).await?;
+        }
+        assert_eq!(one_pass(&workers[1 + batch % 2]).await, 4);
+    }
+
+    // The three written before the parameter were indexed without it.
+    assert_eq!(found_by_nickname(&pool).await, 40);
+    Ok(())
+}
+
+/// A process new to a project indexes a batch that holds a new
+/// `SearchParameter` with it: the Patients written after it, and the one
+/// written before it in the same batch.
+#[sqlx::test(migrations = "../migrations/sql/repository")]
+async fn a_batch_is_indexed_with_the_parameter_it_holds(pool: PgPool) -> sqlx::Result<()> {
+    project_with_a_search_index(&pool).await?;
+
+    write_resource(&pool, "create", &nicknamed("before")).await?;
+    write_resource(&pool, "create", NICKNAME).await?;
+    for n in 0..5 {
+        write_resource(&pool, "create", &nicknamed(&format!("after-{n}"))).await?;
+    }
+    assert_eq!(one_pass(&pg_worker(&pool, "worker-a", 1000)).await, 7);
+
+    assert_eq!(found_by_nickname(&pool).await, 6);
+    Ok(())
+}
+
+/// A worker that indexes a project a few rows at a time takes a new
+/// `SearchParameter` from the batch that holds it: the Patients of that
+/// batch and of every later one are found by it, the ones it indexed
+/// before are not.
+#[sqlx::test(migrations = "../migrations/sql/repository")]
+async fn a_worker_takes_a_parameter_from_the_batch_that_holds_it(pool: PgPool) -> sqlx::Result<()> {
+    project_with_a_search_index(&pool).await?;
+    let worker = pg_worker(&pool, "worker-a", 3);
+
+    for n in 0..4 {
+        write_resource(&pool, "create", &nicknamed(&format!("before-{n}"))).await?;
+    }
+    assert_eq!(one_pass(&worker).await, 3);
+
+    write_resource(&pool, "create", NICKNAME).await?;
+    for n in 0..5 {
+        write_resource(&pool, "create", &nicknamed(&format!("after-{n}"))).await?;
+    }
+    // The fourth Patient, the parameter and one Patient after it.
+    assert_eq!(one_pass(&worker).await, 3);
+    assert_eq!(one_pass(&worker).await, 3);
+    assert_eq!(one_pass(&worker).await, 1);
+    assert_eq!(one_pass(&worker).await, 0);
+
+    // `before-3` shares a batch with the parameter.
+    assert_eq!(found_by_nickname(&pool).await, 6);
+    Ok(())
+}
+
+/// A parameter one process indexed the delete of is no longer indexed
+/// with by another: a Patient written after the delete has no value for
+/// it, so once the parameter is created again a search by it finds only
+/// the Patients written since.
+#[sqlx::test(migrations = "../migrations/sql/repository")]
+async fn a_worker_stops_indexing_with_a_parameter_another_indexed_the_delete_of(
+    pool: PgPool,
+) -> sqlx::Result<()> {
+    project_with_a_search_index(&pool).await?;
+    let workers = ["worker-a", "worker-b"].map(|owner| pg_worker(&pool, owner, 1000));
+
+    write_resource(&pool, "create", NICKNAME).await?;
+    write_resource(&pool, "create", &nicknamed("with")).await?;
+    assert_eq!(one_pass(&workers[1]).await, 2);
+    assert_eq!(found_by_nickname(&pool).await, 1);
+
+    write_resource(&pool, "delete", NICKNAME).await?;
+    assert_eq!(one_pass(&workers[0]).await, 1);
+    write_resource(&pool, "create", &nicknamed("without")).await?;
+    assert_eq!(one_pass(&workers[1]).await, 1);
+
+    write_resource(&pool, "create", NICKNAME).await?;
+    assert_eq!(one_pass(&workers[0]).await, 1);
+    write_resource(&pool, "create", &nicknamed("again")).await?;
+    assert_eq!(one_pass(&workers[1]).await, 1);
+
+    assert_eq!(found_by_nickname(&pool).await, 2);
     Ok(())
 }

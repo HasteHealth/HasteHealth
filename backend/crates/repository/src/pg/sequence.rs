@@ -1,4 +1,4 @@
-use haste_fhir_model::sqlx::FHIRJson;
+use haste_fhir_model::{AnyResourceType, sqlx::FHIRJson};
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_jwt::{ProjectId, ResourceId, TenantId};
 use sqlx::{PgConnection, Row, postgres::PgRow};
@@ -49,19 +49,91 @@ async fn get_sequence_helper(
     .bind(cur_sequence.cast_signed())
     .bind(safe_sequence)
     .bind(count.unwrap_or(100).cast_signed())
-    .try_map(|row: PgRow| {
-        let resource_type = row_resource_type(&row)?;
-        Ok(ResourcePollingValue {
-            id: ResourceId::new(row.try_get::<String, _>("id")?),
-            tenant: row.try_get("tenant")?,
-            project: row.try_get("project")?,
-            version_id: row.try_get("version_id")?,
-            fhir_method: row.try_get("fhir_method")?,
-            sequence: row.try_get("sequence")?,
-            resource: FHIRJson(decode_resource(&row, resource_type)?),
-            resource_type,
-        })
+    .try_map(|row| polling_value(&row))
+    .fetch_all(executor)
+    .await
+    .map_err(|e| StoreError::from(e).into())
+}
+
+/// A `resources` row as a reader of the sequence takes it. The query selects
+/// `id, tenant, project, version_id, resource_type, fhir_method, sequence,
+/// resource, fhir_version`.
+fn polling_value(row: &PgRow) -> Result<ResourcePollingValue, sqlx::Error> {
+    let resource_type = row_resource_type(row)?;
+    Ok(ResourcePollingValue {
+        id: ResourceId::new(row.try_get::<String, _>("id")?),
+        tenant: row.try_get("tenant")?,
+        project: row.try_get("project")?,
+        version_id: row.try_get("version_id")?,
+        fhir_method: row.try_get("fhir_method")?,
+        sequence: row.try_get("sequence")?,
+        resource: FHIRJson(decode_resource(row, resource_type)?),
+        resource_type,
     })
+}
+
+/// See [`ResourceSequential::latest_versions_of_type_as_of`]. `resources_id_idx`
+/// returns a resource's versions newest first, so the first row of each id
+/// is the one that stood.
+async fn latest_versions_of_type_as_of_helper(
+    executor: &mut PgConnection,
+    tenant_id: &TenantId,
+    project_id: &ProjectId,
+    resource_type: &AnyResourceType,
+    sequence: i64,
+) -> Result<Vec<ResourcePollingValue>, OperationOutcomeError> {
+    sqlx::query(
+        r"
+            SELECT id, tenant, project, version_id, resource_type, fhir_method, sequence, resource,
+                fhir_version
+            FROM (
+                SELECT DISTINCT ON (id)
+                    id, tenant, project, version_id, resource_type, fhir_method, sequence,
+                    resource, fhir_version
+                FROM resources
+                WHERE tenant = $1 AND project = $2 AND resource_type = $3 AND sequence <= $4
+                ORDER BY id, sequence DESC
+            ) latest
+            WHERE fhir_method <> 'delete'
+            ORDER BY sequence
+        ",
+    )
+    .bind(tenant_id.as_ref())
+    .bind(project_id.as_ref())
+    .bind(resource_type.as_ref())
+    .bind(sequence)
+    .try_map(|row| polling_value(&row))
+    .fetch_all(executor)
+    .await
+    .map_err(|e| StoreError::from(e).into())
+}
+
+/// See [`ResourceSequential::writes_of_type`]. Read from
+/// `resources_type_sequence_idx`.
+async fn writes_of_type_helper(
+    executor: &mut PgConnection,
+    tenant_id: &TenantId,
+    project_id: &ProjectId,
+    resource_type: &AnyResourceType,
+    after: i64,
+    up_to: i64,
+) -> Result<Vec<ResourcePollingValue>, OperationOutcomeError> {
+    sqlx::query(
+        r"
+            SELECT id, tenant, project, version_id, resource_type, fhir_method, sequence, resource,
+                fhir_version
+            FROM resources
+            WHERE tenant = $1 AND project = $2 AND resource_type = $3
+                AND sequence > $4 AND sequence <= $5
+            ORDER BY sequence
+        ",
+    )
+    .bind(tenant_id.as_ref())
+    .bind(project_id.as_ref())
+    .bind(resource_type.as_ref())
+    .bind(after)
+    .bind(up_to)
+    .try_map(|row| polling_value(&row))
     .fetch_all(executor)
     .await
     .map_err(|e| StoreError::from(e).into())
@@ -113,6 +185,75 @@ impl ResourceSequential for PGConnection {
                     sequence_id,
                     safe_sequence,
                     count,
+                )
+                .await
+            }
+        }
+    }
+
+    async fn latest_versions_of_type_as_of(
+        &self,
+        tenant_id: &TenantId,
+        project_id: &ProjectId,
+        resource_type: &AnyResourceType,
+        sequence: i64,
+    ) -> Result<Vec<ResourcePollingValue>, OperationOutcomeError> {
+        match self {
+            PGConnection::Pool(pool, _) => {
+                let mut conn = pool.acquire().await.map_err(StoreError::from)?;
+                latest_versions_of_type_as_of_helper(
+                    &mut conn,
+                    tenant_id,
+                    project_id,
+                    resource_type,
+                    sequence,
+                )
+                .await
+            }
+            PGConnection::Transaction(tx, _, _) => {
+                let mut conn = tx.lock().await;
+                latest_versions_of_type_as_of_helper(
+                    &mut conn,
+                    tenant_id,
+                    project_id,
+                    resource_type,
+                    sequence,
+                )
+                .await
+            }
+        }
+    }
+
+    async fn writes_of_type(
+        &self,
+        tenant_id: &TenantId,
+        project_id: &ProjectId,
+        resource_type: &AnyResourceType,
+        after: i64,
+        up_to: i64,
+    ) -> Result<Vec<ResourcePollingValue>, OperationOutcomeError> {
+        match self {
+            PGConnection::Pool(pool, _) => {
+                let mut conn = pool.acquire().await.map_err(StoreError::from)?;
+                writes_of_type_helper(
+                    &mut conn,
+                    tenant_id,
+                    project_id,
+                    resource_type,
+                    after,
+                    up_to,
+                )
+                .await
+            }
+            PGConnection::Transaction(tx, _, _) => {
+                let mut conn = tx.lock().await;
+                writes_of_type_helper(
+                    &mut conn,
+                    tenant_id,
+                    project_id,
+                    resource_type,
+                    after,
+                    up_to,
                 )
                 .await
             }

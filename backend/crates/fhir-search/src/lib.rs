@@ -7,6 +7,8 @@ use haste_jwt::{ProjectId, ResourceId, TenantId, VersionId};
 use haste_repository::types::{FHIRMethod, SupportedFHIRVersions};
 use serde::Deserialize;
 
+use crate::memory::SearchParametersIndex;
+
 pub mod config;
 pub mod elastic_search;
 #[doc(hidden)]
@@ -181,15 +183,6 @@ pub trait SearchParameterResolve: Send + Sync {
         tenant: &TenantId,
         project: &ProjectId,
     ) -> impl Future<Output = Result<Vec<ResolvedParameter>, OperationOutcomeError>> + Send;
-    /// Drops any cached copy of the project's own parameters, so the next
-    /// lookup reads its indexed `SearchParameter`s again.
-    fn invalidate_project(
-        &self,
-        _tenant: &TenantId,
-        _project: &ProjectId,
-    ) -> impl Future<Output = ()> + Send {
-        std::future::ready(())
-    }
 }
 
 pub struct IndexFailure {
@@ -235,10 +228,16 @@ pub trait SearchEngine: Send + Sync {
         filter: &AnyOf,
     ) -> impl Future<Output = Result<(), OperationOutcomeError>> + Send;
 
+    /// Indexes `resources`, which are one project's, with the parameters of
+    /// its release and with `own_parameters`: the project's own
+    /// `SearchParameter`s as of these rows, which
+    /// [`ParametersByProject::of_batch`](project_parameters::ParametersByProject::of_batch)
+    /// reads from the repository. `None`: it has none.
     fn index(
         &self,
         fhir_version: SupportedFHIRVersions,
-        resource: Vec<IndexResource>,
+        resources: Vec<IndexResource>,
+        own_parameters: Option<&SearchParametersIndex>,
     ) -> impl Future<Output = Result<IndexOutcome, OperationOutcomeError>> + Send;
 
     fn migrate(

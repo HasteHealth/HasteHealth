@@ -38,7 +38,6 @@ fn bench(c: &mut Criterion, group_name: &str, prune: bool) {
         let resource_type: AnyResourceType = resource.resource_type();
         let params: Vec<_> = system_parameters(FHIRRelease::R4)
             .of_resource_type(&resource_type)
-            .into_iter()
             .filter_map(|p| {
                 let expr = p.search_parameter.expression.as_ref()?.value.clone()?;
                 let expr = if prune {

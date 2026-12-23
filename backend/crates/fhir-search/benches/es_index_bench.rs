@@ -5,14 +5,25 @@
 //! The batch is the Synthea transaction bundle the model's serialization
 //! bench uses (744 resources, mostly Observations), indexed with the system
 //! search parameters as a project without parameters of its own would be.
+//!
+//! `own_parameters` is what a worker does for the batch before that, for
+//! either backend: taking the project's own parameters, in a process whose
+//! copy of them is current.
 use std::{hint::black_box, sync::Arc};
 
 use criterion::{Criterion, criterion_group, criterion_main};
-use haste_fhir_model::FHIRRelease;
-use haste_fhir_search::{IndexResource, elastic_search::bench_support::bulk_lines};
+use haste_fhir_model::{AnyResourceType, FHIRRelease};
+use haste_fhir_operation_error::OperationOutcomeError;
+use haste_fhir_search::{
+    IndexResource, elastic_search::bench_support::bulk_lines,
+    project_parameters::ParametersByProject,
+};
 use haste_fhirpath::FPEngine;
 use haste_jwt::{ProjectId, ResourceId, TenantId, VersionId};
-use haste_repository::types::FHIRMethod;
+use haste_repository::{
+    sequence::{ResourcePollingValue, ResourceSequential},
+    types::FHIRMethod,
+};
 
 static SYNTHEA_BUNDLE: &str =
     include_str!("../../fhir-model/benches/fixtures/synthea_transaction_bundle.json");
@@ -51,34 +62,88 @@ fn es_index(c: &mut Criterion) {
     let engine = Arc::new(FPEngine::new());
     let batch = load_batch();
 
-    let bytes: usize = rt.block_on(async {
-        let mut bytes = 0;
-        for resource in &batch {
-            bytes += bulk_lines(engine.clone(), FHIRRelease::R4, resource)
-                .await
-                .unwrap()
-                .len();
-        }
-        bytes
-    });
+    let bytes: usize = rt
+        .block_on(bulk_lines(&engine, FHIRRelease::R4, &batch))
+        .unwrap()
+        .iter()
+        .map(bytes::Bytes::len)
+        .sum();
     println!("{} resources, {bytes} _bulk bytes", batch.len());
 
     let mut group = c.benchmark_group("es_index");
     group.bench_function("bulk_lines/synthea_744", |b| {
         b.iter(|| {
-            rt.block_on(async {
-                for resource in &batch {
-                    black_box(
-                        bulk_lines(engine.clone(), FHIRRelease::R4, resource)
-                            .await
-                            .unwrap(),
-                    );
-                }
-            });
+            black_box(
+                rt.block_on(bulk_lines(&engine, FHIRRelease::R4, &batch))
+                    .unwrap(),
+            );
         });
     });
     group.finish();
 }
 
-criterion_group!(benches, es_index);
+/// A repository that holds no `SearchParameter` of the project.
+struct NoParameters;
+
+impl ResourceSequential for NoParameters {
+    async fn max_safe_sequence(&self) -> Result<i64, OperationOutcomeError> {
+        Ok(0)
+    }
+
+    async fn get_sequence(
+        &self,
+        _tenant_id: &TenantId,
+        _project_id: &ProjectId,
+        _sequence_id: u64,
+        _safe_sequence: i64,
+        _count: Option<u64>,
+    ) -> Result<Vec<ResourcePollingValue>, OperationOutcomeError> {
+        Ok(Vec::new())
+    }
+
+    async fn latest_versions_of_type_as_of(
+        &self,
+        _tenant_id: &TenantId,
+        _project_id: &ProjectId,
+        _resource_type: &AnyResourceType,
+        _sequence: i64,
+    ) -> Result<Vec<ResourcePollingValue>, OperationOutcomeError> {
+        Ok(Vec::new())
+    }
+
+    async fn writes_of_type(
+        &self,
+        _tenant_id: &TenantId,
+        _project_id: &ProjectId,
+        _resource_type: &AnyResourceType,
+        _after: i64,
+        _up_to: i64,
+    ) -> Result<Vec<ResourcePollingValue>, OperationOutcomeError> {
+        Ok(Vec::new())
+    }
+}
+
+/// The repository is read for the first batch only: every later one finds
+/// the process's copy current, and looks over its rows for a
+/// `SearchParameter`.
+fn own_parameters(c: &mut Criterion) {
+    let rt = tokio::runtime::Builder::new_current_thread()
+        .build()
+        .unwrap();
+    let batch = load_batch();
+    let (tenant, project) = (batch[0].tenant.clone(), batch[0].project.clone());
+    let last = batch.last().expect("the batch has rows").sequence;
+    let parameters = ParametersByProject::default();
+
+    c.bench_function("own_parameters/synthea_744", |b| {
+        b.iter(|| {
+            black_box(
+                rt.block_on(parameters.of_batch(&NoParameters, &tenant, &project, 0, last, &batch))
+                    .unwrap(),
+            );
+        });
+    });
+}
+
+criterion_group!(benches, es_index, own_parameters);
 criterion_main!(benches);

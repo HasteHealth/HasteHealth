@@ -29,10 +29,25 @@ use crate::{ParameterLevel, ResolvedParameter, search_parameter_cardinality};
 /// A generated column's type. Always scalar: repeating values live in rows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ColumnType {
+    /// A string parameter's value: text matched without case, so it keeps
+    /// the database's collation.
     Text,
+    /// A code, an id or a URL: text matched byte for byte, held under
+    /// [`EXACT_TEXT_COLLATION`].
+    ExactText,
     BigInt,
     Double,
 }
+
+/// The collation of text matched byte for byte: Postgres's built-in byte
+/// order (Postgres 17 and later, a UTF-8 database). Two values are compared
+/// with `memcmp` instead of by the database locale's rules, a cost every
+/// index entry written or looked up pays; a prefix `LIKE` can use a plain
+/// B-tree; and the order does not change with the operating system's locale
+/// data. Unlike `"C"`, `LOWER` and `UPPER` still know every letter. Equality
+/// finds the same rows as under the database's collation; `_sort` on these
+/// columns is in byte order.
+pub const EXACT_TEXT_COLLATION: &str = "pg_c_utf8";
 
 /// How a column is indexed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -120,6 +135,8 @@ pub struct SharedColumn {
     /// Valid both in `CREATE TABLE` and as a `$n::<sql_type>[]` cast.
     pub sql_type: &'static str,
     pub nullable: bool,
+    /// The column's collation, when it is not the database's.
+    pub collation: Option<&'static str>,
 }
 
 /// The shared table for one value type, holding repeating parameters.
@@ -175,9 +192,19 @@ pub struct SchemaRegistry {
 #[must_use]
 pub const fn sql_type(column_type: ColumnType) -> &'static str {
     match column_type {
-        ColumnType::Text => "TEXT",
+        ColumnType::Text | ColumnType::ExactText => "TEXT",
         ColumnType::BigInt => "BIGINT",
         ColumnType::Double => "DOUBLE PRECISION",
+    }
+}
+
+/// The collation a column of `column_type` is declared with, when it is not
+/// the database's.
+#[must_use]
+pub const fn collation(column_type: ColumnType) -> Option<&'static str> {
+    match column_type {
+        ColumnType::ExactText => Some(EXACT_TEXT_COLLATION),
+        ColumnType::Text | ColumnType::BigInt | ColumnType::Double => None,
     }
 }
 
@@ -217,6 +244,17 @@ const fn shared_column(name: &'static str, sql_type: &'static str, nullable: boo
         name,
         sql_type,
         nullable,
+        collation: None,
+    }
+}
+
+/// A shared column of [`ColumnType::ExactText`].
+const fn exact_text(name: &'static str, nullable: bool) -> SharedColumn {
+    SharedColumn {
+        name,
+        sql_type: "text",
+        nullable,
+        collation: Some(EXACT_TEXT_COLLATION),
     }
 }
 
@@ -239,16 +277,18 @@ pub const fn shared_table_kind(table: SharedTable) -> &'static str {
 #[must_use]
 pub const fn shared_value_columns(table: SharedTable) -> &'static [SharedColumn] {
     match table {
-        SharedTable::String | SharedTable::Uri => {
+        SharedTable::String => {
             const COLUMNS: &[SharedColumn] = &[shared_column("value", "text", false)];
+            COLUMNS
+        }
+        SharedTable::Uri => {
+            const COLUMNS: &[SharedColumn] = &[exact_text("value", false)];
             COLUMNS
         }
         SharedTable::Token => {
             // A Coding may have only a system or only a code.
-            const COLUMNS: &[SharedColumn] = &[
-                shared_column("system", "text", true),
-                shared_column("code", "text", true),
-            ];
+            const COLUMNS: &[SharedColumn] =
+                &[exact_text("system", true), exact_text("code", true)];
             COLUMNS
         }
         SharedTable::Date => {
@@ -266,16 +306,16 @@ pub const fn shared_value_columns(table: SharedTable) -> &'static [SharedColumn]
             const COLUMNS: &[SharedColumn] = &[
                 shared_column("start_value", "float8", false),
                 shared_column("end_value", "float8", false),
-                shared_column("start_system", "text", true),
-                shared_column("start_code", "text", true),
+                exact_text("start_system", true),
+                exact_text("start_code", true),
             ];
             COLUMNS
         }
         SharedTable::Reference => {
             // A type with no id, or an absolute URL, leaves one half empty.
             const COLUMNS: &[SharedColumn] = &[
-                shared_column("target_resource_type", "text", true),
-                shared_column("target_id", "text", true),
+                exact_text("target_resource_type", true),
+                exact_text("target_id", true),
             ];
             COLUMNS
         }
@@ -401,22 +441,25 @@ fn columns_for(base: &str, table: SharedTable) -> ParamColumns {
 
 /// Column definitions for a parameter. Of a pair, only the half queries filter
 /// on is indexed (token code, reference id); the other is checked on the row.
+/// Only a string's value is text of the database's collation.
 fn column_defs(columns: &ParamColumns) -> Vec<ColumnDef> {
     let def = |name: &String, column_type, index| ColumnDef {
         name: name.clone(),
         column_type,
         index,
     };
-    let text = |name, index| def(name, ColumnType::Text, index);
+    let exact = |name, index| def(name, ColumnType::ExactText, index);
 
     match columns {
-        ParamColumns::String { value } => vec![text(value, IndexKind::LoweredPrefix)],
-        ParamColumns::Uri { value } => vec![text(value, IndexKind::BTree)],
+        ParamColumns::String { value } => {
+            vec![def(value, ColumnType::Text, IndexKind::LoweredPrefix)]
+        }
+        ParamColumns::Uri { value } => vec![exact(value, IndexKind::BTree)],
         ParamColumns::Number { value } => vec![def(value, ColumnType::Double, IndexKind::BTree)],
         ParamColumns::Token { system, code } => system
             .iter()
-            .map(|system| text(system, IndexKind::None))
-            .chain(std::iter::once(text(code, IndexKind::BTree)))
+            .map(|system| exact(system, IndexKind::None))
+            .chain(std::iter::once(exact(code, IndexKind::BTree)))
             .collect(),
         ParamColumns::Date { start, end } => vec![
             def(start, ColumnType::BigInt, IndexKind::BTree),
@@ -428,9 +471,9 @@ fn column_defs(columns: &ParamColumns) -> Vec<ColumnDef> {
             target_id,
             target_uri,
         } => vec![
-            text(target_type, IndexKind::None),
-            text(target_id, IndexKind::BTree),
-            text(target_uri, IndexKind::None),
+            exact(target_type, IndexKind::None),
+            exact(target_id, IndexKind::BTree),
+            exact(target_uri, IndexKind::None),
         ],
         ParamColumns::Quantity {
             start,
@@ -440,8 +483,8 @@ fn column_defs(columns: &ParamColumns) -> Vec<ColumnDef> {
         } => vec![
             def(start, ColumnType::Double, IndexKind::BTree),
             def(end, ColumnType::Double, IndexKind::BTree),
-            text(system, IndexKind::None),
-            text(code, IndexKind::None),
+            exact(system, IndexKind::None),
+            exact(code, IndexKind::None),
         ],
     }
 }
@@ -711,7 +754,7 @@ mod tests {
         assert_eq!(birth_date.index, IndexKind::BTree);
 
         let gender = column(patient, "gender_code").expect("gender_code");
-        assert_eq!(gender.column_type, ColumnType::Text);
+        assert_eq!(gender.column_type, ColumnType::ExactText);
     }
 
     /// `Patient.name` is `0..*`, so it uses the shared string table.
@@ -755,6 +798,57 @@ mod tests {
                 "'{value}' on '{}' is searched by prefix",
                 schema.table_name,
             );
+        }
+    }
+
+    /// A code, an id or a URL is compared byte for byte; only a string's
+    /// value is text of the database's collation.
+    #[tokio::test]
+    async fn only_a_strings_value_keeps_the_databases_collation() {
+        let registry = registry().await;
+
+        for table in std::iter::once(&registry.anchor).chain(registry.schemas.values()) {
+            let strings: HashSet<&str> = table
+                .parameters
+                .values()
+                .filter_map(|columns| match columns {
+                    ParamColumns::String { value } => Some(value.as_str()),
+                    _ => None,
+                })
+                .collect();
+
+            for column in &table.columns {
+                let of_the_database = match column.column_type {
+                    ColumnType::Text => true,
+                    ColumnType::ExactText => false,
+                    ColumnType::BigInt | ColumnType::Double => continue,
+                };
+                assert_eq!(
+                    strings.contains(column.name.as_str()),
+                    of_the_database,
+                    "'{}' on '{}'",
+                    column.name,
+                    table.table_name,
+                );
+                assert_eq!(
+                    collation(column.column_type),
+                    (!of_the_database).then_some(EXACT_TEXT_COLLATION)
+                );
+            }
+        }
+
+        for table in SHARED_TABLES {
+            for column in shared_value_columns(table)
+                .iter()
+                .filter(|column| column.sql_type == "text")
+            {
+                assert_eq!(
+                    column.collation,
+                    (table != SharedTable::String).then_some(EXACT_TEXT_COLLATION),
+                    "'{}' of {table:?}",
+                    column.name,
+                );
+            }
         }
     }
 
