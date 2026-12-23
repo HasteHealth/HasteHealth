@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798056435185,
+  "lastUpdate": 1798061198109,
   "repoUrl": "https://github.com/HasteHealth/HasteHealth",
   "entries": {
     "Coverage": [
@@ -5340,6 +5340,36 @@ window.BENCHMARK_DATA = {
             "value": 56,
             "unit": "%",
             "extra": "48046 of 85858 lines"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "ralph@haste.health",
+            "name": "RP",
+            "username": "confused-moniker"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "2696c993110774d6302a1fdfec0ad7cdcac8e3a5",
+          "message": "Batch indexing using Parameters up to the branch (#1783)",
+          "timestamp": "2026-12-23T15:08:21-06:00",
+          "tree_id": "aa75e406068aa6be5b47e89eccd178d94562f835",
+          "url": "https://github.com/HasteHealth/HasteHealth/commit/2696c993110774d6302a1fdfec0ad7cdcac8e3a5"
+        },
+        "date": 1798061196694,
+        "tool": "customBiggerIsBetter",
+        "benches": [
+          {
+            "name": "Unit test line coverage",
+            "value": 56.7,
+            "unit": "%",
+            "extra": "49015 of 86422 lines"
           }
         ]
       }
