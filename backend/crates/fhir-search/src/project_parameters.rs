@@ -10,14 +10,12 @@
 //!
 //! **Searching** finds them in the search index
 //! ([`ProjectParameterResolver`]). A process caches a project's parameters
-//! for [`PROJECT_PARAMETERS_TTL`]. Two things refresh a copy sooner: a
-//! process drops a project's copy once it has indexed one of its
-//! `SearchParameter`s, and a lookup by name that misses rebuilds the copy
-//! once, so a new parameter is searchable as soon as it is indexed. The TTL
-//! bounds what neither catches: an update or delete indexed by another
-//! process, and a list by type (`_include=*`).
+//! for [`PROJECT_PARAMETERS_TTL`]. A lookup by name that misses rebuilds
+//! the copy once, so a new parameter is searchable as soon as it is
+//! indexed. The TTL bounds what that does not catch: an update or a delete,
+//! and a list by type (`_include=*`).
 
-use std::{collections::HashSet, sync::Arc, time::Duration};
+use std::{sync::Arc, time::Duration};
 
 use haste_fhir_client::request::{FHIRSearchTypeRequest, SearchRequest};
 use haste_fhir_model::{
@@ -216,28 +214,10 @@ impl<Index: IndexSearch, Repo: Repository + Send + Sync> SearchParameterResolve
         }
         Ok(parameters)
     }
-
-    async fn invalidate_project(&self, tenant: &TenantId, project: &ProjectId) {
-        self.cache
-            .invalidate(&(tenant.clone(), project.clone()))
-            .await;
-    }
 }
 
-/// The projects that `resources` write a `SearchParameter` of. A process
-/// that has indexed one drops the copy it searches the project with
-/// ([`SearchParameterResolve::invalidate_project`]). Most batches write none.
-pub(crate) fn projects_with_parameter_writes(
-    resources: &[IndexResource],
-) -> HashSet<(TenantId, ProjectId)> {
-    resources
-        .iter()
-        .filter(|resource| is_parameter(resource))
-        .map(|resource| (resource.tenant.clone(), resource.project.clone()))
-        .collect()
-}
-
-fn is_parameter(resource: &IndexResource) -> bool {
+/// Whether `resource` is a `SearchParameter`.
+pub(crate) fn is_parameter(resource: &IndexResource) -> bool {
     resource.resource_type == AnyResourceType::SearchParameter
 }
 
@@ -718,39 +698,6 @@ mod tests {
                 AnyResourceType::Patient
             ),
             ["born", "nick"]
-        );
-    }
-
-    #[test]
-    fn the_projects_a_batch_writes_a_parameter_of() {
-        let row = |project: &str, resource: Resource| IndexResource {
-            id: haste_jwt::ResourceId::new("a".to_string()),
-            version_id: haste_jwt::VersionId::new("1".to_string()),
-            tenant: TenantId::new("tenant".to_string()).unwrap(),
-            project: ProjectId::new(project.to_string()).unwrap(),
-            fhir_method: FHIRMethod::Create,
-            resource_type: resource.resource_type(),
-            resource,
-            sequence: 1,
-        };
-        let patient = || {
-            FHIRRelease::R4
-                .parse_any_type(br#"{"resourceType":"Patient","id":"a"}"#)
-                .unwrap()
-        };
-
-        assert!(projects_with_parameter_writes(&[row("one", patient())]).is_empty());
-        let projects = projects_with_parameter_writes(&[
-            row("one", patient()),
-            row("two", active("nick", "Patient")),
-            row("two", active("born", "Patient")),
-        ]);
-        assert_eq!(
-            projects.into_iter().collect::<Vec<_>>(),
-            [(
-                TenantId::new("tenant".to_string()).unwrap(),
-                ProjectId::new("two".to_string()).unwrap()
-            )]
         );
     }
 }

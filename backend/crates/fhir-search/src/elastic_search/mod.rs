@@ -3,7 +3,7 @@ use crate::{
     SearchEngine, SearchOptions, SearchParameterResolve, SearchReturn, expression_branches,
     indexing_conversion::{self, DynamicParameterEntry, InsertableIndex},
     memory::SearchParametersIndex,
-    project_parameters::{indexed_with, projects_with_parameter_writes},
+    project_parameters::{indexed_with, is_parameter},
 };
 use bytes::{Bytes, BytesMut};
 use elasticsearch::{
@@ -922,23 +922,16 @@ impl<SearchParameterResolver: SearchParameterResolve> SearchEngine
         resources: Vec<IndexResource>,
         own_parameters: Option<&SearchParametersIndex>,
     ) -> Result<IndexOutcome, OperationOutcomeError> {
-        let wrote_parameters = projects_with_parameter_writes(&resources);
         // A batch that writes a `SearchParameter` is searchable once this
         // returns: a search by a new parameter finds it in the index.
-        let outcome = self
-            .index_batch(
-                fhir_version.release(),
-                resources,
-                own_parameters,
-                !wrote_parameters.is_empty(),
-            )
-            .await?;
-        for (tenant, project) in &wrote_parameters {
-            self.parameter_resolver
-                .invalidate_project(tenant, project)
-                .await;
-        }
-        Ok(outcome)
+        let searchable = resources.iter().any(is_parameter);
+        self.index_batch(
+            fhir_version.release(),
+            resources,
+            own_parameters,
+            searchable,
+        )
+        .await
     }
 
     async fn migrate(

@@ -183,15 +183,6 @@ pub trait SearchParameterResolve: Send + Sync {
         tenant: &TenantId,
         project: &ProjectId,
     ) -> impl Future<Output = Result<Vec<ResolvedParameter>, OperationOutcomeError>> + Send;
-    /// Drops any cached copy of the project's own parameters, so the next
-    /// search reads its indexed `SearchParameter`s again.
-    fn invalidate_project(
-        &self,
-        _tenant: &TenantId,
-        _project: &ProjectId,
-    ) -> impl Future<Output = ()> + Send {
-        std::future::ready(())
-    }
 }
 
 pub struct IndexFailure {
