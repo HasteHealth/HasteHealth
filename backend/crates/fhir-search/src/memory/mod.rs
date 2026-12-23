@@ -6,13 +6,92 @@ use haste_fhir_operation_error::OperationOutcomeError;
 use haste_jwt::{ProjectId, TenantId};
 use std::{collections::HashMap, sync::Arc};
 
+/// Search parameters, found by id and by the type and code they are searched
+/// with: a release's base parameters, or a project's own.
 #[derive(Default, Clone)]
 pub struct SearchParametersIndex {
-    by_url: HashMap<String, ResolvedParameter>,
-    by_resource_type: HashMap<String, HashMap<String, ResolvedParameter>>,
+    /// By `SearchParameter.id`: the parameter, and what places it among the
+    /// rest. A base parameter is placed where its release's definitions list
+    /// it, a project's at the sequence it was written at.
+    by_id: HashMap<String, (i64, ResolvedParameter)>,
+    /// By base type, then by code. Of two parameters with one code on a type,
+    /// the one placed last.
+    by_resource_type: HashMap<&'static str, HashMap<String, ResolvedParameter>>,
 }
 
 impl SearchParametersIndex {
+    /// `search_parameters`, each placed where the list has it.
+    ///
+    /// # Panics
+    ///
+    /// Panics if a search parameter has no id or no code.
+    #[must_use]
+    pub fn new(level: &ParameterLevel, search_parameters: Vec<SearchParameterView>) -> Self {
+        let mut index = SearchParametersIndex {
+            by_id: (0..)
+                .zip(search_parameters)
+                .map(|(place, parameter)| {
+                    assert!(parameter.code.value.is_some(), "it has a code");
+                    let id = parameter.id.clone().expect("it has an id");
+                    let parameter = ResolvedParameter::new(level.clone(), Arc::new(parameter));
+                    (id, (place, parameter))
+                })
+                .collect(),
+            by_resource_type: HashMap::new(),
+        };
+        index.index_by_type();
+        index
+    }
+
+    /// Puts in or replaces the parameter of each id, placed at the number
+    /// given with it, or with `None` takes it out. Only the parameters given
+    /// are new: the rest stay the ones held.
+    pub(crate) fn apply<'a>(
+        &mut self,
+        changes: impl IntoIterator<Item = (&'a str, i64, Option<ResolvedParameter>)>,
+    ) {
+        for (id, place, parameter) in changes {
+            match parameter {
+                Some(parameter) => {
+                    self.by_id.insert(id.to_owned(), (place, parameter));
+                }
+                None => {
+                    self.by_id.remove(id);
+                }
+            }
+        }
+        self.index_by_type();
+    }
+
+    /// Builds what is found by type and code from what is held by id.
+    fn index_by_type(&mut self) {
+        let Self {
+            by_id,
+            by_resource_type,
+        } = self;
+        let mut placed: Vec<&(i64, ResolvedParameter)> = by_id.values().collect();
+        placed.sort_unstable_by_key(|(place, _)| *place);
+        by_resource_type.clear();
+        for (_, parameter) in placed {
+            let search_parameter = &parameter.search_parameter;
+            // Without a code it has no name to be indexed or searched by.
+            let Some(code) = search_parameter.code.value.as_ref() else {
+                continue;
+            };
+            for base in &search_parameter.base {
+                by_resource_type
+                    .entry(*base)
+                    .or_default()
+                    .insert(code.clone(), parameter.clone());
+            }
+        }
+    }
+
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.by_id.is_empty()
+    }
+
     /// Every indexed parameter, resolved synchronously.
     ///
     /// `SearchParameterResolve::all` is async only to accommodate resolvers
@@ -21,7 +100,10 @@ impl SearchParametersIndex {
     /// directly.
     #[must_use]
     pub fn all_parameters(&self) -> Vec<ResolvedParameter> {
-        self.by_url.values().cloned().collect()
+        self.by_id
+            .values()
+            .map(|(_, parameter)| parameter.clone())
+            .collect()
     }
 
     /// The parameter named `name` on `resource_type`, or failing that on
@@ -42,13 +124,14 @@ impl SearchParametersIndex {
 
     /// The parameters of `resource_type`: the ones every type inherits from
     /// `DomainResource` and `Resource`, then its own.
-    #[must_use]
-    pub fn of_resource_type(&self, resource_type: &AnyResourceType) -> Vec<ResolvedParameter> {
+    pub fn of_resource_type<'a>(
+        &'a self,
+        resource_type: &'a AnyResourceType,
+    ) -> impl Iterator<Item = &'a ResolvedParameter> {
         ["DomainResource", "Resource", resource_type.as_ref()]
             .into_iter()
             .filter_map(|resource_type| self.by_resource_type.get(resource_type))
-            .flat_map(|parameters| parameters.values().cloned())
-            .collect()
+            .flat_map(HashMap::values)
     }
 }
 
@@ -63,7 +146,7 @@ impl SearchParameterResolve for SearchParametersIndex {
         _project: &ProjectId,
         resource_type: &AnyResourceType,
     ) -> impl Future<Output = Result<Vec<ResolvedParameter>, OperationOutcomeError>> {
-        std::future::ready(Ok(self.of_resource_type(resource_type)))
+        std::future::ready(Ok(self.of_resource_type(resource_type).cloned().collect()))
     }
 
     fn by_name(
@@ -100,9 +183,10 @@ impl SearchParameterResolve for SystemParameters {
         _project: &ProjectId,
         resource_type: &AnyResourceType,
     ) -> impl Future<Output = Result<Vec<ResolvedParameter>, OperationOutcomeError>> {
-        std::future::ready(Ok(
-            system_parameters(release).of_resource_type(resource_type)
-        ))
+        std::future::ready(Ok(system_parameters(release)
+            .of_resource_type(resource_type)
+            .cloned()
+            .collect()))
     }
 
     fn by_name(
@@ -137,7 +221,7 @@ static SYSTEM_PARAMETERS: PerRelease<Arc<SearchParametersIndex>> = PerRelease::n
 #[must_use]
 pub fn system_parameters(release: FHIRRelease) -> &'static Arc<SearchParametersIndex> {
     SYSTEM_PARAMETERS.get_or_init(release, || {
-        Arc::new(create_index_map(
+        Arc::new(SearchParametersIndex::new(
             &ParameterLevel::System,
             haste_artifacts::search_parameters(release),
         ))
@@ -154,48 +238,14 @@ pub fn system_parameters_by_code(release: FHIRRelease) -> &'static [&'static Sea
     SYSTEM_PARAMETERS_BY_CODE.get_or_init(release, || {
         let index: &'static SearchParametersIndex = system_parameters(release);
         let mut parameters: Vec<&'static SearchParameterView> = index
-            .by_url
+            .by_id
             .values()
-            .map(|parameter| &*parameter.search_parameter)
+            .map(|(_, parameter)| &*parameter.search_parameter)
             .collect();
         parameters
             .sort_by(|a, b| (&a.code.value, &a.url.value).cmp(&(&b.code.value, &b.url.value)));
         parameters
     })
-}
-
-/// Creates an index of search parameters for the specified parameter level.
-///
-/// # Panics
-///
-/// Panics if a search parameter has no id or no code.
-#[must_use]
-pub fn create_index_map(
-    level: &ParameterLevel,
-    search_parameters: Vec<SearchParameterView>,
-) -> SearchParametersIndex {
-    let mut index = SearchParametersIndex::default();
-
-    for parameter in search_parameters {
-        let parameter = ResolvedParameter::new(level.clone(), Arc::new(parameter));
-        let search_parameter = &parameter.search_parameter;
-
-        index
-            .by_url
-            .insert(search_parameter.id.clone().unwrap(), parameter.clone());
-        for resource_type in &search_parameter.base {
-            index
-                .by_resource_type
-                .entry((*resource_type).to_string())
-                .or_default()
-                .insert(
-                    search_parameter.code.value.as_ref().unwrap().clone(),
-                    parameter.clone(),
-                );
-        }
-    }
-
-    index
 }
 
 #[cfg(test)]
@@ -256,7 +306,7 @@ mod tests {
             of_type.len(),
             system_parameters(FHIRRelease::R4)
                 .of_resource_type(&patient)
-                .len()
+                .count()
         );
         assert!(
             !SystemParameters

@@ -21,11 +21,12 @@ use crate::{
         ElasticSearchEngine, create_es_client,
         search_parameter_resolver::{ElasticIndexSearch, ElasticSearchParameterResolver},
     },
+    memory::SearchParametersIndex,
     pg_search::{
         PgSearchEngine, create_pg_search_pool,
         search_parameter_resolver::{PgIndexSearch, PgSearchParameterResolver},
     },
-    project_parameters::{ProjectParameterResolver, ProjectParameters},
+    project_parameters::ProjectParameterResolver,
 };
 
 /// Where the FHIR server stores its search index.
@@ -192,7 +193,7 @@ impl SearchEngine for SearchEngineBackend {
         &self,
         fhir_version: haste_repository::types::SupportedFHIRVersions,
         resources: Vec<IndexResource>,
-        own_parameters: Option<&ProjectParameters>,
+        own_parameters: Option<&SearchParametersIndex>,
     ) -> Result<IndexOutcome, OperationOutcomeError> {
         match self {
             SearchEngineBackend::Elasticsearch(e) => {

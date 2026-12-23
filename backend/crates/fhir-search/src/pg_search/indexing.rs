@@ -32,7 +32,8 @@ use crate::{
         DateRange, DynamicParameterEntry, InsertableIndex, QuantityRange, ReferenceIndex,
         TokenIndex,
     },
-    project_parameters::{ProjectParameters, indexed_with},
+    memory::SearchParametersIndex,
+    project_parameters::indexed_with,
 };
 
 /// Postgres's bind limit per statement. Only the `VALUES` inserts can reach
@@ -60,7 +61,7 @@ type PgQuery<'a> = sqlx::query::Query<'a, Postgres, sqlx::postgres::PgArguments>
 
 pub async fn index_resources(
     pool: &Pool<Postgres>,
-    own_parameters: Option<&ProjectParameters>,
+    own_parameters: Option<&SearchParametersIndex>,
     schema_registry: &Arc<SchemaRegistry>,
     fp_engine: Arc<FPEngine>,
     resources: Vec<IndexResource>,
@@ -215,7 +216,7 @@ struct ParameterSet {
 /// `own`. Deletes evaluate nothing and are skipped.
 fn parameter_sets(
     release: FHIRRelease,
-    own: Option<&ProjectParameters>,
+    own: Option<&SearchParametersIndex>,
     resources: &[IndexResource],
 ) -> Result<HashMap<GroupKey, Arc<ParameterSet>>, OperationOutcomeError> {
     let mut sets = HashMap::new();

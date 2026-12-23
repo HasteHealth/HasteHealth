@@ -19,8 +19,7 @@ use haste_repository::{
 use sqlx::PgPool;
 
 use crate::{
-    IndexResource,
-    project_parameters::{ParametersByProject, ProjectParameters},
+    IndexResource, memory::SearchParametersIndex, project_parameters::ParametersByProject,
 };
 
 const TENANT: &str = "tenant";
@@ -175,7 +174,7 @@ fn parameter(code: &str, status: &str) -> String {
 
 /// The codes of the parameters of its own that a Patient is indexed with,
 /// sorted.
-fn codes(parameters: Option<&ProjectParameters>) -> Vec<String> {
+fn codes(parameters: Option<&SearchParametersIndex>) -> Vec<String> {
     let mut codes: Vec<String> = parameters
         .into_iter()
         .flat_map(|parameters| parameters.of_resource_type(&AnyResourceType::Patient))

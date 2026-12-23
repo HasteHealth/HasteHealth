@@ -17,11 +17,7 @@
 //! bounds what neither catches: an update or delete indexed by another
 //! process, and a list by type (`_include=*`).
 
-use std::{
-    collections::{HashMap, HashSet},
-    sync::Arc,
-    time::Duration,
-};
+use std::{collections::HashSet, sync::Arc, time::Duration};
 
 use haste_fhir_client::request::{FHIRSearchTypeRequest, SearchRequest};
 use haste_fhir_model::{
@@ -43,7 +39,7 @@ use moka::future::{Cache, CacheBuilder};
 use crate::{
     IndexResource, MAX_COUNT, ParameterLevel, ResolvedParameter, SearchOptions,
     SearchParameterResolve, SearchReturn,
-    memory::{SearchParametersIndex, create_index_map, system_parameters},
+    memory::{SearchParametersIndex, system_parameters},
 };
 
 /// How long a process trusts the copy of a project's parameters it searches
@@ -133,7 +129,7 @@ impl<Index: IndexSearch, Repo: Repository + Send + Sync> ProjectParameterResolve
             .flat_map(SearchParameterView::all_in)
             .collect();
 
-        Ok(Arc::new(create_index_map(
+        Ok(Arc::new(SearchParametersIndex::new(
             &ParameterLevel::Project,
             parameters,
         )))
@@ -173,11 +169,8 @@ impl<Index: IndexSearch, Repo: Repository + Send + Sync> SearchParameterResolve
         project: &ProjectId,
         resource_type: &AnyResourceType,
     ) -> Result<Vec<ResolvedParameter>, OperationOutcomeError> {
-        let mut parameters = system_parameters(release).of_resource_type(resource_type);
-        if let Some(index) = self.cached(release, tenant, project).await? {
-            parameters.extend(index.of_resource_type(resource_type));
-        }
-        Ok(parameters)
+        let own = self.cached(release, tenant, project).await?;
+        Ok(indexed_with(release, own.as_deref(), *resource_type))
     }
 
     async fn by_name(
@@ -246,17 +239,21 @@ fn is_parameter(resource: &IndexResource) -> bool {
 }
 
 /// What a resource of `resource_type` in a project of `release` is indexed
-/// with: the release's parameters for the type, then the project's `own`.
+/// and searched with: the release's parameters for the type, then the
+/// project's `own`.
 pub(crate) fn indexed_with(
     release: FHIRRelease,
-    own: Option<&ProjectParameters>,
+    own: Option<&SearchParametersIndex>,
     resource_type: AnyResourceType,
 ) -> Vec<ResolvedParameter> {
-    let mut parameters = system_parameters(release).of_resource_type(&resource_type);
-    if let Some(own) = own {
-        parameters.extend(own.of_resource_type(&resource_type).cloned());
-    }
-    parameters
+    system_parameters(release)
+        .of_resource_type(&resource_type)
+        .chain(
+            own.into_iter()
+                .flat_map(|own| own.of_resource_type(&resource_type)),
+        )
+        .cloned()
+        .collect()
 }
 
 /// One write to a `SearchParameter`, from a batch or from the repository.
@@ -274,6 +271,20 @@ impl<'a> ParameterWrite<'a> {
             sequence,
             resource: (!matches!(method, FHIRMethod::Delete)).then_some(resource),
         }
+    }
+
+    /// What it does to the parameters a project holds: an active parameter
+    /// is put in at its sequence or replaces the version held, and a deleted
+    /// one, or one that is not active, is taken out.
+    fn change(self) -> (&'a str, i64, Option<ResolvedParameter>) {
+        let parameter = self
+            .resource
+            .filter(|resource| is_active(resource))
+            .and_then(|resource| SearchParameterView::all_in(resource.clone()).pop())
+            // Without a code it has no name to be indexed or searched by.
+            .filter(|parameter| parameter.code.value.is_some())
+            .map(|parameter| ResolvedParameter::new(ParameterLevel::Project, Arc::new(parameter)));
+        (self.id, self.sequence, parameter)
     }
 }
 
@@ -312,79 +323,6 @@ fn is_active(resource: &Resource) -> bool {
         .is_some_and(|status| *status == PublicationStatus::active())
 }
 
-/// A project's own active `SearchParameter`s, as a process that indexes holds
-/// them.
-#[derive(Clone, Default)]
-pub struct ProjectParameters {
-    /// By the id of its resource: the sequence of the version held, and the
-    /// parameter.
-    by_id: HashMap<String, (i64, ResolvedParameter)>,
-    /// What a resource of each base type is indexed with, by code. Of two
-    /// parameters with one code, the one written last.
-    by_base: HashMap<&'static str, HashMap<String, ResolvedParameter>>,
-}
-
-impl ProjectParameters {
-    /// The parameters of `resource_type`: the ones every type inherits from
-    /// `DomainResource` and `Resource`, then its own.
-    pub fn of_resource_type<'a>(
-        &'a self,
-        resource_type: &'a AnyResourceType,
-    ) -> impl Iterator<Item = &'a ResolvedParameter> {
-        ["DomainResource", "Resource", resource_type.as_ref()]
-            .into_iter()
-            .filter_map(|base| self.by_base.get(base))
-            .flat_map(HashMap::values)
-    }
-
-    fn is_empty(&self) -> bool {
-        self.by_id.is_empty()
-    }
-
-    /// Applies `writes`, in the order written: an active parameter is put in
-    /// or replaces the version held, and a deleted one, or one that is not
-    /// active, is taken out. Only the parameters written are built.
-    fn apply<'a>(&mut self, writes: impl IntoIterator<Item = ParameterWrite<'a>>) {
-        let Self { by_id, by_base } = self;
-
-        for write in writes {
-            let parameter = write
-                .resource
-                .filter(|resource| is_active(resource))
-                .and_then(|resource| SearchParameterView::all_in(resource.clone()).pop())
-                // Without a code it has no name to be indexed or searched by.
-                .filter(|parameter| parameter.code.value.is_some());
-            match parameter {
-                Some(parameter) => {
-                    let parameter =
-                        ResolvedParameter::new(ParameterLevel::Project, Arc::new(parameter));
-                    by_id.insert(write.id.to_owned(), (write.sequence, parameter));
-                }
-                None => {
-                    by_id.remove(write.id);
-                }
-            }
-        }
-
-        // The held parameters are shared, not built again.
-        let mut held: Vec<&(i64, ResolvedParameter)> = by_id.values().collect();
-        held.sort_unstable_by_key(|(sequence, _)| *sequence);
-        by_base.clear();
-        for (_, parameter) in held {
-            let search_parameter = &parameter.search_parameter;
-            let Some(code) = search_parameter.code.value.as_ref() else {
-                continue;
-            };
-            for base in &search_parameter.base {
-                by_base
-                    .entry(*base)
-                    .or_default()
-                    .insert(code.clone(), parameter.clone());
-            }
-        }
-    }
-}
-
 /// A project's parameters as a process holds them between batches.
 #[derive(Clone)]
 struct HeldParameters {
@@ -392,7 +330,7 @@ struct HeldParameters {
     /// this sequence has been applied.
     as_of: i64,
     /// `None`: the project has none of its own.
-    parameters: Option<Arc<ProjectParameters>>,
+    parameters: Option<Arc<SearchParametersIndex>>,
 }
 
 impl HeldParameters {
@@ -407,7 +345,7 @@ impl HeldParameters {
         let mut writes = writes.into_iter().peekable();
         if writes.peek().is_some() {
             let mut parameters = self.parameters.take().unwrap_or_default();
-            Arc::make_mut(&mut parameters).apply(writes);
+            Arc::make_mut(&mut parameters).apply(writes.map(ParameterWrite::change));
             self.parameters = (!parameters.is_empty()).then_some(parameters);
         }
         self.as_of = self.as_of.max(as_of);
@@ -464,7 +402,7 @@ impl ParametersByProject {
         after: i64,
         up_to: i64,
         batch: &[IndexResource],
-    ) -> Result<Option<Arc<ProjectParameters>>, OperationOutcomeError> {
+    ) -> Result<Option<Arc<SearchParametersIndex>>, OperationOutcomeError> {
         // The system project's `SearchParameter`s are the base parameters.
         if let (TenantId::System, ProjectId::System) = (tenant, project) {
             return Ok(None);
@@ -514,19 +452,32 @@ mod tests {
 
     mod of_batch;
 
-    fn parameter(release: FHIRRelease, code: &str, base: &str, status: &str) -> Resource {
+    /// A `SearchParameter` of `release`, named `name` to tell it from
+    /// another with its code.
+    fn named(release: FHIRRelease, name: &str, code: &str, base: &str, status: &str) -> Resource {
         release
             .parse_any_type(
                 format!(
-                    r#"{{"resourceType":"SearchParameter","id":"{code}","url":"http://example.org/SearchParameter/{code}","name":"{code}","status":"{status}","description":"{code}","code":"{code}","base":["{base}"],"type":"string","expression":"{base}.id"}}"#
+                    r#"{{"resourceType":"SearchParameter","id":"{code}","url":"http://example.org/SearchParameter/{code}","name":"{name}","status":"{status}","description":"{code}","code":"{code}","base":["{base}"],"type":"string","expression":"{base}.id"}}"#
                 )
                 .as_bytes(),
             )
             .expect("a SearchParameter of the release")
     }
 
+    fn parameter(release: FHIRRelease, code: &str, base: &str, status: &str) -> Resource {
+        named(release, code, code, base, status)
+    }
+
     fn active(code: &str, base: &str) -> Resource {
         parameter(FHIRRelease::R4, code, base, "active")
+    }
+
+    fn apply<'a>(
+        parameters: &mut SearchParametersIndex,
+        writes: impl IntoIterator<Item = ParameterWrite<'a>>,
+    ) {
+        parameters.apply(writes.into_iter().map(ParameterWrite::change));
     }
 
     fn written<'a>(id: &'a str, sequence: i64, resource: &'a Resource) -> ParameterWrite<'a> {
@@ -547,7 +498,7 @@ mod tests {
 
     /// The codes of the parameters a resource of `resource_type` is indexed
     /// with, sorted.
-    fn codes(parameters: &ProjectParameters, resource_type: AnyResourceType) -> Vec<String> {
+    fn codes(parameters: &SearchParametersIndex, resource_type: AnyResourceType) -> Vec<String> {
         let mut codes: Vec<String> = parameters
             .of_resource_type(&resource_type)
             .filter_map(|parameter| parameter.search_parameter.code.value.clone())
@@ -559,30 +510,30 @@ mod tests {
     #[test]
     fn a_later_version_replaces_the_one_held() {
         let (first, second) = (active("nick", "Patient"), active("alias", "Patient"));
-        let mut parameters = ProjectParameters::default();
+        let mut parameters = SearchParametersIndex::default();
 
-        parameters.apply([written("a", 1, &first)]);
+        apply(&mut parameters, [written("a", 1, &first)]);
         assert_eq!(codes(&parameters, AnyResourceType::Patient), ["nick"]);
 
-        parameters.apply([written("a", 2, &second)]);
+        apply(&mut parameters, [written("a", 2, &second)]);
         assert_eq!(codes(&parameters, AnyResourceType::Patient), ["alias"]);
-        assert_eq!(parameters.by_id.len(), 1);
+        assert_eq!(parameters.all_parameters().len(), 1);
     }
 
     #[test]
     fn a_deleted_parameter_is_taken_out_and_one_created_again_is_put_back() {
         let nick = active("nick", "Patient");
-        let mut parameters = ProjectParameters::default();
+        let mut parameters = SearchParametersIndex::default();
 
-        parameters.apply([written("a", 1, &nick), deleted("a", 2)]);
+        apply(&mut parameters, [written("a", 1, &nick), deleted("a", 2)]);
         assert!(parameters.is_empty());
         assert!(codes(&parameters, AnyResourceType::Patient).is_empty());
 
-        parameters.apply([written("a", 3, &nick)]);
+        apply(&mut parameters, [written("a", 3, &nick)]);
         assert_eq!(codes(&parameters, AnyResourceType::Patient), ["nick"]);
 
         // A delete of one that is not held changes nothing.
-        parameters.apply([deleted("b", 4)]);
+        apply(&mut parameters, [deleted("b", 4)]);
         assert_eq!(codes(&parameters, AnyResourceType::Patient), ["nick"]);
     }
 
@@ -591,8 +542,8 @@ mod tests {
     fn only_an_active_parameter_is_held() {
         for release in [FHIRRelease::R4, FHIRRelease::R5] {
             let active = parameter(release, "nick", "Patient", "active");
-            let mut parameters = ProjectParameters::default();
-            parameters.apply([written("a", 1, &active)]);
+            let mut parameters = SearchParametersIndex::default();
+            apply(&mut parameters, [written("a", 1, &active)]);
             assert_eq!(
                 codes(&parameters, AnyResourceType::Patient),
                 ["nick"],
@@ -601,9 +552,9 @@ mod tests {
 
             for (sequence, status) in [(2, "draft"), (4, "retired"), (6, "unknown")] {
                 let inactive = parameter(release, "nick", "Patient", status);
-                parameters.apply([written("a", sequence, &inactive)]);
+                apply(&mut parameters, [written("a", sequence, &inactive)]);
                 assert!(parameters.is_empty(), "{release:?} {status}");
-                parameters.apply([written("a", sequence + 1, &active)]);
+                apply(&mut parameters, [written("a", sequence + 1, &active)]);
                 assert_eq!(
                     codes(&parameters, AnyResourceType::Patient),
                     ["nick"],
@@ -620,12 +571,15 @@ mod tests {
             active("tagged", "Resource"),
             active("noted", "DomainResource"),
         );
-        let mut parameters = ProjectParameters::default();
-        parameters.apply([
-            written("a", 1, &patient),
-            written("b", 2, &any),
-            written("c", 3, &domain),
-        ]);
+        let mut parameters = SearchParametersIndex::default();
+        apply(
+            &mut parameters,
+            [
+                written("a", 1, &patient),
+                written("b", 2, &any),
+                written("c", 3, &domain),
+            ],
+        );
 
         assert_eq!(
             codes(&parameters, AnyResourceType::Patient),
@@ -640,34 +594,29 @@ mod tests {
     /// Whatever order they are held in, the one written last is the one used.
     #[test]
     fn of_two_parameters_with_one_code_the_one_written_last_is_used() {
-        let (first, second) = (active("nick", "Patient"), active("nick", "Patient"));
-        let used = |parameters: &ProjectParameters| {
+        let [first, second] = ["first", "second"]
+            .map(|name| named(FHIRRelease::R4, name, "nick", "Patient", "active"));
+        let used = |parameters: &SearchParametersIndex| {
             parameters
                 .of_resource_type(&AnyResourceType::Patient)
-                .map(|parameter| Arc::as_ptr(&parameter.search_parameter))
+                .filter_map(|parameter| parameter.search_parameter.name.value.clone())
                 .collect::<Vec<_>>()
         };
 
-        let mut parameters = ProjectParameters::default();
-        parameters.apply([written("a", 1, &first), written("b", 2, &second)]);
-        assert_eq!(
-            used(&parameters),
-            [Arc::as_ptr(&parameters.by_id["b"].1.search_parameter)]
+        let mut parameters = SearchParametersIndex::default();
+        apply(
+            &mut parameters,
+            [written("a", 1, &first), written("b", 2, &second)],
         );
+        assert_eq!(used(&parameters), ["second"]);
 
         // The older one is written again: it is now the last.
-        parameters.apply([written("a", 3, &first)]);
-        assert_eq!(
-            used(&parameters),
-            [Arc::as_ptr(&parameters.by_id["a"].1.search_parameter)]
-        );
+        apply(&mut parameters, [written("a", 3, &first)]);
+        assert_eq!(used(&parameters), ["first"]);
 
         // And once it is deleted, the other is used again.
-        parameters.apply([deleted("a", 4)]);
-        assert_eq!(
-            used(&parameters),
-            [Arc::as_ptr(&parameters.by_id["b"].1.search_parameter)]
-        );
+        apply(&mut parameters, [deleted("a", 4)]);
+        assert_eq!(used(&parameters), ["second"]);
     }
 
     /// A write changes the parameter written and leaves the rest as they
@@ -675,12 +624,19 @@ mod tests {
     #[test]
     fn only_the_parameter_written_is_built_again() {
         let (nick, born) = (active("nick", "Patient"), active("born", "Patient"));
-        let mut parameters = ProjectParameters::default();
-        parameters.apply([written("a", 1, &nick), written("b", 2, &born)]);
-        let held = Arc::as_ptr(&parameters.by_id["a"].1.search_parameter);
+        let held = |parameters: &SearchParametersIndex| {
+            let nick = parameters.get(Some(&AnyResourceType::Patient), "nick");
+            Arc::as_ptr(&nick.expect("it is held").search_parameter)
+        };
+        let mut parameters = SearchParametersIndex::default();
+        apply(
+            &mut parameters,
+            [written("a", 1, &nick), written("b", 2, &born)],
+        );
+        let before = held(&parameters);
 
-        parameters.apply([written("b", 3, &nick)]);
-        assert_eq!(Arc::as_ptr(&parameters.by_id["a"].1.search_parameter), held);
+        apply(&mut parameters, [written("b", 3, &born)]);
+        assert_eq!(held(&parameters), before);
     }
 
     #[test]

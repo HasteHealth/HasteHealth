@@ -2,7 +2,8 @@ use crate::{
     AnyOf, IndexFailure, IndexOutcome, IndexResource, ParameterLevel, ResolvedParameter,
     SearchEngine, SearchOptions, SearchParameterResolve, SearchReturn, expression_branches,
     indexing_conversion::{self, DynamicParameterEntry, InsertableIndex},
-    project_parameters::{ProjectParameters, indexed_with, projects_with_parameter_writes},
+    memory::SearchParametersIndex,
+    project_parameters::{indexed_with, projects_with_parameter_writes},
 };
 use bytes::{Bytes, BytesMut};
 use elasticsearch::{
@@ -186,12 +187,12 @@ type Tasks = tokio::task::JoinHandle<(IndexResource, Result<Bytes, OperationOutc
 /// holds: the release's parameters for the type and the project's own.
 struct ParametersByType<'a> {
     release: FHIRRelease,
-    own: Option<&'a ProjectParameters>,
+    own: Option<&'a SearchParametersIndex>,
     resolved: HashMap<AnyResourceType, Arc<[ResolvedParameter]>>,
 }
 
 impl<'a> ParametersByType<'a> {
-    fn new(release: FHIRRelease, own: Option<&'a ProjectParameters>) -> Self {
+    fn new(release: FHIRRelease, own: Option<&'a SearchParametersIndex>) -> Self {
         ParametersByType {
             release,
             own,
@@ -451,7 +452,7 @@ impl<SearchParameterResolver: SearchParameterResolve + 'static>
         &self,
         release: FHIRRelease,
         resources: Vec<IndexResource>,
-        own: Option<&ProjectParameters>,
+        own: Option<&SearchParametersIndex>,
         searchable: bool,
     ) -> Result<IndexOutcome, OperationOutcomeError> {
         let resources_total = resources.len();
@@ -502,7 +503,7 @@ impl<SearchParameterResolver: SearchParameterResolve + 'static>
         &self,
         release: FHIRRelease,
         resources: Vec<IndexResource>,
-        own: Option<&ProjectParameters>,
+        own: Option<&SearchParametersIndex>,
         search_index_name: &'static str,
     ) -> Vec<Tasks> {
         let mut parameters = ParametersByType::new(release, own);
@@ -919,7 +920,7 @@ impl<SearchParameterResolver: SearchParameterResolve> SearchEngine
         &self,
         fhir_version: SupportedFHIRVersions,
         resources: Vec<IndexResource>,
-        own_parameters: Option<&ProjectParameters>,
+        own_parameters: Option<&SearchParametersIndex>,
     ) -> Result<IndexOutcome, OperationOutcomeError> {
         let wrote_parameters = projects_with_parameter_writes(&resources);
         // A batch that writes a `SearchParameter` is searchable once this
@@ -975,8 +976,10 @@ mod tests {
                 "../../../../../artifacts/r4/test-data/examples-json/observation-example.json"
             ))
             .expect("the example parses");
-        let parameters = crate::memory::system_parameters(FHIRRelease::R4)
-            .of_resource_type(&AnyResourceType::Observation);
+        let parameters: Vec<_> = crate::memory::system_parameters(FHIRRelease::R4)
+            .of_resource_type(&AnyResourceType::Observation)
+            .cloned()
+            .collect();
 
         let document = resource_to_elastic_index(
             Arc::new(FPEngine::new()),
@@ -1021,8 +1024,10 @@ mod tests {
             let resource = FHIRRelease::R4
                 .parse_any_type_value(entry["resource"].clone())
                 .unwrap();
-            let parameters = crate::memory::system_parameters(FHIRRelease::R4)
-                .of_resource_type(&resource.resource_type());
+            let parameters: Vec<_> = crate::memory::system_parameters(FHIRRelease::R4)
+                .of_resource_type(&resource.resource_type())
+                .cloned()
+                .collect();
 
             let mut expected = HashMap::new();
             for param in &parameters {

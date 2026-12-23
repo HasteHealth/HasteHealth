@@ -7,7 +7,7 @@ use haste_jwt::{ProjectId, ResourceId, TenantId, VersionId};
 use haste_repository::types::{FHIRMethod, SupportedFHIRVersions};
 use serde::Deserialize;
 
-use crate::project_parameters::ProjectParameters;
+use crate::memory::SearchParametersIndex;
 
 pub mod config;
 pub mod elastic_search;
@@ -246,7 +246,7 @@ pub trait SearchEngine: Send + Sync {
         &self,
         fhir_version: SupportedFHIRVersions,
         resources: Vec<IndexResource>,
-        own_parameters: Option<&ProjectParameters>,
+        own_parameters: Option<&SearchParametersIndex>,
     ) -> impl Future<Output = Result<IndexOutcome, OperationOutcomeError>> + Send;
 
     fn migrate(

@@ -19,9 +19,9 @@ use crate::{
     SearchOptions, SearchParameterResolve, SearchReturn,
     elastic_search::is_mapped_search_parameter_type,
     indexing_conversion::{self, InsertableIndex},
-    memory::system_parameters,
+    memory::{SearchParametersIndex, system_parameters},
     pg_search::schema::{SchemaRegistry, generate_schemas},
-    project_parameters::{ProjectParameters, projects_with_parameter_writes},
+    project_parameters::projects_with_parameter_writes,
 };
 
 mod indexing;
@@ -307,7 +307,7 @@ impl<SearchParameterResolver: SearchParameterResolve> SearchEngine
         &self,
         fhir_version: SupportedFHIRVersions,
         resources: Vec<IndexResource>,
-        own_parameters: Option<&ProjectParameters>,
+        own_parameters: Option<&SearchParametersIndex>,
     ) -> Result<IndexOutcome, OperationOutcomeError> {
         let wrote_parameters = projects_with_parameter_writes(&resources);
         // The batch commits before this returns, so it is searchable at once.
