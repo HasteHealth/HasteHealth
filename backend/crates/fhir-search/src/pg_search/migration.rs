@@ -6,7 +6,9 @@
 //! holds (`backend/crates/migrations/sql/search`) and applies. After they
 //! have run, [`check`] reads the catalog and refuses a database that still
 //! lacks something the schema needs; [`pending_migration`] is the migration
-//! creating it, which `generate search-migration` writes. A change to an
+//! creating it, which `generate search-migration` writes. A column the
+//! database holds under another collation than the schema's is one of the
+//! things it lacks, and the migration alters it. Any other change to an
 //! existing object (a column's type, an index's definition) is written by
 //! hand: drop it, then create it.
 
@@ -19,8 +21,9 @@ use sqlx::{Pool, Postgres};
 
 use super::PgSearchError;
 use super::schema::{
-    ColumnDef, IndexKind, SHARED_TABLES, SchemaRegistry, SharedTable, resource_table_name,
-    shared_table_name, shared_value_columns, sql_type, string_prefix_expr,
+    ColumnDef, EXACT_TEXT_COLLATION, IndexKind, SHARED_TABLES, SchemaRegistry, SharedTable,
+    collation, resource_table_name, shared_table_name, shared_value_columns, sql_type,
+    string_prefix_expr,
 };
 
 /// Checks the database of `pool`, its search migrations applied, has
@@ -30,9 +33,11 @@ use super::schema::{
 ///
 /// Returns an error if the database lacks a table, column or index the schema
 /// needs (a missing column would otherwise surface as a failed write or
-/// search later on), or if the catalog cannot be read.
+/// search later on), holds a column under another collation than the
+/// schema's, or if the catalog cannot be read.
 pub async fn check(pool: &Pool<Postgres>) -> Result<(), OperationOutcomeError> {
-    let missing = missing(pool).await?;
+    let Missing { created, collated } = missing(pool).await?;
+    let missing: Vec<String> = created.into_iter().chain(collated).collect();
     if let Some(first) = missing.first() {
         return Err(OperationOutcomeError::fatal(
             IssueType::exception(),
@@ -57,8 +62,22 @@ pub async fn check(pool: &Pool<Postgres>) -> Result<(), OperationOutcomeError> {
 pub async fn pending_migration(
     pool: &Pool<Postgres>,
 ) -> Result<Option<String>, OperationOutcomeError> {
-    let statements = missing(pool).await?;
-    Ok((!statements.is_empty()).then(|| HEADER.to_string() + &statements.concat()))
+    let Missing { created, collated } = missing(pool).await?;
+    let collated_header = if collated.is_empty() {
+        ""
+    } else {
+        COLLATED_HEADER
+    };
+
+    Ok((!created.is_empty() || !collated.is_empty()).then(|| {
+        [
+            HEADER,
+            &created.concat(),
+            collated_header,
+            &collated.concat(),
+        ]
+        .concat()
+    }))
 }
 
 const HEADER: &str = "\
@@ -66,20 +85,45 @@ const HEADER: &str = "\
 -- schema needs that the database lacked. Do not edit once it has run anywhere.
 ";
 
-/// The statements creating the schema objects the database lacks: those of
-/// every FHIR version a project can be of, each in its own tables. What the
-/// versions have in common, the extensions, is created once.
-async fn missing(pool: &Pool<Postgres>) -> Result<Vec<String>, OperationOutcomeError> {
+const COLLATED_HEADER: &str = "\
+-- Columns the database held under another collation than the schema's. An ALTER TABLE rebuilds
+-- the indexes on its columns, with the table locked, and leaves the table's rows where they
+-- are. It drops the columns' statistics and the targets of the statistics objects over them,
+-- and autovacuum analyzes a table again only once enough of its rows have changed, so the
+-- statements after it restore both.
+";
+
+/// What the database lacks of the schema, as statements.
+struct Missing {
+    /// Creating the objects it lacks.
+    created: Vec<String>,
+    /// Giving the columns it has under another collation the schema's.
+    collated: Vec<String>,
+}
+
+/// What the database lacks of the schema of every FHIR version a project can
+/// be of, each in its own tables. What the versions have in common, the
+/// extensions, is created once.
+async fn missing(pool: &Pool<Postgres>) -> Result<Missing, OperationOutcomeError> {
     let existing = existing_objects(pool).await?;
     let mut listed = HashSet::new();
+    let registries = || {
+        SupportedFHIRVersions::ALL
+            .iter()
+            .map(|version| super::schema_registry(version.release()).as_ref())
+    };
 
-    Ok(SupportedFHIRVersions::ALL
-        .iter()
-        .map(SupportedFHIRVersions::release)
-        .flat_map(|release| schema(super::schema_registry(release)))
-        .filter(|(object, _)| !existing.contains(object))
-        .filter_map(|(object, sql)| listed.insert(object).then_some(sql))
-        .collect())
+    Ok(Missing {
+        created: registries()
+            .flat_map(schema)
+            .filter(|(object, _)| !existing.contains(object))
+            .filter_map(|(object, sql)| listed.insert(object).then_some(sql))
+            .collect(),
+        collated: registries()
+            .flat_map(collated_tables)
+            .filter_map(|table| collate(&existing, &table))
+            .collect(),
+    })
 }
 
 /// Something the schema needs, by name.
@@ -87,32 +131,48 @@ async fn missing(pool: &Pool<Postgres>) -> Result<Vec<String>, OperationOutcomeE
 enum Object {
     Extension(String),
     Table(String),
-    Column { table: String, name: String },
+    Column {
+        table: String,
+        name: String,
+    },
+    /// A column's collation, when it is not the database's.
+    Collation {
+        table: String,
+        column: String,
+        collation: String,
+    },
     Index(String),
     Statistics(String),
 }
 
-/// `(kind, table, name)` of every extension, table, column, index and
-/// statistics object in the database's current schema.
+/// `(kind, table, name, collation)` of every extension, table, column, index
+/// and statistics object in the database's current schema, and of every
+/// column under a collation that is not the database's.
 const CATALOG: &str = "\
-SELECT 'extension', '', extname::text FROM pg_extension
-UNION ALL SELECT 'table', '', tablename::text FROM pg_tables WHERE schemaname = current_schema()
-UNION ALL SELECT 'column', table_name::text, column_name::text FROM information_schema.columns WHERE table_schema = current_schema()
-UNION ALL SELECT 'index', '', indexname::text FROM pg_indexes WHERE schemaname = current_schema()
-UNION ALL SELECT 'statistics', '', stxname::text FROM pg_statistic_ext WHERE stxnamespace = current_schema()::text::regnamespace";
+SELECT 'extension', '', extname::text, '' FROM pg_extension
+UNION ALL SELECT 'table', '', tablename::text, '' FROM pg_tables WHERE schemaname = current_schema()
+UNION ALL SELECT 'column', table_name::text, column_name::text, '' FROM information_schema.columns WHERE table_schema = current_schema()
+UNION ALL SELECT 'collation', table_name::text, column_name::text, collation_name::text FROM information_schema.columns WHERE table_schema = current_schema() AND collation_name IS NOT NULL
+UNION ALL SELECT 'index', '', indexname::text, '' FROM pg_indexes WHERE schemaname = current_schema()
+UNION ALL SELECT 'statistics', '', stxname::text, '' FROM pg_statistic_ext WHERE stxnamespace = current_schema()::text::regnamespace";
 
 async fn existing_objects(pool: &Pool<Postgres>) -> Result<HashSet<Object>, OperationOutcomeError> {
-    let rows: Vec<(String, String, String)> = sqlx::query_as(CATALOG)
+    let rows: Vec<(String, String, String, String)> = sqlx::query_as(CATALOG)
         .fetch_all(pool)
         .await
         .map_err(PgSearchError::from)?;
 
     Ok(rows
         .into_iter()
-        .map(|(kind, table, name)| match kind.as_str() {
+        .map(|(kind, table, name, collation)| match kind.as_str() {
             "extension" => Object::Extension(name),
             "table" => Object::Table(name),
             "column" => Object::Column { table, name },
+            "collation" => Object::Collation {
+                table,
+                column: name,
+                collation,
+            },
             "index" => Object::Index(name),
             _ => Object::Statistics(name),
         })
@@ -160,13 +220,22 @@ fn schema(registry: &SchemaRegistry) -> Vec<(Object, String)> {
 /// searches can read them.
 const ANCHOR_COLUMNS: &str = "
     res_key       BIGINT GENERATED ALWAYS AS IDENTITY UNIQUE,
-    tenant        TEXT NOT NULL,
-    project       TEXT NOT NULL,
-    resource_type TEXT NOT NULL,
-    resource_id   TEXT NOT NULL,
-    version_id    TEXT NOT NULL,
+    tenant        TEXT COLLATE pg_c_utf8 NOT NULL,
+    project       TEXT COLLATE pg_c_utf8 NOT NULL,
+    resource_type TEXT COLLATE pg_c_utf8 NOT NULL,
+    resource_id   TEXT COLLATE pg_c_utf8 NOT NULL,
+    version_id    TEXT COLLATE pg_c_utf8 NOT NULL,
     sequence      BIGINT NOT NULL,
     PRIMARY KEY (tenant, project, resource_type, resource_id)";
+
+/// The columns [`ANCHOR_COLUMNS`] declares under [`EXACT_TEXT_COLLATION`].
+const ANCHOR_EXACT_TEXT: [&str; 5] = [
+    "tenant",
+    "project",
+    "resource_type",
+    "resource_id",
+    "version_id",
+];
 
 /// Leads every anchor index. Typed searches (nearly all) pin `resource_type`
 /// too; untyped ones still use the first two.
@@ -243,7 +312,12 @@ fn shared_table(registry: &SchemaRegistry, table: SharedTable) -> Vec<(Object, S
         .iter()
         .map(|column| {
             let null = if column.nullable { "" } else { " NOT NULL" };
-            format!("    {} {}{null}", column.name, column.sql_type)
+            format!(
+                "    {} {}{}{null}",
+                column.name,
+                column.sql_type,
+                collate_clause(column.collation)
+            )
         })
         .collect();
     let columns = format!(
@@ -335,11 +409,18 @@ fn add_column(table: &str, column: &ColumnDef) -> (Object, String) {
             name: column.name.clone(),
         },
         format!(
-            "ALTER TABLE {table} ADD COLUMN IF NOT EXISTS {} {};\n",
+            "ALTER TABLE {table} ADD COLUMN IF NOT EXISTS {} {}{};\n",
             quote_ident(&column.name),
-            sql_type(column.column_type)
+            sql_type(column.column_type),
+            collate_clause(collation(column.column_type))
         ),
     )
+}
+
+/// ` COLLATE <collation>` after a column's type, or nothing for the
+/// database's collation.
+fn collate_clause(collation: Option<&str>) -> String {
+    collation.map_or_else(String::new, |collation| format!(" COLLATE {collation}"))
 }
 
 /// `using` is `""` for a B-tree or e.g. `"USING GIN "`.
@@ -355,10 +436,112 @@ fn create_statistics(name: &str, table: &str, key: &str) -> (Object, String) {
     (
         Object::Statistics(name.to_string()),
         format!(
-            "CREATE STATISTICS IF NOT EXISTS {name} (mcv, ndistinct, dependencies) ON param_identity, {key} FROM {table};\n\
-             ALTER STATISTICS {name} SET STATISTICS 1000;\n"
+            "CREATE STATISTICS IF NOT EXISTS {name} (mcv, ndistinct, dependencies) ON param_identity, {key} FROM {table};\n{}",
+            statistics_target(name)
         ),
     )
+}
+
+fn statistics_target(name: &str) -> String {
+    format!("ALTER STATISTICS {name} SET STATISTICS 1000;\n")
+}
+
+/// A table's columns the schema holds under a collation of its own, and the
+/// statistics objects over the table.
+struct CollatedTable {
+    name: String,
+    /// Only the columns under a collation of their own, not every column of
+    /// the table: `(column, collation)`.
+    collated_columns: Vec<(String, &'static str)>,
+    statistics: Vec<String>,
+}
+
+/// Every table of the schema with columns under a collation of their own, in
+/// the order [`schema`] creates them.
+fn collated_tables(registry: &SchemaRegistry) -> Vec<CollatedTable> {
+    let of_defs = |columns: &[ColumnDef]| -> Vec<(String, &'static str)> {
+        columns
+            .iter()
+            .filter_map(|column| Some((column.name.clone(), collation(column.column_type)?)))
+            .collect()
+    };
+    let mut types: Vec<_> = registry.schemas.values().collect();
+    types.sort_by(|a, b| a.table_name.cmp(&b.table_name));
+
+    std::iter::once(CollatedTable {
+        name: resource_table_name(registry.release),
+        collated_columns: ANCHOR_EXACT_TEXT
+            .into_iter()
+            .map(|column| (column.to_string(), EXACT_TEXT_COLLATION))
+            .chain(of_defs(&registry.anchor.columns))
+            .collect(),
+        statistics: vec![],
+    })
+    .chain(SHARED_TABLES.into_iter().map(|table| {
+        CollatedTable {
+            name: shared_table_name(registry.release, table),
+            collated_columns: shared_value_columns(table)
+                .iter()
+                .filter_map(|column| Some((column.name.to_string(), column.collation?)))
+                .collect(),
+            statistics: shared_table(registry, table)
+                .into_iter()
+                .filter_map(|(object, _)| match object {
+                    Object::Statistics(name) => Some(name),
+                    _ => None,
+                })
+                .collect(),
+        }
+    }))
+    .chain(types.into_iter().map(|schema| CollatedTable {
+        name: schema.table_name.clone(),
+        collated_columns: of_defs(&schema.columns),
+        statistics: vec![],
+    }))
+    .collect()
+}
+
+/// The statements giving the columns of `table` that the database has under
+/// another collation the schema's, or `None` when it has none. A column the
+/// database lacks is not among them: it is created under its collation.
+///
+/// One `ALTER TABLE` for the table, so each index on the columns is rebuilt
+/// once. It drops the columns' statistics and the targets of the statistics
+/// objects over them, so the targets are set again and the table analyzed.
+fn collate(existing: &HashSet<Object>, table: &CollatedTable) -> Option<String> {
+    let alterations: Vec<String> = table
+        .collated_columns
+        .iter()
+        .filter(|(column, collation)| {
+            existing.contains(&Object::Column {
+                table: table.name.clone(),
+                name: column.clone(),
+            }) && !existing.contains(&Object::Collation {
+                table: table.name.clone(),
+                column: column.clone(),
+                collation: (*collation).to_string(),
+            })
+        })
+        .map(|(column, collation)| {
+            format!(
+                "    ALTER COLUMN {} TYPE TEXT COLLATE {collation}",
+                quote_ident(column)
+            )
+        })
+        .collect();
+
+    (!alterations.is_empty()).then(|| {
+        format!(
+            "ALTER TABLE {name}\n{};\n{}ANALYZE {name};\n",
+            alterations.join(",\n"),
+            table
+                .statistics
+                .iter()
+                .map(|statistics| statistics_target(statistics))
+                .collect::<String>(),
+            name = table.name,
+        )
+    })
 }
 
 /// Postgres truncates identifiers past `NAMEDATALEN - 1` silently.
@@ -414,5 +597,136 @@ mod tests {
                 }
             }
         }
+    }
+
+    /// [`ANCHOR_EXACT_TEXT`] is what tells an existing anchor's columns from
+    /// the schema's, so it names every column the DDL collates and no other.
+    #[test]
+    fn the_anchors_exact_text_columns_are_the_ones_its_ddl_collates() {
+        let collated: Vec<&str> = ANCHOR_COLUMNS
+            .lines()
+            .filter(|line| line.contains(&format!("TEXT COLLATE {EXACT_TEXT_COLLATION}")))
+            .filter_map(|line| line.split_whitespace().next())
+            .collect();
+
+        assert_eq!(collated, ANCHOR_EXACT_TEXT);
+        assert_eq!(ANCHOR_COLUMNS.matches("TEXT").count(), collated.len());
+    }
+
+    /// A column or a table created later holds exact text under its collation
+    /// from the start.
+    #[test]
+    fn a_new_column_is_created_under_its_collation() {
+        let exact = ColumnDef {
+            column_type: ColumnType::ExactText,
+            ..column("gender_code", IndexKind::BTree)
+        };
+
+        assert_eq!(
+            add_column("t", &exact).1,
+            "ALTER TABLE t ADD COLUMN IF NOT EXISTS \"gender_code\" TEXT COLLATE pg_c_utf8;\n"
+        );
+        assert_eq!(
+            add_column("t", &column("family", IndexKind::LoweredPrefix)).1,
+            "ALTER TABLE t ADD COLUMN IF NOT EXISTS \"family\" TEXT;\n"
+        );
+
+        let token =
+            shared_table_sql_for_test(haste_fhir_model::FHIRRelease::R4, SharedTable::Token);
+        assert!(token.contains("code text COLLATE pg_c_utf8"), "{token}");
+        let string =
+            shared_table_sql_for_test(haste_fhir_model::FHIRRelease::R4, SharedTable::String);
+        assert!(!string.contains("COLLATE"), "{string}");
+    }
+
+    fn collated_table() -> CollatedTable {
+        CollatedTable {
+            name: "t".to_string(),
+            collated_columns: vec![
+                ("system".to_string(), EXACT_TEXT_COLLATION),
+                ("code".to_string(), EXACT_TEXT_COLLATION),
+            ],
+            statistics: vec!["t_stats".to_string()],
+        }
+    }
+
+    fn existing_column(name: &str) -> Object {
+        Object::Column {
+            table: "t".to_string(),
+            name: name.to_string(),
+        }
+    }
+
+    fn existing_collation(column: &str, collation: &str) -> Object {
+        Object::Collation {
+            table: "t".to_string(),
+            column: column.to_string(),
+            collation: collation.to_string(),
+        }
+    }
+
+    /// One statement alters every column of the table the database holds
+    /// under another collation, so an index over two of them is rebuilt once;
+    /// what the change drops is restored after it.
+    #[test]
+    fn columns_under_another_collation_are_altered_together() {
+        let existing = HashSet::from([
+            existing_column("system"),
+            existing_column("code"),
+            existing_collation("code", "C"),
+        ]);
+
+        assert_eq!(
+            collate(&existing, &collated_table()).as_deref(),
+            Some(
+                "ALTER TABLE t\n    \
+                 ALTER COLUMN \"system\" TYPE TEXT COLLATE pg_c_utf8,\n    \
+                 ALTER COLUMN \"code\" TYPE TEXT COLLATE pg_c_utf8;\n\
+                 ALTER STATISTICS t_stats SET STATISTICS 1000;\n\
+                 ANALYZE t;\n"
+            )
+        );
+    }
+
+    /// A column already under the schema's collation is left alone, and one
+    /// the database lacks is created under it, not altered.
+    #[test]
+    fn a_column_under_its_collation_or_still_to_create_is_not_altered() {
+        let existing = HashSet::from([
+            existing_column("system"),
+            existing_collation("system", EXACT_TEXT_COLLATION),
+        ]);
+
+        assert_eq!(collate(&existing, &collated_table()), None);
+    }
+
+    /// Every shared table whose statistics object is over a collated column
+    /// has its target set again: altering the column resets it.
+    #[test]
+    fn a_collated_shared_table_names_its_statistics() {
+        let registry =
+            crate::pg_search::schema::generate_schemas(haste_fhir_model::FHIRRelease::R4, &[]);
+        let statistics = |table| {
+            let name = shared_table_name(registry.release, table);
+            collated_tables(&registry)
+                .into_iter()
+                .find(|collated| collated.name == name)
+                .map(|collated| (collated.collated_columns, collated.statistics))
+        };
+
+        assert_eq!(
+            statistics(SharedTable::Token),
+            Some((
+                vec![
+                    ("system".to_string(), EXACT_TEXT_COLLATION),
+                    ("code".to_string(), EXACT_TEXT_COLLATION),
+                ],
+                vec!["r4_param_token_idx_identity_stats".to_string()],
+            ))
+        );
+        assert_eq!(
+            statistics(SharedTable::String).map(|(columns, _)| columns),
+            Some(vec![])
+        );
     }
 }
