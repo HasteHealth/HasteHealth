@@ -51,7 +51,7 @@ pub struct Leaseholder {
     /// Names the worker process in `feed_cursors.owner`.
     pub owner: String,
     /// How long a claim or a renewal holds a cursor.
-    pub lease: Duration,
+    pub lease_duration: Duration,
 }
 
 /// The cursors that are free (never leased, released, or their lease lapsed)
@@ -106,12 +106,12 @@ const ACKNOWLEDGE: &str = r"
 impl Leaseholder {
     /// A claimant of `consumer`'s cursors named for this process: host,
     /// process id and a random part, so that no two workers share a name.
-    pub fn new(consumer: &'static str, lease: Duration) -> Self {
+    pub fn new(consumer: &'static str, lease_duration: Duration) -> Self {
         let host = std::env::var("HOSTNAME").unwrap_or_else(|_| "worker".to_string());
         Self {
             consumer,
             owner: format!("{host}-{}-{}", std::process::id(), generate_id(Some(6))),
-            lease,
+            lease_duration,
         }
     }
 }
@@ -140,7 +140,7 @@ impl Leaseholder {
         let leases = sqlx::query_as::<_, Lease>(CLAIM)
             .bind(self.consumer)
             .bind(&self.owner)
-            .bind(self.lease.as_secs_f64())
+            .bind(self.lease_duration.as_secs_f64())
             .bind(safe_sequence)
             .bind(limit)
             .fetch_all(pool(repo)?)
@@ -170,7 +170,7 @@ impl Leaseholder {
         let renewed = sqlx::query_scalar::<_, i64>(RENEW)
             .bind(self.consumer)
             .bind(&self.owner)
-            .bind(self.lease.as_secs_f64())
+            .bind(self.lease_duration.as_secs_f64())
             .bind(tenants)
             .bind(projects)
             .bind(epochs)

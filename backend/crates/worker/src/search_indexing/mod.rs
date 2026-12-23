@@ -54,7 +54,8 @@ pub enum IndexingWorkerError {
     ResourceTypeError(#[from] ResourceTypeError),
 }
 
-/// What a worker indexes with, shared by its passes and the batches in flight.
+/// What a worker indexes with, shared by its passes and the batches being
+/// indexed.
 struct Indexing<Engine> {
     repo: Arc<PGConnection>,
     engine: Arc<Engine>,
@@ -62,15 +63,15 @@ struct Indexing<Engine> {
     /// from the repository.
     parameters: ParametersByProject,
     holder: Leaseholder,
-    in_flight: Arc<InFlight>,
+    held_leases: Arc<HeldLeases>,
     /// The most rows of a project read and indexed in one batch.
     batch_size: u64,
     /// The most cursors claimed in one pass, each indexed in a task of its own.
     concurrency: i64,
 }
 
-/// A lease the worker is indexing under.
-struct Held {
+/// A lease the worker holds and is indexing a batch under.
+struct HeldLease {
     tenant: TenantId,
     project: ProjectId,
     /// Tells the batch's task that the lease is lost.
@@ -80,13 +81,13 @@ struct Held {
     expires: Instant,
 }
 
-/// The leases of the batches this worker has in flight, by epoch, which
-/// [`renew_leases`] keeps alive.
+/// The leases this worker holds, by epoch: one for each batch it is
+/// indexing, which [`renew_leases`] keeps alive.
 #[derive(Default)]
-struct InFlight(std::sync::Mutex<HashMap<i64, Held>>);
+struct HeldLeases(std::sync::Mutex<HashMap<i64, HeldLease>>);
 
-impl InFlight {
-    fn leases(&self) -> std::sync::MutexGuard<'_, HashMap<i64, Held>> {
+impl HeldLeases {
+    fn leases(&self) -> std::sync::MutexGuard<'_, HashMap<i64, HeldLease>> {
         self.0
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
@@ -98,7 +99,7 @@ impl InFlight {
         let (lost, is_lost) = oneshot::channel();
         self.leases().insert(
             lease.epoch,
-            Held {
+            HeldLease {
                 tenant: lease.tenant.clone(),
                 project: lease.project.clone(),
                 lost,
@@ -149,7 +150,7 @@ impl InFlight {
 /// Stops the renewals of a lease when its batch's task ends, however it ends.
 /// A task that panicked would otherwise keep its cursor leased for as long
 /// as the worker runs.
-struct Renewed<'a>(&'a InFlight, i64);
+struct Renewed<'a>(&'a HeldLeases, i64);
 
 impl Drop for Renewed<'_> {
     fn drop(&mut self) {
@@ -157,16 +158,16 @@ impl Drop for Renewed<'_> {
     }
 }
 
-/// Renews the leases in flight every third of a lease, for as long as it is
+/// Renews the held leases every third of a lease, for as long as it is
 /// polled, and tells a batch's task when its lease is lost: another worker
 /// claimed the cursor, or no renewal has succeeded for a whole lease.
-async fn renew_leases(repo: Arc<PGConnection>, holder: Leaseholder, in_flight: Arc<InFlight>) {
-    let period = (holder.lease / 3).max(Duration::from_millis(1));
+async fn renew_leases(repo: Arc<PGConnection>, holder: Leaseholder, held_leases: Arc<HeldLeases>) {
+    let period = (holder.lease_duration / 3).max(Duration::from_millis(1));
     let mut ticks = tokio::time::interval(period);
     ticks.set_missed_tick_behavior(MissedTickBehavior::Delay);
     loop {
         ticks.tick().await;
-        let held = in_flight.held();
+        let held = held_leases.held();
         if held.is_empty() {
             continue;
         }
@@ -176,7 +177,7 @@ async fn renew_leases(repo: Arc<PGConnection>, holder: Leaseholder, in_flight: A
         // A renewal that hangs is one that failed: the next is due.
         let renewal = tokio::time::timeout(period, holder.renew(&repo, &held)).await;
         if let Ok(Ok(renewed)) = &renewal {
-            in_flight.renewed(&held, renewed, sent + holder.lease);
+            held_leases.renewed(&held, renewed, sent + holder.lease_duration);
         } else {
             tracing::warn!(
                 "Failed to renew {} {} lease(s), will retry: {:?}",
@@ -184,7 +185,7 @@ async fn renew_leases(repo: Arc<PGConnection>, holder: Leaseholder, in_flight: A
                 holder.consumer,
                 renewal
             );
-            in_flight.lose_expired(Instant::now());
+            held_leases.lose_expired(Instant::now());
         }
     }
 }
@@ -349,7 +350,7 @@ async fn index_batch<Engine: SearchEngine>(
 
     // The acknowledgement decides from here whether the lease still holds:
     // a renewal that raced it would report a lease it has just ended as lost.
-    indexing.in_flight.forget(lease.epoch);
+    indexing.held_leases.forget(lease.epoch);
     if !indexing
         .holder
         .acknowledge(&indexing.repo, lease, position, &failures)
@@ -397,7 +398,7 @@ async fn release<Engine>(indexing: &Indexing<Engine>, lease: &Lease) {
             indexing.holder.consumer,
             lease.tenant,
             lease.project.as_ref(),
-            indexing.holder.lease,
+            indexing.holder.lease_duration,
             error
         );
     }
@@ -417,7 +418,7 @@ async fn index_leased<Engine: SearchEngine>(
     mut lost: oneshot::Receiver<()>,
     safe_sequence: i64,
 ) -> usize {
-    let _renewed = Renewed(&indexing.in_flight, lease.epoch);
+    let _renewed = Renewed(&indexing.held_leases, lease.epoch);
 
     // Boxed: the search engine's indexing future is large, and this one is
     // spawned per project.
@@ -450,7 +451,7 @@ async fn index_leased<Engine: SearchEngine>(
                 "Failed to index tenant: '{}' project: '{}', which stays leased for up to {:?} so that a write still under way lands first. Cause: '{:?}'",
                 lease.tenant,
                 lease.project.as_ref(),
-                indexing.holder.lease,
+                indexing.holder.lease_duration,
                 error
             );
             0
@@ -495,16 +496,16 @@ async fn pass<Engine: SearchEngine + 'static>(
         .claim(&indexing.repo, safe_sequence, indexing.concurrency)
         .await?;
 
-    let mut in_flight = JoinSet::new();
+    let mut batches = JoinSet::new();
     for lease in leases {
         let lost = indexing
-            .in_flight
-            .hold(&lease, claimed + indexing.holder.lease);
-        in_flight.spawn(index_leased(indexing.clone(), lease, lost, safe_sequence));
+            .held_leases
+            .hold(&lease, claimed + indexing.holder.lease_duration);
+        batches.spawn(index_leased(indexing.clone(), lease, lost, safe_sequence));
     }
 
     let mut rows = 0;
-    while let Some(joined) = in_flight.join_next().await {
+    while let Some(joined) = batches.join_next().await {
         rows += rows_fetched(joined);
     }
     Ok(rows)
@@ -525,9 +526,9 @@ const ERROR_BACKOFF: Duration = Duration::from_secs(1);
 
 pub struct IndexingWorker {
     max_concurrent_limit: Option<u64>,
-    tenant_concurrency: Option<u64>,
+    project_concurrency: Option<u64>,
     poll_interval: Duration,
-    lease: Duration,
+    lease_duration: Duration,
     running: Arc<tokio::sync::Mutex<bool>>,
     repo: Arc<PGConnection>,
     search_engine: Arc<SearchEngineBackend>,
@@ -537,10 +538,11 @@ pub struct IndexingWorker {
 #[serde(default)]
 pub struct WorkerEnvironment {
     pub max_concurrent_limit: Option<u64>,
-    /// Maximum number of projects indexed concurrently: how many a pass
-    /// claims. Field name kept as `tenant_concurrency` for config
-    /// compatibility - indexing moved from tenant- to project-level.
-    pub tenant_concurrency: Option<u64>,
+    /// The most projects indexed at once: how many a pass claims. Its name
+    /// from when indexing went tenant by tenant, `tenant_concurrency`, is
+    /// still read; giving both names is an error.
+    #[serde(alias = "tenant_concurrency")]
+    pub project_concurrency: Option<u64>,
     /// How long a pass sleeps before polling again when no project had
     /// anything new to index. Bounds the idle poll rate, and with it the
     /// `max_safe_seq` watermark scans; passes that found rows run back to
@@ -560,7 +562,7 @@ impl Default for WorkerEnvironment {
         Self {
             max_concurrent_limit: Some(1000),
             // Matches `PostgresRepoConfig::default`'s `max_connections`.
-            tenant_concurrency: Some(10),
+            project_concurrency: Some(10),
             poll_interval_ms: Some(DEFAULT_POLL_INTERVAL_MS),
             lease_seconds: Some(DEFAULT_LEASE_SECONDS),
             repo: RepoConfig::default(),
@@ -616,11 +618,11 @@ impl IndexingWorker {
 
         Ok(Self {
             max_concurrent_limit: config.max_concurrent_limit,
-            tenant_concurrency: config.tenant_concurrency,
+            project_concurrency: config.project_concurrency,
             poll_interval: Duration::from_millis(
                 config.poll_interval_ms.unwrap_or(DEFAULT_POLL_INTERVAL_MS),
             ),
-            lease: Duration::from_secs(
+            lease_duration: Duration::from_secs(
                 config.lease_seconds.unwrap_or(DEFAULT_LEASE_SECONDS).max(1),
             ),
             running: Arc::new(tokio::sync::Mutex::new(true)),
@@ -638,10 +640,10 @@ impl Worker for IndexingWorker {
             repo: self.repo.clone(),
             engine: self.search_engine.clone(),
             parameters: ParametersByProject::default(),
-            holder: Leaseholder::new(self.search_engine.lock_kind().as_str(), self.lease),
-            in_flight: Arc::default(),
+            holder: Leaseholder::new(self.search_engine.lock_kind().as_str(), self.lease_duration),
+            held_leases: Arc::default(),
             batch_size: self.max_concurrent_limit.unwrap_or(1000),
-            concurrency: i64::try_from(self.tenant_concurrency.unwrap_or(10).max(1))
+            concurrency: i64::try_from(self.project_concurrency.unwrap_or(10).max(1))
                 .unwrap_or(i64::MAX),
         });
         let running = self.running.clone();
@@ -657,7 +659,7 @@ impl Worker for IndexingWorker {
             let renewals = renew_leases(
                 indexing.repo.clone(),
                 indexing.holder.clone(),
-                indexing.in_flight.clone(),
+                indexing.held_leases.clone(),
             );
             let passes = async {
                 while *running.lock().await {

@@ -49,7 +49,7 @@ This is the same `HASTE_` prefix and TOML file used by the [server](./server_con
 | ---------------------- | ---------------------------- | ------- | ------------------------------------------------------------------------------------- |
 | `max_concurrent_limit` | `HASTE_MAX_CONCURRENT_LIMIT` | `1000`  | Max number of resources fetched/indexed per tenant on each pass of the indexing loop. |
 | `poll_interval_ms`     | `HASTE_POLL_INTERVAL_MS`     | `100`   | How long the loop sleeps after a pass in which no project had anything new to index. Passes that found rows run back to back. |
-| `tenant_concurrency`   | `HASTE_TENANT_CONCURRENCY`   | `10`    | How many projects one pass claims and indexes at the same time.                       |
+| `project_concurrency`  | `HASTE_PROJECT_CONCURRENCY`  | `10`    | How many projects one pass claims and indexes at the same time. Its earlier name, `tenant_concurrency` (`HASTE_TENANT_CONCURRENCY`), is still read; the worker does not start when both names are given. |
 | `lease_seconds`        | `HASTE_LEASE_SECONDS`        | `30`    | How long a claim holds a project for this worker. See [Leases](#leases).              |
 
 #### Leases
@@ -120,7 +120,7 @@ values as the server.
 ```toml
 max_concurrent_limit = 1000
 poll_interval_ms = 100
-tenant_concurrency = 10
+project_concurrency = 10
 lease_seconds = 30
 
 [repo]

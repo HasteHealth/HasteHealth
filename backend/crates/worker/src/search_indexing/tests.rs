@@ -25,7 +25,7 @@ use tokio::sync::Notify;
 const TENANT: &str = "tenant-a";
 const CONSUMER: &str = SearchIndexBackend::Postgres.as_str();
 /// Longer than any test: a lease of this length ends only when a test ends it.
-const LEASE: Duration = Duration::from_secs(60);
+const LEASE_DURATION: Duration = Duration::from_secs(60);
 
 fn tenant() -> TenantId {
     TenantId::new(TENANT.to_owned()).expect("valid tenant id")
@@ -35,11 +35,11 @@ fn project_id(project: &str) -> ProjectId {
     ProjectId::new(project.to_owned()).expect("valid project id")
 }
 
-fn holder(owner: &str, lease: Duration) -> Leaseholder {
+fn holder(owner: &str, lease_duration: Duration) -> Leaseholder {
     Leaseholder {
         consumer: CONSUMER,
         owner: owner.to_owned(),
-        lease,
+        lease_duration,
     }
 }
 
@@ -48,7 +48,7 @@ fn worker<Engine>(
     pool: &PgPool,
     engine: Arc<Engine>,
     owner: &str,
-    lease: Duration,
+    lease_duration: Duration,
     batch_size: u64,
     concurrency: i64,
 ) -> Arc<Indexing<Engine>> {
@@ -56,8 +56,8 @@ fn worker<Engine>(
         repo: Arc::new(PGConnection::pool(pool.clone())),
         engine,
         parameters: ParametersByProject::default(),
-        holder: holder(owner, lease),
-        in_flight: Arc::default(),
+        holder: holder(owner, lease_duration),
+        held_leases: Arc::default(),
         batch_size,
         concurrency,
     })
@@ -394,7 +394,7 @@ async fn a_batch_moves_its_cursor_and_ends_its_lease(pool: PgPool) -> sqlx::Resu
     create_projects(&pool, &["project-a"]).await?;
     let rows = write_patients(&pool, "project-a", 5).await?;
     let engine = Arc::new(RecordingEngine::default());
-    let a = worker(&pool, engine.clone(), "worker-a", LEASE, 2, 10);
+    let a = worker(&pool, engine.clone(), "worker-a", LEASE_DURATION, 2, 10);
 
     assert_eq!(one_pass(&a).await, 2);
     assert_eq!(cursor(&pool, "project-a").await?, rows[1]);
@@ -402,7 +402,7 @@ async fn a_batch_moves_its_cursor_and_ends_its_lease(pool: PgPool) -> sqlx::Resu
 
     // Leased to another worker: nothing is read and the cursor stays.
     let repo = PGConnection::pool(pool.clone());
-    let b = holder("worker-b", LEASE);
+    let b = holder("worker-b", LEASE_DURATION);
     let held = b
         .claim(&repo, watermark(&pool).await, 10)
         .await
@@ -460,13 +460,13 @@ async fn a_batch_moves_its_cursor_and_ends_its_lease(pool: PgPool) -> sqlx::Resu
 async fn a_pass_stops_below_a_write_still_in_flight(pool: PgPool) -> sqlx::Result<()> {
     create_projects(&pool, &["project-a"]).await?;
     let first = write(&pool, "project-a", "Patient", "first", "create").await?;
-    let mut in_flight = pool.begin_with(BEGIN_WRITE).await?;
-    let early = insert(&mut *in_flight, "project-a", "Patient", "early", "create").await?;
+    let mut held_leases = pool.begin_with(BEGIN_WRITE).await?;
+    let early = insert(&mut *held_leases, "project-a", "Patient", "early", "create").await?;
     let late = write(&pool, "project-a", "Patient", "late", "create").await?;
     assert!(first < early && early < late);
 
     let engine = Arc::new(RecordingEngine::default());
-    let a = worker(&pool, engine.clone(), "worker-a", LEASE, 10, 10);
+    let a = worker(&pool, engine.clone(), "worker-a", LEASE_DURATION, 10, 10);
     assert_eq!(one_pass(&a).await, 1);
     assert_eq!(engine.sequences(), [first]);
     assert_eq!(cursor(&pool, "project-a").await?, first);
@@ -475,7 +475,7 @@ async fn a_pass_stops_below_a_write_still_in_flight(pool: PgPool) -> sqlx::Resul
     assert_eq!(one_pass(&a).await, 0);
     assert_eq!(epoch(&pool, "project-a").await?, last_claim, "claimed");
 
-    in_flight.commit().await?;
+    held_leases.commit().await?;
     assert_eq!(one_pass(&a).await, 2);
     assert_eq!(engine.sequences(), [first, early, late]);
     assert_eq!(cursor(&pool, "project-a").await?, late);
@@ -496,7 +496,7 @@ async fn a_worker_whose_lease_lapsed_acknowledges_nothing(pool: PgPool) -> sqlx:
         fail_first_row: true,
         ..RecordingEngine::paused()
     });
-    let a = worker(&pool, slow.clone(), "worker-a", LEASE, 2, 10);
+    let a = worker(&pool, slow.clone(), "worker-a", LEASE_DURATION, 2, 10);
     let first = {
         let a = a.clone();
         tokio::spawn(async move { one_pass(&a).await })
@@ -506,7 +506,7 @@ async fn a_worker_whose_lease_lapsed_acknowledges_nothing(pool: PgPool) -> sqlx:
     // A's lease lapses, and worker B indexes that batch and the next.
     lapse(&pool).await?;
     let fast = Arc::new(RecordingEngine::default());
-    let b = worker(&pool, fast.clone(), "worker-b", LEASE, 2, 10);
+    let b = worker(&pool, fast.clone(), "worker-b", LEASE_DURATION, 2, 10);
     assert_eq!(one_pass(&b).await, 2);
     assert_eq!(one_pass(&b).await, 2);
     assert_eq!(cursor(&pool, "project-a").await?, rows[3]);
@@ -524,7 +524,7 @@ async fn a_worker_whose_lease_lapsed_acknowledges_nothing(pool: PgPool) -> sqlx:
     // worker here, acknowledges, releases and renews nothing.
     let repo = PGConnection::pool(pool.clone());
     let safe_sequence = watermark(&pool).await;
-    let holder = holder("worker-a", LEASE);
+    let holder = holder("worker-a", LEASE_DURATION);
     let old = holder
         .claim(&repo, safe_sequence, 10)
         .await
@@ -580,7 +580,7 @@ async fn only_a_failed_write_keeps_the_lease(pool: PgPool) -> sqlx::Result<()> {
     // A row that cannot be read: its type is no release's.
     write(&pool, "project-a", "NoSuchType", "x", "create").await?;
     let engine = Arc::new(RecordingEngine::default());
-    let a = worker(&pool, engine.clone(), "worker-a", LEASE, 2, 10);
+    let a = worker(&pool, engine.clone(), "worker-a", LEASE_DURATION, 2, 10);
 
     assert_eq!(one_pass(&a).await, 0);
     assert_eq!(owner(&pool, "project-a").await?, None, "released");
@@ -620,7 +620,7 @@ async fn rows_that_fail_indexing_are_parked_as_the_cursor_moves(pool: PgPool) ->
         fail_first_row: true,
         ..RecordingEngine::default()
     });
-    let a = worker(&pool, engine, "worker-a", LEASE, 10, 10);
+    let a = worker(&pool, engine, "worker-a", LEASE_DURATION, 10, 10);
 
     assert_eq!(one_pass(&a).await, 3);
     assert_eq!(cursor(&pool, "project-a").await?, rows[2]);
@@ -647,7 +647,7 @@ async fn claims_take_turns_between_projects(pool: PgPool) -> sqlx::Result<()> {
     }
     let repo = PGConnection::pool(pool.clone());
     let safe_sequence = watermark(&pool).await;
-    let holder = holder("worker-a", LEASE);
+    let holder = holder("worker-a", LEASE_DURATION);
 
     // Each lease is given back with its rows unread, so every project has
     // work at every claim.
@@ -703,7 +703,7 @@ async fn concurrent_claims_never_share_a_cursor(
     for n in 0..12 {
         let (repo, held) = (repo.clone(), held.clone());
         workers.spawn(async move {
-            let holder = holder(&format!("worker-{n}"), LEASE);
+            let holder = holder(&format!("worker-{n}"), LEASE_DURATION);
             let mut claimed = 0;
             for _ in 0..40 {
                 let leases = holder
@@ -743,13 +743,13 @@ async fn concurrent_claims_never_share_a_cursor(
 async fn a_batch_that_outlasts_its_lease_keeps_it(pool: PgPool) -> sqlx::Result<()> {
     create_projects(&pool, &["project-a"]).await?;
     let rows = write_patients(&pool, "project-a", 2).await?;
-    let lease = Duration::from_millis(900);
+    let lease_duration = Duration::from_millis(900);
     let slow = Arc::new(RecordingEngine::paused());
-    let a = worker(&pool, slow.clone(), "worker-a", lease, 2, 10);
+    let a = worker(&pool, slow.clone(), "worker-a", lease_duration, 2, 10);
     let renewals = tokio::spawn(renew_leases(
         a.repo.clone(),
         a.holder.clone(),
-        a.in_flight.clone(),
+        a.held_leases.clone(),
     ));
     let batch = {
         let a = a.clone();
@@ -757,9 +757,9 @@ async fn a_batch_that_outlasts_its_lease_keeps_it(pool: PgPool) -> sqlx::Result<
     };
     slow.pause().reached.notified().await;
 
-    tokio::time::sleep(lease * 2).await;
+    tokio::time::sleep(lease_duration * 2).await;
     let repo = PGConnection::pool(pool.clone());
-    let taken = holder("worker-b", LEASE)
+    let taken = holder("worker-b", LEASE_DURATION)
         .claim(&repo, watermark(&pool).await, 10)
         .await
         .expect("a claim");
@@ -791,7 +791,7 @@ async fn a_lost_lease_stops_its_batch(pool: PgPool) -> sqlx::Result<()> {
     let renewals = tokio::spawn(renew_leases(
         a.repo.clone(),
         a.holder.clone(),
-        a.in_flight.clone(),
+        a.held_leases.clone(),
     ));
     let batch = {
         let a = a.clone();
@@ -814,7 +814,7 @@ async fn a_lost_lease_stops_its_batch(pool: PgPool) -> sqlx::Result<()> {
         owner(&pool, "project-a").await?.as_deref(),
         Some("worker-b")
     );
-    assert!(a.in_flight.held().is_empty());
+    assert!(a.held_leases.held().is_empty());
     renewals.abort();
     Ok(())
 }
@@ -868,7 +868,7 @@ async fn index_concurrently(
             &pool,
             Arc::new(engine.sharing()),
             &format!("worker-{n}"),
-            LEASE,
+            LEASE_DURATION,
             4,
             2,
         );
@@ -1023,7 +1023,7 @@ async fn a_pass_over_10_000_projects_claims_only_those_with_rows_to_read(
     .await?;
 
     let engine = Arc::new(RecordingEngine::default());
-    let a = worker(&pool, engine.clone(), "worker-a", LEASE, 100, 10);
+    let a = worker(&pool, engine.clone(), "worker-a", LEASE_DURATION, 100, 10);
     let claims = "SELECT count(*) FROM feed_cursors WHERE epoch > 0";
 
     assert_eq!(one_pass(&a).await, 0);
@@ -1136,7 +1136,7 @@ fn pg_engine(pool: &PgPool) -> Arc<SearchEngineBackend> {
 /// One process that indexes into the PG search index, `batch_size` rows of
 /// a project at a time.
 fn pg_worker(pool: &PgPool, owner: &str, batch_size: u64) -> Arc<Indexing<SearchEngineBackend>> {
-    worker(pool, pg_engine(pool), owner, LEASE, batch_size, 10)
+    worker(pool, pg_engine(pool), owner, LEASE_DURATION, batch_size, 10)
 }
 
 /// The project, in a database that holds the repository's tables and the PG
@@ -1302,4 +1302,54 @@ async fn a_worker_stops_indexing_with_a_parameter_another_indexed_the_delete_of(
 
     assert_eq!(found_by_nickname(&pool).await, 2);
     Ok(())
+}
+
+/// The worker's settings as `haste-health worker` reads them: `haste.toml`,
+/// then the environment over it.
+fn settings() -> Result<WorkerEnvironment, figment::Error> {
+    use figment::providers::{Env, Format as _, Toml};
+    figment::Figment::new()
+        .merge(Toml::file("haste.toml"))
+        .merge(Env::prefixed("HASTE_"))
+        .extract()
+}
+
+/// How many projects a pass claims is read under its name and under the one
+/// it had before, from the file and from the environment.
+#[test]
+fn project_concurrency_is_read_under_either_name() {
+    figment::Jail::expect_with(|jail| {
+        jail.clear_env();
+        assert_eq!(settings()?.project_concurrency, Some(10));
+
+        for name in ["project_concurrency", "tenant_concurrency"] {
+            jail.create_file("haste.toml", &format!("{name} = 4"))?;
+            assert_eq!(settings()?.project_concurrency, Some(4), "{name}");
+        }
+        jail.create_file("haste.toml", "")?;
+
+        for name in ["HASTE_PROJECT_CONCURRENCY", "HASTE_TENANT_CONCURRENCY"] {
+            jail.clear_env();
+            jail.set_env(name, 6);
+            assert_eq!(settings()?.project_concurrency, Some(6), "{name}");
+        }
+        Ok(())
+    });
+}
+
+/// Both names at once say two things about one setting, so the worker does
+/// not start.
+#[test]
+fn project_concurrency_under_both_names_is_refused() {
+    figment::Jail::expect_with(|jail| {
+        jail.clear_env();
+        jail.create_file("haste.toml", "project_concurrency = 4")?;
+        jail.set_env("HASTE_TENANT_CONCURRENCY", 6);
+        let error = settings().err().expect("refused").to_string();
+        assert!(
+            error.contains("duplicate field `project_concurrency`"),
+            "{error}"
+        );
+        Ok(())
+    });
 }
