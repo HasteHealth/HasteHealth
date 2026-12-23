@@ -34,7 +34,10 @@ use haste_repository::{
     sequence::{ResourcePollingValue, ResourceSequential},
     types::FHIRMethod,
 };
-use moka::future::{Cache, CacheBuilder};
+use moka::{
+    future::{Cache, CacheBuilder},
+    ops::compute::Op,
+};
 
 use crate::{
     IndexResource, MAX_COUNT, ParameterLevel, ResolvedParameter, SearchOptions,
@@ -323,7 +326,7 @@ fn is_active(resource: &Resource) -> bool {
         .is_some_and(|status| *status == PublicationStatus::active())
 }
 
-/// A project's parameters as a process holds them between batches.
+/// A project's parameters as a process holds them.
 #[derive(Clone)]
 struct HeldParameters {
     /// Every write to one of the project's `SearchParameter`s at or below
@@ -335,8 +338,9 @@ struct HeldParameters {
 
 impl HeldParameters {
     /// Applies `writes`, which are every write not yet applied up to
-    /// `as_of`. The parameters are changed in place unless a batch still
-    /// reads them.
+    /// `as_of`. The parameters are changed in place only when nothing else
+    /// holds them: a batch that reads them, and the copy the process keeps,
+    /// stay as they were.
     fn apply<'a>(
         mut self,
         writes: impl IntoIterator<Item = ParameterWrite<'a>>,
@@ -365,6 +369,11 @@ const HELD_PROJECTS: u64 = 50_000;
 /// batch reads the repository for them once. A process whose copy is behind
 /// the batch's start (another process indexed in between) reads the writes
 /// it missed, and one without a copy reads the parameters as they stand.
+///
+/// Batches of one project may be indexed at the same time. A copy stays held
+/// while a batch works from it, so each batch reads only what the copy
+/// lacks, and of the copies they leave the one current to the later
+/// sequence is kept.
 #[derive(Clone)]
 pub struct ParametersByProject {
     held: Cache<(TenantId, ProjectId), HeldParameters>,
@@ -383,10 +392,16 @@ impl ParametersByProject {
     /// before any of its rows, the batch's own included. `None` when it has
     /// none.
     ///
-    /// `batch` is every row of the project above `after` up to its last, in
-    /// sequence order, read from `log` up to the watermark `up_to`. All of
-    /// its `SearchParameter` rows are applied before any row is extracted,
-    /// so a row may be indexed with a parameter written after it as well.
+    /// `batch` is rows of the project above `after`, in sequence order, read
+    /// from `log` up to the watermark `up_to`. All of its `SearchParameter`
+    /// rows are applied before any row is extracted, so a row may be indexed
+    /// with a parameter written after it as well.
+    ///
+    /// `batch` must hold every `SearchParameter` row of the project above
+    /// `after` up to its last row: the copy is taken to be current to that
+    /// row from them, so a parameter written in a row left out would never
+    /// be applied. Of the project's other rows in that range it may hold
+    /// all, as a worker's batch does, or only some.
     ///
     /// A copy ahead of the batch (a batch indexed again, a cursor set back)
     /// is used as it is: it never goes back to an older version.
@@ -408,11 +423,18 @@ impl ParametersByProject {
             return Ok(None);
         }
 
+        debug_assert!(
+            batch.is_sorted_by_key(|row| row.sequence)
+                && batch.first().is_none_or(|first| first.sequence > after)
+                && batch.last().is_none_or(|last| last.sequence <= up_to),
+            "a batch is rows above `after` up to the watermark, in sequence order"
+        );
+
         let parameter = AnyResourceType::SearchParameter;
         let key = (tenant.clone(), project.clone());
-        // Taken out while it changes: one batch of a project is indexed at a
-        // time, and its parameters are then held by nothing else.
-        let held = match self.held.remove(&key).await {
+        // Left in the cache: a batch of the project that begins meanwhile
+        // finds it, and nothing is lost if this one fails.
+        let held = match self.held.get(&key).await {
             Some(held) if held.as_of >= after => held,
             Some(held) => {
                 let missed = log
@@ -441,8 +463,23 @@ impl ParametersByProject {
             batch.last().map_or(applied, |last| last.sequence),
         );
         let parameters = held.parameters.clone();
-        self.held.insert(key, held).await;
+        self.hold(key, held).await;
         Ok(parameters)
+    }
+
+    /// Holds `held`, unless the copy held is already current to its sequence
+    /// or a later one: a batch that finishes after a later one does not put
+    /// an older copy back.
+    async fn hold(&self, key: (TenantId, ProjectId), held: HeldParameters) {
+        self.held
+            .entry(key)
+            .and_compute_with(|stored| {
+                std::future::ready(match stored {
+                    Some(stored) if stored.value().as_of >= held.as_of => Op::Nop,
+                    _ => Op::Put(held),
+                })
+            })
+            .await;
     }
 }
 
@@ -450,7 +487,9 @@ impl ParametersByProject {
 mod tests {
     use super::*;
 
+    mod log;
     mod of_batch;
+    mod overlapping;
 
     /// A `SearchParameter` of `release`, named `name` to tell it from
     /// another with its code.
