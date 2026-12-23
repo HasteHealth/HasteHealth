@@ -8,6 +8,10 @@
 //! that tests each resource's values without evaluating anything. Evaluating
 //! is async, and is done in plain loops: a closure held across an await can't
 //! be proven `Send` (rust-lang/rust#102211).
+//!
+//! A search tests every value it names against every value its resources have
+//! for the parameter, so it takes at most [`MAX_VALUES`] values in all, and
+//! lets the runtime's other tasks in as it goes over the resources.
 
 mod predicate;
 mod sort;
@@ -39,6 +43,7 @@ use haste_repository::types::{FHIRMethod, SupportedFHIRVersions};
 use predicate::Predicate;
 pub use sort::{Sort, SortValues};
 use sort::{SortKey, sort_value};
+use tokio::task::coop::consume_budget;
 
 #[derive(OperationOutcomeError, Debug)]
 enum MemorySearchError {
@@ -438,6 +443,29 @@ fn indexed(existing: &[Stored], batch: Vec<IndexResource>) -> Vec<Stored> {
         })
 }
 
+/// The most values the resource parameters of one search may hold in all. Each
+/// is tested against every value the resources have for its parameter, so
+/// this bounds a search's work to as many passes over them.
+pub const MAX_VALUES: usize = 256;
+
+/// Refuses `parameters` a search here does not take, without running it.
+///
+/// # Errors
+///
+/// When the resource parameters hold more than [`MAX_VALUES`] values in all.
+pub fn check_values(parameters: &ParsedParameters) -> Result<(), QueryBuildError> {
+    let values: usize = parameters
+        .parameters()
+        .iter()
+        .filter_map(resource_parameter)
+        .map(|parameter| parameter.value.len())
+        .sum();
+    if values > MAX_VALUES {
+        return Err(QueryBuildError::TooManyValues(MAX_VALUES));
+    }
+    Ok(())
+}
+
 /// The matches of `request` in `snapshot`, in its `_sort` order, and the
 /// page of them it asks for.
 async fn find(
@@ -447,6 +475,7 @@ async fn find(
     options: Option<SearchOptions>,
 ) -> Result<Found, OperationOutcomeError> {
     let (resource_type, parameters) = request_parts(request);
+    check_values(parameters)?;
     let count = max_count(options.as_ref())?;
 
     let criteria = Criteria {
@@ -513,11 +542,13 @@ async fn find(
                     .await?,
             );
         }
-        matched.extend(
-            (0..span.len())
-                .filter(|at| bound.hold(*at))
-                .map(|at| (span.start + at, values_at(&page.sort, &sorted_by, at))),
-        );
+        for at in 0..span.len() {
+            if bound.hold(at) {
+                matched.push((span.start + at, values_at(&page.sort, &sorted_by, at)));
+            }
+            // Other tasks run in between, and a search no longer waited for ends here.
+            consume_budget().await;
+        }
     }
     if !page.sort.is_empty() {
         matched.sort_by(|left, right| sort::compare(&page.sort, &left.1, &right.1));
@@ -1203,5 +1234,94 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(ids(&search, "family=smith").await, ["c"]);
+    }
+
+    /// `count` values of one parameter.
+    fn values(count: usize) -> String {
+        let values: Vec<_> = (0..count).map(|value| format!("v{value}")).collect();
+        values.join(",")
+    }
+
+    #[tokio::test]
+    async fn a_search_takes_a_bounded_number_of_values() {
+        let search = patients();
+        let run = async |query: String| {
+            search
+                .search(
+                    &SupportedFHIRVersions::R4,
+                    &TenantId::System,
+                    &ProjectId::System,
+                    &patient_search(&query),
+                    None,
+                )
+                .await
+        };
+        let half = values(MAX_VALUES / 2);
+
+        // As many as it takes, in one parameter or in several. What pages and
+        // sorts the matches is not counted.
+        for query in [
+            format!("family={},Smith", values(MAX_VALUES - 1)),
+            format!("family={half}&given={half}&_sort=family,birthdate&_count=5&_offset=0"),
+        ] {
+            assert!(run(query).await.is_ok());
+        }
+        assert_eq!(
+            ids(&search, &format!("family={},Smith", values(MAX_VALUES - 1))).await,
+            ["a", "c"]
+        );
+
+        for query in [
+            format!("family={}", values(MAX_VALUES + 1)),
+            format!("family={half}&given={half}&family=Smith"),
+            // One value each in many parameters.
+            vec!["family:missing=false"; MAX_VALUES + 1].join("&"),
+            // What one request body can hold.
+            format!("identifier={}", values(200_000)),
+        ] {
+            let error = run(query).await.err().expect("refused");
+            assert_eq!(error.http_status(), 400);
+            let diagnostics = error.outcome().issue[0].diagnostics.as_ref();
+            assert_eq!(
+                diagnostics.and_then(|diagnostics| diagnostics.value.as_deref()),
+                Some("A search of these resources takes at most 256 parameter values in all.")
+            );
+        }
+    }
+
+    /// A search of many resources is one task of several the thread runs: one
+    /// spawned after it runs before it ends.
+    #[tokio::test]
+    async fn a_search_lets_other_tasks_run() {
+        use haste_fhir_client::request::FHIRSearchTypeRequest;
+        use std::sync::atomic::{AtomicBool, Ordering};
+
+        let search = MemorySearch::new((0..2_000).map(|at| observation(&format!("o{at}"), "A")));
+        let found = Arc::new(AtomicBool::new(false));
+        let searching = tokio::spawn({
+            let found = found.clone();
+            async move {
+                let request = SearchRequest::Type(FHIRSearchTypeRequest {
+                    resource_type: AnyResourceType::Observation,
+                    parameters: ParsedParameters::try_from("patient=Patient/A&_count=1")
+                        .expect("parses"),
+                });
+                let result = search
+                    .search(
+                        &SupportedFHIRVersions::R4,
+                        &TenantId::System,
+                        &ProjectId::System,
+                        &request,
+                        None,
+                    )
+                    .await;
+                found.store(true, Ordering::Relaxed);
+                result
+            }
+        });
+        let ran_meanwhile = tokio::spawn(async move { !found.load(Ordering::Relaxed) });
+
+        assert_eq!(searching.await.unwrap().unwrap().total, Some(2_000));
+        assert!(ran_meanwhile.await.unwrap());
     }
 }
