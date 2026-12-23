@@ -1,5 +1,7 @@
 //! Integration tests for `register_sequence_transaction` and `max_safe_seq`
-//! (see `../migrations/sql/repository/20260911202548_sequence_fn_improvements.sql`).
+//! (see `../migrations/sql/repository/20260911202548_sequence_fn_improvements.sql`),
+//! and for the two reads of one resource type from the sequence: what stood
+//! at a sequence, and what was written in a range of it.
 //!
 //! Requires a reachable Postgres instance, e.g. `docker-services-compose.yml`'s
 //! `postgres` service, with `DATABASE_URL` set to an admin-capable connection
@@ -9,6 +11,14 @@
 //! DATABASE_URL=postgresql://postgres:postgres@127.0.0.1/haste_health cargo test -p haste-repository
 //! ```
 
+use haste_fhir_model::AnyResourceType;
+use haste_jwt::{ProjectId, TenantId};
+use haste_repository::{
+    fhir::FHIRRepository,
+    pg::PGConnection,
+    sequence::{ResourcePollingValue, ResourceSequential},
+    types::FHIRMethod,
+};
 use sqlx::PgPool;
 
 /// A sequence that has never had `nextval()` called on it has
@@ -263,5 +273,202 @@ async fn max_safe_seq_reconstructs_values_past_2_32(pool: PgPool) -> sqlx::Resul
         .await?;
 
     assert_eq!(safe, BIG_VAL);
+    Ok(())
+}
+
+const TENANT: &str = "tenant";
+
+fn tenant() -> TenantId {
+    TenantId::new(TENANT.to_string()).unwrap()
+}
+
+fn project(id: &str) -> ProjectId {
+    ProjectId::new(id.to_string()).unwrap()
+}
+
+async fn projects(pool: &PgPool) -> sqlx::Result<()> {
+    sqlx::query("INSERT INTO tenants (id) VALUES ($1)")
+        .bind(TENANT)
+        .execute(pool)
+        .await?;
+    sqlx::query(
+        "INSERT INTO projects (tenant, id, fhir_version) VALUES ($1, 'one', 'r4'), ($1, 'two', 'r4')",
+    )
+    .bind(TENANT)
+    .execute(pool)
+    .await?;
+    Ok(())
+}
+
+/// Writes version `version` of the `resource_type` with `id` to `project`,
+/// and returns the row's sequence.
+async fn write(
+    pool: &PgPool,
+    project: &str,
+    method: FHIRMethod,
+    resource_type: &str,
+    id: &str,
+    version: &str,
+) -> sqlx::Result<i64> {
+    let resource = format!(
+        r#"{{"resourceType":"{resource_type}","id":"{id}","meta":{{"versionId":"{version}","lastUpdated":"2026-01-01T00:00:00Z"}}}}"#
+    );
+    sqlx::query_scalar(
+        r"
+            INSERT INTO resources
+                (tenant, project, author_id, author_type, fhir_version, resource, request_method, fhir_method)
+            VALUES ($1, $2, 'test', 'Membership', 'r4', $3::jsonb, 'POST', $4)
+            RETURNING sequence
+        ",
+    )
+    .bind(TENANT)
+    .bind(project)
+    .bind(resource)
+    .bind(method)
+    .fetch_one(pool)
+    .await
+}
+
+fn versions(rows: &[ResourcePollingValue]) -> Vec<&str> {
+    rows.iter().map(|row| row.version_id.as_str()).collect()
+}
+
+/// The sequence of each write, by its version.
+struct Written {
+    a1: i64,
+    b1: i64,
+    a2: i64,
+    b2: i64,
+    b3: i64,
+}
+
+/// Organization `a` is created and updated. `b` is created, deleted and
+/// created again. Around them: a Patient with the id of one, and one of
+/// another project.
+async fn written(pool: &PgPool) -> sqlx::Result<Written> {
+    projects(pool).await?;
+    let a1 = write(pool, "one", FHIRMethod::Create, "Organization", "a", "a1").await?;
+    write(pool, "one", FHIRMethod::Create, "Patient", "a", "p1").await?;
+    let b1 = write(pool, "one", FHIRMethod::Create, "Organization", "b", "b1").await?;
+    write(
+        pool,
+        "two",
+        FHIRMethod::Create,
+        "Organization",
+        "a",
+        "other",
+    )
+    .await?;
+    let a2 = write(pool, "one", FHIRMethod::Update, "Organization", "a", "a2").await?;
+    let b2 = write(pool, "one", FHIRMethod::Delete, "Organization", "b", "b2").await?;
+    let b3 = write(pool, "one", FHIRMethod::Create, "Organization", "b", "b3").await?;
+    Ok(Written { a1, b1, a2, b2, b3 })
+}
+
+/// Of each resource the latest version at or below the sequence, in
+/// sequence order, without the ones that version deleted.
+#[sqlx::test(migrations = "../migrations/sql/repository")]
+async fn what_stood_at_a_sequence(pool: PgPool) -> sqlx::Result<()> {
+    let at = written(&pool).await?;
+    let repo = PGConnection::pool(pool);
+    let (tenant, project) = (tenant(), project("one"));
+
+    for (sequence, stood) in [
+        (at.a1 - 1, vec![]),
+        (at.a1, vec!["a1"]),
+        (at.b1, vec!["a1", "b1"]),
+        (at.a2, vec!["b1", "a2"]),
+        (at.b2, vec!["a2"]),
+        (at.b3, vec!["a2", "b3"]),
+        (i64::MAX, vec!["a2", "b3"]),
+    ] {
+        let rows = repo
+            .latest_versions_of_type_as_of(
+                &tenant,
+                &project,
+                &AnyResourceType::Organization,
+                sequence,
+            )
+            .await
+            .unwrap();
+        assert_eq!(versions(&rows), stood, "as of {sequence}");
+        assert!(
+            rows.iter()
+                .all(|row| row.resource_type == AnyResourceType::Organization),
+            "as of {sequence}"
+        );
+    }
+    Ok(())
+}
+
+/// Every write above `after` up to `up_to`, deletes among them.
+#[sqlx::test(migrations = "../migrations/sql/repository")]
+async fn what_was_written_in_a_range(pool: PgPool) -> sqlx::Result<()> {
+    let at = written(&pool).await?;
+    let repo = PGConnection::pool(pool);
+    let (tenant, project) = (tenant(), project("one"));
+
+    for (after, up_to, expected) in [
+        (0, i64::MAX, vec!["a1", "b1", "a2", "b2", "b3"]),
+        (at.a1, at.b2, vec!["b1", "a2", "b2"]),
+        (at.b1, at.a2, vec!["a2"]),
+        (at.a2, at.a2, vec![]),
+        (at.b3, i64::MAX, vec![]),
+    ] {
+        let rows = repo
+            .writes_of_type(
+                &tenant,
+                &project,
+                &AnyResourceType::Organization,
+                after,
+                up_to,
+            )
+            .await
+            .unwrap();
+        assert_eq!(versions(&rows), expected, "above {after} up to {up_to}");
+    }
+
+    let deleted = repo
+        .writes_of_type(
+            &tenant,
+            &project,
+            &AnyResourceType::Organization,
+            at.a2,
+            at.b2,
+        )
+        .await
+        .unwrap();
+    assert!(matches!(deleted[0].fhir_method, FHIRMethod::Delete));
+    assert_eq!(deleted[0].sequence, at.b2);
+    Ok(())
+}
+
+/// Both read on a transaction's own connection, as a reader that holds one
+/// needs them to, and see what it has written.
+#[sqlx::test(migrations = "../migrations/sql/repository")]
+async fn both_read_on_a_transaction(pool: PgPool) -> sqlx::Result<()> {
+    let at = written(&pool).await?;
+    let repo = PGConnection::pool(pool);
+    let (tenant, project) = (tenant(), project("one"));
+    let transaction = repo.transaction(false).await.unwrap();
+
+    let stood = transaction
+        .latest_versions_of_type_as_of(&tenant, &project, &AnyResourceType::Organization, at.b3)
+        .await
+        .unwrap();
+    assert_eq!(versions(&stood), ["a2", "b3"]);
+    let wrote = transaction
+        .writes_of_type(
+            &tenant,
+            &project,
+            &AnyResourceType::Organization,
+            at.b2,
+            at.b3,
+        )
+        .await
+        .unwrap();
+    assert_eq!(versions(&wrote), ["b3"]);
+
+    transaction.rollback().await.unwrap();
     Ok(())
 }

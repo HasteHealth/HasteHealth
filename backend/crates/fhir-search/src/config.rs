@@ -21,6 +21,7 @@ use crate::{
         ElasticSearchEngine, create_es_client,
         search_parameter_resolver::{ElasticIndexSearch, ElasticSearchParameterResolver},
     },
+    memory::SearchParametersIndex,
     pg_search::{
         PgSearchEngine, create_pg_search_pool,
         search_parameter_resolver::{PgIndexSearch, PgSearchParameterResolver},
@@ -191,11 +192,16 @@ impl SearchEngine for SearchEngineBackend {
     async fn index(
         &self,
         fhir_version: haste_repository::types::SupportedFHIRVersions,
-        resource: Vec<IndexResource>,
+        resources: Vec<IndexResource>,
+        own_parameters: Option<&SearchParametersIndex>,
     ) -> Result<IndexOutcome, OperationOutcomeError> {
         match self {
-            SearchEngineBackend::Elasticsearch(e) => e.index(fhir_version, resource).await,
-            SearchEngineBackend::Postgres(e) => e.index(fhir_version, resource).await,
+            SearchEngineBackend::Elasticsearch(e) => {
+                e.index(fhir_version, resources, own_parameters).await
+            }
+            SearchEngineBackend::Postgres(e) => {
+                e.index(fhir_version, resources, own_parameters).await
+            }
         }
     }
 

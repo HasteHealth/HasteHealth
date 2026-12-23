@@ -19,7 +19,7 @@ use crate::{
     SearchOptions, SearchParameterResolve, SearchReturn,
     elastic_search::is_mapped_search_parameter_type,
     indexing_conversion::{self, InsertableIndex},
-    memory::system_parameters,
+    memory::{SearchParametersIndex, system_parameters},
     pg_search::schema::{SchemaRegistry, generate_schemas},
 };
 
@@ -306,21 +306,15 @@ impl<SearchParameterResolver: SearchParameterResolve> SearchEngine
         &self,
         fhir_version: SupportedFHIRVersions,
         resources: Vec<IndexResource>,
+        own_parameters: Option<&SearchParametersIndex>,
     ) -> Result<IndexOutcome, OperationOutcomeError> {
-        let schema_registry = schema_registry(fhir_version.release());
-        // Each part commits before it returns, so it is searchable at once.
-        crate::project_parameters::index_search_parameters_first(
-            self.parameter_resolver.as_ref(),
+        // The batch commits before this returns, so it is searchable at once.
+        indexing::index_resources(
+            &self.pool,
+            own_parameters,
+            schema_registry(fhir_version.release()),
+            self.fp_engine.clone(),
             resources,
-            |resources, _searchable| {
-                indexing::index_resources(
-                    &self.pool,
-                    &self.parameter_resolver,
-                    schema_registry,
-                    self.fp_engine.clone(),
-                    resources,
-                )
-            },
         )
         .await
     }

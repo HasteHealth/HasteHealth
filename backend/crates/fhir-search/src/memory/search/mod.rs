@@ -26,7 +26,7 @@ use crate::{
     AnyOf, IndexOutcome, IndexResource, MAX_COUNT, ResolvedParameter, SearchEngine, SearchEntry,
     SearchOptions, SearchReturn,
     indexing_conversion::{InsertableIndex, to_insertable_index},
-    memory::system_parameters,
+    memory::{SearchParametersIndex, system_parameters},
     query::{QueryBuildError, max_count, parse_u64, type_filter, value::Values},
 };
 use haste_fhir_client::{
@@ -370,11 +370,14 @@ impl SearchEngine for MemorySearch {
     }
 
     /// Adds, replaces or removes each resource by type and id. The resources
-    /// are system-level, so the tenant and project aren't recorded.
+    /// are system-level, so the tenant and project aren't recorded, and a
+    /// search evaluates the release's parameters on them: nothing is
+    /// extracted here, with a project's own parameters or any other.
     fn index(
         &self,
         _fhir_version: SupportedFHIRVersions,
         resources: Vec<IndexResource>,
+        _own_parameters: Option<&SearchParametersIndex>,
     ) -> impl Future<Output = Result<IndexOutcome, OperationOutcomeError>> + Send {
         let succeeded = resources.len();
         {
@@ -1225,6 +1228,7 @@ mod tests {
                     resource: (*deleted.resource).clone(),
                     sequence: 0,
                 }],
+                None,
             )
             .await
             .unwrap();

@@ -2,6 +2,8 @@ use crate::{
     AnyOf, IndexFailure, IndexOutcome, IndexResource, ParameterLevel, ResolvedParameter,
     SearchEngine, SearchOptions, SearchParameterResolve, SearchReturn, expression_branches,
     indexing_conversion::{self, DynamicParameterEntry, InsertableIndex},
+    memory::SearchParametersIndex,
+    project_parameters::{indexed_with, is_parameter},
 };
 use bytes::{Bytes, BytesMut};
 use elasticsearch::{
@@ -180,6 +182,31 @@ pub fn create_es_client(
 }
 
 type Tasks = tokio::task::JoinHandle<(IndexResource, Result<Bytes, OperationOutcomeError>)>;
+
+/// What a batch's resources are indexed with, resolved once for each type it
+/// holds: the release's parameters for the type and the project's own.
+struct ParametersByType<'a> {
+    release: FHIRRelease,
+    own: Option<&'a SearchParametersIndex>,
+    resolved: HashMap<AnyResourceType, Arc<[ResolvedParameter]>>,
+}
+
+impl<'a> ParametersByType<'a> {
+    fn new(release: FHIRRelease, own: Option<&'a SearchParametersIndex>) -> Self {
+        ParametersByType {
+            release,
+            own,
+            resolved: HashMap::new(),
+        }
+    }
+
+    fn of(&mut self, resource_type: AnyResourceType) -> Arc<[ResolvedParameter]> {
+        self.resolved
+            .entry(resource_type)
+            .or_insert_with(|| indexed_with(self.release, self.own, resource_type).into())
+            .clone()
+    }
+}
 
 /// Target size, in bytes, for a single Elasticsearch `_bulk` request body.
 /// Kept mid-range of the recommended 5-15MB window.
@@ -418,13 +445,14 @@ impl<SearchParameterResolver: SearchParameterResolve + 'static>
         process_bulk_response(&response_body, sent_resources)
     }
 
-    /// Indexes `resources` with `_bulk` requests of about
-    /// `TARGET_BULK_BATCH_BYTES` each. `searchable` as in
-    /// [`Self::send_bulk_operations`].
-    async fn index_part(
+    /// Indexes `resources`, with the release's parameters and the project's
+    /// `own`, in `_bulk` requests of about `TARGET_BULK_BATCH_BYTES` each.
+    /// `searchable` as in [`Self::send_bulk_operations`].
+    async fn index_batch(
         &self,
         release: FHIRRelease,
         resources: Vec<IndexResource>,
+        own: Option<&SearchParametersIndex>,
         searchable: bool,
     ) -> Result<IndexOutcome, OperationOutcomeError> {
         let resources_total = resources.len();
@@ -436,7 +464,7 @@ impl<SearchParameterResolver: SearchParameterResolve + 'static>
             search_index_name
         );
 
-        let tasks = self.spawn_index_tasks(release, resources, search_index_name);
+        let tasks = self.spawn_index_tasks(release, resources, own, search_index_name);
         let CollectedOperations {
             bulk_lines,
             sent_resources,
@@ -475,23 +503,20 @@ impl<SearchParameterResolver: SearchParameterResolve + 'static>
         &self,
         release: FHIRRelease,
         resources: Vec<IndexResource>,
+        own: Option<&SearchParametersIndex>,
         search_index_name: &'static str,
     ) -> Vec<Tasks> {
+        let mut parameters = ParametersByType::new(release, own);
+
         resources
             .into_iter()
             .map(|r| {
                 let engine = self.fp_engine.clone();
-                let parameter_resolver = self.parameter_resolver.clone();
+                let parameters = parameters.of(r.resource_type);
 
                 tokio::spawn(async move {
-                    Self::build_bulk_operation(
-                        engine,
-                        parameter_resolver,
-                        release,
-                        r,
-                        search_index_name,
-                    )
-                    .await
+                    Self::build_bulk_operation(engine, &parameters, release, r, search_index_name)
+                        .await
                 })
             })
             .collect()
@@ -534,9 +559,9 @@ impl<SearchParameterResolver: SearchParameterResolve + 'static>
         })
     }
 
-    async fn build_bulk_operation<ParameterResolver: SearchParameterResolve>(
+    async fn build_bulk_operation(
         engine: Arc<FPEngine>,
-        parameter_resolver: Arc<ParameterResolver>,
+        parameters: &[ResolvedParameter],
         release: FHIRRelease,
         resource: IndexResource,
         search_index_name: &'static str,
@@ -545,7 +570,7 @@ impl<SearchParameterResolver: SearchParameterResolve + 'static>
             FHIRMethod::Create | FHIRMethod::Update => {
                 Self::build_index_operation(
                     engine,
-                    parameter_resolver,
+                    parameters,
                     release,
                     &resource,
                     search_index_name,
@@ -576,9 +601,9 @@ impl<SearchParameterResolver: SearchParameterResolve + 'static>
         (resource, result)
     }
 
-    async fn build_index_operation<ParameterResolver: SearchParameterResolve>(
+    async fn build_index_operation(
         engine: Arc<FPEngine>,
-        parameter_resolver: Arc<ParameterResolver>,
+        parameters: &[ResolvedParameter],
         release: FHIRRelease,
         resource: &IndexResource,
         search_index_name: &'static str,
@@ -592,17 +617,8 @@ impl<SearchParameterResolver: SearchParameterResolve + 'static>
             &resource.id,
         );
 
-        let params = parameter_resolver
-            .by_resource_type(
-                release,
-                &resource.tenant,
-                &resource.project,
-                &resource.resource_type,
-            )
-            .await?;
-
         let mut elastic_index =
-            resource_to_elastic_index(engine, release, &params, &resource.resource).await?;
+            resource_to_elastic_index(engine, release, parameters, &resource.resource).await?;
 
         Self::add_index_metadata(&mut elastic_index, resource);
 
@@ -768,7 +784,7 @@ async fn resource_to_elastic_index(
 /// Entry points for the crate's benches; not part of the public API.
 #[doc(hidden)]
 pub mod bench_support {
-    use super::{ElasticSearchEngine, IndexResource, index_name};
+    use super::{ElasticSearchEngine, IndexResource, ParametersByType, index_name};
     use crate::memory::SystemParameters;
     use bytes::Bytes;
     use haste_fhir_model::FHIRRelease;
@@ -776,26 +792,34 @@ pub mod bench_support {
     use haste_fhirpath::FPEngine;
     use std::sync::Arc;
 
-    /// The `_bulk` lines `resource` is indexed with by a project that has only
-    /// the system parameters: what `index` builds for it before sending.
+    /// The `_bulk` lines `batch` is indexed with by a project that has only
+    /// the system parameters: what `index` builds for it before sending,
+    /// one resource after another.
     ///
     /// # Errors
     ///
-    /// A parameter's expression fails on the resource, or its value cannot be
+    /// A parameter's expression fails on a resource, or its value cannot be
     /// indexed.
     pub async fn bulk_lines(
-        engine: Arc<FPEngine>,
+        engine: &Arc<FPEngine>,
         release: FHIRRelease,
-        resource: &IndexResource,
-    ) -> Result<Bytes, OperationOutcomeError> {
-        ElasticSearchEngine::<SystemParameters>::build_index_operation(
-            engine,
-            Arc::new(SystemParameters),
-            release,
-            resource,
-            index_name(release),
-        )
-        .await
+        batch: &[IndexResource],
+    ) -> Result<Vec<Bytes>, OperationOutcomeError> {
+        let mut parameters = ParametersByType::new(release, None);
+        let mut lines = Vec::with_capacity(batch.len());
+        for resource in batch {
+            lines.push(
+                ElasticSearchEngine::<SystemParameters>::build_index_operation(
+                    engine.clone(),
+                    &parameters.of(resource.resource_type),
+                    release,
+                    resource,
+                    index_name(release),
+                )
+                .await?,
+            );
+        }
+        Ok(lines)
     }
 }
 
@@ -896,11 +920,16 @@ impl<SearchParameterResolver: SearchParameterResolve> SearchEngine
         &self,
         fhir_version: SupportedFHIRVersions,
         resources: Vec<IndexResource>,
+        own_parameters: Option<&SearchParametersIndex>,
     ) -> Result<IndexOutcome, OperationOutcomeError> {
-        crate::project_parameters::index_search_parameters_first(
-            self.parameter_resolver.as_ref(),
+        // A batch that writes a `SearchParameter` is searchable once this
+        // returns: a search by a new parameter finds it in the index.
+        let searchable = resources.iter().any(is_parameter);
+        self.index_batch(
+            fhir_version.release(),
             resources,
-            |resources, searchable| self.index_part(fhir_version.release(), resources, searchable),
+            own_parameters,
+            searchable,
         )
         .await
     }
@@ -940,8 +969,10 @@ mod tests {
                 "../../../../../artifacts/r4/test-data/examples-json/observation-example.json"
             ))
             .expect("the example parses");
-        let parameters = crate::memory::system_parameters(FHIRRelease::R4)
-            .of_resource_type(&AnyResourceType::Observation);
+        let parameters: Vec<_> = crate::memory::system_parameters(FHIRRelease::R4)
+            .of_resource_type(&AnyResourceType::Observation)
+            .cloned()
+            .collect();
 
         let document = resource_to_elastic_index(
             Arc::new(FPEngine::new()),
@@ -986,8 +1017,10 @@ mod tests {
             let resource = FHIRRelease::R4
                 .parse_any_type_value(entry["resource"].clone())
                 .unwrap();
-            let parameters = crate::memory::system_parameters(FHIRRelease::R4)
-                .of_resource_type(&resource.resource_type());
+            let parameters: Vec<_> = crate::memory::system_parameters(FHIRRelease::R4)
+                .of_resource_type(&resource.resource_type())
+                .cloned()
+                .collect();
 
             let mut expected = HashMap::new();
             for param in &parameters {
