@@ -484,7 +484,7 @@ impl ParametersByProject {
             }
             None => {
                 let standing = log
-                    .resources_of_type_as_of(tenant, project, &parameter, up_to)
+                    .latest_versions_of_type_as_of(tenant, project, &parameter, up_to)
                     .await?;
                 HeldParameters {
                     as_of: up_to,

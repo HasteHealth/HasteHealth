@@ -72,10 +72,10 @@ fn polling_value(row: &PgRow) -> Result<ResourcePollingValue, sqlx::Error> {
     })
 }
 
-/// See [`ResourceSequential::resources_of_type_as_of`]. `resources_id_idx`
+/// See [`ResourceSequential::latest_versions_of_type_as_of`]. `resources_id_idx`
 /// returns a resource's versions newest first, so the first row of each id
 /// is the one that stood.
-async fn resources_of_type_as_of_helper(
+async fn latest_versions_of_type_as_of_helper(
     executor: &mut PgConnection,
     tenant_id: &TenantId,
     project_id: &ProjectId,
@@ -191,7 +191,7 @@ impl ResourceSequential for PGConnection {
         }
     }
 
-    async fn resources_of_type_as_of(
+    async fn latest_versions_of_type_as_of(
         &self,
         tenant_id: &TenantId,
         project_id: &ProjectId,
@@ -201,7 +201,7 @@ impl ResourceSequential for PGConnection {
         match self {
             PGConnection::Pool(pool, _) => {
                 let mut conn = pool.acquire().await.map_err(StoreError::from)?;
-                resources_of_type_as_of_helper(
+                latest_versions_of_type_as_of_helper(
                     &mut conn,
                     tenant_id,
                     project_id,
@@ -212,7 +212,7 @@ impl ResourceSequential for PGConnection {
             }
             PGConnection::Transaction(tx, _, _) => {
                 let mut conn = tx.lock().await;
-                resources_of_type_as_of_helper(
+                latest_versions_of_type_as_of_helper(
                     &mut conn,
                     tenant_id,
                     project_id,

@@ -101,7 +101,7 @@ impl ResourceSequential for NoParameters {
         Ok(Vec::new())
     }
 
-    async fn resources_of_type_as_of(
+    async fn latest_versions_of_type_as_of(
         &self,
         _tenant_id: &TenantId,
         _project_id: &ProjectId,

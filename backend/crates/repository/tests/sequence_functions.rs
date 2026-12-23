@@ -383,7 +383,12 @@ async fn what_stood_at_a_sequence(pool: PgPool) -> sqlx::Result<()> {
         (i64::MAX, vec!["a2", "b3"]),
     ] {
         let rows = repo
-            .resources_of_type_as_of(&tenant, &project, &AnyResourceType::Organization, sequence)
+            .latest_versions_of_type_as_of(
+                &tenant,
+                &project,
+                &AnyResourceType::Organization,
+                sequence,
+            )
             .await
             .unwrap();
         assert_eq!(versions(&rows), stood, "as of {sequence}");
@@ -448,7 +453,7 @@ async fn both_read_on_a_transaction(pool: PgPool) -> sqlx::Result<()> {
     let transaction = repo.transaction(false).await.unwrap();
 
     let stood = transaction
-        .resources_of_type_as_of(&tenant, &project, &AnyResourceType::Organization, at.b3)
+        .latest_versions_of_type_as_of(&tenant, &project, &AnyResourceType::Organization, at.b3)
         .await
         .unwrap();
     assert_eq!(versions(&stood), ["a2", "b3"]);

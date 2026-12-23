@@ -41,7 +41,12 @@ pub trait ResourceSequential {
     /// `sequence`: of each one, the latest version at or below it, unless
     /// that version deleted it. In sequence order. `sequence` is at or below
     /// a watermark, as [`get_sequence`](Self::get_sequence)'s upper bound is.
-    fn resources_of_type_as_of(
+    ///
+    /// Every version the project has of the type is visited to find the
+    /// latest of each resource, so the read grows with the type's history in
+    /// the project, not with the resources that still stand. Only the latest
+    /// versions are returned.
+    fn latest_versions_of_type_as_of(
         &self,
         tenant_id: &TenantId,
         project_id: &ProjectId,

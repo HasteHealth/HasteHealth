@@ -79,7 +79,7 @@ impl ResourceSequential for Log {
             .await
     }
 
-    async fn resources_of_type_as_of(
+    async fn latest_versions_of_type_as_of(
         &self,
         tenant_id: &TenantId,
         project_id: &ProjectId,
@@ -88,7 +88,7 @@ impl ResourceSequential for Log {
     ) -> Result<Vec<ResourcePollingValue>, OperationOutcomeError> {
         self.standing.fetch_add(1, Ordering::Relaxed);
         self.repository
-            .resources_of_type_as_of(tenant_id, project_id, resource_type, sequence)
+            .latest_versions_of_type_as_of(tenant_id, project_id, resource_type, sequence)
             .await
     }
 
