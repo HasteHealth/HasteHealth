@@ -14,6 +14,10 @@ permissions:
 
 env:
   CARGO_TERM_COLOR: always
+  # Debug info stays beside each crate's objects, stored once. By default the
+  # linker copies it into every test executable, and the 74 that link the FHIR
+  # model filled the runner's disk. The compiled code is the same.
+  CARGO_PROFILE_DEV_SPLIT_DEBUGINFO: unpacked
 
 jobs:
   rustfmt-clippy-doc:
