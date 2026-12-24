@@ -16,7 +16,7 @@ use haste_jwt::{ProjectId, TenantId};
 use haste_repository::{
     fhir::FHIRRepository,
     pg::PGConnection,
-    sequence::{ResourcePollingValue, ResourceSequential},
+    sequence::{ResourcePollingValue, ResourceSequential, SequenceRow, UndecodedRow, sequence_of},
     types::FHIRMethod,
 };
 use sqlx::PgPool;
@@ -329,8 +329,14 @@ async fn write(
     .await
 }
 
-fn versions(rows: &[ResourcePollingValue]) -> Vec<&str> {
-    rows.iter().map(|row| row.version_id.as_str()).collect()
+fn decoded(row: &SequenceRow) -> &ResourcePollingValue {
+    row.as_ref().expect("the row decodes")
+}
+
+fn versions(rows: &[SequenceRow]) -> Vec<&str> {
+    rows.iter()
+        .map(|row| decoded(row).version_id.as_str())
+        .collect()
 }
 
 /// The sequence of each write, by its version.
@@ -394,7 +400,7 @@ async fn what_stood_at_a_sequence(pool: PgPool) -> sqlx::Result<()> {
         assert_eq!(versions(&rows), stood, "as of {sequence}");
         assert!(
             rows.iter()
-                .all(|row| row.resource_type == AnyResourceType::Organization),
+                .all(|row| decoded(row).resource_type == AnyResourceType::Organization),
             "as of {sequence}"
         );
     }
@@ -438,8 +444,11 @@ async fn what_was_written_in_a_range(pool: PgPool) -> sqlx::Result<()> {
         )
         .await
         .unwrap();
-    assert!(matches!(deleted[0].fhir_method, FHIRMethod::Delete));
-    assert_eq!(deleted[0].sequence, at.b2);
+    assert!(matches!(
+        decoded(&deleted[0]).fhir_method,
+        FHIRMethod::Delete
+    ));
+    assert_eq!(decoded(&deleted[0]).sequence, at.b2);
     Ok(())
 }
 
@@ -470,5 +479,138 @@ async fn both_read_on_a_transaction(pool: PgPool) -> sqlx::Result<()> {
     assert_eq!(versions(&wrote), ["b3"]);
 
     transaction.rollback().await.unwrap();
+    Ok(())
+}
+
+/// A row whose body is not a resource of its type, and one whose type no
+/// release has, are returned in their places as rows that did not decode,
+/// with what identifies them. The rows around them are read as ever.
+#[sqlx::test(migrations = "../migrations/sql/repository")]
+async fn a_row_that_does_not_decode_is_returned_in_its_place(pool: PgPool) -> sqlx::Result<()> {
+    projects(&pool).await?;
+    let first = write(&pool, "one", FHIRMethod::Create, "Organization", "a", "a1").await?;
+    let body: i64 = sqlx::query_scalar(
+        r#"
+            INSERT INTO resources
+                (tenant, project, author_id, author_type, fhir_version, resource, request_method, fhir_method)
+            VALUES ($1, 'one', 'test', 'Membership', 'r4',
+                '{"resourceType":"Organization","id":"a","name":["not","text"],
+                  "meta":{"versionId":"a2","lastUpdated":"2026-01-01T00:00:00Z"}}'::jsonb,
+                'PUT', 'update')
+            RETURNING sequence
+        "#,
+    )
+    .bind(TENANT)
+    .fetch_one(&pool)
+    .await?;
+    let unknown = write(&pool, "one", FHIRMethod::Create, "NoSuchType", "n", "n1").await?;
+    let last = write(&pool, "one", FHIRMethod::Create, "Organization", "b", "b1").await?;
+    let repo = PGConnection::pool(pool.clone());
+    let (tenant, project) = (tenant(), project("one"));
+
+    let rows = repo
+        .get_sequence(&tenant, &project, 0, i64::MAX, None)
+        .await
+        .unwrap();
+    assert_eq!(
+        rows.iter().map(sequence_of).collect::<Vec<_>>(),
+        [first, body, unknown, last]
+    );
+    assert_eq!(versions(&[rows[0].clone(), rows[3].clone()]), ["a1", "b1"]);
+    let undecoded: Vec<&UndecodedRow> = rows.iter().filter_map(|row| row.as_ref().err()).collect();
+    assert_eq!(
+        undecoded
+            .iter()
+            .map(|row| (
+                row.resource_type.as_str(),
+                row.id.as_ref(),
+                row.version_id.as_str(),
+                row.fhir_method.as_str()
+            ))
+            .collect::<Vec<_>>(),
+        [
+            ("Organization", "a", "a2", "update"),
+            ("NoSuchType", "n", "n1", "create")
+        ]
+    );
+
+    // The reason says where the body stopped decoding, in the body as the
+    // database writes it as text, and holds no part of it: here the list
+    // that is not a name starts at the next byte.
+    let stops_at: i32 = sqlx::query_scalar(
+        r#"SELECT position('["not", "text"]' IN resource::text) - 1
+           FROM resources WHERE sequence = $1"#,
+    )
+    .bind(body)
+    .fetch_one(&pool)
+    .await?;
+    assert_eq!(
+        undecoded[0].error,
+        format!(
+            "the body is not a resource of its type as this server reads it: \
+             it stops at line 1 column {stops_at} of the body as JSON text"
+        )
+    );
+    assert_eq!(
+        undecoded[1].error,
+        "no FHIR release of this server has the row's resource type"
+    );
+
+    // A type's rows hold none of another type: only the body can fail.
+    let wrote = repo
+        .writes_of_type(
+            &tenant,
+            &project,
+            &AnyResourceType::Organization,
+            0,
+            i64::MAX,
+        )
+        .await
+        .unwrap();
+    assert_eq!(
+        wrote.iter().map(sequence_of).collect::<Vec<_>>(),
+        [first, body, last]
+    );
+    assert!(wrote[0].is_ok() && wrote[1].is_err() && wrote[2].is_ok());
+
+    // Organization `a` stands at the version that does not decode.
+    let stood = repo
+        .latest_versions_of_type_as_of(&tenant, &project, &AnyResourceType::Organization, i64::MAX)
+        .await
+        .unwrap();
+    assert_eq!(
+        stood.iter().map(sequence_of).collect::<Vec<_>>(),
+        [body, last]
+    );
+    assert!(stood[0].is_err() && stood[1].is_ok());
+    Ok(())
+}
+
+/// A row stored as a FHIR version this server has no model of is not one
+/// row that does not decode: the server is the wrong one for the project,
+/// and the read fails so that the project waits for one that has it.
+#[sqlx::test(migrations = "../migrations/sql/repository")]
+async fn a_row_of_a_version_the_server_lacks_fails_the_read(pool: PgPool) -> sqlx::Result<()> {
+    projects(&pool).await?;
+    write(&pool, "one", FHIRMethod::Create, "Organization", "a", "a1").await?;
+    sqlx::query(
+        r#"
+            INSERT INTO resources
+                (tenant, project, author_id, author_type, fhir_version, resource, request_method, fhir_method)
+            VALUES ($1, 'one', 'test', 'Membership', 'r4b',
+                '{"resourceType":"Organization","id":"b",
+                  "meta":{"versionId":"b1","lastUpdated":"2026-01-01T00:00:00Z"}}'::jsonb,
+                'POST', 'create')
+        "#,
+    )
+    .bind(TENANT)
+    .execute(&pool)
+    .await?;
+    let repo = PGConnection::pool(pool);
+
+    let read = repo
+        .get_sequence(&tenant(), &project("one"), 0, i64::MAX, None)
+        .await;
+    assert!(read.is_err());
     Ok(())
 }

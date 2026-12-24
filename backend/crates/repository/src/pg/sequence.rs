@@ -1,11 +1,12 @@
 use haste_fhir_model::{AnyResourceType, sqlx::FHIRJson};
 use haste_fhir_operation_error::OperationOutcomeError;
+use haste_fhir_serialization_json::errors::DeserializeError;
 use haste_jwt::{ProjectId, ResourceId, TenantId};
 use sqlx::{PgConnection, Row, postgres::PgRow};
 
 use crate::{
-    pg::{PGConnection, StoreError, decode_resource, row_resource_type},
-    sequence::{ResourcePollingValue, ResourceSequential},
+    pg::{PGConnection, StoreError, parse_resource},
+    sequence::{ResourcePollingValue, ResourceSequential, SequenceRow, UndecodedRow},
 };
 
 /// The watermark half of a sequence poll; see
@@ -33,7 +34,7 @@ async fn get_sequence_helper(
     cur_sequence: u64,
     safe_sequence: i64,
     count: Option<u64>,
-) -> Result<Vec<ResourcePollingValue>, OperationOutcomeError> {
+) -> Result<Vec<SequenceRow>, OperationOutcomeError> {
     sqlx::query(
         r"
             SELECT id, tenant, project, version_id, resource_type, fhir_method, sequence, resource,
@@ -58,18 +59,69 @@ async fn get_sequence_helper(
 /// A `resources` row as a reader of the sequence takes it. The query selects
 /// `id, tenant, project, version_id, resource_type, fhir_method, sequence,
 /// resource, fhir_version`.
-fn polling_value(row: &PgRow) -> Result<ResourcePollingValue, sqlx::Error> {
-    let resource_type = row_resource_type(row)?;
-    Ok(ResourcePollingValue {
-        id: ResourceId::new(row.try_get::<String, _>("id")?),
-        tenant: row.try_get("tenant")?,
-        project: row.try_get("project")?,
-        version_id: row.try_get("version_id")?,
-        fhir_method: row.try_get("fhir_method")?,
-        sequence: row.try_get("sequence")?,
-        resource: FHIRJson(decode_resource(row, resource_type)?),
-        resource_type,
+///
+/// A column that cannot be read fails the read: the columns are the
+/// database's own. That includes a row stored as a FHIR version this build
+/// has no model of, which says the build is the wrong one for the project:
+/// the project waits for one that has it, where returning its rows one by
+/// one would have every one of them set aside. What a build may not know of
+/// a single row is the name of its type (a type it no longer has) and its
+/// body as a resource of that type (an element it no longer reads), and a
+/// row it cannot decode for either is returned as one.
+fn polling_value(row: &PgRow) -> Result<SequenceRow, sqlx::Error> {
+    let id = ResourceId::new(row.try_get::<String, _>("id")?);
+    let (tenant, project) = (row.try_get("tenant")?, row.try_get("project")?);
+    let version_id = row.try_get("version_id")?;
+    let fhir_method = row.try_get("fhir_method")?;
+    let sequence = row.try_get("sequence")?;
+    let type_name: &str = row.try_get("resource_type")?;
+
+    let decoded = match AnyResourceType::parse_any_release(type_name) {
+        Ok(resource_type) => parse_resource(row, resource_type)?
+            .map(|resource| (resource_type, resource))
+            .map_err(|error| where_it_stopped(&error)),
+        Err(_) => Err(NO_SUCH_TYPE.to_owned()),
+    };
+    Ok(match decoded {
+        Ok((resource_type, resource)) => Ok(ResourcePollingValue {
+            id,
+            tenant,
+            project,
+            version_id,
+            fhir_method,
+            sequence,
+            resource: FHIRJson(resource),
+            resource_type,
+        }),
+        Err(error) => Err(UndecodedRow {
+            id,
+            resource_type: type_name.to_owned(),
+            tenant,
+            project,
+            version_id,
+            fhir_method,
+            sequence,
+            error,
+        }),
     })
+}
+
+/// [`UndecodedRow::error`] of a row whose type no release has.
+const NO_SUCH_TYPE: &str = "no FHIR release of this server has the row's resource type";
+
+/// [`UndecodedRow::error`] of a row whose body did not decode: where the
+/// parser stopped, and not what it read there. Like the rest of what is
+/// kept of such a row, it holds no part of the resource.
+fn where_it_stopped(error: &DeserializeError) -> String {
+    const NOT_OF_ITS_TYPE: &str = "the body is not a resource of its type as this server reads it";
+    match error {
+        DeserializeError::FailedToParseJSON(json) => format!(
+            "{NOT_OF_ITS_TYPE}: it stops at line {} column {} of the body as JSON text",
+            json.line(),
+            json.column()
+        ),
+        _ => NOT_OF_ITS_TYPE.to_owned(),
+    }
 }
 
 /// See [`ResourceSequential::latest_versions_of_type_as_of`]. `resources_id_idx`
@@ -81,7 +133,7 @@ async fn latest_versions_of_type_as_of_helper(
     project_id: &ProjectId,
     resource_type: &AnyResourceType,
     sequence: i64,
-) -> Result<Vec<ResourcePollingValue>, OperationOutcomeError> {
+) -> Result<Vec<SequenceRow>, OperationOutcomeError> {
     sqlx::query(
         r"
             SELECT id, tenant, project, version_id, resource_type, fhir_method, sequence, resource,
@@ -117,7 +169,7 @@ async fn writes_of_type_helper(
     resource_type: &AnyResourceType,
     after: i64,
     up_to: i64,
-) -> Result<Vec<ResourcePollingValue>, OperationOutcomeError> {
+) -> Result<Vec<SequenceRow>, OperationOutcomeError> {
     sqlx::query(
         r"
             SELECT id, tenant, project, version_id, resource_type, fhir_method, sequence, resource,
@@ -161,7 +213,7 @@ impl ResourceSequential for PGConnection {
         sequence_id: u64,
         safe_sequence: i64,
         count: Option<u64>,
-    ) -> Result<Vec<ResourcePollingValue>, OperationOutcomeError> {
+    ) -> Result<Vec<SequenceRow>, OperationOutcomeError> {
         match self {
             PGConnection::Pool(pool, _) => {
                 let mut conn = pool.acquire().await.map_err(StoreError::from)?;
@@ -197,7 +249,7 @@ impl ResourceSequential for PGConnection {
         project_id: &ProjectId,
         resource_type: &AnyResourceType,
         sequence: i64,
-    ) -> Result<Vec<ResourcePollingValue>, OperationOutcomeError> {
+    ) -> Result<Vec<SequenceRow>, OperationOutcomeError> {
         match self {
             PGConnection::Pool(pool, _) => {
                 let mut conn = pool.acquire().await.map_err(StoreError::from)?;
@@ -231,7 +283,7 @@ impl ResourceSequential for PGConnection {
         resource_type: &AnyResourceType,
         after: i64,
         up_to: i64,
-    ) -> Result<Vec<ResourcePollingValue>, OperationOutcomeError> {
+    ) -> Result<Vec<SequenceRow>, OperationOutcomeError> {
         match self {
             PGConnection::Pool(pool, _) => {
                 let mut conn = pool.acquire().await.map_err(StoreError::from)?;

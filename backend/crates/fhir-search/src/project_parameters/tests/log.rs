@@ -10,7 +10,7 @@ use haste_fhir_model::{AnyResourceType, Resource, sqlx::FHIRJson, terminology::I
 use haste_fhir_operation_error::OperationOutcomeError;
 use haste_jwt::{ProjectId, ResourceId, TenantId, VersionId};
 use haste_repository::{
-    sequence::{ResourcePollingValue, ResourceSequential},
+    sequence::{ResourcePollingValue, ResourceSequential, SequenceRow, UndecodedRow},
     types::FHIRMethod,
 };
 use tokio::sync::oneshot;
@@ -53,6 +53,8 @@ struct Hold {
 #[derive(Default)]
 pub(super) struct Log {
     rows: Mutex<Vec<ResourcePollingValue>>,
+    /// The sequences of the rows that are read as ones that do not decode.
+    undecoded: Mutex<Vec<i64>>,
     watermark: AtomicUsize,
     standing: AtomicUsize,
     missed: AtomicUsize,
@@ -90,15 +92,33 @@ impl Log {
         sequence
     }
 
+    /// Writes a version of the `SearchParameter` `id` that does not decode,
+    /// and returns its sequence.
+    pub(super) fn write_undecoded(&self, id: &str, resource: &Resource) -> i64 {
+        let sequence = self.write(id, FHIRMethod::Update, resource);
+        self.undecoded.lock().unwrap().push(sequence);
+        sequence
+    }
+
+    /// The rows above `after` that do not decode, as a worker reads them
+    /// with a batch.
+    pub(super) fn undecoded(&self, after: i64) -> Vec<UndecodedRow> {
+        self.read_rows(|row| row.sequence > after)
+            .into_iter()
+            .filter_map(Result::err)
+            .collect()
+    }
+
     /// The last sequence written.
     pub(super) fn last(&self) -> i64 {
         i64::try_from(self.rows.lock().unwrap().len()).unwrap()
     }
 
-    /// Every row above `after`, as a worker reads a batch.
+    /// Every row above `after` that decodes, as a worker reads a batch.
     pub(super) fn batch(&self, after: i64) -> Vec<IndexResource> {
-        self.rows(|row| row.sequence > after)
+        self.read_rows(|row| row.sequence > after)
             .into_iter()
+            .filter_map(Result::ok)
             .map(|row| IndexResource {
                 id: row.id,
                 version_id: VersionId::new(row.version_id),
@@ -160,6 +180,31 @@ impl Log {
         let rows = self.rows.lock().unwrap();
         rows.iter().filter(|row| read(row)).cloned().collect()
     }
+
+    /// The rows `read` takes, as the repository returns them: the ones that
+    /// do not decode in their places.
+    fn read_rows(&self, read: impl Fn(&ResourcePollingValue) -> bool) -> Vec<SequenceRow> {
+        let undecoded = self.undecoded.lock().unwrap();
+        self.rows(read)
+            .into_iter()
+            .map(|row| {
+                if undecoded.contains(&row.sequence) {
+                    Err(UndecodedRow {
+                        id: row.id,
+                        resource_type: row.resource_type.as_ref().to_string(),
+                        version_id: row.version_id,
+                        project: row.project,
+                        tenant: row.tenant,
+                        sequence: row.sequence,
+                        fhir_method: row.fhir_method,
+                        error: "not a SearchParameter".to_string(),
+                    })
+                } else {
+                    Ok(row)
+                }
+            })
+            .collect()
+    }
 }
 
 impl ResourceSequential for Log {
@@ -178,7 +223,7 @@ impl ResourceSequential for Log {
         _sequence_id: u64,
         _safe_sequence: i64,
         _count: Option<u64>,
-    ) -> Result<Vec<ResourcePollingValue>, OperationOutcomeError> {
+    ) -> Result<Vec<SequenceRow>, OperationOutcomeError> {
         unreachable!("a batch is given, not read")
     }
 
@@ -188,22 +233,20 @@ impl ResourceSequential for Log {
         _project_id: &ProjectId,
         resource_type: &AnyResourceType,
         sequence: i64,
-    ) -> Result<Vec<ResourcePollingValue>, OperationOutcomeError> {
+    ) -> Result<Vec<SequenceRow>, OperationOutcomeError> {
         self.standing.fetch_add(1, Ordering::Relaxed);
         self.read().await?;
         let written =
             self.rows(|row| row.resource_type == *resource_type && row.sequence <= sequence);
-        Ok(written
-            .iter()
-            .filter(|row| {
-                !matches!(row.fhir_method, FHIRMethod::Delete)
-                    && !written.iter().any(|later| {
-                        AsRef::<str>::as_ref(&later.id) == AsRef::<str>::as_ref(&row.id)
-                            && later.sequence > row.sequence
-                    })
-            })
-            .cloned()
-            .collect())
+        Ok(self.read_rows(|row| {
+            row.resource_type == *resource_type
+                && row.sequence <= sequence
+                && !matches!(row.fhir_method, FHIRMethod::Delete)
+                && !written.iter().any(|later| {
+                    AsRef::<str>::as_ref(&later.id) == AsRef::<str>::as_ref(&row.id)
+                        && later.sequence > row.sequence
+                })
+        }))
     }
 
     async fn writes_of_type(
@@ -213,10 +256,10 @@ impl ResourceSequential for Log {
         resource_type: &AnyResourceType,
         after: i64,
         up_to: i64,
-    ) -> Result<Vec<ResourcePollingValue>, OperationOutcomeError> {
+    ) -> Result<Vec<SequenceRow>, OperationOutcomeError> {
         self.missed.fetch_add(1, Ordering::Relaxed);
         self.read().await?;
-        Ok(self.rows(|row| {
+        Ok(self.read_rows(|row| {
             row.resource_type == *resource_type && row.sequence > after && row.sequence <= up_to
         }))
     }

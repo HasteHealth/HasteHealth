@@ -17,7 +17,9 @@ use super::{
     log::{Log, Reads, project, tenant},
 };
 use crate::{
-    IndexResource, memory::SearchParametersIndex, project_parameters::ParametersByProject,
+    IndexResource,
+    memory::SearchParametersIndex,
+    project_parameters::{BatchRows, ParametersByProject},
 };
 
 fn patient(id: &str) -> Resource {
@@ -27,7 +29,7 @@ fn patient(id: &str) -> Resource {
 }
 
 /// Writes a Patient, as any write that is not to a parameter.
-fn write_patient(log: &Log, id: &str) -> i64 {
+pub(super) fn write_patient(log: &Log, id: &str) -> i64 {
     log.write_of(
         AnyResourceType::Patient,
         id,
@@ -57,13 +59,23 @@ async fn index_batch(
     batch: &[IndexResource],
 ) -> Result<Vec<String>, OperationOutcomeError> {
     let own = parameters
-        .of_batch(log, &tenant(), &project(), after, log.last(), batch)
+        .of_batch(
+            log,
+            &tenant(),
+            &project(),
+            BatchRows {
+                after,
+                up_to: log.last(),
+                decoded: batch,
+                undecoded: &log.undecoded(after),
+            },
+        )
         .await?;
     Ok(codes(own.as_deref()))
 }
 
 /// [`index_batch`] of every row above `after`.
-async fn index(
+pub(super) async fn index(
     parameters: &ParametersByProject,
     log: &Log,
     after: i64,
@@ -217,7 +229,17 @@ async fn a_batch_that_writes_a_parameter_leaves_the_one_before_it_as_it_was_read
     log.write("a", FHIRMethod::Create, &active("nick", "Patient"));
     let first_batch = log.batch(0);
     let first = parameters
-        .of_batch(&*log, &tenant(), &project(), 0, log.last(), &first_batch)
+        .of_batch(
+            &*log,
+            &tenant(),
+            &project(),
+            BatchRows {
+                after: 0,
+                up_to: log.last(),
+                decoded: &first_batch,
+                undecoded: &[],
+            },
+        )
         .await
         .unwrap()
         .expect("the project has a parameter");

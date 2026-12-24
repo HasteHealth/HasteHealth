@@ -2828,6 +2828,7 @@ dependencies = [
  "haste-fhir-client",
  "haste-fhir-model",
  "haste-fhir-operation-error",
+ "haste-fhir-serialization-json",
  "haste-jwt",
  "haste-rate-limit",
  "haste-reflect",

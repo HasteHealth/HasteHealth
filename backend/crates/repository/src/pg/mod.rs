@@ -1,5 +1,6 @@
 use haste_fhir_model::{AnyResourceType, Resource};
 use haste_fhir_operation_error::derive::OperationOutcomeError;
+use haste_fhir_serialization_json::errors::DeserializeError;
 use haste_jwt::SupportedFHIRVersions;
 use sqlx::{Postgres, Row, postgres::PgRow};
 use std::sync::Arc;
@@ -61,16 +62,23 @@ pub(crate) fn decode_resource(
     row: &PgRow,
     resource_type: AnyResourceType,
 ) -> Result<Resource, sqlx::Error> {
+    parse_resource(row, resource_type)?.map_err(|e| sqlx::Error::Decode(e.into()))
+}
+
+/// [`decode_resource`], with a body that is not a resource of the type (the
+/// inner error) told apart from a column that could not be read.
+#[inline]
+pub(crate) fn parse_resource(
+    row: &PgRow,
+    resource_type: AnyResourceType,
+) -> Result<Result<Resource, DeserializeError>, sqlx::Error> {
     let fhir_version: SupportedFHIRVersions = row.try_get("fhir_version")?;
     let bytes = row
         .try_get_raw("resource")?
         .as_bytes()
         .map_err(sqlx::Error::Decode)?;
     // Strip the leading JSONB binary version-marker byte.
-    fhir_version
-        .release()
-        .parse(resource_type, &bytes[1..])
-        .map_err(|e| sqlx::Error::Decode(e.into()))
+    Ok(fhir_version.release().parse(resource_type, &bytes[1..]))
 }
 
 /// Reads the `resource_type` column, failing the row on an unknown name.

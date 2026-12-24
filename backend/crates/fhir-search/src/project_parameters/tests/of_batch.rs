@@ -13,13 +13,15 @@ use haste_fhir_operation_error::OperationOutcomeError;
 use haste_jwt::{ProjectId, TenantId, VersionId};
 use haste_repository::{
     pg::PGConnection,
-    sequence::{ResourcePollingValue, ResourceSequential},
+    sequence::{ResourceSequential, SequenceRow},
     types::FHIRMethod,
 };
 use sqlx::PgPool;
 
 use crate::{
-    IndexResource, memory::SearchParametersIndex, project_parameters::ParametersByProject,
+    IndexResource,
+    memory::SearchParametersIndex,
+    project_parameters::{BatchRows, ParametersByProject},
 };
 
 const TENANT: &str = "tenant";
@@ -72,7 +74,7 @@ impl ResourceSequential for Log {
         sequence_id: u64,
         safe_sequence: i64,
         count: Option<u64>,
-    ) -> Result<Vec<ResourcePollingValue>, OperationOutcomeError> {
+    ) -> Result<Vec<SequenceRow>, OperationOutcomeError> {
         self.repository
             .get_sequence(tenant_id, project_id, sequence_id, safe_sequence, count)
             .await
@@ -84,7 +86,7 @@ impl ResourceSequential for Log {
         project_id: &ProjectId,
         resource_type: &AnyResourceType,
         sequence: i64,
-    ) -> Result<Vec<ResourcePollingValue>, OperationOutcomeError> {
+    ) -> Result<Vec<SequenceRow>, OperationOutcomeError> {
         self.standing.fetch_add(1, Ordering::Relaxed);
         self.repository
             .latest_versions_of_type_as_of(tenant_id, project_id, resource_type, sequence)
@@ -98,7 +100,7 @@ impl ResourceSequential for Log {
         resource_type: &AnyResourceType,
         after: i64,
         up_to: i64,
-    ) -> Result<Vec<ResourcePollingValue>, OperationOutcomeError> {
+    ) -> Result<Vec<SequenceRow>, OperationOutcomeError> {
         self.missed.fetch_add(1, Ordering::Relaxed);
         self.repository
             .writes_of_type(tenant_id, project_id, resource_type, after, up_to)
@@ -190,6 +192,7 @@ async fn batch(log: &Log, project: &ProjectId, after: i64, up_to: i64) -> Vec<In
         .await
         .unwrap()
         .into_iter()
+        .map(|row| row.expect("the row decodes"))
         .map(|row| IndexResource {
             id: row.id,
             version_id: VersionId::new(row.version_id),
@@ -227,7 +230,17 @@ impl Process {
 
         let parameters = self
             .parameters
-            .of_batch(log, &tenant, &project, after, watermark, &batch)
+            .of_batch(
+                log,
+                &tenant,
+                &project,
+                BatchRows {
+                    after,
+                    up_to: watermark,
+                    decoded: &batch,
+                    undecoded: &[],
+                },
+            )
             .await
             .unwrap();
         codes(parameters.as_deref())
@@ -461,7 +474,17 @@ async fn a_project_has_its_own_parameters(pool: PgPool) -> sqlx::Result<()> {
 
     let system = process
         .parameters
-        .of_batch(&log, &TenantId::System, &ProjectId::System, 0, other, &[])
+        .of_batch(
+            &log,
+            &TenantId::System,
+            &ProjectId::System,
+            BatchRows {
+                after: 0,
+                up_to: other,
+                decoded: &[],
+                undecoded: &[],
+            },
+        )
         .await
         .unwrap();
     assert!(system.is_none());

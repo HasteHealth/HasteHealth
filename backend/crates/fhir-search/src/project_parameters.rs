@@ -29,7 +29,7 @@ use haste_reflect::MetaValue;
 use haste_repository::{
     Repository,
     fhir::CachePolicy,
-    sequence::{ResourcePollingValue, ResourceSequential},
+    sequence::{ResourcePollingValue, ResourceSequential, SequenceRow, UndecodedRow},
     types::FHIRMethod,
 };
 use moka::{
@@ -293,6 +293,48 @@ impl<'a> From<&'a ResourcePollingValue> for ParameterWrite<'a> {
     }
 }
 
+/// A version that does not decode takes the parameter out, as a delete of
+/// it would. What the version defines cannot be known, and the version
+/// before it is no longer the parameter's; every process leaves it out
+/// alike, however it reads the write.
+impl<'a> From<&'a UndecodedRow> for ParameterWrite<'a> {
+    fn from(row: &'a UndecodedRow) -> Self {
+        ParameterWrite {
+            id: row.id.as_ref(),
+            sequence: row.sequence,
+            resource: None,
+        }
+    }
+}
+
+impl<'a> From<&'a SequenceRow> for ParameterWrite<'a> {
+    fn from(row: &'a SequenceRow) -> Self {
+        match row {
+            Ok(row) => row.into(),
+            Err(row) => row.into(),
+        }
+    }
+}
+
+/// Says that `rows`, read from the repository, hold versions of the
+/// project's `SearchParameter`s that do not decode. The worker that indexes
+/// such a row parks it; a row that stopped decoding after it was indexed
+/// (the server's model of the type changed since) is reported only here.
+fn warn_of_undecoded(tenant: &TenantId, project: &ProjectId, rows: &[SequenceRow]) {
+    let undecoded: Vec<&UndecodedRow> = rows.iter().filter_map(|row| row.as_ref().err()).collect();
+    if let Some(first) = undecoded.first() {
+        tracing::warn!(
+            "{} version(s) of SearchParameters of tenant '{}' project '{}' do not decode, and the project is indexed without those parameters. The first is '{}' at version '{}': {}",
+            undecoded.len(),
+            tenant,
+            project.as_ref(),
+            first.id.as_ref(),
+            first.version_id,
+            first.error
+        );
+    }
+}
+
 /// Whether `resource`'s status is `active`: only such a `SearchParameter` is
 /// indexed with, as only such a one is searched with.
 fn is_active(resource: &Resource) -> bool {
@@ -359,6 +401,20 @@ pub struct ParametersByProject {
     held: Cache<(TenantId, ProjectId), HeldParameters>,
 }
 
+/// A project's rows as a batch reads them: its rows above `after`, in
+/// sequence order, read up to the watermark `up_to`.
+#[derive(Clone, Copy)]
+pub struct BatchRows<'a> {
+    /// Where the batch's cursor stood: the rows are above it.
+    pub after: i64,
+    /// The watermark the rows were read up to.
+    pub up_to: i64,
+    /// The rows that decoded.
+    pub decoded: &'a [IndexResource],
+    /// The rows that did not, which the search engine is not given.
+    pub undecoded: &'a [UndecodedRow],
+}
+
 impl Default for ParametersByProject {
     fn default() -> Self {
         ParametersByProject {
@@ -368,20 +424,20 @@ impl Default for ParametersByProject {
 }
 
 impl ParametersByProject {
-    /// The project's own parameters to index `batch` with: every one written
+    /// The project's own parameters to index a batch with: every one written
     /// before any of its rows, the batch's own included. `None` when it has
     /// none.
     ///
-    /// `batch` is rows of the project above `after`, in sequence order, read
-    /// from `log` up to the watermark `up_to`. All of its `SearchParameter`
-    /// rows are applied before any row is extracted, so a row may be indexed
-    /// with a parameter written after it as well.
+    /// `batch` is the rows the batch read from `log`. All of its
+    /// `SearchParameter` rows are applied before any row is extracted, so a
+    /// row may be indexed with a parameter written after it as well. One
+    /// that did not decode takes its parameter out.
     ///
     /// `batch` must hold every `SearchParameter` row of the project above
-    /// `after` up to its last row: the copy is taken to be current to that
-    /// row from them, so a parameter written in a row left out would never
-    /// be applied. Of the project's other rows in that range it may hold
-    /// all, as a worker's batch does, or only some.
+    /// `after` up to its last row, decoded or not: the copy is taken to be
+    /// current to that row from them, so a parameter written in a row left
+    /// out would never be applied. Of the project's other rows in that
+    /// range it may hold all, as a worker's batch does, or only some.
     ///
     /// A copy ahead of the batch (a batch indexed again, a cursor set back)
     /// is used as it is: it never goes back to an older version.
@@ -394,19 +450,26 @@ impl ParametersByProject {
         log: &Log,
         tenant: &TenantId,
         project: &ProjectId,
-        after: i64,
-        up_to: i64,
-        batch: &[IndexResource],
+        batch: BatchRows<'_>,
     ) -> Result<Option<Arc<SearchParametersIndex>>, OperationOutcomeError> {
         // The system project's `SearchParameter`s are the base parameters.
         if let (TenantId::System, ProjectId::System) = (tenant, project) {
             return Ok(None);
         }
+        let BatchRows {
+            after,
+            up_to,
+            decoded: batch,
+            undecoded,
+        } = batch;
 
         debug_assert!(
             batch.is_sorted_by_key(|row| row.sequence)
                 && batch.first().is_none_or(|first| first.sequence > after)
-                && batch.last().is_none_or(|last| last.sequence <= up_to),
+                && batch.last().is_none_or(|last| last.sequence <= up_to)
+                && undecoded.is_sorted_by_key(|row| row.sequence)
+                && undecoded.first().is_none_or(|first| first.sequence > after)
+                && undecoded.last().is_none_or(|last| last.sequence <= up_to),
             "a batch is rows above `after` up to the watermark, in sequence order"
         );
 
@@ -420,12 +483,14 @@ impl ParametersByProject {
                 let missed = log
                     .writes_of_type(tenant, project, &parameter, held.as_of, up_to)
                     .await?;
+                warn_of_undecoded(tenant, project, &missed);
                 held.apply(missed.iter().map(ParameterWrite::from), up_to)
             }
             None => {
                 let standing = log
                     .latest_versions_of_type_as_of(tenant, project, &parameter, up_to)
                     .await?;
+                warn_of_undecoded(tenant, project, &standing);
                 HeldParameters {
                     as_of: up_to,
                     parameters: None,
@@ -435,13 +500,28 @@ impl ParametersByProject {
         };
 
         let applied = held.as_of;
-        let held = held.apply(
-            batch
-                .iter()
-                .filter(|row| is_parameter(row) && row.sequence > applied)
-                .map(ParameterWrite::from),
-            batch.last().map_or(applied, |last| last.sequence),
-        );
+        // In the order written: the last write to a parameter is the one
+        // that stands.
+        let mut writes: Vec<ParameterWrite> = batch
+            .iter()
+            .filter(|row| is_parameter(row) && row.sequence > applied)
+            .map(ParameterWrite::from)
+            .chain(
+                undecoded
+                    .iter()
+                    .filter(|row| row.resource_type == parameter.as_ref() && row.sequence > applied)
+                    .map(ParameterWrite::from),
+            )
+            .collect();
+        writes.sort_unstable_by_key(|write| write.sequence);
+        let last = [
+            batch.last().map(|row| row.sequence),
+            undecoded.last().map(|row| row.sequence),
+        ]
+        .into_iter()
+        .flatten()
+        .max();
+        let held = held.apply(writes, last.unwrap_or(applied));
         let parameters = held.parameters.clone();
         self.hold(key, held).await;
         Ok(parameters)
@@ -470,6 +550,7 @@ mod tests {
     mod log;
     mod of_batch;
     mod overlapping;
+    mod undecoded;
 
     /// A `SearchParameter` of `release`, named `name` to tell it from
     /// another with its code.

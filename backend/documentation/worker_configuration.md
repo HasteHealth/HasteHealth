@@ -91,6 +91,24 @@ with `the search index has been written to under lease epoch ...` until
 `search_index_lease_epochs` is emptied. Such an index holds rows newer than the
 repository's and is to be built again in any case.
 
+#### Rows that cannot be indexed
+
+A row the search index rejects (a value it cannot hold), and a row the worker
+cannot decode (its resource type is one this build of the server does not
+have, or its body is not a resource of that type as this build reads it), is
+recorded in `failed_search_indexing` with the reason, and the project is
+indexed past it. The row is not searchable; the `$indexing-errors` operation
+lists what a project has recorded. For a body that cannot be decoded the
+reason is where reading stopped, as a line and a column (in bytes) of the
+body as Postgres writes it as text (`resource::text`), and never what was
+read there. A version of a `SearchParameter` that cannot be decoded also
+takes the parameter out of what the project is indexed with, as a delete of
+it would, until a version that decodes is written.
+
+A row stored as a FHIR version this build has no model of is not recorded
+this way: the server is the wrong one for the project, so the read fails and
+the project is not indexed until a build that has the version runs.
+
 #### `[repo]` — resource storage backend
 
 Tagged by `backend`; only `postgres` exists today.

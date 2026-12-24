@@ -174,7 +174,11 @@ async fn every_read_gives_a_resource_of_its_rows_release(pool: PgPool) -> sqlx::
         .await
         .unwrap();
     assert_eq!(
-        read(sequence.into_iter().map(|row| row.resource.0)),
+        read(
+            sequence
+                .into_iter()
+                .map(|row| row.expect("the row decodes").resource.0)
+        ),
         [observation(), patient(), patient()]
     );
 

@@ -5,7 +5,7 @@ use crate::{
 use haste_fhir_model::ResourceTypeError;
 use haste_fhir_operation_error::{OperationOutcomeError, derive::OperationOutcomeError};
 use haste_fhir_search::config::{SearchConfig, SearchEngineBackend};
-use haste_fhir_search::project_parameters::ParametersByProject;
+use haste_fhir_search::project_parameters::{BatchRows, ParametersByProject};
 use haste_fhir_search::{IndexOutcome, IndexResource, LeaseSuperseded, SearchEngine};
 use haste_fhirpath::FHIRPathError;
 use haste_jwt::{ProjectId, TenantId, VersionId};
@@ -13,7 +13,7 @@ use haste_repository::config::{RepoConfig, create_repo};
 use haste_repository::{
     failed_indexing::FailedIndexRecord,
     pg::PGConnection,
-    sequence::{ResourcePollingValue, ResourceSequential},
+    sequence::{ResourcePollingValue, ResourceSequential, UndecodedRow, sequence_of},
 };
 use serde::{Deserialize, Serialize};
 use std::{
@@ -231,8 +231,21 @@ fn to_index_resources(resources: Vec<ResourcePollingValue>) -> Vec<IndexResource
         .collect()
 }
 
-/// The rows of a batch of `total` that the search engine failed to index, to
-/// be parked so the cursor can move past them.
+/// A row that did not decode, to be parked so the cursor can move past it:
+/// it was never given to the search engine.
+fn undecoded_record(row: UndecodedRow) -> FailedIndexRecord {
+    FailedIndexRecord {
+        tenant: row.tenant,
+        project: row.project,
+        version_id: VersionId::new(row.version_id),
+        resource_type: row.resource_type,
+        fhir_method: row.fhir_method,
+        error_message: format!("The row could not be decoded: {}", row.error),
+    }
+}
+
+/// The rows the search engine failed to index of the `total` given to it,
+/// to be parked so the cursor can move past them.
 fn failed_records(
     lease: &Lease,
     total: usize,
@@ -299,15 +312,16 @@ static TOTAL_INDEXED: std::sync::LazyLock<Mutex<usize>> =
 /// project's release and the project's own as of its rows, under the
 /// lease's epoch, so the search index can refuse it once a later lease has
 /// written. The cursor moves to the batch's last row, in the statement that
-/// parks the rows the search engine failed on and ends the lease, and only
-/// if the lease still holds it. Returns the rows acknowledged.
+/// parks the rows that did not decode and the ones the search engine failed
+/// on and ends the lease, and only if the lease still holds it. Returns the
+/// rows acknowledged.
 async fn index_batch<Engine: SearchEngine>(
     indexing: &Indexing<Engine>,
     lease: &Lease,
     safe_sequence: i64,
 ) -> Result<usize, Unacknowledged> {
     let start = Instant::now();
-    let resources = indexing
+    let rows = indexing
         .repo
         .get_sequence(
             &lease.tenant,
@@ -319,10 +333,20 @@ async fn index_batch<Engine: SearchEngine>(
         .await
         .map_err(Unacknowledged::read_failed)?;
 
-    let (Some(first), Some(last)) = (resources.first(), resources.last()) else {
+    let (Some(first), Some(last)) = (rows.first(), rows.last()) else {
         return Err(Unacknowledged::NothingRead);
     };
-    let (first, position, total) = (first.sequence, last.sequence, resources.len());
+    let (first, position, total) = (sequence_of(first), sequence_of(last), rows.len());
+
+    // A row that does not decode is not the search engine's to index: it is
+    // parked with the rows the engine fails on, and the cursor moves past it.
+    let (mut resources, mut undecoded) = (Vec::with_capacity(total), Vec::new());
+    for row in rows {
+        match row {
+            Ok(row) => resources.push(row),
+            Err(row) => undecoded.push(row),
+        }
+    }
 
     // Every row of the project above the cursor up to the batch's last, read
     // up to the watermark: what `of_batch` asks of a batch.
@@ -333,12 +357,16 @@ async fn index_batch<Engine: SearchEngine>(
             &*indexing.repo,
             &lease.tenant,
             &lease.project,
-            lease.position,
-            safe_sequence,
-            &resources,
+            BatchRows {
+                after: lease.position,
+                up_to: safe_sequence,
+                decoded: &resources,
+                undecoded: &undecoded,
+            },
         )
         .await
         .map_err(Unacknowledged::read_failed)?;
+    let decoded = resources.len();
 
     let outcome = indexing
         .engine
@@ -356,7 +384,9 @@ async fn index_batch<Engine: SearchEngine>(
             )
         })?;
     let succeeded = outcome.succeeded;
-    let failures = failed_records(lease, total, outcome).map_err(Unacknowledged::write_failed)?;
+    let mut failures =
+        failed_records(lease, decoded, outcome).map_err(Unacknowledged::write_failed)?;
+    failures.extend(undecoded.into_iter().map(undecoded_record));
 
     // The acknowledgement decides from here whether the lease still holds:
     // a renewal that raced it would report a lease it has just ended as lost.

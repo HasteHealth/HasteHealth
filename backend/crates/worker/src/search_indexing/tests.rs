@@ -578,16 +578,32 @@ async fn a_worker_whose_lease_lapsed_acknowledges_nothing(pool: PgPool) -> sqlx:
 #[sqlx::test(migrations = "../migrations/sql/repository")]
 async fn only_a_failed_write_keeps_the_lease(pool: PgPool) -> sqlx::Result<()> {
     create_projects(&pool, &["project-a"]).await?;
-    // A row that cannot be read: its type is no release's.
-    write(&pool, "project-a", "NoSuchType", "x", "create").await?;
+    // A row that fails the read: it is stored as a FHIR version this server
+    // has no model of, so the server is the wrong one for the project.
+    let mut tx = pool.begin_with(BEGIN_WRITE).await?;
+    sqlx::query(
+        "INSERT INTO resources (tenant, project, author_id, author_type, fhir_version, fhir_method, resource)
+         VALUES ($1, 'project-a', 'author', 'Membership', 'r4b', 'create',
+             jsonb_build_object(
+                 'resourceType', 'Patient',
+                 'id', 'x',
+                 'meta', jsonb_build_object(
+                     'versionId', gen_random_uuid()::text,
+                     'lastUpdated', '2026-01-01T00:00:00Z')))",
+    )
+    .bind(TENANT)
+    .execute(&mut *tx)
+    .await?;
+    tx.commit().await?;
     let engine = Arc::new(RecordingEngine::default());
     let a = worker(&pool, engine.clone(), "worker-a", LEASE_DURATION, 2, 10);
 
     assert_eq!(one_pass(&a).await, 0);
     assert_eq!(owner(&pool, "project-a").await?, None, "released");
     assert_eq!(cursor(&pool, "project-a").await?, 0);
+    assert_eq!(parked(&pool).await?, 0);
 
-    sqlx::query("DELETE FROM resources WHERE resource_type = 'NoSuchType'")
+    sqlx::query("DELETE FROM resources WHERE fhir_version = 'r4b'")
         .execute(&pool)
         .await?;
     let rows = write_patients(&pool, "project-a", 3).await?;
@@ -1452,5 +1468,118 @@ async fn a_write_that_lands_after_a_later_lease_has_written_is_refused(
     assert_eq!(found_by(&pool, "family=Late").await, 0);
     assert_eq!(cursor(&pool, PROJECT).await?, position);
     assert_eq!(parked(&pool).await?, 0);
+    Ok(())
+}
+
+/// Writes a version of Patient `id` that does not decode: its `name` is not
+/// a list. Returns its sequence.
+async fn write_undecodable(pool: &PgPool, project: &str, id: &str) -> sqlx::Result<i64> {
+    let mut tx = pool.begin_with(BEGIN_WRITE).await?;
+    let sequence = sqlx::query_scalar(
+        "INSERT INTO resources (tenant, project, author_id, author_type, fhir_version, fhir_method, resource)
+         VALUES ($1, $2, 'author', 'Membership', 'r4', 'update'::fhir_method,
+             jsonb_build_object(
+                 'resourceType', 'Patient',
+                 'id', $3::text,
+                 'name', 'not a list of names',
+                 'meta', jsonb_build_object(
+                     'versionId', gen_random_uuid()::text,
+                     'lastUpdated', '2026-01-01T00:00:00Z')))
+         RETURNING sequence",
+    )
+    .bind(TENANT)
+    .bind(project)
+    .bind(id)
+    .fetch_one(&mut *tx)
+    .await?;
+    tx.commit().await?;
+    Ok(sequence)
+}
+
+/// The rows parked, in the order they were written, as
+/// `(sequence, resource type, method)`.
+async fn parked_rows(pool: &PgPool) -> sqlx::Result<Vec<(i64, String, String)>> {
+    sqlx::query_as(
+        "SELECT r.sequence, f.resource_type, f.fhir_method::text
+         FROM failed_search_indexing f
+         JOIN resources r USING (tenant, project, version_id)
+         WHERE f.error_message LIKE 'The row could not be decoded: %'
+         ORDER BY r.sequence",
+    )
+    .fetch_all(pool)
+    .await
+}
+
+/// A project holds a row whose body is not a resource of its type and one
+/// whose type no release has. Both are parked, the rows around them are
+/// indexed and the cursor moves to the batch's last row. Before, such a row
+/// failed the read of every batch that held it, and its project was never
+/// indexed past it.
+#[sqlx::test(migrations = "../migrations/sql/repository")]
+async fn a_row_that_does_not_decode_is_parked_and_the_project_indexed_past_it(
+    pool: PgPool,
+) -> sqlx::Result<()> {
+    create_projects(&pool, &["project-a"]).await?;
+    let before = write(&pool, "project-a", "Patient", "before", "create").await?;
+    let body = write_undecodable(&pool, "project-a", "body").await?;
+    let unknown = write(&pool, "project-a", "NoSuchType", "type", "create").await?;
+    let after = write(&pool, "project-a", "Patient", "after", "create").await?;
+    let engine = Arc::new(RecordingEngine::default());
+    let a = worker(&pool, engine.clone(), "worker-a", LEASE_DURATION, 1000, 10);
+
+    assert_eq!(one_pass(&a).await, 4);
+
+    assert_eq!(engine.sequences(), [before, after]);
+    assert_eq!(cursor(&pool, "project-a").await?, after);
+    assert_eq!(owner(&pool, "project-a").await?, None);
+    assert_eq!(
+        parked_rows(&pool).await?,
+        [
+            (body, "Patient".to_owned(), "update".to_owned()),
+            (unknown, "NoSuchType".to_owned(), "create".to_owned()),
+        ]
+    );
+    assert_eq!(parked(&pool).await?, 2);
+
+    // What is recorded of the row holds no part of its body.
+    let reasons: Vec<String> =
+        sqlx::query_scalar("SELECT error_message FROM failed_search_indexing")
+            .fetch_all(&pool)
+            .await?;
+    assert!(
+        reasons.iter().all(|reason| !reason.contains("names")),
+        "{reasons:?}"
+    );
+    assert_eq!(one_pass(&a).await, 0);
+    Ok(())
+}
+
+/// A batch that ends in a row that does not decode moves the cursor to
+/// that row, and a batch of nothing but such rows is acknowledged though
+/// the search engine is given no row of it.
+#[sqlx::test(migrations = "../migrations/sql/repository")]
+async fn a_batch_of_rows_that_do_not_decode_is_acknowledged(pool: PgPool) -> sqlx::Result<()> {
+    create_projects(&pool, &["project-a"]).await?;
+    let first = write(&pool, "project-a", "Patient", "first", "create").await?;
+    let mut undecodable = Vec::new();
+    for id in ["one", "two", "three"] {
+        undecodable.push(write_undecodable(&pool, "project-a", id).await?);
+    }
+    let engine = Arc::new(RecordingEngine::default());
+    let a = worker(&pool, engine.clone(), "worker-a", LEASE_DURATION, 2, 10);
+
+    assert_eq!(one_pass(&a).await, 2);
+    assert_eq!(cursor(&pool, "project-a").await?, undecodable[0]);
+    assert_eq!(one_pass(&a).await, 2);
+    assert_eq!(cursor(&pool, "project-a").await?, undecodable[2]);
+
+    assert_eq!(engine.sequences(), [first]);
+    let parked: Vec<i64> = parked_rows(&pool)
+        .await?
+        .into_iter()
+        .map(|(sequence, ..)| sequence)
+        .collect();
+    assert_eq!(parked, undecodable);
+    assert_eq!(one_pass(&a).await, 0);
     Ok(())
 }
