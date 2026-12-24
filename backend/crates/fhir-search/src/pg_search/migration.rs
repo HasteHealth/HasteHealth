@@ -261,18 +261,19 @@ fn anchor(registry: &SchemaRegistry) -> Vec<(Object, String)> {
     objects
 }
 
-/// What a table's parameter indexes are led by, and which of its rows they
-/// hold.
+/// What a table's parameter indexes are led by, and whether the table holds
+/// rows they leave out.
 #[derive(Clone, Copy)]
 struct IndexScope {
     /// Equality-constrained by every search, so they lead each index.
     lead: &'static [&'static str],
-    /// The indexes hold the rows not marked [`DELETED_AT`] and are named
-    /// `_live`. Only a search reads them, and a search reads no marked row
-    /// ([`is_indexed`](super::schema::is_indexed)): a sorted read or a count
-    /// then passes no remembered delete, and marking a row writes to none of
-    /// them.
-    live_rows_only: bool,
+    /// The table keeps a row for each delete it remembers, marked
+    /// [`DELETED_AT`]. Its parameter indexes leave those rows out and are
+    /// named `_live`. Only a search reads them, and a search reads no marked
+    /// row ([`is_indexed`](super::schema::is_indexed)): a sorted read or a
+    /// count then passes no remembered delete, and marking a row writes to
+    /// none of them.
+    holds_remembered_deletes: bool,
 }
 
 /// The columns [`ANCHOR_COLUMNS`] declares under [`EXACT_TEXT_COLLATION`].
@@ -288,7 +289,7 @@ const ANCHOR_EXACT_TEXT: [&str; 5] = [
 /// too; untyped ones still use the first two.
 const ANCHOR_SCOPE: IndexScope = IndexScope {
     lead: &["tenant", "project", "resource_type"],
-    live_rows_only: true,
+    holds_remembered_deletes: true,
 };
 
 /// A resource type table. `scope` hashes tenant and project so indexes stay
@@ -298,9 +299,11 @@ const TYPE_TABLE_COLUMNS: &str = "
     scope   BIGINT NOT NULL";
 
 /// Leads every type table index, so a query never scans other tenants' rows.
+/// A deleted resource's row is removed from its type table, so there is
+/// nothing for these indexes to leave out.
 const TYPE_TABLE_SCOPE: IndexScope = IndexScope {
     lead: &["scope"],
-    live_rows_only: false,
+    holds_remembered_deletes: false,
 };
 
 /// A table with one column per singular parameter part: the fixed columns,
@@ -327,7 +330,7 @@ fn column_indexes(table: &str, column: &ColumnDef, scope: IndexScope) -> Vec<(Ob
     let name = format!("idx_{table}_{}", column.name);
     let ident = quote_ident(&column.name);
     let lead = scope.lead.join(", ");
-    let (live, rows) = if scope.live_rows_only {
+    let (live, rows) = if scope.holds_remembered_deletes {
         ("_live", format!(" WHERE {DELETED_AT} IS NULL"))
     } else {
         ("", String::new())
