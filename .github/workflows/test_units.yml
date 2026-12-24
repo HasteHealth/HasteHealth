@@ -14,6 +14,10 @@ permissions:
 
 env:
   CARGO_TERM_COLOR: always
+  # Debug info stays beside each crate's objects, stored once. By default the
+  # linker copies it into every test executable, and the 74 that link the FHIR
+  # model filled the runner's disk. The compiled code is the same.
+  CARGO_PROFILE_DEV_SPLIT_DEBUGINFO: unpacked
 
 jobs:
   rustfmt-clippy-doc:
@@ -148,6 +152,11 @@ jobs:
         run: cargo test --locked --verbose --workspace
         working-directory: ./backend
 
+      # How near the build came to filling the runner's disk.
+      - name: Disk left
+        if: always()
+        run: df -h /
+
   # Line coverage of the unit tests, reported rather than enforced: a table per
   # crate in the run's summary, the lcov report as the coverage artifact, and on
   # main the total's history (coverage-history below). SonarQube isn't sent it
@@ -217,6 +226,11 @@ jobs:
           cargo llvm-cov --locked --workspace --lcov --output-path ../coverage/rust.lcov \
             --ignore-filename-regex '/(tests|benches)/|/build\.rs$|/fhir-generated-ops/src/(r4|r5|shared)\.rs$|/fhir-model/src/(r4|r5|shared)/generated/'
           sed -i "s|^SF:$GITHUB_WORKSPACE/|SF:|" ../coverage/rust.lcov
+
+      # How near the build came to filling the runner's disk.
+      - name: Disk left
+        if: always()
+        run: df -h /
 
       # `shell: bash` runs the step with pipefail (the default shell doesn't), so
       # the script failing fails the step rather than passing with tee's status.
