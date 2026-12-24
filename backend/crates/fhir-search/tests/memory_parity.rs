@@ -275,7 +275,6 @@ async fn memory_finds_what_postgres_finds(pool: PgPool) {
                 })
                 .collect(),
             None,
-            1,
         )
         .await
         .unwrap();

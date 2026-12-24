@@ -307,7 +307,6 @@ impl<SearchParameterResolver: SearchParameterResolve> SearchEngine
         fhir_version: SupportedFHIRVersions,
         resources: Vec<IndexResource>,
         own_parameters: Option<&SearchParametersIndex>,
-        lease_epoch: i64,
     ) -> Result<IndexOutcome, OperationOutcomeError> {
         // The batch commits before this returns, so it is searchable at once.
         indexing::index_resources(
@@ -316,9 +315,15 @@ impl<SearchParameterResolver: SearchParameterResolve> SearchEngine
             schema_registry(fhir_version.release()),
             self.fp_engine.clone(),
             resources,
-            lease_epoch,
         )
         .await
+    }
+
+    async fn forget_deletes(
+        &self,
+        remembered_for: std::time::Duration,
+    ) -> Result<u64, OperationOutcomeError> {
+        indexing::forget_deletes(&self.pool, remembered_for).await
     }
 
     /// The engine changes nothing: the PG search schema is sqlx migrations,

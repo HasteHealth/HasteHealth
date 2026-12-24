@@ -955,9 +955,6 @@ impl<SearchParameterResolver: SearchParameterResolve> SearchEngine
         fhir_version: SupportedFHIRVersions,
         resources: Vec<IndexResource>,
         own_parameters: Option<&SearchParametersIndex>,
-        // No transaction to check a lease in: each document is written under
-        // its version instead (`WRITE_VERSION_TYPE`).
-        _lease_epoch: i64,
     ) -> Result<IndexOutcome, OperationOutcomeError> {
         // A batch that writes a `SearchParameter` is searchable once this
         // returns: a search by a new parameter finds it in the index.
@@ -969,6 +966,16 @@ impl<SearchParameterResolver: SearchParameterResolve> SearchEngine
             searchable,
         )
         .await
+    }
+
+    /// Nothing to do: Elasticsearch forgets a delete by itself once it is
+    /// older than the index's `index.gc_deletes`, whatever `remembered_for`
+    /// is.
+    fn forget_deletes(
+        &self,
+        _remembered_for: std::time::Duration,
+    ) -> impl Future<Output = Result<u64, OperationOutcomeError>> + Send {
+        std::future::ready(Ok(0))
     }
 
     async fn migrate(

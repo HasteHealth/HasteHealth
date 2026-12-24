@@ -21,7 +21,7 @@ use sqlx::{Pool, Postgres};
 
 use super::PgSearchError;
 use super::schema::{
-    ColumnDef, EXACT_TEXT_COLLATION, IndexKind, LEASE_EPOCHS_TABLE, SHARED_TABLES, SchemaRegistry,
+    ColumnDef, DELETED_AT, EXACT_TEXT_COLLATION, IndexKind, SHARED_TABLES, SchemaRegistry,
     SharedTable, collation, resource_table_name, shared_table_name, shared_value_columns, sql_type,
     string_prefix_expr,
 };
@@ -191,13 +191,7 @@ fn schema(registry: &SchemaRegistry) -> Vec<(Object, String)> {
     ["pg_trgm", "btree_gin"]
         .into_iter()
         .map(extension)
-        .chain([create_table(LEASE_EPOCHS_TABLE, LEASE_EPOCHS_COLUMNS)])
-        .chain(parameter_table(
-            &resource_table_name(registry.release),
-            ANCHOR_COLUMNS,
-            &registry.anchor.columns,
-            ANCHOR_SCOPE,
-        ))
+        .chain(anchor(registry))
         .chain(
             SHARED_TABLES
                 .into_iter()
@@ -214,19 +208,6 @@ fn schema(registry: &SchemaRegistry) -> Vec<(Object, String)> {
         .collect()
 }
 
-/// [`LEASE_EPOCHS_TABLE`]: one row per project that has been indexed. A write
-/// transaction checks its lease's `epoch` against the row and holds the row
-/// until it commits, so the writes of a worker that has lost the project's
-/// cursor to another are refused once the other has written. The epochs come
-/// from the repository's `feed_cursors_epoch_seq`: if that sequence is ever
-/// set back (a repository restored to an earlier time under an index that
-/// was not), every write is refused until the rows here are deleted.
-const LEASE_EPOCHS_COLUMNS: &str = "
-    tenant  TEXT COLLATE pg_c_utf8 NOT NULL,
-    project TEXT COLLATE pg_c_utf8 NOT NULL,
-    epoch   BIGINT NOT NULL,
-    PRIMARY KEY (tenant, project)";
-
 /// The anchor: one row per indexed resource. Other tables reference it by
 /// `res_key`, which is never reused. `sequence` is the repository write
 /// sequence of the indexed version; the upsert uses it to reject replays of
@@ -242,6 +223,58 @@ const ANCHOR_COLUMNS: &str = "
     sequence      BIGINT NOT NULL,
     PRIMARY KEY (tenant, project, resource_type, resource_id)";
 
+/// The anchor table of the registry's release, with what marks a row as a
+/// remembered delete: [`DELETED_AT`], added as a parameter's column is so
+/// that an existing table gets it, and the index
+/// [`forget_deletes`](super::indexing::forget_deletes) finds the old ones
+/// by, which holds the marked rows alone, of every tenant, and which no
+/// search reads.
+///
+/// The column comes before the parameter indexes, which leave the marked
+/// rows out ([`ANCHOR_SCOPE`]).
+fn anchor(registry: &SchemaRegistry) -> Vec<(Object, String)> {
+    let table = resource_table_name(registry.release);
+    let marked = format!("idx_{table}_{DELETED_AT}");
+    let mut objects = parameter_table(
+        &table,
+        ANCHOR_COLUMNS,
+        &registry.anchor.columns,
+        ANCHOR_SCOPE,
+    );
+    objects.insert(
+        1,
+        (
+            Object::Column {
+                table: table.clone(),
+                name: DELETED_AT.to_string(),
+            },
+            format!("ALTER TABLE {table} ADD COLUMN IF NOT EXISTS {DELETED_AT} TIMESTAMPTZ;\n"),
+        ),
+    );
+    objects.push((
+        Object::Index(marked.clone()),
+        format!(
+            "CREATE INDEX IF NOT EXISTS {marked} ON {table} ({DELETED_AT}) \
+             WHERE {DELETED_AT} IS NOT NULL;\n"
+        ),
+    ));
+    objects
+}
+
+/// What a table's parameter indexes are led by, and which of its rows they
+/// hold.
+#[derive(Clone, Copy)]
+struct IndexScope {
+    /// Equality-constrained by every search, so they lead each index.
+    lead: &'static [&'static str],
+    /// The indexes hold the rows not marked [`DELETED_AT`] and are named
+    /// `_live`. Only a search reads them, and a search reads no marked row
+    /// ([`is_indexed`](super::schema::is_indexed)): a sorted read or a count
+    /// then passes no remembered delete, and marking a row writes to none of
+    /// them.
+    live_rows_only: bool,
+}
+
 /// The columns [`ANCHOR_COLUMNS`] declares under [`EXACT_TEXT_COLLATION`].
 const ANCHOR_EXACT_TEXT: [&str; 5] = [
     "tenant",
@@ -253,7 +286,10 @@ const ANCHOR_EXACT_TEXT: [&str; 5] = [
 
 /// Leads every anchor index. Typed searches (nearly all) pin `resource_type`
 /// too; untyped ones still use the first two.
-const ANCHOR_SCOPE: &[&str] = &["tenant", "project", "resource_type"];
+const ANCHOR_SCOPE: IndexScope = IndexScope {
+    lead: &["tenant", "project", "resource_type"],
+    live_rows_only: true,
+};
 
 /// A resource type table. `scope` hashes tenant and project so indexes stay
 /// within one project without storing their text.
@@ -262,7 +298,10 @@ const TYPE_TABLE_COLUMNS: &str = "
     scope   BIGINT NOT NULL";
 
 /// Leads every type table index, so a query never scans other tenants' rows.
-const TYPE_TABLE_SCOPE: &[&str] = &["scope"];
+const TYPE_TABLE_SCOPE: IndexScope = IndexScope {
+    lead: &["scope"],
+    live_rows_only: false,
+};
 
 /// A table with one column per singular parameter part: the fixed columns,
 /// then each parameter column (added separately, so a new parameter extends
@@ -271,7 +310,7 @@ fn parameter_table(
     table: &str,
     fixed_columns: &str,
     columns: &[ColumnDef],
-    scope: &[&str],
+    scope: IndexScope,
 ) -> Vec<(Object, String)> {
     std::iter::once(create_table(table, fixed_columns))
         .chain(columns.iter().map(|column| add_column(table, column)))
@@ -284,33 +323,40 @@ fn parameter_table(
 }
 
 /// The indexes for one column, led by the equality-constrained `scope`.
-fn column_indexes(table: &str, column: &ColumnDef, scope: &[&str]) -> Vec<(Object, String)> {
+fn column_indexes(table: &str, column: &ColumnDef, scope: IndexScope) -> Vec<(Object, String)> {
     let name = format!("idx_{table}_{}", column.name);
     let ident = quote_ident(&column.name);
-    let lead = scope.join(", ");
+    let lead = scope.lead.join(", ");
+    let (live, rows) = if scope.live_rows_only {
+        ("_live", format!(" WHERE {DELETED_AT} IS NULL"))
+    } else {
+        ("", String::new())
+    };
+    let of_column = |kind: &str, using: &str, key: String| {
+        index(&format!("{name}{kind}{live}"), table, using, &key, &rows)
+    };
 
     match column.index {
         IndexKind::None => vec![],
-        IndexKind::BTree => vec![index(&name, table, "", &format!("{lead}, {ident}"))],
-        IndexKind::BTreeDescending => vec![index(
-            &name,
-            table,
-            "",
-            &format!("{lead}, {ident} DESC NULLS LAST"),
-        )],
+        IndexKind::BTree => vec![of_column("", "", format!("{lead}, {ident}"))],
+        IndexKind::BTreeDescending => {
+            vec![of_column(
+                "",
+                "",
+                format!("{lead}, {ident} DESC NULLS LAST"),
+            )]
+        }
         // B-tree for anchored `LIKE 'abc%'`, trigram GIN for `LIKE '%abc%'`.
         IndexKind::LoweredPrefix => vec![
-            index(
-                &format!("{name}_prefix"),
-                table,
+            of_column(
+                "_prefix",
                 "",
-                &format!("{lead}, {} text_pattern_ops", string_prefix_expr(&ident)),
+                format!("{lead}, {} text_pattern_ops", string_prefix_expr(&ident)),
             ),
-            index(
-                &format!("{name}_ct"),
-                table,
+            of_column(
+                "_ct",
                 "USING GIN ",
-                &format!("{lead}, LOWER({ident}) gin_trgm_ops"),
+                format!("{lead}, LOWER({ident}) gin_trgm_ops"),
             ),
         ],
     }
@@ -380,12 +426,14 @@ fn shared_table(registry: &SchemaRegistry, table: SharedTable) -> Vec<(Object, S
             &name,
             "",
             "res_key, param_identity",
+            "",
         ),
         index(
             &format!("idx_{name}_{index_suffix}"),
             &name,
             "",
             &format!("param_identity, {key}"),
+            "",
         ),
     ];
     if let Some((suffix, key)) = statistics {
@@ -397,6 +445,7 @@ fn shared_table(registry: &SchemaRegistry, table: SharedTable) -> Vec<(Object, S
             &name,
             "USING GIN ",
             "param_identity, LOWER(value) gin_trgm_ops",
+            "",
         ));
     }
     objects
@@ -437,12 +486,13 @@ fn collate_clause(collation: Option<&str>) -> String {
     collation.map_or_else(String::new, |collation| format!(" COLLATE {collation}"))
 }
 
-/// `using` is `""` for a B-tree or e.g. `"USING GIN "`.
-fn index(name: &str, table: &str, using: &str, key: &str) -> (Object, String) {
+/// `using` is `""` for a B-tree or e.g. `"USING GIN "`. `rows` is `""` for an
+/// index of every row or e.g. `" WHERE deleted_at IS NULL"`.
+fn index(name: &str, table: &str, using: &str, key: &str, rows: &str) -> (Object, String) {
     let name = truncate_identifier(name);
     (
         Object::Index(name.clone()),
-        format!("CREATE INDEX IF NOT EXISTS {name} ON {table} {using}({key});\n"),
+        format!("CREATE INDEX IF NOT EXISTS {name} ON {table} {using}({key}){rows};\n"),
     )
 }
 
@@ -609,6 +659,33 @@ mod tests {
                 for (_, sql) in column_indexes("t", &column("code", kind), scope) {
                     assert!(sql.contains(lead), "index does not lead with {lead}: {sql}");
                 }
+            }
+        }
+    }
+
+    /// The anchor's parameter indexes hold no row that remembers a delete,
+    /// under names of their own: a database whose indexes hold every row
+    /// lacks them. A type table has no such rows.
+    #[test]
+    fn the_anchors_parameter_indexes_leave_out_the_remembered_deletes() {
+        for kind in [
+            IndexKind::BTree,
+            IndexKind::BTreeDescending,
+            IndexKind::LoweredPrefix,
+        ] {
+            for (object, sql) in column_indexes("t", &column("code", kind), ANCHOR_SCOPE) {
+                let Object::Index(name) = object else {
+                    panic!("not an index: {sql}");
+                };
+                assert!(name.ends_with("_live"), "{name}");
+                assert!(sql.ends_with(") WHERE deleted_at IS NULL;\n"), "{sql}");
+            }
+            for (object, sql) in column_indexes("t", &column("code", kind), TYPE_TABLE_SCOPE) {
+                let Object::Index(name) = object else {
+                    panic!("not an index: {sql}");
+                };
+                assert!(!name.ends_with("_live"), "{name}");
+                assert!(sql.ends_with(");\n"), "{sql}");
             }
         }
     }
