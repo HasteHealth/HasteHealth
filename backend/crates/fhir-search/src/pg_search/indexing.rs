@@ -1,8 +1,9 @@
 //! Batch indexing into the PG search tables, in two phases:
 //!
 //! 1. **Convert**: evaluate every resource's `FHIRPath` expressions into rows,
-//!    in parallel and without the database. Per-resource failures are caught
-//!    here and reported against that resource.
+//!    on the extraction threads ([`extraction`]) and without the database.
+//!    Per-resource failures are caught here and reported against that
+//!    resource.
 //! 2. **Write**: one set-based statement per table for the whole batch, in a
 //!    single transaction (~15 statements for 1000 resources). Postgres aborts
 //!    the transaction on any error, so a failure here fails the batch and the
@@ -35,7 +36,7 @@ use super::{
 };
 use crate::{
     IndexFailure, IndexOutcome, IndexResource, ParameterLevel, ResolvedParameter,
-    expression_branches,
+    expression_branches, extraction,
     indexing_conversion::{
         DateRange, DynamicParameterEntry, InsertableIndex, QuantityRange, ReferenceIndex,
         TokenIndex,
@@ -94,7 +95,7 @@ pub async fn index_resources(
     let (converted, mut failed) = convert_batch(
         fp_engine,
         schema_registry.clone(),
-        &parameter_sets,
+        parameter_sets,
         resources,
         superseded,
     )
@@ -310,46 +311,44 @@ fn parameter_set(
     })
 }
 
-/// Converts every resource in parallel. A resource's own failure is reported
-/// against it (and its superseded versions); a panicked task fails the batch.
+/// Converts every resource on the extraction threads. A resource's own
+/// failure is reported against it (and its superseded versions); a chunk
+/// that panics fails the batch.
 async fn convert_batch(
     fp_engine: Arc<FPEngine>,
     schema_registry: Arc<SchemaRegistry>,
-    parameter_sets: &HashMap<GroupKey, Arc<ParameterSet>>,
+    parameter_sets: HashMap<GroupKey, Arc<ParameterSet>>,
     resources: Vec<IndexResource>,
     mut superseded: HashMap<ResourceKey, Vec<IndexResource>>,
 ) -> Result<(Vec<Converted>, Vec<IndexFailure>), OperationOutcomeError> {
-    let tasks: Vec<_> = resources
-        .into_iter()
-        .map(|resource| {
-            let fp_engine = fp_engine.clone();
-            let schema_registry = schema_registry.clone();
-            let parameters = parameter_sets.get(&group_key(&resource)).cloned();
+    let parameter_sets = Arc::new(parameter_sets);
+    let results = extraction::in_chunks(resources, |chunk| {
+        let fp_engine = fp_engine.clone();
+        let schema_registry = schema_registry.clone();
+        let parameter_sets = parameter_sets.clone();
 
-            tokio::spawn(async move {
+        async move {
+            let mut results = Vec::with_capacity(chunk.len());
+            for resource in chunk {
+                let parameters = parameter_sets.get(&group_key(&resource));
                 let result = convert_resource(
                     &fp_engine,
                     &schema_registry,
-                    parameters.as_deref(),
+                    parameters.map(Arc::as_ref),
                     &resource,
                 )
                 .await;
-                (resource, result)
-            })
-        })
-        .collect();
+                results.push((resource, result));
+            }
+            results
+        }
+    })
+    .await?;
 
-    let mut converted = Vec::with_capacity(tasks.len());
+    let mut converted = Vec::with_capacity(results.len());
     let mut failed = Vec::new();
 
-    for task in tasks {
-        let (resource, result) = task.await.map_err(|e| {
-            OperationOutcomeError::fatal(
-                IssueType::exception(),
-                format!("PG search indexing task panicked: {e}"),
-            )
-        })?;
-
+    for (resource, result) in results {
         let displaced = superseded
             .remove(&resource_key(&resource))
             .unwrap_or_default();
@@ -1526,7 +1525,7 @@ mod tests {
         let sets = parameter_sets(FHIRRelease::R4, None, &resources).unwrap();
         let (kept, superseded) = dedupe_keep_last(resources);
         let (converted, failed) =
-            convert_batch(Arc::new(FPEngine::new()), registry, &sets, kept, superseded)
+            convert_batch(Arc::new(FPEngine::new()), registry, sets, kept, superseded)
                 .await
                 .unwrap();
         assert!(failed.is_empty());
