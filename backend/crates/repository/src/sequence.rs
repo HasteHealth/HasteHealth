@@ -44,6 +44,37 @@ pub struct UndecodedRow {
 /// not decode does not fail the read of the rows around it.
 pub type SequenceRow = Result<ResourcePollingValue, UndecodedRow>;
 
+/// The most one read of the sequence returns.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ReadLimit {
+    pub rows: u64,
+    /// Of the rows' resources as the repository stores them, which
+    /// compresses the larger ones. A row is read while the rows before it
+    /// are below this, so a read may pass it by its last row, and returns a
+    /// first row of any size.
+    pub bytes: u64,
+}
+
+impl ReadLimit {
+    /// A read of up to `rows` rows, whatever their size.
+    #[must_use]
+    pub const fn rows(rows: u64) -> Self {
+        ReadLimit {
+            rows,
+            bytes: u64::MAX,
+        }
+    }
+}
+
+/// Rows of the sequence returned by one read.
+#[derive(Clone, Default)]
+pub struct SequenceChunk {
+    pub rows: Vec<SequenceRow>,
+    /// The size of the rows' resources as the repository stores them: what
+    /// [`ReadLimit::bytes`] bounds.
+    pub bytes: u64,
+}
+
 /// The sequence of `row`, decoded or not.
 #[must_use]
 pub fn sequence_of(row: &SequenceRow) -> i64 {
@@ -60,9 +91,9 @@ pub trait ResourceSequential {
     /// returns.
     fn max_safe_sequence(&self) -> impl Future<Output = Result<i64, OperationOutcomeError>> + Send;
 
-    /// The project's rows with `sequence_id < sequence <= safe_sequence`, in
-    /// sequence order, the ones that do not decode in their places.
-    /// `safe_sequence` must come from a
+    /// The project's first rows with `sequence_id < sequence <= safe_sequence`,
+    /// as many as `most` allows, in sequence order, the ones that do not
+    /// decode in their places. `safe_sequence` must come from a
     /// [`max_safe_sequence`](Self::max_safe_sequence) call that returned
     /// before this query's snapshot was taken.
     fn get_sequence(
@@ -71,8 +102,8 @@ pub trait ResourceSequential {
         project_id: &ProjectId,
         sequence_id: u64,
         safe_sequence: i64,
-        count: Option<u64>,
-    ) -> impl Future<Output = Result<Vec<SequenceRow>, OperationOutcomeError>> + Send;
+        most: ReadLimit,
+    ) -> impl Future<Output = Result<SequenceChunk, OperationOutcomeError>> + Send;
 
     /// The project's resources of `resource_type` as they stood at
     /// `sequence`: of each one, the latest version at or below it, unless

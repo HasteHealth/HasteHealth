@@ -13,7 +13,7 @@ use haste_fhir_operation_error::OperationOutcomeError;
 use haste_jwt::{ProjectId, TenantId, VersionId};
 use haste_repository::{
     pg::PGConnection,
-    sequence::{ResourceSequential, SequenceRow},
+    sequence::{ReadLimit, ResourceSequential, SequenceChunk, SequenceRow},
     types::FHIRMethod,
 };
 use sqlx::PgPool;
@@ -73,10 +73,10 @@ impl ResourceSequential for Log {
         project_id: &ProjectId,
         sequence_id: u64,
         safe_sequence: i64,
-        count: Option<u64>,
-    ) -> Result<Vec<SequenceRow>, OperationOutcomeError> {
+        most: ReadLimit,
+    ) -> Result<SequenceChunk, OperationOutcomeError> {
         self.repository
-            .get_sequence(tenant_id, project_id, sequence_id, safe_sequence, count)
+            .get_sequence(tenant_id, project_id, sequence_id, safe_sequence, most)
             .await
     }
 
@@ -188,22 +188,29 @@ fn codes(parameters: Option<&SearchParametersIndex>) -> Vec<String> {
 
 /// The project's rows above `after` up to `up_to`, as a worker reads them.
 async fn batch(log: &Log, project: &ProjectId, after: i64, up_to: i64) -> Vec<IndexResource> {
-    log.get_sequence(&tenant(), project, after.cast_unsigned(), up_to, None)
-        .await
-        .unwrap()
-        .into_iter()
-        .map(|row| row.expect("the row decodes"))
-        .map(|row| IndexResource {
-            id: row.id,
-            version_id: VersionId::new(row.version_id),
-            tenant: row.tenant,
-            project: row.project,
-            fhir_method: row.fhir_method,
-            resource_type: row.resource_type,
-            resource: row.resource.0,
-            sequence: row.sequence,
-        })
-        .collect()
+    log.get_sequence(
+        &tenant(),
+        project,
+        after.cast_unsigned(),
+        up_to,
+        ReadLimit::rows(100),
+    )
+    .await
+    .unwrap()
+    .rows
+    .into_iter()
+    .map(|row| row.expect("the row decodes"))
+    .map(|row| IndexResource {
+        id: row.id,
+        version_id: VersionId::new(row.version_id),
+        tenant: row.tenant,
+        project: row.project,
+        fhir_method: row.fhir_method,
+        resource_type: row.resource_type,
+        resource: row.resource.0,
+        sequence: row.sequence,
+    })
+    .collect()
 }
 
 /// One process that indexes.

@@ -6,6 +6,7 @@ use haste_fhir_client::{
 use haste_fhir_model::{AnyResourceType, terminology::IssueType};
 use haste_fhir_search::{
     AnyOf, IndexFailure, SearchOptions, SearchReturn,
+    config::ElasticsearchConfig,
     memory::SearchParametersIndex,
     pg_search::{PgSearchEngine, search_parameter_resolver::PgIndexSearch},
     project_parameters::ProjectParameterResolver,
@@ -43,24 +44,56 @@ fn holder(owner: &str, lease_duration: Duration) -> Leaseholder {
     }
 }
 
-/// A worker named `owner` that indexes into `engine`.
+/// The limits of the tests' workers: chunks of `batch_size` rows, `runs`
+/// run slots, and one lane, so that a project's rows reach the engine in
+/// the order written.
+///
+/// A run ends as soon as it has caught up, and once no slot is free as soon
+/// as it has read one chunk. So a pass indexes each project it claims up to
+/// the watermark, or, with a single slot, one chunk of one project.
+fn limits(batch_size: u64, runs: usize) -> Limits {
+    Limits {
+        batch_size,
+        runs,
+        lanes: 1,
+        small_chunk_rows: 0,
+        writes: 16,
+        bytes_in_flight: u64::MAX,
+        linger: Duration::ZERO,
+        turn: Duration::ZERO,
+    }
+}
+
+/// A worker named `owner` that indexes into `engine`, with
+/// [`limits`]`(batch_size, runs)`.
 fn worker<Engine>(
     pool: &PgPool,
     engine: Arc<Engine>,
     owner: &str,
     lease_duration: Duration,
     batch_size: u64,
-    concurrency: i64,
+    runs: usize,
 ) -> Arc<Indexing<Engine>> {
-    Arc::new(Indexing {
-        repo: Arc::new(PGConnection::pool(pool.clone())),
+    worker_with(
+        pool,
         engine,
-        parameters: ParametersByProject::default(),
-        holder: holder(owner, lease_duration),
-        held_leases: Arc::default(),
-        batch_size,
-        concurrency,
-    })
+        holder(owner, lease_duration),
+        limits(batch_size, runs),
+    )
+}
+
+fn worker_with<Engine>(
+    pool: &PgPool,
+    engine: Arc<Engine>,
+    holder: Leaseholder,
+    limits: Limits,
+) -> Arc<Indexing<Engine>> {
+    Arc::new(Indexing::new(
+        Arc::new(PGConnection::pool(pool.clone())),
+        engine,
+        holder,
+        limits,
+    ))
 }
 
 /// One row as the search engine received it.
@@ -76,13 +109,21 @@ struct Received {
 /// it, and indexes nothing. Engines made with [`Self::sharing`] stand for
 /// other workers, recording to one log. It can be made to fail its next
 /// write, to report the first row of every batch as failed, and to stop in
-/// `index` until told to go on.
+/// `index` until told to go on, for every batch or for those that hold a
+/// row it is told to stop on.
 #[derive(Default)]
 struct RecordingEngine {
     log: Arc<std::sync::Mutex<Vec<Received>>>,
+    /// How many rows each call held, in the order the calls returned.
+    batches: std::sync::Mutex<Vec<usize>>,
+    /// The calls in flight, and the most there were at once.
+    writing: AtomicUsize,
+    most_writing: AtomicUsize,
     fail_write: AtomicBool,
     fail_first_row: bool,
     pause: Option<Pause>,
+    /// With `pause`: only a batch that holds such a row stops.
+    pause_on: Option<fn(&IndexResource) -> bool>,
 }
 
 /// Where a paused [`RecordingEngine`] stops: in `index`, once it has
@@ -109,6 +150,15 @@ impl RecordingEngine {
         }
     }
 
+    /// Stops in `index` only with a batch that holds a row `stops` is true
+    /// of.
+    fn paused_on(stops: fn(&IndexResource) -> bool) -> Self {
+        Self {
+            pause_on: Some(stops),
+            ..Self::paused()
+        }
+    }
+
     fn pause(&self) -> &Pause {
         self.pause.as_ref().expect("a paused engine")
     }
@@ -120,6 +170,19 @@ impl RecordingEngine {
 
     fn sequences(&self) -> Vec<i64> {
         self.received().iter().map(|row| row.sequence).collect()
+    }
+
+    fn batches(&self) -> Vec<usize> {
+        self.batches.lock().expect("not poisoned").clone()
+    }
+}
+
+/// Counts a call to `index` as in flight until it is dropped.
+struct Writing<'a>(&'a AtomicUsize);
+
+impl Drop for Writing<'_> {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, Ordering::SeqCst);
     }
 }
 
@@ -159,7 +222,15 @@ impl SearchEngine for RecordingEngine {
         mut resources: Vec<IndexResource>,
         _own_parameters: Option<&SearchParametersIndex>,
     ) -> Result<IndexOutcome, OperationOutcomeError> {
-        if let Some(pause) = &self.pause {
+        let writing = self.writing.fetch_add(1, Ordering::SeqCst) + 1;
+        let _writing = Writing(&self.writing);
+        self.most_writing.fetch_max(writing, Ordering::SeqCst);
+
+        if let Some(pause) = &self.pause
+            && self
+                .pause_on
+                .is_none_or(|stops| resources.iter().any(stops))
+        {
             pause.reached.notify_one();
             pause.resume.notified().await;
         }
@@ -168,6 +239,10 @@ impl SearchEngine for RecordingEngine {
         if self.fail_write.swap(false, Ordering::SeqCst) {
             return Err(failure());
         }
+        self.batches
+            .lock()
+            .expect("not poisoned")
+            .push(resources.len());
         self.log
             .lock()
             .expect("not poisoned")
@@ -389,19 +464,45 @@ async fn cursors_behind(pool: &PgPool) -> sqlx::Result<i64> {
     .await
 }
 
+/// Claims a cursor for each of the worker's free run slots, waits until
+/// every run has ended and returns the rows they acknowledged.
 async fn one_pass<Engine: SearchEngine + 'static>(worker: &Arc<Indexing<Engine>>) -> usize {
-    pass(worker).await.expect("a pass")
+    let mut runs = JoinSet::new();
+    start_runs(worker, &mut runs).await.expect("a claim");
+    let mut rows = 0;
+    while let Some(ended) = runs.join_next().await {
+        rows += rows_acknowledged(ended);
+    }
+    rows
 }
 
-/// A batch moves its cursor to its last row and ends its lease. A cursor
-/// leased to another worker, or that another worker is claiming, is left
-/// alone, and a pass with nothing to read claims nothing.
+/// Waits until the project's cursor is at `position`, for as long as a test
+/// may take.
+async fn cursor_reaches(pool: &PgPool, project: &str, position: i64) -> sqlx::Result<()> {
+    let deadline = Instant::now() + Duration::from_secs(20);
+    loop {
+        let at = cursor(pool, project).await?;
+        if at == position {
+            return Ok(());
+        }
+        assert!(
+            Instant::now() < deadline,
+            "the cursor of {project} is at {at}, not {position}"
+        );
+        tokio::time::sleep(Duration::from_millis(5)).await;
+    }
+}
+
+/// A run moves its cursor to the last row it read and ends its lease. A
+/// cursor leased to another worker, or that another worker is claiming, is
+/// left alone, and a pass with nothing to read claims nothing.
 #[sqlx::test(migrations = "../migrations/sql/repository")]
 async fn a_batch_moves_its_cursor_and_ends_its_lease(pool: PgPool) -> sqlx::Result<()> {
     create_projects(&pool, &["project-a"]).await?;
     let rows = write_patients(&pool, "project-a", 5).await?;
     let engine = Arc::new(RecordingEngine::default());
-    let a = worker(&pool, engine.clone(), "worker-a", LEASE_DURATION, 2, 10);
+    // One run slot: a pass is one chunk.
+    let a = worker(&pool, engine.clone(), "worker-a", LEASE_DURATION, 2, 1);
 
     assert_eq!(one_pass(&a).await, 2);
     assert_eq!(cursor(&pool, "project-a").await?, rows[1]);
@@ -489,10 +590,11 @@ async fn a_pass_stops_below_a_write_still_in_flight(pool: PgPool) -> sqlx::Resul
     Ok(())
 }
 
-/// A worker whose lease lapsed mid-batch, and whose cursor another worker
-/// has claimed since, acknowledges nothing: the cursor stays where the other
-/// worker put it and none of the batch's failures are parked. Nor does the
-/// old lease renew or release the cursor, even for the same worker.
+/// A worker whose lease lapsed mid-run, and whose cursor another worker has
+/// claimed since, acknowledges nothing: the cursor stays where the other
+/// worker put it and none of its rows' failures are parked. Nor does the old
+/// lease renew or release the cursor, even for the same worker. Each worker
+/// has one run slot, so a pass is one chunk.
 #[sqlx::test(migrations = "../migrations/sql/repository")]
 async fn a_worker_whose_lease_lapsed_acknowledges_nothing(pool: PgPool) -> sqlx::Result<()> {
     create_projects(&pool, &["project-a"]).await?;
@@ -503,7 +605,7 @@ async fn a_worker_whose_lease_lapsed_acknowledges_nothing(pool: PgPool) -> sqlx:
         fail_first_row: true,
         ..RecordingEngine::paused()
     });
-    let a = worker(&pool, slow.clone(), "worker-a", LEASE_DURATION, 2, 10);
+    let a = worker(&pool, slow.clone(), "worker-a", LEASE_DURATION, 2, 1);
     let first = {
         let a = a.clone();
         tokio::spawn(async move { one_pass(&a).await })
@@ -513,7 +615,7 @@ async fn a_worker_whose_lease_lapsed_acknowledges_nothing(pool: PgPool) -> sqlx:
     // A's lease lapses, and worker B indexes that batch and the next.
     lapse(&pool).await?;
     let fast = Arc::new(RecordingEngine::default());
-    let b = worker(&pool, fast.clone(), "worker-b", LEASE_DURATION, 2, 10);
+    let b = worker(&pool, fast.clone(), "worker-b", LEASE_DURATION, 2, 1);
     assert_eq!(one_pass(&b).await, 2);
     assert_eq!(one_pass(&b).await, 2);
     assert_eq!(cursor(&pool, "project-a").await?, rows[3]);
@@ -577,10 +679,11 @@ async fn a_worker_whose_lease_lapsed_acknowledges_nothing(pool: PgPool) -> sqlx:
     Ok(())
 }
 
-/// A batch that fails before anything reaches the search index gives its
-/// lease back, so the project can be retried at once. One that fails in the
-/// write keeps it until it lapses, leaving a write the search backend may
-/// still be making time to land before another worker writes the project.
+/// A run whose read fails gives its lease back, so the project can be
+/// retried at once. One whose write fails keeps it until it lapses, leaving
+/// a write the search backend may still be making time to land before
+/// another worker writes the project. The worker has one run slot, so a pass
+/// is one chunk.
 #[sqlx::test(migrations = "../migrations/sql/repository")]
 async fn only_a_failed_write_keeps_the_lease(pool: PgPool) -> sqlx::Result<()> {
     create_projects(&pool, &["project-a"]).await?;
@@ -602,7 +705,7 @@ async fn only_a_failed_write_keeps_the_lease(pool: PgPool) -> sqlx::Result<()> {
     .await?;
     tx.commit().await?;
     let engine = Arc::new(RecordingEngine::default());
-    let a = worker(&pool, engine.clone(), "worker-a", LEASE_DURATION, 2, 10);
+    let a = worker(&pool, engine.clone(), "worker-a", LEASE_DURATION, 2, 1);
 
     assert_eq!(one_pass(&a).await, 0);
     assert_eq!(owner(&pool, "project-a").await?, None, "released");
@@ -1156,10 +1259,10 @@ fn pg_engine(pool: &PgPool) -> Arc<SearchEngineBackend> {
     )))
 }
 
-/// One process that indexes into the PG search index, `batch_size` rows of
-/// a project at a time.
+/// One process that indexes into the PG search index, one chunk of
+/// `batch_size` rows of the project a pass.
 fn pg_worker(pool: &PgPool, owner: &str, batch_size: u64) -> Arc<Indexing<SearchEngineBackend>> {
-    worker(pool, pg_engine(pool), owner, LEASE_DURATION, batch_size, 10)
+    worker(pool, pg_engine(pool), owner, LEASE_DURATION, batch_size, 1)
 }
 
 /// The project, in a database that holds the repository's tables and the PG
@@ -1565,9 +1668,10 @@ async fn a_row_that_does_not_decode_is_parked_and_the_project_indexed_past_it(
     Ok(())
 }
 
-/// A batch that ends in a row that does not decode moves the cursor to
-/// that row, and a batch of nothing but such rows is acknowledged though
-/// the search engine is given no row of it.
+/// A chunk that ends in a row that does not decode moves the cursor to that
+/// row, and a chunk of nothing but such rows is acknowledged though the
+/// search engine is given no row of it. The worker has one run slot, so a
+/// pass is one chunk.
 #[sqlx::test(migrations = "../migrations/sql/repository")]
 async fn a_batch_of_rows_that_do_not_decode_is_acknowledged(pool: PgPool) -> sqlx::Result<()> {
     create_projects(&pool, &["project-a"]).await?;
@@ -1577,7 +1681,7 @@ async fn a_batch_of_rows_that_do_not_decode_is_acknowledged(pool: PgPool) -> sql
         undecodable.push(write_undecodable(&pool, "project-a", id).await?);
     }
     let engine = Arc::new(RecordingEngine::default());
-    let a = worker(&pool, engine.clone(), "worker-a", LEASE_DURATION, 2, 10);
+    let a = worker(&pool, engine.clone(), "worker-a", LEASE_DURATION, 2, 1);
 
     assert_eq!(one_pass(&a).await, 2);
     assert_eq!(cursor(&pool, "project-a").await?, undecodable[0]);
@@ -1593,4 +1697,495 @@ async fn a_batch_of_rows_that_do_not_decode_is_acknowledged(pool: PgPool) -> sql
     assert_eq!(parked, undecodable);
     assert_eq!(one_pass(&a).await, 0);
     Ok(())
+}
+
+/// The rows `engine` received of `project`, in the order received.
+fn received_of(engine: &RecordingEngine, project: &str) -> Vec<i64> {
+    engine
+        .received()
+        .iter()
+        .filter(|row| row.project == project)
+        .map(|row| row.sequence)
+        .collect()
+}
+
+/// A project is indexed to its end while a write of another project the
+/// worker holds is still in flight: how fast it is indexed does not depend
+/// on the other. Before, a pass read one batch of each project it claimed
+/// and waited for every one of them before it read the next.
+#[sqlx::test(migrations = "../migrations/sql/repository")]
+async fn a_project_is_indexed_to_its_end_while_anothers_write_is_in_flight(
+    pool: PgPool,
+) -> sqlx::Result<()> {
+    create_projects(&pool, &["project-a", "project-b"]).await?;
+    let held = write(&pool, "project-b", "Patient", "held", "create").await?;
+    let rows = write_patients(&pool, "project-a", 7).await?;
+    let engine = Arc::new(RecordingEngine::paused_on(|row| {
+        row.project.as_ref() == "project-b"
+    }));
+    let a = worker(&pool, engine.clone(), "worker-a", LEASE_DURATION, 2, 10);
+    let pass = {
+        let a = a.clone();
+        tokio::spawn(async move { one_pass(&a).await })
+    };
+    engine.pause().reached.notified().await;
+
+    // Four chunks of project-a, read one after another.
+    cursor_reaches(&pool, "project-a", rows[6]).await?;
+    assert_eq!(received_of(&engine, "project-a"), rows);
+    assert_eq!(cursor(&pool, "project-b").await?, 0);
+    assert_eq!(
+        owner(&pool, "project-b").await?.as_deref(),
+        Some("worker-a")
+    );
+
+    engine.pause().resume.notify_one();
+    assert_eq!(pass.await.expect("the pass finished"), 8);
+    assert_eq!(cursor(&pool, "project-b").await?, held);
+    assert_eq!(owner(&pool, "project-b").await?, None);
+    Ok(())
+}
+
+/// A run's lanes write at the same time, never more of them at once than
+/// the worker's writes allow, and a lane writes one batch at a time: every
+/// row reaches the engine once, and every version of a resource in the
+/// order written.
+#[sqlx::test(migrations = "../migrations/sql/repository")]
+async fn lanes_write_at_once_and_each_resource_in_order(pool: PgPool) -> sqlx::Result<()> {
+    create_projects(&pool, &["project-a"]).await?;
+
+    // Four lanes with writes to spare, then four lanes that share one write.
+    for (writes, at_once) in [(16, 2..=4), (1, 1..=1)] {
+        let before = all_rows(&pool).await?.len();
+        write_rows(&pool, &["project-a"], 0..120).await?;
+        let written = all_rows(&pool).await?.split_off(before);
+
+        let engine = Arc::new(RecordingEngine::default());
+        let a = worker_with(
+            &pool,
+            engine.clone(),
+            holder("worker-a", LEASE_DURATION),
+            Limits {
+                lanes: 4,
+                writes,
+                ..limits(8, 10)
+            },
+        );
+        assert_eq!(one_pass(&a).await, 120);
+        assert_eq!(
+            cursor(&pool, "project-a").await?,
+            written.last().expect("rows").sequence
+        );
+
+        let received = engine.received();
+        let mut once = received.clone();
+        once.sort_by_key(|row| row.sequence);
+        assert_eq!(once, written, "every row exactly once");
+        let mut last_of: HashMap<&str, i64> = HashMap::new();
+        for row in &received {
+            if let Some(last) = last_of.insert(&row.id, row.sequence) {
+                assert!(last < row.sequence, "{row:?} after sequence {last}");
+            }
+        }
+        let most = engine.most_writing.load(Ordering::SeqCst);
+        assert!(at_once.contains(&most), "{most} writes at once of {writes}");
+    }
+    Ok(())
+}
+
+/// The cursor moves to a chunk's last row only once every row of that chunk
+/// and of the chunks before it is written. While the first row's write is
+/// held, the other lane writes every later row and the cursor stays where
+/// it was; a worker that took the project over then would read them all
+/// again.
+#[sqlx::test(migrations = "../migrations/sql/repository")]
+async fn the_cursor_stays_below_a_row_not_yet_written(pool: PgPool) -> sqlx::Result<()> {
+    create_projects(&pool, &["project-a"]).await?;
+    let slow_lane = run::lane_of("Patient", "slow", 2);
+    let others: Vec<String> = (0..)
+        .map(|n| format!("p{n}"))
+        .filter(|id| run::lane_of("Patient", id, 2) != slow_lane)
+        .take(5)
+        .collect();
+    write(&pool, "project-a", "Patient", "slow", "create").await?;
+    let mut rows = Vec::new();
+    for id in &others {
+        rows.push(write(&pool, "project-a", "Patient", id, "create").await?);
+    }
+
+    let engine = Arc::new(RecordingEngine::paused_on(|row| row.id.as_ref() == "slow"));
+    let a = worker_with(
+        &pool,
+        engine.clone(),
+        holder("worker-a", LEASE_DURATION),
+        Limits {
+            lanes: 2,
+            ..limits(2, 10)
+        },
+    );
+    let pass = {
+        let a = a.clone();
+        tokio::spawn(async move { one_pass(&a).await })
+    };
+    engine.pause().reached.notified().await;
+
+    let deadline = Instant::now() + Duration::from_secs(20);
+    while engine.sequences() != rows {
+        assert!(Instant::now() < deadline, "{:?}", engine.sequences());
+        tokio::time::sleep(Duration::from_millis(5)).await;
+    }
+    // Time for a cursor that was going to move to have moved.
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    assert_eq!(cursor(&pool, "project-a").await?, 0);
+
+    engine.pause().resume.notify_one();
+    assert_eq!(pass.await.expect("the pass finished"), 6);
+    assert_eq!(cursor(&pool, "project-a").await?, rows[4]);
+    assert_eq!(owner(&pool, "project-a").await?, None);
+    Ok(())
+}
+
+/// A chunk of few rows is one write, whatever lanes its rows are of, and a
+/// larger chunk is a write for each lane.
+#[sqlx::test(migrations = "../migrations/sql/repository")]
+async fn a_small_chunk_is_written_whole_by_one_lane(pool: PgPool) -> sqlx::Result<()> {
+    create_projects(&pool, &["project-a"]).await?;
+    let engine = Arc::new(RecordingEngine::default());
+    let a = worker_with(
+        &pool,
+        engine.clone(),
+        holder("worker-a", LEASE_DURATION),
+        Limits {
+            lanes: 4,
+            small_chunk_rows: 6,
+            ..limits(100, 10)
+        },
+    );
+
+    let small = write_patients(&pool, "project-a", 6).await?;
+    assert_eq!(one_pass(&a).await, 6);
+    assert_eq!(engine.batches(), [6]);
+    assert_eq!(engine.sequences(), small);
+
+    let mut larger = Vec::new();
+    for n in 0..40 {
+        larger.push(write(&pool, "project-a", "Patient", &format!("q{n}"), "create").await?);
+    }
+    assert_eq!(one_pass(&a).await, 40);
+    let writes = engine.batches().split_off(1);
+    assert!(writes.len() > 1, "{writes:?}");
+    assert_eq!(writes.iter().sum::<usize>(), 40);
+    let mut received = engine.sequences().split_off(6);
+    received.sort_unstable();
+    assert_eq!(received, larger);
+    Ok(())
+}
+
+/// The rows that follow a small chunk go to their own lanes only once the
+/// small chunk is written: while its write is held none of them reaches the
+/// search index, so a later version of a resource of the small chunk is not
+/// written before it by another lane.
+#[sqlx::test(migrations = "../migrations/sql/repository")]
+async fn rows_go_to_their_lanes_once_the_small_chunk_before_them_is_written(
+    pool: PgPool,
+) -> sqlx::Result<()> {
+    create_projects(&pool, &["project-a"]).await?;
+    let first = write(&pool, "project-a", "Patient", "held", "create").await?;
+
+    let engine = Arc::new(RecordingEngine::paused_on(|row| row.id.as_ref() == "held"));
+    let a = worker_with(
+        &pool,
+        engine.clone(),
+        holder("worker-a", LEASE_DURATION),
+        Limits {
+            lanes: 2,
+            small_chunk_rows: 1,
+            linger: Duration::from_secs(60),
+            ..limits(100, 2)
+        },
+    );
+    let mut runs = JoinSet::new();
+    start_runs(&a, &mut runs).await.expect("a claim");
+    engine.pause().reached.notified().await;
+
+    // A larger chunk, with rows of both lanes and the held resource's next
+    // version.
+    let second = write(&pool, "project-a", "Patient", "held", "update").await?;
+    let others = write_patients(&pool, "project-a", 8).await?;
+    let lanes: std::collections::HashSet<usize> = (0..8)
+        .map(|n| run::lane_of("Patient", &format!("p{n}"), 2))
+        .collect();
+    assert_eq!(lanes.len(), 2, "the rows are of both lanes");
+    a.publish(watermark(&pool).await);
+    // Time for a row that was going to be written to have been.
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    assert_eq!(engine.sequences(), Vec::<i64>::new());
+    assert_eq!(engine.writing.load(Ordering::SeqCst), 1);
+
+    // The small chunk's write, then the write that holds the next version.
+    engine.pause().resume.notify_one();
+    engine.pause().reached.notified().await;
+    engine.pause().resume.notify_one();
+    cursor_reaches(&pool, "project-a", others[7]).await?;
+
+    let mut received = engine.sequences();
+    assert_eq!(received[0], first);
+    received.sort_unstable();
+    assert_eq!(received, [&[first, second][..], &others[..]].concat());
+    Ok(())
+}
+
+/// The wait between two claims of a worker with no slot left ends when every
+/// run has ended, and otherwise at its deadline with the runs still going.
+#[tokio::test]
+async fn the_wait_for_runs_ends_with_the_last_run_or_at_its_deadline() {
+    let mut runs = JoinSet::new();
+    runs.spawn(async { 1 });
+    runs.spawn(async {
+        tokio::time::sleep(Duration::from_millis(20)).await;
+        1
+    });
+    let long = tokio::time::Instant::now() + Duration::from_secs(60);
+    tokio::time::timeout(Duration::from_secs(20), gather(&mut runs, long))
+        .await
+        .expect("it returned once both had ended");
+    assert!(runs.is_empty());
+
+    runs.spawn(std::future::pending());
+    let started = tokio::time::Instant::now();
+    gather(&mut runs, started + Duration::from_millis(50)).await;
+    assert!(started.elapsed() >= Duration::from_millis(50));
+    assert_eq!(runs.len(), 1);
+}
+
+/// A run that has caught up keeps its lease for a while if its claim left a
+/// run slot free, and indexes the next write to its project without a
+/// claim. Once every slot is taken it gives the lease back, and the next
+/// claim takes a project that was waiting for the slot.
+#[sqlx::test(migrations = "../migrations/sql/repository")]
+async fn a_run_that_caught_up_waits_for_rows_until_its_slot_is_wanted(
+    pool: PgPool,
+) -> sqlx::Result<()> {
+    create_projects(&pool, &["project-a", "project-b", "project-c"]).await?;
+    let first = write(&pool, "project-a", "Patient", "first", "create").await?;
+    let engine = Arc::new(RecordingEngine::paused_on(|row| {
+        row.project.as_ref() == "project-b"
+    }));
+    let a = worker_with(
+        &pool,
+        engine.clone(),
+        holder("worker-a", LEASE_DURATION),
+        Limits {
+            linger: Duration::from_secs(60),
+            ..limits(10, 2)
+        },
+    );
+    let mut runs = JoinSet::new();
+    let started = start_runs(&a, &mut runs).await.expect("a claim");
+    assert_eq!((started.runs, started.slot_may_be_wanted), (1, false));
+    cursor_reaches(&pool, "project-a", first).await?;
+    let claimed = epoch(&pool, "project-a").await?;
+
+    let second = write(&pool, "project-a", "Patient", "second", "create").await?;
+    a.publish(watermark(&pool).await);
+    cursor_reaches(&pool, "project-a", second).await?;
+    assert_eq!(epoch(&pool, "project-a").await?, claimed, "claimed again");
+    assert_eq!(
+        owner(&pool, "project-a").await?.as_deref(),
+        Some("worker-a")
+    );
+
+    // The other slot goes to a project whose write does not return: the
+    // claim that takes it ends the run that is waiting for rows.
+    let held = write(&pool, "project-b", "Patient", "held", "create").await?;
+    let started = start_runs(&a, &mut runs).await.expect("a claim");
+    assert_eq!((started.runs, started.slot_may_be_wanted), (1, true));
+    engine.pause().reached.notified().await;
+    let ended = tokio::time::timeout(Duration::from_secs(20), runs.join_next());
+    let ended = ended.await.expect("the run ended").expect("a run");
+    assert_eq!(rows_acknowledged(ended), 2);
+    assert_eq!(owner(&pool, "project-a").await?, None);
+    assert_eq!(
+        owner(&pool, "project-b").await?.as_deref(),
+        Some("worker-a")
+    );
+
+    let waiting = write(&pool, "project-c", "Patient", "waiting", "create").await?;
+    let started = start_runs(&a, &mut runs).await.expect("a claim");
+    assert_eq!((started.runs, started.slot_may_be_wanted), (1, true));
+    cursor_reaches(&pool, "project-c", waiting).await?;
+
+    engine.pause().resume.notify_one();
+    cursor_reaches(&pool, "project-b", held).await?;
+    assert_eq!(engine.sequences(), [first, second, waiting, held]);
+    Ok(())
+}
+
+/// With every run slot taken, a run gives its lease back once it has had
+/// its turn, and the claim that follows takes the cursor claimed longest
+/// ago: two projects that both have rows take turns at one slot, and
+/// neither is kept waiting until the other is indexed to its end.
+#[sqlx::test(migrations = "../migrations/sql/repository")]
+async fn projects_take_turns_at_a_run_slot(pool: PgPool) -> sqlx::Result<()> {
+    let projects = ["project-a", "project-b"];
+    create_projects(&pool, &projects).await?;
+    let mut last = Vec::new();
+    for project in projects {
+        last.push(write_patients(&pool, project, 4).await?[3]);
+    }
+    let engine = Arc::new(RecordingEngine::default());
+    let a = worker(&pool, engine.clone(), "worker-a", LEASE_DURATION, 2, 1);
+
+    let mut turns = Vec::new();
+    for _ in 0..4 {
+        assert_eq!(one_pass(&a).await, 2);
+        turns.push(engine.received().last().expect("a row").project.clone());
+    }
+    assert_ne!(turns[0], turns[1], "{turns:?}");
+    assert_eq!(turns[..2], turns[2..], "{turns:?}");
+    for (project, last) in projects.into_iter().zip(last) {
+        assert_eq!(cursor(&pool, project).await?, last);
+    }
+    assert_eq!(one_pass(&a).await, 0);
+    Ok(())
+}
+
+/// A run reads no further while it holds more than half its share of the
+/// worker's bytes in flight. With room for one row, each row is read once
+/// the cursor has moved past the one before it, and written alone. With
+/// room to spare the same rows are read at once, and queue for one write.
+#[sqlx::test(migrations = "../migrations/sql/repository")]
+async fn a_run_reads_no_further_than_its_bytes_in_flight(pool: PgPool) -> sqlx::Result<()> {
+    create_projects(&pool, &["project-a"]).await?;
+
+    for bytes_in_flight in [1, u64::MAX] {
+        let rows = write_patients(&pool, "project-a", 6).await?;
+        let engine = Arc::new(RecordingEngine::default());
+        let a = worker_with(
+            &pool,
+            engine.clone(),
+            holder("worker-a", LEASE_DURATION),
+            Limits {
+                bytes_in_flight,
+                ..limits(10, 10)
+            },
+        );
+        assert_eq!(one_pass(&a).await, 6);
+        assert_eq!(engine.sequences(), rows);
+        assert_eq!(cursor(&pool, "project-a").await?, rows[5]);
+
+        let batches = engine.batches();
+        if bytes_in_flight == 1 {
+            assert_eq!(batches, [1; 6]);
+        } else {
+            assert!(batches.len() < 6, "{batches:?}");
+        }
+    }
+    Ok(())
+}
+
+/// A worker claims a project when it is written to, indexes what is written
+/// to it after that from the watermark it reads at every poll, and has its
+/// runs give their leases back when it is told to stop.
+#[sqlx::test(migrations = "../migrations/sql/repository")]
+async fn a_worker_that_stops_gives_its_leases_back(pool: PgPool) -> sqlx::Result<()> {
+    create_projects(&pool, &["project-a"]).await?;
+    let engine = Arc::new(RecordingEngine::default());
+    let a = worker_with(
+        &pool,
+        engine.clone(),
+        holder("worker-a", LEASE_DURATION),
+        Limits {
+            linger: Duration::from_secs(60),
+            ..limits(10, 10)
+        },
+    );
+    let running = Arc::new(Mutex::new(true));
+    let worker = {
+        let (a, running) = (a.clone(), running.clone());
+        tokio::spawn(async move { start_runs_while(&a, &running, Duration::from_millis(10)).await })
+    };
+
+    let first = write(&pool, "project-a", "Patient", "first", "create").await?;
+    cursor_reaches(&pool, "project-a", first).await?;
+    let claimed = epoch(&pool, "project-a").await?;
+    let second = write(&pool, "project-a", "Patient", "second", "create").await?;
+    cursor_reaches(&pool, "project-a", second).await?;
+    assert_eq!(epoch(&pool, "project-a").await?, claimed, "claimed again");
+    assert_eq!(
+        owner(&pool, "project-a").await?.as_deref(),
+        Some("worker-a")
+    );
+
+    *running.lock().await = false;
+    tokio::time::timeout(Duration::from_secs(20), worker)
+        .await
+        .expect("the worker stops")
+        .expect("the worker finished");
+    assert_eq!(owner(&pool, "project-a").await?, None);
+    assert_eq!(cursor(&pool, "project-a").await?, second);
+    assert_eq!(engine.sequences(), [first, second]);
+    assert!(a.held_leases.held().is_empty());
+    Ok(())
+}
+
+/// A worker writes to the Postgres search index on all of its pool's
+/// connections but one unless it is told how many writes to make at once,
+/// and no setting is less than one.
+#[test]
+fn the_limits_come_from_the_settings() {
+    let defaults = WorkerEnvironment::default().limits();
+    assert_eq!(
+        (defaults.batch_size, defaults.runs, defaults.lanes),
+        (1000, 10, 8)
+    );
+    assert_eq!(defaults.small_chunk_rows, 125);
+    assert_eq!(defaults.writes, 19);
+    assert_eq!(defaults.bytes_in_flight, 64 * 1024 * 1024);
+
+    let elasticsearch = WorkerEnvironment {
+        search: SearchConfig::Elasticsearch(ElasticsearchConfig::default()),
+        ..WorkerEnvironment::default()
+    };
+    assert_eq!(elasticsearch.limits().writes, 16);
+
+    let set = WorkerEnvironment {
+        max_concurrent_limit: Some(0),
+        project_concurrency: Some(0),
+        lanes_per_run: Some(0),
+        write_concurrency: Some(3),
+        max_bytes_in_flight: Some(0),
+        ..WorkerEnvironment::default()
+    }
+    .limits();
+    assert_eq!((set.batch_size, set.runs, set.lanes), (1, 1, 1));
+    assert_eq!(set.small_chunk_rows, 1);
+    assert_eq!((set.writes, set.bytes_in_flight), (3, 1));
+}
+
+/// The settings of a run are read from the file and from the environment.
+#[test]
+fn the_settings_of_a_run_are_read() {
+    figment::Jail::expect_with(|jail| {
+        jail.clear_env();
+        jail.create_file(
+            "haste.toml",
+            "lanes_per_run = 2\nwrite_concurrency = 5\nmax_bytes_in_flight = 1048576",
+        )?;
+        let limits = settings()?.limits();
+        assert_eq!(
+            (limits.lanes, limits.writes, limits.bytes_in_flight),
+            (2, 5, 1_048_576)
+        );
+
+        jail.set_env("HASTE_LANES_PER_RUN", 12);
+        jail.set_env("HASTE_WRITE_CONCURRENCY", 7);
+        jail.set_env("HASTE_MAX_BYTES_IN_FLIGHT", 4096);
+        let limits = settings()?.limits();
+        assert_eq!(
+            (limits.lanes, limits.writes, limits.bytes_in_flight),
+            (12, 7, 4096)
+        );
+        Ok(())
+    });
 }

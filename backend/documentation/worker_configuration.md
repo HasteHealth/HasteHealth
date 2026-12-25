@@ -45,30 +45,81 @@ This is the same `HASTE_` prefix and TOML file used by the [server](./server_con
 
 #### Top level
 
-| Key                    | Env var                      | Default | Notes                                                                                 |
-| ---------------------- | ---------------------------- | ------- | ------------------------------------------------------------------------------------- |
-| `max_concurrent_limit` | `HASTE_MAX_CONCURRENT_LIMIT` | `1000`  | Max number of resources fetched/indexed per tenant on each pass of the indexing loop. |
-| `poll_interval_ms`     | `HASTE_POLL_INTERVAL_MS`     | `100`   | How long the loop sleeps after a pass in which no project had anything new to index. Passes that found rows run back to back. |
-| `project_concurrency`  | `HASTE_PROJECT_CONCURRENCY`  | `10`    | How many projects one pass claims and indexes at the same time. Its earlier name, `tenant_concurrency` (`HASTE_TENANT_CONCURRENCY`), is still read; the worker does not start when both names are given. |
-| `lease_seconds`        | `HASTE_LEASE_SECONDS`        | `30`    | How long a claim holds a project for this worker. See [Leases](#leases).              |
+| Key                    | Env var                      | Default    | Notes                                                                                 |
+| ---------------------- | ---------------------------- | ---------- | ------------------------------------------------------------------------------------- |
+| `max_concurrent_limit` | `HASTE_MAX_CONCURRENT_LIMIT` | `1000`     | The most rows read from a project in one statement, and the most a lane writes to the search index in one transaction or bulk request. |
+| `poll_interval_ms`     | `HASTE_POLL_INTERVAL_MS`     | `100`      | How often the worker looks for projects with rows to index, and for more rows in the projects it is indexing. While rows keep coming it looks again at once. |
+| `project_concurrency`  | `HASTE_PROJECT_CONCURRENCY`  | `10`       | How many projects the worker indexes at the same time: each is a [run](#runs). Its earlier name, `tenant_concurrency` (`HASTE_TENANT_CONCURRENCY`), is still read; the worker does not start when both names are given. |
+| `lanes_per_run`        | `HASTE_LANES_PER_RUN`        | `8`        | How many writes to the search index one project may have in flight. See [Runs](#runs). |
+| `write_concurrency`    | `HASTE_WRITE_CONCURRENCY`    | see notes  | The most writes to the search index in flight, over every project. Unset, it is one less than `search.max_connections` with the Postgres index, and `16` with Elasticsearch. Each write to the Postgres index holds one of the pool's connections, so more than the pool has only makes writes wait for one. |
+| `max_bytes_in_flight`  | `HASTE_MAX_BYTES_IN_FLIGHT`  | `67108864` | The most the worker holds of rows it has read and not yet acknowledged, in bytes of their resources as the repository stores them (larger resources are stored compressed, and a resource takes several times this in memory). The projects being read share it equally. |
+| `lease_seconds`        | `HASTE_LEASE_SECONDS`        | `30`       | How long a claim holds a project for this worker. See [Leases](#leases).              |
+
+#### Runs
+
+The worker indexes a project as a run, and up to `project_concurrency` projects
+at the same time. A run holds the project's lease and has three parts:
+
+- A reader reads the project's rows in the order they were written, up to
+  `max_concurrent_limit` rows at a time. It reads on while the project is
+  behind, and stops while the run holds more than half its share of
+  `max_bytes_in_flight` or a lane's queue is full, so a search index slower
+  than the repository slows the reads and not the worker's memory.
+- `lanes_per_run` lanes write the rows to the search index. A resource's lane
+  is a hash of its type and id, so every version of a resource is written by
+  one lane, in the order written. A lane has one write in flight, and each
+  write holds what reached the lane while the write before it was in flight:
+  its rows of one read while the index keeps up, up to `max_concurrent_limit`
+  rows while it does not. Lanes write at the same time, up to
+  `write_concurrency` of them over all the worker's runs. A read that returns
+  few rows (`max_concurrent_limit` divided by `lanes_per_run`, or fewer) is
+  written whole by one lane, so a project that is written to a little at a
+  time has one write in flight and not a small one a lane. The lanes are used
+  from the first read that returns more, once those writes are done.
+- The project's position moves to a row once that row and every row read
+  before it is written, whichever lane wrote them.
+
+While the worker has a run to spare, a run that has caught up keeps its lease
+for a second: a project that is written to steadily is claimed once, and each
+write to it is indexed at the worker's next look with no claim. A project being
+indexed alone is read to its end without a pause.
+
+Once a claim takes the worker's last free run, or finds none free, another
+project may be waiting. A run then gives its lease back as soon as it has
+caught up, or after a quarter of a second of reading, and the next claim takes
+the project claimed longest ago: projects with rows to index take turns, and
+none waits for another to be indexed to its end. With more projects being
+written to than `project_concurrency`, a project waits for its turn before its
+rows are indexed.
+
+A claim looks at every project that is not being indexed, so it takes longer
+the more projects there are. A worker whose runs are all in use lets as much
+time pass after a claim as the claim took before it claims again, unless every
+run has ended first: one claim then starts a run for each that ended
+meanwhile, and claiming takes at most half the worker's time.
+
+Rows are in flight for as long as their run lasts. A run that stops for any
+reason leaves the project's position below every row not yet written, and the
+next run of the project, in this worker or another, reads on from there. Rows
+above the position that were written already are written again.
 
 #### Leases
 
-Any number of indexing workers can run against one database. Each pass, a
-worker claims projects that have rows to index and that no other worker holds,
-the ones claimed longest ago first, and holds each for `lease_seconds`: the
-lease is recorded in the project's row of `feed_cursors`. While a batch is being
-indexed its lease is renewed every third of `lease_seconds`, so a batch may take
-longer than a lease. Acknowledging the batch moves the project's position and
-ends the lease.
+Any number of indexing workers can run against one database. A worker claims
+projects that have rows to index and that no other worker holds, the ones
+claimed longest ago first, and holds each for `lease_seconds`: the lease is
+recorded in the project's row of `feed_cursors`. While a project's run lasts
+its lease is renewed every third of `lease_seconds`, so a run may last longer
+than a lease. The run moves the project's position as its rows are written,
+only while its lease holds the project, and ends the lease when it ends.
 
 A worker that dies, or loses its database connection for a whole lease, stops
 renewing, and another worker claims its projects once their leases run out. The
-first worker's batch is then not acknowledged, and its rows are indexed again by
-the second. A batch whose write to the search index failed also keeps its lease
-until it runs out, so that project is retried after up to `lease_seconds`. A
-shorter lease recovers sooner; one shorter than a few seconds risks losing
-projects to a slow renewal.
+first worker's runs then move no position, and the rows they had not
+acknowledged are indexed again by the second. A run that a failed write to the
+search index stopped also keeps its lease until it runs out, so that project
+is retried after up to `lease_seconds`. A shorter lease recovers sooner; one
+shorter than a few seconds risks losing projects to a slow renewal.
 
 A worker that has lost a project may still have a write on its way to the
 search index. The index holds each resource at the sequence of the last of its
@@ -155,6 +206,8 @@ values as the server.
 max_concurrent_limit = 1000
 poll_interval_ms = 100
 project_concurrency = 10
+lanes_per_run = 8
+max_bytes_in_flight = 67108864
 lease_seconds = 30
 
 [repo]

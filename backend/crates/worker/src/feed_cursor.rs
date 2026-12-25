@@ -4,8 +4,8 @@
 //! A lease is the cursor's `owner` and `epoch` until `lease_expires_at`, by
 //! the database's clock. Every claim sets a new epoch, so once another worker
 //! has claimed a cursor whose lease lapsed, the old lease renews, releases
-//! and acknowledges nothing. Each function is one statement, except an
-//! acknowledgement that parks failures, which is one short transaction.
+//! and moves nothing. Each function is one statement, except a move of the
+//! cursor that parks failures, which is one short transaction.
 
 use haste_fhir_operation_error::{OperationOutcomeError, derive::OperationOutcomeError};
 use haste_jwt::{ProjectId, TenantId};
@@ -95,6 +95,11 @@ const RENEW: &str = r"
 
 const RELEASE: &str = r"
     UPDATE feed_cursors SET owner = NULL, lease_expires_at = NULL
+    WHERE tenant = $1 AND project = $2 AND consumer = $3 AND owner = $4 AND epoch = $5
+";
+
+const ADVANCE: &str = r"
+    UPDATE feed_cursors SET position = $6
     WHERE tenant = $1 AND project = $2 AND consumer = $3 AND owner = $4 AND epoch = $5
 ";
 
@@ -203,14 +208,31 @@ impl Leaseholder {
         Ok(())
     }
 
-    /// Moves the cursor of `lease` to `position`, parks `failures` and ends
-    /// the lease, all or nothing. Returns `false`, having changed nothing,
-    /// if the lease no longer holds the cursor: its batch belongs to whoever
-    /// claimed the cursor since.
+    /// Moves the cursor of `lease` to `position` and parks `failures`, all
+    /// or nothing, and keeps the lease. Returns `false`, having changed
+    /// nothing, if the lease no longer holds the cursor: its rows belong to
+    /// whoever claimed the cursor since.
     ///
     /// # Errors
     ///
     /// Fails if a statement fails; the cursor has then not moved.
+    pub async fn advance(
+        &self,
+        repo: &PGConnection,
+        lease: &Lease,
+        position: i64,
+        failures: &[FailedIndexRecord],
+    ) -> Result<bool, OperationOutcomeError> {
+        self.move_cursor(ADVANCE, repo, lease, position, failures)
+            .await
+    }
+
+    /// [`advance`](Self::advance), and ends the lease in the same statement.
+    ///
+    /// # Errors
+    ///
+    /// Fails if a statement fails; the cursor has then not moved, and the
+    /// lease has not ended.
     pub async fn acknowledge(
         &self,
         repo: &PGConnection,
@@ -218,8 +240,22 @@ impl Leaseholder {
         position: i64,
         failures: &[FailedIndexRecord],
     ) -> Result<bool, OperationOutcomeError> {
+        self.move_cursor(ACKNOWLEDGE, repo, lease, position, failures)
+            .await
+    }
+
+    /// Runs `statement`, [`ADVANCE`] or [`ACKNOWLEDGE`], and parks
+    /// `failures` if it moved the cursor.
+    async fn move_cursor(
+        &self,
+        statement: &'static str,
+        repo: &PGConnection,
+        lease: &Lease,
+        position: i64,
+        failures: &[FailedIndexRecord],
+    ) -> Result<bool, OperationOutcomeError> {
         let pool = pool(repo)?;
-        let acknowledge = sqlx::query(ACKNOWLEDGE)
+        let move_cursor = sqlx::query(statement)
             .bind(lease.tenant.as_ref())
             .bind(lease.project.as_ref())
             .bind(self.consumer)
@@ -228,7 +264,7 @@ impl Leaseholder {
             .bind(position);
 
         if failures.is_empty() {
-            let moved = acknowledge
+            let moved = move_cursor
                 .execute(pool)
                 .await
                 .map_err(FeedCursorError::from)?;
@@ -240,7 +276,7 @@ impl Leaseholder {
         let PGConnection::Transaction(connection, ..) = &tx else {
             return Err(FeedCursorError::InTransaction.into());
         };
-        let moved = acknowledge
+        let moved = move_cursor
             .execute(&mut **connection.lock().await)
             .await
             .map_err(FeedCursorError::from)?
