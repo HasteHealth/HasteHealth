@@ -361,7 +361,7 @@ async fn index_batch<Engine: SearchEngine>(
         )
         .await
         .map_err(Unacknowledged::read_failed)?;
-    let decoded = resources.len();
+    let resources_successfully_decoded = resources.len();
 
     let outcome = indexing
         .engine
@@ -373,8 +373,8 @@ async fn index_batch<Engine: SearchEngine>(
         .await
         .map_err(Unacknowledged::write_failed)?;
     let succeeded = outcome.succeeded;
-    let mut failures =
-        failed_records(lease, decoded, outcome).map_err(Unacknowledged::write_failed)?;
+    let mut failures = failed_records(lease, resources_successfully_decoded, outcome)
+        .map_err(Unacknowledged::write_failed)?;
     failures.extend(undecoded.into_iter().map(undecoded_record));
 
     // The acknowledgement decides from here whether the lease still holds:
